@@ -22,6 +22,19 @@ let
   # on its own, and Mesa's software rasterizer covers a GPU without GL, so
   # there is nothing left for a kiosk compositor to do underneath it.
   derisk = lib.getExe pkgs.derisk;
+
+  # losos-kms writes the card it picked here before the display manager
+  # starts. derisk starts the greeter and each session through PAM, whose
+  # environment is built from pam's own list, not from this service's, so the
+  # file is sourced by the command both of them exec rather than set on the
+  # display manager. Without a choice the file is absent and mcsapi selects.
+  kmsDeviceEnv = "/run/losos/kms/device.env";
+  deriskWithKms = pkgs.writeShellScript "derisk-with-kms" ''
+    if [ -r "${kmsDeviceEnv}" ]; then
+      . "${kmsDeviceEnv}"
+    fi
+    exec "${derisk}" "$@"
+  '';
 in
 {
   # derisk is the display manager too: `derisk display-manager` runs as root
@@ -66,7 +79,10 @@ in
       "systemd-logind.service"
       "plymouth-quit.service"
     ];
-    wants = [ "systemd-user-sessions.service" ];
+    wants = [
+      "systemd-user-sessions.service"
+      "losos-kms.service"
+    ];
     serviceConfig = {
       ExecStart = lib.escapeShellArgs [
         derisk
@@ -74,10 +90,10 @@ in
         "--vt"
         "1"
         "--"
-        derisk
+        deriskWithKms
         "greeter"
         "--"
-        derisk
+        deriskWithKms
         "session"
         "--execute"
       ];
