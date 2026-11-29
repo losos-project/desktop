@@ -50,31 +50,22 @@ let
   # UEFI Limine reads this from the FAT, where the UKI is copied so boot():
   # reaches it. BIOS Limine reads the other file from the ISO.
   cmdline = config.boot.uki.settings.UKI.Cmdline;
-  # No serial here. On UEFI, serial: yes skips Limine's graphical
-  # terminal, so a machine with a serial port would boot in text.
-  efiConf = pkgs.writeText "limine.conf" ''
-    timeout: 3
-    wallpaper: boot():/limine/salmon.png
-    wallpaper_style: centered
-    backdrop: 0a0e12
-    term_background: 800a0e12
-    term_foreground: e2e8ee
-    term_background_bright: 48b3c0
-    term_foreground_bright: 0a0e12
-    interface_branding: ${config.system.nixos.distroName}
-    interface_branding_colour: 48b3c0
-    interface_help_colour: 94a2b0
 
   # The Try entry starts the desktop kernel and initrd from the same version
   # the ISO ships. Its command line comes from that version's finished UKI, so
   # the usrhash names the /usr in the compressed raw disk even though the hash
   # is only known once the image has been built.
+  # UEFI must not ask for serial: Limine then skips its graphical terminal on
+  # every machine with a serial port, including QEMU's OVMF. BIOS reads its
+  # own file from the ISO and does want the serial console.
   conf =
-    name:
+    firmware:
     let
-      wallpaper = if name == "efi" then "boot():/limine/salmon.png" else "boot():/boot/salmon.png";
+      name = if firmware == "efi" then "limine.conf" else "limine-bios.conf";
+      wallpaper = if firmware == "efi" then "boot():/limine/salmon.png" else "boot():/boot/salmon.png";
+      serial = if firmware == "efi" then "" else "serial: yes\nserial_baudrate: 115200\n";
       installEntry =
-        if name == "efi" then
+        if firmware == "efi" then
           ''
             protocol: efi
             path: boot():/EFI/Linux/installer.efi
@@ -86,25 +77,35 @@ let
             module_path: boot():/boot/initrd
             cmdline: ${cmdline}
           '';
+      header = ''
+        timeout: 3
+        ${serial}wallpaper: ${wallpaper}
+        wallpaper_style: centered
+        backdrop: 0a0e12
+        term_background: 800a0e12
+        term_foreground: e2e8ee
+        term_background_bright: 48b3c0
+        term_foreground_bright: 0a0e12
+        interface_branding: ${config.system.nixos.distroName}
+        interface_branding_colour: 48b3c0
+        interface_help_colour: 94a2b0
+
+      '';
     in
+    assert (firmware == "efi" || firmware == "bios");
+    assert (firmware == "efi" -> !lib.hasInfix "serial:" header);
+    assert (
+      firmware == "bios"
+      -> lib.hasInfix "serial: yes" header && lib.hasInfix "serial_baudrate: 115200" header
+    );
+    assert (firmware == "efi" -> lib.hasInfix "protocol: efi" installEntry);
+    assert (firmware == "bios" -> lib.hasInfix "protocol: linux" installEntry);
+    assert (firmware == "efi" -> lib.hasInfix "boot():/limine/salmon.png" header);
+    assert (firmware == "bios" -> lib.hasInfix "boot():/boot/salmon.png" header);
     pkgs.runCommand name { } ''
       try_cmdline=$(< ${losos.tryCmdline})
       cat > $out <<EOF
-      timeout: 3
-      serial: yes
-      ${lib.optionalString (name == "bios") "serial_baudrate: 115200"}
-      wallpaper: ${wallpaper}
-      wallpaper_style: centered
-      backdrop: 0a0e12
-      term_background: 800a0e12
-      term_foreground: e2e8ee
-      term_background_bright: 48b3c0
-      term_foreground_bright: 0a0e12
-      interface_branding: ${config.system.nixos.distroName}
-      interface_branding_colour: 48b3c0
-      interface_help_colour: 94a2b0
-
-      /Install LosOS Desktop
+      ${header}/Install LosOS Desktop
           comment: Install LosOS Desktop
       ${installEntry}
 
@@ -116,8 +117,8 @@ let
           cmdline: $try_cmdline
       EOF
     '';
-  efiConf = conf "limine.conf";
-  biosConf = conf "limine-bios.conf";
+  efiConf = conf "efi";
+  biosConf = conf "bios";
 
   sb = import ../modules/shim.nix {
     inherit pkgs;
