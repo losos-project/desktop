@@ -46,6 +46,12 @@ I've automated (with the help of agents) the most annoying parts.
 
 We use Conventional Commits in order for changes to be easily findable and sortable.
 
+Derisk's compositor is Wayland-only. `xwayland-satellite` is Xwayland, an X
+server for running X11 apps that runs as a Wayland client. Do not add NVIDIA's
+`egl-x11` on the assumption that derisk uses XWayland.
+
+Derisk's compositor renders on the CPU by design; the GPU is reserved for other workloads.
+
 Run `nix fmt` and `nix flake check` before pushing. CI runs the same checks,
 and they are not to be skipped.
 

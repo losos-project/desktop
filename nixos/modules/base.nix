@@ -20,6 +20,7 @@
     ./setup.nix
     ./network.nix
     ./desktop.nix
+    ./kms.nix
     ./assistant.nix
     ./danube.nix
     ./adblock.nix
