@@ -86,7 +86,7 @@ show() {
 # that hands it to a VM scores zero and is never chosen. A real GPU on a bus
 # comes before the firmware framebuffer, which in turn comes before nothing.
 score_card() {
-  local dir=$1 name=$2 conn status= driver= target= connected=0 score
+  local dir=$1 name=$2 conn status='' driver='' target='' connected=0 score
   for conn in "$dir/$name"-*; do
     [ -f "$conn/status" ] || continue
     status=$(cat "$conn/status" 2>/dev/null || true)
@@ -147,7 +147,7 @@ write_env() {
 }
 
 select_device() {
-  local best_path= best_score=0 best_boot=-1 path name score boot
+  local best_path='' best_score=0 best_boot=-1 path name score boot
   if [ -n "$forced" ]; then
     case "$forced" in
       */card[0-9]*) ;;
