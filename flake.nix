@@ -301,6 +301,8 @@
           home-manager-pm = import ./nixos/tests/home-manager-pm.nix {
             inherit self home-manager pkgs;
           };
+          # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
+          losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
         }
         // lib.optionalAttrs (system == "aarch64-linux") {
           # Every GSI module and assertion, libhybris's build, and the

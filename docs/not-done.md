@@ -95,13 +95,19 @@ working part.
   VA-API, hardened_malloc under NVIDIA's libraries, and dual-GPU laptops. With
   an NVIDIA card and another GPU, derisk draws on the boot display, and nothing
   offloads apps to the other.
-- One display. `derisk display-manager` starts `derisk greeter` (the lock
-  screen as login screen) and, after login, `derisk session --execute`
+- More than one display. `derisk display-manager` starts `derisk greeter` (the
+  lock screen as login screen) and, after login, `derisk session --execute`
   (`nixos/modules/desktop.nix`). Each takes the seat from logind and scans out
-  through DRM/KMS on the first connected display at its preferred mode. A
-  second display stays dark, and hotplug is not handled. X11 apps run through
-  xwayland-satellite, a user unit started with the session. It has served an
-  X11 client under headless weston, not yet under derisk's compositor.
+  through DRM/KMS. mcsapi drives every connector on the card it opens and
+  follows displays plugged in or out of that card, but all of them show the
+  same frame: there is no extended desktop, and a display on another card
+  stays dark. `losos-kms` picks the card that actually has a display on it at
+  each greeter and session start (`nixos/modules/kms.nix`); the choice has not
+  been tried on a real dual-GPU machine. There is no CPU compositor renderer
+  in pinned derisk/mcsapi: software rendering is Mesa llvmpipe under the
+  existing EGL/GBM path. X11 apps run through xwayland-satellite, a user unit
+  started with the session. It has served an X11 client under headless weston,
+  not yet under derisk's compositor.
 - Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
   NetworkManager, which lets the `networkmanager` group change networks.
   First-boot setup adds its account to that group. An older account isn't in
