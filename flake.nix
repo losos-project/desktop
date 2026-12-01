@@ -303,6 +303,8 @@
           };
           # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
           losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
+          # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
+          limine-menu = import ./nixos/tests/limine-menu.nix { inherit pkgs; };
         }
         // lib.optionalAttrs (system == "aarch64-linux") {
           # Every GSI module and assertion, libhybris's build, and the
