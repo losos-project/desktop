@@ -1,0 +1,108 @@
+# A cheap sandbox check that losos-limine-menu never writes a limine.conf
+# with zero boot entries onto an installed disk, which Limine would refuse
+# with "config file contains no valid entries"; it runs the real script
+# against synthetic 64M GPT disks built with sfdisk, mkfs.vfat and mtools.
+{ pkgs }:
+
+pkgs.runCommand "limine-menu-check"
+  {
+    nativeBuildInputs = with pkgs; [
+      bash
+      coreutils
+      dosfstools
+      gawk
+      gnugrep
+      gnused
+      jq
+      mtools
+      util-linux
+    ];
+  }
+  ''
+    set -eu
+
+    # Stand in for the environment limine.nix's writeShellApplication
+    # wrapper would export, pointing Limine and the wallpaper at a
+    # placeholder that is never read.
+    export LOSOS_ID=losos-desktop
+    export LOSOS_NAME="LosOS Desktop"
+    export LOSOS_BIOS=0
+    export LOSOS_LIMINE=/nonexistent
+    export LOSOS_WALLPAPER=$PWD/salmon.png
+    export MTOOLS_SKIP_CHECK=1
+
+    menu=${../modules/limine-menu.sh}
+    scratch=$(mktemp -d)
+
+    # A small dummy file for LOSOS_WALLPAPER; its contents do not matter.
+    printf 'dummy salmon\n' > salmon.png
+
+    # make_disk NAME UKI truncates NAME to 64M, makes a GPT with one 48MiB
+    # ESP, fills a scratch ESP image with a stub limine.conf holding no
+    # entries, adds a dummy UKI named UKI when UKI is non-empty, dd's the
+    # ESP image into NAME at its byte offset, and prints that offset.
+    make_disk() {
+      local name=$1 uki=$2
+      local tmp offset
+      tmp=$(mktemp -d)
+      truncate -s 64M "$name"
+      printf '%s\n' \
+        'label: gpt' \
+        'size=48MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="esp"' \
+        | sfdisk "$name" > /dev/null
+      offset=$(sfdisk --json "$name" | jq -r '.partitiontable.partitions[0].start * .partitiontable.sectorsize')
+      truncate -s 48M "$tmp/esp.img"
+      mkfs.vfat "$tmp/esp.img" > /dev/null
+      mmd -i "$tmp/esp.img" ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/limine
+      printf '%s\n' 'timeout: 3' 'interface_branding: LosOS Desktop' > "$tmp/stub.conf"
+      mcopy -i "$tmp/esp.img" "$tmp/stub.conf" ::/limine.conf
+      mcopy -i "$tmp/esp.img" "$tmp/stub.conf" ::/EFI/BOOT/limine.conf
+      if [ -n "$uki" ]; then
+        # Only the file name matters to the menu; the contents are never read.
+        printf 'dummy UKI\n' > "$tmp/dummy.efi"
+        mcopy -i "$tmp/esp.img" "$tmp/dummy.efi" "::/EFI/Linux/$uki"
+      fi
+      dd if="$tmp/esp.img" of="$name" bs=512 seek=$((offset / 512)) conv=notrunc
+      printf '%s\n' "$offset"
+      rm -rf "$tmp"
+    }
+
+    # Case a: a UKI with a boot count yields a UEFI entry naming it, both in
+    # EFI/BOOT/limine.conf and in /limine.conf.
+    disk_a=$scratch/disk-a.img
+    off_a=$(make_disk "$disk_a" losos-desktop_20261126.123456+3-0.efi)
+    bash "$menu" --disk "$disk_a"
+    mtype -i "$disk_a@@$off_a" ::/EFI/BOOT/limine.conf > "$scratch/a-boot.conf"
+    mtype -i "$disk_a@@$off_a" ::/limine.conf > "$scratch/a-root.conf"
+    grep -q '^/' "$scratch/a-boot.conf"
+    grep -qxF '    protocol: efi' "$scratch/a-boot.conf"
+    grep -qF 'path: boot():/EFI/Linux/losos-desktop_20261126.123456+3-0.efi' "$scratch/a-boot.conf"
+    grep -qF 'path: boot():/EFI/Linux/losos-desktop_20261126.123456+3-0.efi' "$scratch/a-root.conf"
+
+    # Case b: an uncounted UKI, with no +left-done suffix, yields an entry
+    # naming that file.
+    disk_b=$scratch/disk-b.img
+    off_b=$(make_disk "$disk_b" losos-desktop_20261126.000000.efi)
+    bash "$menu" --disk "$disk_b"
+    mtype -i "$disk_b@@$off_b" ::/EFI/BOOT/limine.conf > "$scratch/b-boot.conf"
+    grep -qF 'path: boot():/EFI/Linux/losos-desktop_20261126.000000.efi' "$scratch/b-boot.conf"
+
+    # Case c: with no UKI at all the script must fail rather than write a
+    # menu with no entries, leaving the stub limine.conf untouched.
+    disk_c=$scratch/disk-c.img
+    off_c=$(make_disk "$disk_c" "")
+    if bash "$menu" --disk "$disk_c"; then
+      echo "losos-limine-menu succeeded on a disk with no UKI; it must exit non-zero" >&2
+      exit 1
+    fi
+    mtype -i "$disk_c@@$off_c" ::/EFI/BOOT/limine.conf > "$scratch/c-boot.conf"
+    # Not `! grep`: set -e ignores a negated command's status.
+    if grep -q '^/' "$scratch/c-boot.conf"; then
+      echo "the menu-less disk was given menu entries" >&2
+      exit 1
+    fi
+    grep -qF 'interface_branding: LosOS Desktop' "$scratch/c-boot.conf"
+
+    mkdir -p "$out"
+    printf 'ok' > "$out/ok"
+  ''
