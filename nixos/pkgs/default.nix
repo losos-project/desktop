@@ -66,6 +66,8 @@ in
   pm = callWithMold ./pm.nix { source = sources.pm; };
   pm-plugins = callWithMold ./pm-plugins.nix { };
   derisk = callWithMold ./derisk.nix { source = sources.derisk; };
+  # A Smithay compositor whose shell is a Tauri webview (docs/smithay-tauri.md).
+  smithay-tauri = callWithMold ./smithay-tauri.nix { };
   losos-installer = callWithMold ./losos-installer.nix { };
   # Reports a problem on the desktop as a GitHub issue (docs/reporting.md).
   losos-report = callWithMold ./losos-report.nix { };

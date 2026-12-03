@@ -1,0 +1,105 @@
+{
+  "requests": [
+    {
+      "id": 1,
+      "method": "windows"
+    },
+    {
+      "id": 2,
+      "method": "outputs"
+    },
+    {
+      "id": 3,
+      "method": "focus",
+      "params": {
+        "window": 7
+      }
+    },
+    {
+      "id": 4,
+      "method": "close",
+      "params": {
+        "window": 7
+      }
+    },
+    {
+      "id": 5,
+      "method": "spawn",
+      "params": {
+        "command": [
+          "foot",
+          "--title",
+          "demo"
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "method": "screenshot",
+      "params": {
+        "path": "/tmp/screenshot.png"
+      }
+    },
+    {
+      "id": 9,
+      "method": "status"
+    },
+    {
+      "id": 7,
+      "method": "subscribe"
+    },
+    {
+      "id": 8,
+      "method": "quit"
+    }
+  ],
+  "replies": [
+    {
+      "id": 1,
+      "ok": null
+    },
+    {
+      "id": 2,
+      "error": "window not found"
+    }
+  ],
+  "events": [
+    {
+      "event": "window_opened",
+      "window": {
+        "id": 3,
+        "app_id": "foot",
+        "title": "Terminal",
+        "focused": true,
+        "x": 10,
+        "y": 20,
+        "width": 800,
+        "height": 600
+      }
+    },
+    {
+      "event": "window_changed",
+      "window": {
+        "id": 3,
+        "app_id": "foot",
+        "title": "Terminal",
+        "focused": true,
+        "x": 30,
+        "y": 40,
+        "width": 700,
+        "height": 500
+      }
+    },
+    {
+      "event": "window_closed",
+      "id": 3
+    },
+    {
+      "event": "focus_changed",
+      "id": 3
+    },
+    {
+      "event": "shell_mapped"
+    }
+  ]
+}

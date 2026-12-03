@@ -480,6 +480,17 @@
 
       devShells = forAllSystems (
         system: pkgs: {
+          # The compositor in src/smithay-tauri: the toolchain its package
+          # builds with, the libraries Tauri and Smithay link, Bun for the
+          # TypeScript side, and foot to run inside it.
+          smithay-tauri = pkgs.mkShell {
+            inputsFrom = [ self.legacyPackages.${system}.smithay-tauri ];
+            packages = with pkgs; [
+              clippy
+              rustfmt
+              foot
+            ];
+          };
           default = pkgs.mkShell {
             packages = with pkgs; [
               nixfmt

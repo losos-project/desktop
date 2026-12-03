@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The shell webview may read compositor state and manage windows.",
+  "windows": ["main"],
+  "permissions": ["core:default", "smithay-tauri:default"]
+}
