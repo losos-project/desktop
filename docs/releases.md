@@ -14,7 +14,9 @@ losos-desktop_<v>_aarch64.cmdline                   the UKI's command line,
                                                     has no BIOS, so the menu
                                                     chainloads the UKI
 losos-desktop_<v>_x86_64.raw.xz                     the disk image
-losos-desktop_<v>_x86_64-installer.iso              the installer
+losos-desktop_<v>_x86_64-installer.iso              the installer (a link to
+                                                    its store path: a copy
+                                                    would be over 20 GB more)
 losos-desktop_<v>_x86_64-windows-installer.exe      the installer for Windows, x86_64 only
 SHA256SUMS
 ```
