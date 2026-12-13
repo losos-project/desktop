@@ -129,6 +129,9 @@ in
             " | awk '$2 == \"c12a7328-f81f-11d2-ba4b-00a0c93ec93b\" { print $1 }'"
         ).strip()
         assert esp, "the install wrote no ESP"
+        # losos-limine-menu wrote through the whole disk, behind the
+        # partition's own cache, so drop that before reading it back.
+        machine.succeed(f"blockdev --flushbufs {esp}")
         machine.succeed(f"mkdir -p /mnt/esp && mount -o ro {esp} /mnt/esp")
         # The UKIs sysupdate wrote, and a menu for each firmware that names
         # only files that are there.
