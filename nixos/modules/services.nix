@@ -113,8 +113,11 @@
       PrivateTmp = true;
       PrivateDevices = true;
 
-      # The system bus is a unix socket, so nothing here needs IP.
-      PrivateNetwork = true;
+      # The system bus is a unix socket, so nothing here needs IP, and AF_UNIX
+      # is all it may open. Not PrivateNetwork=: in a network namespace of its
+      # own /proc/sys/net/core lacks bpf_jit_harden (and the other knobs the
+      # kernel does not make per namespace), so the BPF JIT check read "absent"
+      # and the report said hardening had failed on a machine where it is on.
       RestrictAddressFamilies = "AF_UNIX";
 
       RestrictNamespaces = true;
