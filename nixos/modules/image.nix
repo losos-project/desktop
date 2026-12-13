@@ -247,7 +247,13 @@ in
           || cp -a --no-preserve=ownership,mode ${config.system.build.updateImages}/. .
 
         xz --threads=$NIX_BUILD_CORES -c ${image}/${raw} > ${prefix}_${arch.name}.raw.xz
-        cp ${config.system.build.installerIso} ${prefix}_${arch.name}-installer.iso
+        # A link, not a copy. The ISO is the biggest file here (its squashfs
+        # layers alone are over 20 GB), and the store already holds it: a copy
+        # here, and another into the aarch64 release that adds the GSI, filled
+        # the 145 GB runner disk ("No space left on device") before CI could
+        # check anything. Readers follow the link (sha256sum, cp, a web
+        # server), and it keeps the ISO alive as long as this output is.
+        ln -s ${config.system.build.installerIso} ${prefix}_${arch.name}-installer.iso
         ${lib.optionalString (config.system.build ? windowsInstaller) ''
           cp ${config.system.build.windowsInstaller}/bin/losos-windows-installer.exe \
             ${prefix}_${arch.name}-windows-installer.exe
