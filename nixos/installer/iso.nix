@@ -294,6 +294,15 @@ in
           pkgs.buildPackages.xorriso
           pkgs.buildPackages.limine
         ];
+        # The three big layers the ISO is made from. Nothing refers to them
+        # once it is built, since the ISO holds copies, but each is over 7 GB
+        # and the store keeps them. CI deletes them (nix eval .#installer.scratch)
+        # before the release's own build, which was out of disk with them.
+        passthru.scratch = [
+          squashfs
+          losos.embeddedRelease
+          losos.tryImage
+        ];
       }
       ''
         xorriso -as mkisofs \
