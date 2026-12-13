@@ -152,6 +152,12 @@ in
       FactoryReset = true;
       SizeMinBytes = "8G";
       Weight = 250;
+      # systemd-gpt-auto-generator mounts the ESP at /efi when that directory
+      # exists on the root and at /boot when it does not, and every unit here
+      # (limine.nix, update.nix) looks for it at /efi. A root repart has just
+      # made is empty, so without this the first boot mounted the ESP at /boot,
+      # losos-limine-menu failed, and boot-complete.target was never reached.
+      MakeDirectories = "/efi";
     };
 
     # /home, as its own partition, so systemd-homed's per-user LUKS images
@@ -165,6 +171,10 @@ in
       Weight = 1000;
     };
   };
+
+  # A disk first booted before MakeDirectories= above has no /efi, so make it:
+  # the ESP moves to it from /boot on the next boot.
+  systemd.tmpfiles.rules = [ "d /efi - - - -" ];
 
   # The swap partition losos-swap describes is encrypted with a fresh random
   # key every boot rather than exposing raw swap blocks on disk. nofail, so a
