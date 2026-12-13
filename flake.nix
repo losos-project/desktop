@@ -232,7 +232,9 @@
                 # Both directories carry a SHA256SUMS, and one cp refuses to
                 # overwrite a file it just created, so each copy drops its own
                 # before the combined list is written.
-                cp ${build.releaseArtifacts}/* $out/
+                # -P keeps the installer ISO a link to its store path instead
+                # of a third copy of it (see releaseArtifacts).
+                cp -P ${build.releaseArtifacts}/* $out/
                 rm $out/SHA256SUMS
                 cp ${gsiSystem.config.system.build.gsiImages}/* $out/
                 cd $out
