@@ -1,16 +1,15 @@
 //! Files a host hands over, such as a disk image or an installer package
 //! downloaded there: written into the person's Downloads folder as the
-//! pieces come, and opened once whole, as a double click in the Finder
+//! pieces come, and opened once whole, as a double click in the file manager
 //! would open them.
 //!
-//! Plain file handling, so it is tested on any system; only `open` is
-//! macOS's.
+//! Plain file handling, so it is tested on any system; how a file is opened
+//! is the guest's, handed in as [`Opener`].
 
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use app_windows_protocol::{FileData, FileSaved, FileStart};
 
@@ -18,8 +17,13 @@ use app_windows_protocol::{FileData, FileSaved, FileStart};
 /// when it goes, rather than left half written for someone to open.
 pub struct Incoming {
     folder: PathBuf,
+    opener: Opener,
     files: HashMap<u32, Receiving>,
 }
+
+/// Opens a file as the guest's file manager would: a disk image is mounted,
+/// an installer starts.
+pub type Opener = fn(&Path) -> Result<(), String>;
 
 struct Receiving {
     out: BufWriter<File>,
@@ -30,9 +34,10 @@ struct Receiving {
 }
 
 impl Incoming {
-    pub fn new(folder: PathBuf) -> Self {
+    pub fn new(folder: PathBuf, opener: Opener) -> Self {
         Incoming {
             folder,
+            opener,
             files: HashMap::new(),
         }
     }
@@ -110,7 +115,7 @@ impl Incoming {
             return Err(format!("{}: {e}", path.display()));
         }
         let opening = if receiving.open {
-            Some(open(&path))
+            Some((self.opener)(&path))
         } else {
             None
         };
@@ -171,25 +176,6 @@ fn numbered(name: &str, n: u32) -> String {
     }
 }
 
-/// Opens a file as the Finder would: a disk image is mounted and its
-/// window shown, an installer package starts Installer.
-fn open(path: &Path) -> Result<(), String> {
-    let status = Command::new("/usr/bin/open")
-        .arg(path)
-        .status()
-        .map_err(|e| format!("opening {}: {e}", path.display()))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("macOS could not open {}", path.display()))
-    }
-}
-
-/// The person's Downloads folder, where browsers put what they fetch.
-pub fn downloads() -> PathBuf {
-    Path::new(&std::env::var_os("HOME").unwrap_or_else(|| "/tmp".into())).join("Downloads")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,7 +202,7 @@ mod tests {
         let dir = folder("pieces");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("Tool.dmg"), b"older").unwrap();
-        let mut incoming = Incoming::new(dir.clone());
+        let mut incoming = Incoming::new(dir.clone(), |_| Ok(()));
         start(&mut incoming, 1, "../../Tool.dmg", 6);
         for piece in [&b"abc"[..], b"def"] {
             incoming
@@ -237,7 +223,7 @@ mod tests {
     #[test]
     fn removes_what_never_finished() {
         let dir = folder("unfinished");
-        let mut incoming = Incoming::new(dir.clone());
+        let mut incoming = Incoming::new(dir.clone(), |_| Ok(()));
         start(&mut incoming, 1, "short.pkg", 10);
         start(&mut incoming, 2, "long.pkg", 1);
         incoming
