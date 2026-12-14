@@ -8,6 +8,9 @@ built into the processor and a separate card in a PCIe slot. It runs on
 x86-64 only, and it needs an IOMMU (Intel VT-d or AMD-Vi) turned on in
 the firmware.
 
+For the Epic and Heroic launchers, and Fortnite Save the World, see
+[the games machine](games-machine.md).
+
 `losos-gaming` (`src/losos-gaming`) does the work, and
 `nixos/modules/gaming.nix` sets it up.
 
