@@ -141,6 +141,15 @@ in
                   "journal",
                   "journalctl --no-pager -n 50 -u libvirtd -u systemd-machined -u 'qemu-1-sys-net'",
               ),
+              (
+                  "guest files",
+                  "echo '--- console, first lines'; head -n 45 /var/log/libvirt/qemu/sys-net-console.log;"
+                  " echo '--- the guest init'; init=$(ls -d /nix/store/*-losos-guest-sys-net-init | head -n 1); echo $init;"
+                  " grep -n 'netd.conf\\|mdev.conf\\|nix-store' $init | head -n 10;"
+                  " echo '--- the store paths the host has'; ls -ld /nix/store/*-losos-netd.conf;"
+                  " for f in $(grep -o '/nix/store/[a-z0-9]*-losos-netd.conf' $init | head -n 1); do ls -ld $f; head -n 3 $f; done;"
+                  " mount | grep ' /nix/'",
+              ),
               ("monitor", "virsh qemu-monitor-command sys-net --hmp 'info status'; virsh qemu-monitor-command sys-net --hmp 'info cpus'"),
               ("vsock", "losos-vm-call call nmcli -t -f GENERAL.DEVICE device show"),
               ("load", "top -b -n1 | head -n 15"),
