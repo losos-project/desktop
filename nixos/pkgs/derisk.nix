@@ -33,7 +33,6 @@
   libdrm,
   linux-pam,
   libpwquality,
-  libvirt,
   # derisk's source, at the commit flake.lock pins (sources.nix).
   source,
   # derisk-gpui's GPUI (Zed's) links these, and finds the rest below at
@@ -84,7 +83,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-bjmrxQmifM3etVF78+4xgCTgDQQTuhF4yR1Wxp1xZao=";
+  cargoHash = "sha256-d9taMgqsgGOvqvv9liHADT8agDeKSVRGP1phvEgWKs0=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -415,11 +414,6 @@ rustPlatform.buildRustPackage {
     libdrm
     # The lock screen checks passwords through PAM.
     linux-pam
-    # derisk-machines (the Machines app, the window gate and the palette's
-    # machines) talks to libvirtd through libvirt's own C library, which the
-    # virt crate's bindings link and pkg-config finds. derisk-gpui does not
-    # build that crate, so it goes without.
-    libvirt
   ]
   # Linked, and put on the RUNPATH, by the cc wrapper.
   ++ lib.optional withHardenedMalloc graphene-hardened-malloc;
