@@ -605,11 +605,20 @@ jobs:
         if: steps.build.outputs.complete == 'true'
         run: |
           system=$(nix eval --impure --raw --expr builtins.currentSystem)
-          nix eval --impure --json ".#checks.$system" \
-            --apply 'cs: builtins.mapAttrs (_: c: if c ? driver then c.outPath else "") cs' \
-            > checks.json
-          jq -r 'to_entries[] | select(.value == "") | .key' checks.json > builds.txt
-          jq -r 'to_entries[] | select(.value != "") | .key' checks.json > vm-tests.txt
+          # One nix process per check, not one over all of them: evaluating
+          # every check (every NixOS test among them) in one process lost the
+          # runner inside this step, 46 minutes in, before any check was built.
+          # Each process ends and gives its memory back; the log says how much
+          # is left.
+          nix eval --impure --json ".#checks.$system" --apply builtins.attrNames | jq -r '.[]' > names.txt
+          : > builds.txt
+          : > vm-tests.txt
+          while read -r name; do
+            kind=$(nix eval --impure --raw ".#checks.$system.$name" \
+              --apply 'c: if c ? driver then "vm" else "build"')
+            echo "$name: $kind ($(free -m | awk '/^Mem:/ {print $7}') MB memory free)"
+            if [ "$kind" = vm ]; then echo "$name" >> vm-tests.txt; else echo "$name" >> builds.txt; fi
+          done < names.txt
           echo "system=$system" >> "$GITHUB_OUTPUT"
 
           # The plain checks are built in slices below, a step apiece, one
