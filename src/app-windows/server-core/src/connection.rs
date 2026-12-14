@@ -23,8 +23,7 @@ pub struct Connection<C> {
 pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: &TcpStream) {
     let peer = stream
         .peer_addr()
-        .map(|a| a.to_string())
-        .unwrap_or_default();
+        .map_or_else(|_| String::new(), |a| a.to_string());
     let _ = stream.set_nodelay(true);
     let Ok(write_half) = stream.try_clone() else {
         return;
