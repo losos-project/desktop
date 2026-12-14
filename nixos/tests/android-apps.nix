@@ -104,32 +104,49 @@ in
           machine.screenshot("desktop")
 
       def sys_net_report():
-          # sys-net answers DNS at 10.139.0.1 as the forwarder; anywhere
-          # it does not, this carries the bridge state and sys-net's own
-          # console (netd's log) into the output to say why.
-          print(machine.execute(
-              "ip -br link; ip -br addr;"
-              " ip route show table 254; ip route show table 100;"
-              " ip rule; ping -c1 -W2 10.139.0.1 || true;"
-              " virsh domstate sys-net 2>&1;"
-              " timeout 5 virsh domstats sys-net --cpu 2>&1 | grep cpu_time"
-              " || echo 'domstats hung: the machine monitor is not answering';"
-              " timeout 5 virsh qemu-monitor-command sys-net --hmp 'info status' 2>&1"
-              " || echo 'the monitor command hung too';"
-              " ps -C qemu-system-x86_64 -o pid,pcpu,etime,args 2>&1 | grep sys-net | cut -c1-80;"
-              " journalctl -k --no-pager 2>&1 | grep -aE 'Unhandled|kvm:|svm:' | tail -n 8;"
-              " timeout 5 losos-vm-call call nmcli -t -f GENERAL.DEVICE device show 2>&1"
-              " || echo 'the vsock call to sys-net answered nothing';"
-              " cat /var/log/libvirt/qemu/sys-net.log 2>&1;"
-              " virsh dumpxml sys-net 2>&1 | sed -n '/<os>/,/<\\/os>/p';"
-              " ls /var/lib/losos-service-machines/sys-net/ 2>&1;"
-              " journalctl --no-pager -n 60 -u libvirtd -u systemd-machined"
-              " -u 'qemu-1-sys-net' -u losos-service-machine-sys-net-start"
-              " -u losos-service-machine-sys-net-graph 2>&1 | tail -n 60;"
-              " echo '--- sys-net console'; tail -n 80 /var/log/libvirt/qemu/sys-net-console.log 2>&1;"
-              " echo '--- qemu'; tail -n 20 /var/log/libvirt/qemu/sys-net.log 2>&1;"
-              " echo '--- cpu'; top -b -n1 | head -n 15",
-          )[1], flush=True)
+          # sys-net answers DNS at 10.139.0.1 as the forwarder. When it does
+          # not, say why: each command is its own call with its own time
+          # limit, so one that hangs (libvirt's does, when QEMU's monitor
+          # does) costs its section and not the rest. Its console log and
+          # QEMU's say what the guest did; /proc says what QEMU is doing.
+          for title, command in [
+              ("domain", "virsh list --all; virsh dominfo sys-net"),
+              (
+                  "qemu process",
+                  "ps -eo pid,pcpu,stat,etime,wchan:24,args | grep '[q]emu' | cut -c1-260",
+              ),
+              (
+                  "qemu threads",
+                  "for p in $(pgrep -f 'guest=sys-net'); do echo \"pid $p\";"
+                  " for t in /proc/$p/task/*; do echo \"$(cat $t/comm) $(cat $t/stat | cut -d' ' -f3)"
+                  " $(cat $t/wchan)\"; done; done",
+              ),
+              (
+                  "logs",
+                  "ls -la /var/log/libvirt/qemu/; echo '--- console'; tail -n 60 /var/log/libvirt/qemu/sys-net-console.log;"
+                  " echo '--- qemu'; tail -n 40 /var/log/libvirt/qemu/sys-net.log",
+              ),
+              (
+                  "kvm",
+                  "ls -l /dev/kvm; cat /sys/module/kvm_*/parameters/nested;"
+                  " lscpu | grep -iE 'hypervisor|virtualization';"
+                  " dmesg | grep -iE 'kvm|vmx|hyper|nested' | tail -n 20; dmesg | tail -n 25",
+              ),
+              (
+                  "units",
+                  "systemctl status --no-pager -n 25 losos-service-machine-sys-net.service"
+                  " losos-service-machine-sys-net-graph.service losos-netd-host.service",
+              ),
+              (
+                  "journal",
+                  "journalctl --no-pager -n 50 -u libvirtd -u systemd-machined -u 'qemu-1-sys-net'",
+              ),
+              ("monitor", "virsh qemu-monitor-command sys-net --hmp 'info status'; virsh qemu-monitor-command sys-net --hmp 'info cpus'"),
+              ("vsock", "losos-vm-call call nmcli -t -f GENERAL.DEVICE device show"),
+              ("load", "top -b -n1 | head -n 15"),
+          ]:
+              print(f"=== sys-net: {title}", flush=True)
+              print(machine.execute(f"timeout 20 sh -c {shlex.quote(command)} 2>&1")[1], flush=True)
 
       with subtest("the network reaches Google"):
           # The report is read when the wait gives up, which is when sys-net's
