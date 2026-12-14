@@ -247,7 +247,7 @@ unsafe fn rgba_of(bitmap: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
     if rows == 0 {
         return None;
     }
-    for p in pixels.chunks_exact_mut(4) {
+    for p in pixels.as_chunks_mut::<4>().0 {
         let a = u32::from(p[3]);
         let (b, g, r) = (u32::from(p[0]), u32::from(p[1]), u32::from(p[2]));
         // Windows hands icons premultiplied.
