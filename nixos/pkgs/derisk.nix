@@ -33,6 +33,8 @@
   libdrm,
   linux-pam,
   libpwquality,
+  # derisk-agent's rustls crypto provider (aws-lc-sys), below.
+  aws-lc,
   # derisk's source, at the commit flake.lock pins (sources.nix).
   source,
   # derisk-gpui's GPUI (Zed's) links these, and finds the rest below at
@@ -327,7 +329,16 @@ let
     # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
     # through pkg-config, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
-    buildInputs = [ libxkbcommon ];
+    #
+    # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
+    # aws-lc-sys build, which then refuses to compile its vendored copy and
+    # panics unless a system install is there (pm.nix says the same): aws-lc
+    # is that install. derisk's lock took aws-lc-sys in with rustls, in
+    # derisk-agent only.
+    buildInputs = [
+      libxkbcommon
+      aws-lc
+    ];
 
     # Its desktop entry claims the derisk-agent: links the palette opens.
     postInstall = ''
