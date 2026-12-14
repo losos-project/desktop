@@ -298,6 +298,8 @@
           "losos-tokens"
         ] (name: self.legacyPackages.${system}.${name})
         // {
+          # No source file passes 200 lines (tools/check-lines).
+          line-limit = import ./tools/check-lines { inherit pkgs self; };
           home-manager-pm = import ./nixos/tests/home-manager-pm.nix {
             inherit self home-manager pkgs;
           };
@@ -483,6 +485,7 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               nixfmt
+              bun
               qemu
               jq
               xz
