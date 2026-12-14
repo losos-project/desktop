@@ -1,5 +1,5 @@
 # Picks the graphics card the gaming machine gets, moves it to vfio-pci at
-# boot, and defines that machine (nixos/modules/gaming.nix,
+# boot, and defines that machine (Windows, or Ubuntu for Fortnite) (nixos/modules/gaming.nix,
 # docs/gaming-machine.md).
 #
 # Built from src/losos-gaming. Cargo.lock pins every crate with its
@@ -7,6 +7,10 @@
 {
   lib,
   rustPlatform,
+  makeWrapper,
+  curl,
+  xorriso,
+  coreutils,
 }:
 
 rustPlatform.buildRustPackage {
@@ -21,8 +25,21 @@ rustPlatform.buildRustPackage {
   # no devices, libvirt or root needed.
   doCheck = true;
 
+  # `create --linux` downloads Ubuntu's cloud image, checks its hash and
+  # makes the provisioning CD.
+  nativeBuildInputs = [ makeWrapper ];
+  postInstall = ''
+    wrapProgram $out/bin/losos-gaming --prefix PATH : ${
+      lib.makeBinPath [
+        curl
+        xorriso
+        coreutils
+      ]
+    }
+  '';
+
   meta = {
-    description = "Give a Windows gaming machine a graphics card of its own";
+    description = "Give a Windows or Ubuntu gaming machine a graphics card of its own";
     license = lib.licenses.agpl3Plus;
     platforms = lib.platforms.linux;
     mainProgram = "losos-gaming";

@@ -152,6 +152,7 @@ Device names such as "QEMU HARDDISK" also remain.
 | `losos-gaming reserve <address>` | records the choice, or with `none` drops it; root, through `losos-gaming-reserve@.service` |
 | `losos-gaming bind` | moves the reserved card to vfio-pci; root, at boot |
 | `losos-gaming create --cd <iso>` | defines the machine; `--cd` again for more CDs, `--disk-gib <n>` for the disk's size, `--screen monitor` for a screen on the card |
+| `losos-gaming create --linux` | defines Ubuntu instead of Windows, for Fortnite ([the Fortnite machine](games-machine.md#the-fortnite-machine)) |
 | `losos-gaming start` | defines it again with the inputs and game pads plugged in now, and starts it |
 | `losos-gaming ready` | takes out the installer's CD and emulated screen |
 | `losos-gaming screen <screen>` | `looking-glass` or `monitor`: where the picture goes |

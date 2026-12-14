@@ -231,6 +231,16 @@ working part.
     the boot unit without a card to move.
   - Disks and other devices still carry QEMU's names, which some anti-cheats
     look for.
+- [The Fortnite machine](games-machine.md#the-fortnite-machine) has not run:
+  - Nobody has started it against Epic's anti-cheat, so whether Easy Anti-Cheat
+    Linux v2 accepts an emulated TPM and IOMMU is not known.
+  - The provisioning script is checked only for shell syntax and for package
+    names that exist in Ubuntu 26.04, not by booting it. The VM test checks
+    the domain's XML against libvirt's schema.
+  - It is pinned to one dated Ubuntu image. A new image needs a new hash in
+    `src/losos-gaming/src/linux.rs`.
+  - Its picture is on the card's screen only. Looking Glass needs its host
+    program for Linux built, which Ubuntu does not package.
 
 ## Apps
 
