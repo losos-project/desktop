@@ -34,6 +34,7 @@
   linux-pam,
   libpwquality,
   libvirt,
+  aws-lc,
   # derisk's source, at the commit flake.lock pins (sources.nix).
   source,
   # derisk-gpui's GPUI (Zed's) links these, and finds the rest below at
@@ -328,7 +329,12 @@ let
     # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
     # through pkg-config, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
-    buildInputs = [ libxkbcommon ];
+    buildInputs = [
+      libxkbcommon
+      # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1, and rustls
+      # (ureq) builds aws-lc-sys: it needs this install, as pm's does.
+      aws-lc
+    ];
 
     # Its desktop entry claims the derisk-agent: links the palette opens.
     postInstall = ''
@@ -420,6 +426,9 @@ rustPlatform.buildRustPackage {
     # virt crate's bindings link and pkg-config finds. derisk-gpui does not
     # build that crate, so it goes without.
     libvirt
+    # rustls' aws-lc-sys, which nixpkgs' cargo hook makes use the system's
+    # aws-lc rather than compile its own (as pm's does).
+    aws-lc
   ]
   # Linked, and put on the RUNPATH, by the cc wrapper.
   ++ lib.optional withHardenedMalloc graphene-hardened-malloc;
