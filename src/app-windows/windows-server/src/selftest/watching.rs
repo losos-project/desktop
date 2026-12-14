@@ -128,7 +128,9 @@ impl<'a> Watching<'a> {
         };
         let shown = Readback::of(window)?;
         println!("Notepad shows {shown:?}");
-        if !shown.contains("Hello from LosOS") {
+        // Notepad's editor offers no text to read, but its status bar says
+        // where the caret is: after the sixteen characters typed.
+        if !shown.contains("Hello from LosOS") && !shown.contains("Ln 1, Col 17") {
             return Err("what was typed did not arrive in Notepad".into());
         }
         let good = self
