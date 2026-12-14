@@ -595,8 +595,35 @@ jobs:
           {
             sed "s|^|.#checks.$system.|" builds.txt
             sed "s|^|.#checks.$system.|; s|$|.driver|" vm-tests.txt
-          } | xargs nix build --impure -L --keep-going --max-jobs 1 --no-link
+          } > targets.txt
           echo "system=$system" >> "$GITHUB_OUTPUT"
+
+          # One target at a time, with the disk watched. The x86_64 runner
+          # filled up here ("No space left on device" takes the runner's own
+          # log with it, so the job fails with nothing to read). Below 30 GB
+          # free, delete what this job built or fetched since the prebuilt
+          # import and nothing holds: the checks and drivers built so far, which
+          # the next step builds again if it needs them. Below 3 GB after
+          # that, stop with the largest paths listed.
+          failed=0
+          while read -r target; do
+            avail=$(df --output=avail -k / | tail -n 1)
+            echo "== $target ($((avail / 1024 / 1024)) GB free)"
+            if [ "$avail" -lt $((30 * 1024 * 1024)) ]; then
+              nix-store --gc --print-dead | sort > dead.txt
+              sort "$RUNNER_TEMP/prebuilt.txt" | comm -23 dead.txt - | xargs -r nix-store --delete > /dev/null 2>&1 || true
+              df -h /
+              avail=$(df --output=avail -k / | tail -n 1)
+              if [ "$avail" -lt $((3 * 1024 * 1024)) ]; then
+                echo "::error::The runner's disk is full before $target. Largest store paths:"
+                nix path-info --all -S | sort -k2 -n -r | head -n 25
+                exit 1
+              fi
+            fi
+            nix build --impure -L --keep-going --max-jobs 1 --no-link "$target" || failed=1
+          done < targets.txt
+          df -h /
+          exit "$failed"
 
       # The VM tests boot the image under QEMU (KVM on x86_64; aarch64 has
       # none). A test that fails, or does not finish in the time the job has
