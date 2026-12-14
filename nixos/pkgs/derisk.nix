@@ -19,6 +19,7 @@
   # stdenv.hostPlatform says whether this build compiles the x86_64 code the
   # rten-gemm patch (the top-level postPatch) rewrites.
   stdenv,
+  aws-lc,
   fetchurl,
   linkFarm,
   pkg-config,
@@ -328,7 +329,12 @@ let
     # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
     # through pkg-config, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
-    buildInputs = [ libxkbcommon ];
+    # It talks to a model server over HTTPS (ureq, rustls), so aws-lc as in
+    # derisk's own buildInputs below.
+    buildInputs = [
+      libxkbcommon
+      aws-lc
+    ];
 
     # Its desktop entry claims the derisk-agent: links the palette opens.
     postInstall = ''
@@ -420,6 +426,11 @@ rustPlatform.buildRustPackage {
     # virt crate's bindings link and pkg-config finds. derisk-gpui does not
     # build that crate, so it goes without.
     libvirt
+    # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
+    # aws-lc-sys build (rustls' crypto provider, which ureq brings in), and
+    # the build script then panics unless a system AWS-LC is there to probe.
+    # See pkgs/pm.nix; derisk-agent's buildInputs have it too.
+    aws-lc
   ]
   # Linked, and put on the RUNPATH, by the cc wrapper.
   ++ lib.optional withHardenedMalloc graphene-hardened-malloc;
