@@ -128,7 +128,7 @@ in
           machine.sleep(2)
           machine.screenshot("desktop")
 
-      def sys_net_report():
+      def sys_net_report(only=None):
           # sys-net answers DNS at 10.139.0.1 as the forwarder. When it does
           # not, say why: each command is its own call with its own time
           # limit, so one that hangs (libvirt's does, when QEMU's monitor
@@ -179,8 +179,28 @@ in
               ("vsock", "losos-vm-call call nmcli -t -f GENERAL.DEVICE device show"),
               ("load", "top -b -n1 | head -n 15"),
           ]:
+              if only is not None and title not in only:
+                  continue
               print(f"=== sys-net: {title}", flush=True)
               print(machine.execute(f"timeout 20 sh -c {shlex.quote(command)} 2>&1")[1], flush=True)
+
+      with subtest("sys-net answers"):
+          # The network machine is a guest of the test's VM, three levels
+          # down on the runner, and in some runs it never got going: its
+          # console stayed empty with QEMU at full CPU, for as long as the
+          # test waited. A machine that does not answer in four minutes is
+          # started again, as a person would.
+          for attempt in range(3):
+              try:
+                  machine.wait_until_succeeds("ping -c 1 -W 2 10.139.0.1", timeout=240)
+                  break
+              except Exception:
+                  print(f"sys-net did not answer in four minutes (try {attempt + 1} of 3)", flush=True)
+                  sys_net_report(["logs", "qemu threads"])
+                  if attempt == 2:
+                      sys_net_report()
+                      raise
+                  machine.succeed("systemctl restart losos-service-machine-sys-net.service")
 
       with subtest("the network reaches Google"):
           # The report is read when the wait gives up, which is when sys-net's
