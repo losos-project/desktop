@@ -45,14 +45,25 @@ on:
 permissions:
   contents: read
 
-# Concurrency is per job, not on the workflow. One workflow group queued
-# every main run behind the previous one, so a superseded build held the
-# next commit for hours. A newer push or pull request cancels the build
-# jobs it replaces. The group is per job (and per architecture), so one
-# run's jobs still run together. A cadence promotion is a different group
-# and is not cancelled. push and publish never cancel: an upload already
-# going is left to finish, and a weekly, a monthly and a yearly promotion
-# can upload at once.
+# Concurrency is per job as well as per run. One workflow group queued every
+# main run behind the previous one, so a superseded build held the next
+# commit for hours. A newer push or pull request cancels the build jobs it
+# replaces. The group is per job (and per architecture), so one run's jobs
+# still run together. A cadence promotion is a different group and is not
+# cancelled. push and publish never cancel: an upload already going is left
+# to finish, and a weekly, a monthly and a yearly promotion can upload at
+# once.
+#
+# A job's group is only entered when the job starts, and `flake` starts after
+# `prebuild`, so a pull request's older run kept its flake check (up to six
+# hours of two runners) going until the newer run's prebuild, up to an hour
+# later, finished and took its place. The run's own group below ends it
+# when the newer run is queued. It is a pull request's alone: every other
+# event's group is the run's own id, so a push never queues behind or
+# cancels another run.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The cadence the images are built for, `losos.channel` (flake.nix reads
 # it): what a system installed from them updates from until someone picks

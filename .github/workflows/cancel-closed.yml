@@ -1,0 +1,40 @@
+# Stop a pull request's runs when it closes.
+#
+# A pull request merged with `ci` still going, or closed because another
+# replaced it, leaves its image build running: up to six hours each of two
+# runners that nothing will read the result of, held while the open pull
+# requests wait. A merge is built again on main, and a closed one is not
+# built at all, so there is nothing a late result could be needed for.
+#
+# Only ci and docs are stopped: they are the long ones, and a run of any
+# other workflow has finished or is about to. The pull request's own branch
+# name reaches the shell only through the environment.
+name: cancel closed
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  cancel:
+    # A fork's token cannot cancel anything, and a fork's runs are not ours.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh run list --branch "$BRANCH" --event pull_request --limit 50 \
+            --json databaseId,status,workflowName \
+            --jq '.[] | select(.status != "completed" and (.workflowName == "ci" or .workflowName == "docs")) | .databaseId' \
+            | while read -r id; do
+              echo "Cancelling run $id"
+              gh run cancel "$id" || echo "::warning::Could not cancel run $id."
+            done
