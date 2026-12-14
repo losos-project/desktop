@@ -3,17 +3,17 @@
 # Windows can only run it. It is a plain .exe with nothing else to install:
 # Windows ships the Direct3D, Media Foundation and shell libraries it uses.
 #
-# Cross-compiled with mingw-w64 from src/app-windows, a cargo workspace whose
-# Cargo.lock pins every crate with its SHA-256.
+# Called through pkgsCross.mingwW64, as losos-windows-installer.nix is, and
+# linked by mingw's GNU ld, not mold, which writes only ELF. Built from
+# src/app-windows, a cargo workspace whose Cargo.lock pins every crate with
+# its SHA-256.
 {
   lib,
-  pkgsCross,
+  rustPlatform,
+  windows,
 }:
 
-let
-  mingw = pkgsCross.mingwW64;
-in
-mingw.rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage {
   pname = "windows-app-server";
   version = "0.1.0";
 
@@ -27,7 +27,7 @@ mingw.rustPlatform.buildRustPackage {
   ];
 
   # mingw-w64's threads, which Rust's standard library links on Windows.
-  buildInputs = [ mingw.windows.pthreads ];
+  buildInputs = [ windows.pthreads ];
 
   # The program runs only on Windows; its plain tables and arithmetic are
   # tested on every push by the app-windows workflow, natively.

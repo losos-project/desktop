@@ -3,21 +3,22 @@
 App windows puts another system's apps on this desktop. Each of the
 guest's apps gets an entry in the app grid and the palette, and each of its
 windows opens as a window of its own here, beside the desktop's own. The
-guest can be macOS in a machine or a Mac on the same network. All it needs
-is an app server that speaks the protocol below.
+guest can be macOS in a machine or a Mac on the same network, or Windows in a
+machine. All it needs is an app server that speaks the protocol below.
 
-It is three Rust crates in `src/app-windows`:
+It is five Rust crates in `src/app-windows`:
 
 | | |
 | --- | --- |
 | `protocol` | the messages both ends send, shared by every server and the client |
+| `server-core` | what every server does the same: connections, the token, clipboard and files |
 | `server` | `macos-app-server`, which runs inside macOS |
+| `windows-server` | `windows-app-server`, which runs inside Windows |
 | `client` | `app-windows`, which runs here and is in the image |
 
 ## What happens on the guest
 
-`macos-app-server` does for macOS what RemoteApp does for Windows under
-WinApps. It lists the installed apps with their icons, skipping background
+`macos-app-server` is the guest's half for macOS. It lists the installed apps with their icons, skipping background
 agents. It starts an app with `open -b`.
 
 Every 100 ms it reads macOS's window list. Each app window gets a
@@ -54,6 +55,41 @@ every client what is missing, and the client says so in its log.
 
 The server listens on TCP port 7180 and lets in only a client that sends
 the token in `~/Library/Application Support/LosOS App Server/token`.
+
+## What happens on Windows
+
+`windows-app-server` is the same idea for Windows, and speaks the same
+protocol, so everything else on this page works the same for it. It lists
+the Apps folder, which has the Start menu's desktop programs and the Store's
+apps, with the icons the Start menu draws, and starts an app the way the
+Start menu does. An app that already has a window comes forward instead of
+starting a second copy.
+
+Every 100 ms it reads the window list. A window is shown when it is visible,
+not cloaked (a Store app that is suspended), not minimized, and not part of
+Windows' own screen (the taskbar, the desktop, the Start menu). Menus,
+tooltips and drop-down lists are popups over the window of their app behind
+them. Each window gets a Windows.Graphics.Capture session of its own, which
+captures the window alone, whatever covers it and without its cursor, with
+Windows' invisible resize borders left out. Direct3D 11 draws it on the GPU
+or, in a machine with none, with WARP. Media Foundation's own H.264 encoder
+codes it, in software, with no reordering, so a picture leaves as soon as it
+is drawn. Nothing of an encoder ships with the program.
+
+Input goes in through `SendInput`. The pointer goes by position on Windows'
+screen. A key that types a character goes as that character, whatever
+layout Windows has, and every other key goes by its place on the keyboard,
+so shortcuts work on any layout. The server raises a window before input
+meant for it, resizes it with `SetWindowPos`, and closes it as the close
+button does. The menu bar of a program that has the classic kind is read and
+picked by command ID; programs that draw their own menus send none. The
+clipboard's text goes both ways, and a file the host sends lands in
+Downloads and opens as a double click would open it.
+
+Windows asks nobody to allow capture or input, so the server never has
+anything missing. It listens on TCP port 7180 and lets in only a client that
+sends the token in `%ProgramData%\LosOS App Server\token`. How it gets into
+Windows is [Windows app support](windows-apps.md)'s part.
 
 ## What happens here
 
@@ -128,8 +164,8 @@ The copy here stays where it was.
 
 `--server HOST:PORT` names the guest's server, and `--token-file` its
 token, which by default is `~/.config/app-windows/<prefix>/token`.
-`--prefix` sets what app ids start with (`macos`), and `--name` what the
-guest is called (`macOS`).
+`--prefix` sets what app ids start with (`macos`, `windows`), and `--name`
+what the guest is called (`macOS`, `Windows`).
 
 ## The protocol
 
@@ -169,6 +205,14 @@ open. A step fails when its picture, size, title, menus or
 clipboard never comes. Each run keeps every picture, a report with frame
 rates and key latency, and a recording, which `app-windows replay` shows on
 a desktop.
+
+The workflow's `windows` job builds `windows-app-server` on GitHub's
+Windows runner and runs `windows-app-server selftest`, a client of its own:
+it lists the apps, starts Notepad through the server, watches its window,
+types into it and keeps the H.264 each window sent. The `windows-pictures`
+job decodes those on Linux, so a run keeps each window's first picture as a
+PNG. The Linux job type-checks and lints the server against the Windows APIs
+too.
 
 The same workflow's `losos-vm` job runs LosOS itself on those Macs: the
 newest nightly image boots under QEMU, signs in, and fetches `app-windows`

@@ -392,8 +392,8 @@
           # at the box (company.nix).
           company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
           # Windows app support's containers: a person's rootless Podman from
-          # the image's subordinate IDs, a container run through WinBoat's
-          # pm and its podman plugin, and none of either for root
+          # the image's subordinate IDs, a container run through Windows app
+          # support's pm and its podman plugin, and none of either for root
           # (windows-apps.nix).
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           # The gaming machine without a card to give it: the card refused
