@@ -220,11 +220,19 @@ cmd_setup() {
 # between 2 and 8. The data partition is a sparse file, as large as a
 # phone's storage only once apps fill it.
 make_pixel() {
-  local memory cpus
+  local memory cpus fit
   memory=$(awk '/^MemTotal:/ { m = int($2 / 1024 / 4); if (m < 3072) m = 3072; if (m > 8192) m = 8192; print m }' /proc/meminfo)
   cpus=$(( $(nproc) / 2 ))
   if [ "$cpus" -lt 2 ]; then cpus=2; fi
   if [ "$cpus" -gt 8 ]; then cpus=8; fi
+  # The emulator wants the data partition's size and a fifth over free once
+  # the downloads are unpacked, and the unpacked files are larger than the
+  # three times their archives that cmd_setup reckoned with (a run on an 80 GB
+  # disk was 700 MB short and the emulator refused to start). The size is
+  # fitted to what is free now.
+  fit=$(( $(df --output=avail -k "$data" | tail -1) * 5 / (6 * 1024 * 1024) ))
+  if [ "$fit" -lt "$data_partition" ]; then data_partition=$fit; fi
+  if [ "$data_partition" -lt 8 ]; then data_partition=8; fi
   mkdir -p "$avd/pixel.avd"
   cat > "$avd/pixel.ini" << EOF
 avd.ini.encoding=UTF-8
