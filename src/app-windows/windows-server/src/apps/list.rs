@@ -58,7 +58,7 @@ impl Apps {
         }
         let apps = Self::read().unwrap_or_else(|e| {
             eprintln!("listing apps: {e}");
-            cache.as_ref().map(|(_, a)| a.clone()).unwrap_or_default()
+            cache.as_ref().map_or_else(Vec::new, |(_, a)| a.clone())
         });
         *cache = Some((std::time::Instant::now(), apps.clone()));
         apps
