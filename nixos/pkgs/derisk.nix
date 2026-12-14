@@ -425,6 +425,9 @@ rustPlatform.buildRustPackage {
     libdrm
     # The lock screen checks passwords through PAM.
     linux-pam
+    # tinycode's ureq 2 brings rustls and aws-lc-sys into the shell too; see
+    # the same input in the Agent above.
+    aws-lc
   ]
   # Linked, and put on the RUNPATH, by the cc wrapper.
   ++ lib.optional withHardenedMalloc graphene-hardened-malloc;
