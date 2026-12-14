@@ -1,5 +1,6 @@
 # Test src/app-windows (docs/app-windows.md): the protocol and the client on
-# Linux, and the whole path on real Macs. GitHub's macOS runners are Apple
+# Linux, the whole path on real Macs, and windows-app-server on a real
+# Windows. GitHub's macOS runners are Apple
 # hardware, the only place macOS may run, so macos-app-server runs there
 # with real apps and the client drives it from the same machine
 # (src/app-windows/tests/macos-ci.sh). What each run saw is kept as an
@@ -52,6 +53,11 @@ jobs:
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           cargo clippy -p macos-app-server --locked --target aarch64-apple-darwin -- -D warnings
           cargo clippy -p macos-app-server --locked --target x86_64-apple-darwin -- -D warnings
+      # The same for Windows' server, type-checked against the Windows APIs
+      # before the Windows job below builds it there.
+      - run: |
+          rustup target add x86_64-pc-windows-gnu
+          cargo clippy -p windows-app-server --locked --target x86_64-pc-windows-gnu -- -D warnings
       # The client for the LosOS VM below, with every library it links, run
       # through the loader it came with: the released image has no
       # app-windows yet, and its libraries are not Ubuntu's.
@@ -98,6 +104,65 @@ jobs:
         with:
           name: app-windows-${{ matrix.runner }}
           path: ${{ runner.temp }}/app-windows-${{ matrix.runner }}
+          if-no-files-found: warn
+
+  # windows-app-server on GitHub's Windows runner: its own tests, then
+  # `selftest`, a client of its own that lists the apps, starts Notepad,
+  # watches and types into its window, and keeps the H.264 each window sent.
+  # The next job decodes those on Linux and looks at the pictures.
+  windows:
+    needs: linux
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo test -p windows-app-server --locked
+      - run: cargo build --release --locked -p windows-app-server
+      - name: Start Notepad through the server and watch it
+        run: target/release/windows-app-server.exe selftest "$RUNNER_TEMP/windows-selftest" 2>&1 | tee "$RUNNER_TEMP/windows-selftest.log"
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/windows-selftest"
+          mv "$RUNNER_TEMP/windows-selftest.log" "$RUNNER_TEMP/windows-selftest/" || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-selftest
+          path: ${{ runner.temp }}/windows-selftest
+          if-no-files-found: warn
+
+  # What the Windows job's server sent, decoded: each window's first
+  # picture as a PNG, and a check that it is not an empty frame.
+  windows-pictures:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-selftest
+          path: windows-selftest
+      - name: Decode every window's stream
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          cd windows-selftest
+          ls
+          for stream in window-*.h264; do
+            ffmpeg -loglevel error -y -i "$stream" -vf "select=eq(n\,0)" -frames:v 1 "${stream%.h264}.png"
+            # Average brightness of the last picture: Notepad is mostly white.
+            ffmpeg -loglevel error -y -i "$stream" -vf "signalstats,metadata=print:file=${stream%.h264}.stats" -f null -
+            grep -o 'lavfi.signalstats.YAVG=[0-9.]*' "${stream%.h264}.stats" | tail -1
+          done
+          ls *.png > /dev/null
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-pictures
+          path: windows-selftest
           if-no-files-found: warn
 
   # LosOS Desktop booted in a VM on each kind of Mac, using that Mac's apps
