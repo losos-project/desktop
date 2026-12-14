@@ -8,6 +8,7 @@
 //! connect from.
 
 mod client;
+mod readback;
 mod watching;
 
 use std::net::TcpListener;

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use app_windows_protocol::{Message, Text, Video, WindowInfo, WindowKind, WindowRef};
 
 use super::client::Client;
+use super::readback::Readback;
 use crate::encode::Annex;
 
 /// What one window's stream looked like.
@@ -26,7 +27,7 @@ pub struct Watching<'a> {
     out: &'a Path,
     windows: BTreeMap<u32, WindowInfo>,
     seen: BTreeMap<u32, Seen>,
-    typed: Option<Instant>,
+    typed: Option<(u32, Instant)>,
     first_picture: Option<Instant>,
     finish: Option<Instant>,
 }
@@ -93,10 +94,11 @@ impl<'a> Watching<'a> {
     /// Once a window has pictures: focus it, type, watch the typing
     /// arrive, then finish.
     fn type_when_ready(&mut self, client: &mut Client) -> Result<(), String> {
-        let ready = self
-            .windows
-            .values()
-            .find(|w| w.kind == WindowKind::Normal && self.seen.contains_key(&w.window));
+        let ready = self.windows.values().find(|w| {
+            w.kind == WindowKind::Normal
+                && w.title.contains("Notepad")
+                && self.seen.contains_key(&w.window)
+        });
         let waited = self
             .first_picture
             .is_some_and(|t| t.elapsed() > Duration::from_secs(3));
@@ -109,7 +111,7 @@ impl<'a> Watching<'a> {
             window,
             text: "Hello from LosOS".into(),
         }))?;
-        self.typed = Some(Instant::now());
+        self.typed = Some((window, Instant::now()));
         self.finish = Some(Instant::now() + Duration::from_secs(5));
         Ok(())
     }
@@ -121,8 +123,13 @@ impl<'a> Watching<'a> {
                 s.pictures, s.keyframes, s.size.0, s.size.1, s.sps, s.idr
             );
         }
-        if self.typed.is_none() {
-            return Err("no window sent any pictures".into());
+        let Some((window, _)) = self.typed else {
+            return Err("Notepad sent no pictures".into());
+        };
+        let shown = Readback::of(window)?;
+        println!("Notepad shows {shown:?}");
+        if !shown.contains("Hello from LosOS") {
+            return Err("what was typed did not arrive in Notepad".into());
         }
         let good = self
             .seen

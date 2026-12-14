@@ -170,7 +170,8 @@ jobs:
           cd windows-selftest
           ls
           for stream in window-*.h264; do
-            ffmpeg -loglevel error -y -i "$stream" -vf "select=eq(n\,0)" -frames:v 1 "${stream%.h264}.png"
+            # The last picture, which for Notepad has what was typed in it.
+            ffmpeg -loglevel error -y -i "$stream" -update 1 "${stream%.h264}.png"
             # Average brightness of the last picture: Notepad is mostly white.
             ffmpeg -loglevel error -y -i "$stream" -vf "signalstats,metadata=print:file=${stream%.h264}.stats" -f null -
             grep -o 'lavfi.signalstats.YAVG=[0-9.]*' "${stream%.h264}.stats" | tail -1

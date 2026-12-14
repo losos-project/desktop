@@ -1,6 +1,7 @@
 //! What the host asks of a window: raise, resize, close.
 
 use app_server_core::Tracked;
+use enigo::{Coordinate, Enigo, Mouse, Settings};
 use uiautomation::patterns::{UITransformPattern, UIWindowPattern};
 
 use crate::uia::Desktop;
@@ -15,6 +16,13 @@ impl Windows {
     ///
     /// When Windows will not.
     pub fn raise(window: u32) -> Result<(), String> {
+        // Windows gives the foreground only to a program whose input was
+        // the last there was; a nudge of the pointer, put right at once,
+        // makes this program that one.
+        if let Ok(mut enigo) = Enigo::new(&Settings::default()) {
+            let _ = enigo.move_mouse(1, 0, Coordinate::Rel);
+            let _ = enigo.move_mouse(-1, 0, Coordinate::Rel);
+        }
         Desktop::new()?
             .window(window)?
             .set_focus()
