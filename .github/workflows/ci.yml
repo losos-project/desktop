@@ -539,16 +539,17 @@ jobs:
           # The installer ISO goes first, apart from the rest. It holds copies
           # of three squashfs layers (over 22 GB together) that nothing needs
           # once it exists, and the runner's disk was full before the release's
-          # own build could write its files. Deleting them in between gives
-          # that build the room. `nix build` skips what is already built, so
+          # own build could write its files. Deleting them, and the disk
+          # image's repart output, in between gives that build and the flake
+          # check the room. `nix build` skips what is already built, so
           # the release still finds the ISO.
           timeout --signal=INT 300m nix build --impure -L --keep-going --max-jobs 1 --out-link installer-iso .#installer \
             2>&1 | tee build.log "$RUNNER_TEMP/nix-build.log"
           status=${PIPESTATUS[0]}
           if [ "$status" = 0 ]; then
             df -h /
-            nix eval --impure --json .#installer.scratch | jq -r '.[]' \
-              | xargs -r nix-store --delete || echo "::warning::Could not delete the installer's build layers."
+            { nix eval --impure --json .#installer.scratch; nix eval --impure --json .#image.scratch; } \
+              | jq -r '.[]' | xargs -r nix-store --delete || echo "::warning::Could not delete the installer's build layers."
             df -h /
             left=$((300 * 60 - SECONDS))
             [ "$left" -ge 600 ] || left=600
