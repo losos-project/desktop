@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Delete the big store paths this CI job built since it imported what prebuild
+# compiled, once nothing refers to them: the images and disks a VM test or a
+# check made, which are over 10 GB apiece and filled the runner's disk.
+#
+# A path is deleted when it is not a GC root's (the release's and installer's
+# out-links are), was not in the store when the job noted what came prebuilt
+# ($RUNNER_TEMP/prebuilt.txt), and is over 256 MiB. Small paths stay, so the
+# next test does not fetch its toolchain again. What a later step needs again
+# is built again.
+set -uo pipefail
+
+prebuilt="${RUNNER_TEMP:?}/prebuilt.txt"
+[ -s "$prebuilt" ] || exit 0
+
+nix-store --gc --print-dead | sort > "$RUNNER_TEMP/dead.txt"
+sort "$prebuilt" | comm -23 "$RUNNER_TEMP/dead.txt" - \
+  | grep -v '\.drv$' \
+  | xargs -r nix path-info -s 2> /dev/null \
+  | awk '$2 > 268435456 { print $1 }' \
+  | xargs -r nix-store --delete > /dev/null 2>&1
+df -h / | tail -n 1
+exit 0
