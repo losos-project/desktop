@@ -23,6 +23,7 @@
   linkFarm,
   pkg-config,
   lld,
+  aws-lc,
   libxkbcommon,
   wayland,
   libGL,
@@ -93,6 +94,13 @@ let
   # These override the release profile, and the wasm-plugin profile that
   # inherits it, so the crates ship ordinary object code. More codegen
   # units and fewer parallel jobs keep peak RSS down on memory-tight hosts.
+  # The agent's HTTP client (ureq 3, since derisk's model downloads) brings
+  # rustls and aws-lc-sys as its crypto provider. nixpkgs' cargo setup hook
+  # forces AWS_LC_SYS_USE_SYSTEM=1 on every build, and the build script then
+  # panics unless a system AWS-LC is found; aws-lc is that install, found
+  # through pkg-config, as in pm.nix.
+  awsLc = aws-lc;
+
   cargoEnv = {
     CARGO_PROFILE_RELEASE_LTO = "off";
     CARGO_PROFILE_WASM_PLUGIN_LTO = "off";
@@ -328,7 +336,10 @@ let
     # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
     # through pkg-config, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
-    buildInputs = [ libxkbcommon ];
+    buildInputs = [
+      libxkbcommon
+      awsLc
+    ];
 
     # Its desktop entry claims the derisk-agent: links the palette opens.
     postInstall = ''
@@ -406,6 +417,7 @@ rustPlatform.buildRustPackage {
   ];
   buildInputs = [
     libxkbcommon
+    awsLc
     wayland
     libGL
     libinput
