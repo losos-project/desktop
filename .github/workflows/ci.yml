@@ -599,36 +599,24 @@ jobs:
             > checks.json
           jq -r 'to_entries[] | select(.value == "") | .key' checks.json > builds.txt
           jq -r 'to_entries[] | select(.value != "") | .key' checks.json > vm-tests.txt
-          {
-            sed "s|^|.#checks.$system.|" builds.txt
-            sed "s|^|.#checks.$system.|; s|$|.driver|" vm-tests.txt
-          } > targets.txt
           echo "system=$system" >> "$GITHUB_OUTPUT"
 
-          # One target at a time, with the disk watched. The x86_64 runner
-          # filled up here ("No space left on device" takes the runner's own
-          # log with it, so the job fails with nothing to read). Below 30 GB
-          # free, delete what this job built or fetched since the prebuilt
-          # import and nothing holds: the checks and drivers built so far, which
-          # the next step builds again if it needs them. Below 3 GB after
-          # that, stop with the largest paths listed.
+          # The checks that are plain builds, one at a time, each followed by
+          # tools/ci-reclaim. The x86_64 runner's disk filled here twice
+          # ("No space left on device" takes the runner's own log with it, so
+          # the job fails with nothing to read): the images each VM test boots
+          # are 10 GB or more apiece, and the 16 GB /usr slot doubled them.
+          # A VM test's driver is only evaluated here; the next step builds it
+          # when it runs the test, and drops it after.
           failed=0
-          while read -r target; do
-            avail=$(df --output=avail -k / | tail -n 1)
-            echo "== $target ($((avail / 1024 / 1024)) GB free)"
-            if [ "$avail" -lt $((30 * 1024 * 1024)) ]; then
-              nix-store --gc --print-dead | sort > dead.txt
-              sort "$RUNNER_TEMP/prebuilt.txt" | comm -23 dead.txt - | xargs -r nix-store --delete > /dev/null 2>&1 || true
-              df -h /
-              avail=$(df --output=avail -k / | tail -n 1)
-              if [ "$avail" -lt $((3 * 1024 * 1024)) ]; then
-                echo "::error::The runner's disk is full before $target. Largest store paths:"
-                nix path-info --all -S | sort -k2 -n -r | head -n 25
-                exit 1
-              fi
-            fi
-            nix build --impure -L --keep-going --max-jobs 1 --no-link "$target" || failed=1
-          done < targets.txt
+          while read -r name; do
+            echo "== checks.$system.$name ($(df --output=avail -k / | tail -n 1 | awk '{print int($1 / 1024 / 1024)}') GB free)"
+            nix build --impure -L --keep-going --max-jobs 1 --no-link ".#checks.$system.$name" || failed=1
+            tools/ci-reclaim
+          done < builds.txt
+          while read -r name; do
+            nix eval --impure --raw ".#checks.$system.$name.driver.drvPath" > /dev/null || failed=1
+          done < vm-tests.txt
           df -h /
           exit "$failed"
 
@@ -650,15 +638,6 @@ jobs:
             echo "$SYSTEM has no VM tests."
             exit 0
           fi
-          left=$(( JOB_MINUTES * 60 - ($(date +%s) - $(cat "$RUNNER_TEMP/job-started")) - 20 * 60 ))
-          mapfile -t tests < <(sed "s|^|.#checks.$SYSTEM.|" vm-tests.txt)
-          status=124
-          if [ "$left" -gt 0 ]; then
-            set +e
-            timeout --signal=INT --kill-after=2m "$left" nix build --impure -L --keep-going --max-jobs 1 --no-link "${tests[@]}"
-            status=$?
-            set -e
-          fi
           failed=0
           {
             echo "### VM tests ($SYSTEM)"
@@ -666,23 +645,32 @@ jobs:
             echo "| Test | Result |"
             echo "| --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
+          # One test at a time: its driver brings the disks and images it
+          # boots, which are over 10 GB apiece, and tools/ci-reclaim drops
+          # them before the next test.
           while read -r name; do
-            # A test passed when its output is a valid store path. Nix leaves
-            # a failed build's output on disk, unregistered, so the path
-            # merely existing proved nothing: every failure read as passed.
-            if nix path-info "$(jq -r --arg n "$name" '.[$n]' checks.json)" > /dev/null 2>&1; then
-              result=passed
-            elif [ "$status" = 124 ]; then
-              result="did not finish in the time the job had left"
-              failed=$((failed + 1))
+            left=$(( JOB_MINUTES * 60 - ($(date +%s) - $(cat "$RUNNER_TEMP/job-started")) - 20 * 60 ))
+            if [ "$left" -le 0 ]; then
+              result="did not start in the time the job had left"
             else
-              result=failed
-              failed=$((failed + 1))
+              set +e
+              timeout --signal=INT --kill-after=2m "$left" nix build --impure -L --keep-going --max-jobs 1 --no-link ".#checks.$SYSTEM.$name"
+              status=$?
+              set -e
+              if [ "$status" = 0 ]; then
+                result=passed
+              elif [ "$status" = 124 ]; then
+                result="did not finish in the time the job had left"
+              else
+                result=failed
+              fi
+              tools/ci-reclaim
             fi
-            echo "| \`checks.$SYSTEM.$name\` | $result |" >> "$GITHUB_STEP_SUMMARY"
             if [ "$result" != passed ]; then
+              failed=$((failed + 1))
               echo "::warning title=VM test $name::checks.$SYSTEM.$name $result. This does not fail the job; its log is above."
             fi
+            echo "| \`checks.$SYSTEM.$name\` | $result |" >> "$GITHUB_STEP_SUMMARY"
           done < vm-tests.txt
           echo "$failed of $(wc -l < vm-tests.txt) VM test(s) did not pass."
 
