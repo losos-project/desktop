@@ -156,6 +156,13 @@ in
           jq
           mtools
         ];
+        # The repart output this disk is a copy of. CI deletes it once the
+        # disk is built (nix eval .#image.scratch), to leave room for the
+        # flake check: nothing refers to it, and it is as large as the disk.
+        passthru.scratch = [
+          image
+        ]
+        ++ lib.optional (config.system.build ? intermediateImage) config.system.build.intermediateImage;
       }
       ''
         mkdir $out
