@@ -224,6 +224,7 @@ in
           if status()["state"] == "new":
               alice("systemctl --user start android-app-support-setup.service")
           last = None
+          retries = 0
           for tick in range(720):
               now = status()
               if (now["state"], now["detail"]) != last:
@@ -236,6 +237,16 @@ in
                   print(machine.execute(
                       "journalctl --no-pager -n 300 _UID=60001 | grep -v __unw_add_dynamic_fde"
                   )[1])
+                  # The Pixel's first start, three levels of KVM down, has
+                  # not come up in some runs; the setup keeps what it
+                  # downloaded, so it is run again, twice at most.
+                  if now["state"] == "failed" and retries < 2:
+                      retries += 1
+                      print(f"the setup stopped: {now['detail']}; running it again ({retries} of 2)", flush=True)
+                      alice("systemctl --user start android-app-support-setup.service")
+                      last = None
+                      machine.sleep(30)
+                      continue
                   raise Exception(f"the setup stopped: {now['detail']}")
               # The window as the setup goes, once every five minutes.
               if tick % 60 == 30:
