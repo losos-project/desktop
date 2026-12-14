@@ -14,6 +14,8 @@ variants (light, dark and their left-handed twins). Nothing else in the theme
 changes, and the themes keep their names, so a theme file that names
 `phinger-cursors-dark` gets the same hand.
 
+![The arrow, the hand over a link and the text beam in Adwaita, above the same three in Phinger, where the hand is the middle finger](images/cursor-theme.png)
+
 ## Where the name comes from
 
 - **The pointer on screen.** derisk's compositor draws it for the login
