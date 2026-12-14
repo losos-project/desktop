@@ -612,24 +612,80 @@ jobs:
           jq -r 'to_entries[] | select(.value != "") | .key' checks.json > vm-tests.txt
           echo "system=$system" >> "$GITHUB_OUTPUT"
 
-          # The checks that are plain builds, one at a time, each followed by
-          # tools/ci-reclaim. The x86_64 runner's disk filled here twice
-          # ("No space left on device" takes the runner's own log with it, so
-          # the job fails with nothing to read): the images each VM test boots
-          # are 10 GB or more apiece, and the 16 GB /usr slot doubled them.
-          # A VM test's driver is only evaluated here; the next step builds it
-          # when it runs the test, and drops it after.
+          # The plain checks are built in slices below, a step apiece, one
+          # check at a time with tools/ci-reclaim after each. The x86_64
+          # runner's disk filled here twice ("No space left on device" takes
+          # the runner's own log with it, so the job fails with nothing to
+          # read) and then the runner was lost after 2 h 24 min inside one
+          # long step: a step that dies loses its log, so each slice is its
+          # own step and the earlier slices' logs survive. A VM test's driver is
+          # only evaluated here; the next step builds it when it runs the test,
+          # and drops it after.
+          split -n l/8 -d builds.txt builds.txt.
           failed=0
-          while read -r name; do
-            echo "== checks.$system.$name ($(df --output=avail -k / | tail -n 1 | awk '{print int($1 / 1024 / 1024)}') GB free)"
-            nix build --impure -L --keep-going --max-jobs 1 --no-link ".#checks.$system.$name" || failed=1
-            tools/ci-reclaim
-          done < builds.txt
           while read -r name; do
             nix eval --impure --raw ".#checks.$system.$name.driver.drvPath" > /dev/null || failed=1
           done < vm-tests.txt
           df -h /
           exit "$failed"
+
+      - name: Build the checks (1 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 00
+
+      - name: Build the checks (2 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 01
+
+      - name: Build the checks (3 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 02
+
+      - name: Build the checks (4 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 03
+
+      - name: Build the checks (5 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 04
+
+      - name: Build the checks (6 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 05
+
+      - name: Build the checks (7 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 06
+
+      - name: Build the checks (8 of 8)
+        if: steps.check.outputs.system != ''
+        env:
+          SYSTEM: ${{ steps.check.outputs.system }}
+        run: tools/ci-check-chunk 07
+
+      - name: Settle the checks
+        if: steps.check.outputs.system != ''
+        run: |
+          df -h /
+          if [ -s "$RUNNER_TEMP/failed-checks" ]; then
+            echo "These checks did not build:"
+            sed 's/^/  /' "$RUNNER_TEMP/failed-checks"
+            exit 1
+          fi
 
       # The VM tests boot the image under QEMU (KVM on x86_64; aarch64 has
       # none). A test that fails, or does not finish in the time the job has
