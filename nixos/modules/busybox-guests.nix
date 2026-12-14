@@ -260,6 +260,12 @@ let
             path
             mdevConf
             config'.system.modulesTree
+            # /init's PATH while it makes the links below: once the host's
+            # store is mounted over the initrd's, its applets are the
+            # host's too, and a host whose closure lacks them ("mkdir: not
+            # found", every link missing) leaves the machine without its
+            # configuration.
+            busybox
           ]
           ++ lib.attrValues files;
 
