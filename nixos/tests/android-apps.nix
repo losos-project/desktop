@@ -128,7 +128,7 @@ in
           machine.sleep(2)
           machine.screenshot("desktop")
 
-      with subtest("the network reaches Google"):
+      def sys_net_report():
           # sys-net answers DNS at 10.139.0.1 as the forwarder; anywhere
           # it does not, this carries the bridge state and sys-net's own
           # console (netd's log) into the output to say why.
@@ -136,7 +136,6 @@ in
               "ip -br link; ip -br addr;"
               " ip route show table 254; ip route show table 100;"
               " ip rule; ping -c1 -W2 10.139.0.1 || true;"
-              " nft list table bridge losos-machine-labels || true;"
               " virsh domstate sys-net 2>&1;"
               " timeout 5 virsh domstats sys-net --cpu 2>&1 | grep cpu_time"
               " || echo 'domstats hung: the machine monitor is not answering';"
@@ -151,12 +150,23 @@ in
               " ls /var/lib/losos-service-machines/sys-net/ 2>&1;"
               " journalctl --no-pager -n 60 -u libvirtd -u systemd-machined"
               " -u 'qemu-1-sys-net' -u losos-service-machine-sys-net-start"
-              " -u losos-service-machine-sys-net-graph 2>&1 | tail -n 60",
-          )[1])
-          machine.wait_until_succeeds(
-              "curl -fsS -o /dev/null https://dl.google.com/android/repository/repository2-3.xml",
-              timeout=300,
-          )
+              " -u losos-service-machine-sys-net-graph 2>&1 | tail -n 60;"
+              " echo '--- sys-net console'; tail -n 80 /var/log/libvirt/qemu/sys-net-console.log 2>&1;"
+              " echo '--- qemu'; tail -n 20 /var/log/libvirt/qemu/sys-net.log 2>&1;"
+              " echo '--- cpu'; top -b -n1 | head -n 15",
+          )[1], flush=True)
+
+      with subtest("the network reaches Google"):
+          # The report is read when the wait gives up, which is when sys-net's
+          # state says why, not at its start, when it is still booting.
+          try:
+              machine.wait_until_succeeds(
+                  "curl -fsS -o /dev/null https://dl.google.com/android/repository/repository2-3.xml",
+                  timeout=300,
+              )
+          except Exception:
+              sys_net_report()
+              raise
 
       with subtest("Android app support sets up and boots the Pixel"):
           print(alice("android-app-support status"))
