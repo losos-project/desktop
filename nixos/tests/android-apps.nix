@@ -32,6 +32,13 @@ in
       memorySize = 10240;
       cores = 4;
     };
+
+    # The network machine runs three levels of KVM down on the runner, and
+    # with Kicksecure's kernel command line (slab_debug=FZ, init_on_free,
+    # a shuffled page allocator) it sat at full CPU for the test's whole hour
+    # in some runs with nothing on its console, before its init ran. The test
+    # is of Android and the network, not of that hardening.
+    losos.busyboxGuests.sys-net.kicksecure.enable = lib.mkForce false;
   };
 
   testScript =
