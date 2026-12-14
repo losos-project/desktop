@@ -10,7 +10,7 @@ pub trait Pixels {
 impl Pixels for f64 {
     fn pixels(self) -> i32 {
         // Parsing is the one conversion Rust checks; `as` would clip.
-        format!("{self:.0}").parse().unwrap_or_default()
+        format!("{:.0}", self.round()).parse().unwrap_or_default()
     }
 }
 
