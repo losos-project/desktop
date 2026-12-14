@@ -15,11 +15,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_COMMAND,
 };
 
-use crate::windows::handle_of;
+use crate::tracker::Geometry;
 
 /// The menus of a window, or none.
 pub fn read(window: u32) -> Vec<Menu> {
-    let bar = unsafe { GetMenu(handle_of(window)) };
+    let bar = unsafe { GetMenu(Geometry::handle_of(window)) };
     if bar.0.is_null() {
         return Vec::new();
     }
@@ -87,7 +87,7 @@ pub fn activate(window: u32, item: &str) -> Result<(), String> {
     let id: usize = item.parse().map_err(|_| format!("no menu item {item}"))?;
     unsafe {
         PostMessageW(
-            Some(handle_of(window)),
+            Some(Geometry::handle_of(window)),
             WM_COMMAND,
             WPARAM(id & 0xFFFF),
             LPARAM(0),

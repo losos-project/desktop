@@ -6,72 +6,25 @@
 //! Windows draws with the GPU where there is one and with WARP, its software
 //! rasterizer, where there is not, which is what a QEMU guest has.
 
+mod device;
+
 use windows::core::{factory, Interface};
 use windows::Graphics::Capture::{
     Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession,
 };
-use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Graphics::SizeInt32;
-use windows::Win32::Foundation::{HMODULE, HWND};
-use windows::Win32::Graphics::Direct3D::{
-    D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP,
-};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_BIND_FLAG,
-    D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAPPED_SUBRESOURCE,
-    D3D11_MAP_READ, D3D11_RESOURCE_MISC_FLAG, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
-    D3D11_USAGE_STAGING,
+    ID3D11Texture2D, D3D11_BIND_FLAG, D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_MAPPED_SUBRESOURCE,
+    D3D11_MAP_READ, D3D11_RESOURCE_MISC_FLAG, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
 };
-use windows::Win32::Graphics::Dxgi::IDXGIDevice;
-use windows::Win32::System::WinRT::Direct3D11::{
-    CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess,
-};
+use windows::Win32::System::WinRT::Direct3D11::IDirect3DDxgiInterfaceAccess;
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
 
 use crate::convert::{bgra_to_nv12, Crop};
 
-/// A Direct3D device to capture with, and the same as WinRT knows it.
-pub struct Device {
-    d3d: ID3D11Device,
-    context: ID3D11DeviceContext,
-    winrt: IDirect3DDevice,
-    /// "hardware" or "software", as Direct3D draws.
-    pub driver: &'static str,
-}
-
-impl Device {
-    pub fn new() -> windows::core::Result<Self> {
-        let make = |driver: D3D_DRIVER_TYPE| unsafe {
-            let mut device = None;
-            let mut context = None;
-            D3D11CreateDevice(
-                None,
-                driver,
-                HMODULE::default(),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                None,
-                D3D11_SDK_VERSION,
-                Some(&mut device),
-                None,
-                Some(&mut context),
-            )
-            .map(|()| (device.unwrap(), context.unwrap()))
-        };
-        let (driver, (d3d, context)) = match make(D3D_DRIVER_TYPE_HARDWARE) {
-            Ok(pair) => ("hardware", pair),
-            Err(_) => ("software", make(D3D_DRIVER_TYPE_WARP)?),
-        };
-        let winrt: IDirect3DDevice =
-            unsafe { CreateDirect3D11DeviceFromDXGIDevice(&d3d.cast::<IDXGIDevice>()?)? }.cast()?;
-        Ok(Device {
-            d3d,
-            context,
-            winrt,
-            driver,
-        })
-    }
-}
+pub use device::Device;
 
 /// One window being captured.
 pub struct Capture {

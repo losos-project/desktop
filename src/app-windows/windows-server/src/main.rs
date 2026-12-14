@@ -35,7 +35,7 @@ mod selftest;
 #[cfg(windows)]
 mod server;
 #[cfg(windows)]
-mod windows;
+mod tracker;
 
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
