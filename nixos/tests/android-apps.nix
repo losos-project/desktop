@@ -21,6 +21,12 @@ in
 {
   name = "losos-desktop-android-apps";
 
+  # Two hours twenty: the Pixel's first start, three levels of KVM down, took
+  # more than half an hour of the default hour on some runners, and the
+  # setup is run again when it fails (below), which needs the time of a
+  # second start. CI stops the driver at two and a half hours.
+  globalTimeout = 8400;
+
   node.pkgsReadOnly = false;
 
   nodes.machine = {
@@ -232,7 +238,7 @@ in
               alice("systemctl --user start android-app-support-setup.service")
           last = None
           retries = 0
-          for tick in range(720):
+          for tick in range(1500):
               now = status()
               if (now["state"], now["detail"]) != last:
                   print(f"[{tick * 5:4d}s] {now['state']}: {now['detail']}")
@@ -261,7 +267,7 @@ in
               nudge()
               machine.sleep(5)
           else:
-              raise Exception("the Pixel was not running after an hour")
+              raise Exception("the Pixel was not running in time")
           machine.screenshot("android-app-support-running")
           # What Android draws with, and that it is Google's Android 17.
           print(alice("android-app-support gpu"))
