@@ -37,9 +37,13 @@ let
     # driver from it.
     killall mdev 2>/dev/null
     mdev -d
-    for alias in $(cat /sys/bus/*/devices/*/modalias 2>/dev/null | sort -u); do
-      modprobe -b -q "$alias"
-    done
+    # One modprobe for fifty aliases, not one each: it reads the whole
+    # tree's index on every run, and a machine on a slow (nested) CPU spent
+    # its first twenty minutes on it with nothing on the console. The
+    # console says where it is.
+    echo "losos-guest: offering the host's drivers to the devices ($(cut -d' ' -f1 /proc/uptime) s)" >&2
+    cat /sys/bus/*/devices/*/modalias 2>/dev/null | sort -u | xargs -n 50 modprobe -b -q -a
+    echo "losos-guest: drivers offered ($(cut -d' ' -f1 /proc/uptime) s)" >&2
     true
   '';
 in
