@@ -257,7 +257,20 @@ in
               "echo '985f5181d48bb6bafd54083a048b391271e0ab28385881cc41294fb01a222762  /tmp/fdroid.apk'"
               " | sha256sum -c -"
           )
-          alice("android-app-support install /tmp/fdroid.apk")
+          # The emulator runs three levels of KVM down, and its adb link has
+          # dropped mid-install ("connection terminated: read failed"): the
+          # install starts it again if it is down, so it is tried again.
+          for attempt in range(3):
+              try:
+                  alice("android-app-support install /tmp/fdroid.apk")
+                  break
+              except Exception:
+                  print(machine.execute(
+                      "journalctl --no-pager -n 80 _UID=60001 | grep -v __unw_add_dynamic_fde"
+                  )[1])
+                  if attempt == 2:
+                      raise
+                  machine.sleep(30)
           alice("test -e /home/alice/.local/share/applications/android-org.fdroid.fdroid.desktop")
           # As the app grid opens it: by its desktop entry.
           alice("derisk launch android-org.fdroid.fdroid.desktop")
