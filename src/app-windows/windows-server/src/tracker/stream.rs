@@ -2,28 +2,22 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use app_server_core::{Hub, Tracked};
 use app_windows_protocol::Video;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
-use super::Geometry;
-use crate::capture::{Capture, Device};
-use crate::convert::Crop;
+use crate::capture::{Grab, Latest, Waited};
 use crate::encode::Encoder;
 
 /// What one window's thread works with.
 pub struct Stream<'a> {
     hub: &'a Arc<Hub>,
     id: u32,
-    window: HWND,
     tracked: &'a Tracked,
+    latest: Arc<Latest>,
     encoder: Option<Encoder>,
-    /// The last picture, for a viewer that needs one while nothing moves.
-    last: Option<(Vec<u8>, u32, u32)>,
+    epoch: Instant,
     sent: bool,
 }
 
@@ -32,115 +26,87 @@ impl<'a> Stream<'a> {
         Stream {
             hub,
             id,
-            window: Geometry::handle_of(id),
             tracked,
+            latest: Arc::new(Latest::default()),
             encoder: None,
-            last: None,
+            epoch: Instant::now(),
             sent: false,
         }
     }
 
-    /// The window's pictures until told to stop or it cannot be captured
-    /// any longer.
-    pub fn run(mut self, stop: &AtomicBool) -> windows::core::Result<()> {
-        unsafe {
-            CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
-        }
-        let mut capture = Capture::new(Device::new()?, self.window)?;
-        let epoch = Instant::now();
-        let mut nv12 = Vec::new();
-        while !stop.load(Ordering::Relaxed) {
-            let window = self.window;
-            let got = capture.next(|content| Some(Self::crop(window, content)), &mut nv12)?;
-            let again = self.tracked.keyframe.load(Ordering::Relaxed);
-            let (width, height) = match (got, &self.last) {
-                (Some((w, h)), _) => {
-                    self.last = Some((nv12.clone(), w, h));
-                    (w, h)
+    /// The window's pictures until told to stop or it cannot be captured.
+    ///
+    /// # Errors
+    ///
+    /// When capturing or encoding fails.
+    pub fn run(mut self, stop: &AtomicBool) -> Result<(), String> {
+        let control = Grab::start(self.id, &self.latest)?;
+        let mut seen = 0;
+        let mut outcome = Ok(());
+        while !stop.load(Ordering::Relaxed) && outcome.is_ok() {
+            let (waited, count) = self.latest.wait(seen, Duration::from_millis(50));
+            outcome = match waited {
+                Waited::Closed => break,
+                Waited::Fresh => {
+                    seen = count;
+                    self.send()
                 }
                 // Nothing new on the window, but a viewer that just joined
                 // or lost its place needs a picture to start from.
-                (None, Some((old, w, h))) if again => {
-                    nv12.clone_from(old);
-                    (*w, *h)
-                }
-                _ => {
-                    thread::sleep(Duration::from_millis(4));
-                    continue;
-                }
+                Waited::Idle if self.tracked.keyframe.load(Ordering::Relaxed) => self.send(),
+                Waited::Idle => Ok(()),
             };
-            self.send(&nv12, width, height, epoch.elapsed().as_micros() as u64)?;
         }
-        Ok(())
+        let _ = control.stop();
+        outcome
     }
 
-    /// Pictures of a window have either its whole rectangle, invisible
-    /// borders and all, or only what shows.
-    fn crop(window: HWND, content: windows::Graphics::SizeInt32) -> Crop {
-        let outer = Geometry::rect_of(window);
-        let frame = Geometry::frame_of(window);
-        let (cw, ch) = (i64::from(content.Width), i64::from(content.Height));
-        let whole = (
-            i64::from(outer.right - outer.left),
-            i64::from(outer.bottom - outer.top),
-        ) == (cw, ch);
-        if whole {
-            Crop {
-                x: (frame.left - outer.left).max(0) as usize,
-                y: (frame.top - outer.top).max(0) as usize,
-                width: (frame.right - frame.left).max(0) as usize,
-                height: (frame.bottom - frame.top).max(0) as usize,
-            }
-        } else {
-            Crop {
-                x: 0,
-                y: 0,
-                width: cw.max(0) as usize,
-                height: ch.max(0) as usize,
-            }
-        }
+    /// Encodes the newest picture and hands it to the hub.
+    fn send(&mut self) -> Result<(), String> {
+        let latest = self.latest.clone();
+        latest
+            .read(|bgra, width, height| self.encode(bgra, width, height))
+            .unwrap_or(Ok(()))
     }
 
-    fn send(
-        &mut self,
-        picture: &[u8],
-        width: u32,
-        height: u32,
-        micros: u64,
-    ) -> windows::core::Result<()> {
+    fn encode(&mut self, bgra: &[u8], width: u32, height: u32) -> Result<(), String> {
         let keyframe = &self.tracked.keyframe;
+        let size = (width & !1, height & !1);
         if self
             .encoder
             .as_ref()
-            .is_none_or(|e| (e.width, e.height) != (width, height))
+            .is_none_or(|e| (e.width, e.height) != size)
         {
             self.encoder = Some(Encoder::new(width, height)?);
             keyframe.store(true, Ordering::Relaxed);
         }
-        let encoder = self.encoder.as_mut().unwrap();
+        let Some(encoder) = self.encoder.as_mut() else {
+            return Ok(());
+        };
         if keyframe.swap(false, Ordering::Relaxed) {
             encoder.force_keyframe();
         }
-        for out in encoder.encode(picture, micros)? {
-            if !self.sent {
-                self.sent = true;
-                eprintln!(
-                    "window {}: first picture sent, {} bytes{}",
-                    self.id,
-                    out.data.len(),
-                    if out.keyframe { ", a keyframe" } else { "" }
-                );
-            }
-            let video = Video {
-                window: self.id,
-                width,
-                height,
-                keyframe: out.keyframe,
-                micros,
-                data: out.data,
-            };
-            self.hub.video(video, keyframe);
+        let Some(out) = encoder.encode(bgra, width)? else {
+            return Ok(());
+        };
+        if !self.sent {
+            self.sent = true;
+            eprintln!(
+                "window {}: first picture sent, {} bytes{}",
+                self.id,
+                out.data.len(),
+                if out.keyframe { ", a keyframe" } else { "" }
+            );
         }
+        let video = Video {
+            window: self.id,
+            width: size.0,
+            height: size.1,
+            keyframe: out.keyframe,
+            micros: u64::try_from(self.epoch.elapsed().as_micros()).unwrap_or(u64::MAX),
+            data: out.data,
+        };
+        self.hub.video(video, keyframe);
         Ok(())
     }
 }

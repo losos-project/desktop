@@ -6,7 +6,6 @@
 //! down) shown over the normal window of the same app behind it, which is
 //! the one it opened from.
 
-mod geometry;
 mod list;
 mod scan;
 mod stream;
@@ -18,25 +17,38 @@ use std::thread;
 use std::time::Duration;
 
 use app_server_core::Hub;
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
-pub use geometry::Geometry;
-
+use crate::apps::Apps;
+use crate::uia::Desktop;
+use list::Listed;
 use scan::Scanner;
 use streams::Streams;
+use sync::Changes;
 
-/// The window thread: forever, the window list, its changes, the streams.
-pub fn track(hub: &Arc<Hub>) {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-    }
-    let mut scanner = Scanner::new();
-    let mut streams = Streams::new();
-    loop {
-        thread::sleep(Duration::from_millis(100));
-        let listed = list::Listed::all();
-        let current = scanner.scan(&listed);
-        sync::sync(hub, &current);
-        streams.follow(hub, &current);
+/// The window thread.
+pub struct Tracker;
+
+impl Tracker {
+    /// Forever: the window list, its changes, the streams.
+    pub fn run(hub: &Arc<Hub>, apps: Arc<Apps>) {
+        let desktop = match Desktop::new() {
+            Ok(d) => d,
+            Err(e) => return eprintln!("tracking windows: {e}"),
+        };
+        let mut scanner = Scanner::new(apps);
+        let mut streams = Streams::new();
+        loop {
+            thread::sleep(Duration::from_millis(100));
+            let listed = match Listed::all(&desktop) {
+                Ok(listed) => listed,
+                Err(e) => {
+                    eprintln!("listing windows: {e}");
+                    continue;
+                }
+            };
+            let current = scanner.scan(&listed);
+            Changes::apply(hub, &current);
+            streams.follow(hub, &current);
+        }
     }
 }

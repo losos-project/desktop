@@ -1,92 +1,75 @@
 //! Keys, and text typed as it is.
 
-use std::collections::HashMap;
+use enigo::{Direction, Key, Keyboard};
 
-use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use super::{Held, Input};
+use crate::keymap::{Keys, Press};
 
-use crate::keymap::{self, Scan};
+impl Input {
+    fn send(&mut self, press: Press, direction: Direction) {
+        let Some(enigo) = self.enigo.as_mut() else {
+            return;
+        };
+        let _ = match press {
+            Press::Scan(scan) => enigo.raw(scan, direction),
+            Press::Virtual(key) => enigo.key(Key::Other(key), direction),
+        };
+    }
 
-use super::events::{scan_input, send, unicode_input};
+    /// The character a key press types, if it types one and is not part of
+    /// a shortcut.
+    fn typed(code: u32, modifiers: u32, text: Option<&str>) -> Option<&str> {
+        let mut chars = text?.chars();
+        let single = matches!((chars.next(), chars.next()), (Some(c), None)
+            if !c.is_control() && !c.is_whitespace());
+        (single && !Keys::is_modifier(code) && !Keys::is_shortcut(modifiers)).then_some(text?)
+    }
 
-/// How a key that is down went in, so its release matches.
-enum Held {
-    Scan(Scan),
-    Unicode(Vec<u16>),
-}
-
-#[derive(Default)]
-pub struct Keyboard {
-    held: HashMap<u32, Held>,
-}
-
-impl Keyboard {
     pub fn key(&mut self, code: u32, pressed: bool, modifiers: u32, text: Option<&str>) {
         if !pressed {
             match self.held.remove(&code) {
-                Some(Held::Scan(scan)) => send(&[scan_input(scan, false)]),
-                Some(Held::Unicode(units)) => {
-                    let ups: Vec<INPUT> = units.iter().map(|u| unicode_input(*u, false)).collect();
-                    send(&ups);
-                }
+                Some(Held::Press(press)) => self.send(press, Direction::Release),
+                Some(Held::Typed) => {}
                 None => {
-                    if let Some(scan) = keymap::scan(code) {
-                        send(&[scan_input(scan, false)]);
+                    if let Some(press) = Keys::press(code) {
+                        self.send(press, Direction::Release);
                     }
                 }
             }
-            return;
-        }
-        let typed = text
-            .filter(|t| {
-                let mut chars = t.chars();
-                matches!((chars.next(), chars.next()), (Some(c), None)
-                    if !c.is_control() && !c.is_whitespace())
-            })
-            .filter(|_| !keymap::is_modifier(code) && !keymap::is_shortcut(modifiers));
-        if let Some(text) = typed {
-            let units: Vec<u16> = text.encode_utf16().collect();
-            // A repeat of a key already down goes down again, as a held key
-            // repeats on a keyboard.
-            let downs: Vec<INPUT> = units.iter().map(|u| unicode_input(*u, true)).collect();
-            send(&downs);
-            self.held.insert(code, Held::Unicode(units));
-        } else if let Some(scan) = keymap::scan(code) {
-            send(&[scan_input(scan, true)]);
-            self.held.insert(code, Held::Scan(scan));
+        } else if let Some(text) = Self::typed(code, modifiers, text) {
+            if let Some(enigo) = self.enigo.as_mut() {
+                let _ = enigo.text(text);
+            }
+            self.held.insert(code, Held::Typed);
+        } else if let Some(press) = Keys::press(code) {
+            self.send(press, Direction::Press);
+            self.held.insert(code, Held::Press(press));
         }
     }
 
-    /// Lets go of everything held: keys a host that went away was holding
-    /// would stay down on the guest.
+    /// Lets go of every key still held down.
     pub fn release_all(&mut self) {
         let codes: Vec<u32> = self.held.keys().copied().collect();
         for code in codes {
             self.key(code, false, 0, None);
         }
     }
-}
 
-/// Types text as it is, for what the host's layout or input method
-/// composed.
-pub fn text(text: &str) {
-    let mut inputs = Vec::new();
-    for c in text.chars() {
-        if c == '\n' || c == '\r' {
-            let enter = Scan {
-                code: 0x1C,
-                extended: false,
-            };
-            inputs.push(scan_input(enter, true));
-            inputs.push(scan_input(enter, false));
-            continue;
-        }
-        let mut units = [0u16; 2];
-        for unit in c.encode_utf16(&mut units) {
-            inputs.push(unicode_input(*unit, true));
-            inputs.push(unicode_input(*unit, false));
+    /// Types text as it is, for what the host's layout or input method
+    /// composed.
+    pub fn text(&mut self, text: &str) {
+        for (i, line) in text.split(['\n', '\r']).enumerate() {
+            if i > 0 {
+                self.send(Press::Scan(0x1C), Direction::Click);
+            }
+            if let Some(enigo) = self.enigo.as_mut() {
+                let _ = enigo.text(line);
+            }
         }
     }
-    if !inputs.is_empty() {
-        send(&inputs);
+
+    /// Presses and releases Escape, which closes a menu.
+    pub fn escape(&mut self) {
+        self.send(Press::Scan(0x01), Direction::Click);
     }
 }

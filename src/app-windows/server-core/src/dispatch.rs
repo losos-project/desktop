@@ -6,6 +6,7 @@ use std::sync::Arc;
 use app_windows_protocol::{self as protocol, Message, WindowRef};
 
 use crate::connection::Connection;
+use crate::locked::Locked;
 use crate::{Guest, Hub, Session, Tracked};
 
 /// A connection's messages, handled against one guest.
@@ -63,7 +64,7 @@ impl<'a, G: Guest> Dispatch<'a, G> {
     /// Everything already open, as if it had just opened, each with a
     /// keyframe coming so this connection can start decoding.
     fn watch(&self) {
-        let windows: Vec<Tracked> = self.hub.windows.lock().unwrap().values().cloned().collect();
+        let windows: Vec<Tracked> = self.hub.windows.locked().values().cloned().collect();
         self.session.begin_watching();
         for w in windows {
             self.session.reply(&Message::WindowOpened(w.info.clone()));
@@ -76,11 +77,11 @@ impl<'a, G: Guest> Dispatch<'a, G> {
         let failed = match message {
             Message::FileStart(start) => {
                 let name = start.name.clone();
-                state.incoming.start(start).map(|()| {
+                state.incoming.start(&start).map(|()| {
                     eprintln!("connection {}: receiving {name}", session.id());
                 })
             }
-            Message::FileData(data) => state.incoming.data(data),
+            Message::FileData(data) => state.incoming.data(&data),
             Message::FileEnd(protocol::FileRef { file }) => {
                 state.incoming.end(file).map(|(saved, failed)| {
                     eprintln!("connection {}: saved {}", session.id(), saved.path);

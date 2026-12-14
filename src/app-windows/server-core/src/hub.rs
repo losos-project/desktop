@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::limit::Limit;
+use crate::locked::Locked;
 use app_windows_protocol::{ErrorMessage, Message, Video, WindowInfo};
 use crossbeam_channel::{bounded, Receiver, Sender, TrySendError};
 
@@ -83,6 +84,7 @@ pub struct Hub {
 }
 
 impl Hub {
+    #[must_use]
     pub fn new(token: String) -> Self {
         Hub {
             token,
@@ -104,7 +106,7 @@ impl Hub {
 
     /// Notes the clipboard's text; false when it was already the last.
     pub(crate) fn remember_clipboard(&self, text: &str) -> bool {
-        let mut last = self.clipboard.lock().unwrap();
+        let mut last = self.clipboard.locked();
         if last.as_deref() == Some(text) {
             return false;
         }
@@ -113,19 +115,18 @@ impl Hub {
     }
 
     pub(crate) fn add(&self, session: Arc<Session>) {
-        self.sessions.lock().unwrap().push(session);
+        self.sessions.locked().push(session);
     }
 
     pub(crate) fn remove(&self, id: u64) {
-        self.sessions.lock().unwrap().retain(|s| s.id != id);
+        self.sessions.locked().retain(|s| s.id != id);
     }
 
     /// Whether any connection wants windows, without which nothing is
     /// captured at all.
     pub fn watched(&self) -> bool {
         self.sessions
-            .lock()
-            .unwrap()
+            .locked()
             .iter()
             .any(|s| s.watching.load(Ordering::Relaxed))
     }
@@ -133,7 +134,7 @@ impl Hub {
     /// Sends a control message to every connection that watches windows.
     pub fn broadcast(&self, message: &Message) {
         let bytes = message.encode();
-        let sessions: Vec<_> = self.sessions.lock().unwrap().clone();
+        let sessions: Vec<_> = self.sessions.locked().clone();
         for session in sessions
             .iter()
             .filter(|s| s.watching.load(Ordering::Relaxed))
@@ -155,7 +156,7 @@ impl Hub {
     pub fn video(&self, video: Video, keyframe_flag: &AtomicBool) {
         let keyframe = video.keyframe;
         let bytes = Message::Video(video).encode();
-        for session in self.sessions.lock().unwrap().iter() {
+        for session in self.sessions.locked().iter() {
             if !session.watching.load(Ordering::Relaxed) {
                 continue;
             }
@@ -165,17 +166,16 @@ impl Hub {
                 continue;
             }
             match session.tx.try_send(bytes.clone()) {
-                Ok(()) => {}
+                Ok(()) | Err(TrySendError::Disconnected(_)) => {}
                 Err(TrySendError::Full(_)) => {
                     session.behind.store(true, Ordering::Relaxed);
                     keyframe_flag.store(true, Ordering::Relaxed);
                 }
-                Err(TrySendError::Disconnected(_)) => {}
             }
         }
     }
 
     pub fn window(&self, id: u32) -> Option<Tracked> {
-        self.windows.lock().unwrap().get(&id).cloned()
+        self.windows.locked().get(&id).cloned()
     }
 }

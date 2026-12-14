@@ -13,7 +13,7 @@ shows macOS's apps. It runs on x86-64 only, and it needs KVM.
 | --- | --- |
 | Windows | Windows 11, in [dockur/windows](https://github.com/dockur/windows)' QEMU, inside a container |
 | The container | the person's own, in rootless Podman, its disk in `~/.local/share/windows-app-support` |
-| Each app's window | a Windows.Graphics.Capture stream, H.264 from Media Foundation, sent by `windows-app-server` |
+| Each app's window | a Windows.Graphics.Capture stream, H.264 from OpenH264, sent by `windows-app-server` |
 | Who shows them | `app-windows`, with the prefix `windows`, which writes an app grid entry for every Windows app |
 | Who starts the container | pm (`pm container`, its podman plugin), never Podman or Docker directly |
 
@@ -86,12 +86,12 @@ IDs by number, and both shadow and Podman look them up there.
 
 ## Windows' apps
 
-The server lists the Apps folder (`shell:AppsFolder`), so desktop programs
-and the Store's apps appear together, each with the icon the Start menu
-draws. An app's windows come over [the app windows protocol](app-windows.md#what-happens-on-windows)
+The server lists the Start menu's apps, so desktop programs and the Store's
+apps appear together; the desktop programs have their icons, the Store's
+apps do not yet. An app's windows come over [the app windows protocol](app-windows.md#what-happens-on-windows)
 as H.264. With no GPU, as in a QEMU guest, Direct3D draws with WARP and
-Media Foundation encodes in software, and the host decodes with FFmpeg,
-through VA-API where it has it.
+OpenH264 encodes in software, and the host decodes with FFmpeg, through
+VA-API where it has it. Windows should run at 100% scaling.
 
 ## What was here before
 

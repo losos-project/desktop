@@ -37,8 +37,8 @@ impl Options {
         Ok(options)
     }
 
-    /// The secret in the token file, which is all that stands between
-    /// anyone who can reach the port and the guest's desktop.
+    /// The secret in the token file: all that stands between anyone who
+    /// can reach the port and the guest's desktop.
     ///
     /// # Errors
     ///

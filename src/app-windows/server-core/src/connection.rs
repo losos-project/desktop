@@ -20,7 +20,7 @@ pub struct Connection<C> {
 }
 
 /// Serves one accepted connection until it ends.
-pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: TcpStream) {
+pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: &TcpStream) {
     let peer = stream
         .peer_addr()
         .map(|a| a.to_string())
@@ -34,7 +34,7 @@ pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: TcpStream) {
 
     // Nobody gets as far as a session without the token.
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-    let mut reader = BufReader::new(&stream);
+    let mut reader = BufReader::new(stream);
     if let Err(message) = greet(guest.as_ref(), hub, &mut reader) {
         eprintln!("{peer}: {message}");
         session.error(message);

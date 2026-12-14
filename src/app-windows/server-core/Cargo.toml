@@ -6,3 +6,12 @@ edition = "2021"
 [dependencies]
 app-windows-protocol = { path = "../protocol" }
 crossbeam-channel = "0.5"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

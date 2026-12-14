@@ -1,97 +1,120 @@
-//! A window's menu bar, for programs that have the classic kind (Notepad's
-//! predecessors, Paint, File Explorer's older siblings, most installers):
-//! read as the global menu derisk shows, and picked by the command ID Windows
-//! gives each item, as the program would receive it from a click.
+//! A window's menu bar, read through UI Automation as the global menu
+//! derisk shows, and picked by the path of names that leads to an item.
 //!
-//! Programs that draw their own menus (browsers, Office's ribbon, Store apps)
-//! have none to read, and send nothing.
+//! Only what the program shows UI Automation is read: classic menu bars
+//! show their titles, and the items of a menu once it has been opened;
+//! programs that draw their own menus show whatever they choose to. A
+//! window whose menus have no items to show gets no menu at all.
 
 use app_windows_protocol::{Menu, MenuEntry};
-use windows::core::PWSTR;
-use windows::Win32::Foundation::{LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetMenu, GetMenuItemCount, GetMenuItemInfoW, PostMessageW, HMENU, MENUITEMINFOW, MFS_DISABLED,
-    MFS_GRAYED, MFT_SEPARATOR, MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, MIIM_SUBMENU,
-    WM_COMMAND,
-};
+use uiautomation::core::{UIAutomation, UIElement};
+use uiautomation::patterns::{UIExpandCollapsePattern, UIInvokePattern};
+use uiautomation::types::{ControlType, TreeScope, UIProperty};
 
-use crate::tracker::Geometry;
+use crate::uia::Desktop;
 
-/// The menus of a window, or none.
-pub fn read(window: u32) -> Vec<Menu> {
-    let bar = unsafe { GetMenu(Geometry::handle_of(window)) };
-    if bar.0.is_null() {
-        return Vec::new();
+/// The menus of windows.
+pub struct Menus;
+
+impl Menus {
+    /// Between the names of a path: a character no menu uses.
+    fn separator() -> char {
+        '\u{1f}'
     }
-    entries(bar, 0)
-        .into_iter()
-        .filter_map(|entry| match entry {
-            MenuEntry::Submenu { label, entries } => Some(Menu {
-                title: label,
-                entries,
-            }),
-            _ => None,
-        })
-        .collect()
-}
 
-/// Depth is limited so a menu that contains itself ends.
-fn entries(menu: HMENU, depth: u32) -> Vec<MenuEntry> {
-    let count = unsafe { GetMenuItemCount(Some(menu)) };
-    if count <= 0 || depth > 8 {
-        return Vec::new();
+    fn items(automation: &UIAutomation, parent: &UIElement) -> Vec<UIElement> {
+        let kind = automation.create_property_condition(
+            UIProperty::ControlType,
+            (ControlType::MenuItem as i32).into(),
+            None,
+        );
+        kind.and_then(|kind| parent.find_all(TreeScope::Children, &kind))
+            .unwrap_or_default()
     }
-    (0..count as u32)
-        .filter_map(|position| {
-            let mut text = [0u16; 256];
-            let mut info = MENUITEMINFOW {
-                cbSize: std::mem::size_of::<MENUITEMINFOW>() as u32,
-                fMask: MIIM_ID | MIIM_STRING | MIIM_SUBMENU | MIIM_FTYPE | MIIM_STATE,
-                dwTypeData: PWSTR(text.as_mut_ptr()),
-                cch: text.len() as u32 - 1,
-                ..Default::default()
+
+    fn bar(desktop: &Desktop, window: u32) -> Option<UIElement> {
+        let automation = desktop.automation();
+        let kind = automation
+            .create_property_condition(
+                UIProperty::ControlType,
+                (ControlType::MenuBar as i32).into(),
+                None,
+            )
+            .ok()?;
+        desktop
+            .window(window)
+            .ok()?
+            .find_first(TreeScope::Descendants, &kind)
+            .ok()
+    }
+
+    /// An item and what is under it, as menu entries; the path is its own.
+    fn entry(automation: &UIAutomation, item: &UIElement, path: &str, depth: u32) -> MenuEntry {
+        let label = item.get_name().unwrap_or_default();
+        let path = format!("{path}{label}");
+        let below = Self::items(automation, item);
+        if below.is_empty() || depth > 4 {
+            return MenuEntry::Item {
+                id: path,
+                label,
+                shortcut: item.get_accelerator_key().ok().filter(|k| !k.is_empty()),
+                enabled: item.is_enabled().unwrap_or(true),
             };
-            unsafe { GetMenuItemInfoW(menu, position, true, &mut info) }.ok()?;
-            if info.fType.0 & MFT_SEPARATOR.0 != 0 {
-                return Some(MenuEntry::Separator);
-            }
-            let full = String::from_utf16_lossy(&text[..info.cch as usize]);
-            // "&Save\tCtrl+S": the underlined letter, then the shortcut.
-            let (label, shortcut) = match full.split_once('\t') {
-                Some((l, s)) => (l.to_owned(), Some(s.to_owned())),
-                None => (full, None),
-            };
-            let label = label
-                .replace("&&", "\u{0}")
-                .replace('&', "")
-                .replace('\u{0}', "&");
-            if info.hSubMenu.0.is_null() {
-                Some(MenuEntry::Item {
-                    id: info.wID.to_string(),
-                    label,
-                    shortcut,
-                    enabled: info.fState.0 & (MFS_DISABLED.0 | MFS_GRAYED.0) == 0,
-                })
-            } else {
-                Some(MenuEntry::Submenu {
-                    label,
-                    entries: entries(info.hSubMenu, depth + 1),
-                })
-            }
-        })
-        .collect()
-}
-
-/// Picks an item, by the ID [`read`] gave it.
-pub fn activate(window: u32, item: &str) -> Result<(), String> {
-    let id: usize = item.parse().map_err(|_| format!("no menu item {item}"))?;
-    unsafe {
-        PostMessageW(
-            Some(Geometry::handle_of(window)),
-            WM_COMMAND,
-            WPARAM(id & 0xFFFF),
-            LPARAM(0),
-        )
+        }
+        let separator = Self::separator();
+        let prefix = format!("{path}{separator}");
+        MenuEntry::Submenu {
+            label,
+            entries: below
+                .iter()
+                .map(|i| Self::entry(automation, i, &prefix, depth + 1))
+                .collect(),
+        }
     }
-    .map_err(|e| e.to_string())
+
+    /// The menus of a window, or none.
+    pub fn read(window: u32) -> Vec<Menu> {
+        let Ok(desktop) = Desktop::new() else {
+            return Vec::new();
+        };
+        let Some(bar) = Self::bar(&desktop, window) else {
+            return Vec::new();
+        };
+        let automation = desktop.automation();
+        let menus: Vec<Menu> = Self::items(automation, &bar)
+            .iter()
+            .filter_map(|title| match Self::entry(automation, title, "", 0) {
+                MenuEntry::Submenu { label, entries } => Some(Menu {
+                    title: label,
+                    entries,
+                }),
+                _ => None,
+            })
+            .collect();
+        menus
+    }
+
+    /// Picks an item, by the path [`Menus::read`] gave it.
+    ///
+    /// # Errors
+    ///
+    /// When the window has no such item or it cannot be picked.
+    pub fn activate(window: u32, item: &str) -> Result<(), String> {
+        let desktop = Desktop::new()?;
+        let mut at = Self::bar(&desktop, window).ok_or("the window has no menu bar")?;
+        for name in item.split(Self::separator()) {
+            let found = Self::items(desktop.automation(), &at)
+                .into_iter()
+                .find(|i| i.get_name().is_ok_and(|n| n == name))
+                .ok_or_else(|| format!("no menu item {name}"))?;
+            // Opening a menu shows the items under it.
+            if let Ok(open) = found.get_pattern::<UIExpandCollapsePattern>() {
+                let _ = open.expand();
+            }
+            at = found;
+        }
+        at.get_pattern::<UIInvokePattern>()
+            .and_then(|pattern| pattern.invoke())
+            .map_err(|e| format!("picking {item}: {e}"))
+    }
 }

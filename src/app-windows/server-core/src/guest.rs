@@ -19,6 +19,11 @@ pub trait Guest: Send + Sync + 'static {
     /// Its answer to a host that is let in, with what is still missing.
     fn welcome(&self) -> Welcome;
     fn apps(&self) -> Vec<AppInfo>;
+    /// Starts an app.
+    ///
+    /// # Errors
+    ///
+    /// Says why it could not.
     fn launch(&self, id: &str) -> Result<(), String>;
     fn connect(&self) -> Self::Connection;
     /// A host went away; what it held down is let go.
@@ -39,5 +44,10 @@ pub trait Guest: Send + Sync + 'static {
     fn set_clipboard(&self, text: &str);
     /// Where files a host sends go, and how one is opened once whole.
     fn downloads(&self) -> PathBuf;
+    /// Opens a file as the guest's file manager would.
+    ///
+    /// # Errors
+    ///
+    /// Says why it could not.
     fn open_file(path: &Path) -> Result<(), String>;
 }

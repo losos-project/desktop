@@ -42,7 +42,12 @@ impl Incoming {
         }
     }
 
-    pub fn start(&mut self, start: FileStart) -> Result<(), String> {
+    /// Begins receiving a file under a free name in the folder.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be created.
+    pub fn start(&mut self, start: &FileStart) -> Result<(), String> {
         if self.files.contains_key(&start.file) {
             return Err(format!("file {} is already being sent", start.file));
         }
@@ -72,7 +77,12 @@ impl Incoming {
         Ok(())
     }
 
-    pub fn data(&mut self, data: FileData) -> Result<(), String> {
+    /// Writes a piece of the file.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such file, it grows past its size or writing fails.
+    pub fn data(&mut self, data: &FileData) -> Result<(), String> {
         let receiving = self
             .files
             .get_mut(&data.file)
@@ -97,7 +107,10 @@ impl Incoming {
     }
 
     /// The file is whole: closes it, and opens it if the host asked to.
-    /// An error that comes from opening still leaves the file saved.
+    ///
+    /// # Errors
+    ///
+    /// When the file was cut short or cannot be written out.
     pub fn end(&mut self, file: u32) -> Result<(FileSaved, Option<String>), String> {
         let mut receiving = self
             .files

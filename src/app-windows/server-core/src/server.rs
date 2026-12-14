@@ -6,8 +6,7 @@ use std::thread;
 
 use crate::{clipboard, connection, Guest, Hub};
 
-/// Starts taking connections on `listener` and watching the clipboard, each
-/// on threads of their own, and returns.
+/// Takes connections on `listener` and watches the clipboard, on threads.
 ///
 /// # Panics
 ///
@@ -26,7 +25,7 @@ pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, listener: TcpListener) {
                 match stream {
                     Ok(stream) => {
                         let (guest, hub) = (guest.clone(), hub.clone());
-                        thread::spawn(move || connection::serve(&guest, &hub, stream));
+                        thread::spawn(move || connection::serve(&guest, &hub, &stream));
                     }
                     Err(e) => eprintln!("accepting: {e}"),
                 }

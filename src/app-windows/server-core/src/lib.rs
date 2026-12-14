@@ -17,10 +17,12 @@ pub mod files;
 mod guest;
 mod hub;
 mod limit;
+mod locked;
 mod options;
 mod server;
 
 pub use guest::Guest;
 pub use hub::{Hub, Session, Tracked};
+pub use locked::Locked;
 pub use options::Options;
 pub use server::serve;

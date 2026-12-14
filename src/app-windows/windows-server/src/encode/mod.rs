@@ -1,32 +1,18 @@
-//! H.264 from Windows' own Media Foundation encoder, the software one every
-//! Windows 10 and 11 has: `mfh264enc.dll`, licensed with Windows, so nothing
-//! of an encoder ships with this program. It runs in low-latency mode with
-//! no reordering, so each picture put in comes out as soon as it is coded,
-//! in Annex B, which is what the protocol carries.
+//! H.264 from `OpenH264`, in its screen content mode, one picture in and the
+//! Annex B bytes of that picture out, which is what the protocol carries.
+//! No reordering and no lookahead, so each picture comes out as soon as it
+//! is coded.
 
 mod nal;
-mod setup;
 
-use std::mem::ManuallyDrop;
+use openh264::encoder::{
+    BitRate, Encoder as Coder, EncoderConfig, FrameRate, FrameType, IntraFramePeriod,
+    RateControlMode, UsageType,
+};
+use openh264::formats::{BgraSliceU8, YUVBuffer};
+use openh264::OpenH264API;
 
-use windows::Win32::Media::MediaFoundation::*;
-use windows::Win32::System::Variant::VARIANT;
-
-pub use nal::nal_types;
-use nal::sequence_header;
-
-pub struct Encoder {
-    transform: IMFTransform,
-    codec: ICodecAPI,
-    pub width: u32,
-    pub height: u32,
-    /// The parameter sets (SPS and PPS) in Annex B, put before a keyframe
-    /// that the encoder did not put them in front of.
-    header: Vec<u8>,
-    frames: i64,
-    /// What the encoder has said about how large an output sample is.
-    output_size: u32,
-}
+pub use nal::Annex;
 
 /// An encoded picture.
 pub struct Picture {
@@ -34,107 +20,69 @@ pub struct Picture {
     pub keyframe: bool,
 }
 
-fn pack(high: u32, low: u32) -> u64 {
-    (u64::from(high) << 32) | u64::from(low)
-}
-
-/// Starts Media Foundation for this process. Once is enough.
-pub fn startup() -> windows::core::Result<()> {
-    unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }
+/// Encodes one window's pictures, all of one size.
+pub struct Encoder {
+    coder: Coder,
+    pub width: u32,
+    pub height: u32,
+    yuv: YUVBuffer,
+    cropped: Vec<u8>,
 }
 
 impl Encoder {
+    /// An encoder for pictures of this size, less a pixel if it is odd.
+    ///
+    /// # Errors
+    ///
+    /// When `OpenH264` refuses the size.
+    pub fn new(width: u32, height: u32) -> Result<Self, String> {
+        let (width, height) = (width & !1, height & !1);
+        let config = EncoderConfig::new()
+            .usage_type(UsageType::ScreenContentRealTime)
+            .rate_control_mode(RateControlMode::Bitrate)
+            .bitrate(BitRate::from_bps(12_000_000))
+            .max_frame_rate(FrameRate::from_hz(30.0))
+            .skip_frames(false)
+            .intra_frame_period(IntraFramePeriod::from_num_frames(900));
+        let coder = Coder::with_api_config(OpenH264API::from_source(), config)
+            .map_err(|e| format!("starting the H.264 encoder: {e}"))?;
+        Ok(Encoder {
+            coder,
+            width,
+            height,
+            yuv: YUVBuffer::new(width as usize, height as usize),
+            cropped: Vec::new(),
+        })
+    }
+
     /// Makes the next picture a keyframe.
-    pub fn force_keyframe(&self) {
-        unsafe {
-            let _ = self
-                .codec
-                .SetValue(&CODECAPI_AVEncVideoForceKeyFrame, &VARIANT::from(1u32));
-        }
+    pub fn force_keyframe(&mut self) {
+        self.coder.force_intra_frame();
     }
 
-    /// Encodes one NV12 picture of this encoder's size, `micros` into the
-    /// stream, and returns what came out: usually the one picture.
-    pub fn encode(&mut self, nv12: &[u8], micros: u64) -> windows::core::Result<Vec<Picture>> {
-        unsafe {
-            let buffer = MFCreateMemoryBuffer(nv12.len() as u32)?;
-            let mut at = std::ptr::null_mut();
-            buffer.Lock(&mut at, None, None)?;
-            std::ptr::copy_nonoverlapping(nv12.as_ptr(), at, nv12.len());
-            buffer.Unlock()?;
-            buffer.SetCurrentLength(nv12.len() as u32)?;
-            let sample = MFCreateSample()?;
-            sample.AddBuffer(&buffer)?;
-            // Media Foundation counts in hundred nanoseconds.
-            sample.SetSampleTime(micros as i64 * 10)?;
-            sample.SetSampleDuration(10_000_000 / i64::from(Self::fps()))?;
-            self.transform.ProcessInput(0, &sample, 0)?;
-            self.frames += 1;
-            self.drain()
-        }
-    }
-
-    fn drain(&mut self) -> windows::core::Result<Vec<Picture>> {
-        let mut out = Vec::new();
-        loop {
-            unsafe {
-                let buffer = MFCreateMemoryBuffer(self.output_size)?;
-                let sample = MFCreateSample()?;
-                sample.AddBuffer(&buffer)?;
-                let mut slot = [MFT_OUTPUT_DATA_BUFFER {
-                    dwStreamID: 0,
-                    pSample: ManuallyDrop::new(Some(sample)),
-                    dwStatus: 0,
-                    pEvents: ManuallyDrop::new(None),
-                }];
-                let mut status = 0;
-                let result = self.transform.ProcessOutput(0, &mut slot, &mut status);
-                let [slot] = slot;
-                let sample = ManuallyDrop::into_inner(slot.pSample);
-                drop(ManuallyDrop::into_inner(slot.pEvents));
-                match result {
-                    Ok(()) => {
-                        let Some(sample) = sample else { continue };
-                        let buffer = sample.ConvertToContiguousBuffer()?;
-                        let mut at = std::ptr::null_mut();
-                        let mut len = 0;
-                        buffer.Lock(&mut at, None, Some(&mut len))?;
-                        let data = std::slice::from_raw_parts(at, len as usize).to_vec();
-                        buffer.Unlock()?;
-                        out.push(self.picture(data));
-                    }
-                    Err(e) if e.code() == MF_E_TRANSFORM_NEED_MORE_INPUT => break,
-                    Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
-                        // The encoder settled on an output type of its own,
-                        // with the parameter sets in it.
-                        self.header = sequence_header(&self.transform);
-                    }
-                    Err(e) => return Err(e),
-                }
+    /// Encodes one BGRA picture `width` wide, less a row or column if odd.
+    ///
+    /// # Errors
+    ///
+    /// When `OpenH264` fails to code the picture.
+    pub fn encode(&mut self, bgra: &[u8], width: u32) -> Result<Option<Picture>, String> {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let source = if width as usize == w {
+            &bgra[..w * h * 4]
+        } else {
+            self.cropped.clear();
+            for row in bgra.chunks_exact(width as usize * 4).take(h) {
+                self.cropped.extend_from_slice(&row[..w * 4]);
             }
-        }
-        Ok(out)
-    }
-
-    fn picture(&self, mut data: Vec<u8>) -> Picture {
-        let types = nal_types(&data);
-        let keyframe = types.contains(&5);
-        if keyframe && !types.contains(&7) && !self.header.is_empty() {
-            let mut with = self.header.clone();
-            with.extend_from_slice(&data);
-            data = with;
-        }
-        Picture { data, keyframe }
-    }
-}
-
-impl Drop for Encoder {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = self
-                .transform
-                .ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
-            let _ = self.transform.ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
-        }
+            &self.cropped
+        };
+        self.yuv.read_bgra8(BgraSliceU8::new(source, (w, h)));
+        let stream = self
+            .coder
+            .encode(&self.yuv)
+            .map_err(|e| format!("encoding: {e}"))?;
+        let keyframe = matches!(stream.frame_type(), FrameType::IDR | FrameType::I);
+        let data = stream.to_vec();
+        Ok((!data.is_empty()).then_some(Picture { data, keyframe }))
     }
 }

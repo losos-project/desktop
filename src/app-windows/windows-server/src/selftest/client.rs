@@ -25,15 +25,15 @@ impl Client {
             write,
             read: BufReader::new(stream),
         };
-        client.send(Message::Hello(Hello {
+        client.send(&Message::Hello(Hello {
             version: protocol::VERSION,
             token: "selftest".into(),
         }))?;
         Ok(client)
     }
 
-    pub fn send(&mut self, message: Message) -> Result<(), String> {
-        protocol::write(&mut self.write, &message).map_err(|e| e.to_string())
+    pub fn send(&mut self, message: &Message) -> Result<(), String> {
+        protocol::write(&mut self.write, message).map_err(|e| e.to_string())
     }
 
     /// The next message, or none if nothing came in half a second.
@@ -70,7 +70,7 @@ impl Client {
 
     /// Asks for the apps, prints some and saves them all to `apps.json`.
     pub fn apps(&mut self, out: &Path) -> Result<(), String> {
-        self.send(Message::ListApps)?;
+        self.send(&Message::ListApps)?;
         let apps = loop {
             if let Some(Message::Apps(a)) = self.next()? {
                 break a;

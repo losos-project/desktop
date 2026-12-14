@@ -1,7 +1,9 @@
 # windows-app-server, the app server that runs inside Windows
 # (docs/app-windows.md, docs/windows-apps.md): built here for Windows, since
-# Windows can only run it. It is a plain .exe with nothing else to install:
-# Windows ships the Direct3D, Media Foundation and shell libraries it uses.
+# Windows can only run it. Windows ships the capture and UI Automation
+# libraries it uses, and the H.264 encoder (OpenH264, BSD licensed) is
+# compiled in from its source. Its C++ runtime is a few mingw DLLs, which
+# the build puts in bin/ beside the .exe and the image carries along.
 #
 # Called through pkgsCross.mingwW64, as losos-windows-installer.nix is, and
 # linked by mingw's GNU ld, not mold, which writes only ELF. Built from
@@ -9,6 +11,7 @@
 # its SHA-256.
 {
   lib,
+  nasm,
   rustPlatform,
   windows,
 }:
@@ -25,6 +28,9 @@ rustPlatform.buildRustPackage {
     "-p"
     "windows-app-server"
   ];
+
+  # OpenH264's own assembly, which makes its encoder several times faster.
+  nativeBuildInputs = [ nasm ];
 
   # mingw-w64's threads, which Rust's standard library links on Windows.
   buildInputs = [ windows.pthreads ];

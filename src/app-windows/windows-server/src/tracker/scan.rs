@@ -1,24 +1,26 @@
 //! Which of the listed windows the host should see.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use app_windows_protocol::{WindowInfo, WindowKind};
 
 use super::list::Listed;
-use super::Geometry;
-use crate::apps;
+use crate::apps::Apps;
 
 /// Reads the window list for what the host should see.
 pub struct Scanner {
     own: u32,
+    apps: Arc<Apps>,
     /// Programs by process, which stay the same as long as the process does.
     programs: HashMap<u32, Option<String>>,
 }
 
 impl Scanner {
-    pub fn new() -> Self {
+    pub fn new(apps: Arc<Apps>) -> Self {
         Scanner {
             own: std::process::id(),
+            apps,
             programs: HashMap::new(),
         }
     }
@@ -38,19 +40,15 @@ impl Scanner {
 
     fn one(&mut self, listed: &[Listed], i: usize) -> Option<WindowInfo> {
         let w = &listed[i];
-        if w.pid == self.own || w.is_furniture() {
+        if w.pid == self.own || w.is_furniture() || w.width < 1 || w.height < 1 {
             return None;
         }
         let program = self
             .programs
             .entry(w.pid)
-            .or_insert_with(|| apps::exe_of(w.pid).map(|p| p.to_lowercase()))
+            .or_insert_with(|| Apps::process_of(w.id))
             .clone();
         if program.as_deref().is_some_and(Listed::is_furniture_program) {
-            return None;
-        }
-        let (width, height) = w.size();
-        if width < 1.0 || height < 1.0 {
             return None;
         }
         let (kind, parent) = if w.is_popup() {
@@ -58,23 +56,22 @@ impl Scanner {
             let behind = listed[i + 1..].iter().find(|o| {
                 o.pid == w.pid && !o.is_popup() && o.is_normal_candidate() && o.big_enough()
             })?;
-            (WindowKind::Popup, Some(Geometry::id_of(behind.window)))
+            (WindowKind::Popup, Some(behind.id))
         } else {
             if !w.is_normal_candidate() || !w.big_enough() {
                 return None;
             }
             (WindowKind::Normal, None)
         };
-        let scale = w.scale();
         Some(WindowInfo {
-            window: Geometry::id_of(w.window),
-            app: apps::app_of(w.window, w.pid)?,
+            window: w.id,
+            app: self.apps.app_of(w.id, &w.title)?,
             title: w.title.clone(),
-            x: f64::from(w.frame.left) / scale,
-            y: f64::from(w.frame.top) / scale,
-            width,
-            height,
-            scale,
+            x: f64::from(w.x),
+            y: f64::from(w.y),
+            width: f64::from(w.width),
+            height: f64::from(w.height),
+            scale: 1.0,
             kind,
             parent,
         })

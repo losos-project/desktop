@@ -15,7 +15,7 @@ fn folder(name: &str) -> PathBuf {
 
 fn start(incoming: &mut Incoming, file: u32, name: &str, size: u64) {
     incoming
-        .start(FileStart {
+        .start(&FileStart {
             file,
             name: name.into(),
             size,
@@ -33,7 +33,7 @@ fn saves_pieces_under_a_free_name() {
     start(&mut incoming, 1, "../../Tool.dmg", 6);
     for piece in [&b"abc"[..], b"def"] {
         incoming
-            .data(FileData {
+            .data(&FileData {
                 file: 1,
                 data: piece.to_vec(),
             })
@@ -54,7 +54,7 @@ fn removes_what_never_finished() {
     start(&mut incoming, 1, "short.pkg", 10);
     start(&mut incoming, 2, "long.pkg", 1);
     incoming
-        .data(FileData {
+        .data(&FileData {
             file: 1,
             data: b"abc".to_vec(),
         })
@@ -62,7 +62,7 @@ fn removes_what_never_finished() {
     assert!(incoming.end(1).is_err());
     assert!(!dir.join("short.pkg").exists());
     assert!(incoming
-        .data(FileData {
+        .data(&FileData {
             file: 2,
             data: b"too much".to_vec(),
         })

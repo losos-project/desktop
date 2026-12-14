@@ -60,31 +60,35 @@ the token in `~/Library/Application Support/LosOS App Server/token`.
 
 `windows-app-server` is the same idea for Windows, and speaks the same
 protocol, so everything else on this page works the same for it. It lists
-the Apps folder, which has the Start menu's desktop programs and the Store's
-apps, with the icons the Start menu draws, and starts an app the way the
+the Start menu's apps (`Get-StartApps`), the desktop programs and the
+Store's, with the desktop programs' icons, and starts an app the way the
 Start menu does. An app that already has a window comes forward instead of
 starting a second copy.
 
-Every 100 ms it reads the window list. A window is shown when it is visible,
-not cloaked (a Store app that is suspended), not minimized, and not part of
-Windows' own screen (the taskbar, the desktop, the Start menu). Menus,
-tooltips and drop-down lists are popups over the window of their app behind
-them. Each window gets a Windows.Graphics.Capture session of its own, which
-captures the window alone, whatever covers it and without its cursor, with
-Windows' invisible resize borders left out. Direct3D 11 draws it on the GPU
-or, in a machine with none, with WARP. Media Foundation's own H.264 encoder
-codes it, in software, with no reordering, so a picture leaves as soon as it
-is drawn. Nothing of an encoder ships with the program.
+It has no unsafe code: every call into Windows goes through a crate that
+wraps it safely (`windows-capture`, `uiautomation`, `enigo`, `clipboard-win`,
+`winreg`, `windows-icons`), and the crate forbids `unsafe`.
 
-Input goes in through `SendInput`. The pointer goes by position on Windows'
-screen. A key that types a character goes as that character, whatever
-layout Windows has, and every other key goes by its place on the keyboard,
-so shortcuts work on any layout. The server raises a window before input
-meant for it, resizes it with `SetWindowPos`, and closes it as the close
-button does. The menu bar of a program that has the classic kind is read and
-picked by command ID; programs that draw their own menus send none. The
-clipboard's text goes both ways, and a file the host sends lands in
-Downloads and opens as a double click would open it.
+Every 100 ms it reads the window list through UI Automation. A window is
+shown when it is visible, not minimized, and not part of Windows' own screen
+(the taskbar, the desktop, the Start menu). Menus, tooltips and drop-down
+lists are popups over the window of their app behind them. Each window gets
+a Windows.Graphics.Capture session of its own, which captures the window
+alone, whatever covers it and without its cursor. Direct3D 11 draws it on
+the GPU or, in a machine with none, with WARP. OpenH264, compiled into the
+program, codes it in software in its screen content mode, with no
+reordering, so a picture leaves as soon as it is drawn.
+
+Input goes in the way a keyboard and mouse would send it. The pointer goes
+by position on Windows' screen. A key that types a character goes as that
+character, whatever layout Windows has, and every other key goes by its
+place on the keyboard, so shortcuts work on any layout. The server raises a
+window before input meant for it, resizes and closes it through UI
+Automation, and reads a menu bar from it as far as the program shows its
+items there (a classic menu bar shows its titles only until a menu is
+opened, so such a window has no global menu yet). The clipboard's text goes
+both ways, and a file the host sends lands in Downloads and opens as a
+double click would open it.
 
 Windows asks nobody to allow capture or input, so the server never has
 anything missing. It listens on TCP port 7180 and lets in only a client that

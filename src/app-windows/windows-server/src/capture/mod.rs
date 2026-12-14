@@ -1,188 +1,83 @@
 //! One window's pictures, from Windows.Graphics.Capture: the window alone,
-//! whatever covers it on the guest's screen, without its cursor. Direct3D 11
-//! hands them over as textures; a staging copy brings the visible part of
-//! each to memory, where it becomes NV12 for the encoder.
-//!
-//! Windows draws with the GPU where there is one and with WARP, its software
+//! whatever covers it on the guest's screen, without its cursor. Windows
+//! draws with the GPU where there is one and with WARP, its software
 //! rasterizer, where there is not, which is what a QEMU guest has.
+//!
+//! `windows-capture` runs the capture on a thread of its own and calls
+//! [`Grab`] for each new picture, which keeps the newest for the stream
+//! thread to take.
 
-mod device;
+mod latest;
 
-use windows::core::{factory, Interface};
-use windows::Graphics::Capture::{
-    Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession,
+use windows_capture::capture::{Context, GraphicsCaptureApiHandler};
+use windows_capture::frame::Frame;
+use windows_capture::graphics_capture_api::InternalCaptureControl;
+use windows_capture::settings::{
+    ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings,
+    MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
-use windows::Graphics::DirectX::DirectXPixelFormat;
-use windows::Graphics::SizeInt32;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::Graphics::Direct3D11::{
-    ID3D11Texture2D, D3D11_BIND_FLAG, D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_MAPPED_SUBRESOURCE,
-    D3D11_MAP_READ, D3D11_RESOURCE_MISC_FLAG, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
-};
-use windows::Win32::System::WinRT::Direct3D11::IDirect3DDxgiInterfaceAccess;
-use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
+use windows_capture::window::Window;
 
-use crate::convert::{bgra_to_nv12, Crop};
+use std::sync::Arc;
 
-pub use device::Device;
+pub use latest::{Latest, Waited};
 
-/// One window being captured.
-pub struct Capture {
-    device: Device,
-    item: GraphicsCaptureItem,
-    pool: Direct3D11CaptureFramePool,
-    session: GraphicsCaptureSession,
-    size: SizeInt32,
-    staging: Option<(ID3D11Texture2D, u32, u32)>,
+/// The handler `windows-capture` calls for each picture.
+pub struct Grab {
+    latest: Arc<Latest>,
+    scratch: Vec<u8>,
 }
 
-impl Capture {
-    pub fn new(device: Device, window: HWND) -> windows::core::Result<Self> {
-        let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
-        let item: GraphicsCaptureItem = unsafe { interop.CreateForWindow(window)? };
-        let size = item.Size()?;
-        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
-            &device.winrt,
-            DirectXPixelFormat::B8G8R8A8UIntNormalized,
-            2,
-            size,
-        )?;
-        eprintln!(
-            "capturing a {}x{} window with {} Direct3D",
-            size.Width, size.Height, device.driver
-        );
-        let session = pool.CreateCaptureSession(&item)?;
-        // The host draws its own pointer, and its own window edges.
-        let _ = session.SetIsCursorCaptureEnabled(false);
-        let _ = session.SetIsBorderRequired(false);
-        session.StartCapture()?;
-        Ok(Capture {
-            device,
-            item,
-            pool,
-            session,
-            size,
-            staging: None,
+impl GraphicsCaptureApiHandler for Grab {
+    type Flags = Arc<Latest>;
+    type Error = String;
+
+    fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
+        Ok(Grab {
+            latest: ctx.flags,
+            scratch: Vec::new(),
         })
     }
 
-    /// The window's newest picture since the last, if it drew one. `visible`
-    /// is the part of the window's own rectangle to keep, which leaves out
-    /// the invisible borders Windows gives a window to be resized by.
-    pub fn next(
+    fn on_frame_arrived(
         &mut self,
-        visible: impl FnOnce(SizeInt32) -> Option<Crop>,
-        out: &mut Vec<u8>,
-    ) -> windows::core::Result<Option<(u32, u32)>> {
-        let mut newest = None;
-        // Only the newest matters; the older ones are given back.
-        while let Ok(frame) = self.pool.TryGetNextFrame() {
-            newest = Some(frame);
-        }
-        let Some(frame) = newest else {
-            return Ok(None);
-        };
-        let content = frame.ContentSize()?;
-        if content.Width != self.size.Width || content.Height != self.size.Height {
-            // The window changed size: later frames come at the new one.
-            self.size = content;
-            self.pool.Recreate(
-                &self.device.winrt,
-                DirectXPixelFormat::B8G8R8A8UIntNormalized,
-                2,
-                content,
-            )?;
-        }
-        let Some(crop) = visible(content) else {
-            return Ok(None);
-        };
-        let surface = frame.Surface()?;
-        let texture: ID3D11Texture2D = unsafe {
-            surface
-                .cast::<IDirect3DDxgiInterfaceAccess>()?
-                .GetInterface()?
-        };
-        let mut desc = D3D11_TEXTURE2D_DESC::default();
-        unsafe { texture.GetDesc(&mut desc) };
-        // The frame's texture may be larger than its content.
-        let Some(crop) = crop.fit(
-            (desc.Width as usize).min(content.Width.max(0) as usize),
-            (desc.Height as usize).min(content.Height.max(0) as usize),
-        ) else {
-            return Ok(None);
-        };
+        frame: &mut Frame,
+        _control: InternalCaptureControl,
+    ) -> Result<(), Self::Error> {
+        let (width, height) = (frame.width(), frame.height());
+        let buffer = frame.buffer().map_err(|e| e.to_string())?;
+        self.latest
+            .put(buffer.as_nopadding_buffer(&mut self.scratch), width, height);
+        Ok(())
+    }
 
-        let (width, height) = (crop.width as u32, crop.height as u32);
-        if !matches!(&self.staging, Some((_, w, h)) if (*w, *h) == (width, height)) {
-            let staging_desc = D3D11_TEXTURE2D_DESC {
-                Width: width,
-                Height: height,
-                MipLevels: 1,
-                ArraySize: 1,
-                Format: desc.Format,
-                SampleDesc: desc.SampleDesc,
-                Usage: D3D11_USAGE_STAGING,
-                BindFlags: D3D11_BIND_FLAG(0).0 as u32,
-                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
-                MiscFlags: D3D11_RESOURCE_MISC_FLAG(0).0 as u32,
-            };
-            let mut staging = None;
-            unsafe {
-                self.device
-                    .d3d
-                    .CreateTexture2D(&staging_desc, None, Some(&mut staging))?;
-            }
-            self.staging = Some((staging.unwrap(), width, height));
-        }
-        let staging = &self.staging.as_ref().unwrap().0;
-        let region = D3D11_BOX {
-            left: crop.x as u32,
-            top: crop.y as u32,
-            front: 0,
-            right: (crop.x + crop.width) as u32,
-            bottom: (crop.y + crop.height) as u32,
-            back: 1,
-        };
-        unsafe {
-            self.device.context.CopySubresourceRegion(
-                staging,
-                0,
-                0,
-                0,
-                0,
-                &texture,
-                0,
-                Some(&region),
-            );
-            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-            self.device
-                .context
-                .Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
-            let bytes = std::slice::from_raw_parts(
-                mapped.pData as *const u8,
-                mapped.RowPitch as usize * crop.height,
-            );
-            bgra_to_nv12(
-                bytes,
-                mapped.RowPitch as usize,
-                Crop {
-                    x: 0,
-                    y: 0,
-                    width: crop.width,
-                    height: crop.height,
-                },
-                out,
-            );
-            self.device.context.Unmap(staging, 0);
-        }
-        Ok(Some((width, height)))
+    fn on_closed(&mut self) -> Result<(), Self::Error> {
+        self.latest.close();
+        Ok(())
     }
 }
 
-impl Drop for Capture {
-    fn drop(&mut self) {
-        let _ = self.session.Close();
-        let _ = self.pool.Close();
-        let _ = &self.item;
+impl Grab {
+    /// Starts capturing a window into `latest`.
+    ///
+    /// # Errors
+    ///
+    /// When Windows cannot capture the window.
+    pub fn start(
+        window: u32,
+        latest: &Arc<Latest>,
+    ) -> Result<windows_capture::capture::CaptureControl<Grab, String>, String> {
+        let handle = usize::try_from(window).map_err(|e| e.to_string())?;
+        let settings = Settings::new(
+            Window::from_raw_hwnd(handle as *mut _),
+            CursorCaptureSettings::WithoutCursor,
+            DrawBorderSettings::WithoutBorder,
+            SecondaryWindowSettings::Default,
+            MinimumUpdateIntervalSettings::Default,
+            DirtyRegionSettings::Default,
+            ColorFormat::Bgra8,
+            latest.clone(),
+        );
+        Grab::start_free_threaded(settings).map_err(|e| e.to_string())
     }
 }

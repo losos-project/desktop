@@ -135,6 +135,7 @@ let
     schtasks /end /tn "LosOS App Server" >nul 2>&1
     taskkill /f /im windows-app-server.exe >nul 2>&1
     copy /y "%~dp0windows-app-server.exe" "%DIR%\windows-app-server.exe"
+    copy /y "%~dp0*.dll" "%DIR%\"
     copy /y "%~dp0token" "%DIR%\token"
     icacls "%DIR%\token" /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:R"
     netsh advfirewall firewall delete rule name="LosOS App Server" >nul 2>&1
@@ -188,7 +189,10 @@ let
         rm -rf "$oem"
         mkdir -p "$oem"
         install -m 0644 ${install} "$oem/install.bat"
-        install -m 0755 ${windows-app-server}/bin/windows-app-server.exe "$oem/windows-app-server.exe"
+        # The exe and the mingw runtime DLLs it loads from its own folder
+        # (symlinks in the store, so followed).
+        cp -L ${windows-app-server}/bin/*.exe ${windows-app-server}/bin/*.dll "$oem/"
+        chmod 0755 "$oem"/*.exe "$oem"/*.dll
         install -m 0600 "$token" "$oem/token"
 
         # The Windows account. Its name is the person's, as far as Windows

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use app_windows_protocol::{Message, Text, Video, WindowInfo, WindowKind, WindowRef};
 
 use super::client::Client;
-use crate::encode::nal_types;
+use crate::encode::Annex;
 
 /// What one window's stream looked like.
 struct Seen {
@@ -48,7 +48,7 @@ impl<'a> Watching<'a> {
         let deadline = Instant::now() + Duration::from_secs(90);
         while Instant::now() < deadline && self.finish.is_none_or(|f| Instant::now() < f) {
             match client.next()? {
-                Some(Message::WindowOpened(w) | Message::WindowChanged(w)) => self.window(w),
+                Some(Message::WindowOpened(w) | Message::WindowChanged(w)) => self.window(&w),
                 Some(Message::WindowClosed(WindowRef { window })) => {
                     self.windows.remove(&window);
                 }
@@ -61,7 +61,7 @@ impl<'a> Watching<'a> {
         self.verdict()
     }
 
-    fn window(&mut self, w: WindowInfo) {
+    fn window(&mut self, w: &WindowInfo) {
         if self.windows.insert(w.window, w.clone()).is_none() {
             println!(
                 "window {} opened: {:?} \"{}\" {}x{} at {},{} scale {}",
@@ -81,7 +81,7 @@ impl<'a> Watching<'a> {
             size: (0, 0),
             file: File::create(out.join(format!("window-{}.h264", v.window))).unwrap(),
         });
-        let types = nal_types(&v.data);
+        let types = Annex::nal_types(&v.data);
         entry.pictures += 1;
         entry.keyframes += u32::from(v.keyframe);
         entry.sps |= types.contains(&7);
@@ -104,8 +104,8 @@ impl<'a> Watching<'a> {
             return Ok(());
         };
         let window = w.window;
-        client.send(Message::Focus(WindowRef { window }))?;
-        client.send(Message::Text(Text {
+        client.send(&Message::Focus(WindowRef { window }))?;
+        client.send(&Message::Text(Text {
             window,
             text: "Hello from LosOS".into(),
         }))?;
