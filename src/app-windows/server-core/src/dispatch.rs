@@ -84,7 +84,12 @@ impl<'a, G: Guest> Dispatch<'a, G> {
             Message::FileData(data) => state.incoming.data(&data),
             Message::FileEnd(protocol::FileRef { file }) => {
                 state.incoming.end(file).map(|(saved, failed)| {
-                    eprintln!("connection {}: saved {}", session.id(), saved.path);
+                    eprintln!(
+                        "connection {}: saved {}{}",
+                        session.id(),
+                        saved.path,
+                        if saved.opened { " and opened it" } else { "" }
+                    );
                     session.reply(&Message::FileSaved(saved));
                     if let Some(message) = failed {
                         session.error(message);
