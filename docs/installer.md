@@ -80,9 +80,14 @@ failure page says so without naming the tools. Then:
    `systemd-sysupdate update` writes the slots, using the same transfer
    definitions as `update.nix`, aimed at the chosen disk instead of
    `auto` and at the new ESP, mounted under `/run/losos-installer`.
-   `losos-limine-menu` then writes Limine's menu from the UKIs now on the
-   disk and, on x86_64, Limine's boot code into the MBR and the BIOS boot
-   partition, so the disk starts on a legacy BIOS as well.
+   The installer first unmounts the ESP, and only then does
+   `losos-limine-menu` write Limine's menu from the UKIs now on the disk and,
+   on x86_64, Limine's boot code into the MBR and the BIOS boot partition, so
+   the disk starts on a legacy BIOS as well. It reads the FAT with mtools on
+   the raw disk, which does not see files written through a still-mounted
+   ESP; run earlier, it wrote a menu with no entries. It now refuses to write
+   a menu with no boot entries, so such an install fails with an error instead
+   of booting to Limine's "config file contains no valid entries".
 4. The machine reboots into the installed system. Its first boot creates
    root, `/home` and swap from `disk.nix`, the same way an image written with
    `dd` does. With a [PIN at startup](#asking-for-a-pin-at-startup), the
@@ -101,12 +106,18 @@ desktop disk image as `try.squashfs` for an ephemeral try session. A install rea
 the release at `/run/losos/embedded-release` instead of the network, and derisk skips the
 Network page. CI sets `UPDATE_SIGNING_KEY_FILE` so the embedded manifest matches
 what published releases use; a local build without it checks file hashes only.
-Choose **Try LosOS Desktop** on the welcome page, or the matching Limine entry
-(`losos.try=1`), to kexec into the desktop's own kernel and initrd. Its initrd
-makes a device-mapper snapshot of the raw disk in `try.squashfs` whose
-copy-on-write store is in
-tmpfs, so the desktop runs on the machine's hardware and nothing on its own
-disks is touched. No nested hypervisor or X server is involved.
+The Limine entry (`losos.try=1`) starts the desktop's own kernel and initrd
+directly. On UEFI the welcome page's button reboots into that entry, with
+`systemctl reboot --boot-loader-entry=Try-LosOS-Desktop` and the firmware's
+BootNext set to the stick, because kexec from the installer's running session
+left some GPUs (a GTX 1660 Super) with no signal; it falls back to kexec,
+through `systemctl kexec`, where the firmware or loader cannot do that. Its
+initrd makes a device-mapper snapshot of the raw disk in `try.squashfs` whose
+copy-on-write store is in tmpfs, and puts a partition-scanning loop device on
+it, so the kernel makes real partitions that udev links by PARTUUID for
+dm-verity and the root lookup. The desktop then runs on the machine's
+hardware, and nothing on its own disks is touched. No nested hypervisor or X
+server is involved.
 
 Without those files on the medium, the installer still pulls the
 architecture-specific OCI artifact from GHCR with

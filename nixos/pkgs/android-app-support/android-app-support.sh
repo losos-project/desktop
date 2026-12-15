@@ -220,11 +220,19 @@ cmd_setup() {
 # between 2 and 8. The data partition is a sparse file, as large as a
 # phone's storage only once apps fill it.
 make_pixel() {
-  local memory cpus
+  local memory cpus fit
   memory=$(awk '/^MemTotal:/ { m = int($2 / 1024 / 4); if (m < 3072) m = 3072; if (m > 8192) m = 8192; print m }' /proc/meminfo)
   cpus=$(( $(nproc) / 2 ))
   if [ "$cpus" -lt 2 ]; then cpus=2; fi
   if [ "$cpus" -gt 8 ]; then cpus=8; fi
+  # The emulator wants the data partition's size and a fifth over free once
+  # the downloads are unpacked, and the unpacked files are larger than the
+  # three times their archives that cmd_setup reckoned with (a run on an 80 GB
+  # disk was 700 MB short and the emulator refused to start). The size is
+  # fitted to what is free now.
+  fit=$(( $(df --output=avail -k "$data" | tail -1) * 5 / (6 * 1024 * 1024) ))
+  if [ "$fit" -lt "$data_partition" ]; then data_partition=$fit; fi
+  if [ "$data_partition" -lt 8 ]; then data_partition=8; fi
   mkdir -p "$avd/pixel.avd"
   cat > "$avd/pixel.ini" << EOF
 avd.ini.encoding=UTF-8
@@ -388,7 +396,8 @@ wait_booted() {
 }
 
 # Asks adb's server to sign in to the Pixel again when it still says
-# "device unauthorized" twenty seconds after the last try. register reaches
+# "device unauthorized" or "offline" twenty seconds after the last try, and
+# says in the journal what the server sees whenever that changes. register reaches
 # adbd as soon as it listens, which on a first boot can be before Android
 # has copied the key the emulator gave it into adbd's list; adbd then
 # refuses the key, the server waits for someone to accept it on the
@@ -397,7 +406,13 @@ wait_booted() {
 # now in place. reconnect drops the server's connection, and the next
 # register makes a new one.
 reauthorize() {
-  [ "$(adb devices 2> /dev/null | awk -v s="$serial" '$1 == s { print $2 }')" = unauthorized ] || return 0
+  local seen
+  seen=$(adb devices 2> /dev/null | awk -v s="$serial" '$1 == s { print $2 }')
+  if [ "$seen" != "${last_seen-unset}" ]; then
+    last_seen=$seen
+    say "android-app-support: adb sees the Pixel as ${seen:-absent}"
+  fi
+  case $seen in unauthorized | offline) ;; *) return 0 ;; esac
   [ $((SECONDS - ${reauthorized:-0})) -ge 20 ] || return 0
   reauthorized=$SECONDS
   adb -s "$serial" reconnect > /dev/null 2>&1 || true
