@@ -9,7 +9,13 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$url = 'https://win7games.com/download/Windows7Games_for_Windows_11_10_8.zip'
+# win7games.com answers scripted downloads with 403, so the same file, which
+# the pinned hash identifies, is also kept as an asset of a release of this
+# project, and tried first.
+$urls = @(
+    'https://github.com/losos-project/desktop/releases/download/win7games-4.3/Windows7Games_for_Windows_11_10_8.zip',
+    'https://win7games.com/download/Windows7Games_for_Windows_11_10_8.zip'
+)
 $sha256 = 'B0DB854664BA1B092E4F602DAE9101130CB9A50CBA103C9EF8B57362D7762B56'
 
 $dir = Join-Path $env:ProgramData 'LosOS App Server'
@@ -30,13 +36,18 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
     # Windows may not have its network up at its very first sign-in.
-    for ($try = 1; ; $try++) {
-        try {
-            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-            break
-        } catch {
-            if ($try -ge $tries) { $code = 3; throw }
-            Write-Host "Download failed ($($_.Exception.Message)); trying again."
+    for ($try = 1; -not (Test-Path $zip); $try++) {
+        foreach ($url in $urls) {
+            try {
+                Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+                break
+            } catch {
+                Remove-Item -Force $zip -ErrorAction SilentlyContinue
+                Write-Host "Download from $url failed: $($_.Exception.Message)"
+            }
+        }
+        if (-not (Test-Path $zip)) {
+            if ($try -ge $tries) { $code = 3; throw 'No source had the download.' }
             Start-Sleep -Seconds 30
         }
     }
