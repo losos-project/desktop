@@ -206,11 +206,11 @@ in
   };
 
   # perlless.nix, through service.nix, refuses Perl anywhere in the
-  # closure. Here it comes with `derisk mcp`: derisk links libvirt for its
-  # machines, and libvirt's Xen support carries syslinux's Perl scripts.
-  # Nothing in the machine runs them, its boot is still the profile's,
-  # Perl-free, and the machine runs from the host's store, which holds
-  # derisk and all of that already.
+  # closure. Here it came with `derisk mcp`, when derisk linked libvirt
+  # for its machines and libvirt's Xen support carried syslinux's Perl
+  # scripts. derisk links no libvirt now (derisk-libvirt), so this may
+  # no longer be needed: dropping it is a change to try on its own,
+  # with the machine's VM test.
   system.forbiddenDependenciesRegexes = lib.mkForce [ ];
 
   # Mesa's software renderers, as in common.nix: no GPU here, and the
