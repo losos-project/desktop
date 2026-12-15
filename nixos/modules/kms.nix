@@ -9,8 +9,9 @@
 # can read it: derisk starts both through PAM, whose environment does not
 # inherit the display manager service's.
 #
-# Rendering is untouched. The compositor keeps presenting through its existing
-# GLES/GBM path; this only decides which card's KMS planes it commits to.
+# This only decides which card's KMS planes the compositor commits to. What
+# draws the frame is mcsapi's choice (docs/rendering.md): the processor, with
+# Mesa's llvmpipe, unless `losos.desktop.gpuRendering` asks for the card.
 {
   config,
   lib,
@@ -35,7 +36,25 @@ in
     '';
   };
 
+  options.losos.desktop.gpuRendering = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Draw the desktop, the login screen included, with the graphics card
+      instead of the processor. By default derisk's compositor draws with
+      Mesa's llvmpipe and the card only scans the frame out, which leaves its
+      3D engine free for virtual machines and games. A person can ask for the
+      card for their own session in Settings > Power.
+    '';
+  };
+
   config = {
+    # The wrapper that starts the greeter and each session sources this
+    # (desktop.nix), as it does the card losos-kms picked.
+    environment.etc."losos/renderer.env" = lib.mkIf cfg.gpuRendering {
+      text = "MCSAPI_RENDERER=gpu\n";
+    };
+
     systemd.services.losos-kms = {
       description = "Choose the DRM/KMS device for derisk's compositor";
       wantedBy = [ "graphical.target" ];

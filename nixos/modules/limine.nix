@@ -387,6 +387,20 @@ let
       echo "Put Boot$ours, LosOS, first in the boot order again."
     '';
   };
+  # The menu service runs this rather than naming a mount point. systemd's
+  # gpt-auto-generator mounts the ESP at /boot, or /efi where bios.nix did,
+  # and bootctl reports whichever it is.
+  menuAtEsp = pkgs.writeShellApplication {
+    name = "losos-limine-menu-esp";
+    runtimeInputs = [
+      config.systemd.package
+      limineMenu
+    ];
+    text = ''
+      losos-limine-menu --esp "$(bootctl --print-esp-path)"
+    '';
+  };
+
 in
 {
   system.build.limine = {
@@ -448,8 +462,8 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${lib.getExe limineMenu} --esp /efi";
-      ExecStop = "${lib.getExe limineMenu} --esp /efi";
+      ExecStart = lib.getExe menuAtEsp;
+      ExecStop = lib.getExe menuAtEsp;
     };
   };
 

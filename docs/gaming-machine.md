@@ -64,12 +64,11 @@ If the card cannot go, for example because the IOMMU is off this boot,
 the unit logs why, the card stays on the host, and the boot carries on.
 `losos-gaming status` shows what happened.
 
-The desktop finds its own card by itself. mcsapi's compositor draws on the
-card the firmware started on, unless that card is on vfio-pci. Then it
-draws on the next card on a bus. With no card left, it draws with Mesa's
-llvmpipe on the processor. The compositor redraws only what changed on
-screen, so a still desktop costs nothing and a moving pointer costs two
-small copies.
+The desktop finds its own card by itself. mcsapi's compositor scans out on
+the card the firmware started on, unless that card is on vfio-pci. Then it
+scans out on the next card on a bus. It draws with Mesa's llvmpipe on the
+processor either way, so the card's 3D engine is never the desktop's
+([how it stays fast](rendering.md)).
 
 ## Making the machine
 
