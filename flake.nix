@@ -232,7 +232,9 @@
                 # Both directories carry a SHA256SUMS, and one cp refuses to
                 # overwrite a file it just created, so each copy drops its own
                 # before the combined list is written.
-                cp ${build.releaseArtifacts}/* $out/
+                # -P keeps the installer ISO a link to its store path instead
+                # of a third copy of it (see releaseArtifacts).
+                cp -P ${build.releaseArtifacts}/* $out/
                 rm $out/SHA256SUMS
                 cp ${gsiSystem.config.system.build.gsiImages}/* $out/
                 cd $out
@@ -298,6 +300,8 @@
           "losos-tokens"
         ] (name: self.legacyPackages.${system}.${name})
         // {
+          # No source file passes 200 lines (tools/check-lines).
+          line-limit = import ./tools/check-lines { inherit pkgs self; };
           home-manager-pm = import ./nixos/tests/home-manager-pm.nix {
             inherit self home-manager pkgs;
           };
@@ -483,6 +487,7 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               nixfmt
+              bun
               qemu
               jq
               xz
