@@ -103,10 +103,11 @@ in
           machine.succeed("modinfo -n nvidia")
           machine.fail("test -d /sys/module/nvidia")
 
-      with subtest("the kernel is locked down, takes only signed modules and hardens BPF"):
-          # kernel-hardening.nix: lockdown=integrity and module.sig_enforce=1
-          # ride in on the command line the UKI carries.
-          machine.succeed("grep -q '\\[integrity\\]' /sys/kernel/security/lockdown")
+      with subtest("the kernel takes only signed modules and hardens BPF"):
+          # kernel-hardening.nix: module.sig_enforce=1 rides in on the command
+          # line the UKI carries. Lockdown is off by default, so root can
+          # undervolt the CPU on battery (power.nix).
+          machine.succeed("grep -q '\\[none\\]' /sys/kernel/security/lockdown")
           machine.succeed("grep -qx Y /sys/module/module/parameters/sig_enforce")
           # NVIDIA's open module is signed (nvidia.nix), or it could never
           # load. kmodigest's signatures name no signer, only their type;

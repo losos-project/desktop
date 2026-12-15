@@ -1,11 +1,13 @@
-//! The gaming machine (docs/gaming-machine.md): a Windows machine given a
-//! graphics card of its own, while the desktop draws on the other card or
-//! on the processor.
+//! The gaming machine (docs/gaming-machine.md): a Windows machine, or an
+//! Ubuntu one for Fortnite (docs/games-machine.md), given a graphics card
+//! of its own, while the desktop draws on the other card or on the
+//! processor.
 //!
 //! gpu.rs picks the card and moves it to vfio-pci at boot, domain.rs writes
-//! the machine's libvirt definition, and host.rs reads what the host has to
-//! give it.
+//! the machine's libvirt definition, host.rs reads what the host has to
+//! give it, and linux.rs makes the Ubuntu flavour.
 
 pub mod domain;
 pub mod gpu;
 pub mod host;
+pub mod linux;
