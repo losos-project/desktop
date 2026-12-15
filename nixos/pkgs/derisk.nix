@@ -198,11 +198,14 @@ let
     # comes from fontconfig, which yeslogic-fontconfig-sys asks pkg-config
     # for at build time and then loads by name. FreeType is compiled in
     # (freetype-sys builds its own).
+    # derisk-store brings rustls, so aws-lc-sys, which needs aws-lc as the
+    # derisk-agent package's does.
     buildInputs = [
       libxkbcommon
       libxcb
       libx11
       fontconfig
+      aws-lc
     ];
 
     # GPUI dlopens libwayland-client, fontconfig (for the system's font
