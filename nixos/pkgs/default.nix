@@ -1,6 +1,6 @@
 # Packages this repository builds itself. They are the programs under
 # github.com/losos-project (this tree, plus the derisk, mcsapi and pm
-# inputs). GTK, Qt, Limine, QEMU, WebKit and WinBoat stay nixpkgs' builds, so
+# inputs). GTK, Qt, Limine, QEMU and WebKit stay nixpkgs' builds, so
 # they substitute from cache.nixos.org. A patch of one of those used to
 # rebuild it and everything callPackage'd against it.
 final: prev:
@@ -122,10 +122,12 @@ in
   # Keeps machines apart on libvirt's network by their label
   # (machine-labels.nix).
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
-  # Windows app support (windows-apps.nix): nixpkgs' WinBoat, renamed, with
-  # the setup that installs Windows without asking anything. No source
-  # patch, so Electron stays the one cache.nixos.org already built.
-  windows-app-support = final.callPackage ./windows-app-support.nix { inherit (prev) winboat; };
+  # What runs inside Windows for app windows (docs/app-windows.md): a Windows
+  # program, so built through mingw-w64, as the Windows installer is.
+  windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
+  # Windows app support (windows-apps.nix): Windows in dockur/windows, set up
+  # without asking anything, and its windows through app-windows.
+  windows-app-support = final.callPackage ./windows-app-support.nix { };
   # A guest's apps and windows on the desktop, from macOS's app server or
   # any other that speaks its protocol (docs/app-windows.md).
   app-windows = callWithMold ./app-windows.nix { };

@@ -274,11 +274,12 @@ working part.
   lives inside the derisk binary with no file argument and no types.
 - [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
   The setup, `pm container` and rootless Podman ran, but dockur's Windows needs
-  KVM, which the build sessions lacked. Its windows are FreeRDP X11 windows
-  through the session's xwayland-satellite, so the desktop doesn't frame them
-  in a colour. With no GPU, Windows draws apps and encodes H.264 in software.
-  USB passthrough, which WinBoat does only with Docker, is not offered. Windows
-  is not activated.
+  KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
+  Windows runner, not yet inside a dockur Windows. With no GPU, Windows draws
+  apps and encodes H.264 in software. USB passthrough is not offered, the
+  pointer is always the arrow, and only text crosses the clipboard. Apps that
+  draw their own menus (browsers, Office, Store apps) have none to show in the
+  global menu. Windows is not activated.
 - [App windows](app-windows.md) has run on GitHub's Macs, from scripts and from
   LosOS booted in a VM on them. Pictures go to the compositor through shared
   memory, not GPU buffers. The pointer is always the arrow, only text crosses
