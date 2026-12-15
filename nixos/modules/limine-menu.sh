@@ -8,6 +8,7 @@
 # the UKI; a UEFI entry chainloads the UKI. With LOSOS_BIOS=1, a disk that
 # has a BIOS boot partition also gets Limine's boot code.
 set -eu
+export MTOOLS_SKIP_CHECK=1
 
 id=${LOSOS_ID:?}
 name=${LOSOS_NAME:?}
@@ -58,14 +59,15 @@ scan_tree() {
   done
 }
 
+# Only names and .cmdline files are read, the rest are empty stand-ins: UKIs
+# are hundreds of MiB, and mtools took minutes copying them off a slow disk.
 copy_out() {
-  local disk=$1 offset=$2 dest=$3
-  export MTOOLS_SKIP_CHECK=1
-  mkdir -p "$dest"
-  # A partition without /EFI is normal, so report mcopy's error and go on.
-  if ! mcopy -n -i "$disk@@$offset" -s ::/EFI "$dest/" 2>"$work/mcopy.err"; then
-    sed 's/^/losos-limine-menu: /' "$work/mcopy.err" >&2
-  fi
+  local disk=$1 offset=$2 dest=$3 path
+  { mdir -b -i "$disk@@$offset" ::/EFI/Linux ::/EFI/Microsoft/Boot/bootmgfw.efi 2>/dev/null || true; } |
+    while IFS= read -r path; do
+      mkdir -p "$dest$(dirname "${path#::}")"
+      case $path in *.cmdline) mcopy -n -i "$disk@@$offset" "$path" "$dest${path#::}" ;; *) : > "$dest${path#::}" ;; esac
+    done
 }
 
 pull_disk() {
@@ -128,11 +130,9 @@ target=${2:?a path}
 case $mode in
   --esp) pull_esp "$target" ;;
   --disk)
-    # mtools reads the whole-disk device directly, behind any mounted vfat
-    # on it, so drop stale cached pages first and let it see what the
-    # filesystem wrote.
+    # mtools reads the whole-disk device, so drop its stale cached pages
+    # (the ESP is unmounted). No sync: it would wait on every dirty page.
     if [ -b "$target" ]; then
-      sync
       blockdev --flushbufs "$target" 2>/dev/null || true
     fi
     pull_disk "$target"
@@ -285,7 +285,6 @@ if [ "$mode" = --esp ]; then
   install_wallpaper "$esp"
 else
   offset=$(cat "$work/esp-offset")
-  export MTOOLS_SKIP_CHECK=1
   for dir in ::/limine ::/EFI ::/EFI/BOOT ::/EFI/losos; do
     mmd -i "$target@@$offset" "$dir" 2>/dev/null || true
   done
