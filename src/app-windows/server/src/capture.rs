@@ -67,7 +67,7 @@ use objc2_video_toolbox::{
 };
 
 use crate::apps;
-use crate::server::{Hub, Tracked};
+use app_server_core::{Hub, Tracked};
 
 /// How often the window list is read: often enough that a menu shows
 /// about when it would on a Mac.
