@@ -133,11 +133,18 @@ step "Opening F-Droid in a window of its own"
 android-app-support run org.fdroid.fdroid > "$out/scrcpy.log" 2>&1 &
 window_pid=$!
 window=
-for _ in $(seq 60); do
-  window=$(xdotool search --name '^F-Droid$' 2> /dev/null | head -1) && [ -n "$window" ] && break
-  sleep 2
-done
-[ -n "$window" ] || fail "no window named F-Droid appeared"
+# scrcpy can make its window again while the Pixel settles (a run's first
+# window was gone by the time the test measured it: BadWindow), so the window
+# is looked up again wherever the test uses it.
+find_window() {
+  window=
+  for _ in $(seq "${1:-60}"); do
+    window=$(xdotool search --name '^F-Droid$' 2> /dev/null | head -1) && [ -n "$window" ] && return 0
+    sleep 2
+  done
+  return 1
+}
+find_window 60 || fail "no window named F-Droid appeared"
 xprop -id "$window" WM_CLASS _NET_WM_NAME | tee "$out/window.txt"
 # The app's own display, and the app on it rather than on the phone's.
 displays=$(adb -s "$serial" shell dumpsys display | grep -c 'mDisplayId=' || true)
@@ -149,12 +156,14 @@ grep -q 'org.fdroid.fdroid' "$out/activities.txt" || fail "F-Droid is not runnin
 # ran behind it and the window showed the wallpaper.
 grep -Eq 'A=[0-9]+:org.fdroid.fdroid .*visible=true' "$out/activities.txt" ||
   fail "F-Droid is not visible on its display"
+find_window 15 || fail "the F-Droid window went away"
 import -window root "$out/f-droid-window.png"
 geometry=$(xdotool getwindowgeometry "$window")
 echo "$geometry" | tee -a "$out/window.txt"
 
 step "What it drew with"
 # Some frames to time: scrolling F-Droid's list through the window.
+find_window 15 || fail "the F-Droid window went away"
 xdotool mousemove --window "$window" 200 400
 for _ in $(seq 10); do
   xdotool click --window "$window" --repeat 5 5
@@ -167,6 +176,7 @@ android-app-support gpu org.fdroid.fdroid | tee -a "$out/gpu.txt"
 grep -q '^GLES: .*Translator (llvmpipe' "$out/gpu.txt" || fail "Android does not draw through the host's driver"
 
 step "Resizing the window resizes the app's display"
+find_window 15 || fail "the F-Droid window went away"
 xdotool windowsize "$window" 1000 700
 sleep 10
 adb -s "$serial" shell dumpsys display | grep -E 'mDisplayId|mBaseDisplayInfo' | grep -A1 -v 'mDisplayId=0' | head -10 | tee "$out/resized-display.txt" || true

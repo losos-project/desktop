@@ -32,9 +32,11 @@ let
 
       cmdline=$(< /proc/cmdline)
       label=
+      esp=
       for word in $cmdline; do
         case "$word" in
           losos.iso=*) label=''${word#losos.iso=} ;;
+          losos.esp=*) esp=''${word#losos.esp=} ;;
         esac
       done
       if [ -z "$label" ]; then
@@ -75,10 +77,29 @@ let
       dmsetup create losos-try --table "0 $sectors snapshot $origin $cow N 64"
 
       # A dm device holding a GPT does not get partition nodes by itself.
-      # kpartx makes /dev/mapper/losos-try1 (the ESP), ...3 (usr-verity),
-      # ...4 (/usr), and later the slots repart creates.
-      kpartx -a /dev/mapper/losos-try
+      # Put a partition-scanning loop device on top of the snapshot so the
+      # kernel makes real partitions (/dev/loopNp1 ...), udev gives them the
+      # usual by-partuuid and by-partlabel links and ID_PART_ENTRY_*
+      # properties, and repart can still add partitions later. loop.max_part
+      # does not matter because --partscan sets the flag for this device only.
+      disk=$(losetup --find --show --partscan /dev/mapper/losos-try)
       udevadm settle
+
+      # Wait here for the snapshot's ESP so a missing one is reported now
+      # instead of becoming a 90 s by-partuuid start job timeout.
+      if [ -n "$esp" ]; then
+        tries=0
+        while [ ! -e "/dev/disk/by-partuuid/$esp" ]; do
+          if [ "$tries" -ge 30 ]; then
+            echo "losos-try-attach: the Try disk's ESP $esp did not appear" >&2
+            lsblk -o NAME,PARTUUID,PARTLABEL "$disk" >&2 || true
+            exit 1
+          fi
+          sleep 1
+          udevadm settle
+          tries=$((tries + 1))
+        done
+      fi
     '';
   };
 in
