@@ -23,7 +23,6 @@
   linkFarm,
   pkg-config,
   lld,
-  aws-lc,
   libxkbcommon,
   wayland,
   libGL,
@@ -34,7 +33,8 @@
   libdrm,
   linux-pam,
   libpwquality,
-  libvirt,
+  # derisk-agent's rustls crypto provider (aws-lc-sys), below.
+  aws-lc,
   # derisk's source, at the commit flake.lock pins (sources.nix).
   source,
   # derisk-gpui's GPUI (Zed's) links these, and finds the rest below at
@@ -85,7 +85,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-9NSjICWAZS4jQjroYthq5AZSWM/qq+szo7/Q7d8rkD8=";
+  cargoHash = "sha256-d9taMgqsgGOvqvv9liHADT8agDeKSVRGP1phvEgWKs0=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -94,13 +94,6 @@ let
   # These override the release profile, and the wasm-plugin profile that
   # inherits it, so the crates ship ordinary object code. More codegen
   # units and fewer parallel jobs keep peak RSS down on memory-tight hosts.
-  # The agent's HTTP client (ureq 3, since derisk's model downloads) brings
-  # rustls and aws-lc-sys as its crypto provider. nixpkgs' cargo setup hook
-  # forces AWS_LC_SYS_USE_SYSTEM=1 on every build, and the build script then
-  # panics unless a system AWS-LC is found; aws-lc is that install, found
-  # through pkg-config, as in pm.nix.
-  awsLc = aws-lc;
-
   cargoEnv = {
     CARGO_PROFILE_RELEASE_LTO = "off";
     CARGO_PROFILE_WASM_PLUGIN_LTO = "off";
@@ -336,9 +329,15 @@ let
     # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
     # through pkg-config, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
+    #
+    # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
+    # aws-lc-sys build, which then refuses to compile its vendored copy and
+    # panics unless a system install is there (pm.nix says the same): aws-lc
+    # is that install. derisk's lock took aws-lc-sys in with rustls, in
+    # derisk-agent only.
     buildInputs = [
       libxkbcommon
-      awsLc
+      aws-lc
     ];
 
     # Its desktop entry claims the derisk-agent: links the palette opens.
@@ -417,7 +416,6 @@ rustPlatform.buildRustPackage {
   ];
   buildInputs = [
     libxkbcommon
-    awsLc
     wayland
     libGL
     libinput
@@ -427,11 +425,9 @@ rustPlatform.buildRustPackage {
     libdrm
     # The lock screen checks passwords through PAM.
     linux-pam
-    # derisk-machines (the Machines app, the window gate and the palette's
-    # machines) talks to libvirtd through libvirt's own C library, which the
-    # virt crate's bindings link and pkg-config finds. derisk-gpui does not
-    # build that crate, so it goes without.
-    libvirt
+    # tinycode's ureq 2 brings rustls and aws-lc-sys into the shell too; see
+    # the same input in the Agent above.
+    aws-lc
   ]
   # Linked, and put on the RUNPATH, by the cc wrapper.
   ++ lib.optional withHardenedMalloc graphene-hardened-malloc;
