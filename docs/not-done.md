@@ -106,9 +106,10 @@ working part.
   same frame: there is no extended desktop, and a display on another card
   stays dark. `losos-kms` picks the card that actually has a display on it at
   each greeter and session start (`nixos/modules/kms.nix`); the choice has not
-  been tried on a real dual-GPU machine. There is no CPU compositor renderer
-  in pinned derisk/mcsapi: software rendering is Mesa llvmpipe under the
-  existing EGL/GBM path. X11 apps run through xwayland-satellite, a user unit
+  been tried on a real dual-GPU machine. There is no separate CPU compositor
+  renderer in pinned derisk/mcsapi: the processor draws by default, which is
+  Mesa llvmpipe under the existing EGL/GBM path ([rendering](rendering.md)),
+  and no real card has run it yet; the VM tests are llvmpipe all the way. X11 apps run through xwayland-satellite, a user unit
   started with the session. It has served an X11 client under headless weston,
   not yet under derisk's compositor.
 - Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
