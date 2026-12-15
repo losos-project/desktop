@@ -260,7 +260,8 @@ working part.
   Its sandboxes need unprivileged user namespaces. A phone kernel may refuse
   them, and then Danube stops rather than run a page unsandboxed, so it doesn't
   open at all. `--no-sandbox` skips only the outer sandbox. Danube has run with
-  derisk in a VM, not on a phone.
+  derisk in a VM, not on a phone. Its GPUI window gets no touch events at the
+  pinned revision, so a touchscreen can't scroll or tap a page yet.
 - [Ad blocking](adblock.md) applies a filter list's URL and element rules in
   Danube only. Other apps get only blocked domains, and a program with its own
   DNS over HTTPS skips it.

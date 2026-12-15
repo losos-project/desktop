@@ -5,12 +5,11 @@
 //! sends [`Event`]s, and the window keeps its own picture of the tabs
 //! from them.
 
-use std::sync::Arc;
-
 use crossbeam_channel::{Receiver, SendError, Sender, TrySendError};
-use eframe::egui;
 
+use crate::frame::Frame;
 use crate::input::Input;
+use crate::waker::Waker;
 
 /// A tab, as long as it is open. Never reused.
 pub type TabId = u64;
@@ -66,9 +65,6 @@ impl std::fmt::Debug for Pin {
 /// What the window asks of WebKit.
 #[derive(Debug)]
 pub enum Command {
-    /// The window's context, sent first, for WebKit to ask it to repaint
-    /// with each event.
-    Attach(egui::Context),
     NewTab {
         uri: Option<String>,
         activate: bool,
@@ -210,8 +206,8 @@ pub enum Event {
     },
     Activated(TabId),
     Closed(TabId),
-    /// A tab's latest frame, premultiplied RGBA at device pixels.
-    Frame(TabId, Arc<egui::ColorImage>),
+    /// A tab's latest frame, at device pixels.
+    Frame(TabId, Frame),
     /// Where the pointer's link goes, for the status line.
     HoveredLink(Option<String>),
     /// Text a page put on the clipboard, for the window to hand to the
@@ -234,7 +230,7 @@ pub enum Event {
     /// An extension's popup opened, `width` by `height` logical pixels,
     /// to be drawn over the page's top right corner.
     PopupOpened { ext: String, width: i32, height: i32 },
-    PopupFrame(Arc<egui::ColorImage>),
+    PopupFrame(Frame),
     PopupClosed,
     /// Open the find bar.
     ShowFind,
@@ -281,11 +277,11 @@ impl Commands {
     }
 }
 
-/// WebKit's end of the event channel, with the window's context once the
-/// window has attached it, so that each event also repaints.
+/// WebKit's end of the event channel, with the window's waker once the
+/// window has attached it, so that each event also wakes the window.
 pub struct Events {
     tx: Sender<Event>,
-    ctx: Option<egui::Context>,
+    waker: Option<Waker>,
     /// The command channel's sending end, for a signal handler that has
     /// to put a command of its own behind the one being handled.
     commands: Commands,
@@ -297,15 +293,15 @@ impl Events {
         (
             Self {
                 tx,
-                ctx: None,
+                waker: None,
                 commands,
             },
             rx,
         )
     }
 
-    pub fn attach(&mut self, ctx: egui::Context) {
-        self.ctx = Some(ctx);
+    pub fn attach(&mut self, waker: Waker) {
+        self.waker = Some(waker);
     }
 
     /// The command channel, for a thread of WebKit's that reports back.
@@ -328,8 +324,8 @@ impl Events {
             },
             event => self.tx.send(event),
         };
-        if let Some(ctx) = &self.ctx {
-            ctx.request_repaint();
+        if let Some(waker) = &self.waker {
+            waker.wake();
         }
         sent
     }
