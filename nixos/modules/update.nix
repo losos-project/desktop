@@ -32,6 +32,29 @@ let
   local = cfg.update.baseUrl == localUrl;
   localUrl = "http://127.0.0.1:${toString config.services.losos-update-source.port}/";
 
+  # The units that run sysupdate: the timer's (systemd 262 starts
+  # systemd-sysupdate-update.service; systemd-sysupdate.service is the same
+  # command for a start by hand), and sysupdated, which Settings and updatectl
+  # use and which runs sysupdate as its own child.
+  updaters = [
+    "systemd-sysupdate-update"
+    "systemd-sysupdate"
+    "systemd-sysupdated"
+  ];
+
+  # A vacuum, unless another updater is running: sysupdate takes no lock,
+  # and the slot another one is still writing is partial too.
+  vacuumBefore =
+    self:
+    pkgs.writeShellScript "losos-sysupdate-vacuum" ''
+      for unit in ${toString (lib.remove self updaters)}; do
+        case $(${config.systemd.package}/bin/systemctl show --property=ActiveState --value "$unit.service") in
+          active | activating | reloading | deactivating) exit 0 ;;
+        esac
+      done
+      exec ${config.systemd.package}/lib/systemd/systemd-sysupdate vacuum
+    '';
+
   # The same partition-label contract image.nix writes: "<id>_<version>".
   #
   # The source name carries the partition's UUID (@u), and sysupdate gives the
@@ -65,19 +88,20 @@ in
 
   # systemd-pull runs gpg from PATH to check that signature, and a NixOS
   # unit's PATH holds only coreutils, findutils, grep, sed and systemd, so
-  # the timer's updates failed before the check began. nixpkgs gives
-  # sysupdated, which runs updatectl's and Settings' updates, this same
-  # gnupg already, and only that unit.
-  systemd.services.systemd-sysupdate = {
+  # updates failed before the check began. nixpkgs gives gnupg to the timer's
+  # unit and sysupdated, not to the unit for a start by hand.
+  #
+  # A download that breaks off leaves its slot marked partial, and every
+  # later `update` then refuses that version ("Vacuum it to try installing
+  # again") until something vacuums it: one dropped connection stopped
+  # updates for good. A bare vacuum removes only partial and pending slots
+  # and versions beyond InstancesMax, so the version to fall back to stays.
+  # This used to be set on systemd-sysupdate.service alone, which no timer
+  # starts since systemd 262 added systemd-sysupdate-update.service.
+  systemd.services = lib.genAttrs updaters (unit: {
     path = [ pkgs.gnupgMinimal ];
-
-    # A download that breaks off leaves its slot marked partial, and every
-    # later `update` then refuses that version until something vacuums it:
-    # one dropped connection stopped updates for good. A bare vacuum removes
-    # only partial and pending slots and versions beyond InstancesMax, so the
-    # version to fall back to stays.
-    serviceConfig.ExecStartPre = "${config.systemd.package}/lib/systemd/systemd-sysupdate vacuum";
-  };
+    serviceConfig.ExecStartPre = vacuumBefore unit;
+  });
 
   services.losos-update-source = lib.mkIf local {
     inherit (cfg.update) index;
