@@ -10,7 +10,6 @@
 # its compositor takes the seat's GPU and input devices from logind and
 # scans out through DRM/KMS, for the login screen and the session alike.
 {
-  config,
   lib,
   pkgs,
   ...
@@ -30,14 +29,10 @@ let
   # file is sourced by the command both of them exec rather than set on the
   # display manager. Without a choice the file is absent and mcsapi selects.
   kmsDeviceEnv = "/run/losos/kms/device.env";
-  # The compositor draws on the processor unless it is told otherwise
-  # (docs/rendering.md); the same wrapper carries the machine-wide choice,
-  # for the greeter, which has no settings of its own.
   deriskWithKms = pkgs.writeShellScript "derisk-with-kms" ''
-    if [ -r "${kmsDeviceEnv}" ]; then
-      . "${kmsDeviceEnv}"
-    fi
-    ${lib.optionalString config.losos.desktop.gpuRendering "export MCSAPI_RENDERER=gpu"}
+    [ ! -r "${kmsDeviceEnv}" ] || . "${kmsDeviceEnv}"
+    # Present only when losos.desktop.gpuRendering asks for the card (kms.nix).
+    [ ! -r /etc/losos/renderer.env ] || . /etc/losos/renderer.env
     exec "${derisk}" "$@"
   '';
 in

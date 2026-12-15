@@ -49,6 +49,12 @@ in
   };
 
   config = {
+    # The wrapper that starts the greeter and each session sources this
+    # (desktop.nix), as it does the card losos-kms picked.
+    environment.etc."losos/renderer.env" = lib.mkIf cfg.gpuRendering {
+      text = "MCSAPI_RENDERER=gpu\n";
+    };
+
     systemd.services.losos-kms = {
       description = "Choose the DRM/KMS device for derisk's compositor";
       wantedBy = [ "graphical.target" ];
