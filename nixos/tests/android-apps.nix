@@ -39,12 +39,14 @@ in
       cores = 4;
     };
 
-    # The network machine runs three levels of KVM down on the runner, and
-    # with Kicksecure's kernel command line (slab_debug=FZ, init_on_free,
-    # a shuffled page allocator) it sat at full CPU for the test's whole hour
-    # in some runs with nothing on its console, before its init ran. The test
-    # is of Android and the network, not of that hardening.
-    losos.busyboxGuests.sys-net.kicksecure.enable = lib.mkForce false;
+    # No network machine: it would be a guest of this VM, three levels of KVM
+    # down on the runner, and there it either answered in seconds or sat at
+    # full CPU for the test's whole run with nothing on its console, with no
+    # way for the test to tell which until it had waited (CI, 12-14 and 12-15).
+    # The test is of Android's setup and its windows; the network machine
+    # has its own tests (service-machines.nix), and the desktop's
+    # NetworkManager reaches the runner's network as peripherals.nix's does.
+    losos.machines.network.enable = lib.mkForce false;
   };
 
   testScript =
@@ -123,7 +125,7 @@ in
           # (docs/first-boot.md) and derisk manages machines only for one:
           # without it the session's libvirt connection sits behind a polkit
           # password prompt nobody in the test answers, and neither the
-          # machines nor, with them, sys-net's DNS is reached.
+          # machines is reached.
           machine.succeed(
               f"NEWPASSWORD=correct-horse homectl create alice --uid={uid} --storage=directory"
               " --member-of=wheel --enforce-password-policy=no"
@@ -141,93 +143,11 @@ in
           machine.sleep(2)
           machine.screenshot("desktop")
 
-      def sys_net_report(only=None):
-          # sys-net answers DNS at 10.139.0.1 as the forwarder. When it does
-          # not, say why: each command is its own call with its own time
-          # limit, so one that hangs (libvirt's does, when QEMU's monitor
-          # does) costs its section and not the rest. Its console log and
-          # QEMU's say what the guest did; /proc says what QEMU is doing.
-          for title, command in [
-              ("domain", "virsh list --all; virsh dominfo sys-net"),
-              (
-                  "qemu process",
-                  "ps -eo pid,pcpu,stat,etime,wchan:24,args | grep '[q]emu' | cut -c1-260",
-              ),
-              (
-                  "qemu threads",
-                  "for p in $(pgrep -f 'guest=sys-net'); do echo \"pid $p\";"
-                  " for t in /proc/$p/task/*; do echo \"$(cat $t/comm) $(cat $t/stat | cut -d' ' -f3)"
-                  " $(cat $t/wchan)\"; done; done",
-              ),
-              (
-                  "logs",
-                  "ls -la /var/log/libvirt/qemu/; echo '--- console'; tail -n 60 /var/log/libvirt/qemu/sys-net-console.log;"
-                  " echo '--- qemu'; tail -n 40 /var/log/libvirt/qemu/sys-net.log",
-              ),
-              (
-                  "kvm",
-                  "ls -l /dev/kvm; cat /sys/module/kvm_*/parameters/nested;"
-                  " lscpu | grep -iE 'hypervisor|virtualization';"
-                  " dmesg | grep -iE 'kvm|vmx|hyper|nested' | tail -n 20; dmesg | tail -n 25",
-              ),
-              (
-                  "units",
-                  "systemctl status --no-pager -n 25 losos-service-machine-sys-net.service"
-                  " losos-service-machine-sys-net-graph.service losos-netd-host.service",
-              ),
-              (
-                  "journal",
-                  "journalctl --no-pager -n 50 -u libvirtd -u systemd-machined -u 'qemu-1-sys-net'",
-              ),
-              (
-                  "guest files",
-                  "echo '--- console, first lines'; head -n 45 /var/log/libvirt/qemu/sys-net-console.log;"
-                  " echo '--- the guest init'; init=$(ls -d /nix/store/*-losos-guest-sys-net-init | head -n 1); echo $init;"
-                  " grep -n 'netd.conf\\|mdev.conf\\|nix-store' $init | head -n 10;"
-                  " echo '--- the store paths the host has'; ls -ld /nix/store/*-losos-netd.conf;"
-                  " for f in $(grep -o '/nix/store/[a-z0-9]*-losos-netd.conf' $init | head -n 1); do ls -ld $f; head -n 3 $f; done;"
-                  " mount | grep ' /nix/'",
-              ),
-              ("monitor", "virsh qemu-monitor-command sys-net --hmp 'info status'; virsh qemu-monitor-command sys-net --hmp 'info cpus'"),
-              ("vsock", "losos-vm-call call nmcli -t -f GENERAL.DEVICE device show"),
-              ("load", "top -b -n1 | head -n 15"),
-          ]:
-              if only is not None and title not in only:
-                  continue
-              print(f"=== sys-net: {title}", flush=True)
-              print(machine.execute(f"timeout 20 sh -c {shlex.quote(command)} 2>&1")[1], flush=True)
-
-      with subtest("sys-net answers"):
-          # The network machine is a guest of the test's VM, three levels
-          # down on the runner, and its boot takes as long as the runner
-          # lets it: 12 s in one run, and in another its init said "started"
-          # after two minutes and "devices made" after ten, with nothing on
-          # its console before that. Starting it again throws that progress
-          # away (a restart at four minutes never let one reach its init), so
-          # the test waits half an hour for it, and says every six minutes
-          # where it is.
-          for waited in range(5):
-              try:
-                  machine.wait_until_succeeds("ping -c 1 -W 2 10.139.0.1", timeout=360)
-                  break
-              except Exception:
-                  print(f"sys-net did not answer in {6 * (waited + 1)} minutes", flush=True)
-                  sys_net_report(["logs", "qemu threads"])
-                  if waited == 4:
-                      sys_net_report()
-                      raise
-
       with subtest("the network reaches Google"):
-          # The report is read when the wait gives up, which is when sys-net's
-          # state says why, not at its start, when it is still booting.
-          try:
-              machine.wait_until_succeeds(
-                  "curl -fsS -o /dev/null https://dl.google.com/android/repository/repository2-3.xml",
-                  timeout=300,
-              )
-          except Exception:
-              sys_net_report()
-              raise
+          machine.wait_until_succeeds(
+              "curl -fsS -o /dev/null https://dl.google.com/android/repository/repository2-3.xml",
+              timeout=300,
+          )
 
       with subtest("Android app support sets up and boots the Pixel"):
           print(alice("android-app-support status"))
