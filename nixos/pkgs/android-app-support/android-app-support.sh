@@ -396,8 +396,11 @@ wait_booted() {
 }
 
 # Asks adb's server to sign in to the Pixel again when it still says
-# "device unauthorized" or "offline" twenty seconds after the last try, and
-# says in the journal what the server sees whenever that changes. register reaches
+# "device unauthorized" twenty seconds after the last try, and says in the
+# journal what the server sees whenever that changes. "offline" is left
+# alone: it is adbd answering slowly while Android boots, and dropping the
+# connection every twenty seconds (CI, 12-15) kept a slow first start
+# flapping between offline and absent for the whole half hour. register reaches
 # adbd as soon as it listens, which on a first boot can be before Android
 # has copied the key the emulator gave it into adbd's list; adbd then
 # refuses the key, the server waits for someone to accept it on the
@@ -412,7 +415,7 @@ reauthorize() {
     last_seen=$seen
     say "android-app-support: adb sees the Pixel as ${seen:-absent}"
   fi
-  case $seen in unauthorized | offline) ;; *) return 0 ;; esac
+  [ "$seen" = unauthorized ] || return 0
   [ $((SECONDS - ${reauthorized:-0})) -ge 20 ] || return 0
   reauthorized=$SECONDS
   adb -s "$serial" reconnect > /dev/null 2>&1 || true
