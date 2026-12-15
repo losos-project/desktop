@@ -346,6 +346,25 @@ host.
   must be off, because the disk is added to its definition, so a move that
   finds it running waits for the next boot or sign-in.
 
+### One machine per app
+
+flatkvm can instead run one Flatpak app in a machine of its own:
+`flatkvm run --losos <app>`. The machine is a copy of the Flatpak machine,
+which has to be off. flatkvm takes libvirt's description of it and changes only
+what must differ: a new name and no UUID, a disposable disk on top of the
+machine's, a private disk for the app, and a vsock address libvirt picks. It
+starts the copy with `virDomainCreateXML` through `derisk-libvirt`, so the
+machine is never defined: libvirt forgets it when it stops, and destroys it if
+flatkvm dies.
+
+The guest's `losos-guest-run --wait --private <disk> <app>` runs the app. It
+mounts the private disk (an ext4 file system is made on a blank one) as the
+app's folder under `~/.var/app`, starts the app in the user's manager and
+returns when it ends, with its exit status. flatkvm then shuts the machine down.
+The disk, in `/var/lib/flatkvm/<uid>/`, is all that outlives a run. The
+windows reach the desktop as any machine's do, through the guest's waypipe and
+derisk's gate.
+
 ## Peripherals
 
 USB controllers, Bluetooth radios and the devices plugged into them don't
