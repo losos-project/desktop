@@ -38,8 +38,8 @@ let
 
   # The install's last step on its own, `losos-installer encrypt`, with the
   # root definitions and losos-swap the backend was given and the PIN on
-  # stdin: there is no release here to download, so an install never gets
-  # that far. The recovery key is what it prints.
+  # stdin: the install above asks for no PIN, so it never gets that far. The
+  # recovery key is what it prints.
   encrypt = disk: pin: ''
     set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}
     shift 3
@@ -107,15 +107,56 @@ in
     # A disk that already has a partition table, as any used disk does and
     # as a failed install leaves one. repart's ESP format used to fail here
     # with "Failed to create new partition '/dev/vdb2': Device or resource
-    # busy", since the kernel still had the old partition 2. With nowhere to
-    # download from, the install then stops at the download, and that it got
-    # there is what is checked.
+    # busy", since the kernel still had the old partition 2. The install is
+    # run for real, from the release the ISO carries, and read back below.
     machine.succeed("printf 'label: gpt\\n,1M\\n,512M\\n,128M\\n' | sfdisk /dev/vdb")
     machine.succeed("test -b /dev/vdb2")
     machine.execute(${builtins.toJSON (install "/dev/vdb")}, timeout=900)
     print(machine.succeed("cat /tmp/install.log"))
     machine.succeed("grep -q '\"label\":\"Downloading and writing the system\"' /tmp/install.log")
     machine.fail("grep -q 'resource busy' /tmp/install.log")
+
+    # The ISO carries its own release, so the install above runs to the end
+    # and what it wrote can be read back. An install that "finished" with a
+    # menu naming no UKI, which Limine refuses to show ("config file contains
+    # no valid entries"), is the failure this guards: the installer and
+    # losos-limine-menu are only checked apart from each other otherwise.
+    with subtest("the install finishes and writes a disk a firmware can start"):
+        machine.succeed("grep -q '\"event\":\"installed\"' /tmp/install.log")
+        machine.succeed("udevadm settle")
+        esp = machine.succeed(
+            "lsblk -nrpo PATH,PARTTYPE /dev/vdb"
+            " | awk '$2 == \"c12a7328-f81f-11d2-ba4b-00a0c93ec93b\" { print $1 }'"
+        ).strip()
+        assert esp, "the install wrote no ESP"
+        # losos-limine-menu wrote through the whole disk, behind the
+        # partition's own cache, so drop that before reading it back.
+        machine.succeed(f"blockdev --flushbufs {esp}")
+        machine.succeed(f"mkdir -p /mnt/esp && mount -o ro {esp} /mnt/esp")
+        # The UKIs sysupdate wrote, and a menu for each firmware that names
+        # only files that are there.
+        machine.succeed("ls /mnt/esp/EFI/Linux/*.efi")
+        machine.succeed("test -f /mnt/esp/EFI/BOOT/BOOTX64.EFI")
+        for conf in ["/mnt/esp/limine.conf", "/mnt/esp/EFI/BOOT/limine.conf"]:
+            machine.succeed(f"grep -q '^    protocol: ' {conf}")
+        machine.succeed("grep -q '^    protocol: efi' /mnt/esp/EFI/BOOT/limine.conf")
+        machine.succeed(
+            "grep '^    path: boot():' /mnt/esp/EFI/BOOT/limine.conf"
+            " | sed 's/^    path: boot()://'"
+            " | while read -r path; do test -f \"/mnt/esp$path\" || exit 1; done"
+        )
+        # A legacy BIOS PC starts the same disk: Limine's boot code in the
+        # MBR and limine-bios.sys on the ESP, with a menu entry that starts
+        # the kernel and initrd beside the UKI.
+        machine.succeed("test -f /mnt/esp/limine-bios.sys")
+        machine.succeed("test \"$(head -c 440 /dev/vdb | tr -d '\\0' | wc -c)\" -gt 0")
+        machine.succeed("grep -q '^    protocol: linux' /mnt/esp/limine.conf")
+        machine.succeed(
+            "grep '^    path: boot():.*[.]linux$' /mnt/esp/limine.conf"
+            " | sed 's/^    path: boot()://'"
+            " | while read -r path; do test -f \"/mnt/esp$path\" || exit 1; done"
+        )
+        machine.succeed("umount /mnt/esp")
   ''
   + (
     if bios then

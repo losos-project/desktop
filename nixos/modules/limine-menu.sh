@@ -18,6 +18,7 @@ wallpaper_src=${LOSOS_WALLPAPER:?}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 : > "$work/ukilist"
+: > "$work/skipped"
 
 # version, tries left (empty when uncounted), file name, partition uuid, on-esp
 add_uki() {
@@ -42,7 +43,10 @@ scan_tree() {
   for file in "$dir/${id}_"*.efi; do
     [ -f "$file" ] || continue
     base=$(basename "$file")
-    [[ $base =~ ^${id}_([^/+_]+)(\+([0-9]+)(-[0-9]+)?)?\.efi$ ]] || continue
+    if [[ ! $base =~ ^${id}_([^/+_]+)(\+([0-9]+)(-[0-9]+)?)?\.efi$ ]]; then
+      printf '%s\n' "$base" >> "$work/skipped"
+      continue
+    fi
     version=${BASH_REMATCH[1]}
     add_uki "$base" "$uuid" "$on_esp"
     if [ -f "$dir/${id}_$version.cmdline" ]; then
@@ -58,7 +62,10 @@ copy_out() {
   local disk=$1 offset=$2 dest=$3
   export MTOOLS_SKIP_CHECK=1
   mkdir -p "$dest"
-  mcopy -n -i "$disk@@$offset" -s ::/EFI "$dest/" 2>/dev/null || true
+  # A partition without /EFI is normal, so report mcopy's error and go on.
+  if ! mcopy -n -i "$disk@@$offset" -s ::/EFI "$dest/" 2>"$work/mcopy.err"; then
+    sed 's/^/losos-limine-menu: /' "$work/mcopy.err" >&2
+  fi
 }
 
 pull_disk() {
@@ -113,7 +120,16 @@ mode=${1:?--esp or --disk}
 target=${2:?a path}
 case $mode in
   --esp) pull_esp "$target" ;;
-  --disk) pull_disk "$target" ;;
+  --disk)
+    # mtools reads the whole-disk device directly, behind any mounted vfat
+    # on it, so drop stale cached pages first and let it see what the
+    # filesystem wrote.
+    if [ -b "$target" ]; then
+      sync
+      blockdev --flushbufs "$target" 2>/dev/null || true
+    fi
+    pull_disk "$target"
+    ;;
   *) echo "usage: losos-limine-menu --esp DIR | --disk DEVICE" >&2; exit 2 ;;
 esac
 
@@ -196,6 +212,23 @@ if [ -f "$work/windows" ] || [ -f "$(cat "$work/esp-mount" 2>/dev/null || echo /
     if_fw_type: UEFI
 
 EOF
+fi
+
+# Fail before anything is written when there is nothing to boot, rather than
+# leaving a menu with no entries that Limine refuses.
+entries=$(cat "$work/count")
+if [ -f "$work/windows" ] || [ -f "$(cat "$work/esp-mount" 2>/dev/null || echo /none)/EFI/Microsoft/Boot/bootmgfw.efi" ]; then
+  entries=$((entries + 1))
+fi
+if [ "$entries" -lt 1 ]; then
+  echo "losos-limine-menu: no boot entries for $target; leaving its limine.conf as it is" >&2
+  echo "losos-limine-menu: expected ${id}_<version>[+<left>[-<done>]].efi under EFI/Linux" >&2
+  if [ -s "$work/skipped" ]; then
+    while IFS= read -r name; do
+      echo "losos-limine-menu: skipped $name" >&2
+    done < "$work/skipped"
+  fi
+  exit 1
 fi
 
 # serial: yes makes Limine's UEFI build skip the graphical terminal, so a

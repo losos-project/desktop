@@ -333,6 +333,16 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
             ));
         }
     }
+    // Only once the ESP is unmounted. The menu program reads and writes the
+    // FAT with mtools on the whole-disk device. While the vfat is mounted,
+    // the UKIs sysupdate wrote through the mount are still only in the
+    // kernel's cache, so mtools found an empty EFI/Linux, wrote a menu with
+    // no entries, and the unmount then flushed over its writes. Limine
+    // showed "config file contains no valid entries" on the installed disk.
+    if let Some(program) = &plan.bios_boot {
+        let program = program.to_string_lossy().into_owned();
+        command(&program, &[disk.as_str()], false, events)?;
+    }
     // After the download, whose scratch partition is in the space root,
     // /home and swap are about to take, and is gone by now.
     if let Some((layout, pin)) = &plan.encrypt {
@@ -542,12 +552,6 @@ fn download(plan: &Plan, disk: &str, events: &Sender<Event>) -> Result<(), Strin
             "systemd-sysupdate installed nothing: no release there has every file its transfers need ({} is empty)",
             linux.display()
         ));
-    }
-    // After sysupdate, so a disk whose download failed is left with no boot
-    // code that would start Limine on an empty ESP.
-    if let Some(program) = &plan.bios_boot {
-        let program = program.to_string_lossy().into_owned();
-        command(&program, &[disk], false, events)?;
     }
     Ok(())
 }
