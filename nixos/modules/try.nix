@@ -21,86 +21,13 @@
 let
   attach = pkgs.writeShellApplication {
     name = "losos-try-attach";
-    runtimeInputs = with pkgs; [
-      coreutils
-      util-linux
-      lvm2
-      systemd
-    ];
-    text = ''
-      set -euo pipefail
-
-      cmdline=$(< /proc/cmdline)
-      label=
-      esp=
-      for word in $cmdline; do
-        case "$word" in
-          losos.iso=*) label=''${word#losos.iso=} ;;
-          losos.esp=*) esp=''${word#losos.esp=} ;;
-        esac
-      done
-      if [ -z "$label" ]; then
-        echo "losos-try-attach: no losos.iso= on the command line" >&2
-        exit 1
-      fi
-
-      work=/run/losos-try
-      mkdir -p "$work/iso" "$work/image"
-      mount -t iso9660 -o ro "/dev/disk/by-label/$label" "$work/iso"
-      squashfs="$work/iso/try.squashfs"
-      if [ ! -f "$squashfs" ]; then
-        echo "losos-try-attach: $squashfs is missing" >&2
-        exit 1
-      fi
-
-      # Keep the raw disk in a compressed filesystem. A loop device can read
-      # a file in squashfs directly, and no userspace NBD daemon has to stay
-      # alive across the switch into the desktop.
-      imageLoop=$(losetup --find --show --read-only "$squashfs")
-      mount -t squashfs -o ro "$imageLoop" "$work/image"
-      image=
-      for candidate in "$work/image"/*.raw; do
-        if [ -f "$candidate" ]; then
-          image=$candidate
-          break
-        fi
-      done
-      if [ -z "$image" ]; then
-        echo "losos-try-attach: no raw disk in $squashfs" >&2
-        exit 1
-      fi
-
-      origin=$(losetup --find --show --read-only "$image")
-      sectors=$(blockdev --getsize "$origin")
-      truncate --size=$((sectors * 512)) "$work/cow"
-      cow=$(losetup --find --show "$work/cow")
-      dmsetup create losos-try --table "0 $sectors snapshot $origin $cow N 64"
-
-      # A dm device holding a GPT does not get partition nodes by itself.
-      # Put a partition-scanning loop device on top of the snapshot so the
-      # kernel makes real partitions (/dev/loopNp1 ...), udev gives them the
-      # usual by-partuuid and by-partlabel links and ID_PART_ENTRY_*
-      # properties, and repart can still add partitions later. loop.max_part
-      # does not matter because --partscan sets the flag for this device only.
-      disk=$(losetup --find --show --partscan /dev/mapper/losos-try)
-      udevadm settle
-
-      # Wait here for the snapshot's ESP so a missing one is reported now
-      # instead of becoming a 90 s by-partuuid start job timeout.
-      if [ -n "$esp" ]; then
-        tries=0
-        while [ ! -e "/dev/disk/by-partuuid/$esp" ]; do
-          if [ "$tries" -ge 30 ]; then
-            echo "losos-try-attach: the Try disk's ESP $esp did not appear" >&2
-            lsblk -o NAME,PARTUUID,PARTLABEL "$disk" >&2 || true
-            exit 1
-          fi
-          sleep 1
-          udevadm settle
-          tries=$((tries + 1))
-        done
-      fi
-    '';
+    # No runtimeInputs: the initrd's /bin has what the script runs (extraBin
+    # below plus the coreutils and udevadm it already carries). A PATH of
+    # whole packages would not do, because the initrd only holds the files
+    # of a store path that something names, so a util-linux put there for
+    # `mount` has no losetup.
+    runtimeInputs = [ ];
+    text = builtins.readFile ./try-attach.sh;
   };
 in
 {
@@ -126,6 +53,17 @@ in
 
       systemd = {
         storePaths = [ attach ];
+
+        # Everything losos-try-attach runs that the initrd does not already
+        # have: losetup and blockdev for the loop devices and their size, lsblk
+        # for the report when the medium or the ESP never appears, dmsetup for
+        # the snapshot. mount, truncate, sleep and udevadm are in /bin already.
+        extraBin = {
+          losetup = lib.getExe' pkgs.util-linux "losetup";
+          blockdev = lib.getExe' pkgs.util-linux "blockdev";
+          lsblk = lib.getExe' pkgs.util-linux "lsblk";
+          dmsetup = lib.getExe' pkgs.lvm2 "dmsetup";
+        };
 
         services.losos-try-attach = {
           description = "Attach the ephemeral Try LosOS Desktop disk";

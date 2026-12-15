@@ -554,20 +554,38 @@ jobs:
         run: |
           set +e
           set -o pipefail
-          # The installer ISO goes first, apart from the rest. It holds copies
-          # of three squashfs layers (over 22 GB together) that nothing needs
-          # once it exists, and the runner's disk was full before the release's
-          # own build could write its files. Deleting them, and the disk
-          # image's repart output, in between gives that build and the flake
-          # check the room. `nix build` skips what is already built, so
-          # the release still finds the ISO.
-          timeout --signal=INT 300m nix build --impure -L --keep-going --max-jobs 1 --out-link installer-iso .#installer \
+          # The installer ISO goes first, apart from the rest, and its three
+          # squashfs layers (over 29 GB together) before the ISO itself. The ISO
+          # holds copies of the layers and is as big as all three, and xorriso
+          # fails with "Image size ... exceeds free space on media" when the disk
+          # has less room than that. What the layers were made from (the repart
+          # output, the disk image, the sysupdate files) is no use to the ISO's
+          # build, so it is deleted between the two. The layers themselves
+          # are deleted once the ISO exists, for the release's own build. `nix
+          # build` skips what is already built, so the release still finds the
+          # ISO, and builds again what was deleted.
+          drop() {
+            while read -r path; do
+              [ ! -e "$path" ] || nix-store --delete "$path" > /dev/null || echo "::warning::Could not delete $path."
+            done < <(jq -r '.[]')
+          }
+          # inputDerivation is a derivation that builds everything the ISO's
+          # own build takes in, which is the layers and the rest but not the ISO.
+          timeout --signal=INT 300m nix build --impure -L --keep-going --max-jobs 1 --no-link \
+            .#installer.inputDerivation \
             2>&1 | tee build.log "$RUNNER_TEMP/nix-build.log"
           status=${PIPESTATUS[0]}
           if [ "$status" = 0 ]; then
             df -h /
-            { nix eval --impure --json .#installer.scratch; nix eval --impure --json .#image.scratch; } \
-              | jq -r '.[]' | xargs -r nix-store --delete || echo "::warning::Could not delete the installer's build layers."
+            nix eval --impure --json .#installer.layerSources | drop
+            df -h /
+            timeout --signal=INT 300m nix build --impure -L --keep-going --max-jobs 1 --out-link installer-iso .#installer \
+              2>&1 | tee -a build.log "$RUNNER_TEMP/nix-build.log"
+            status=${PIPESTATUS[0]}
+          fi
+          if [ "$status" = 0 ]; then
+            df -h /
+            nix eval --impure --json .#installer.scratch | drop
             df -h /
             left=$((300 * 60 - SECONDS))
             [ "$left" -ge 600 ] || left=600
