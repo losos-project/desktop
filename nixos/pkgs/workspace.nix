@@ -35,14 +35,19 @@ let
     )) (lib.fileset.unions (map (m: lib.fileset.maybeMissing (root + "/${m}/target")) members));
   };
 
+  # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
+  edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
+
   common = {
     inherit src;
     version = "0.1.0";
     strictDeps = true;
+    # app-windows' Wayland client links libxkbcommon.
+    nativeBuildInputs = [ pkgs.pkg-config ];
+    buildInputs = [ pkgs.libxkbcommon ];
     cargoExtraArgs = "--locked";
-    # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
     outputHashes."git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
-      "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
+      edgePathHash;
     # One job, as for every Cargo build in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
     # A member built with -p would unify its dependencies' features by itself
@@ -64,7 +69,13 @@ let
   );
 in
 {
-  inherit craneLib cargoArtifacts;
+  # For the members that do not go through crane: those built for Windows,
+  # which rustPlatform cross-compiles from the same source and lock.
+  inherit craneLib cargoArtifacts src;
+  cargoLock = {
+    lockFile = root + "/Cargo.lock";
+    outputHashes."losos-edge-path-0.1.0" = edgePathHash;
+  };
 
   # One program of the workspace, tested when it is built.
   member =
