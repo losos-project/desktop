@@ -45,7 +45,10 @@ let
       "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
     # One job, as for every Cargo build in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
+    # A member built with -p would unify its dependencies' features by itself
+    # and recompile them; the workspace's unification matches the shared build.
     env = {
+      CARGO_RESOLVER_FEATURE_UNIFICATION = "workspace";
       CARGO_BUILD_JOBS = "1";
       RUST_TEST_THREADS = "1";
       NIX_BUILD_CORES = "1";

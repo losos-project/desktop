@@ -27,7 +27,8 @@ losos-workspace.member {
   doCheck = true;
 
   postInstall = ''
-    install -Dm444 org.losos.login-bridge.policy \
+    # postInstall runs in the workspace root, not in the crate.
+    install -Dm444 src/losos-login-bridge/org.losos.login-bridge.policy \
       $out/share/polkit-1/actions/org.losos.login-bridge.policy
     mkdir -p $out/lib/security
     mv $out/lib/liblosos_login_bridge.so $out/lib/security/pam_losos_login.so
