@@ -19,7 +19,6 @@
   # stdenv.hostPlatform says whether this build compiles the x86_64 code the
   # rten-gemm patch (the top-level postPatch) rewrites.
   stdenv,
-  aws-lc,
   fetchurl,
   linkFarm,
   pkg-config,
@@ -34,7 +33,8 @@
   libdrm,
   linux-pam,
   libpwquality,
-  libvirt,
+  # derisk-agent's rustls crypto provider (aws-lc-sys), below.
+  aws-lc,
   # derisk's source, at the commit flake.lock pins (sources.nix).
   source,
   # derisk-gpui's GPUI (Zed's) links these, and finds the rest below at
@@ -85,7 +85,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-7X3w71gLzItmuBVR0vEJwHiIkJF1/92pO+PTlDuFF8Y=";
+  cargoHash = "sha256-d9taMgqsgGOvqvv9liHADT8agDeKSVRGP1phvEgWKs0=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -329,8 +329,12 @@ let
     # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
     # through pkg-config, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
-    # It talks to a model server over HTTPS (ureq, rustls), so aws-lc as in
-    # derisk's own buildInputs below.
+    #
+    # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
+    # aws-lc-sys build, which then refuses to compile its vendored copy and
+    # panics unless a system install is there (pm.nix says the same): aws-lc
+    # is that install. derisk's lock took aws-lc-sys in with rustls, in
+    # derisk-agent only.
     buildInputs = [
       libxkbcommon
       aws-lc
@@ -421,15 +425,8 @@ rustPlatform.buildRustPackage {
     libdrm
     # The lock screen checks passwords through PAM.
     linux-pam
-    # derisk-machines (the Machines app, the window gate and the palette's
-    # machines) talks to libvirtd through libvirt's own C library, which the
-    # virt crate's bindings link and pkg-config finds. derisk-gpui does not
-    # build that crate, so it goes without.
-    libvirt
-    # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
-    # aws-lc-sys build (rustls' crypto provider, which ureq brings in), and
-    # the build script then panics unless a system AWS-LC is there to probe.
-    # See pkgs/pm.nix; derisk-agent's buildInputs have it too.
+    # tinycode's ureq 2 brings rustls and aws-lc-sys into the shell too; see
+    # the same input in the Agent above.
     aws-lc
   ]
   # Linked, and put on the RUNPATH, by the cc wrapper.
