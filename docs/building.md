@@ -50,7 +50,7 @@ fetches a dependency's history:
 - `src/danube/.cargo/config.toml` asks a nightly Cargo to fetch git
   dependencies with depth 1. A stable Cargo ignores it and clones in full.
   derisk and mcsapi carry the same file, and take Zed in Nix through the same
-  kind of hash in their `flake.nix`.
+  kind of hash in `nix/crane.nix`.
 
 ## Check a change to `nixos/`
 
