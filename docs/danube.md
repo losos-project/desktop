@@ -12,19 +12,21 @@ that [system-wide ad blocking](adblock.md) compiles. The module is
 ## How it is put together
 
 WPE's headless platform renders each page into a buffer instead of onto the
-screen. Danube copies the active tab's frame into an egui texture and draws it.
+screen. Danube copies the active tab's frame into a GPUI image and draws it.
 The rest of the window is small: a progress line, permission and security key
-bars, a crashed-page notice and toasts. It is ordinary mcsapi code, recoloured
-whenever derisk publishes a new theme to `$XDG_RUNTIME_DIR/derisk/theme.json`.
-Pointer, wheel, touch and key input goes back to WebKit as WPE events. Typed
+bars, a find bar, a crashed-page notice and toasts. It is ordinary mcsapi
+GPUI code, recoloured whenever derisk publishes a new theme to
+`$XDG_RUNTIME_DIR/derisk/theme.json`. Pointer, wheel and key input goes back
+to WebKit as WPE events (GPUI has no touch events at the revision derisk and Danube pin, so
+touch does not reach the page yet). Typed
 text goes as one key press per character, and Ctrl+C, Ctrl+X and Ctrl+V move
 data between WebKit's clipboard and the desktop's.
 
 WebKit runs on the main thread under GLib's main loop, and the window on a
-second thread under winit's (`engine.rs` and `ui.rs`). Two bounded crossbeam
+second thread under GPUI's (`engine.rs` and `window/`). Two bounded crossbeam
 channels join them, with no locks. The window sends commands. WebKit sends
-events, such as a new tab, a title, a frame or a permission request, and asks
-for repaints. A frame that doesn't fit in the channel is dropped for the next.
+events, such as a new tab, a title, a frame or a permission request, and wakes
+the window after each. A frame that doesn't fit in the channel is dropped for the next.
 The other threads (derisk's menus, URLs handed over by later `danube` runs, and
 the captive portal recheck) are scoped to the same `run` and end with WebKit.
 
@@ -42,7 +44,7 @@ The browser runs in the Danube machine and links Arch's `wpewebkit` package.
 This repository doesn't compile WebKit: nixpkgs packages only WebKitGTK, and a
 WPE build here would recompile on every nixpkgs bump.
 
-![Danube's main thread runs WebKit under GLib's loop and its window thread runs winit and egui; two bounded channels carry commands one way and events and frames the other; each web process has its own sandbox; tabs and menus go to derisk over the agent socket and picked commands come back](images/danube.svg)
+![Danube's main thread runs WebKit under GLib's loop and its window thread runs GPUI; two bounded channels carry commands one way and events and frames the other; each web process has its own sandbox; tabs and menus go to derisk over the agent socket and picked commands come back](images/danube.svg)
 
 ## The window
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img">
 <title>How Danube is put together</title>
-<desc>WebKit runs on the main thread under GLib's loop, the window on a second thread under winit's; two bounded crossbeam channels join them, commands one way and events and frames the other. Each web process runs in its own sandbox from danube-sandbox. Danube registers its tabs and menus with derisk over the agent socket, and derisk's palette and top bar send picked commands back. The whole browser runs in a Hakoniwa container.</desc>
+<desc>WebKit runs on the main thread under GLib's loop, the window on a second thread under GPUI's; two bounded crossbeam channels join them, commands one way and events and frames the other. Each web process runs in its own sandbox from danube-sandbox. Danube registers its tabs and menus with derisk over the agent socket, and derisk's palette and top bar send picked commands back. The whole browser runs in a Hakoniwa container.</desc>
 <style>
 text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px; fill: #e5e7eb; }
 .b { font-weight: 600; }
@@ -22,7 +22,7 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <text x="145.0" y="205.0" class="s" text-anchor="middle">bindgen bindings (ffi.rs)</text>
 <rect x="335" y="120" width="190" height="110" rx="8" fill="#1d2a1c" stroke="#a3e635" stroke-width="1.5"/>
 <text x="430.0" y="154.0" class="b" text-anchor="middle">Window thread</text>
-<text x="430.0" y="171.0" class="s" text-anchor="middle">winit, egui (ui.rs)</text>
+<text x="430.0" y="171.0" class="s" text-anchor="middle">GPUI (window/)</text>
 <text x="430.0" y="188.0" class="s" text-anchor="middle">mcsapi components</text>
 <text x="430.0" y="205.0" class="s" text-anchor="middle">derisk's theme</text>
 <path d="M333,155 L247,155" fill="none" stroke="#a3e635" stroke-width="1.6" marker-end="url(#ha3e635)"/>
