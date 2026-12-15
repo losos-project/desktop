@@ -33,9 +33,11 @@ let
     name = "losos-guest-run";
     runtimeInputs = with pkgs; [
       coreutils
+      e2fsprogs
       gawk
       gnused
       systemd
+      util-linux
     ];
     text = builtins.replaceStrings [ "@user@" "@display@" ] [ user "wayland-0" ] (
       builtins.readFile ./losos-guest-run.sh
