@@ -267,7 +267,18 @@ in
 {
   system.build = {
     installerSystem = installer;
-    installerIso = installer.config.system.build.isoImage;
+    installerIso = installer.config.system.build.isoImage.overrideAttrs (old: {
+      # What the three layers are made from, which the ISO's own build has no
+      # use for. CI deletes it once the layers are built, so the ISO has the
+      # room it needs: it is as big as the layers together.
+      passthru = old.passthru // {
+        layerSources = [
+          config.system.build.disk
+          config.system.build.updateImages
+        ]
+        ++ config.system.build.disk.scratch;
+      };
+    });
     inherit installerLiveBundle;
   };
 }

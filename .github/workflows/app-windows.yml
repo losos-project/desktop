@@ -135,6 +135,21 @@ jobs:
       - run: cargo clippy -p windows-app-server --locked --all-targets -- -D warnings
       - run: cargo test -p windows-app-server --locked
       - run: cargo build --release --locked -p windows-app-server
+      # The classic games, from win7games.com by the script the guest runs
+      # (docs/windows-apps.md#the-classic-games): downloaded, checked against
+      # the pinned hash, installed silently, and listed as Start menu apps.
+      - name: Install the Windows 7 games and find them in the Start menu
+        shell: powershell
+        working-directory: src/app-windows/windows-server/oem
+        run: |
+          ./win7games.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content "$env:ProgramData\LosOS App Server\win7games.log"
+          $apps = Get-StartApps | Select-Object -ExpandProperty Name
+          $apps
+          foreach ($game in 'Solitaire', 'Minesweeper', 'Chess') {
+            if (-not ($apps -match $game)) { throw "No $game in the Start menu." }
+          }
       - name: Start Notepad through the server and watch it
         run: target/release/windows-app-server.exe selftest "$RUNNER_TEMP/windows-selftest" 2>&1 | tee "$RUNNER_TEMP/windows-selftest.log"
       - if: always()

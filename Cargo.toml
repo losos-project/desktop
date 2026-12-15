@@ -1,0 +1,49 @@
+# One Cargo workspace for the programs under src/ that run on the OS. They
+# share this Cargo.lock and one build of their dependencies (nixos/pkgs/
+# workspace.nix). The Windows installer, danube, app-windows, plugins/ and
+# proxy/ build for other targets and keep their own workspaces for now.
+[workspace]
+resolver = "3"
+members = [
+    "src/losos-adblock",
+    "src/losos-agent-machine",
+    "src/losos-backup",
+    "src/losos-boxes",
+    "src/losos-edge-chain",
+    "src/losos-filesd",
+    "src/losos-focus",
+    "src/losos-gaming",
+    "src/losos-hardware",
+    "src/losos-installer",
+    "src/losos-login-bridge",
+    "src/losos-machine-labels",
+    "src/losos-netd",
+    "src/losos-peripherals",
+    "src/losos-portal",
+    "src/losos-power",
+    "src/losos-report",
+    "src/losos-security",
+    "src/losos-tokens",
+    "src/losos-vm-call",
+    "src/losos-vpn",
+]
+
+# What every program was built with before they shared a profile: small
+# binaries, thin LTO, one codegen unit, symbols stripped.
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# These two were built for speed: the filter engine and the backup's hashing.
+[profile.release.package.losos-adblock]
+opt-level = 3
+[profile.release.package.adblock]
+opt-level = 3
+[profile.release.package.losos-backup]
+opt-level = 3
+[profile.release.package.losos-installer]
+opt-level = 3
+[profile.release.package.losos-machine-labels]
+opt-level = 3
