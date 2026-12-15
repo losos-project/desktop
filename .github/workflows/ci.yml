@@ -696,13 +696,65 @@ jobs:
             exit 1
           fi
 
+      # The release goes to `push` as an artifact, with its architecture and
+      # version beside it. Only a completed build whose flake check passed
+      # gets this far; the VM tests above do not decide it.
+      - name: Collect the release
+        id: collect
+        if: github.event_name != 'pull_request' && steps.build.outputs.complete == 'true'
+        run: |
+          arch=$(uname -m)
+          mkdir -p "$RUNNER_TEMP/release"
+          cp -L release/* "$RUNNER_TEMP/release/"
+          bundle=$(nix build --no-link --print-out-paths ".#installer-live-bundle")
+          mkdir -p "$RUNNER_TEMP/installer-live-$arch"
+          cp -L "$bundle"/{manifest.json,export.nar.zst} "$RUNNER_TEMP/installer-live-$arch/"
+          nix eval --impure --raw ".#nixosConfigurations.losos-desktop-$arch.config.losos.version" \
+            > "$RUNNER_TEMP/release/.version"
+          echo "arch=$arch" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.collect.outputs.arch != ''
+        with:
+          name: release-${{ steps.collect.outputs.arch }}
+          path: ${{ runner.temp }}/release/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.collect.outputs.arch != ''
+        with:
+          name: installer-live-${{ steps.collect.outputs.arch }}
+          path: ${{ runner.temp }}/installer-live-${{ steps.collect.outputs.arch }}/
+          if-no-files-found: error
+          retention-days: 3
+
+      # As in `prebuild`, but only after the release artifact is uploaded.
+      # x86_64's check step builds every driver and failed with "the hosted
+      # runner lost communication with the server" when this ran first: the
+      # cache push's second copy of the store left no room for those builds.
+      - *setup-oras
+      - *cache-push
+
+      - name: Make room for the VM tests
+        if: steps.check.outputs.system != ''
+        run: |
+          rm -rf "$RUNNER_TEMP/release" "$RUNNER_TEMP"/installer-live-* release installer-iso
+          tools/ci-reclaim
+          df -h / | tail -n 1
+
       # The VM tests boot the image under QEMU (KVM on x86_64; aarch64 has
       # none). A test that fails, or does not finish in the time the job has
       # left, is a warning and a line in the job summary, not a red job: the
       # image passed every other check, and `push` and `publish` still get it.
-      # The step ends with 20 minutes to spare for the release upload below,
-      # because the job running out of time would fail it after all, and a
-      # mistake in the script itself only marks the step.
+      # The step ends with 20 minutes to spare, because the job running out
+      # of time would fail it after all, and a mistake in the script itself
+      # only marks the step.
+      #
+      # It is the job's last step, after the release is uploaded and the
+      # cache is pushed: the release's ISO and the installer's are over 20 GB
+      # apiece, and with them on the disk the gaming test's build filled the
+      # runner ("No space left on device" in the runner's own log, 12-15) and
+      # killed the job before any of this was uploaded.
       - name: Boot the VM tests
         if: steps.check.outputs.system != ''
         continue-on-error: true
@@ -749,45 +801,6 @@ jobs:
             echo "| \`checks.$SYSTEM.$name\` | $result |" >> "$GITHUB_STEP_SUMMARY"
           done < vm-tests.txt
           echo "$failed of $(wc -l < vm-tests.txt) VM test(s) did not pass."
-
-      # The release goes to `push` as an artifact, with its architecture and
-      # version beside it. Only a completed build whose flake check passed
-      # gets this far; the VM tests above do not decide it.
-      - name: Collect the release
-        id: collect
-        if: github.event_name != 'pull_request' && steps.build.outputs.complete == 'true'
-        run: |
-          arch=$(uname -m)
-          mkdir -p "$RUNNER_TEMP/release"
-          cp -L release/* "$RUNNER_TEMP/release/"
-          bundle=$(nix build --no-link --print-out-paths ".#installer-live-bundle")
-          mkdir -p "$RUNNER_TEMP/installer-live-$arch"
-          cp -L "$bundle"/{manifest.json,export.nar.zst} "$RUNNER_TEMP/installer-live-$arch/"
-          nix eval --impure --raw ".#nixosConfigurations.losos-desktop-$arch.config.losos.version" \
-            > "$RUNNER_TEMP/release/.version"
-          echo "arch=$arch" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.collect.outputs.arch != ''
-        with:
-          name: release-${{ steps.collect.outputs.arch }}
-          path: ${{ runner.temp }}/release/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.collect.outputs.arch != ''
-        with:
-          name: installer-live-${{ steps.collect.outputs.arch }}
-          path: ${{ runner.temp }}/installer-live-${{ steps.collect.outputs.arch }}/
-          if-no-files-found: error
-          retention-days: 3
-
-      # As in `prebuild`, but only after the release artifact is uploaded.
-      # x86_64's check step builds every driver and failed with "the hosted
-      # runner lost communication with the server" when this ran first: the
-      # cache push's second copy of the store left no room for those builds.
-      - *setup-oras
-      - *cache-push
 
   # Pushes each architecture's release to GHCR. This is the only job that
   # holds packages: write next to release files, and it checks out and builds
