@@ -260,6 +260,12 @@ let
             path
             mdevConf
             config'.system.modulesTree
+            # /init's PATH while it makes the links below: once the host's
+            # store is mounted over the initrd's, its applets are the
+            # host's too, and a host whose closure lacks them ("mkdir: not
+            # found", every link missing) leaves the machine without its
+            # configuration.
+            busybox
           ]
           ++ lib.attrValues files;
 
@@ -270,6 +276,8 @@ let
             mount -t proc proc /proc
             mount -t sysfs sysfs /sys
             mount -t devtmpfs devtmpfs /dev
+            say() { echo "losos-guest: $* ($(cut -d' ' -f1 /proc/uptime) s)" >&2; }
+            say "init started"
           '';
 
           hostInit = ''
@@ -279,11 +287,15 @@ let
             mount -t proc proc /proc
             mount -t sysfs sysfs /sys
             mount -t devtmpfs devtmpfs /dev
+            say() { echo "losos-guest: $* ($(cut -d' ' -f1 /proc/uptime) s)" >&2; }
+            say "init started"
             for m in virtio_pci vmw_vsock_virtio_transport 9pnet_virtio 9p; do
               modprobe "$m" || echo "losos-guest: cannot load $m" >&2
             done
+            say "9p loaded"
             mount -t 9p -o ro,trans=virtio,version=9p2000.L,msize=1048576,cache=loose nix-store /nix/store \
               || { echo "losos-guest: cannot mount the host's store" >&2; exit 1; }
+            say "the host's store is mounted"
             ${lib.concatStrings (
               lib.mapAttrsToList (target: object: ''
                 mkdir -p "$(dirname ${lib.escapeShellArg target})"
@@ -293,6 +305,7 @@ let
             for tool in ${path}/bin/*; do
               ln -sf "$tool" /bin/
             done
+            say "links made"
             export PATH=${path}/bin MODULE_DIR=${config'.system.modulesTree}/lib/modules
           '';
 
@@ -323,13 +336,16 @@ let
             ${lib.optionalString (config.moduleDir != null) ''
               export MODULE_DIR=${lib.escapeShellArg config.moduleDir}
             ''}
+            say "shares mounted"
             # The kernel has no uevent helper, so mdev reads its events
             # itself, in the background, after making what is there now.
             mdev -s
             mdev -d
+            say "devices made"
             for step in /etc/init.d/*; do
               [ -x "$step" ] && "$step"
             done
+            say "starting ${config.init}"
             exec ${config.init}
           '';
 

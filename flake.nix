@@ -308,6 +308,8 @@
           };
           # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
           losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
+          # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
+          limine-menu = import ./nixos/tests/limine-menu.nix { inherit pkgs; };
         }
         // lib.optionalAttrs (system == "aarch64-linux") {
           # Every GSI module and assertion, libhybris's build, and the
@@ -469,12 +471,13 @@
               pkgs.coreutils
             ];
             # A writable copy, grown to a size first boot can lay a whole disk
-            # out on: repart needs room for slot B, root, /home and swap.
+            # out on: repart needs room for slot B, root, /home and swap, and
+            # refuses a disk under about 51G with two 16G /usr slots.
             text = ''
               disk=''${LOSOS_DISK:-losos-desktop.qcow2}
               vars=''${disk%.qcow2}-efivars.fd
               if [ ! -e "$disk" ]; then
-                qemu-img create -f qcow2 -F qcow2 -b ${config.system.build.qcow2} "$disk" 40G
+                qemu-img create -f qcow2 -F qcow2 -b ${config.system.build.qcow2} "$disk" 64G
               fi
               # The firmware's variable store is per machine and writable.
               # Limine records which loader started and which partition
