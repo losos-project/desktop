@@ -63,6 +63,12 @@ let
   );
 in
 {
+  # The Rust programs under src/, one workspace and one build of their
+  # dependencies (workspace.nix).
+  losos-workspace = import ./workspace.nix {
+    pkgs = final;
+    inherit (sources) crane;
+  };
   pm = callWithMold ./pm.nix { source = sources.pm; };
   pm-plugins = callWithMold ./pm-plugins.nix { };
   derisk = callWithMold ./derisk.nix { source = sources.derisk; };

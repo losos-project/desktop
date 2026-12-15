@@ -2,20 +2,16 @@
 # host: the guest's server, the host's relay and the client a host command
 # such as `nmcli` becomes (docs/network-machine.md, "Settings and nmcli").
 #
-# Built from src/losos-vm-call. Cargo.lock pins every crate with its
-# SHA-256, and importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/losos-vm-call. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-vm-call";
   version = "0.1.0";
-
-  src = ../../src/losos-vm-call;
-
-  cargoLock.lockFile = ../../src/losos-vm-call/Cargo.lock;
 
   # The wire format and who may call; the vsock half needs a machine.
   doCheck = true;

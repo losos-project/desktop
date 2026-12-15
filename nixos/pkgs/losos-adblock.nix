@@ -3,20 +3,16 @@
 # systemd-resolved, and compiles the rest into WebKit content blockers for
 # Danube.
 #
-# Built from src/losos-adblock; Cargo.lock pins every crate, as for
-# losos-security.
+# Built from src/losos-adblock; the workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-adblock";
   version = "0.1.0";
-
-  src = ../../src/losos-adblock;
-
-  cargoLock.lockFile = ../../src/losos-adblock/Cargo.lock;
 
   # The tests parse lists and DNS packets and compile from a temporary
   # directory: no network, no root.

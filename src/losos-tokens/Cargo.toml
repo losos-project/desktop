@@ -25,9 +25,3 @@ vsock = "0.5.4"
 # Binding a privileged vsock port and reading a Unix peer's user, which
 # std cannot yet; the version vsock already brings.
 nix = { version = "0.31", default-features = false, features = ["socket"] }
-
-[profile.release]
-opt-level = "z"
-lto = "thin"
-codegen-units = 1
-strip = true

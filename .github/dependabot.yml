@@ -9,10 +9,9 @@ version: 2
 updates:
   - package-ecosystem: "cargo"
     directories:
+      - "/"
       - "/plugins"
       - "/proxy"
-      - "/src/losos-installer"
-      - "/src/losos-security"
     schedule:
       interval: "weekly"
       day: "monday"

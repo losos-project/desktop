@@ -15,6 +15,3 @@ thiserror = "2"
 roxmltree = "0.20"
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds.
-[profile.release]
-lto = "thin"
-codegen-units = 1

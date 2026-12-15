@@ -3,21 +3,17 @@
 # host's relay, which starts it and passes files; and its server and the
 # screenshot agent inside it.
 #
-# Built from src/losos-portal. Cargo.lock pins every crate with its SHA-256,
-# and importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/losos-portal. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
   dbus,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-portal";
   version = "0.1.0";
-
-  src = ../../src/losos-portal;
-
-  cargoLock.lockFile = ../../src/losos-portal/Cargo.lock;
 
   # The wire format, the grants and the file copies, and a request's body
   # through a real session bus.

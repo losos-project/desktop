@@ -3,20 +3,16 @@
 # exit to the address each connection was meant for (docs/schizo-mode.md,
 # "Through an edge"). Runs in the Tor gateway machine.
 #
-# Built from src/losos-edge-chain. Cargo.lock pins every crate with its
-# SHA-256, and importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/losos-edge-chain. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-edge-chain";
   version = "0.1.0";
-
-  src = ../../src/losos-edge-chain;
-
-  cargoLock.lockFile = ../../src/losos-edge-chain/Cargo.lock;
 
   # The edge file and both handshakes against a stand-in for Tor and the
   # edge; the redirect itself needs the gateway's firewall.
