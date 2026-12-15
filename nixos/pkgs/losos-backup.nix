@@ -1,21 +1,17 @@
 # Each person's backups to a LosOS box: repositories to LosOS Git, the rest
 # of the home to LosOS cloud (nixos/modules/backup.nix, docs/backup.md).
 #
-# Built from src/losos-backup. Cargo.lock pins every crate with its SHA-256,
-# and importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/losos-backup. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
   git,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-backup";
   version = "0.1.0";
-
-  src = ../../src/losos-backup;
-
-  cargoLock.lockFile = ../../src/losos-backup/Cargo.lock;
 
   # The walk, the names, the paths and the box's hosts files, and a
   # snapshot of uncommitted work in a scratch repository, which needs git;

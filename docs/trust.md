@@ -23,8 +23,8 @@ input is pinned.
   its crates (mcsapi among them) pinned by its `Cargo.lock` and `cargoHash`.
   It is the desktop, the display manager and the portal backend. The `mcsapi`
   flake input is the same mcsapi commit and builds `x2mcsapi`.
-- crates.io, for the dependencies of pm, losos-security, losos-installer and
-  losos-hardware, each pinned by `Cargo.lock` and checked by hash.
+- crates.io, for the dependencies of pm and of the programs under `src/`, which
+  are one Cargo workspace pinned by the root `Cargo.lock` and checked by hash.
 - Device firmware from nixpkgs' `linux-firmware`, pinned by hash. Vendors ship
   it prebuilt and nothing can compile it. `hardware.nix` ships it because
   amdgpu and nouveau can't start current GPUs without it.

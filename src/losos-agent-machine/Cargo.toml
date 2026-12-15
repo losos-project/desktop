@@ -25,9 +25,3 @@ vsock = "0.5.4"
 # SO_PEERCRED on the socket people open the Agent through, and a reserved
 # source port for the host's root end, which the vsock crate cannot bind.
 libc = "0.2"
-
-[profile.release]
-opt-level = "z"
-lto = "thin"
-codegen-units = 1
-strip = true
