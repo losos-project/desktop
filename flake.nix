@@ -432,6 +432,9 @@
           installer-boot = pkgs.testers.runNixOSTest (
             import ./nixos/tests/installer-boot.nix { inherit self; }
           );
+          # The Try entry's initrd attaching the ISO's disk, with the medium
+          # plugged in late (try.nix).
+          try-attach = import ./nixos/tests/try-attach.nix { inherit self pkgs; };
           installer-boot-bios = pkgs.testers.runNixOSTest (
             import ./nixos/tests/installer-boot.nix {
               inherit self;
