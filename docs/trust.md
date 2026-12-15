@@ -80,7 +80,8 @@ input is pinned.
 ## The component inputs
 
 derisk, mcsapi and pm are flake inputs (`flake.nix`). `nixos/pkgs/sources.nix`
-fetches each at the revision `flake.lock` pins with `builtins.fetchGit`. The
+fetches each at the revision `flake.lock` pins with `builtins.fetchGit`, and
+the inputs are `shallow=1`, so Nix takes that one commit and not the history. The
 revision and `narHash` are the pin: a fetch that yields a different tree fails,
 and `nix flake metadata` shows exactly what the image builds. A clone needs no
 flags, because the sources are fetched at evaluation.
@@ -89,7 +90,7 @@ To move one:
 
 1. Run `tools/nix-refresh-hashes --list > before.txt`.
 2. Run `tools/update-lockfiles`, or by hand
-   `nix flake lock --override-input <name> git+https://github.com/losos-project/<name>?rev=<rev>`.
+   `nix flake lock --override-input <name> git+https://github.com/losos-project/<name>?rev=<rev>&shallow=1`.
 3. Run `tools/nix-refresh-hashes before.txt`, which rewrites the `cargoHash` in
    `nixos/pkgs/*.nix` if the component's `Cargo.lock` changed. There is no
    source hash to update, because the locked commit names the tree.

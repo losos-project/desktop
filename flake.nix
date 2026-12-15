@@ -43,13 +43,17 @@
     # one; tools/update-lockfiles moves them to their repositories' weekly
     # releases (docs/trust.md, "The component inputs").
     #
+    # shallow=1, because the image builds the pinned commit and nothing
+    # reads their history: Nix then fetches that one commit rather than every
+    # branch and tag of each repository.
+    #
     # They are read from the lock rather than passed through the overlay's
     # arguments (nixos/pkgs/sources.nix says why), so nothing here forces
     # their fetch; sources.nix's fetchGit and this fetcher resolve the same
     # store path when both run.
-    derisk.url = "git+https://github.com/losos-project/derisk";
-    mcsapi.url = "git+https://github.com/losos-project/mcsapi";
-    pm.url = "git+https://github.com/losos-project/pm";
+    derisk.url = "git+https://github.com/losos-project/derisk?shallow=1";
+    mcsapi.url = "git+https://github.com/losos-project/mcsapi?shallow=1";
+    pm.url = "git+https://github.com/losos-project/pm?shallow=1";
     derisk.flake = false;
     mcsapi.flake = false;
     pm.flake = false;

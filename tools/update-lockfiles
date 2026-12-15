@@ -78,8 +78,8 @@ move_input() {
   echo "$name: ${pin:0:12} to $label" >&2
   # --override-input rewrites the input's lock entry at that revision. The
   # entry's `original` keeps flake.nix's URL, so a later `nix flake update`
-  # still reads the branch and not this pin.
-  nix flake lock --override-input "$name" "git+https://github.com/$repo?rev=$rev" 2>&1 |
+  # still reads the branch and not this pin. shallow=1 keeps the entry shallow.
+  nix flake lock --override-input "$name" "git+https://github.com/$repo?rev=$rev&shallow=1" 2>&1 |
     sed 's/^/nix: /' >&2
   echo "- \`$name\`: \`${pin:0:12}\` to $label" >> "$work/inputs"
 }
