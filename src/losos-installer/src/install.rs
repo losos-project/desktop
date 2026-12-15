@@ -452,7 +452,7 @@ fn cryptsetup_name(path: &str) -> String {
 }
 
 pub fn vgs_on_disk(pvs_listing: &str, disk: &str) -> Vec<String> {
-    let prefix = format!("{disk}");
+    let prefix = disk.to_string();
     let mut vgs = BTreeSet::new();
     for line in pvs_listing.lines() {
         let mut fields = line.split_whitespace();

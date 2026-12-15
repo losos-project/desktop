@@ -152,10 +152,10 @@ pub fn hello(config: &Config) -> Value {
     if encryption(config).is_some() {
         hello["encryption"] = json!(true);
     }
-    if let Ok(text) = std::fs::read_to_string("/run/losos-installer/livepatch-offer.json") {
-        if let Ok(offer) = serde_json::from_str::<Value>(&text) {
-            hello["livepatch"] = offer;
-        }
+    if let Ok(text) = std::fs::read_to_string("/run/losos-installer/livepatch-offer.json")
+        && let Ok(offer) = serde_json::from_str::<Value>(&text)
+    {
+        hello["livepatch"] = offer;
     }
     hello
 }
@@ -425,11 +425,11 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                         // is told one only when it installs that exact release.
                         let os_release =
                             std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-                        let version = report::os_release_version(&os_release)
+                        let version = report::OsRelease(&os_release).version()
                             .or_else(|| config.release_version.clone())
                             .unwrap_or_else(|| "unknown version".to_owned());
                         let release = format!("{version}, {}", std::env::consts::ARCH);
-                        let system = report::System::read(release);
+                        let system = report::this_system(release);
                         let built = report::build(&last, &system, &report::journal());
                         let _ = events.send(report_event(&target, &built));
                         written = Some(built);
@@ -451,7 +451,7 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                 let thread = thread::spawn(move || {
                     let tell = |progress| {
                         let _ = events.send(match progress {
-                            Progress::SignIn { uri, code } => {
+                            Progress::SignIn { uri, code, .. } => {
                                 json!({"event": "report_sign_in", "uri": uri, "code": code})
                             }
                             Progress::Sent { url, existing } => {
@@ -459,7 +459,7 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                             }
                         });
                     };
-                    let body = report::with_note(&built, report::NOTE_HEADING, &note);
+                    let body = built.with_note(report::NOTE_HEADING, &note);
                     if let Err(e) = report::send(&target, &built, &body, &scratch, &stop, tell) {
                         let _ = events.send(report_failed(e));
                     }

@@ -54,21 +54,23 @@
     mcsapi.flake = false;
     pm.flake = false;
 
-    # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix):
-    # their dependencies once, then each program on top. A source like the
-    # components above, read from the lock by sources.nix.
+    # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix), their
+    # dependencies once; a source like those above, read from the lock by sources.nix.
     crane.url = "git+https://github.com/ipetkov/crane";
     crane.flake = false;
 
     # Only for the check that builds the Home Manager module (nixos/home/pm.nix)
-    # into a real Home Manager generation. A user's own Home Manager is what
-    # imports the module, so nothing the image or a release builds reads this.
-    # git+https rather than github:, for the same api.github.com reason as
-    # nixpkgs above; shallow, because the history is not needed.
+    # into a real Home Manager generation; nothing the image or a release builds
+    # reads it. git+https for nixpkgs's api.github.com reason above; shallow, as
+    # the history is not needed.
     home-manager = {
       url = "git+https://github.com/nix-community/home-manager?ref=master&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Code shared with LosOS (nixos/common-modules.nix).
+    common.url = "git+https://github.com/losos-project/common?shallow=1";
+    common.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =
@@ -76,10 +78,10 @@
       self,
       nixpkgs,
       home-manager,
-      # The component sources (flake.nix, `derisk`, `mcsapi` and `pm`): the
-      # evaluator passes every locked input here. The overlay reads them from
-      # the lock instead of these arguments, so its standalone imports
-      # resolve the same pin (nixos/pkgs/sources.nix); unused here, the flake
+      common,
+      # The component sources: the evaluator passes every locked input here.
+      # The overlay reads them from the lock instead (nixos/pkgs/sources.nix),
+      # so its standalone imports resolve the same pin; unused here, the flake
       # never fetches them a second way.
       derisk,
       mcsapi,
@@ -133,11 +135,6 @@
       # signing steps read it. Unset, the images are unsigned and start with
       # Secure Boot off, as they always have.
       secureBootKey = builtins.getEnv "LOSOS_SECURE_BOOT_KEY";
-
-      # requireProxy refused to build an image without LOSOS_PROXY_URL, back
-      # when the proxy was the only place an image could update from. It
-      # went when GitHub Releases became the default source, and is not
-      # coming back.
 
       # What the images built for release take from the proxy's URL, which
       # is a repository variable in CI rather than anything written here.
@@ -200,8 +197,8 @@
       configOf = system: self.nixosConfigurations."losos-desktop-${archOf system}".config;
     in
     {
-      nixosModules.default = ./nixos/modules;
-      nixosModules.gsi = ./nixos/halium;
+      # The OS and the GSI, each with its modules from losos-project/common.
+      nixosModules = import ./nixos/common-modules.nix { inherit common; };
 
       overlays.default = import ./nixos/pkgs;
 
@@ -331,7 +328,7 @@
         // lib.optionalAttrs (system == "x86_64-linux") {
           boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
-          hardware = pkgs.testers.runNixOSTest ./nixos/tests/hardware.nix;
+          hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
           # The same image on a legacy BIOS, started by Limine (bios.nix).
           boot-bios = pkgs.testers.runNixOSTest (import ./nixos/tests/boot-bios.nix { inherit self; });
           # The same image with Secure Boot on: shim, the signed Limine and

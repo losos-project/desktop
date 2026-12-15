@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "common": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797366344,
+        "narHash": "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=",
+        "ref": "refs/heads/main",
+        "rev": "74d747f0f32f29462072b59824dfc35a1f48d7d1",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      }
+    },
     "crane": {
       "flake": false,
       "locked": {
@@ -101,6 +122,7 @@
     },
     "root": {
       "inputs": {
+        "common": "common",
         "crane": "crane",
         "derisk": "derisk",
         "home-manager": "home-manager",

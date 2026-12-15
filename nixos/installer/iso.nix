@@ -43,10 +43,8 @@ let
     comp = "zstd -Xcompression-level 19";
   };
 
-  art = import ../branding {
-    inherit pkgs;
-    name = config.system.nixos.distroName;
-  };
+  # The salmon Limine centres on the dark ground (losos-project/common).
+  salmon = config.losos.common.branding.art.framed "640x420";
   # UEFI Limine reads this from the FAT, where the UKI is copied so boot():
   # reaches it. BIOS Limine reads the other file from the ISO.
   cmdline = config.boot.uki.settings.UKI.Cmdline;
@@ -195,7 +193,7 @@ let
       ''
         size=$(du --block-size=1 --apparent-size --total \
           ${toString (lib.attrValues starters)} \
-          ${efiConf} ${art}/limine/salmon.png ${uki} \
+          ${efiConf} ${salmon} ${uki} \
           ${config.boot.uki.settings.UKI.Linux} ${config.boot.uki.settings.UKI.Initrd} \
           ${losos.tryLinux} ${losos.tryInitrd} \
           | tail -n 1 | cut -f1)
@@ -210,7 +208,7 @@ let
         )}
         mcopy -i $out ${efiConf} ::/limine.conf
         mcopy -i $out ${efiConf} ::/EFI/BOOT/limine.conf
-        mcopy -i $out ${art}/limine/salmon.png ::/limine/salmon.png
+        mcopy -i $out ${salmon} ::/limine/salmon.png
         mcopy -i $out ${uki} ::/EFI/Linux/installer.efi
         mcopy -i $out ${config.boot.uki.settings.UKI.Linux} ::/boot/linux
         mcopy -i $out ${config.boot.uki.settings.UKI.Initrd} ::/boot/initrd
@@ -334,7 +332,7 @@ in
             boot/limine-bios-cd.bin=${bios.cd} \
             boot/limine-bios.sys=${bios.sys} \
             boot/limine.conf=${biosConf} \
-            boot/salmon.png=${art}/limine/salmon.png \
+            boot/salmon.png=${salmon} \
             boot/linux=${config.boot.uki.settings.UKI.Linux} \
             boot/initrd=${config.boot.uki.settings.UKI.Initrd} \
             boot/try-linux=${losos.tryLinux} \
