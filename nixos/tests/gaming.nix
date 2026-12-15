@@ -80,5 +80,31 @@
             assert "virtio" not in xml, xml
             assert ("<model type='vga'/>" in xml) == bool(installing), xml
             assert ("<shmem name='looking-glass'>" in xml) == (screen == "looking-glass"), xml
+
+    with subtest("the Linux machine is one libvirt takes, with an IOMMU and none of Windows' interfaces"):
+        for installing in ["", " --installing"]:
+            machine.succeed(f"losos-gaming xml --linux{installing} > /tmp/gaming-linux.xml")
+            machine.succeed("virt-xml-validate /tmp/gaming-linux.xml domain")
+            xml = machine.succeed("cat /tmp/gaming-linux.xml")
+            for expected in [
+                "<iommu model='intel'>",
+                "caching_mode='on'",
+                "<ioapic driver='qemu'/>",
+                "<hidden state='on'/>",
+                "<smbios mode='host'/>",
+                "secure='yes'",
+                "/etc/losos-gaming/OVMF_VARS.ms.fd",
+                "<tpm model='tpm-crb'>",
+                "os='linux'",
+                "managed='no'",
+            ]:
+                assert expected in xml, f"{expected} is not in {xml}"
+            assert "hyperv" not in xml and "virtio" not in xml, xml
+
+    with subtest("the Linux machine refuses a screen it cannot draw on, and a CD of Windows'"):
+        status, out = machine.execute("losos-gaming create --linux --screen looking-glass 2>&1")
+        assert status != 0 and "screen plugged into the card" in out, out
+        status, out = machine.execute("losos-gaming create --linux --cd /tmp/windows.iso 2>&1")
+        assert status != 0 and "takes no --cd" in out, out
   '';
 }

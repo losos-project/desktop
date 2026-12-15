@@ -11,7 +11,7 @@
 # settings (it has neither an IOMMU of its own nor EFI, and the host's
 # IOMMU is what keeps it from the rest of memory, kernel-hardening.nix) and
 # lockdown and module signatures (it boots the host's kernel, which forces
-# both).
+# module signatures, and lockdown when the host's build asks for it).
 { isx86, falseProgram }:
 
 {

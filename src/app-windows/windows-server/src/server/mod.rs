@@ -1,0 +1,98 @@
+//! Windows' side of the app server: what differs from any guest's. The
+//! connections, the token and the messages every guest answers the same way
+//! are `app-server-core`'s; this is how Windows lists and starts apps,
+//! tracks and captures windows, and takes input.
+
+mod dispatch;
+mod run;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+
+use app_server_core::{Guest, Hub, Locked, Session};
+use app_windows_protocol::{self as protocol, AppInfo, Message, Welcome};
+
+use crate::apps::{Apps, Clipboard, System};
+use crate::input::{Input, Windows as Panes};
+
+/// The Windows guest.
+pub struct Windows {
+    hub: Arc<Hub>,
+    apps: Arc<Apps>,
+}
+
+impl Guest for Windows {
+    type Connection = Input;
+
+    fn describe(&self) -> &'static str {
+        "this Windows' app server"
+    }
+
+    fn welcome(&self) -> Welcome {
+        Welcome {
+            version: protocol::VERSION,
+            name: System::computer_name(),
+            system: System::version(),
+            // Windows asks nobody to allow capture or input.
+            missing: Vec::new(),
+            encoder: "software".to_owned(),
+        }
+    }
+
+    fn apps(&self) -> Vec<AppInfo> {
+        self.apps.installed()
+    }
+
+    fn launch(&self, id: &str) -> Result<(), String> {
+        // A running app comes forward rather than starting a second copy.
+        let running = self
+            .hub
+            .windows
+            .locked()
+            .values()
+            .find(|w| w.info.app == id && w.info.kind == protocol::WindowKind::Normal)
+            .map(|w| w.info.window);
+        match running {
+            Some(window) => Panes::raise(window),
+            None => self.apps.launch(id),
+        }
+    }
+
+    fn connect(&self) -> Input {
+        Input::new()
+    }
+
+    fn disconnect(&self, input: &mut Input) {
+        input.release_all();
+    }
+
+    fn input(&self, hub: &Arc<Hub>, session: &Arc<Session>, input: &mut Input, message: Message) {
+        Self::control(hub, session, input, message);
+    }
+
+    fn clipboard(&self) -> (u64, Option<String>) {
+        Clipboard::get()
+    }
+
+    fn set_clipboard(&self, text: &str) {
+        Clipboard::set(text);
+    }
+
+    /// The person's Downloads folder, where browsers put what they fetch.
+    fn downloads(&self) -> PathBuf {
+        Path::new(&std::env::var_os("USERPROFILE").unwrap_or_else(|| "C:\\Users\\Public".into()))
+            .join("Downloads")
+    }
+
+    /// Opens a file as a double click in File Explorer would: an installer
+    /// starts, a document opens in its program.
+    fn open_file(path: &Path) -> Result<(), String> {
+        Command::new("cmd.exe")
+            .args(["/C", "start", ""])
+            .arg(path)
+            .spawn()
+            .map(drop)
+            .map_err(|e| format!("Windows could not open {}: {e}", path.display()))
+    }
+}
