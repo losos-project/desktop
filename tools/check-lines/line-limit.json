@@ -35,7 +35,7 @@
   "nixos/pkgs/android-app-support/android-app-support.sh": 612,
   "nixos/pkgs/derisk.nix": 503,
   "nixos/pkgs/macos-app-support.nix": 330,
-  "nixos/pkgs/windows-app-support.nix": 319,
+  "nixos/pkgs/windows-app-support.nix": 301,
   "nixos/tests/android-apps.nix": 229,
   "nixos/tests/apple-m1/test.c": 311,
   "nixos/tests/backup.nix": 305,
