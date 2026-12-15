@@ -4,10 +4,10 @@
 # bridge (modules/machine-labels.nix, docs/hypervisor.md, "Labels on the
 # network").
 #
-# Built from src/losos-machine-labels, pinned by its Cargo.lock.
+# Built from src/losos-machine-labels, in the workspace (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
   makeWrapper,
   nftables,
   iproute2,
@@ -15,20 +15,9 @@
   util-linux,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-machine-labels";
   version = "0.1.0";
-
-  src = lib.fileset.toSource {
-    root = ../../src/losos-machine-labels;
-    # A local `cargo build` leaves target/ beside the sources; it is
-    # gitignored, but a path source would still copy all of it into the store.
-    fileset = lib.fileset.difference ../../src/losos-machine-labels (
-      lib.fileset.maybeMissing ../../src/losos-machine-labels/target
-    );
-  };
-
-  cargoLock.lockFile = ../../src/losos-machine-labels/Cargo.lock;
 
   # libvirt runs its hooks with a bare environment, so what it runs is on a
   # PATH of its own: nft for the table, ip for the bridge's addresses and

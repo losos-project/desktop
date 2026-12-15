@@ -4,21 +4,18 @@
 #
 # Built from src/losos-login-bridge. One crate makes both halves: the
 # command (join, leave, the join service) and the PAM module, a cdylib
-# installed where PAM stacks name it. Cargo.lock pins every crate with its
-# SHA-256, and importCargoLock turns each pin into a fixed-output fetch.
+# installed where PAM stacks name it. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
+  losos-workspace,
   rustPlatform,
   pam,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-login-bridge";
   version = "0.1.0";
-
-  src = ../../src/losos-login-bridge;
-
-  cargoLock.lockFile = ../../src/losos-login-bridge/Cargo.lock;
 
   # build.rs generates the PAM module's bindings from Linux-PAM's headers.
   nativeBuildInputs = [ rustPlatform.bindgenHook ];

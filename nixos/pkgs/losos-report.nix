@@ -4,30 +4,19 @@
 # device flow and files it (docs/reporting.md). The installer files a failed
 # install with the same crate.
 #
-# Built from src/losos-report, pinned by its Cargo.lock as losos-installer is.
+# Built from src/losos-report, in the workspace (workspace.nix).
 # Where reports go is not in here: the image writes /etc/losos/report.json
 # (modules/report.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
   curl,
   makeWrapper,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-report";
   version = "0.1.0";
-
-  src = lib.fileset.toSource {
-    root = ../../src/losos-report;
-    # A local `cargo build` leaves target/ beside the sources; it is
-    # gitignored, but a path source would still copy all of it into the store.
-    fileset = lib.fileset.difference ../../src/losos-report (
-      lib.fileset.maybeMissing ../../src/losos-report/target
-    );
-  };
-
-  cargoLock.lockFile = ../../src/losos-report/Cargo.lock;
 
   # curl on its own PATH, as nothing else in the session needs it there.
   # journalctl and systemctl stay the system's, which must match its systemd.
