@@ -1,11 +1,13 @@
-//! The gaming machine: a Windows machine with a graphics card of its own.
+//! The gaming machine: a Windows machine, or an Ubuntu one for Fortnite,
+//! with a graphics card of its own.
 //!
 //!     losos-gaming gpus [--json]
 //!     losos-gaming reserve <address>|none        (root)
 //!     losos-gaming bind                          (root, at boot)
 //!     losos-gaming create --cd <windows.iso> [--cd <more.iso>] [--disk-gib <n>] [--screen looking-glass|monitor]
+//!     losos-gaming create --linux [--disk-gib <n>]
 //!     losos-gaming start | ready | screen <looking-glass|monitor> | show | status
-//!     losos-gaming xml [looking-glass|monitor] [--installing]
+//!     losos-gaming xml [looking-glass|monitor] [--installing] [--linux]
 //!
 //! `reserve` records which card the machine gets from the next boot on,
 //! and `bind` moves it to vfio-pci at every boot before any host driver
@@ -14,7 +16,9 @@
 //! again with the keyboards, pointers and game pads plugged in now and
 //! starts it, `ready` takes the CD and the installer's emulated screen out
 //! once Windows has the card's driver, and `show` opens Looking Glass's
-//! window on it.
+//! window on it. `create --linux` instead downloads Ubuntu's cloud image,
+//! which provisions itself at its first start and powers off, ready for
+//! `ready` and `start`, with Epic's launcher on the card's screen.
 
 use std::io::IsTerminal;
 use std::path::Path;
@@ -23,8 +27,8 @@ use std::process::Command;
 use miette::{bail, miette, IntoDiagnostic, WrapErr};
 use tracing_subscriber::EnvFilter;
 
-use losos_gaming::domain::{self, Screen, Spec};
-use losos_gaming::{gpu, host};
+use losos_gaming::domain::{self, Os, Screen, Spec};
+use losos_gaming::{gpu, host, linux};
 
 /// Which card goes, kept across boots.
 const RESERVED: &str = "/var/lib/losos-gaming/gpu";
@@ -142,24 +146,41 @@ fn main() -> miette::Result<()> {
             let mut cds = Vec::new();
             let mut disk_gib = 256u64;
             let mut screen = Screen::LookingGlass;
+            let mut screen_given = false;
+            let mut os = Os::Windows;
             let mut rest = args[1..].iter();
             while let Some(arg) = rest.next() {
                 let mut value = || rest.next().ok_or_else(|| miette!("{arg} needs a value"));
                 match arg.as_str() {
+                    "--linux" => os = Os::Linux,
                     "--cd" => cds.push(value()?.clone()),
                     "--disk-gib" => disk_gib = value()?.parse().into_diagnostic()?,
                     "--screen" => {
                         let v = value()?;
                         screen = Screen::parse(v).ok_or_else(|| miette!("no screen called {v}"))?;
+                        screen_given = true;
                     }
                     other => return Err(miette!("unknown argument {other}")),
                 }
             }
-            if cds.is_empty() {
-                bail!("usage: losos-gaming create --cd <windows.iso> [--cd <more.iso>] [--disk-gib <n>] [--screen looking-glass|monitor]");
+            if os == Os::Linux {
+                if !cds.is_empty() {
+                    bail!("--linux downloads Ubuntu itself; it takes no --cd");
+                }
+                // The session runs on the card's own screen, since Looking
+                // Glass's host is a Windows program here.
+                if screen_given && screen != Screen::Monitor {
+                    bail!("the Linux machine draws on a screen plugged into the card: --screen monitor");
+                }
+                screen = Screen::Monitor;
+            } else if cds.is_empty() {
+                bail!("usage: losos-gaming create --cd <windows.iso> [--cd <more.iso>] [--disk-gib <n>] [--screen looking-glass|monitor]\n       losos-gaming create --linux [--disk-gib <n>]");
             }
             if virsh(&["dominfo", domain::NAME]).is_ok() {
                 bail!("there is a gaming machine already; `virsh undefine --nvram gaming` removes it");
+            }
+            if os == Os::Linux {
+                return create_linux(sys, disk_gib);
             }
             // Uploaded into libvirt's pool, as pm does with a machine's CDs:
             // QEMU runs as its own user, which cannot read a person's home.
@@ -179,26 +200,30 @@ fn main() -> miette::Result<()> {
             if virsh(&["vol-info", "--pool", "default", domain::DISK]).is_err() {
                 virsh(&["vol-create-as", "default", domain::DISK, &format!("{disk_gib}G"), "--format", "qcow2"])?;
             }
-            define(&spec(sys, screen, true, media)?)?;
+            define(&spec(sys, Os::Windows, screen, true, media)?)?;
             println!("Defined the gaming machine. `losos-gaming start` starts Windows' installer.");
             Ok(())
         }
         Some(command @ ("start" | "ready" | "screen")) => {
             let metadata = virsh(&["metadata", domain::NAME, domain::NAMESPACE])
                 .wrap_err("there is no gaming machine; `losos-gaming create` makes one")?;
-            let (recorded_screen, recorded_installing) = domain::recorded(&metadata);
-            let mut screen = recorded_screen.unwrap_or(Screen::LookingGlass);
-            let mut installing = recorded_installing.unwrap_or(false);
+            let recorded = domain::recorded(&metadata);
+            let os = recorded.os.unwrap_or(Os::Windows);
+            let mut screen = recorded.screen.unwrap_or(Screen::LookingGlass);
+            let mut installing = recorded.installing.unwrap_or(false);
             match command {
                 "ready" => installing = false,
                 "screen" => {
                     let v = args.get(1).ok_or_else(|| miette!("usage: losos-gaming screen looking-glass|monitor"))?;
                     screen = Screen::parse(v).ok_or_else(|| miette!("no screen called {v}"))?;
+                    if os == Os::Linux && screen != Screen::Monitor {
+                        bail!("the Linux machine draws on a screen plugged into the card, so its screen is monitor");
+                    }
                 }
                 _ => {}
             }
             let media = if installing { installed_media() } else { Vec::new() };
-            define(&spec(sys, screen, installing, media)?)?;
+            define(&spec(sys, os, screen, installing, media)?)?;
             if command == "ready" {
                 for volume in installed_media() {
                     let _ = virsh(&["vol-delete", "--pool", "default", &volume]);
@@ -206,7 +231,9 @@ fn main() -> miette::Result<()> {
             }
             if command == "start" {
                 virsh(&["start", domain::NAME])?;
-                if screen == Screen::Monitor {
+                if installing && os == Os::Linux {
+                    println!("Started. Ubuntu sets itself up and powers off, which takes a while; `virt-viewer gaming` shows it. Then `losos-gaming ready`, and `losos-gaming start` again.");
+                } else if screen == Screen::Monitor {
                     println!("Started. Both Ctrl keys at once move the keyboard and pointer between the machine and the desktop.");
                 }
             }
@@ -215,8 +242,14 @@ fn main() -> miette::Result<()> {
         // What `start` would define, for a look before it does, and for
         // the VM test, whose host has no KVM to define it on.
         Some("xml") => {
-            let screen = match args.get(1) {
+            let os = if args.iter().any(|a| a == "--linux") {
+                Os::Linux
+            } else {
+                Os::Windows
+            };
+            let screen = match args.get(1).filter(|a| !a.starts_with("--")) {
                 Some(v) => Screen::parse(v).ok_or_else(|| miette!("no screen called {v}"))?,
+                None if os == Os::Linux => Screen::Monitor,
                 None => Screen::LookingGlass,
             };
             let installing = args.iter().any(|a| a == "--installing");
@@ -225,7 +258,7 @@ fn main() -> miette::Result<()> {
             } else {
                 Vec::new()
             };
-            print!("{}", domain::xml(&spec(sys, screen, installing, media)?));
+            print!("{}", domain::xml(&spec(sys, os, screen, installing, media)?));
             Ok(())
         }
         Some("show") => {
@@ -281,6 +314,75 @@ fn main() -> miette::Result<()> {
     }
 }
 
+/// `create --linux`: Ubuntu's cloud image as the machine's disk, grown to
+/// `disk_gib`, and the CD cloud-init provisions it from at its first
+/// start (linux.rs). The image comes down into a scratch directory, which
+/// goes when this is done.
+fn create_linux(sys: &Path, disk_gib: u64) -> miette::Result<()> {
+    // Fail before the download if the machine could not be defined.
+    spec(
+        sys,
+        Os::Linux,
+        Screen::Monitor,
+        true,
+        vec![linux::SEED_VOLUME.to_owned()],
+    )?;
+    let scratch = std::env::temp_dir().join(format!("losos-gaming-{}", std::process::id()));
+    std::fs::create_dir_all(&scratch).into_diagnostic()?;
+    let result = create_linux_in(sys, disk_gib, &scratch);
+    let _ = std::fs::remove_dir_all(&scratch);
+    result
+}
+
+fn create_linux_in(sys: &Path, disk_gib: u64, scratch: &Path) -> miette::Result<()> {
+    let image = linux::fetch_image(scratch)?;
+    let seed = linux::seed_iso(scratch)?;
+    // Uploaded into libvirt's pool, as pm does with a machine's disk and
+    // CDs: QEMU runs as its own user, which cannot read the scratch
+    // directory or a person's home.
+    let upload = |volume: &str, path: &Path, format: &str| -> miette::Result<()> {
+        let size = std::fs::metadata(path).into_diagnostic()?.len();
+        let _ = virsh(&["vol-delete", "--pool", "default", volume]);
+        virsh(&[
+            "vol-create-as",
+            "default",
+            volume,
+            &size.to_string(),
+            "--format",
+            format,
+        ])?;
+        tracing::info!(volume, "copying into libvirt's pool");
+        virsh(&[
+            "vol-upload",
+            "--pool",
+            "default",
+            volume,
+            &path.to_string_lossy(),
+        ])
+        .map(drop)
+    };
+    upload(linux::DISK, &image, "qcow2")?;
+    virsh(&[
+        "vol-resize",
+        "--pool",
+        "default",
+        linux::DISK,
+        &format!("{disk_gib}G"),
+    ])?;
+    upload(linux::SEED_VOLUME, &seed, "raw")?;
+    define(&spec(
+        sys,
+        Os::Linux,
+        Screen::Monitor,
+        true,
+        vec![linux::SEED_VOLUME.to_owned()],
+    )?)?;
+    println!(
+        "Defined the gaming machine. `losos-gaming start` starts Ubuntu, which sets itself up and powers off; then `losos-gaming ready` and `losos-gaming start`."
+    );
+    Ok(())
+}
+
 /// The card reserved for the machine, if one is.
 fn reserved() -> Option<String> {
     let text = std::fs::read_to_string(RESERVED).ok()?;
@@ -301,7 +403,13 @@ fn installed_media() -> Vec<String> {
 }
 
 /// The machine as this host and what is plugged in now make it.
-fn spec(sys: &Path, screen: Screen, installing: bool, media: Vec<String>) -> miette::Result<Spec> {
+fn spec(
+    sys: &Path,
+    os: Os,
+    screen: Screen,
+    installing: bool,
+    media: Vec<String>,
+) -> miette::Result<Spec> {
     let functions: Vec<String> = std::fs::read_to_string(BOUND)
         .map_err(|_| {
             miette!(
@@ -317,6 +425,7 @@ fn spec(sys: &Path, screen: Screen, installing: bool, media: Vec<String>) -> mie
     let cpuinfo = std::fs::read_to_string("/proc/cpuinfo").into_diagnostic()?;
     let (cores, threads, amd) = host::processor(sys, &cpuinfo);
     Ok(Spec {
+        os,
         memory_mib: host::memory_mib(&meminfo),
         cores,
         threads,

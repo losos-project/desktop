@@ -56,6 +56,7 @@ module.exports = {
         'losos-boxes',
         'windows-apps',
         'gaming-machine',
+        'games-machine',
         'focus-mode',
         'android-apps',
         'macos-apps',

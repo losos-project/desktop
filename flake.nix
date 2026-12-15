@@ -400,6 +400,19 @@
           # support's pm and its podman plugin, and none of either for root
           # (windows-apps.nix).
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
+          # The games machine's template lists both launchers, so the
+          # palette offers them before the machine has ever run
+          # (games-machine.nix).
+          games-machine =
+            let
+              templates = self.nixosConfigurations.losos-desktop-x86_64.config.system.build.machineTemplates;
+            in
+            pkgs.runCommand "losos-games-machine-apps" { } ''
+              apps=${templates}/share/losos/machines/losos-games.apps
+              grep -qxP 'losos-epic\tEpic Games Launcher' "$apps"
+              grep -qP '^com\.heroicgameslauncher\.hgl\tHeroic Games Launcher$' "$apps"
+              touch $out
+            '';
           # The gaming machine without a card to give it: the card refused
           # for want of an IOMMU, a boot that carries on, and a definition
           # libvirt's schema accepts with nothing on it that says virtual
