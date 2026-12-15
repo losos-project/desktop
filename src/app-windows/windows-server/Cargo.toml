@@ -1,0 +1,29 @@
+[package]
+name = "windows-app-server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+app-windows-protocol = { path = "../protocol" }
+
+# Everything that touches Windows is a crate with a safe interface, so this
+# one forbids unsafe code outright.
+[target.'cfg(windows)'.dependencies]
+app-server-core = { path = "../server-core" }
+clipboard-win = "5"
+enigo = { version = "0.6", default-features = false }
+openh264 = "0.9"
+serde_json = "1"
+uiautomation = "0.26"
+windows-capture = "2"
+windows-icons = "0.4"
+winreg = "0.56"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

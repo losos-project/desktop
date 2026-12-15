@@ -14,8 +14,8 @@
 # the phone it was written for. atl.nix and its package are gone with it;
 # opening an APK now installs it into the Pixel.
 #
-# The emulator, like WinBoat's Windows, is x86-64 only: Google builds no
-# emulator for Linux on ARM.
+# The emulator, like Windows app support's Windows, is x86-64 only: Google
+# builds no emulator for Linux on ARM.
 {
   lib,
   pkgs,
