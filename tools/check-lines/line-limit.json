@@ -12,7 +12,7 @@
   "nixos/modules/agent.nix": 294,
   "nixos/modules/busybox-guests.nix": 425,
   "nixos/modules/danube-machine.nix": 202,
-  "nixos/modules/desktop.nix": 339,
+  "nixos/modules/desktop.nix": 352,
   "nixos/modules/disk.nix": 254,
   "nixos/modules/edge-exit.nix": 217,
   "nixos/modules/files-machine.nix": 203,
