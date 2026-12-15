@@ -116,6 +116,45 @@ let
           module_path: boot():/boot/try-initrd
           cmdline: $try_cmdline
       EOF
+      # Limine throws away an entry without a protocol and path, and with none
+      # left it only shows "config file contains no valid entries". The Try
+      # button also reboots into the entry by the id Limine derives from the
+      # name "Try LosOS Desktop" (nixos/pkgs/losos-installer-try-live.nix), so
+      # that name must not change.
+      awk '
+        function finish() {
+          if (!has_protocol || !has_path)
+            fail("entry \"" entry "\" has no protocol or path")
+        }
+        function fail(msg) {
+          print "installer limine.conf: " msg > "/dev/stderr"
+          bad = 1
+        }
+        /^\/[^\/]/ {
+          if (entry != "")
+            finish()
+          entry = $0
+          entries++
+          has_protocol = 0
+          has_path = 0
+          seen[$0] = 1
+          next
+        }
+        entry != "" && /^[[:space:]]*protocol:/ { has_protocol = 1 }
+        entry != "" && /^[[:space:]]*path:/ { has_path = 1 }
+        END {
+          if (entry != "")
+            finish()
+          if (entries == 0)
+            fail("no boot entries")
+          if (!("/Install LosOS Desktop" in seen))
+            fail("missing entry \"/Install LosOS Desktop\"")
+          if (!("/Try LosOS Desktop" in seen))
+            fail("missing entry \"/Try LosOS Desktop\"")
+          if (bad)
+            exit 1
+        }
+      ' "$out"
     '';
   efiConf = conf "efi";
   biosConf = conf "bios";
