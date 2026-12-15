@@ -3,20 +3,16 @@
 # derisk's desktop tools, and web links. Both ends, host and machine, are
 # this one program.
 #
-# Built from src/losos-agent-machine. Cargo.lock pins every crate with its
-# SHA-256, and importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/losos-agent-machine. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-agent-machine";
   version = "0.1.0";
-
-  src = ../../src/losos-agent-machine;
-
-  cargoLock.lockFile = ../../src/losos-agent-machine/Cargo.lock;
 
   # Which requests reach the desktop and which links open; no vsock or
   # machine needed.
