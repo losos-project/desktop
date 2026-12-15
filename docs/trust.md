@@ -140,6 +140,16 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   with the old output would build with it unnoticed. losos-docs' npm hash
   moves this way when `website/package-lock.json` does.
 
+Every other way a lockfile lands (Dependabot's cargo, npm and GitHub Actions
+bumps merge on their own) can leave a hash stale as well, and a stale hash
+passes on any machine that still has the old output. The `hashes` workflow
+(`.github/workflows/hashes.yml`) runs after each push to main that changed a
+`Cargo.lock`, `package-lock.json` or `flake.lock`. It runs
+`tools/nix-refresh-hashes` against the revision before the push and, if a
+hash was wrong, raises a pull request with the right one that merges itself
+(a merge commit) when its checks pass. It needs `LOCKFILE_UPDATE_TOKEN` too,
+and fails, rather than staying quiet, when a changed pin cannot be fetched.
+
 The result is one pull request, `chore(deps): update lockfiles`, on the
 `lockfiles/update` branch, set to merge when its checks pass. It gets the same
 CI as any pull request, so a lockfile that breaks the build fails there. The
