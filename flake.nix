@@ -232,7 +232,9 @@
                 # Both directories carry a SHA256SUMS, and one cp refuses to
                 # overwrite a file it just created, so each copy drops its own
                 # before the combined list is written.
-                cp ${build.releaseArtifacts}/* $out/
+                # -P keeps the installer ISO a link to its store path instead
+                # of a third copy of it (see releaseArtifacts).
+                cp -P ${build.releaseArtifacts}/* $out/
                 rm $out/SHA256SUMS
                 cp ${gsiSystem.config.system.build.gsiImages}/* $out/
                 cd $out
@@ -284,6 +286,7 @@
           "losos-peripherals"
           "losos-gaming"
           "losos-focus"
+          "losos-power"
           "losos-security"
           "losos-swap"
           "losos-windows-installer"
@@ -298,6 +301,8 @@
           "losos-tokens"
         ] (name: self.legacyPackages.${system}.${name})
         // {
+          # No source file passes 200 lines (tools/check-lines).
+          line-limit = import ./tools/check-lines { inherit pkgs self; };
           home-manager-pm = import ./nixos/tests/home-manager-pm.nix {
             inherit self home-manager pkgs;
           };
@@ -392,10 +397,23 @@
           # at the box (company.nix).
           company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
           # Windows app support's containers: a person's rootless Podman from
-          # the image's subordinate IDs, a container run through WinBoat's
-          # pm and its podman plugin, and none of either for root
+          # the image's subordinate IDs, a container run through Windows app
+          # support's pm and its podman plugin, and none of either for root
           # (windows-apps.nix).
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
+          # The games machine's template lists both launchers, so the
+          # palette offers them before the machine has ever run
+          # (games-machine.nix).
+          games-machine =
+            let
+              templates = self.nixosConfigurations.losos-desktop-x86_64.config.system.build.machineTemplates;
+            in
+            pkgs.runCommand "losos-games-machine-apps" { } ''
+              apps=${templates}/share/losos/machines/losos-games.apps
+              grep -qxP 'losos-epic\tEpic Games Launcher' "$apps"
+              grep -qP '^com\.heroicgameslauncher\.hgl\tHeroic Games Launcher$' "$apps"
+              touch $out
+            '';
           # The gaming machine without a card to give it: the card refused
           # for want of an IOMMU, a boot that carries on, and a definition
           # libvirt's schema accepts with nothing on it that says virtual
@@ -405,6 +423,10 @@
           # the background slices and stops what focus stops, and the game
           # exiting or its player logging out undoes it (focus.nix).
           focus = pkgs.testers.runNixOSTest ./nixos/tests/focus.nix;
+          # Power saving on battery: the unit a boot on battery would run
+          # takes a machine through battery and back through AC, and every
+          # setting powertop changed is back as it was (power.nix).
+          power = pkgs.testers.runNixOSTest ./nixos/tests/power.nix;
           installer-boot = pkgs.testers.runNixOSTest (
             import ./nixos/tests/installer-boot.nix { inherit self; }
           );
@@ -483,6 +505,7 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               nixfmt
+              bun
               qemu
               jq
               xz

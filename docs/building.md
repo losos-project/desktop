@@ -48,6 +48,12 @@ nix eval --raw .#nixosConfigurations.losos-desktop-gsi-aarch64.config.system.bui
 
 `nix fmt` formats the Nix files. CI runs `nix fmt -- --ci`.
 
+No source file may pass 200 lines, so a person can still read the code without
+help. `just check-lines` (the `line-limit` flake check) fails a new file over
+the limit and any file in `tools/check-lines/line-limit.json` that grows. After
+splitting one of those files by purpose, `just check-lines --update` writes the
+shorter lengths down.
+
 `just` has short names for these commands. `just plugins` builds pm's plugin
 components into `plugins/dist/share/pm/plugins`, for a pm installed outside the
 image ([pm on LosOS](pm.md)).
