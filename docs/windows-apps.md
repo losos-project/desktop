@@ -75,16 +75,14 @@ The script downloads the package inside Windows, from the `win7games-4.3`
 release of this project and, if that fails, from win7games.com, which
 answers scripted downloads with a 403 and so is the second choice. It checks
 the file against the SHA-256 written in the script, and refuses to unpack
-anything else. It
-then runs the package's Inno Setup installer without a window or a
-question, and writes `win7games.installed` into `%ProgramData%\LosOS App
+anything else. It then runs the package's Inno Setup installer without a
+window or a question, and writes `win7games.installed` into `%ProgramData%\LosOS App
 Server`, which ends the retries. Its log is `win7games.log` beside it.
 
 The games are Microsoft's and the package is win7games.com's, so neither is
 in the image or this repository, as with Windows itself; the release holds
-only a copy of that one file. A failed
-download only means no games yet: the server does not wait for it. When the
-package changes, the pin changes with it, in a reviewed commit, and the
+only a copy of that one file. A failed download only means no games yet: the
+server does not wait for it. When the package changes, the pin changes with it, in a reviewed commit, and the
 `windows` job of the app-windows workflow downloads and installs the pinned
 package on a real Windows each time the script changes.
 
