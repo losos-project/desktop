@@ -7,11 +7,12 @@
         "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
         "ref": "refs/heads/master",
         "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
-        "revCount": 912,
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/ipetkov/crane"
       },
       "original": {
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/ipetkov/crane"
       }
