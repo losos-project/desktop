@@ -18,6 +18,10 @@ if (Test-Path $marker) { return }
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 Start-Transcript -Path (Join-Path $dir 'win7games.log') -Force | Out-Null
 
+# Exit code 3 is "could not download", which the app-windows workflow reads
+# as the site refusing it rather than as a broken installer.
+$tries = if ($env:LOSOS_GAMES_TRIES) { [int]$env:LOSOS_GAMES_TRIES } else { 10 }
+$code = 1
 $work = Join-Path $env:TEMP 'losos-win7games'
 $zip = Join-Path $work 'games.zip'
 try {
@@ -31,7 +35,7 @@ try {
             Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
             break
         } catch {
-            if ($try -ge 10) { throw }
+            if ($try -ge $tries) { $code = 3; throw }
             Write-Host "Download failed ($($_.Exception.Message)); trying again."
             Start-Sleep -Seconds 30
         }
@@ -55,7 +59,7 @@ try {
     Write-Host 'The Windows 7 games are installed.'
 } catch {
     Write-Host "The Windows 7 games were not installed: $($_.Exception.Message)"
-    exit 1
+    exit $code
 } finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
     Stop-Transcript | Out-Null
