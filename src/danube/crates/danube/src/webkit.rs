@@ -530,29 +530,6 @@ impl Event {
             )
         })
     }
-
-    pub fn touch(
-        kind: WPEEventType,
-        view: &View,
-        time: u32,
-        modifiers: WPEModifiers,
-        sequence: u32,
-        x: f64,
-        y: f64,
-    ) -> Self {
-        Self::new(unsafe {
-            wpe_event_touch_new(
-                kind,
-                view.as_ptr(),
-                WPE_INPUT_SOURCE_TOUCHSCREEN,
-                time,
-                modifiers,
-                sequence,
-                x,
-                y,
-            )
-        })
-    }
 }
 
 // WPE WebKit.

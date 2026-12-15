@@ -24,15 +24,17 @@ mod downloads;
 mod engine;
 mod extensions;
 mod ffi;
+mod frame;
 mod input;
 mod library;
 mod notify;
 mod permissions;
 mod portal;
 mod shared;
-mod ui;
+mod waker;
 mod webauthn;
 mod webkit;
+mod window;
 
 use std::convert::Infallible;
 use std::io::{BufRead, BufReader, IsTerminal, Write};
@@ -211,7 +213,7 @@ fn run(args: Args) -> Result<ExitCode, Error> {
     }
 
     let (commands, inbox) = Commands::channel();
-    let (events, outbox) = Events::channel(commands.clone());
+    let (mut events, outbox) = Events::channel(commands.clone());
 
     if let Some(page) = background {
         let out = background::take_stdout()
@@ -235,6 +237,10 @@ fn run(args: Args) -> Result<ExitCode, Error> {
         });
         return shown.map(|()| ExitCode::SUCCESS).map_err(Error::NotShown);
     }
+
+    // Each event WebKit sends wakes the window, which waits on `woken`.
+    let (waker, woken) = waker::Waker::channel();
+    events.attach(waker);
 
     // The captive portal's window keeps nothing and loads nothing of the
     // person's: a throwaway profile, no content blockers, no remembered
@@ -287,7 +293,15 @@ fn run(args: Args) -> Result<ExitCode, Error> {
             thread::Builder::new()
                 .name("window".into())
                 .spawn_scoped(s, move || {
-                    let result = window(commands.clone(), outbox, updates, captive);
+                    let result = window::Wiring {
+                        commands: commands.clone(),
+                        events: outbox,
+                        woken,
+                        updates,
+                        captive,
+                    }
+                    .run()
+                    .map_err(Error::Window);
                     // The window is gone: so is WebKit.
                     commands.send(Command::Quit);
                     result
@@ -335,47 +349,6 @@ fn run(args: Args) -> Result<ExitCode, Error> {
     });
     let _ = std::fs::remove_file(&instance);
     result.map(|()| ExitCode::SUCCESS)
-}
-
-/// Runs the window until it closes.
-fn window(
-    commands: Commands,
-    events: Receiver<shared::Event>,
-    updates: Sender<derisk::Update>,
-    captive: bool,
-) -> Result<(), Error> {
-    let viewport = eframe::egui::ViewportBuilder::default()
-        .with_app_id(derisk::APP_ID)
-        .with_title(if captive {
-            "Sign in to network"
-        } else {
-            "Danube"
-        })
-        .with_inner_size([1200.0, 800.0])
-        .with_min_inner_size([320.0, 400.0]);
-    let options = eframe::NativeOptions {
-        viewport,
-        // winit runs on the process's main thread unless told otherwise;
-        // that thread is WebKit's.
-        event_loop_builder: Some(Box::new(|builder| {
-            use winit::platform::wayland::EventLoopBuilderExtWayland;
-            use winit::platform::x11::EventLoopBuilderExtX11;
-            EventLoopBuilderExtWayland::with_any_thread(builder, true);
-            EventLoopBuilderExtX11::with_any_thread(builder, true);
-        })),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "Danube",
-        options,
-        Box::new(move |cc| {
-            commands.send(Command::Attach(cc.egui_ctx.clone()));
-            Ok(Box::new(ui::Window::new(
-                commands, events, updates, captive,
-            )))
-        }),
-    )
-    .map_err(|e| Error::Window(e.to_string()))
 }
 
 /// The page `--background` asks for, checked; `None` without it.

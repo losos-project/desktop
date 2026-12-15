@@ -35,7 +35,6 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Map, Value};
@@ -44,8 +43,9 @@ use tracing::{debug, info, trace, warn};
 use super::inline;
 use super::manifest::{self, Background, Manifest, pattern_matches, webkit_patterns};
 use super::store::{Installed, Store};
-use crate::engine::{emit, later, to_image, try_with, Engine, TabChange};
+use crate::engine::{emit, later, try_with, Engine, TabChange};
 use crate::ffi::{WEBKIT_LOAD_COMMITTED, WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED};
+use crate::frame::Frame;
 use crate::input::Input;
 use crate::shared::{Command, Event, ExtCommand, ExtensionInfo, Shortcut, TabId};
 use crate::webkit::{
@@ -2451,8 +2451,8 @@ fn popup_frame(buffer: &Buffer) {
     if width == 0 || height == 0 {
         return;
     }
-    if let Some(image) = to_image(pixels, width, height) {
-        emit(Event::PopupFrame(Arc::new(image)));
+    if let Some(image) = Frame::from_buffer(pixels, width, height) {
+        emit(Event::PopupFrame(image));
     }
 }
 

@@ -48,6 +48,9 @@ let
   };
   vendor = pkgs.rustPlatform.importCargoLock {
     lockFile = ../../src/danube/Cargo.lock;
+    # The window is gpui, which Cargo.lock takes from a pinned git revision
+    # of Zed rather than from crates.io.
+    allowBuiltinFetchGit = true;
   };
 
   # losos-guest-run for this machine: the one script the LosOS guest and the
@@ -72,11 +75,15 @@ let
     mount -L cidata "$cdpath"
 
     # WebKit is the distribution's prebuilt one, with the WPEPlatform API
-    # and the headless platform Danube draws through. The rest is the guest
-    # machinery and the toolchain the browser builds with.
+    # and the headless platform Danube draws through. Its window is gpui,
+    # which wants Vulkan (lavapipe, with no GPU here), fontconfig and
+    # FreeType, and the windowing libraries it loads at run time. The rest
+    # is the guest machinery and the toolchain the browser builds with.
     pacman -Syu --noconfirm --needed \
       wpewebkit waypipe qemu-guest-agent \
-      mesa libxkbcommon libseccomp aria2 xdg-dbus-proxy glib-networking \
+      mesa vulkan-icd-loader vulkan-swrast fontconfig freetype2 \
+      wayland libxkbcommon libxkbcommon-x11 libxcb libx11 \
+      libseccomp aria2 xdg-dbus-proxy glib-networking \
       rust clang gcc pkg-config
     systemctl enable --now qemu-guest-agent.service
 
@@ -92,12 +99,11 @@ let
     mkdir -p "$build"
     cp -a "$cdpath/src" "$cdpath/components" "$cdpath/vendor" "$build/"
     mkdir -p "$build/src/danube/.cargo"
-    cat > "$build/src/danube/.cargo/config.toml" <<EOF
-    [source.crates-io]
-    replace-with = "vendored-sources"
-    [source.vendored-sources]
-    directory = "$build/vendor"
-    EOF
+    # The vendored sources name the crates.io mirror and each git revision
+    # (Zed's gpui) as replaced by one directory: the one config nix wrote
+    # for them, with its placeholder directory pointed at the CD's copy.
+    sed "s|cargo-vendor-dir|$build/vendor|g" "$build/vendor/.cargo/config.toml" \
+      > "$build/src/danube/.cargo/config.toml"
     CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --release \
       --manifest-path "$build/src/danube/Cargo.toml"
     install -m 0755 "$build/target/release/danube" /usr/local/bin/danube

@@ -21,14 +21,13 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::path::Path;
-use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
 use crossbeam_channel::{Receiver, TrySendError};
-use eframe::egui;
 use tracing::info;
 
+use crate::frame::Frame;
 use crate::shared::{Command, Commands, Event};
 
 /// What to show, and at what size.
@@ -101,7 +100,7 @@ pub fn run(
 
     // One frame in flight: when derisk stops reading, the writer blocks,
     // and newer frames replace the one waiting instead of queueing.
-    let (frames, pending) = crossbeam_channel::bounded::<Arc<egui::ColorImage>>(1);
+    let (frames, pending) = crossbeam_channel::bounded::<Frame>(1);
     // Dropped once WebKit has quit, which ends the stdin reader.
     let (done, stop) = crossbeam_channel::bounded::<Infallible>(0);
     thread::scope(|s| {
@@ -156,14 +155,13 @@ pub fn run(
 
 /// Writes each frame to `out`, what was stdout; quits WebKit once it is
 /// gone (derisk stopped the background).
-fn write_frames(mut out: File, frames: &Receiver<Arc<egui::ColorImage>>, commands: &Commands) {
+fn write_frames(mut out: File, frames: &Receiver<Frame>, commands: &Commands) {
     for image in frames {
-        let [w, h] = image.size;
-        let header = [(w as u32).to_le_bytes(), (h as u32).to_le_bytes()].concat();
-        let pixels: &[u8] = image.as_raw();
+        let header = [image.width().to_le_bytes(), image.height().to_le_bytes()].concat();
+        let pixels = image.rgba();
         if out
             .write_all(&header)
-            .and_then(|()| out.write_all(pixels))
+            .and_then(|()| out.write_all(&pixels))
             .is_err()
         {
             info!("stdout closed; the background is no longer shown");
