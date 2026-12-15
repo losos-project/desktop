@@ -85,7 +85,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-EkD18nQVR9qgEj7Ek/NT8uyuWSKLM8A2CUdaAEu4aj8=";
+  cargoHash = "sha256-oaAA06FT4I1oW8vcYrVfDbNj8M9Z837BxOYRhz3UE4E=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -149,6 +149,22 @@ let
         done
       '';
 
+  # What GPUI dlopens at run time, for derisk-gpui and the Agent: Wayland and
+  # X11, the font list, and Vulkan's loader (its ICDs come from
+  # hardware.graphics).
+  gpuiRuntimeLibs = [
+    wayland
+    libxkbcommon
+    libGL
+    fontconfig
+    vulkan-loader
+    libxcb
+    libx11
+    libxcursor
+    libxi
+    libxrandr
+  ];
+
   # derisk-gpui, as a cargo build of its own. It cannot share derisk's: the
   # portal talks to xdg-desktop-portal through ashpd on tokio, and Sonne's
   # GPUI through the same ashpd on async-io, and cargo unifies features
@@ -194,20 +210,7 @@ let
     # under XWayland or an X11 session, the X11 libraries x11rb and its
     # cursor code look up by name.
     postFixup = ''
-      patchelf --add-rpath ${
-        lib.makeLibraryPath [
-          wayland
-          libxkbcommon
-          libGL
-          fontconfig
-          vulkan-loader
-          libxcb
-          libx11
-          libxcursor
-          libxi
-          libxrandr
-        ]
-      } $out/bin/derisk-gpui
+      patchelf --add-rpath ${lib.makeLibraryPath gpuiRuntimeLibs} $out/bin/derisk-gpui
     '';
 
     meta = {
@@ -308,8 +311,8 @@ let
   };
   # derisk-agent, the Agent: Sonne's agent window, moved into derisk when
   # Sonne left the image (docs/agent.md). A build of its own like the
-  # terminal: it links wasmtime with WASI for its previews, which derisk's
-  # own wasmtime deliberately goes without, and cargo would unify the two.
+  # terminal, so its GPUI and the apps it builds are not unified with the
+  # shell's features. It draws with GPUI, as derisk-gpui does.
   agent = rustPlatform.buildRustPackage {
     pname = "derisk-agent";
     inherit version src cargoHash;
@@ -326,9 +329,12 @@ let
       "derisk-agent"
     ];
 
-    # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
-    # through pkg-config, as x2mcsapi's do.
-    nativeBuildInputs = [ pkg-config ];
+    # derisk-plugin is among its dependencies (through derisk-gpui), so its
+    # build.rs compiles the bundled WebAssembly plugins here too, with lld.
+    nativeBuildInputs = [
+      pkg-config
+      lld
+    ];
     #
     # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
     # aws-lc-sys build, which then refuses to compile its vendored copy and
@@ -337,6 +343,9 @@ let
     # derisk-agent only.
     buildInputs = [
       libxkbcommon
+      libxcb
+      libx11
+      fontconfig
       aws-lc
     ];
 
@@ -347,21 +356,9 @@ let
         --replace-fail "Exec=derisk-agent" "Exec=$out/bin/derisk-agent"
     '';
 
-    # eframe draws through winit and glutin, which dlopen what they draw
-    # with, as the terminal's do.
+    # GPUI dlopens what it draws with, as derisk-gpui's does.
     postFixup = ''
-      patchelf --add-rpath ${
-        lib.makeLibraryPath [
-          wayland
-          libxkbcommon
-          libGL
-          libxcb
-          libx11
-          libxcursor
-          libxi
-          libxrandr
-        ]
-      } $out/bin/derisk-agent
+      patchelf --add-rpath ${lib.makeLibraryPath gpuiRuntimeLibs} $out/bin/derisk-agent
     '';
 
     meta = {
