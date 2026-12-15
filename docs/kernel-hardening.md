@@ -1,13 +1,14 @@
 # Kernel hardening
 
 `nixos/modules/kernel-hardening.nix` turns on three of the kernel's own
-defences in every image: lockdown with signed modules, a strict IOMMU, and
-locked-down BPF. The [security report](security-report.md) checks each of
-them.
+defences in every image: signed modules, a strict IOMMU, and locked-down BPF.
+It can also turn on lockdown, which is off by default so that
+[saving power on battery](battery.md) can undervolt the CPU. The
+[security report](security-report.md) checks each of them.
 
 | Defence | Where it is set | What the report reads |
 |---|---|---|
-| Lockdown, integrity mode | the kernel's command line | `/sys/kernel/security/lockdown` says `[integrity]` |
+| Lockdown, integrity mode (off by default) | `losos.kernel.lockdown`, on the kernel's command line | `/sys/kernel/security/lockdown` says `[integrity]` |
 | Module signatures | nixpkgs' build signs, the command line enforces | `/sys/module/module/parameters/sig_enforce` is `Y` |
 | IOMMU, strict | the kernel's command line | `/sys/class/iommu` lists the machine's IOMMUs |
 | Unprivileged BPF off | `kernel.unprivileged_bpf_disabled = 1` | the sysctl |
@@ -18,6 +19,15 @@ Lockdown and the IOMMU's command line are for the kernel the PC image boots,
 since a [Halium](halium.md) build carries no kernel of its own.
 
 ## Lockdown
+
+Lockdown is **off by default**. CPU undervolting on battery writes a
+model-specific register, which lockdown refuses, so the image boots with
+`losos.kernel.lockdown = "none"` and the security report lists kernel lockdown
+as not enabled. Module signatures are enforced either way. A build that wants
+the protection back sets `losos.kernel.lockdown = "integrity"` and gives up
+Intel CPU undervolting. The rest of this section is what that mode does.
+A Secure Boot machine's firmware may ask for lockdown on its own, and then
+CPU undervolting is refused there. [Battery](battery.md) says what happens.
 
 Lockdown keeps even root from changing the running kernel. In integrity mode
 the kernel refuses `/dev/mem` and `/dev/port`, an unsigned `kexec`, writes to
@@ -42,8 +52,9 @@ adds none, so `kernel-hardening.nix` links the compiled kernel into a second
 image with the certificates of the system's whole module tree in it, which
 takes under a minute. The UKI and the VM tests both boot that image. The plain build would load no module at all.
 
-The command line asks for integrity mode with `lockdown=integrity` and
-enforcement with `module.sig_enforce=1`, and both hold on the way in.
+With the option set, the command line asks for integrity mode with
+`lockdown=integrity`; it always asks for enforcement with
+`module.sig_enforce=1`, and both hold on the way in.
 `lockdown=` is an early parameter, so the kernel locks down before anything
 boots. Nothing can lower it afterwards: a write to
 `/sys/kernel/security/lockdown` can only raise the mode, and the parameter
