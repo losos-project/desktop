@@ -1,6 +1,6 @@
 # The installer ISO's VM tests, for flake.nix's checks: UEFI, legacy BIOS
 # through Limine's El Torito image, and UEFI with Secure Boot on under
-# Microsoft's keys, and the Try entry attaching the disk.
+# Microsoft's keys; and the Try entry attaching the disk.
 { self, pkgs }:
 
 let
