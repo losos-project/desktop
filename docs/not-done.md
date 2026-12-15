@@ -277,7 +277,7 @@ working part.
   no row for eID sign-in. `losos-eid-signin` sets it up.
 - [The Agent](agent.md). The image carries neither Claude Code (unfree in
   nixpkgs) nor the Rust toolchain for previews. You install `claude`, and
-  `cargo` with the `wasm32-wasip2` target, first. The Agent works on a copy of
+  `cargo`, first. The Agent works on a copy of
   the folder you pick, so host changes appear only when you pick the folder
   again. The machine has no Nix or pm, so `nix_build` and `pm_build` fail
   there. Files the Agent opens, such as an artifact, stay in the machine,
