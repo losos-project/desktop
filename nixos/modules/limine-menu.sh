@@ -98,16 +98,23 @@ pull_disk() {
   done < "$work/parts"
 }
 
+# The PARTUUID of the partition mounted at $1. gpt-auto mounts the ESP behind
+# an automount, so findmnt prints two rows for it and the autofs one is empty.
+# Taking both would put a newline into the uuid and break every record below.
+part_uuid() {
+  findmnt --noheadings --output PARTUUID --target "$1" | tr A-F a-f | grep -m1 . || true
+}
+
 pull_esp() {
   local esp=$1 boot buuid
   local uuid
-  uuid=$(findmnt --noheadings --output PARTUUID --target "$esp" | tr A-F a-f)
+  uuid=$(part_uuid "$esp")
   printf '%s\n' "$uuid" > "$work/esp-uuid"
   printf '%s\n' "$esp" > "$work/esp-mount"
   scan_tree "$esp/EFI/Linux" "$uuid" 1
   boot=$(bootctl --print-boot-path 2>/dev/null || printf '%s' "$esp")
   if [ "$boot" != "$esp" ] && [ -d "$boot/EFI/Linux" ]; then
-    buuid=$(findmnt --noheadings --output PARTUUID --target "$boot" | tr A-F a-f)
+    buuid=$(part_uuid "$boot")
     scan_tree "$boot/EFI/Linux" "$buuid" 0
   fi
 }
