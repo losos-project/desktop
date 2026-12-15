@@ -28,9 +28,8 @@ emulator links, and the small program that lists the Pixel's apps.
 
 ## The first time
 
-The app grid's **Android** is a derisk core app, `org.derisk.android`. Like
-WinBoat it has a **Home** page, the Pixel with Start and Stop beside it, and
-an **Apps** page, every app on the Pixel as an icon that opens it. It is
+The app grid's **Android** is a derisk core app, `org.derisk.android`. It has a **Home** page, the Pixel with Start and Stop beside it, and an
+**Apps** page, every app on the Pixel as an icon that opens it. It is
 listed only on a system that has `android-app-support`, through its desktop
 entry's `TryExec`.
 

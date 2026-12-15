@@ -28,7 +28,25 @@ let
   };
 in
 {
-  boot = {
+  options.losos.kernel.lockdown = lib.mkOption {
+    type = lib.types.enum [
+      "none"
+      "integrity"
+      "confidentiality"
+    ];
+    default = "none";
+    description = ''
+      The kernel's lockdown mode on the PC image's command line. `none`, the
+      default, lets root write MSRs, which CPU undervolting on battery needs
+      (docs/battery.md); module signatures are enforced either way.
+      `integrity` is the mode this OS booted in before that, and
+      `confidentiality` also stops root reading kernel memory. A machine
+      with UEFI Secure Boot on may still be locked down by its firmware's
+      own request, whatever this says.
+    '';
+  };
+
+  config.boot = {
     # BPF loads programs into the kernel and compiles them to machine code, so
     # it has been a steady source of privilege escalation. nixpkgs' kernel
     # already starts with unprivileged BPF off (BPF_UNPRIV_DEFAULT_OFF), as 2,
@@ -50,17 +68,19 @@ in
     uki.settings.UKI.Linux = lib.mkIf pc "${kernelImage}/${kernelFile}";
 
     # nixpkgs' kernel has the lockdown LSM and module signatures but enforces
-    # neither, so both are asked for here, on the kernel's command line. That
+    # neither, so module signing is asked for here, and lockdown too where
+    # `losos.kernel.lockdown` says so, on the kernel's command line. That
     # leaves the kernel nixpkgs' own, from cache.nixos.org, and every module
     # package built against it with it; what this project builds is only the
     # second link of that kernel with the module certificates in it, below.
     #
     # Lockdown keeps root from changing the running kernel: no /dev/mem, no
-    # unsigned kexec, no raw PCI or MSR writes, and no unsigned modules,
-    # which is the part that matters, since a module is kernel code. nixpkgs
-    # signs every module with kmodigest, which makes each one a certificate
-    # of its own from the module's contents, so a build is the same each
-    # time and a module package built later is signed the same way
+    # unsigned kexec, no raw PCI or MSR writes, and no unsigned modules. The
+    # last of those is what module.sig_enforce=1 does by itself, so a
+    # machine that runs with lockdown off still loads only signed modules.
+    # nixpkgs signs every module with kmodigest, which makes each one a
+    # certificate of its own from the module's contents, so a build is the
+    # same each time and a module package built later is signed the same way
     # (nvidia.nix). The kernel trusts those certificates only once they are
     # in its image, which is what the image below is for.
     #
@@ -73,7 +93,9 @@ in
     # boot can put another one in its place. sig_enforce is an enable-only
     # switch: once on, nothing turns it off.
     #
-    # Integrity rather than confidentiality, which would also stop root
+    # Off by default, because saving power on battery means undervolting the
+    # CPU, which is a raw MSR write (power.nix, docs/battery.md). Integrity
+    # rather than confidentiality when it is on, which would also stop root
     # reading kernel memory through perf, kprobes, tracefs and BPF and so
     # take profilers and tracing away (docs/kernel-hardening.md).
     #
@@ -81,10 +103,10 @@ in
     # is protected, which is why hibernate.nix is gone (docs/hibernation.md).
     kernelParams = lib.mkIf pc (
       [
-        "lockdown=integrity"
-        # Lockdown already refuses an unsigned module. Saying it as well
-        # makes /sys/module/module/parameters/sig_enforce say so, which is
-        # what losos-security reads.
+        # Lockdown refuses an unsigned module when it is on; this makes the
+        # kernel refuse one either way, and
+        # /sys/module/module/parameters/sig_enforce say so, which is what
+        # losos-security reads.
         "module.sig_enforce=1"
 
         # Translate every device's DMA through the IOMMU rather than letting a
@@ -102,15 +124,16 @@ in
       # unless asked for (INTEL_IOMMU_DEFAULT_ON is unset in nixpkgs), and
       # without it a Thunderbolt or PCIe device can read all of memory.
       ++ lib.optional isx86 "intel_iommu=on"
+      ++ lib.optional (config.losos.kernel.lockdown != "none") "lockdown=${config.losos.kernel.lockdown}"
     );
   };
 
   # The same image for what boots this kernel without the UKI: the system's
   # own kernel link, which QEMU boots in the VM tests (NixOS links the plain
   # build first), and service machines (service-machines.nix).
-  system.build.kernelImage = lib.mkIf pc "${kernelImage}/${kernelFile}";
+  config.system.build.kernelImage = lib.mkIf pc "${kernelImage}/${kernelFile}";
 
-  system.systemBuilderCommands = lib.mkIf pc (
+  config.system.systemBuilderCommands = lib.mkIf pc (
     lib.mkAfter ''
       ln -sf ${kernelImage}/${kernelFile} $out/kernel
     ''

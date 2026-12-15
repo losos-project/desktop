@@ -3,8 +3,8 @@
 # downloads macOS's recovery from Apple's own servers and installs it, with
 # Reims vGPU drawing its Metal on this PC's GPU through Vulkan. Inside it,
 # macos-app-server sends each window to app-windows here
-# (docs/app-windows.md), as WinBoat's guest server and FreeRDP do for
-# Windows (windows-app-support.nix).
+# (docs/app-windows.md), as windows-app-server does for Windows
+# (windows-app-support.nix).
 #
 # Nothing of macOS is in the image or this repository: dockur fetches it
 # from Apple when a person first opens the app. Apple's licence lets macOS
@@ -50,7 +50,7 @@ let
   port = "7180";
 
   # pm with the podman plugin, under a configuration of its own, as
-  # windows-app-support.nix explains for WinBoat's.
+  # windows-app-support.nix does for Windows'.
   containerPm = writeShellApplication {
     name = "pm";
     runtimeInputs = [

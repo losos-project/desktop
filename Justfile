@@ -17,6 +17,11 @@ check:
 fmt:
   nix fmt
 
+# No source file over 200 lines; baselined ones may not grow. `just check-lines --update`
+# after splitting one writes the new lengths down.
+check-lines *args:
+  bun tools/check-lines/check-lines.ts {{args}} .
+
 # Boot the image in QEMU with UEFI firmware.
 vm:
   nix run .#vm --impure

@@ -122,6 +122,12 @@ working part.
   ran against the daemon's placeholder driver on a private bus, which has no
   Performance profile. The Halium GSI has no Bluetooth, because nothing bridges
   the vendor HAL to BlueZ.
+- [Battery](battery.md) saving has never run on real hardware: not the
+  `powertop --auto-tune` and ASPM changes and their undo, not the Intel,
+  Ryzen or AMD GPU undervolts. The offsets are guesses small enough to be safe
+  on most chips, and a CPU that locks the interface is only logged. Settings
+  has no page for it, so the options live in the configuration. Lockdown is
+  off by default for the Intel undervolt's sake.
 - gnome-control-center is gone, with its two patches. What they added, the
   security report and factory reset, is on the **System** page of derisk
   Settings. Only UEFI machines offer factory reset, because systemd's reset
@@ -234,6 +240,16 @@ working part.
     the boot unit without a card to move.
   - Disks and other devices still carry QEMU's names, which some anti-cheats
     look for.
+- [The Fortnite machine](games-machine.md#the-fortnite-machine) has not run:
+  - Nobody has started it against Epic's anti-cheat, so whether Easy Anti-Cheat
+    Linux v2 accepts an emulated TPM and IOMMU is not known.
+  - The provisioning script is checked only for shell syntax and for package
+    names that exist in Ubuntu 26.04, not by booting it. The VM test checks
+    the domain's XML against libvirt's schema.
+  - It is pinned to one dated Ubuntu image. A new image needs a new hash in
+    `src/losos-gaming/src/linux.rs`.
+  - Its picture is on the card's screen only. Looking Glass needs its host
+    program for Linux built, which Ubuntu does not package.
 
 ## Apps
 
@@ -277,11 +293,12 @@ working part.
   lives inside the derisk binary with no file argument and no types.
 - [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
   The setup, `pm container` and rootless Podman ran, but dockur's Windows needs
-  KVM, which the build sessions lacked. Its windows are FreeRDP X11 windows
-  through the session's xwayland-satellite, so the desktop doesn't frame them
-  in a colour. With no GPU, Windows draws apps and encodes H.264 in software.
-  USB passthrough, which WinBoat does only with Docker, is not offered. Windows
-  is not activated.
+  KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
+  Windows runner, not yet inside a dockur Windows. With no GPU, Windows draws
+  apps and encodes H.264 in software. USB passthrough is not offered, the
+  pointer is always the arrow, and only text crosses the clipboard. Apps that
+  draw their own menus (browsers, Office, Store apps) have none to show in the
+  global menu. Windows is not activated.
 - [App windows](app-windows.md) has run on GitHub's Macs, from scripts and from
   LosOS booted in a VM on them. Pictures go to the compositor through shared
   memory, not GPU buffers. The pointer is always the arrow, only text crosses
