@@ -1,5 +1,5 @@
-# derisk, mcsapi and pm, at the commits flake.lock pins for them (flake.nix,
-# `derisk`, `mcsapi` and `pm`).
+# derisk, mcsapi, pm and crane, at the commits flake.lock pins for them (flake.nix,
+# `derisk`, `mcsapi`, `pm` and `crane`).
 #
 # This reads the lock rather than taking the flake's inputs through the
 # overlay, because the overlay is imported standalone — by the OS
@@ -32,4 +32,5 @@ in
   derisk = source "derisk";
   mcsapi = source "mcsapi";
   pm = source "pm";
+  crane = source "crane";
 }

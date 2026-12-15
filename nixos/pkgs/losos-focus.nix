@@ -2,21 +2,17 @@
 # does while a game or an editor runs (nixos/modules/focus.nix,
 # docs/focus-mode.md).
 #
-# Built from src/losos-focus. Cargo.lock pins every crate with its
-# SHA-256, and importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/losos-focus. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
   makeWrapper,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-focus";
   version = "0.1.0";
-
-  src = ../../src/losos-focus;
-
-  cargoLock.lockFile = ../../src/losos-focus/Cargo.lock;
 
   # GameMode runs its scripts with a PATH of pkexec alone (NixOS's
   # gamemode module), where systemctl and id are not found. The system's

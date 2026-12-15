@@ -75,6 +75,18 @@ shorter lengths down.
 components into `plugins/dist/share/pm/plugins`, for a pm installed outside the
 image ([pm on LosOS](pm.md)).
 
+## The Rust programs
+
+The programs under `src/losos-*` are one Cargo workspace: the `Cargo.toml` and
+`Cargo.lock` at the root. `cargo build -p losos-netd` and `cargo test
+--workspace` work from the root as in any workspace, and
+[`nixos/pkgs/workspace.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace.nix)
+builds them with crane: every dependency once, then each program on top of
+it, so `nix build .#losos-netd` does not compile tokio again. A new program
+goes into `members` and gets a recipe that calls `losos-workspace.member`.
+The Windows installer, Danube, app-windows, `plugins/` and `proxy/` build for
+other targets and keep workspaces of their own.
+
 ## glibc and stock packages
 
 `flake.nix` selects nixpkgs' standard `x86_64-linux` and `aarch64-linux`
