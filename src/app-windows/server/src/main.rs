@@ -24,9 +24,6 @@ mod apps;
 mod ax;
 #[cfg(target_os = "macos")]
 mod capture;
-// Plain file handling, tested on any system.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod files;
 #[cfg(target_os = "macos")]
 mod input;
 // Plain tables, tested on any system.

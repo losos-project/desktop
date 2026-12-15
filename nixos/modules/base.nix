@@ -32,6 +32,7 @@
     ./pm.nix
     ./ping.nix
     ./focus.nix
+    ./power.nix
     ./report.nix
     ./backup.nix
     ./docs.nix

@@ -1,15 +1,16 @@
 # Windows app support (docs/windows-apps.md): Windows apps as windows of
-# their own on the desktop, through WinBoat. Each person who opens it gets
-# a Windows of their own, which sets itself up the first time
+# their own on the desktop. Each person who opens it gets a Windows of
+# their own, which sets itself up the first time
 # (nixos/pkgs/windows-app-support.nix) and runs in a rootless Podman
-# container of theirs: dockur/windows, a QEMU with KVM, and FreeRDP on the
-# host for each app's window.
+# container of theirs: dockur/windows, a QEMU with KVM. Inside it
+# windows-app-server sends each app's window to app-windows here
+# (docs/app-windows.md).
 #
 # WinApps did this before, against a Windows machine a person installed
 # themselves from the Windows tools CD and then described to it by hand.
-# WinBoat installs the Windows it serves, so nothing is described.
+# Here Windows installs itself, so nothing is described.
 #
-# WinBoat and Windows are x86-64 only.
+# Windows is x86-64 only here.
 {
   config,
   lib,
@@ -58,9 +59,9 @@ lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
   ];
 
   # Podman, rootless: each person's Windows is their own container, with
-  # their own image store in their home. WinBoat could use Docker too, whose
-  # group would make everyone in it root; it is patched to Podman only, and
-  # runs it through pm (nixos/pkgs/windows-app-support.nix).
+  # their own image store in their home. Docker's group would make everyone
+  # in it root, so there is only Podman, run through pm
+  # (nixos/pkgs/windows-app-support.nix).
   virtualisation.podman.enable = true;
   # Nor root's Podman API, whose socket NixOS opens to the podman group: a
   # rootful daemon by another name. Each person's own socket stays.
