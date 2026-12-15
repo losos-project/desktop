@@ -1,13 +1,29 @@
 {
   "nodes": {
+    "crane": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796168165,
+        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
+        "ref": "refs/heads/master",
+        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
+        "revCount": 912,
+        "type": "git",
+        "url": "https://github.com/ipetkov/crane"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/ipetkov/crane"
+      }
+    },
     "derisk": {
       "flake": false,
       "locked": {
-        "lastModified": 1797328417,
-        "narHash": "sha256-SxflWD+uMq82/2NZSQiTOo7ga4YYtJeMHVzZRXtUl8w=",
+        "lastModified": 1797351435,
+        "narHash": "sha256-WX0rDIgyX69S6n96l2xAlfGG5uCr8uOO9JEXidiOfrE=",
         "ref": "refs/heads/main",
-        "rev": "2e553f46b52087f43d6d2097a141133b56db6918",
-        "revCount": 578,
+        "rev": "f6fe94d34e914848c65d8622014220cafd454665",
+        "revCount": 607,
         "type": "git",
         "url": "https://github.com/losos-project/derisk"
       },
@@ -102,6 +118,7 @@
     },
     "root": {
       "inputs": {
+        "crane": "crane",
         "derisk": "derisk",
         "flatkvm": "flatkvm",
         "home-manager": "home-manager",

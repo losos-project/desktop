@@ -27,9 +27,3 @@ libc = "0.2"
 # platform verifier ureq already brings, so no crate is added.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
-
-[profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 1
-strip = true

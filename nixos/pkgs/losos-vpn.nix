@@ -1,20 +1,16 @@
 # sys-vpn's program, on the host and in the machine (docs/vpn.md): the
 # providers it takes, the check of their WireGuard files, and the tunnel.
 #
-# Built from src/losos-vpn. Cargo.lock pins every crate with its SHA-256,
-# and importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/losos-vpn. The workspace's Cargo.lock pins every crate
+# (workspace.nix).
 {
   lib,
-  rustPlatform,
+  losos-workspace,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "losos-vpn";
   version = "0.1.0";
-
-  src = ../../src/losos-vpn;
-
-  cargoLock.lockFile = ../../src/losos-vpn/Cargo.lock;
 
   # The providers and the WireGuard file's rules.
   doCheck = true;
