@@ -199,21 +199,23 @@ in
 
       with subtest("sys-net answers"):
           # The network machine is a guest of the test's VM, three levels
-          # down on the runner, and in some runs it never got going: its
-          # console stayed empty with QEMU at full CPU, for as long as the
-          # test waited. A machine that does not answer in four minutes is
-          # started again, as a person would.
-          for attempt in range(3):
+          # down on the runner, and its boot takes as long as the runner
+          # lets it: 12 s in one run, and in another its init said "started"
+          # after two minutes and "devices made" after ten, with nothing on
+          # its console before that. Starting it again throws that progress
+          # away (a restart at four minutes never let one reach its init), so
+          # the test waits half an hour for it, and says every six minutes
+          # where it is.
+          for waited in range(5):
               try:
-                  machine.wait_until_succeeds("ping -c 1 -W 2 10.139.0.1", timeout=240)
+                  machine.wait_until_succeeds("ping -c 1 -W 2 10.139.0.1", timeout=360)
                   break
               except Exception:
-                  print(f"sys-net did not answer in four minutes (try {attempt + 1} of 3)", flush=True)
+                  print(f"sys-net did not answer in {6 * (waited + 1)} minutes", flush=True)
                   sys_net_report(["logs", "qemu threads"])
-                  if attempt == 2:
+                  if waited == 4:
                       sys_net_report()
                       raise
-                  machine.succeed("systemctl restart losos-service-machine-sys-net.service")
 
       with subtest("the network reaches Google"):
           # The report is read when the wait gives up, which is when sys-net's
