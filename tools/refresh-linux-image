@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Move the Ubuntu cloud image `losos-gaming create --linux` downloads to
+# Canonical's newest dated release, and write the SHA-256 Canonical lists for
+# it. Canonical drops old dated releases, so the pinned URL goes stale and
+# machine creation fails on a 404 until someone repins it
+# (src/losos-gaming/src/linux.rs, docs/trust.md, "Keeping the pins current").
+#
+#   tools/refresh-linux-image
+#
+# The release series (26.04) and the image name stay as the pin has them;
+# only the dated directory and the hash move, and only forward. The hash is
+# the one in that release's own SHA256SUMS, so nothing is downloaded but two
+# small text files. CLOUD_IMAGES_URL (default https://cloud-images.ubuntu.com)
+# replaces the host, for a mirror or a test. Prints what it rewrote.
+set -euo pipefail
+
+[ $# = 0 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
+cd "$(git rev-parse --show-toplevel)"
+
+file=src/losos-gaming/src/linux.rs
+host=${CLOUD_IMAGES_URL:-https://cloud-images.ubuntu.com}
+
+url=$(sed -n 's|^pub const IMAGE_URL: &str = "\(.*\)";$|\1|p' "$file")
+pattern='^https://[^/]+/releases/([0-9.]+)/release-([0-9.]+)/(.+\.img)$'
+[[ $url =~ $pattern ]] || { echo "::error::$file: IMAGE_URL is not a dated release image: $url" >&2; exit 1; }
+series=${BASH_REMATCH[1]} pinned=${BASH_REMATCH[2]} image=${BASH_REMATCH[3]}
+
+# Dated release directories are named release-YYYYMMDD, with a .N suffix when
+# Canonical respins a day; `release` and `release-<series>` links are skipped.
+newest=$(curl -sSfL --proto '=https,http' "$host/releases/$series/" |
+  grep -oE 'release-[0-9]{8}(\.[0-9]+)?' | sed 's/^release-//' | sort -uV | tail -n 1)
+[ -n "$newest" ] || { echo "::error::No dated release of $series at $host" >&2; exit 1; }
+
+if [ "$(printf '%s\n%s\n' "$pinned" "$newest" | sort -V | tail -n 1)" = "$pinned" ]; then
+  echo "Ubuntu $series image is at release-$pinned, the newest."
+  exit 0
+fi
+
+sum=$(curl -sSfL --proto '=https,http' "$host/releases/$series/release-$newest/SHA256SUMS" |
+  awk -v name="$image" '$2 == name || $2 == "*" name { print $1 }')
+[[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "::error::release-$newest lists no SHA-256 for $image" >&2; exit 1; }
+
+sed -i \
+  -e "s|^\(pub const IMAGE_URL: &str = \".*/release-\)$pinned/|\1$newest/|" \
+  -e "s|^\(pub const IMAGE_SHA256: &str = \)\".*\";|\1\"$sum\";|" \
+  "$file"
+grep -qF "release-$newest/" "$file" && grep -qF "\"$sum\"" "$file" ||
+  { echo "::error::$file: the pin was not rewritten" >&2; exit 1; }
+echo "$file: Ubuntu $series image release-$pinned -> release-$newest ($sum)"

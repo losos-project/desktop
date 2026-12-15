@@ -1,0 +1,137 @@
+# A hash pinned in a .nix file goes stale when what it is fetched from moves:
+# a hand-made bump of a component input in flake.lock, a Cargo.lock or
+# package-lock.json, or a package's own source pin. Nix does not notice on a
+# machine that still has the old output, so the stale hash passes locally and
+# fails the clean build in CI (docs/trust.md, "Keeping the pins current").
+#
+# `hashes` fixes that after a merge and `lockfiles` every Monday. This one
+# fixes it on the pull request itself, before it can turn main red: it runs
+# tools/nix-refresh-hashes against the tree the branch forked from and, if a
+# hash was wrong, adds one plain commit with the right one to the branch. It
+# never rewrites history, so a branch that moved meanwhile is left alone and
+# the next push runs this again.
+#
+# The push uses LOCKFILE_UPDATE_TOKEN, as `lockfiles` and `hashes` do: a
+# commit pushed with Actions' own token starts no workflow, so the branch's
+# checks would never run on it. Without the token (a pull request from a fork,
+# or Dependabot's, which reads Dependabot's secrets) a stale hash fails this
+# check with the command to run by hand.
+name: hashes-pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "**/Cargo.lock"
+      - "**/package-lock.json"
+      - flake.lock
+      - nixos/pkgs/**
+
+permissions:
+  contents: read
+
+# One run per branch at a time, never cancelled halfway: a refresh that has
+# started its push should finish it, and a later push queues behind it.
+concurrency:
+  group: hashes-pr-${{ github.head_ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # A draft builds nothing else either; it gets its refresh when it is
+    # marked ready. A fork's branch cannot be pushed to from here.
+    if: >-
+      ${{ !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TITLE: "fix: refresh the pinned hashes this branch left stale"
+      NIX_VERSION: "2.34.8"
+      # The installer script's own hash, from releases.nixos.org's
+      # install.sha256 for that version, as in ci.yml.
+      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
+    steps:
+      # The commit this workflow pushed itself needs no second look.
+      - name: Skip the refresh commit
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          subject=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.commit.message | split("\n")[0]')
+          if [ "$subject" = "$TITLE" ]; then
+            echo "The branch's head is the refresh commit already." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Re-fetching the vendored crates of derisk and pm takes a few
+      # gigabytes on top of the toolchains.
+      - name: Free disk space
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache
+          df -h /
+
+      - name: Install Nix
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          curl -sSfL --proto '=https' \
+            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
+          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
+          sh install-nix --daemon --yes --no-channel-add
+          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
+          sudo systemctl restart nix-daemon
+          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
+
+      # The branch's own head, not the merge with main that `pull_request`
+      # would check out: the commit is pushed back onto this branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Refresh the pinned hashes
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          # Where the branch left main, so what main already pinned right is
+          # not fetched again and the branch's own changes are all that is.
+          fork=$(git merge-base "origin/$BASE" HEAD)
+          echo "Comparing with $fork, where the branch left $BASE." | tee -a "$GITHUB_STEP_SUMMARY"
+          git worktree add --detach "$RUNNER_TEMP/before" "$fork"
+          (cd "$RUNNER_TEMP/before" && tools/nix-refresh-hashes --list) > "$RUNNER_TEMP/before.txt"
+          tools/nix-refresh-hashes "$RUNNER_TEMP/before.txt" | tee "$RUNNER_TEMP/hashes" >&2
+          { echo "Pinned hashes rewritten:"; echo; cat "$RUNNER_TEMP/hashes"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push the refreshed hashes to the branch
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+          HAS_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN != '' }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if git diff HEAD --quiet; then
+            echo "Every pinned hash still matches its inputs." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$HAS_TOKEN" != true ]; then
+            git diff HEAD >&2
+            echo "::error::A pinned hash is stale and LOCKFILE_UPDATE_TOKEN is not available to this run, so it cannot be pushed. Run tools/nix-refresh-hashes by hand (docs/trust.md), or apply the diff above."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "$TITLE" -m "$(cat "$RUNNER_TEMP/hashes")"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          # Plain push: if the branch moved while this ran, git refuses and
+          # the push that moved it has started its own run.
+          if git -c http.extraheader="$auth" push origin "HEAD:refs/heads/$BRANCH"; then
+            echo "Pushed the refreshed hashes to $BRANCH; pull before pushing again." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::$BRANCH moved while the hashes were refreshed, so nothing was pushed; the run for the newer push refreshes again."
+          fi

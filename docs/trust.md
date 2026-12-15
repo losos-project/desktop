@@ -134,21 +134,28 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   The emulator's system image, shim-signed's Fedora build and reims' commit
   stay hand decisions. The losos client's pin belongs to the losos
   repository's desktop-pin workflow.
+- Runs `tools/refresh-linux-image` to move the Ubuntu cloud image the games
+  machine downloads (`losos-gaming create --linux`) to Canonical's newest dated
+  release, with the hash that release's `SHA256SUMS` lists. Canonical drops old
+  dated releases, so that pin goes stale with no lockfile moving at all.
 - Runs `tools/nix-refresh-hashes` to re-fetch every fixed output pinned here
   whose derivation changed, and write back its real hash. It must re-fetch,
   because a stale hash still names the old store path, and a machine or cache
   with the old output would build with it unnoticed. losos-docs' npm hash
   moves this way when `website/package-lock.json` does.
 
-Every other way a lockfile lands (Dependabot's cargo, npm and GitHub Actions
-bumps merge on their own) can leave a hash stale as well, and a stale hash
-passes on any machine that still has the old output. The `hashes` workflow
-(`.github/workflows/hashes.yml`) runs after each push to main that changed a
-`Cargo.lock`, `package-lock.json` or `flake.lock`. It runs
-`tools/nix-refresh-hashes` against the revision before the push and, if a
-hash was wrong, raises a pull request with the right one that merges itself
-(a merge commit) when its checks pass. It needs `LOCKFILE_UPDATE_TOKEN` too,
-and fails, rather than staying quiet, when a changed pin cannot be fetched.
+A hand-made bump goes stale the same way before it merges: a component input
+moved in `flake.lock`, a `Cargo.lock` or `package-lock.json`, or a package in
+`nixos/pkgs`. The `hashes-pr` workflow (`.github/workflows/hashes-pr.yml`) runs
+`tools/nix-refresh-hashes` on such a pull request, against the revision the
+branch left main at, and adds one plain commit with the right hashes to the
+branch (`fix: refresh the pinned hashes this branch left stale`). It never
+force-pushes: if the branch moved meanwhile it pushes nothing, and the push that
+moved it runs the workflow again. Pull before your next push, since the branch
+is one commit ahead of your copy. It needs `LOCKFILE_UPDATE_TOKEN` to push, so
+that the new commit gets CI, and it skips drafts (they refresh when marked
+ready) and forks. Without the token a stale hash fails the check and the log
+holds the diff to apply.
 
 The result is one pull request, `chore(deps): update lockfiles`, on the
 `lockfiles/update` branch, set to merge when its checks pass. It gets the same
