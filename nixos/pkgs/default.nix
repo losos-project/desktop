@@ -82,6 +82,9 @@ in
   # Focus mode: background work waits while a game or an editor runs
   # (docs/focus-mode.md).
   losos-focus = callWithMold ./losos-focus.nix { };
+  # Powertop, ASPM and undervolting while on battery, undone on AC
+  # (docs/battery.md).
+  losos-power = callWithMold ./losos-power.nix { };
   # The Windows installer's Linux build, for its tests and for installing
   # into a disk image; the .exe is windows-installer.nix's.
   losos-windows-installer = callWithMold ./losos-windows-installer.nix { };

@@ -286,6 +286,7 @@
           "losos-peripherals"
           "losos-gaming"
           "losos-focus"
+          "losos-power"
           "losos-security"
           "losos-swap"
           "losos-windows-installer"
@@ -422,6 +423,10 @@
           # the background slices and stops what focus stops, and the game
           # exiting or its player logging out undoes it (focus.nix).
           focus = pkgs.testers.runNixOSTest ./nixos/tests/focus.nix;
+          # Power saving on battery: the unit a boot on battery would run
+          # takes a machine through battery and back through AC, and every
+          # setting powertop changed is back as it was (power.nix).
+          power = pkgs.testers.runNixOSTest ./nixos/tests/power.nix;
           installer-boot = pkgs.testers.runNixOSTest (
             import ./nixos/tests/installer-boot.nix { inherit self; }
           );

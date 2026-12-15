@@ -58,6 +58,7 @@ module.exports = {
         'gaming-machine',
         'games-machine',
         'focus-mode',
+        'battery',
         'android-apps',
         'macos-apps',
         'macos-arm64',

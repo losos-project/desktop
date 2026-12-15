@@ -119,6 +119,12 @@ working part.
   ran against the daemon's placeholder driver on a private bus, which has no
   Performance profile. The Halium GSI has no Bluetooth, because nothing bridges
   the vendor HAL to BlueZ.
+- [Battery](battery.md) saving has never run on real hardware: not the
+  `powertop --auto-tune` and ASPM changes and their undo, not the Intel,
+  Ryzen or AMD GPU undervolts. The offsets are guesses small enough to be safe
+  on most chips, and a CPU that locks the interface is only logged. Settings
+  has no page for it, so the options live in the configuration. Lockdown is
+  off by default for the Intel undervolt's sake.
 - gnome-control-center is gone, with its two patches. What they added, the
   security report and factory reset, is on the **System** page of derisk
   Settings. Only UEFI machines offer factory reset, because systemd's reset
