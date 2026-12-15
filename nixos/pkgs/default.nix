@@ -65,6 +65,7 @@ in
 {
   pm = callWithMold ./pm.nix { source = sources.pm; };
   pm-plugins = callWithMold ./pm-plugins.nix { };
+  flatkvm = callWithMold ./flatkvm.nix { source = sources.flatkvm; };
   derisk = callWithMold ./derisk.nix { source = sources.derisk; };
   losos-installer = callWithMold ./losos-installer.nix { };
   # Reports a problem on the desktop as a GitHub issue (docs/reporting.md).

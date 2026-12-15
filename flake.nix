@@ -50,9 +50,11 @@
     derisk.url = "git+https://github.com/losos-project/derisk";
     mcsapi.url = "git+https://github.com/losos-project/mcsapi";
     pm.url = "git+https://github.com/losos-project/pm";
+    flatkvm.url = "git+https://github.com/losos-project/flatkvm?ref=main";
     derisk.flake = false;
     mcsapi.flake = false;
     pm.flake = false;
+    flatkvm.flake = false;
 
     # Only for the check that builds the Home Manager module (nixos/home/pm.nix)
     # into a real Home Manager generation. A user's own Home Manager is what
@@ -78,6 +80,7 @@
       derisk,
       mcsapi,
       pm,
+      flatkvm,
     }:
     let
       inherit (nixpkgs) lib;
@@ -293,6 +296,7 @@
           "derisk"
           "pm"
           "pm-plugins"
+          "flatkvm"
           "losos-adblock"
           "losos-backup"
           "losos-boxes"

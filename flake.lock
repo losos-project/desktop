@@ -16,6 +16,23 @@
         "url": "https://github.com/losos-project/derisk"
       }
     },
+    "flatkvm": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797333987,
+        "narHash": "sha256-TetXFnXxmM3L8lm03XNcSxiGYZ7LJ1+Bt5W51j8r0JE=",
+        "ref": "main",
+        "rev": "c9796ad0cd4d4128daa9c77e722581ad1a5752c2",
+        "revCount": 47,
+        "type": "git",
+        "url": "https://github.com/losos-project/flatkvm"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "https://github.com/losos-project/flatkvm"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -86,6 +103,7 @@
     "root": {
       "inputs": {
         "derisk": "derisk",
+        "flatkvm": "flatkvm",
         "home-manager": "home-manager",
         "mcsapi": "mcsapi",
         "nixpkgs": "nixpkgs",
