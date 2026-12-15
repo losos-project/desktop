@@ -19,11 +19,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use crossbeam_channel::{Receiver, Sender};
-use eframe::egui;
 use tracing::{debug, info, trace, warn};
 
 use crate::config::{self, Settings};
@@ -33,10 +31,10 @@ use crate::ffi::{
     WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED, WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION,
     WEBKIT_POLICY_DECISION_TYPE_RESPONSE, WPE_EVENT_KEYBOARD_KEY_DOWN, WPE_EVENT_KEYBOARD_KEY_UP,
     WPE_EVENT_POINTER_DOWN, WPE_EVENT_POINTER_LEAVE, WPE_EVENT_POINTER_MOVE, WPE_EVENT_POINTER_UP,
-    WPE_EVENT_TOUCH_CANCEL, WPE_EVENT_TOUCH_DOWN, WPE_EVENT_TOUCH_MOVE, WPE_EVENT_TOUCH_UP,
     WPE_INPUT_SOURCE_MOUSE, WPE_INPUT_SOURCE_TOUCHPAD, WPE_MODIFIER_KEYBOARD_CONTROL,
     WPE_MODIFIER_POINTER_BUTTON1, WPE_MODIFIER_POINTER_BUTTON2, WPE_MODIFIER_POINTER_BUTTON3,
 };
+use crate::frame::Frame;
 use crate::input::Input;
 use crate::library::Library;
 use crate::notify::{self, Card, Notifier};
@@ -417,11 +415,6 @@ pub fn run(commands: Receiver<Command>, events: Events, options: Options) {
 impl Engine {
     fn handle(&mut self, command: Command) {
         match command {
-            Command::Attach(ctx) => LINK.with(|l| {
-                if let Some(link) = l.borrow_mut().as_mut() {
-                    link.attach(ctx);
-                }
-            }),
             Command::NewTab { uri, activate } => {
                 let id = self.open(uri.as_deref(), None);
                 if activate {
@@ -889,15 +882,6 @@ impl Engine {
                 let keycode = self.display.keycode(keyval);
                 webkit::Event::keyboard(kind, view, time, self.modifiers, keycode, keyval)
             }
-            Input::Touch { id, x, y, phase } => {
-                let kind = match phase {
-                    egui::TouchPhase::Start => WPE_EVENT_TOUCH_DOWN,
-                    egui::TouchPhase::Move => WPE_EVENT_TOUCH_MOVE,
-                    egui::TouchPhase::End => WPE_EVENT_TOUCH_UP,
-                    egui::TouchPhase::Cancel => WPE_EVENT_TOUCH_CANCEL,
-                };
-                webkit::Event::touch(kind, view, time, self.modifiers, id, x, y)
-            }
         };
         view.send(&event);
     }
@@ -932,27 +916,9 @@ fn frame(buffer: &Buffer, id: TabId) {
     if width == 0 || height == 0 {
         return;
     }
-    if let Some(image) = to_image(pixels, width, height) {
-        emit(Event::Frame(id, Arc::new(image)));
+    if let Some(image) = Frame::from_buffer(pixels, width, height) {
+        emit(Event::Frame(id, image));
     }
-}
-
-/// A frame in WPE's ARGB8888 (B, G, R, A bytes, premultiplied) as egui's
-/// premultiplied RGBA; `None` when the buffer is too short for its size.
-pub fn to_image(pixels: &[u8], width: usize, height: usize) -> Option<egui::ColorImage> {
-    let stride = pixels.len() / height;
-    if stride < width * 4 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(width * height);
-    for row in pixels.chunks_exact(stride).take(height) {
-        out.extend(
-            row[..width * 4]
-                .chunks_exact(4)
-                .map(|p| egui::Color32::from_rgba_premultiplied(p[2], p[1], p[0], p[3])),
-        );
-    }
-    Some(egui::ColorImage::new([width, height], out))
 }
 
 /// `true` once the decision is made here rather than left to WebKit.
@@ -1538,17 +1504,6 @@ fn add_filter(filters: &Rc<RefCell<Filters>>, filter: &webkit::Filter) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn frames_drop_their_row_padding() {
-        // 2x2 pixels, rows padded to 12 bytes: BGRA blue, then red.
-        let row = [255, 0, 0, 255, 0, 0, 255, 255, 9, 9, 9, 9];
-        let pixels: Vec<u8> = row.iter().chain(row.iter()).copied().collect();
-        let image = to_image(&pixels, 2, 2).unwrap();
-        assert_eq!(image.pixels[0], egui::Color32::from_rgb(0, 0, 255));
-        assert_eq!(image.pixels[1], egui::Color32::from_rgb(255, 0, 0));
-        assert_eq!(image.pixels.len(), 4);
-    }
 
     #[test]
     fn downloads_never_overwrite_or_escape() {

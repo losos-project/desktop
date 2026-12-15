@@ -16,6 +16,13 @@ libc = "0.2"
 hakoniwa = { version = "1.8.0", features = ["landlock", "seccomp"] }
 danube-sandbox = { path = "crates/danube-sandbox" }
 
+# Zed patches these for GPUI, and a git dependency's own [patch] section does
+# not apply to the workspace that depends on it, so every workspace that builds
+# GPUI repeats them (mcsapi's Cargo.toml says why). Its calloop fork is not
+# needed at the revision GPUI is pinned to here.
+[patch.crates-io]
+async-task = { git = "https://github.com/smol-rs/async-task.git", rev = "b4486cd71e4e94fbda54ce6302444de14f4d190e" }
+
 [profile.release]
 opt-level = 3
 lto = "thin"
