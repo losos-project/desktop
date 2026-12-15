@@ -30,9 +30,9 @@ let
   # display manager. Without a choice the file is absent and mcsapi selects.
   kmsDeviceEnv = "/run/losos/kms/device.env";
   deriskWithKms = pkgs.writeShellScript "derisk-with-kms" ''
-    if [ -r "${kmsDeviceEnv}" ]; then
-      . "${kmsDeviceEnv}"
-    fi
+    [ ! -r "${kmsDeviceEnv}" ] || . "${kmsDeviceEnv}"
+    # Present only when losos.desktop.gpuRendering asks for the card (kms.nix).
+    [ ! -r /etc/losos/renderer.env ] || . /etc/losos/renderer.env
     exec "${derisk}" "$@"
   '';
 in
