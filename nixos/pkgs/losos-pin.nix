@@ -3,12 +3,12 @@
 # value here in a pull request when it tags a release; the hashes are the
 # client's sparse fetch, its vendored crates and the box's sparse fetch.
 {
-  rev = "21fd4c827363945b4533ccf7372a647e24144599";
+  rev = "9ee14c06fa1e9492ed60703add198b2a817e5e53";
   # The release, or the release this commit follows and the commit's date.
-  version = "0.6.1-unstable-2026-10-28";
+  version = "0.7.0-unstable-2026-12-12";
   # What `losos --version` says: the tag, or the newest tag before it.
-  release = "v0.6.1";
-  hash = "sha256-T8mxBPNh8n6TYd5EaMlRsLmU6Zj+lZynJrgf4oMPpew=";
-  cargoHash = "sha256-0VQK6reYxlHCgLQuyAb0ttNCIRVy3PBvs9nFSAqj/7U=";
-  boxHash = "sha256-9PgLckZtdgpWnn2j9P3Tc4B68Yx80q1tEUnBTbAkErs=";
+  release = "v0.7.0";
+  hash = "sha256-CSXPqqQdM3Hm7qv9ptdCnTNwkY8SdPwBBwHZYYB7qog=";
+  cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+  boxHash = "sha256-kk5WBqUrUqov0GZCg4BGOFhChvHZUCbN/Yxbac67UP4=";
 }
