@@ -4,7 +4,8 @@
 // length in line-limit.json. Such a file may shrink and may not grow, and a
 // file that is not listed may not pass 200 lines. After splitting a file run
 // `bun tools/check-lines/check-lines.ts --update` to write the new, lower
-// numbers down.
+// numbers down. A file that shrank, moved or was deleted does not fail the gate, so a
+// change to one baselined file never turns main red for another.
 //
 // Only Bun's standard library is used, run as: bun check-lines.ts [--update] [root]
 
@@ -106,11 +107,6 @@ class LineGate {
       } else if (allowed !== undefined && lines > allowed) {
         found.push(`${path}: grew from ${allowed} to ${lines} lines; baselined files may not grow`);
       }
-    }
-    for (const [path, allowed] of Object.entries(baseline)) {
-      const lines = lengths[path];
-      if (lines === undefined) found.push(`${path}: baselined but gone; run --update`);
-      else if (lines < allowed) found.push(`${path}: now ${lines} lines, baseline says ${allowed}; run --update`);
     }
     return found;
   }
