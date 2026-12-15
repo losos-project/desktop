@@ -38,6 +38,7 @@
     ./macos-apps.nix
     ./android-apps.nix
     ./flatpak-machine.nix
+    ./games-machine.nix
     ./danube-machine.nix
     # Security keys and smart card readers, lent to the machines.
     ./tokens.nix

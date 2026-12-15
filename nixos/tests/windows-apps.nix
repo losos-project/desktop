@@ -1,7 +1,7 @@
 # Windows app support's containers (windows-apps.nix, docs/windows-apps.md):
 # a person in systemd-homed's UID range gets rootless Podman from the
 # image's subordinate IDs, and runs a container from a compose file through
-# the `pm` WinBoat and its setup run, which signs the image's podman plugin
+# the `pm` the app and its setup run, which signs the image's podman plugin
 # for itself the first time. Root gets neither Podman nor pm's containers.
 #
 # Windows itself needs KVM and Microsoft's download, so the container here
@@ -38,7 +38,7 @@
           "infinity"
         ];
       };
-      # The pm WinBoat and its setup run.
+      # The pm the app and its setup run.
       environment.etc."windows-apps-test/pm".source = "${pkgs.windows-app-support.pm}/bin/pm";
       environment.etc."windows-apps-test/compose.yml".text = ''
         services:
