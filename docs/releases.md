@@ -188,8 +188,10 @@ gpg on the update unit's PATH, and checks every file against its line. No
 service outside GitHub is involved.
 
 If a download still fails, it leaves its slot marked partial, and sysupdate
-will not install over a partial slot. The update unit vacuums such slots
-before it starts, so the next timer run downloads that version again.
+will not install over a partial slot. Every unit that runs sysupdate (the
+timer's, the one `pm system update` starts, and `sysupdated`, which Settings
+uses) vacuums such slots before it starts, unless another of them is running,
+so the next try downloads that version again.
 
 [The installer ISO](installer.md) reads the same index itself when it installs
 from the channel, which it does when the backend finds no release of the ISO's

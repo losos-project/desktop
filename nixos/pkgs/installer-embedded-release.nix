@@ -41,7 +41,7 @@ pkgs.runCommand "${prefix}-installer-embedded-release"
       signer=$(gpg --batch --with-colons --show-keys ${lib.escapeShellArg signingKeyFile} \
         | awk -F: '$1 == "fpr" { print $10; exit }')
       if [ "$signer" != ${lib.escapeShellArg signingFpr} ]; then
-        echo "The signing key is ${"signer:-none"}, but the images trust ${signingFpr}." >&2
+        echo "The signing key is ''${signer:-none}, but the images trust ${signingFpr}." >&2
         exit 1
       fi
       gpg --batch --yes --local-user ${lib.escapeShellArg signingFpr} --detach-sign \
