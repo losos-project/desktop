@@ -60,6 +60,30 @@ window opens as a window of its own. Windows is not activated. It runs as
 Windows does before a product key is entered, and a key can be entered in
 Windows' own Settings.
 
+## The classic games
+
+Windows 11 comes without the games of Windows 7, so Windows app support
+adds them: Solitaire, Spider Solitaire, FreeCell, Hearts, Minesweeper,
+Mahjong, Chess and Purble Place, and the multiplayer games beside them. They
+come from [win7games.com](https://win7games.com)' package for Windows 11, and
+show up in the app grid like every other app of the Start menu, each in
+a window of its own.
+
+`install.bat` makes a task, `LosOS Windows 7 Games`, that runs
+`windows-server/oem/win7games.ps1` at every sign-in until it has worked.
+The script downloads the package inside Windows, checks it against the
+SHA-256 written in the script, and refuses to unpack anything else. It
+then runs the package's Inno Setup installer without a window or a
+question, and writes `win7games.installed` into `%ProgramData%\LosOS App
+Server`, which ends the retries. Its log is `win7games.log` beside it.
+
+The games are Microsoft's and the download is win7games.com's, so neither
+is in the image or this repository, as with Windows itself. A failed
+download only means no games yet: the server does not wait for it. When the
+package changes, the pin changes with it, in a reviewed commit, and the
+`windows` job of the app-windows workflow downloads and installs the pinned
+package on a real Windows each time the script changes.
+
 ## Rootless only
 
 A container owned by root would run with the whole system's privilege, so

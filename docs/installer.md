@@ -119,6 +119,14 @@ dm-verity and the root lookup. The desktop then runs on the machine's
 hardware, and nothing on its own disks is touched. No nested hypervisor or X
 server is involved.
 
+The initrd does not find the medium at once: a CD-ROM or USB stick appears
+seconds after udev's coldplug, and much later on a slow or emulated machine.
+`losos-try-attach` therefore waits up to two minutes for the medium's label
+and for the snapshot's ESP, and says which one never came, instead of failing
+the boot with "Can't lookup blockdev". The `try-attach` flake check boots the
+desktop's kernel and initrd with a medium plugged in late and fails without
+the wait.
+
 Without those files on the medium, the installer still pulls the
 architecture-specific OCI artifact from GHCR with
 `oras`, without a hosted proxy or GitHub release-asset downloads. CI publishes

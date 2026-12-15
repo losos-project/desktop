@@ -54,6 +54,12 @@
     mcsapi.flake = false;
     pm.flake = false;
 
+    # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix):
+    # their dependencies once, then each program on top. A source like the
+    # components above, read from the lock by sources.nix.
+    crane.url = "git+https://github.com/ipetkov/crane";
+    crane.flake = false;
+
     # Only for the check that builds the Home Manager module (nixos/home/pm.nix)
     # into a real Home Manager generation. A user's own Home Manager is what
     # imports the module, so nothing the image or a release builds reads this.
@@ -78,6 +84,7 @@
       derisk,
       mcsapi,
       pm,
+      crane,
     }:
     let
       inherit (nixpkgs) lib;
@@ -432,6 +439,9 @@
           installer-boot = pkgs.testers.runNixOSTest (
             import ./nixos/tests/installer-boot.nix { inherit self; }
           );
+          # The Try entry's initrd attaching the ISO's disk, with the medium
+          # plugged in late (try.nix).
+          try-attach = import ./nixos/tests/try-attach.nix { inherit self pkgs; };
           installer-boot-bios = pkgs.testers.runNixOSTest (
             import ./nixos/tests/installer-boot.nix {
               inherit self;
