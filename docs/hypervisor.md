@@ -69,6 +69,28 @@ derisk's Machines app lists them, creates new ones from the templates under
 `share/losos/machines` through `pm machine create`, and starts, shuts down and
 removes them. For a running machine it lists the machine's apps and opens them.
 
+Most people never need it. The machines are out of sight until you turn on
+**Show virtual machines** in Settings, under System (`machines.show` in
+`settings.conf`). With it off there is no Machines app, no overview card, no
+top-bar dot and no palette row to start or stop a machine, and the desktop
+looks after the machines itself ([Out of sight](#out-of-sight)). The sections
+below describe what you get with it on.
+
+## Out of sight
+
+With **Show virtual machines** off, which is the default:
+
+- The palette offers the apps of the OS's own machines, such as the Flatpak
+  machine's, under their plain names. It offers nothing about starting,
+  shutting down or showing a machine, and no other machine's apps.
+- Windows from a machine still carry the machine's label colour and name, so
+  you can tell where a window came from. That is a security marker and does not
+  manage anything.
+- A machine the desktop starts for an app is shut down again two minutes after
+  its last window closes, or ten minutes after the app was opened if it never
+  drew one. Machines started any other way, such as with `pm machine start` or
+  virt-manager, are left alone.
+
 ## Names on the network
 
 libvirt's NAT carries no multicast between `virbr0` and the host's networks,
@@ -174,7 +196,8 @@ the guest's user under waypipe.
 
 ## On the desktop
 
-Machines are one step away wherever the desktop starts things:
+With **Show virtual machines** on, machines are one step away wherever the
+desktop starts things:
 
 - The command palette offers "Start work" for a stopped machine, "Terminal in
   work" for each of its apps, and "Shut down work" while it runs. A stopped

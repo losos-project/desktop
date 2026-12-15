@@ -211,7 +211,7 @@ in
     }
   ];
 
-  # systemd-gpt-auto-generator mounts /home and the ESP (at /efi) from the disk
+  # systemd-gpt-auto-generator mounts /home and the ESP (at /boot, since systemd 254) from the disk
   # the system booted from, by partition type, which is why neither appears in
   # fileSystems. NixOS runs systemd's own generators as they are. This module
   # used to link this one back in by hand, on the belief that NixOS masked it;

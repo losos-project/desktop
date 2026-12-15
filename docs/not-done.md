@@ -8,12 +8,15 @@ working part.
 - Testing. Every CI run boots the x86_64 image in QEMU with `nix flake check`,
   under UEFI and SeaBIOS ("Tested" in [Boot loader](boot-loaders.md)). That
   covers first-boot partitioning, finding root, dm-verity `/usr`, boot counting
-  and blessing a new UKI, laptop hibernate and resume with a TPM, the installer
-  ISO under both firmwares, and an install from a nightly's files through to
-  the installed disk's first boot. Not yet seen: a running system taking an
-  update from the channel and booting it (the tests rename a UKI to fake one),
-  the aarch64 image starting at all (the arm64 runner has no KVM, and emulation
-  times out waiting for the disk), and any of it on a real PC.
+  and blessing a new UKI, laptop hibernate and resume with a TPM, and the
+  installer ISO under both firmwares, including its disk layout and the
+  encrypted root. Not yet seen: an install that runs from the ISO's release
+  through to the installed disk's first boot (the installer test stops at the
+  download, so the menu `losos-limine-menu` writes after it is only checked on
+  synthetic disks), a running system taking an update from the channel and
+  booting it (the tests rename a UKI to fake one), the aarch64 image starting at
+  all (the arm64 runner has no KVM, and emulation times out waiting for the
+  disk), and any of it on a real PC.
 - A complete image build. CI builds release images within its runner time
   budget. Local builds may take longer.
 - A recovery shell under UEFI. The root shell from

@@ -19,9 +19,10 @@ one of the computer's networks, the host service `losos-boxes-wake` starts it
 and stops watching. On later boots, if the machine remembers a box reachable
 through its edge, it starts without waiting for LAN discovery. An unpaired
 machine still waits for a box on the network. A machine you stop stays stopped
-until the next boot, and you can start it from the Machines app at any time. If
-you remove it, the computer won't recreate it. Recreate it in the Machines app
-from the **losos-boxes** template, or with:
+until the next boot, and you can start it from the Machines app at any time
+(turn on **Show virtual machines** under System in Settings to see it). If you
+remove it, the computer won't recreate it. Recreate it in the Machines app from
+the **losos-boxes** template, or with:
 
 ```sh
 pm machine create boxes --image /run/current-system/sw/share/losos/machines/losos-boxes.qcow2 --label green

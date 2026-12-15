@@ -46,6 +46,7 @@ module.exports = {
       collapsed: false,
       items: [
         'icon-theme',
+        'cursor-theme',
         'danube',
         'adblock',
         'terminal',

@@ -154,8 +154,9 @@ so a second LosOS disk in the machine is never mounted by mistake. The line
 also ends in `losos.uki=<the UKI's file name>`. [Boot counting](#boot-counting)
 finds this version's UKI by that version's file name, not from the menu
 title.
-`systemd-gpt-auto-generator` mounts the root disk's ESP at `/efi` only under
-UEFI, so a small generator in `bios.nix` does the same on a BIOS boot.
+`systemd-gpt-auto-generator` mounts the root disk's ESP at `/boot` only under
+UEFI, so a small generator in `bios.nix` mounts it at `/efi` on a BIOS boot.
+Nothing here names either: `bootctl --print-esp-path` says where it is.
 
 ## Updating the boot loader
 

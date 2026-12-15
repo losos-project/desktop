@@ -395,12 +395,15 @@ in
             # pm's metadata, with <service> added: every start, since a
             # machine made before it was the OS's has none.
             mark_service() {
-              local ns=https://losos-project.github.io/xmlns/pm-machine/1 xml prefix
+              local ns=https://losos-project.github.io/xmlns/pm-machine/1 xml
               xml=$(virsh -q metadata "$1" "$ns" 2>/dev/null) || return 0
-              case $xml in *":service>"* | *"<service>"*) return 0 ;; esac
-              prefix=$(printf '%s' "$xml" | sed -n '1s|^<\([A-Za-z0-9_-]*:\)\{0,1\}machine[ >].*|\1|p')
-              xml=$(printf '%s\n' "$xml" | sed "s|</''${prefix}machine>|<''${prefix}service>true</''${prefix}service></''${prefix}machine>|")
-              virsh -q metadata "$1" "$ns" --key "''${prefix%:}" --set "$xml" --config >/dev/null
+              case $xml in *"<service>"*) return 0 ;; esac
+              # virsh prints the metadata without the prefix libvirt stored it
+              # under, as <machine>...</machine>, so there is nothing to carry
+              # over, and --key must still be given: an empty one is rejected.
+              # libvirt prefixes the element and its children with it.
+              xml=$(printf '%s\n' "$xml" | sed 's|</machine>|<service>true</service></machine>|')
+              virsh -q metadata "$1" "$ns" --key pm --set "$xml" --config >/dev/null
             }
             ${lib.concatStrings (
               lib.mapAttrsToList (

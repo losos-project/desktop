@@ -169,6 +169,8 @@ in
     # `derisk-index search ...` asks the index from a terminal.
     pkgs.derisk.index
     pkgs.papirus-icon-theme
+    # The cursor theme, with the middle-finger hand on hover (below).
+    pkgs.losos-phinger-cursors
     # derisk starts it to learn when nobody uses the session (above).
     pkgs.swayidle
   ];
@@ -192,6 +194,17 @@ in
         );
     in
     claims "editor" // claims "files" // claims "store";
+
+  # Phinger is the cursor theme, the light cursors on derisk's dark theme and
+  # the dark ones on its light theme, and the hand over links and buttons is
+  # Phinger's middle finger (pkgs/losos-phinger-cursors.nix, docs/cursor-theme.md).
+  # The compositor reads XCURSOR_THEME once when it starts, and it is the
+  # one drawing the pointer for the login screen, the chrome and every
+  # Wayland client, so the greeter and the session get the name here, through
+  # PAM, as they get the rest of the environment. Apps derisk launches get the
+  # name of the theme in use from derisk instead, which is what lets a
+  # theme file name another one.
+  environment.sessionVariables.XCURSOR_THEME = lib.mkDefault "phinger-cursors-light";
 
   # derisk-terminal draws with the theme's monospace family through its Nerd
   # Font build, the same letters with the icons prompts and TUIs print. Hack
