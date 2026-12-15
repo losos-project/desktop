@@ -1,6 +1,6 @@
 # Packages this repository builds itself. They are the programs under
 # github.com/losos-project (this tree, plus the derisk, mcsapi and pm
-# inputs). GTK, Qt, Limine, QEMU, WebKit and WinBoat stay nixpkgs' builds, so
+# inputs). GTK, Qt, Limine, QEMU and WebKit stay nixpkgs' builds, so
 # they substitute from cache.nixos.org. A patch of one of those used to
 # rebuild it and everything callPackage'd against it.
 final: prev:
@@ -82,6 +82,9 @@ in
   # Focus mode: background work waits while a game or an editor runs
   # (docs/focus-mode.md).
   losos-focus = callWithMold ./losos-focus.nix { };
+  # Powertop, ASPM and undervolting while on battery, undone on AC
+  # (docs/battery.md).
+  losos-power = callWithMold ./losos-power.nix { };
   # The Windows installer's Linux build, for its tests and for installing
   # into a disk image; the .exe is windows-installer.nix's.
   losos-windows-installer = callWithMold ./losos-windows-installer.nix { };
@@ -100,6 +103,8 @@ in
   # (docs/tokens.md).
   # Fetches the Slovak eID klient, which no image may carry.
   losos-eid-fetch = final.callPackage ./losos-eid-fetch.nix { };
+  # Fetches the Epic Games Launcher, which no image may carry (docs/games-machine.md).
+  losos-epic-fetch = final.callPackage ./losos-epic-fetch.nix { };
   # The Agent's machine's channels to the desktop, both ends (docs/agent.md).
   losos-agent-machine = callWithMold ./losos-agent-machine.nix { };
   # The host's way into its service machines: `nmcli` on the host runs in
@@ -122,10 +127,12 @@ in
   # Keeps machines apart on libvirt's network by their label
   # (machine-labels.nix).
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
-  # Windows app support (windows-apps.nix): nixpkgs' WinBoat, renamed, with
-  # the setup that installs Windows without asking anything. No source
-  # patch, so Electron stays the one cache.nixos.org already built.
-  windows-app-support = final.callPackage ./windows-app-support.nix { inherit (prev) winboat; };
+  # What runs inside Windows for app windows (docs/app-windows.md): a Windows
+  # program, so built through mingw-w64, as the Windows installer is.
+  windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
+  # Windows app support (windows-apps.nix): Windows in dockur/windows, set up
+  # without asking anything, and its windows through app-windows.
+  windows-app-support = final.callPackage ./windows-app-support.nix { };
   # A guest's apps and windows on the desktop, from macOS's app server or
   # any other that speaks its protocol (docs/app-windows.md).
   app-windows = callWithMold ./app-windows.nix { };

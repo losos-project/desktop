@@ -14,7 +14,7 @@ use objc2_core_graphics::{
 };
 
 use crate::keymap;
-use crate::server::Tracked;
+use app_server_core::Tracked;
 
 /// What this program still needs someone to allow, in the words System
 /// Settings uses for it.
