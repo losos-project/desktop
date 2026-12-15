@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Build one slice of the flake's plain checks (builds.txt.<n>, made by the
+# "Check the flake" step), one check at a time, each followed by
+# tools/ci-reclaim. A check that fails is written to $RUNNER_TEMP/failed-checks
+# and the step goes on: the step after the last slice fails the job.
+#
+# Why slices and not one loop: the x86_64 runner has died inside the old single
+# step three times (disk, then "lost communication" after 2 h 24 min), and a
+# step that dies takes its log with it. Every slice is its own step, so what the
+# earlier slices printed survives, and the last line it printed says where the
+# runner was lost: the check, the time, the free disk and the memory.
+set -uo pipefail
+
+slice="${1:?usage: ci-check-chunk <n>}"
+list="builds.txt.$slice"
+[ -s "$list" ] || { echo "No checks in slice $slice."; exit 0; }
+system="${SYSTEM:?}"
+
+free_gb() { df --output=avail -k / | tail -n 1 | awk '{print int($1 / 1024 / 1024)}'; }
+
+while read -r name; do
+  echo "::group::checks.$system.$name"
+  echo "== $(date -u +%H:%M:%S) checks.$system.$name ($(free_gb) GB disk, $(free -m | awk '/^Mem:/ {print $7}') MB memory free)"
+  start=$SECONDS
+  if nix build --impure -L --keep-going --max-jobs 1 --no-link ".#checks.$system.$name"; then
+    echo "== passed in $((SECONDS - start)) s"
+  else
+    echo "::error title=check $name failed::checks.$system.$name did not build"
+    echo "$name" >> "$RUNNER_TEMP/failed-checks"
+  fi
+  tools/ci-reclaim
+  echo "::endgroup::"
+done < "$list"
