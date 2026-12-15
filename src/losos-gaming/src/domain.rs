@@ -37,6 +37,33 @@ pub const VARIABLES: &str = "/etc/losos-gaming/OVMF_VARS.ms.fd";
 pub const SHARED: &str = "/dev/shm/looking-glass";
 pub const SHARED_MIB: u32 = 128;
 
+/// What runs in the machine.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Os {
+    /// Windows, installed by the person from Microsoft's ISO.
+    Windows,
+    /// Ubuntu, provisioned by cloud-init (linux.rs) to meet Easy
+    /// Anti-Cheat Linux v2's requirements for Fortnite.
+    Linux,
+}
+
+impl Os {
+    pub fn name(self) -> &'static str {
+        match self {
+            Os::Windows => "windows",
+            Os::Linux => "linux",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "windows" => Some(Os::Windows),
+            "linux" => Some(Os::Linux),
+            _ => None,
+        }
+    }
+}
+
 /// Where the machine's picture goes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Screen {
@@ -68,6 +95,7 @@ impl Screen {
 /// Everything the definition depends on.
 #[derive(Clone, Debug)]
 pub struct Spec {
+    pub os: Os,
     pub memory_mib: u64,
     pub cores: u32,
     /// Threads per core: 2 where the host has SMT, so Windows schedules
@@ -233,29 +261,15 @@ pub fn xml(spec: &Spec) -> String {
         ""
     };
     let vcpus = spec.cores * spec.threads;
-    format!(
-        "<domain type='kvm'>
-  <name>{NAME}</name>
-  <title>Gaming</title>
-  <metadata>
-    <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
-      <pm:label>red</pm:label>
-      <pm:system>windows</pm:system>
-    </pm:machine>
-    <gaming:machine xmlns:gaming='{NAMESPACE}' screen='{screen}' installing='{installing}'/>
-  </metadata>
-  <memory unit='MiB'>{memory}</memory>
-  <vcpu placement='static'>{vcpus}</vcpu>
-  <os>
-    <type arch='x86_64' machine='q35'>hvm</type>
-    <loader readonly='yes' secure='yes' type='pflash'>{FIRMWARE}</loader>
-    <nvram template='{VARIABLES}'/>
-    <smbios mode='host'/>
-  </os>
-  <features>
-    <acpi/>
-    <apic/>
-    <hyperv mode='custom'>
+    // Windows gets Hyper-V's interfaces, which make it fast under KVM and
+    // whose vendor ID is not KVM's. Linux gets none of them, and an
+    // emulated Intel IOMMU instead: Easy Anti-Cheat Linux v2 wants the
+    // IOMMU on with passthrough off, and a machine has none of its own.
+    // The card goes through VFIO behind it, which needs caching mode, and
+    // the interrupt remapping that makes it work needs QEMU's own I/O APIC.
+    let (hyperv, ioapic, clock, iommu) = match spec.os {
+        Os::Windows => (
+            "    <hyperv mode='custom'>
       <relaxed state='on'/>
       <vapic state='on'/>
       <spinlocks state='on' retries='8191'/>
@@ -269,7 +283,53 @@ pub fn xml(spec: &Spec) -> String {
       <reset state='on'/>
       <vendor_id state='on' value='LososGaming'/>
     </hyperv>
-    <kvm>
+",
+            "",
+            "  <clock offset='localtime'>
+    <timer name='hypervclock' present='yes'/>
+    <timer name='rtc' tickpolicy='catchup'/>
+    <timer name='pit' tickpolicy='delay'/>
+    <timer name='hpet' present='no'/>
+  </clock>",
+            "",
+        ),
+        Os::Linux => (
+            "",
+            "    <ioapic driver='qemu'/>\n",
+            "  <clock offset='utc'>
+    <timer name='rtc' tickpolicy='catchup'/>
+    <timer name='pit' tickpolicy='delay'/>
+    <timer name='hpet' present='no'/>
+  </clock>",
+            "\n    <iommu model='intel'>
+      <driver intremap='on' caching_mode='on' iotlb='on'/>
+    </iommu>",
+        ),
+    };
+    let devices = format!("{devices}{iommu}");
+    format!(
+        "<domain type='kvm'>
+  <name>{NAME}</name>
+  <title>Gaming</title>
+  <metadata>
+    <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
+      <pm:label>red</pm:label>
+      <pm:system>{os}</pm:system>
+    </pm:machine>
+    <gaming:machine xmlns:gaming='{NAMESPACE}' os='{os}' screen='{screen}' installing='{installing}'/>
+  </metadata>
+  <memory unit='MiB'>{memory}</memory>
+  <vcpu placement='static'>{vcpus}</vcpu>
+  <os>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <loader readonly='yes' secure='yes' type='pflash'>{FIRMWARE}</loader>
+    <nvram template='{VARIABLES}'/>
+    <smbios mode='host'/>
+  </os>
+  <features>
+    <acpi/>
+    <apic/>
+{hyperv}{ioapic}    <kvm>
       <hidden state='on'/>
     </kvm>
     <vmport state='off'/>
@@ -279,12 +339,7 @@ pub fn xml(spec: &Spec) -> String {
     <topology sockets='1' dies='1' cores='{cores}' threads='{threads}'/>
     <cache mode='passthrough'/>{topoext}
   </cpu>
-  <clock offset='localtime'>
-    <timer name='hypervclock' present='yes'/>
-    <timer name='rtc' tickpolicy='catchup'/>
-    <timer name='pit' tickpolicy='delay'/>
-    <timer name='hpet' present='no'/>
-  </clock>
+{clock}
   <on_poweroff>destroy</on_poweroff>
   <on_reboot>restart</on_reboot>
   <on_crash>destroy</on_crash>
@@ -296,6 +351,7 @@ pub fn xml(spec: &Spec) -> String {
   </devices>
 </domain>
 ",
+        os = spec.os.name(),
         screen = spec.screen.name(),
         installing = if spec.installing { "yes" } else { "no" },
         memory = spec.memory_mib,
@@ -304,25 +360,34 @@ pub fn xml(spec: &Spec) -> String {
     )
 }
 
-/// What a previous definition recorded: its screen and whether it is
-/// still installing, from `virsh metadata gaming <NAMESPACE>`.
-pub fn recorded(metadata: &str) -> (Option<Screen>, Option<bool>) {
+/// What a previous definition recorded: its system, its screen and
+/// whether it is still installing, from
+/// `virsh metadata gaming <NAMESPACE>`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Recorded {
+    pub os: Option<Os>,
+    pub screen: Option<Screen>,
+    pub installing: Option<bool>,
+}
+
+pub fn recorded(metadata: &str) -> Recorded {
     let attr = |name: &str| {
         let start = metadata
-            .find(&format!("{name}='"))
-            .map(|i| i + name.len() + 2)
+            .find(&format!(" {name}='"))
+            .map(|i| i + name.len() + 3)
             .or_else(|| {
                 metadata
-                    .find(&format!("{name}=\""))
-                    .map(|i| i + name.len() + 2)
+                    .find(&format!(" {name}=\""))
+                    .map(|i| i + name.len() + 3)
             })?;
         let rest = &metadata[start..];
         Some(&rest[..rest.find(['\'', '"'])?])
     };
-    (
-        attr("screen").and_then(Screen::parse),
-        attr("installing").map(|v| v == "yes"),
-    )
+    Recorded {
+        os: attr("os").and_then(Os::parse),
+        screen: attr("screen").and_then(Screen::parse),
+        installing: attr("installing").map(|v| v == "yes"),
+    }
 }
 
 /// `0000:01:00.1` as libvirt's four hex fields.
@@ -348,6 +413,7 @@ mod tests {
 
     fn spec(screen: Screen, installing: bool) -> Spec {
         Spec {
+            os: Os::Windows,
             memory_mib: 16384,
             cores: 6,
             threads: 2,
@@ -421,7 +487,64 @@ mod tests {
         let end = start + xml[start..].find("/>").unwrap() + 2;
         assert_eq!(
             recorded(&xml[start..end]),
-            (Some(Screen::Monitor), Some(true))
+            Recorded {
+                os: Some(Os::Windows),
+                screen: Some(Screen::Monitor),
+                installing: Some(true),
+            }
         );
+    }
+
+    fn linux() -> Spec {
+        Spec {
+            os: Os::Linux,
+            screen: Screen::Monitor,
+            ..spec(Screen::Monitor, true)
+        }
+    }
+
+    #[test]
+    fn the_linux_machine_has_an_iommu_and_no_hyperv() {
+        let xml = xml(&linux());
+        for wanted in [
+            "<iommu model='intel'>",
+            "caching_mode='on'",
+            "<ioapic driver='qemu'/>",
+            "<hidden state='on'/>",
+            "<smbios mode='host'/>",
+            "<tpm model='tpm-crb'>",
+            "secure='yes'",
+            "OVMF_VARS.ms.fd",
+            "<pm:system>linux</pm:system>",
+            "os='linux'",
+            "<clock offset='utc'>",
+            "managed='no'",
+            "grabToggle='ctrl-ctrl'",
+        ] {
+            assert!(xml.contains(wanted), "{wanted} missing:\n{xml}");
+        }
+        assert!(
+            !xml.contains("hyperv") && !xml.contains("LososGaming"),
+            "{xml}"
+        );
+        assert!(!xml.contains("virtio"), "{xml}");
+        // The iommu sits among the devices.
+        assert!(xml.find("<iommu").unwrap() > xml.find("<devices>").unwrap());
+    }
+
+    #[test]
+    fn windows_has_no_iommu() {
+        let xml = xml(&spec(Screen::LookingGlass, false));
+        assert!(!xml.contains("iommu") && !xml.contains("ioapic"), "{xml}");
+        assert!(xml.contains("<pm:system>windows</pm:system>"));
+        assert!(xml.contains("hypervclock"));
+    }
+
+    #[test]
+    fn the_linux_machine_is_read_back_as_linux() {
+        let xml = xml(&linux());
+        let start = xml.find("<gaming:machine").unwrap();
+        let end = start + xml[start..].find("/>").unwrap() + 2;
+        assert_eq!(recorded(&xml[start..end]).os, Some(Os::Linux));
     }
 }

@@ -33,7 +33,7 @@
   libdrm,
   linux-pam,
   libpwquality,
-  libvirt,
+  # derisk-agent's rustls crypto provider (aws-lc-sys), below.
   aws-lc,
   # derisk's source, at the commit flake.lock pins (sources.nix).
   source,
@@ -85,7 +85,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-9NSjICWAZS4jQjroYthq5AZSWM/qq+szo7/Q7d8rkD8=";
+  cargoHash = "sha256-d9taMgqsgGOvqvv9liHADT8agDeKSVRGP1phvEgWKs0=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -329,10 +329,14 @@ let
     # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
     # through pkg-config, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
+    #
+    # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
+    # aws-lc-sys build, which then refuses to compile its vendored copy and
+    # panics unless a system install is there (pm.nix says the same): aws-lc
+    # is that install. derisk's lock took aws-lc-sys in with rustls, in
+    # derisk-agent only.
     buildInputs = [
       libxkbcommon
-      # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1, and rustls
-      # (ureq) builds aws-lc-sys: it needs this install, as pm's does.
       aws-lc
     ];
 
@@ -421,13 +425,8 @@ rustPlatform.buildRustPackage {
     libdrm
     # The lock screen checks passwords through PAM.
     linux-pam
-    # derisk-machines (the Machines app, the window gate and the palette's
-    # machines) talks to libvirtd through libvirt's own C library, which the
-    # virt crate's bindings link and pkg-config finds. derisk-gpui does not
-    # build that crate, so it goes without.
-    libvirt
-    # rustls' aws-lc-sys, which nixpkgs' cargo hook makes use the system's
-    # aws-lc rather than compile its own (as pm's does).
+    # tinycode's ureq 2 brings rustls and aws-lc-sys into the shell too; see
+    # the same input in the Agent above.
     aws-lc
   ]
   # Linked, and put on the RUNPATH, by the cc wrapper.

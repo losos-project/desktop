@@ -11,8 +11,10 @@
 # The x86_64 one is signed by both Microsoft UEFI CAs, 2011's and 2023's;
 # the arm64 one by 2023's alone, which PCs sold before it may not trust.
 #
-# Pinned by hash from Fedora's build system, which keeps every build it has
-# made, and only the two EFI programs are kept.
+# Pinned by hash from Fedora's build system, and only the two EFI programs
+# are kept. The release has to be one that exists there: the pin used to name
+# 16.1-10, which Fedora never built (its 16.1 builds are 2, 5, 6, 6.1 and 7),
+# so every image build failed fetching it.
 {
   lib,
   stdenvNoCC,
@@ -28,23 +30,23 @@ let
         rpm = "x64";
         machine = "x86_64";
         efi = "x64";
-        hash = "sha256-UMqK0PCJOptp0leyMsw4/lctfyyBS8muxN9eSSgAzcc=";
+        hash = "sha256-ChGfNIjl2ifKVcGGTujhMa+l7PJ2iThboJuAXrAN1gg=";
       };
       aarch64 = {
         rpm = "aa64";
         machine = "aarch64";
         efi = "aa64";
-        hash = "sha256-AexSjsTwobJS6dP8N0ph6f8+ohmWwZPLGyR9IbQxhrU=";
+        hash = "sha256-M1l9JwduLdQu8Sx4JThmbymTgDtgsql2GVDyEppu0dU=";
       };
     }
     .${stdenvNoCC.hostPlatform.parsed.cpu.name};
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "shim-signed";
-  version = "16.1-10";
+  version = "16.1-7";
 
   src = fetchurl {
-    url = "https://kojipkgs.fedoraproject.org/packages/shim/16.1/10/${arch.machine}/shim-${arch.rpm}-${finalAttrs.version}.${arch.machine}.rpm";
+    url = "https://kojipkgs.fedoraproject.org/packages/shim/16.1/7/${arch.machine}/shim-${arch.rpm}-${finalAttrs.version}.${arch.machine}.rpm";
     inherit (arch) hash;
   };
 
