@@ -236,7 +236,7 @@ working part.
   - A PC with one card can't hand it over and take it back while the desktop
     waits on the processor.
   - Settings has no page yet. Use `losos-gaming` and
-    `pm system start losos-gaming-reserve@<address>`.
+    `losos-system start losos-gaming-reserve@<address>`.
   - It hasn't run with a real card: the VM test defines the machine and checks
     the boot unit without a card to move.
   - Disks and other devices still carry QEMU's names, which some anti-cheats
