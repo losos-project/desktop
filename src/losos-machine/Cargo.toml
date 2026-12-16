@@ -14,7 +14,7 @@ miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # The digest in a template's volume name.
-sha2 = "0.10"
+sha2 = "0.11"
 # libvirt's domain XML, read without a DOM of our own.
 roxmltree = "0.21"
 

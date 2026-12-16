@@ -1209,7 +1209,7 @@ dependencies = [
  "losos-libvirt",
  "miette",
  "roxmltree",
- "sha2 0.10.9",
+ "sha2 0.11.3",
  "tempfile",
  "tracing",
  "tracing-subscriber",
