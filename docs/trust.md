@@ -86,6 +86,12 @@ revision and `narHash` are the pin: a fetch that yields a different tree fails,
 and `nix flake metadata` shows exactly what the image builds. A clone needs no
 flags, because the sources are fetched at evaluation.
 
+flatkvm is a fourth input, the program behind one machine per app. Its work is
+on `main`, not its default branch, so its input names the branch and
+`sources.nix` passes it on. It is not among the releases the Monday update
+moves: move it by hand with `nix flake update flatkvm`, then refresh hashes as
+below.
+
 To move one:
 
 1. Run `tools/nix-refresh-hashes --list > before.txt`.
