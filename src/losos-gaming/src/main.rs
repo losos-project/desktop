@@ -414,7 +414,7 @@ fn spec(
         .map_err(|_| {
             miette!(
                 "no graphics card was moved to vfio-pci this boot: reserve one in Settings, \
-                 or with `pm system start losos-gaming-reserve@<address>`, and restart \
+                 or with `losos-system start losos-gaming-reserve@<address>`, and restart \
                  (`losos-gaming gpus` lists them)"
             )
         })?

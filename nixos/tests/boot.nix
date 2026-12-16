@@ -169,25 +169,26 @@ in
           machine.succeed("pm --help")
           machine.succeed("pm source-path https://example.org/x-1.0.tar.xz | grep -q x-1.0.tar.xz")
 
-      with subtest("pm administers the machine as its own user, and nothing else does"):
+      with subtest("the system service administers the machine as its own user, and nothing else does"):
           machine.fail("command -v sudo")
           machine.fail("test -e /run/wrappers/bin/su")
           # Root is never asked by polkit, so this is the daemon end to end:
           # bus activation, polkit and the unit job. Units and updates are all
-          # pm does: there is no command to run one as root, and the debug
-          # shell, a root shell by another name, is not a unit pm may start.
-          machine.succeed("pm system restart systemd-hostnamed")
-          machine.fail("pm system run id")
-          machine.fail("pm system start debug-shell")
+          # it does: there is no command to run one as root, and the debug
+          # shell, a root shell by another name, is not a unit it may start.
+          machine.succeed("losos-system restart systemd-hostnamed")
+          machine.fail("losos-system run id")
+          machine.fail("losos-system start debug-shell")
           machine.fail("systemctl is-active debug-shell.service")
-          machine.succeed("ps -o user= -C pmd | grep -qx pm")
-          # pkcheck: 0 authorized, 1 refused, 2 needs authentication. pm may
-          # manage units unasked; alice, an administrator, may not manage them
-          # herself, which is what kept run0 and `systemctl restart` from her,
-          # and is asked to authenticate before pm does it for her.
+          machine.succeed("ps -o user= -C losos-systemd | grep -qx losos-system")
+          # pkcheck: 0 authorized, 1 refused, 2 needs authentication. The
+          # service may manage units unasked; alice, an administrator, may not
+          # manage them herself, which is what kept run0 and `systemctl
+          # restart` from her, and is asked to authenticate before the service
+          # does it for her.
           machine.succeed(
               "pkcheck --action-id org.freedesktop.systemd1.manage-units"
-              " --process $(pgrep -x pmd | head -1)"
+              " --process $(pgrep -x losos-systemd | head -1)"
           )
           alice = "$(pgrep -u alice -f 'derisk session' | head -1)"
           machine.succeed(
@@ -195,11 +196,11 @@ in
               f" --process {alice}; test $? = 1"
           )
           machine.succeed(
-              "pkcheck --action-id org.pm1.system.manage-units"
+              "pkcheck --action-id org.losos1.system.manage-units"
               f" --detail verb restart --detail unit sshd.service --process {alice}; test $? = 2"
           )
           # Without an agent nobody is there to authenticate, so it is refused.
-          machine.fail("runuser -u alice -- pm system restart systemd-hostnamed")
+          machine.fail("runuser -u alice -- losos-system restart systemd-hostnamed")
 
       with subtest("the terminal is derisk-terminal, with a Nerd Font, and foot is gone"):
           machine.succeed("command -v derisk-terminal")

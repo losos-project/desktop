@@ -100,7 +100,7 @@ firmware, TPM and hidden-KVM settings. It needs a PC with a second graphics
 card, an IOMMU turned on in the firmware, and a screen plugged into the card.
 
 ```console
-$ pm system start losos-gaming-reserve@0000:01:00.0
+$ losos-system start losos-gaming-reserve@0000:01:00.0
 $ losos-gaming create --linux
 $ losos-gaming start
 ```

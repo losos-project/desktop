@@ -95,17 +95,6 @@ rustPlatform.buildRustPackage {
     EOF
   '';
 
-  # What `pmd --system` needs installed beside it: the D-Bus policy that lets
-  # only the pm user own org.pm1.System, the file that has the bus start it
-  # through pm-system.service, and the polkit actions, which name pm as their
-  # owner. nixos/modules/pm.nix adds the user, the unit and the rules.
-  postInstall = ''
-    install -Dm644 -t $out/share/dbus-1/system.d data/dbus-1/system.d/org.pm1.System.conf
-    install -Dm644 -t $out/share/dbus-1/system-services \
-      data/dbus-1/system-services/org.pm1.System.service
-    install -Dm644 -t $out/share/polkit-1/actions data/polkit-1/actions/org.pm1.system.policy
-  '';
-
   passthru = { inherit pluginsDeps; };
 
   # pm's own suite, less what assumes a conventional Linux host. context,
