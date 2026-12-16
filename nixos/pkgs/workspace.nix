@@ -43,6 +43,10 @@ let
     # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
     outputHashes."git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
       "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
+    # LosOS's installer core (src/losos-installer/src/stateless/), at the rev
+    # flake.lock's `common` input locks, so the two hashes match.
+    outputHashes."git+https://github.com/losos-project/common?rev=879a1ec7d569be09c35f1520a1d8424ac9639bf4#879a1ec7d569be09c35f1520a1d8424ac9639bf4" =
+      "sha256-Fb5JR1jlSePkz3Fd5fIRkEkI/iF+01pQk/RZVObQvDg=";
     # One job, as for every Cargo build in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
     # A member built with -p would unify its dependencies' features by itself

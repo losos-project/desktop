@@ -120,7 +120,7 @@
   "src/losos-installer/src/encrypt.rs": 243,
   "src/losos-installer/src/github.rs": 276,
   "src/losos-installer/src/install.rs": 1195,
-  "src/losos-installer/src/serve.rs": 576,
+  "src/losos-installer/src/serve.rs": 554,
   "src/losos-installer/src/stage.rs": 410,
   "src/losos-installer/tests/installer.rs": 1046,
   "src/losos-login-bridge/src/homed.rs": 538,
