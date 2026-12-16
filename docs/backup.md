@@ -152,7 +152,7 @@ through `http.curloptResolve`.
 
 That directory exists on every PC with machines, and it is empty while no
 LosOS boxes machine is running. In that case a run starts the person's LosOS
-boxes machine with `pm machine start`, waits up to five minutes for it to see
+boxes machine with `losos-machine start`, waits up to five minutes for it to see
 the box, and stops it again afterwards. A run never goes around the machine
 to reach the box. Only an administrator may start a machine on
 `qemu:///system`, so for anyone else the machine has to be running already. A
