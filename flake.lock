@@ -1,5 +1,28 @@
 {
   "nodes": {
+    "common": {
+      "inputs": {
+        "disko": "disko",
+        "impermanence": "impermanence",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797420878,
+        "narHash": "sha256-3Wh+5pezo9UTQ3XHpCxG9yMoOm8S++BXXzDCohP/56Y=",
+        "ref": "refs/heads/main",
+        "rev": "d24c04020b0ab3b4982bcc887d79bf0a4cf7071c",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      }
+    },
     "crane": {
       "flake": false,
       "locked": {
@@ -19,17 +42,39 @@
     "derisk": {
       "flake": false,
       "locked": {
-        "lastModified": 1797371621,
-        "narHash": "sha256-En+bj0/oDRZsAatocqH4c5iBTfTCjTydxyD7R3FUibc=",
+        "lastModified": 1797414126,
+        "narHash": "sha256-e9U902JRiua9x6JBbUUB0nS0a4fsDwUFtQ65w53/DMQ=",
         "ref": "refs/heads/main",
-        "rev": "a6b3728b411f82b67515d9c8d07200822152d3f1",
-        "revCount": 619,
+        "rev": "d2fce2704092415dfe121d6aa0040185f9b443f4",
+        "revCount": 648,
         "type": "git",
         "url": "https://github.com/losos-project/derisk"
       },
       "original": {
         "type": "git",
         "url": "https://github.com/losos-project/derisk"
+      }
+    },
+    "disko": {
+      "inputs": {
+        "nixpkgs": [
+          "common",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797255597,
+        "narHash": "sha256-JmALrym7jFLg1smW4prFfy1QQRjbe61HKHvqlVOuNlk=",
+        "ref": "refs/heads/master",
+        "rev": "6a4d8dfe4ae5803b9a16c7312cd37376afe2cdcb",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/disko"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/disko"
       }
     },
     "home-manager": {
@@ -52,6 +97,31 @@
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/home-manager"
+      }
+    },
+    "impermanence": {
+      "inputs": {
+        "home-manager": [
+          "common"
+        ],
+        "nixpkgs": [
+          "common",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792739756,
+        "narHash": "sha256-s0TeXWG5Ci75Y/Hzon0Z7NrN/fG773Rc54/z6oPFszQ=",
+        "ref": "refs/heads/master",
+        "rev": "fa627f4c8b8e92f58f58a73d99ee4e1304e64eb2",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/impermanence"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/impermanence"
       }
     },
     "mcsapi": {
@@ -101,6 +171,7 @@
     },
     "root": {
       "inputs": {
+        "common": "common",
         "crane": "crane",
         "derisk": "derisk",
         "home-manager": "home-manager",

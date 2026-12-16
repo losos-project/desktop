@@ -82,8 +82,8 @@ Services and NixOS's own scripts use GNU throughout, because NixOS sets their
 
 > [!IMPORTANT]
 > There is no `sudo`, `su` or `run0`, and nothing runs a command as root.
-> `pm system` manages units and updates ([pm on LosOS](pm.md#administering-the-machine)).
-> The guest template keeps sudo-rs's `su`, because a guest has no pm service.
+> `losos-system` manages units and updates ([System control](system-control.md)).
+> The guest template keeps sudo-rs's `su`, because a guest has no `losos-system` service.
 
 The boot test, `nixos/tests/boot.nix`, checks which tool answers `ls`, `find`
 and `gpg`. It creates a key with the chameleon, signs a file, and verifies the

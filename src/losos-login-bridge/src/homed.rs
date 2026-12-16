@@ -19,7 +19,7 @@ use serde_json::Value;
 use crate::{join::Joined, login::Person, Error};
 
 /// The group an administrator is in, which polkit, and through it
-/// `pm system`, asks about.
+/// `losos-system`, asks about.
 pub const ADMIN_GROUP: &str = "wheel";
 /// The groups derisk's Setup puts the first account in when the system has
 /// them (derisk-install's `DEVICE_GROUPS`): a company account gets the same

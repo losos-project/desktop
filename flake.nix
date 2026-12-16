@@ -60,6 +60,18 @@
     crane.url = "git+https://github.com/ipetkov/crane";
     crane.flake = false;
 
+    # Code the box (dasmatus/losos) and this OS share: here, system
+    # administration without root (nixos/modules/system-control.nix). Its own
+    # inputs are the ones this flake already has, as git+https for the
+    # api.github.com reason above; disko and impermanence only matter to
+    # the modules this OS does not import.
+    common = {
+      url = "git+https://github.com/losos-project/common?shallow=1";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.disko.url = "git+https://github.com/nix-community/disko?shallow=1";
+      inputs.impermanence.url = "git+https://github.com/nix-community/impermanence?shallow=1";
+    };
+
     # Only for the check that builds the Home Manager module (nixos/home/pm.nix)
     # into a real Home Manager generation. A user's own Home Manager is what
     # imports the module, so nothing the image or a release builds reads this.
@@ -75,6 +87,7 @@
     {
       self,
       nixpkgs,
+      common,
       home-manager,
       # The component sources (flake.nix, `derisk`, `mcsapi` and `pm`): the
       # evaluator passes every locked input here. The overlay reads them from
@@ -200,7 +213,12 @@
       configOf = system: self.nixosConfigurations."losos-desktop-${archOf system}".config;
     in
     {
-      nixosModules.default = ./nixos/modules;
+      nixosModules.default = {
+        imports = [
+          ./nixos/modules
+          common.nixosModules.system-control
+        ];
+      };
       nixosModules.gsi = ./nixos/halium;
 
       overlays.default = import ./nixos/pkgs;
@@ -436,19 +454,9 @@
           # takes a machine through battery and back through AC, and every
           # setting powertop changed is back as it was (power.nix).
           power = pkgs.testers.runNixOSTest ./nixos/tests/power.nix;
-          installer-boot = pkgs.testers.runNixOSTest (
-            import ./nixos/tests/installer-boot.nix { inherit self; }
-          );
-          # The Try entry's initrd attaching the ISO's disk, with the medium
-          # plugged in late (try.nix).
-          try-attach = import ./nixos/tests/try-attach.nix { inherit self pkgs; };
-          installer-boot-bios = pkgs.testers.runNixOSTest (
-            import ./nixos/tests/installer-boot.nix {
-              inherit self;
-              bios = true;
-            }
-          );
         }
+        # The installer ISO under UEFI, legacy BIOS and Secure Boot.
+        // import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
       );
 
       # VM tests that need the internet, which the sandbox `checks` build
