@@ -47,6 +47,14 @@ in
     service = true;
   };
 
+  # `flatkvm run --losos <app>` runs one app in a copy of the Flatpak
+  # machine (docs/hypervisor.md, "One machine per app"). The copy's disks are
+  # in /var/lib/flatkvm/<uid>, not in a home folder, which libvirt's QEMU
+  # runs as another user and cannot enter: the folder is sticky and open to
+  # everyone like /tmp, and flatkvm makes each person's own inside it.
+  environment.systemPackages = [ pkgs.flatkvm ];
+  systemd.tmpfiles.rules = [ "d /var/lib/flatkvm 1777 root root -" ];
+
   # The apps the host had installed for everyone. /var/lib/flatpak is
   # what flatpak.nix left there; once its contents are in the machine it
   # goes, since nothing on the host reads it any more. A machine that is
