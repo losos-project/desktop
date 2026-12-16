@@ -171,42 +171,6 @@ Neither the module nor the plugin has run on this image yet.
 
 ### Machines that stay
 
-`pm machine` keeps virtual machines that outlive any one command. These are
-the machines of the [virtual machine desktop](hypervisor.md). As with
-`pm run`, pm leaves libvirt to its `libvirt` plugin, which turns each request
-into the `virsh` steps that carry it out:
-
-```
-pm machine create work \
-  --image /run/current-system/sw/share/losos/machines/losos-guest.qcow2 \
-  --label blue --memory 4096 --cpus 4 --disk 64
-pm machine start work
-pm machine list
-pm machine stop work        # asks the guest to shut down
-pm machine kill work        # pulls the plug
-pm machine remove work      # the machine and its disk; the template stays
-```
-
-The template becomes a read-only volume in libvirt's `default` pool, named
-after the template and its digest, so every machine made from one image
-shares it. A machine's disk, `pm-machine-<name>.qcow2`, is a qcow2 overlay on
-it, as large as `--disk` says and never smaller than the template. Its
-definition is a persistent domain that carries its label and template in
-`<metadata>`, a vsock device, and a channel for the QEMU guest agent. derisk's
-Machines app runs these same commands.
-
-`--installer CD.iso`, given more than once for more CDs, makes an empty
-machine that installs its system from those CDs instead. `--system windows`
-makes it a Windows PC. pm adds the image's CD of guest tools for that system
-from `share/pm/machines` on `XDG_DATA_DIRS`, or the one `--tools` names, as
-[Machines from an installer CD](hypervisor.md#machines-from-an-installer-cd)
-describes. Removing a machine deletes only its own disk, with
-`virsh undefine --storage vda`, and never a template or CD that another
-machine may share.
-
-`nixos/tests/machines.nix` makes a machine from the image's own template this
-way, under TCG. It checks that the machine boots, grows its root over its
-8 GiB disk, gets an address on libvirt's network, and lists its apps through
-the agent. It also checks that opening an app reaches the host's vsock port
-7350 from the address libvirt gave the machine. CI runs it with the other VM
-tests.
+Machines that outlive any one command are not pm's job on this OS.
+`losos-machine` makes, lists, starts, stops and removes them, through
+libvirt's own protocol: see [Machines](hypervisor.md#machines).
