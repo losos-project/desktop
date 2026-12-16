@@ -135,6 +135,8 @@ in
   # Keeps machines apart on libvirt's network by their label
   # (machine-labels.nix).
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
+  # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
+  losos-machine = callWithMold ./losos-machine.nix { };
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
   windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };

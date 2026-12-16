@@ -2,7 +2,7 @@
 # machines.nix, docs/hypervisor.md), on the image's own network
 # (network.nix, adblock.nix): the host takes its address and resolver from
 # the LAN's DHCP and resolves names through the ad blocker, which blocks
-# what its list names. pm makes a machine from the template
+# what its list names. losos-machine makes a machine from the template
 # the image ships, the machine boots and takes an address on libvirt's
 # network, its user pings the host and past it and NetworkManager finds it
 # online, its guest agent lists its apps, and opening one sends its window
@@ -24,8 +24,8 @@
 # for it and records who connected.
 #
 # Only the host's modules, not the whole image. The machine runs under TCG:
-# the test VM's KVM modules are kept out, so pm defines it to emulate rather
-# than rely on nested virtualisation the runner may not give.
+# the test VM's KVM modules are kept out, so losos-machine defines it to
+# emulate rather than rely on nested virtualisation the runner may not give.
 { lib, ... }:
 
 {
@@ -110,7 +110,6 @@
         ../modules/adblock.nix
         ../modules/libvirt.nix
         ../modules/machines.nix
-        ../modules/pm.nix
         # The LosOS boxes machine is the only one that talks to boxes: the
         # host has neither losos nor losos-boxes' service of its own.
         ../modules/losos-boxes.nix
@@ -225,14 +224,9 @@
         machine.succeed("test -f /run/current-system/sw/share/losos/machines/losos-guest.qcow2")
         machine.fail("test -e /dev/kvm")
 
-    with subtest("pm makes a machine from the shipped template"):
+    with subtest("losos-machine makes a machine from the shipped template"):
         machine.succeed(
-            "mkdir -p /root/.config/pm/plugins",
-            "cp /run/current-system/sw/share/pm/plugins/libvirt.wasm /root/.config/pm/plugins/",
-            "pm sign /root/.config/pm/plugins/libvirt.wasm",
-        )
-        machine.succeed(
-            "LIBVIRT_DEFAULT_URI=qemu:///system pm machine create work"
+            "losos-machine create work"
             " --image /run/current-system/sw/share/losos/machines/losos-guest.qcow2"
             " --label blue --memory 1536 --cpus 2 --disk 8"
         )
@@ -246,7 +240,7 @@
         machine.succeed(f"{virsh} vol-info --pool default pm-machine-work.qcow2")
 
     with subtest("the machine boots, grows its disk and takes an address"):
-        machine.succeed("LIBVIRT_DEFAULT_URI=qemu:///system pm machine start work")
+        machine.succeed("losos-machine start work")
         machine.wait_until_succeeds(
             f"{virsh} qemu-agent-command work '{{\"execute\":\"guest-ping\"}}'", timeout=900
         )
@@ -456,30 +450,30 @@
         assert "admin pages" not in refused, refused
 
     with subtest("a stopped LosOS boxes machine routes nothing"):
-        machine.succeed("LIBVIRT_DEFAULT_URI=qemu:///system pm machine remove boxes")
+        machine.succeed("losos-machine remove boxes")
         machine.wait_until_fails("test -e /run/losos-boxes/hosts/boxes", timeout=60)
 
-    with subtest("pm removes it and keeps the template"):
-        machine.succeed("LIBVIRT_DEFAULT_URI=qemu:///system pm machine remove work")
+    with subtest("losos-machine removes it and keeps the template"):
+        machine.succeed("losos-machine remove work")
         machine.fail(f"{virsh} dominfo work")
         machine.fail(f"{virsh} vol-info --pool default pm-machine-work.qcow2")
         machine.succeed(f"{virsh} vol-list default | grep -q 'pm-template-losos-guest-'")
 
-    with subtest("the image carries the CDs of guest tools where pm looks"):
-        tools = "/run/current-system/sw/share/pm/machines"
+    with subtest("the image carries the CDs of guest tools where losos-machine looks"):
+        tools = "/run/current-system/sw/share/losos/machines"
         machine.succeed(f"test -s {tools}/windows-tools.iso")
         machine.succeed(f"test -s {tools}/linux-tools.iso")
-        # pm finds them through the session's XDG_DATA_DIRS, so a login
+        # losos-machine finds them through the session's XDG_DATA_DIRS, so a login
         # shell's environment, not the test driver's.
         machine.succeed("bash -lc 'echo \"$XDG_DATA_DIRS\" | grep -q /run/current-system/sw/share'")
 
     with subtest("a Windows machine gets the drivers CD, a TPM and a screen, and starts"):
         # Windows itself cannot be installed here, so its CD is a stand-in:
-        # what is checked is that libvirt takes the machine pm defines for it
+        # what is checked is that libvirt takes the machine losos-machine defines for it
         # and starts it, swtpm and all, with the host's drivers CD beside it.
         machine.succeed("head -c 1048576 /dev/zero > /tmp/win11.iso")
         machine.succeed(
-            "bash -lc 'pm machine create win --installer /tmp/win11.iso"
+            "bash -lc 'losos-machine create win --installer /tmp/win11.iso"
             " --system windows --label red --memory 512 --disk 4'"
         )
         xml = machine.succeed(f"{virsh} dumpxml --inactive win")
@@ -492,12 +486,12 @@
         ]:
             assert expected in xml, f"{expected} is not in {xml}"
         assert "<vsock" not in xml, xml
-        machine.succeed("LIBVIRT_DEFAULT_URI=qemu:///system pm machine start win")
+        machine.succeed("losos-machine start win")
         machine.wait_until_succeeds(f"{virsh} domstate win | grep -qx running", timeout=60)
         machine.succeed("pgrep -x swtpm")
 
     with subtest("removing it keeps the CDs another machine may share"):
-        machine.succeed("LIBVIRT_DEFAULT_URI=qemu:///system pm machine remove win")
+        machine.succeed("losos-machine remove win")
         machine.fail(f"{virsh} dominfo win")
         machine.fail(f"{virsh} vol-info --pool default pm-machine-win.qcow2")
         machine.succeed(f"{virsh} vol-list default | grep -q 'pm-media-windows-tools-'")
