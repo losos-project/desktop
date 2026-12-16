@@ -103,11 +103,11 @@ in
     # installed system (docs/drivers.md).
     ./drivers.nix
     ./livepatch.nix
-    # update-source.nix was imported here, so an install from the channel
-    # read it through the same socket on 127.0.0.1 as an update does. That
-    # socket streams each file through curl's one connection; the backend
-    # now reads the channel's index itself (`--index` below) and fetches
-    # the files with aria2 over many, so the socket would serve no one.
+    # LosOS's layout, when the OS has the switch on.
+    ./stateless.nix
+    # update-source.nix was imported here for an install from the channel; its
+    # socket streams over one connection, and the backend now reads the
+    # channel's index (`--index` below) and fetches with aria2 over many.
   ];
 
   system.stateVersion = "26.05";

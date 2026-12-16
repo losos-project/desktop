@@ -53,8 +53,10 @@
     # (losos.storage.stateless).
     ./storage-options.nix
     ./storage.nix
+    ./grub.nix
     ./rebuild.nix
     ./install-target.nix
+    ./installer-stateless.nix
     ./try.nix
     # hibernate.nix is gone: the kernel is locked down (kernel-hardening.nix),
     # and a locked-down kernel refuses to hibernate. It sealed the swap's key
