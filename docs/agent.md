@@ -13,10 +13,10 @@ instructions, folders and MCP servers, like a Claude project. A routine is a
 prompt that runs on a schedule as one of your own systemd timers. Artifacts are
 the apps and files the agent made.
 
-The right column shows live previews. Ask for an app and the agent writes a
-Rust app that draws with egui, builds it, and runs it next to the chat. The
-preview sandboxes it as WebAssembly (`wasm32-wasip2` with stdio and nothing
-else), or runs it natively when the app needs files, network or processes.
+The right column shows previews. Ask for an app and the agent writes a Rust
+app that draws with GPUI, builds it, and runs it. The app opens as a window of
+its own, and the Preview tab shows its status and what it prints to stderr,
+with Stop and Restart.
 
 Every chat gets two MCP servers. `derisk-agent mcp` has the previews,
 `nix_build`, `pm_build` and the forge's pull requests. `derisk mcp` reads and
