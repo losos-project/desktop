@@ -9,7 +9,7 @@
 # that opens every GPU it finds, ever holds it, and taking it from them
 # later is the step that leaves cards in a state only a reboot clears.
 # Which card goes is the person's choice, from Settings or
-# `pm system start losos-gaming-reserve@<address>`, and takes effect at
+# `losos-system start losos-gaming-reserve@<address>`, and takes effect at
 # the next boot. Handing a PC's only card over and back while the desktop
 # waits is not done yet (docs/not-done.md).
 #
@@ -73,7 +73,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
     };
   };
 
-  # `pm system start losos-gaming-reserve@0000:01:00.0` (or @none), which
+  # `losos-system start losos-gaming-reserve@0000:01:00.0` (or @none), which
   # is what Settings runs: pm's polkit grant covers starting units, and
   # this one only records the choice.
   systemd.services."losos-gaming-reserve@" = {

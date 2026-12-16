@@ -37,7 +37,7 @@ host also stays.
 To reserve a card, an administrator runs:
 
 ```console
-$ pm system start losos-gaming-reserve@0000:01:00.0
+$ losos-system start losos-gaming-reserve@0000:01:00.0
 ```
 
 `losos-gaming-reserve@none` gives the card back. Either change takes

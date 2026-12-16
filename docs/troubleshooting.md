@@ -101,9 +101,9 @@ that fails its quality check. **Back** returns to the account page.
 ## No one can administer the machine
 
 A running system is administered only through
-[`pm system`](pm.md#administering-the-machine), which manages units and updates
-and nothing else. It needs an administrator who can sign in, pm's system
-service and polkit. If one of those is missing, or you need more, get a root
+[`losos-system`](system-control.md), which manages units and updates
+and nothing else. It needs an administrator who can sign in, its service
+and polkit. If one of those is missing, or you need more, get a root
 shell for one boot. Only someone at the machine can ask for it, from the boot
 menu. Nothing in a running system can open one.
 
@@ -118,7 +118,7 @@ command line, and its editor is on
    with no password.
 
 From the shell, `homectl create <name> --member-of=wheel` creates a new
-administrator, and `journalctl -u pm-system -b` shows why pm's service did not
+administrator, and `journalctl -u losos-system -b` shows why its service did not
 start. The edit lasts one boot, but systemd's debug shell stays open while the
 system runs, so run `systemctl reboot` when you are done.
 

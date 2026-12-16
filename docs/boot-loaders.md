@@ -292,6 +292,7 @@ mount without EFI variables, the BIOS boot code an update rewrites, boot
 counting, and that root still comes from the disk the boot started from when
 a second disk carries a root partition labelled as LosOS's.
 `installer-boot` and `installer-boot-bios` start the installer ISO under
-each firmware. `secure-boot` boots the image with Secure Boot on ([Secure
+each firmware, and `installer-secure-boot` starts it with Secure Boot on.
+`secure-boot` boots the image the same way ([Secure
 Boot](secure-boot.md#tested)). The tests fail if `EFI/losos/grubenv` is
 present: Limine does not use it, and a new image does not create it.
