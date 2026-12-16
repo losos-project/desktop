@@ -454,19 +454,9 @@
           # takes a machine through battery and back through AC, and every
           # setting powertop changed is back as it was (power.nix).
           power = pkgs.testers.runNixOSTest ./nixos/tests/power.nix;
-          installer-boot = pkgs.testers.runNixOSTest (
-            import ./nixos/tests/installer-boot.nix { inherit self; }
-          );
-          # The Try entry's initrd attaching the ISO's disk, with the medium
-          # plugged in late (try.nix).
-          try-attach = import ./nixos/tests/try-attach.nix { inherit self pkgs; };
-          installer-boot-bios = pkgs.testers.runNixOSTest (
-            import ./nixos/tests/installer-boot.nix {
-              inherit self;
-              bios = true;
-            }
-          );
         }
+        # The installer ISO under UEFI, legacy BIOS and Secure Boot.
+        // import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
       );
 
       # VM tests that need the internet, which the sandbox `checks` build
