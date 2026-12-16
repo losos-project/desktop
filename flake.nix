@@ -66,7 +66,7 @@
     # api.github.com reason above; disko and impermanence only matter to
     # the modules this OS does not import.
     common = {
-      url = "git+https://github.com/losos-project/common?ref=claude/project-thread-m9uk15&shallow=1";
+      url = "git+https://github.com/losos-project/common?shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.disko.url = "git+https://github.com/nix-community/disko?shallow=1";
       inputs.impermanence.url = "git+https://github.com/nix-community/impermanence?shallow=1";
