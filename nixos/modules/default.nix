@@ -15,6 +15,7 @@
     ./boot-sound.nix
     ./hardware.nix
     ./nvidia.nix
+    ./system-control.nix
     ./libvirt.nix
     ./machine-labels.nix
     ./machines.nix

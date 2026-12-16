@@ -150,7 +150,16 @@ jobs:
         shell: powershell
         working-directory: src/app-windows/windows-server/oem
         run: |
+          $env:LOSOS_GAMES_TRIES = '2'
           ./win7games.ps1
+          if ($LASTEXITCODE -eq 3) {
+            # win7games.com answered 403 to this runner (run 49581638477), so
+            # there is no installer to test. A wrong hash or a failing
+            # installer still fails the job.
+            Write-Host "::warning::win7games.com refused the download; the games were not installed here."
+            Get-Content "$env:ProgramData\LosOS App Server\win7games.log"
+            exit 0
+          }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Content "$env:ProgramData\LosOS App Server\win7games.log"
           $apps = Get-StartApps | Select-Object -ExpandProperty Name
