@@ -53,6 +53,7 @@
     # (losos.storage.stateless).
     ./storage-options.nix
     ./storage.nix
+    ./grub.nix
     ./rebuild.nix
     ./install-target.nix
     ./try.nix

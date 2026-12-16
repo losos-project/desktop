@@ -59,11 +59,9 @@
     crane.url = "git+https://github.com/ipetkov/crane";
     crane.flake = false;
 
-    # Code the box (dasmatus/losos) and this OS share: here, system
-    # administration without root (nixos/modules/system-control.nix). Its own
-    # inputs are the ones this flake already has, as git+https for the
-    # api.github.com reason above; disko and impermanence feed the storage
-    # modules (storage.nix).
+    # Code the box (dasmatus/losos) and this OS share: system administration
+    # without root (system-control.nix) and LosOS's layout (storage.nix,
+    # grub.nix). Its own inputs as git+https, for the api.github.com reason above.
     common = {
       url = "git+https://github.com/losos-project/common?shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -79,7 +77,6 @@
       url = "git+https://github.com/nix-community/home-manager?ref=master&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
   };
 
   outputs =
@@ -207,6 +204,8 @@
         common.nixosModules.disko
         common.nixosModules.impermanence
         common.nixosModules.updates
+        common.nixosModules.boot-assessment
+        common.nixosModules.branding
         common.nixosModules.system-control
       ];
       nixosModules.gsi = ./nixos/halium;

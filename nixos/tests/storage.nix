@@ -1,7 +1,8 @@
 # Eval-only check of LosOS's layout on the desktop (storage.nix): two drives
 # under a TPM2 token, and one drive with the key file in the initrd on a
 # legacy BIOS; and the whole desktop with the switch on, which carries Nix
-# and rebuilds itself (rebuild.nix), while the image and the GSI do not. The
+# and rebuilds itself (rebuild.nix) and boots by GRUB with boot assessment
+# (grub.nix), while the image and the GSI do not. The
 # check exists only if its assertions held; formatting a disk needs a VM.
 {
   pkgs,
@@ -68,7 +69,21 @@ let
         }
       ];
     }).config;
+  # A legacy PC: GRUB's core goes to the first drive's MBR, beside UEFI's.
+  biosGrub =
+    (image.extendModules {
+      modules = [
+        {
+          losos.storage = {
+            stateless = true;
+            drives = [ "/dev/sda" ];
+            bios = true;
+          };
+        }
+      ];
+    }).config.boot.loader.grub.devices;
   upgrade = stateless.system.autoUpgrade;
+  gate = stateless.losos.common.bootAssessment.healthGate;
   gsi = self.nixosConfigurations.losos-desktop-gsi-aarch64.config;
 in
 assert lib.all lib.id [
@@ -104,6 +119,18 @@ assert lib.all lib.id [
   (assertMsg stateless.nix.gc.automatic "old generations are never deleted")
   (assertMsg (!image.config.nix.enable && !image.config.system.switch.enable) "the image carries Nix")
   (assertMsg (!gsi.nix.enable) "the GSI carries Nix")
+  (assertMsg (stateless.boot.loader.grub.enable && stateless.boot.loader.grub.efiSupport) "no GRUB")
+  (assertMsg (stateless.boot.loader.grub.devices == [ "nodev" ]) "GRUB goes to an MBR on UEFI")
+  (assertMsg (
+    !pkgs.stdenv.hostPlatform.isx86_64 || biosGrub == [ "/dev/sda" ]
+  ) "GRUB misses the BIOS boot partition")
+  (assertMsg (stateless.boot.initrd.systemd.root == "fstab") "the tmpfs root is not mounted")
+  (assertMsg (!stateless.boot.initrd.systemd.repart.enable) "the initrd repartitions disko's disk")
+  (assertMsg (!stateless.systemd.services.losos-limine-menu.enable) "Limine's menu is written")
+  (assertMsg (lib.elem "display-manager.service" gate.units) "the health gate skips the desktop")
+  (assertMsg stateless.losos.common.bootAssessment.enable "new generations are not counted")
+  (assertMsg (!image.config.boot.loader.grub.enable) "the image installs GRUB")
+  (assertMsg (image.config.boot.initrd.systemd.root == "gpt-auto") "the image lost gpt-auto")
   (builtins.seq stateless.system.build.toplevel.drvPath true)
 ];
 pkgs.runCommand "storage-layout" { } "touch $out"
