@@ -1,5 +1,28 @@
 {
   "nodes": {
+    "common": {
+      "inputs": {
+        "disko": "disko",
+        "impermanence": "impermanence",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797402926,
+        "narHash": "sha256-imxsC94Q3bNmINAigIomB6FIKvuEukbaFe1JYBaapj0=",
+        "ref": "storage-modules",
+        "rev": "3f3be2671946bb40efd50f2ae7f6872ed68aac5a",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      }
+    },
     "crane": {
       "flake": false,
       "locked": {
@@ -32,6 +55,27 @@
         "url": "https://github.com/losos-project/derisk"
       }
     },
+    "disko": {
+      "inputs": {
+        "nixpkgs": [
+          "common",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1789640881,
+        "narHash": "sha256-uZkBR7yHdIKUFB5SZdfgh1qkGfI3XmYmI/lTiquxbck=",
+        "owner": "nix-community",
+        "repo": "disko",
+        "rev": "4084b6c7bd495bbe9be8fc0dc38939d68aaf829e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "disko",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -52,6 +96,30 @@
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/home-manager"
+      }
+    },
+    "impermanence": {
+      "inputs": {
+        "home-manager": [
+          "common"
+        ],
+        "nixpkgs": [
+          "common",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1769548169,
+        "narHash": "sha256-03+JxvzmfwRu+5JafM0DLbxgHttOQZkUtDWBmeUkN8Y=",
+        "owner": "nix-community",
+        "repo": "impermanence",
+        "rev": "7b1d382faf603b6d264f58627330f9faa5cba149",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "impermanence",
+        "type": "github"
       }
     },
     "mcsapi": {
@@ -101,6 +169,7 @@
     },
     "root": {
       "inputs": {
+        "common": "common",
         "crane": "crane",
         "derisk": "derisk",
         "home-manager": "home-manager",
