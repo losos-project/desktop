@@ -33,7 +33,7 @@ buildNpmPackage {
   npmRoot = "website";
   npmDeps = fetchNpmDeps {
     src = "${src}/website";
-    hash = "sha256-zeMeFCYBdEyx7L2REeaKGsC7mosv4CyHLLgJIOZsUYg=";
+    hash = "sha256-/fkEN1/vWN2iOKH70spe0Ofp722wdPM9K8IdGWlFMp8=";
   };
 
   env.DOCS_OFFLINE = "1";
