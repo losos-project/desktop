@@ -4,7 +4,7 @@
 # machines.nix in the OS evaluates each one in losos.machines.guests with
 # the image's own package set, sets `losos.guest.name` to its name there,
 # and turns `system.build.image` into share/losos/machines/<name>.qcow2, which
-# derisk's Machines app offers when a machine is made and `pm machine
+# derisk's Machines app offers when a machine is made and `losos-machine
 # create` installs into libvirt.
 #
 # A guest has no screen and no session. Its apps' windows go to the host's
@@ -96,7 +96,7 @@ in
 
     # A machine's disk is larger than the template that is its base, and the
     # root partition takes the rest of it the first time the machine boots.
-    # The disk is always vda: pm's libvirt plugin gives a machine one virtio
+    # The disk is always vda: losos-machine gives a machine one virtio
     # disk and nothing else. Partitions repart has no definition for, the
     # ESP, are left as they are.
     boot.initrd.systemd.repart = {
@@ -125,7 +125,7 @@ in
             Format = "ext4";
             Label = name;
             # As small as the store allows: a machine's disk is as large as
-            # its owner asks (`pm machine create --disk`, 32 GiB unless told
+            # its owner asks (`losos-machine create --disk`, 32 GiB unless told
             # otherwise), and the first boot grows the root into it, below.
             Minimize = "guess";
           };

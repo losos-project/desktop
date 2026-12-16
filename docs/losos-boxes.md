@@ -25,8 +25,8 @@ remove it, the computer won't recreate it. Recreate it in the Machines app from
 the **losos-boxes** template, or with:
 
 ```sh
-pm machine create boxes --image /run/current-system/sw/share/losos/machines/losos-boxes.qcow2 --label green
-pm machine start boxes
+losos-machine create boxes --image /run/current-system/sw/share/losos/machines/losos-boxes.qcow2 --label green
+losos-machine start boxes
 ```
 
 Its template, `nixos/guest/boxes.nix`, is the LosOS guest
