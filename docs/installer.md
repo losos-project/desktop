@@ -183,6 +183,32 @@ certificate never verifies. With the disk attached, the installer does not
 need the network at all. The backend's `hello` names the disk as `release`,
 and derisk then skips its Network page.
 
+## Starting the ISO in virt-manager
+
+virt-manager on Fedora, Arch and others starts a UEFI VM from edk2 with
+Microsoft's keys enrolled and Secure Boot on. An ISO that is not signed with
+LosOS's key (a release built before the key exists, or a fork's build) is
+refused by that firmware before any LosOS code runs:
+
+```
+BdsDxe: failed to load Boot0001 "UEFI QEMU DVD-ROM" ...: Access Denied
+BdsDxe: No bootable option or device was found.
+```
+
+Until releases are signed, start the VM with Secure Boot off. In virt-manager,
+open **Customize configuration before install**, then **Overview**, set
+**Firmware** to the UEFI entry without `secboot` in its name
+(`OVMF_CODE.fd`), and begin the installation. On the XML tab the same choice is
+`<os firmware="efi">` with `<feature enabled="no" name="secure-boot"/>` under
+`<firmware>`. A VM that already exists needs its NVRAM file deleted after the
+change.
+
+A signed ISO starts with Secure Boot on. The first start shows shim's
+"Verification failed: (0x1A) Security Violation" until the key is enrolled, as
+[Secure Boot](secure-boot.md#enrolling-lososs-key) describes. The
+`installer-secure-boot` VM test boots such an ISO under this firmware with the
+key already enrolled.
+
 ## Asking for a PIN at startup
 
 Without a PIN, root is plain ext4. A person's home is encrypted by

@@ -20,3 +20,9 @@ result-*
 /derisk/
 /mcsapi/
 /losos_try/
+
+# Signing keys are never committed. The private half of nixos/keys/secure-boot.crt is the
+# SECURE_BOOT_KEY repository secret (docs/secure-boot.md).
+*.key
+*.pem
+!nixos/keys/*.pem
