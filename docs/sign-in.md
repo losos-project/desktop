@@ -12,7 +12,7 @@ produce the volume's key can log you in.
 
 ![derisk's login screen asking for a password, and the same screen after a wrong one, relaying PAM's "Sorry, try again"](images/sign-in-login-screen.png)
 
-| Method | Login screen | Lock screen | polkit, `pm system` |
+| Method | Login screen | Lock screen | polkit, `losos-system` |
 | --- | --- | --- | --- |
 | Password | yes | yes | yes |
 | Security key (FIDO2) | yes, instead of the password | yes | yes |
@@ -53,10 +53,10 @@ Settings enrolls fingerprints with `fprintd-enroll`. fprintd allows that only
 after you authenticate again, and derisk's polkit agent asks, so no polkit rule
 skips it.
 
-## polkit and pm
+## polkit and `losos-system`
 
 `derisk session` is polkit's authentication agent for its logind session.
-Actions such as `pm system`, installing an app for every user, or enrolling a
+Actions such as `losos-system`, installing an app for every user, or enrolling a
 fingerprint need someone to authenticate. For those, the desktop dims under a
 dialog that says what is asked and who may answer: you, if polkit accepts you,
 or otherwise a choice of administrators.
@@ -66,9 +66,9 @@ NixOS runs from `/run/polkit/agent-helper.socket`, so it asks in that stack's
 order: the fingerprint reader first if you enrolled a finger, until it gives
 up, then the password or the security key's PIN. Every key press goes to the
 dialog while it is open. Agent input can cancel it but not authenticate.
-`pm system` in a terminal uses the dialog too, and falls back to `pkttyagent`
+`losos-system` in a terminal uses the dialog too, and falls back to `pkttyagent`
 on the terminal only when the session has no agent
-([pm on LosOS](pm.md#administering-the-machine)).
+([System control](system-control.md)).
 
 ## Verification codes
 

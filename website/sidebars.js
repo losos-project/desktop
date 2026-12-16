@@ -73,7 +73,7 @@ module.exports = {
       type: 'category',
       label: 'Building blocks',
       collapsed: false,
-      items: ['trust', 'binary-cache', 'pm'],
+      items: ['trust', 'binary-cache', 'system-control', 'pm'],
     },
     {
       type: 'category',

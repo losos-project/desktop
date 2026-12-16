@@ -19,7 +19,7 @@ Each change is a `homectl` command:
 | Remove | `homectl remove <user>`, which deletes their home area and every file in it |
 
 An administrator is a member of `wheel`, which is how polkit, and through it
-`pm system` and Flatpak, know who runs the machine. Setup's account is an
+`losos-system` and Flatpak, know who runs the machine. Setup's account is an
 administrator. A standard user can use apps and change their own settings.
 
 homed asks polkit before it creates, removes or changes any account, and polkit

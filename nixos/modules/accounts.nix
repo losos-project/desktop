@@ -44,9 +44,9 @@
   # Varlink, and NixOS's nscd (nsncd, a stateless forwarder), through which
   # glibc finds nss-systemd in the store. Neither is restated here.
 
-  # No root password and no root login. Administration is `pm system`, which
+  # No root password and no root login. Administration is `losos-system`, which
   # asks polkit, which asks a wheel member to authenticate -- as that member
-  # (pm.nix).
+  # (system-control.nix).
   #
   # NixOS refuses a configuration in which neither root nor any wheel user in
   # users.users can log in, to stop people locking themselves out. Every
@@ -57,14 +57,14 @@
   # takes someone at the machine.
   users.allowNoPasswordLogin = true;
 
-  # No sudo, no su, no run0. Each of them made the person typing root; pm
-  # does the work as its own user instead, and only manages units and
-  # updates: nothing a session can reach runs a command as root. run0 was here
-  # until pm took its place, sudo before it as run0's alias. systemd still
-  # carries the run0 binary, but polkit refuses to let anyone but pm and root
-  # manage units (pm.nix), so it can no longer start anything. su is a setuid
-  # wrapper NixOS's shadow module always adds; this turns it off on the host,
-  # and the guests, which have no pm system service, keep it (userland.nix).
+  # No sudo, no su, no run0. Each of them made the person typing root;
+  # the system service does the work as its own user instead, and only manages
+  # units and updates: nothing a session can reach runs a command as root.
+  # systemd still carries the run0 binary, but polkit refuses to let anyone
+  # but the service and root manage units (system-control.nix), so it can no
+  # longer start anything. su is a setuid wrapper NixOS's shadow module
+  # always adds; this turns it off on the host, and the guests, which have no
+  # system service, keep it (userland.nix).
   security.sudo.enable = false;
   security.run0.enable = false;
   security.wrappers.su.enable = false;

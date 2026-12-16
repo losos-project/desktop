@@ -1,0 +1,52 @@
+# System control
+
+There is no sudo, su or run0. An administrator changes the system with
+`losos-system`, and the service does the work as its own user,
+`losos-system`:
+
+| Command | What it does |
+| --- | --- |
+| `losos-system start\|stop\|restart\|reload <unit>` | the same to a system unit; a bare name is a service |
+| `losos-system update [--reboot]` | installs the newest version for the next boot (`systemd-sysupdate.service`), and reboots into it if asked and there was one |
+
+That is all. It runs no command as root and opens no shell, so an
+administrator's session, or malware that takes it over, can only start and
+stop the image's units and install signed updates. A broken machine that needs
+more gets a root shell from the boot menu, which needs someone physically at
+the machine ([When something goes wrong](troubleshooting.md#no-one-can-administer-the-machine)).
+
+`losos-system` asks `losos-systemd`, a service that the system bus starts on
+the first call. It is `losos-system.service`, from
+[losos-project/common](https://github.com/losos-project/common)
+(`crates/system` and `modules/system-control`, which LosOS uses too), with
+this image's settings in `nixos/modules/system-control.nix`. The daemon asks
+polkit whether the caller is allowed. polkit asks an administrator, a member
+of `wheel`, to authenticate as themselves, either in derisk's dialog, as
+[polkit and `losos-system`](sign-in.md#polkit-and-losos-system) shows, or on
+the terminal through `pkttyagent` when the session has no agent. The password
+stays valid for a few minutes. Only then does the daemon act, as
+`losos-system` and through systemd, and the journal records who asked for
+what.
+
+The `losos-system` user owns nothing and holds no capability. Everything it
+may do comes from one polkit rule, which lets it manage units without asking,
+except `debug-shell.service`. That unit is a root shell on tty9 with no
+password, so starting it would hand out a root shell by another name. The
+recovery shell starts it from the kernel's command line instead, where polkit
+has no say.
+
+A second rule, evaluated last, refuses unit management to everyone else.
+Without it an administrator could still `systemctl restart` a service, or use
+the run0 that systemd itself carries, and become root without going through
+`losos-system`. Root is never asked, so the system's own services and the test
+driver are unaffected. Narrower rules placed before it still answer first,
+such as the one in `nixos/modules/disk.nix` that lets an administrator ask for
+a factory reset from Settings. Everything else polkit governs works as before:
+accounts through homed, the network through NetworkManager, updates from
+Settings through `sysupdated`, and Flatpak.
+
+The image's boot test, `nixos/tests/boot.nix`, runs `losos-system restart` as
+root. It checks that the daemon runs as `losos-system`, that `losos-system
+run` is not a command, and that the service cannot start the debug shell. It
+also asks polkit what it says to the service and to an administrator about
+managing units, both directly and through `losos-system`.
