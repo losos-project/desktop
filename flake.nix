@@ -68,7 +68,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Code shared with LosOS: the disk layout and impermanence (storage.nix).
+    # Shared with LosOS: disk layout, impermanence, updates (storage.nix, rebuild.nix).
     common.url = "git+https://github.com/losos-project/common?shallow=1";
     common.inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -133,8 +133,7 @@
       # Secure Boot off, as they always have.
       secureBootKey = builtins.getEnv "LOSOS_SECURE_BOOT_KEY";
 
-      # What the images built for release take from the proxy's URL, which
-      # is a repository variable in CI rather than anything written here.
+      # What release images take from the proxy's URL, a CI repository variable.
       proxySettings =
         lib.optionalAttrs (proxyUrl != "") {
           losos.ping.url = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/ping";
@@ -198,6 +197,7 @@
         ./nixos/modules
         common.nixosModules.disko
         common.nixosModules.impermanence
+        common.nixosModules.updates
       ];
       nixosModules.gsi = ./nixos/halium;
 
@@ -315,8 +315,8 @@
           losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
           # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
           limine-menu = import ./nixos/tests/limine-menu.nix { inherit pkgs; };
-          # LosOS's layout (storage.nix), evaluated with its switch on.
-          storage = import ./nixos/tests/storage.nix { inherit pkgs common; };
+          # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
+          storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
         }
         // lib.optionalAttrs (system == "aarch64-linux") {
           # Every GSI module and assertion, libhybris's build, and the
