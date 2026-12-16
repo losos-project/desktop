@@ -45,7 +45,7 @@ use crate::Error;
 /// Where the host's relay names the boxes each LosOS boxes machine sees.
 pub const HOSTS_DIR: &str = "/run/losos-boxes/hosts";
 
-/// The template a LosOS boxes machine is made from, as pm records it in
+/// The template a LosOS boxes machine is made from, as losos-machine records it in
 /// the machine's libvirt definition.
 pub const MACHINE_TEMPLATE: &str = "losos-boxes";
 
@@ -166,7 +166,7 @@ pub fn offered(hosts_dir: &Path) -> Vec<String> {
     names
 }
 
-/// The template pm recorded in a machine's libvirt definition
+/// The template losos-machine recorded in a machine's libvirt definition
 /// (`<pm:template name='losos-boxes' .../>`).
 pub fn machine_template(xml: &str) -> Option<&str> {
     let at = xml.find(":template ").or_else(|| xml.find("<template "))?;
@@ -213,20 +213,20 @@ pub fn machine_running(name: &str) -> bool {
     virsh(&["domstate", name]).is_some_and(|s| s.trim() == "running")
 }
 
-/// Runs `pm machine <verb> <name>`.
-pub fn pm_machine(verb: &str, name: &str) -> Result<(), Error> {
-    let output = Command::new("pm")
-        .args(["machine", verb, name])
+/// Runs `losos-machine <verb> <name>`.
+pub fn machine_command(verb: &str, name: &str) -> Result<(), Error> {
+    let output = Command::new("losos-machine")
+        .args([verb, name])
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| Error::new(format!("cannot run pm: {e}")))?;
+        .map_err(|e| Error::new(format!("cannot run losos-machine: {e}")))?;
     if output.status.success() {
         Ok(())
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let last = stderr.lines().rev().find(|l| !l.trim().is_empty());
         Err(Error::new(format!(
-            "pm machine {verb} {name} failed: {}",
+            "losos-machine {verb} {name} failed: {}",
             last.unwrap_or("no reason given").trim()
         )))
     }
@@ -246,7 +246,7 @@ pub fn start_machine_for(name: &str, hosts_dir: &Path) -> Result<(Route, String)
         }));
     };
     info!(%machine, "starting the LosOS boxes machine to reach the box");
-    pm_machine("start", machine)?;
+    machine_command("start", machine)?;
     let deadline = Instant::now() + MACHINE_WAIT;
     while Instant::now() < deadline {
         if let Ok(route) = find(name, hosts_dir) {
@@ -254,7 +254,7 @@ pub fn start_machine_for(name: &str, hosts_dir: &Path) -> Result<(Route, String)
         }
         std::thread::sleep(Duration::from_secs(2));
     }
-    let _ = pm_machine("stop", machine);
+    let _ = machine_command("stop", machine);
     Err(Error::new(format!(
         "The LosOS boxes machine {machine} did not see {name} within {} minutes.",
         MACHINE_WAIT.as_secs() / 60

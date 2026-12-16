@@ -8,7 +8,7 @@
 # set, the way installer.nix evaluates the installer.
 #
 # Templates live under share/losos/machines, on XDG_DATA_DIRS, where derisk's
-# Machines app looks for them, and `pm machine create --image` takes them
+# Machines app looks for them, and `losos-machine create --image` takes them
 # from there into libvirt's default pool. They are in /usr, covered by its
 # verity hash like the rest of the OS, so a template is exactly what the
 # release built; an update brings a new one, which new machines are made
@@ -48,7 +48,7 @@ let
     '';
 
   # The CD a Windows machine is made with (docs/hypervisor.md, "Windows"),
-  # where pm looks for it: virtio's disk and network drivers for Windows 10
+  # where losos-machine looks for it: virtio's disk and network drivers for Windows 10
   # and 11 and the answer file that has Setup load them, then the rest of
   # virtio's drivers and the QEMU guest agent at the first sign-in. Only
   # what that needs from virtio-win, not its drivers for every Windows since
@@ -114,21 +114,21 @@ let
     ''
   );
 
-  # Where pm looks for each, under XDG_DATA_DIRS (pm's guest_tools).
+  # Where losos-machine looks for each, under XDG_DATA_DIRS.
   tools = pkgs.runCommand "losos-machine-tools" { } (
     ''
-      mkdir -p $out/share/pm/machines
-      ln -s ${linuxTools} $out/share/pm/machines/linux-tools.iso
+      mkdir -p $out/share/losos/machines
+      ln -s ${linuxTools} $out/share/losos/machines/linux-tools.iso
     ''
     + lib.optionalString pkgs.stdenv.hostPlatform.isx86_64 ''
-      ln -s ${windowsTools} $out/share/pm/machines/windows-tools.iso
+      ln -s ${windowsTools} $out/share/losos/machines/windows-tools.iso
     ''
   );
 
   # qcow2, compressed: the raw image is as large as a machine's whole disk,
   # and all but the store in it is empty. libvirt reads a compressed qcow2
-  # as a backing file like any other, and pm uploads it into the pool as it
-  # is.
+  # as a backing file like any other, and losos-machine uploads it into the
+  # pool as it is.
   #
   # Beside each, <name>.apps: the apps the guest has when it is new, as its
   # own `losos-guest-run --list` would print them, read from the system
@@ -196,7 +196,7 @@ let
   );
 
   # The machines the host makes by itself (losos.machines.system), with
-  # what `pm machine create` is told of each.
+  # what `losos-machine create` is told of each.
   systemMachines = lib.mapAttrsToList (
     name: machine:
     lib.escapeShellArgs (
@@ -223,7 +223,7 @@ in
     description = ''
       The machine templates built from nixos/guest/common.nix, by name: each
       is a NixOS module that imports common.nix, and ships as
-      share/losos/machines/<name>.qcow2, the name pm records as a machine's
+      share/losos/machines/<name>.qcow2, the name losos-machine records as a machine's
       template. A module that needs a machine of its own for something adds
       one here, as losos-boxes.nix's LosOS boxes machine does.
     '';
@@ -286,12 +286,12 @@ in
           memory = lib.mkOption {
             type = lib.types.nullOr lib.types.ints.positive;
             default = null;
-            description = "Its memory in MiB, or pm's default.";
+            description = "Its memory in MiB, or the default of `losos-machine create`.";
           };
           disk = lib.mkOption {
             type = lib.types.nullOr lib.types.ints.positive;
             default = null;
-            description = "Its disk in GiB, or pm's default.";
+            description = "Its disk in GiB, or the default of `losos-machine create`.";
           };
           service = lib.mkOption {
             type = lib.types.bool;
@@ -299,7 +299,7 @@ in
             description = ''
               Whether it is the OS's rather than its owner's to manage: kept
               out of the Machines app, its apps still in the palette
-              (`<pm:service>` in its pm metadata, which derisk reads).
+              (`<pm:service>` in its metadata, which derisk reads).
             '';
           };
         };
@@ -310,8 +310,8 @@ in
       Machines the host makes by itself, by name, for a part of the OS that
       runs in a machine of its own rather than on the host, such as
       flatpak-machine.nix's Flatpak machine. Each is made once, at the first
-      boot that declares it, the way a person would make it with `pm
-      machine create`; one its owner has removed since is not made again.
+      boot that declares it, the way a person would make it with
+      `losos-machine create`; one its owner has removed since is not made again.
     '';
   };
 
@@ -329,7 +329,12 @@ in
     # The LosOS guest, for a person's own apps.
     losos.machines.guests.losos-guest = ../guest;
 
-    environment.systemPackages = [ tools ] ++ lib.optional config.losos.machines.templates templates;
+    environment.systemPackages = [
+      # Makes, lists, starts, stops and removes the machines.
+      pkgs.losos-machine
+      tools
+    ]
+    ++ lib.optional config.losos.machines.templates templates;
     environment.pathsToLink = [ "/share/losos/machines" ];
 
     assertions = lib.mapAttrsToList (name: machine: {
@@ -339,14 +344,9 @@ in
       message = "losos.machines.system.${name}: there is no template ${machine.template} in losos.machines.guests or losos.machines.foreignTemplates";
     }) config.losos.machines.system;
 
-    # Makes losos.machines.system's machines through pm, as root. pm runs a
-    # plugin only when it is signed by a key its user trusts, and root is a
-    # user like any other here: this unit keeps a key of its own under its
-    # state directory, made once on this computer and never in the image
-    # (a key the image carried would be one every LosOS computer trusted),
-    # and signs the image's libvirt plugin with it at every start, since an
-    # update may bring a new one. Which machines it made is kept there too,
-    # so one its owner removed in the Machines app stays removed.
+    # Makes losos.machines.system's machines with losos-machine, as root.
+    # Which machines it made is kept in its state directory, so one its owner
+    # removed in the Machines app stays removed.
     # Without the templates in the image there is nothing to make them from.
     systemd.services.losos-system-machines =
       lib.mkIf (config.losos.machines.system != { } && config.losos.machines.templates)
@@ -356,7 +356,7 @@ in
           requires = [ "libvirt-defaults.service" ];
           after = [ "libvirt-defaults.service" ];
           path = [
-            pkgs.pm
+            pkgs.losos-machine
             config.virtualisation.libvirtd.package
             pkgs.coreutils
             pkgs.gnused
@@ -372,12 +372,7 @@ in
             StateDirectoryMode = "0700";
           };
           script = ''
-            export HOME="$STATE_DIRECTORY" XDG_CONFIG_HOME="$STATE_DIRECTORY/config"
-            plugins="$XDG_CONFIG_HOME/pm/plugins"
-            [ -e "$XDG_CONFIG_HOME/pm/signing.key" ] || pm keygen
-            mkdir -p "$plugins" "$STATE_DIRECTORY/made"
-            install -m 0644 ${pkgs.pm-plugins}/share/pm/plugins/libvirt.wasm "$plugins/libvirt.wasm"
-            pm sign "$plugins/libvirt.wasm"
+            mkdir -p "$STATE_DIRECTORY/made"
 
             make_machine() {
               name=$1
@@ -387,12 +382,12 @@ in
               fi
               image=$1
               shift
-              pm machine create "$name" --image "$image" "$@"
+              losos-machine create "$name" --image "$image" "$@"
               touch "$STATE_DIRECTORY/made/$name"
             }
             ${lib.concatMapStrings (args: "make_machine ${args}\n") systemMachines}
 
-            # pm's metadata, with <service> added: every start, since a
+            # The machine's metadata, with <service> added: every start, since a
             # machine made before it was the OS's has none.
             mark_service() {
               local ns=https://losos-project.github.io/xmlns/pm-machine/1 xml

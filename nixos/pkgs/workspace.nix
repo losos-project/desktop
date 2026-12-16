@@ -43,6 +43,10 @@ let
     # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
     outputHashes."git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
       "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
+    # libvirt's own protocol, from the code LosOS and Desktop share
+    # (src/losos-machine).
+    outputHashes."git+https://github.com/losos-project/common?rev=3908d7a#3908d7a1aa381240f9374a0a371c98f3768c0d98" =
+      "sha256-GmfYAJWw7/YwNTlu4cFCD0qmTEJDcJ/x9g6uo9wT/jo=";
     # One job, as for every Cargo build in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
     # A member built with -p would unify its dependencies' features by itself
