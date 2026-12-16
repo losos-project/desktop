@@ -1,5 +1,29 @@
 {
   "nodes": {
+    "common": {
+      "inputs": {
+        "disko": "disko",
+        "impermanence": "impermanence",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797419946,
+        "narHash": "sha256-LuzCL9N+IlRsf7bl0es9XXuxQT3V/dKI+UhL8Z2Qa14=",
+        "ref": "claude/project-thread-m9uk15",
+        "rev": "87adfc0be50a0835b99f9e0333ee0dd932b897b5",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      },
+      "original": {
+        "ref": "claude/project-thread-m9uk15",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      }
+    },
     "crane": {
       "flake": false,
       "locked": {
@@ -32,6 +56,28 @@
         "url": "https://github.com/losos-project/derisk"
       }
     },
+    "disko": {
+      "inputs": {
+        "nixpkgs": [
+          "common",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797255597,
+        "narHash": "sha256-JmALrym7jFLg1smW4prFfy1QQRjbe61HKHvqlVOuNlk=",
+        "ref": "refs/heads/master",
+        "rev": "6a4d8dfe4ae5803b9a16c7312cd37376afe2cdcb",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/disko"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/disko"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -52,6 +98,31 @@
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/home-manager"
+      }
+    },
+    "impermanence": {
+      "inputs": {
+        "home-manager": [
+          "common"
+        ],
+        "nixpkgs": [
+          "common",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792739756,
+        "narHash": "sha256-s0TeXWG5Ci75Y/Hzon0Z7NrN/fG773Rc54/z6oPFszQ=",
+        "ref": "refs/heads/master",
+        "rev": "fa627f4c8b8e92f58f58a73d99ee4e1304e64eb2",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/impermanence"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/nix-community/impermanence"
       }
     },
     "mcsapi": {
@@ -101,6 +172,7 @@
     },
     "root": {
       "inputs": {
+        "common": "common",
         "crane": "crane",
         "derisk": "derisk",
         "home-manager": "home-manager",
