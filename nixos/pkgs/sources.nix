@@ -21,14 +21,20 @@ let
       locked = lock.nodes.${lock.nodes.${lock.root}.inputs.${name}}.locked;
     in
     assert locked.type or "" == "git";
-    builtins.fetchGit {
-      url = locked.url;
-      rev = locked.rev;
-    };
+    builtins.fetchGit (
+      {
+        url = locked.url;
+        rev = locked.rev;
+      }
+      # flatkvm's work is on `main`, which is not its default branch, so a
+      # fetch of the revision alone would not find it.
+      // (if locked ? ref then { ref = locked.ref; } else { })
+    );
 in
 {
   derisk = source "derisk";
   mcsapi = source "mcsapi";
   pm = source "pm";
+  flatkvm = source "flatkvm";
   crane = source "crane";
 }
