@@ -20,3 +20,6 @@ result-*
 /derisk/
 /mcsapi/
 /losos_try/
+
+# Private signing keys belong outside the checkout (docs/secure-boot.md)
+*.key

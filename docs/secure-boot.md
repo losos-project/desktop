@@ -186,13 +186,17 @@ repository's owner can set that secret.
 To make the pair, once, on a machine you trust:
 
 ```sh
+(umask 077; mkdir -p ~/secrets/losos-secure-boot)
 openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 36500 \
   -subj "/CN=LosOS Desktop Secure Boot/" \
-  -keyout secure-boot.key -out nixos/keys/secure-boot.crt
+  -keyout ~/secrets/losos-secure-boot/secure-boot.key \
+  -out nixos/keys/secure-boot.crt
+gh secret set SECURE_BOOT_KEY < ~/secrets/losos-secure-boot/secure-boot.key
 ```
 
-Then paste `secure-boot.key` into the `SECURE_BOOT_KEY` secret, keep a copy
-offline, and commit `nixos/keys/secure-boot.crt`. A secret with no committed
+The key goes outside the checkout so that no `git add` can pick it up, and
+`.gitignore` refuses `*.key` as well. Keep a copy offline, and commit
+`nixos/keys/secure-boot.crt`. A secret with no committed
 certificate signs nothing, and CI says so in a notice. A committed
 certificate with no secret fails CI's builds outside a pull request, because
 those releases would ask people to enroll a key nothing was signed with.
