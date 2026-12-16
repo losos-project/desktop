@@ -24,6 +24,10 @@ updates:
       prefix: "deps(cargo)"
     cooldown:
       default-days: 3
+    # losos-tokens passes vsock's sockets to nix, so the two must use one nix
+    # release; bump them together by hand, not nix alone.
+    ignore:
+      - dependency-name: "nix"
     groups:
       cargo-minor-patch:
         applies-to: version-updates

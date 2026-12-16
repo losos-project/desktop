@@ -126,6 +126,6 @@ Windows tools CD and then told WinApps its address, account and password by
 hand. After that, WinBoat did the installing and showed each app as a
 FreeRDP RemoteApp window, but it brought an Electron app, a Go guest server
 and X11 windows with it, and none of it could be restyled or told what the
-desktop wanted. A Windows machine made with `pm machine create --system
+desktop wanted. A Windows machine made with `losos-machine create --system
 windows` still works, with its screen in virt-viewer, as
 [Windows](hypervisor.md#windows) describes. It just has no app windows.
