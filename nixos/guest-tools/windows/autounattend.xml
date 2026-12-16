@@ -2,7 +2,7 @@
 <!--
   The answer file on the Windows tools CD (machines.nix). Windows Setup reads
   an autounattend.xml from the root of any drive it starts with, so a Windows
-  machine that `pm machine create` gave this CD installs as it says without
+  machine that `losos-machine create` gave this CD installs as it says without
   being asked. What it leaves to the person at the screen: the
   language, the product key or edition, and the account.
 
@@ -71,8 +71,8 @@
       <UserData>
         <AcceptEula>true</AcceptEula>
       </UserData>
-      <!-- Windows 11's Setup refuses a PC without Secure Boot, and pm's
-           machines boot without it (their firmware has no Microsoft keys to
+      <!-- Windows 11's Setup refuses a PC without Secure Boot, and
+           losos-machine's machines boot without it (their firmware has no Microsoft keys to
            check Windows' boot loader with). The TPM, memory and processor
            checks are passed over too: the machine has a TPM, but a smaller
            machine than Windows 11 asks for, or an older processor under it,

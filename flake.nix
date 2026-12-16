@@ -50,9 +50,11 @@
     derisk.url = "git+https://github.com/losos-project/derisk";
     mcsapi.url = "git+https://github.com/losos-project/mcsapi";
     pm.url = "git+https://github.com/losos-project/pm";
+    flatkvm.url = "git+https://github.com/losos-project/flatkvm?ref=main";
     derisk.flake = false;
     mcsapi.flake = false;
     pm.flake = false;
+    flatkvm.flake = false;
 
     # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix), their
     # dependencies once; a source like those above, read from the lock by sources.nix.
@@ -96,6 +98,7 @@
       derisk,
       mcsapi,
       pm,
+      flatkvm,
       crane,
     }:
     let
@@ -307,6 +310,7 @@
           "derisk"
           "pm"
           "pm-plugins"
+          "flatkvm"
           "losos-adblock"
           "losos-backup"
           "losos-boxes"

@@ -46,6 +46,10 @@ let
     # The report core (src/losos-report), from losos-project/common.
     outputHashes."git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
       "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
+    # libvirt's own protocol, from the code LosOS and Desktop share
+    # (src/losos-machine).
+    outputHashes."git+https://github.com/losos-project/common?rev=3908d7a#3908d7a1aa381240f9374a0a371c98f3768c0d98" =
+      "sha256-GmfYAJWw7/YwNTlu4cFCD0qmTEJDcJ/x9g6uo9wT/jo=";
     # One job, as for every Cargo build in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
     # A member built with -p would unify its dependencies' features by itself
