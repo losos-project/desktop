@@ -1,5 +1,5 @@
 {
-  "flake.nix": 536,
+  "flake.nix": 544,
   "nixos/guest/agent.nix": 257,
   "nixos/guest/common.nix": 281,
   "nixos/guest/kicksecure-settings.nix": 316,
@@ -39,7 +39,7 @@
   "nixos/tests/android-apps.nix": 229,
   "nixos/tests/apple-m1/test.c": 311,
   "nixos/tests/backup.nix": 305,
-  "nixos/tests/boot.nix": 333,
+  "nixos/tests/boot.nix": 334,
   "nixos/tests/company.nix": 537,
   "nixos/tests/encrypted-dns.nix": 243,
   "nixos/tests/installer-boot.nix": 203,
