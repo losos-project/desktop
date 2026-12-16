@@ -1,57 +1,10 @@
 # pm on LosOS
 
-[pm](https://github.com/losos-project/pm) is LosOS's system manager. On a
-running system it is the only way to administer the machine, and it is how you
-build and run software. This page covers `pm system`, pm's plugins, driving
+[pm](https://github.com/losos-project/pm) is how you build and run software on
+a running system. Administering the machine is [`losos-system`](system-control.md)'s
+job. This page covers pm's plugins, driving
 this repository's flake from a pm build file, using nixpkgs in one,
 and virtual machines.
-
-## Administering the machine
-
-There is no sudo, su or run0. An administrator changes the system with
-`pm system`, and pm does the work as its own user, `pm`:
-
-| Command | What it does |
-| --- | --- |
-| `pm system start\|stop\|restart\|reload <unit>` | the same to a system unit; a bare name is a service |
-| `pm system update [--reboot]` | installs the newest version for the next boot (`systemd-sysupdate.service`), and reboots into it if asked and there was one |
-
-That is all. It runs no command as root and opens no shell, so an
-administrator's session, or malware that takes it over, can only start and
-stop the image's units and install signed updates. A broken machine that needs
-more gets a root shell from the boot menu, which needs someone physically at
-the machine ([When something goes wrong](troubleshooting.md#no-one-can-administer-the-machine)).
-
-`pm` asks `pmd --system`, a service that the system bus starts on the first
-call. It is `pm-system.service`, set up in `nixos/modules/pm.nix`. The daemon
-asks polkit whether the caller is allowed. polkit asks an administrator, a
-member of `wheel`, to authenticate as themselves, either in derisk's dialog,
-as [polkit and pm](sign-in.md#polkit-and-pm) shows, or on the terminal
-through `pkttyagent` when the session has no agent. The password stays valid
-for a few minutes. Only then does the daemon act, as `pm` and through
-systemd, and the journal records who asked for what.
-
-The `pm` user owns nothing and holds no capability. Everything it may do
-comes from one polkit rule, which lets it manage units without asking, except
-`debug-shell.service`. That unit is a root shell on tty9 with no password, so
-starting it would hand out a root shell by another name. The recovery shell
-starts it from the kernel's command line instead, where polkit has no say.
-
-A second rule, evaluated last, refuses unit management to everyone else.
-Without it an administrator could still `systemctl restart` a service, or use
-the run0 that systemd itself carries, and become root without going through
-pm. Root is never asked, so the system's own services and the test driver
-are unaffected. Narrower rules placed before it still answer first, such as
-the one in `nixos/modules/disk.nix` that lets an administrator ask for a
-factory reset from Settings. Everything else polkit governs works as before:
-accounts through homed, the network through NetworkManager, updates from
-Settings through `sysupdated`, and Flatpak.
-
-The image's boot test, `nixos/tests/boot.nix`, runs `pm system restart` as
-root. It checks that the daemon runs as `pm`, that `pm system run` is gone,
-and that pm cannot start the debug shell. It also asks polkit what it says to
-`pm` and to an administrator about managing units, both directly and through
-pm.
 
 ## pm's plugins
 
