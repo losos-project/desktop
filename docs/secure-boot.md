@@ -175,6 +175,12 @@ Corporation.
 
 ## The key
 
+Signing is off for now: `nixos/keys/secure-boot.crt` is not committed, so
+every image is unsigned and starts only with Secure Boot off. It was taken
+out because the committed certificate did not belong to the
+`SECURE_BOOT_KEY` secret, and every signing build failed. To turn signing
+back on, make a new pair as below and commit its certificate.
+
 The certificate is committed at `nixos/keys/secure-boot.crt`, as the
 [update key's](binary-cache.md) public half is, so a change to it shows in
 review. The private key is never in the repository or the Nix store, which
