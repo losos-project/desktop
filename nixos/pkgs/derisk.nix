@@ -326,10 +326,9 @@ let
       "derisk-agent"
     ];
 
-    # mcsapi-ui brings Smithay's xkbcommon bindings, which link libxkbcommon
-    # through pkg-config, as x2mcsapi's do.
+    # mcsapi-ui's xkbcommon bindings, font lookup and X11 link want
+    # libxkbcommon, fontconfig and libxcb at build time, as x2mcsapi's do.
     nativeBuildInputs = [ pkg-config ];
-    #
     # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
     # aws-lc-sys build, which then refuses to compile its vendored copy and
     # panics unless a system install is there (pm.nix says the same): aws-lc
@@ -338,6 +337,8 @@ let
     buildInputs = [
       libxkbcommon
       aws-lc
+      fontconfig
+      libxcb
     ];
 
     # Its desktop entry claims the derisk-agent: links the palette opens.
@@ -347,8 +348,7 @@ let
         --replace-fail "Exec=derisk-agent" "Exec=$out/bin/derisk-agent"
     '';
 
-    # eframe draws through winit and glutin, which dlopen what they draw
-    # with, as the terminal's do.
+    # eframe's winit and glutin dlopen what they draw with, as the terminal's do.
     postFixup = ''
       patchelf --add-rpath ${
         lib.makeLibraryPath [
