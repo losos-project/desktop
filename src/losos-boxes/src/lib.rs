@@ -421,7 +421,7 @@ pub enum Opens {
 }
 
 /// The vsock address and the template of a machine, from its libvirt
-/// definition: the `<cid>` libvirt gave it, and the template pm recorded in
+/// definition: the `<cid>` libvirt gave it, and the template losos-machine recorded in
 /// its `<metadata>` (`<pm:template name='losos-boxes' .../>`), under
 /// whatever prefix libvirt writes the namespace with.
 pub fn machine_cid_and_template(xml: &str) -> (Option<u32>, Option<&str>) {
@@ -979,7 +979,7 @@ mod tests {
 
     #[test]
     fn reads_a_machines_address_and_template() {
-        // Abridged from `virsh dumpxml` of a running machine pm made.
+        // Abridged from `virsh dumpxml` of a running machine losos-machine made.
         let xml = "<domain type='qemu' id='1'>\n  <name>boxes</name>\n  <metadata>\n    \
                    <pm:machine xmlns:pm=\"https://losos-project.github.io/xmlns/pm-machine/1\">\n      \
                    <pm:label>green</pm:label>\n      \

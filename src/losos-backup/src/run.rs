@@ -212,7 +212,7 @@ fn reach_and_back_up(paths: &Paths, config: &Config, report: &mut Report) -> Res
     report.machine = route.machine.clone().unwrap_or_default();
     let result = back_up(paths, config, &route, report);
     if let Some(machine) = started {
-        if let Err(e) = boxes::pm_machine("stop", &machine) {
+        if let Err(e) = boxes::machine_command("stop", &machine) {
             warn!(error = %e, "cannot stop the LosOS boxes machine again");
         }
     }

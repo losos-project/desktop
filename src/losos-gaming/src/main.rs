@@ -182,7 +182,7 @@ fn main() -> miette::Result<()> {
             if os == Os::Linux {
                 return create_linux(sys, disk_gib);
             }
-            // Uploaded into libvirt's pool, as pm does with a machine's CDs:
+            // Uploaded into libvirt's pool, as losos-machine does with a machine's CDs:
             // QEMU runs as its own user, which cannot read a person's home.
             let mut media = Vec::new();
             for (i, cd) in cds.iter().enumerate() {
@@ -337,7 +337,7 @@ fn create_linux(sys: &Path, disk_gib: u64) -> miette::Result<()> {
 fn create_linux_in(sys: &Path, disk_gib: u64, scratch: &Path) -> miette::Result<()> {
     let image = linux::fetch_image(scratch)?;
     let seed = linux::seed_iso(scratch)?;
-    // Uploaded into libvirt's pool, as pm does with a machine's disk and
+    // Uploaded into libvirt's pool, as losos-machine does with a machine's disk and
     // CDs: QEMU runs as its own user, which cannot read the scratch
     // directory or a person's home.
     let upload = |volume: &str, path: &Path, format: &str| -> miette::Result<()> {

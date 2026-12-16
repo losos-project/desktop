@@ -694,7 +694,7 @@ fn within(root: &Path, path: &Path) -> bool {
 /// A machine libvirt runs.
 struct Found {
     name: String,
-    /// The person it belongs to, when pm made it for one.
+    /// The person it belongs to, when it was made for one.
     person: Option<String>,
 }
 

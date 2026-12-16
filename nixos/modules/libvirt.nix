@@ -1,8 +1,7 @@
 # The PC is a hypervisor: Linux with KVM runs the machines, and libvirt is
 # the one place they are defined, started and stopped (docs/hypervisor.md).
 # derisk's desktop shows each machine's windows framed in its label colour,
-# its Machines app makes and runs them, pm (`pm machine`, through its libvirt
-# plugin) installs them, and virt-manager and virsh see the same machines,
+# its Machines app makes and runs them, `losos-machine` installs them, and virt-manager and virsh see the same machines,
 # because all of them talk to the same daemon at qemu:///system. Nothing
 # here starts QEMU on its own or keeps its own list of machines.
 #
@@ -35,7 +34,7 @@ in
     # every target QEMU has, which is most of its size and nothing a desktop's
     # machines run.
     qemu.package = pkgs.qemu_kvm;
-    # The TPM a Windows machine is given (pm's libvirt plugin), which
+    # The TPM a Windows machine is given (from `losos-machine`), which
     # Windows 11 will not install without: libvirt runs an swtpm for each
     # such machine and keeps its state beside the machine's.
     qemu.swtpm.enable = true;
@@ -100,8 +99,8 @@ in
     });
   '';
 
-  # The `default` storage pool and the `default` network are where pm's
-  # libvirt plugin puts every machine's disk and network card, as virt-manager
+  # The `default` storage pool and the `default` network are where `losos-machine`
+  # puts every machine's disk and network card, as virt-manager
   # does when told nothing else. NixOS copies libvirt's own definition of the
   # network into /var/lib/libvirt but leaves it stopped, and defines no pool
   # at all; virt-manager offers to make both the first time it is opened. Here

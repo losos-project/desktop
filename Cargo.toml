@@ -16,6 +16,7 @@ members = [
     "src/losos-hardware",
     "src/losos-installer",
     "src/losos-login-bridge",
+    "src/losos-machine",
     "src/losos-machine-labels",
     "src/losos-netd",
     "src/losos-peripherals",
