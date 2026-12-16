@@ -52,9 +52,11 @@ partition. The verity `/usr` and the [update model](systemd.md) stay the same.
 
 ## Machines
 
-pm creates machines with `pm machine create`
-([pm on LosOS](pm.md#machines-that-stay)). Its libvirt plugin is the only part
-of pm that knows about libvirt. In libvirt, a machine has three parts:
+`losos-machine create` makes machines (`src/losos-machine`). It talks to
+libvirt's own protocol through the `losos-libvirt` crate from
+`losos-project/common`: the machine's definition, its volumes in the pool and
+the upload of an image into it all go through libvirtd, so the daemon owns what
+it makes and nothing links `libvirt.so`. In libvirt, a machine has three parts:
 
 - A template: a read-only volume in the `default` pool, shared by every
   machine made from it.
@@ -65,8 +67,30 @@ of pm that knows about libvirt. In libvirt, a machine has three parts:
   libvirt picks. It has no graphics card and no USB controller. Its
   `<metadata>` holds the label and template.
 
+By hand, `losos-machine` does what the Machines app does:
+
+```sh
+losos-machine create work \
+  --image /run/current-system/sw/share/losos/machines/losos-guest.qcow2 \
+  --label blue --memory 4096 --cpus 4 --disk 64
+losos-machine start work
+losos-machine list
+losos-machine stop work        # asks the guest to shut down
+losos-machine kill work        # pulls the plug
+losos-machine remove work      # the machine and its disk; the template stays
+```
+
+The template becomes a read-only volume named after it and its digest
+(`pm-template-<name>-<digest>.<format>`), so every machine made from one image
+shares it. A machine's disk, `pm-machine-<name>.qcow2`, is a qcow2 overlay on
+it, as large as `--disk` says and never smaller than the template. The volume
+and metadata names are the ones machines made by earlier releases have, so
+those machines keep working. Making a machine takes back what it made if a
+later step fails, and removing one deletes only its own disk, never a template
+or CD another machine may share.
+
 derisk's Machines app lists them, creates new ones from the templates under
-`share/losos/machines` through `pm machine create`, and starts, shuts down and
+`share/losos/machines` with `losos-machine create`, and starts, shuts down and
 removes them. For a running machine it lists the machine's apps and opens them.
 
 Most people never need it. The machines are out of sight until you turn on
@@ -88,7 +112,7 @@ With **Show virtual machines** off, which is the default:
   manage anything.
 - A machine the desktop starts for an app is shut down again two minutes after
   its last window closes, or ten minutes after the app was opened if it never
-  drew one. Machines started any other way, such as with `pm machine start` or
+  drew one. Machines started any other way, such as with `losos-machine start` or
   virt-manager, are left alone.
 
 ## Names on the network
@@ -247,18 +271,15 @@ templates, and existing machines keep the old ones.
 
 A part of the OS can also have the host create its machine with
 `losos.machines.system.<name> = { template; label; }`, plus `memory` and
-`disk` when pm's defaults are too small. `losos-system-machines` creates each
+`disk` when the defaults of `losos-machine create` are too small. `losos-system-machines` creates each
 one once at boot and records it under `/var/lib/losos-machines`, so a machine
-you removed in the Machines app stays removed. pm runs its libvirt plugin only
-when a key its user trusts has signed it, so the unit keeps its own key there,
-generated at the computer's first boot and never shipped in the image, and
-signs the image's plugin with it at every start.
+you removed in the Machines app stays removed.
 
 ### The LosOS guest
 
 The guest boots its UKI from the ESP's fallback path, with no boot loader. Its
 root is one ext4 partition holding the Nix store and state, as small as the
-store allows. The disk is as large as `pm machine create --disk` says, 32 GiB
+store allows. The disk is as large as `losos-machine create --disk` says, 32 GiB
 by default, and systemd-repart in the initrd grows the root over it on first
 boot. The qcow2 holds only what the build wrote: 0.96 GB for the reduced build
 described below, more with all apps. The guest has:
@@ -378,8 +399,8 @@ them.
 A machine can also start empty and install a system from a CD, like a PC:
 
 ```sh
-pm machine create win --installer Win11_24H2_English_x64.iso --system windows --label red
-pm machine create fedora --installer Fedora-Workstation-Live-43.iso --label green
+losos-machine create win --installer Win11_24H2_English_x64.iso --system windows --label red
+losos-machine create fedora --installer Fedora-Workstation-Live-43.iso --label green
 ```
 
 Each CD becomes a read-only volume in the `default` pool, shared by every
@@ -392,8 +413,8 @@ The desktop shows the screen in its own window
 ([On the desktop](#on-the-desktop)). Outside a session, run
 `virt-viewer --attach -c qemu:///system win`.
 
-pm also attaches the image's guest tools CD for the machine's system, from
-`share/pm/machines/<system>-tools.iso`. `nixos/modules/machines.nix` builds it
+`losos-machine` also attaches the image's guest tools CD for the machine's
+system, from `share/losos/machines/<system>-tools.iso`. `nixos/modules/machines.nix` builds it
 from `nixos/guest-tools/`.
 
 ### Windows
