@@ -230,12 +230,12 @@ let
       # Where the backend reads which assets make up the channel's files,
       # when baseUrl is losos-update-source's address (update-source.nix).
       updateIndex = config.services.losos-update-source.defaultIndex;
-      # Do not pass a pinned release: the installer always installs the
-      # channel's newest complete release, regardless of the ISO's build tag.
+      # No pinned release: the channel's newest, whatever the ISO's build tag.
       releaseRepo = null;
+      # LosOS's layout, when the switch is on (installer-stateless.nix).
+      stateless = config.system.build.installerStateless;
       docsUrl = cfg.docs.url;
-      # Where a failed install is reported, and the GitHub App it signs in
-      # with; no report is offered without both.
+      # Where a failed install is reported and the App signing in; both or none.
       reportRepo = cfg.report.repository;
       reportClientId = cfg.report.clientId;
       inherit
