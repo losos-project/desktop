@@ -328,13 +328,11 @@ pub fn run(commands: Receiver<Command>, events: Events, options: Options) {
         filters
     });
 
-    // The files a page is given to upload are the document portal's
-    // (portal.rs), which the web processes read from too; only the files
-    // the person chose are in there.
-    if let Some(doc) = std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("doc")) {
-        if doc.is_dir() {
-            WebContext::default().add_path_to_sandbox(&doc, true);
-        }
+    // What every web process is given before the first starts: the files
+    // a page uploads, and the Global Privacy Control signal.
+    WebContext::default().share_documents();
+    if options.settings.gpc {
+        webkit::gpc::Gpc::enable(&WebContext::default());
     }
 
     // The runtime before the engine: its views come from the same display
