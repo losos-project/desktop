@@ -16,6 +16,9 @@ use std::ptr::{self, NonNull};
 
 use crate::ffi::*;
 
+mod context;
+pub mod gpc;
+
 /// A GObject, held by one reference.
 macro_rules! object {
     ($(#[$doc:meta])* $name:ident($raw:ty)) => {
@@ -2370,15 +2373,6 @@ impl WebView {
     pub fn find_controller(&self) -> FindController {
         unsafe { FindController::borrowed(webkit_web_view_get_find_controller(self.as_ptr())) }
             .expect("a web view has a find controller")
-    }
-}
-
-impl WebContext {
-    /// Lets every web process see `path`, read-only or not. Only before
-    /// the first one starts.
-    pub fn add_path_to_sandbox(&self, path: &Path, read_only: bool) {
-        let path = cpath(path);
-        unsafe { webkit_web_context_add_path_to_sandbox(self.as_ptr(), path.as_ptr(), gbool(read_only)) }
     }
 }
 
