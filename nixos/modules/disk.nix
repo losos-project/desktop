@@ -26,14 +26,14 @@ let
   # The swap partition on the disk root was mounted from.
   swapLink = "/dev/disk/by-loader/swap";
 
-  # Succeeds when the disk named $1, without /dev/, holds the mounted root.
-  # udev runs it from the main system's coldplug, when / is the root
-  # partition the initrd chose; the swap is set up after that, so it never
-  # asks before root is known.
+  # Succeeds when the disk named $1, without /dev/, holds the mounted root,
+  # or /persist under a tmpfs root (losos.storage.stateless). udev runs it
+  # from the main system's coldplug, after the initrd mounted both, so it
+  # never asks before they are known.
   besideRoot = pkgs.writeScript "losos-beside-root" ''
     #!/bin/sh
     PATH=${lib.makeBinPath [ pkgs.util-linux ]}
-    root=$(findmnt --noheadings --output SOURCE --nofsroot /) || exit 1
+    root=$(findmnt --noheadings --output SOURCE --nofsroot /persist || findmnt --noheadings --output SOURCE --nofsroot /) || exit 1
     target=$1
     devices=$(lsblk --inverse --list --noheadings --output NAME "$root") || exit 1
     [ -n "$devices" ] || exit 1
