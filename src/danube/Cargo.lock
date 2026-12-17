@@ -1449,6 +1449,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "danube-gpc"
+version = "0.1.0"
+dependencies = [
+ "bindgen",
+ "pkg-config",
+]
+
+[[package]]
 name = "danube-sandbox"
 version = "0.1.0"
 dependencies = [

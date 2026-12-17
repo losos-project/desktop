@@ -1,0 +1,17 @@
+[package]
+name = "danube-gpc"
+version = "0.1.0"
+edition = "2021"
+description = "Danube's web process extension: sends Global Privacy Control with every request and shows it to every page"
+license = "AGPL-3.0-or-later"
+
+# WebKit loads this into each web process by name, so it is a shared
+# library with the entry point WebKit looks for, not a crate others link.
+[lib]
+crate-type = ["cdylib"]
+
+[build-dependencies]
+pkg-config = "0.3"
+# Writes ffi.rs's declarations from WPE WebKit's headers, as the browser's
+# own build.rs does, so a signature that changes fails to compile.
+bindgen = "0.72"
