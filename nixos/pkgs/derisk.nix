@@ -85,7 +85,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-ze55a1ShAZKxfQUDnb0xuukzrHCbu40ZmojIzgoIulc=";
+  cargoHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
