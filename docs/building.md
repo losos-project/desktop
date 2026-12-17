@@ -35,6 +35,23 @@ inside the sandbox, with no loop device, root or KVM. Only the VM tests need KVM
 > the run summary, so it never holds back the nightly. Run `nix flake check`
 > locally to see a real failure.
 
+## Dependencies are fetched shallow
+
+A clone of Zed, which GPUI comes from, is most of a gigabyte, so nothing here
+fetches a dependency's history:
+
+- The `derisk`, `mcsapi` and `pm` inputs in `flake.nix` are `shallow=1`, and
+  `nixos/pkgs/sources.nix` fetches them shallow too, so both resolve to the
+  same store path.
+- Danube's vendored crates (`nixos/modules/danube-machine.nix`) take Zed
+  through `outputHashes`, which makes nixpkgs fetch the one pinned commit with
+  depth 1. A new Zed revision in `src/danube/Cargo.lock` needs the new hash,
+  which the build prints when it fails.
+- `src/danube/.cargo/config.toml` asks a nightly Cargo to fetch git
+  dependencies with depth 1. A stable Cargo ignores it and clones in full.
+  derisk and mcsapi carry the same file, and take Zed in Nix through the same
+  kind of hash in `nix/crane.nix`.
+
 ## Check a change to `nixos/`
 
 Evaluate every target. This runs every module and assertion without building an
