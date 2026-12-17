@@ -1194,7 +1194,7 @@ dependencies = [
 [[package]]
 name = "losos-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=3908d7a#3908d7a1aa381240f9374a0a371c98f3768c0d98"
+source = "git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1"
 
 [[package]]
 name = "losos-login-bridge"
