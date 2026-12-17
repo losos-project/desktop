@@ -1,55 +1,35 @@
-diff --git a/crates/derisk-machines/src/app.rs b/crates/derisk-machines/src/app.rs
-index e5e33a5..8a1b998 100644
---- a/crates/derisk-machines/src/app.rs
-+++ b/crates/derisk-machines/src/app.rs
-@@ -45,6 +45,11 @@ pub struct MachinesApp {
-     /// asked; forgotten when the machine stops.
+diff --git a/crates/derisk-machines/src/model.rs b/crates/derisk-machines/src/model.rs
+index 46a20aa..dc48713 100644
+--- a/crates/derisk-machines/src/model.rs
++++ b/crates/derisk-machines/src/model.rs
+@@ -65,6 +65,9 @@ pub struct MachinesModel {
+     pub open_apps_in: String,
      #[cfg(not(target_arch = "wasm32"))]
-     apps: std::collections::HashMap<String, (Instant, Option<AppList>)>,
+     pub(crate) asked: std::collections::HashMap<String, (Instant, Option<crate::orders::AppList>)>,
 +    /// A machine whose start has returned and whose app list has not.
-+    /// "Started" waits for that list, so the bar does not say the machine
-+    /// is ready while it is still booting.
 +    #[cfg(not(target_arch = "wasm32"))]
-+    pending_start: Option<String>,
-     /// The machines' apps' icons, by app ID, once looked up.
-     #[cfg(not(target_arch = "wasm32"))]
-     icons: std::collections::HashMap<String, Option<egui::TextureHandle>>,
-@@ -115,6 +120,8 @@ impl MachinesApp {
++    pub(crate) pending_start: Option<String>,
+ }
+ 
+ impl std::fmt::Debug for MachinesModel {
+@@ -109,6 +112,8 @@ impl MachinesModel {
+             open_apps_in: String::new(),
              #[cfg(not(target_arch = "wasm32"))]
-             apps: std::collections::HashMap::new(),
-             #[cfg(not(target_arch = "wasm32"))]
-+            pending_start: None,
+             asked: std::collections::HashMap::new(),
 +            #[cfg(not(target_arch = "wasm32"))]
-             icons: std::collections::HashMap::new(),
++            pending_start: None,
          };
-         app.look();
-@@ -162,11 +169,34 @@ impl MachinesApp {
-                     self.log.push(line);
-                 }
-                 Event::Done(done) => {
--                    self.busy = None;
--                    self.status = Some(done);
+         model.look();
+         model
+diff --git a/crates/derisk-machines/src/orders.rs b/crates/derisk-machines/src/orders.rs
+index 832ed30..fad4976 100644
+--- a/crates/derisk-machines/src/orders.rs
++++ b/crates/derisk-machines/src/orders.rs
+@@ -55,8 +55,14 @@ impl MachinesModel {
+                     self.busy = None;
+                     self.status = Some(done);
                      self.look();
-+                    match done {
-+                        Ok(text) => match text.strip_prefix("Started ") {
-+                            Some(name) if !name.is_empty() && !name.contains(' ') => {
-+                                let name = name.to_owned();
-+                                self.pending_start = Some(name.clone());
-+                                self.busy = Some(format!("Waiting for {name}'s apps"));
-+                                self.status = None;
-+                            }
-+                            _ => {
-+                                self.pending_start = None;
-+                                self.busy = None;
-+                                self.status = Some(Ok(text));
-+                            }
-+                        },
-+                        Err(error) => {
-+                            self.pending_start = None;
-+                            self.busy = None;
-+                            self.status = Some(Err(error));
-+                        }
-+                    }
++                    self.wait_for_apps();
                  }
                  Event::Apps { machine, apps } => {
 +                    if self.pending_start.as_deref() == Some(machine.as_str()) {
@@ -57,64 +37,64 @@ index e5e33a5..8a1b998 100644
 +                        self.busy = None;
 +                        self.status = Some(started_after_apps(&machine, &apps));
 +                    }
-                     if let Some(entry) = self.apps.get_mut(&machine) {
+                     if let Some(entry) = self.asked.get_mut(&machine) {
                          entry.1 = Some(apps);
                      }
-@@ -288,6 +318,19 @@ impl MachinesApp {
-     /// pm's lines, with New machine at its right.
-     fn action_bar(&mut self, ui: &mut egui::Ui, tokens: &Tokens) {
-         let can_create = self.can_create() && self.form.is_none();
-+        // Shown in the bar, not only as hover text: a disabled New machine
-+        // otherwise looks like a button that does nothing.
-+        let blocked = if can_create {
-+            None
-+        } else if self.templates.is_empty() {
-+            Some("This system has no templates to make a machine from")
-+        } else if self.busy.is_some() {
-+            Some("Wait for what is under way")
-+        } else {
-+            Some(
-+                "Set pm up for machines first. That copies the plugin and signs it with a key made for you.",
-+            )
+@@ -73,6 +79,27 @@ impl MachinesModel {
+         });
+     }
+ 
++    /// A machine that just started is not ready until it lists its apps, so
++    /// "Started" waits for that list instead of saying so while it boots.
++    fn wait_for_apps(&mut self) {
++        let Some(Ok(text)) = &self.status else {
++            return;
 +        };
-         let mut new = false;
-         let mut dismiss = false;
-         derisk_frame::action_bar(ui, tokens, "machines-actions", |ui| {
-@@ -329,6 +372,10 @@ impl MachinesApp {
-                             );
-                         }
-                         None => {
-+                            if let Some(why) = blocked {
-+                                ui.label(derisk_frame::note(tokens, why));
-+                                return;
-+                            }
-                             let count = match self.machines.len() {
-                                 0 => "No machines yet".to_owned(),
-                                 1 => "1 machine".to_owned(),
-@@ -910,6 +957,19 @@ fn app_tile(
-     })
++        let Some(name) = text
++            .strip_prefix("Started ")
++            .filter(|name| !name.is_empty() && !name.contains(' '))
++            .map(str::to_owned)
++        else {
++            return;
++        };
++        if self.worker.send(Order::Apps(name.clone())) {
++            self.asked.insert(name.clone(), (Instant::now(), None));
++            self.busy = Some(format!("Waiting for {name}'s apps"));
++            self.status = None;
++            self.pending_start = Some(name);
++        }
++    }
++
+     fn order(&mut self, doing: String, order: Order) {
+         if self.worker.send(order) {
+             self.busy = Some(doing);
+@@ -156,6 +183,17 @@ impl MachinesModel {
+     }
  }
  
 +/// What the bar says once a machine that just started has listed its apps.
-+pub(crate) fn started_after_apps(
-+    name: &str,
-+    apps: &Result<Vec<crate::GuestApp>, String>,
-+) -> Result<String, String> {
++#[cfg(not(target_arch = "wasm32"))]
++pub(crate) fn started_after_apps(name: &str, apps: &AppList) -> Result<String, String> {
 +    match apps {
 +        Ok(_) => Ok(format!("Started {name}")),
-+        Err(error) => {
-+            Err(format!("{name} is running, but its apps could not be listed: {error}"))
-+        }
++        Err(error) => Err(format!(
++            "{name} is running, but its apps could not be listed: {error}"
++        )),
 +    }
 +}
 +
- /// A label's colour as egui draws it.
- pub fn colour(label: Label) -> egui::Color32 {
-     let [r, g, b] = label.rgb();
-@@ -1001,6 +1061,17 @@ mod tests {
-         }
+ #[cfg(target_arch = "wasm32")]
+ impl MachinesModel {
+     /// Takes in what the thread has said: nothing in a browser.
+@@ -171,3 +209,19 @@ impl MachinesModel {
+         self.form = None;
      }
- 
+ }
++
++#[cfg(all(test, not(target_arch = "wasm32")))]
++mod tests {
++    use super::started_after_apps;
++
 +    #[test]
 +    fn started_waits_until_the_app_list_arrives() {
 +        assert_eq!(
@@ -125,12 +105,9 @@ index e5e33a5..8a1b998 100644
 +        assert!(error.contains("could not be listed"), "{error}");
 +        assert!(error.contains("guest agent is down"), "{error}");
 +    }
-+
-     #[test]
-     fn a_new_machine_gets_a_free_name_and_label() {
-         let mut app = MachinesApp::new();
++}
 diff --git a/crates/derisk-store/src/app.rs b/crates/derisk-store/src/app.rs
-index 936e9ef..1e8ce02 100644
+index 6c12219..0ae8359 100644
 --- a/crates/derisk-store/src/app.rs
 +++ b/crates/derisk-store/src/app.rs
 @@ -631,6 +631,14 @@ impl StoreApp {
