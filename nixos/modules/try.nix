@@ -68,7 +68,17 @@ in
         services.losos-try-attach = {
           description = "Attach the ephemeral Try LosOS Desktop disk";
           wantedBy = [ "initrd.target" ];
-          after = [ "systemd-udev-settle.service" ];
+          # A unit with default dependencies runs after sysinit.target, which
+          # waits for veritysetup.target, which waits for the unit this one has
+          # to precede: systemd breaks that cycle by dropping a job, and on
+          # one boot it dropped systemd-veritysetup@usr.service, so repart
+          # never ran and every boot (Try or not) timed out on
+          # /dev/gpt-auto-root. Order it by hand instead.
+          unitConfig.DefaultDependencies = false;
+          after = [
+            "systemd-modules-load.service"
+            "systemd-udev-settle.service"
+          ];
           # The verity mapping, repart and gpt-auto all have to see the
           # snapshot and its partition nodes.
           before = [
