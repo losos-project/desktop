@@ -14,6 +14,7 @@
 {
   lib,
   stdenv,
+  losos-workspace,
   rustPlatform,
   # build.rs's inputs, each a value or a file; null leaves it out.
   updateUrl ? null,
@@ -33,13 +34,17 @@ rustPlatform.buildRustPackage (
     pname = "losos-windows-installer";
     version = "0.1.0";
 
-    src = lib.cleanSourceWith {
-      src = ../../src/losos-windows-installer;
-      # A local `cargo build` leaves target/ beside the sources.
-      filter = path: _type: baseNameOf path != "target";
-    };
+    inherit (losos-workspace) src;
 
-    cargoLock.lockFile = ../../src/losos-windows-installer/Cargo.lock;
+    inherit (losos-workspace) cargoLock;
+    cargoBuildFlags = [
+      "-p"
+      "losos-windows-installer"
+    ];
+    cargoTestFlags = [
+      "-p"
+      "losos-windows-installer"
+    ];
 
     # The suite works on files: the release's signature with the real key and
     # manifest, the layout, a FAT filesystem and an xz image written into a

@@ -7,11 +7,12 @@
 #
 # Called through pkgsCross.mingwW64, as losos-windows-installer.nix is, and
 # linked by mingw's GNU ld, not mold, which writes only ELF. Built from
-# src/app-windows, a cargo workspace whose Cargo.lock pins every crate with
-# its SHA-256.
+# src/app-windows, a member of the root workspace, whose Cargo.lock pins every
+# crate with its SHA-256.
 {
   lib,
   nasm,
+  losos-workspace,
   rustPlatform,
   windows,
 }:
@@ -20,9 +21,9 @@ rustPlatform.buildRustPackage {
   pname = "windows-app-server";
   version = "0.1.0";
 
-  src = ../../src/app-windows;
+  inherit (losos-workspace) src;
 
-  cargoLock.lockFile = ../../src/app-windows/Cargo.lock;
+  inherit (losos-workspace) cargoLock;
 
   cargoBuildFlags = [
     "-p"
