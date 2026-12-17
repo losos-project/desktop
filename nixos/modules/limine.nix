@@ -46,10 +46,8 @@ let
     efiArch = arch.efi;
   };
 
-  art = import ../branding {
-    inherit pkgs;
-    name = config.system.nixos.distroName;
-  };
+  # The salmon Limine centres on the dark ground (losos-project/common).
+  wallpaper = config.losos.common.branding.art.framed "640x420";
 
   limineMenu = pkgs.writeShellApplication {
     name = "losos-limine-menu";
@@ -70,7 +68,7 @@ let
       export LOSOS_NAME=${lib.escapeShellArg config.system.nixos.distroName}
       export LOSOS_BIOS=${if arch.name == "x86_64" then "1" else "0"}
       export LOSOS_LIMINE=${pkgs.limine}
-      export LOSOS_WALLPAPER=${art}/limine/salmon.png
+      export LOSOS_WALLPAPER=${wallpaper}
       ${builtins.readFile ./limine-menu.sh}
     '';
   };
@@ -107,7 +105,7 @@ let
     sb.removable "${efi}/limine.efi"
     // {
       "/EFI/losos/${sb.secondStage}" = "${efi}/limine.efi";
-      "/limine/salmon.png" = "${art}/limine/salmon.png";
+      "/limine/salmon.png" = "${wallpaper}";
       "/limine.conf" = stubConf;
       "/EFI/BOOT/limine.conf" = stubConf;
       "/EFI/losos/limine.conf" = stubConf;
@@ -405,7 +403,7 @@ in
 {
   system.build.limine = {
     inherit
-      art
+      wallpaper
       efi
       starters
       update

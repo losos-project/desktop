@@ -58,10 +58,10 @@
     distroName = "LosOS Desktop";
   };
 
-  # The system is an image. It cannot be rebuilt in place, and it carries no
-  # Nix: an update is a new image, not a switch.
-  nix.enable = false;
-  system.switch.enable = false;
+  # The image cannot be rebuilt in place and carries no Nix: an update is a
+  # new image, not a switch. LosOS's layout turns both on (rebuild.nix).
+  nix.enable = lib.mkDefault false;
+  system.switch.enable = lib.mkDefault false;
 
   # /etc is an overlay of the generated tree rather than files written by an
   # activation script, which is what lets it be assembled without perl and

@@ -22,7 +22,7 @@ use std::thread;
 use serde_json::{Value, json};
 
 use crate::problem::{self, Problem};
-use crate::{Progress, Report, System, Target};
+use crate::{Progress, Report, Target};
 
 /// What the person adds is quoted under this, before the report.
 const NOTE_HEADING: &str = "From the person using it:";
@@ -126,7 +126,7 @@ pub fn run(
                 let thread = thread::spawn(move || {
                     let tell = |progress| {
                         let _ = events.send(match progress {
-                            Progress::SignIn { uri, code } => {
+                            Progress::SignIn { uri, code, .. } => {
                                 json!({"event": "report_sign_in", "uri": uri, "code": code})
                             }
                             Progress::Sent { url, existing } => {
@@ -134,7 +134,7 @@ pub fn run(
                             }
                         });
                     };
-                    let body = crate::with_note(&report, NOTE_HEADING, &note);
+                    let body = report.with_note(NOTE_HEADING, &note);
                     if let Err(e) = crate::send(&target, &report, &body, &scratch, &stop, tell) {
                         let _ = events.send(report_failed(e));
                     }
@@ -164,7 +164,7 @@ pub fn run(
 
 /// [`run`] on stdin and stdout, reading this machine for each report.
 pub fn serve_stdio(config: &Config) {
-    let system = System::read(crate::this_release());
+    let system = crate::this_system(crate::this_release());
     run(
         config,
         std::io::stdin().lock(),

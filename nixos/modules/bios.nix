@@ -74,5 +74,6 @@ lib.mkIf (arch.name == "x86_64") {
     SizeMaxBytes = "1M";
   };
 
-  systemd.generators.losos-bios-esp = espGenerator;
+  # LosOS's layout mounts its ESP at /boot from fstab (grub.nix).
+  systemd.generators.losos-bios-esp = lib.mkIf (!config.losos.storage.stateless) espGenerator;
 }

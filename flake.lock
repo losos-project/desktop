@@ -9,10 +9,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797420878,
-        "narHash": "sha256-3Wh+5pezo9UTQ3XHpCxG9yMoOm8S++BXXzDCohP/56Y=",
+        "lastModified": 1797435204,
+        "narHash": "sha256-Fb5JR1jlSePkz3Fd5fIRkEkI/iF+01pQk/RZVObQvDg=",
         "ref": "refs/heads/main",
-        "rev": "d24c04020b0ab3b4982bcc887d79bf0a4cf7071c",
+        "rev": "879a1ec7d569be09c35f1520a1d8424ac9639bf4",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/common"
@@ -30,11 +30,12 @@
         "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
         "ref": "refs/heads/master",
         "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
-        "revCount": 912,
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/ipetkov/crane"
       },
       "original": {
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/ipetkov/crane"
       }
@@ -45,12 +46,13 @@
         "lastModified": 1797494702,
         "narHash": "sha256-YXnrGF6l63yvKrh9wcU8OR/fOKQABZvU9vrN6ynhWaY=",
         "ref": "refs/heads/main",
-        "rev": "4d657eed9d0c6b6d20b4ec9d77bc5267fa8708f7",
-        "revCount": 664,
+        "rev": "a996e1812886df8a316cf7830b4eaf7e0f5ff98f",
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/derisk"
       },
       "original": {
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/derisk"
       }
@@ -84,12 +86,13 @@
         "narHash": "sha256-TetXFnXxmM3L8lm03XNcSxiGYZ7LJ1+Bt5W51j8r0JE=",
         "ref": "main",
         "rev": "c9796ad0cd4d4128daa9c77e722581ad1a5752c2",
-        "revCount": 47,
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/flatkvm"
       },
       "original": {
         "ref": "main",
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/flatkvm"
       }
@@ -148,11 +151,12 @@
         "narHash": "sha256-ph2K3lnCUUk/bymtASTUmz9jtWVlHgzTfxyFO6Zsrw0=",
         "ref": "refs/heads/main",
         "rev": "2d484846374e7b605c47cdc543d245397a84e609",
-        "revCount": 260,
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/mcsapi"
       },
       "original": {
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/mcsapi"
       }
@@ -177,11 +181,12 @@
         "narHash": "sha256-n9Pk8l8CdK/q9DN7sMEebvD6hoLaILphUCyHZWYqMho=",
         "ref": "refs/heads/master",
         "rev": "2c9f5411497e93d466f2f5c27b89c5442c310924",
-        "revCount": 245,
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/pm"
       },
       "original": {
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/pm"
       }
