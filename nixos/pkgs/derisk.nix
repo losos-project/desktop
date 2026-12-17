@@ -85,7 +85,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-ze55a1ShAZKxfQUDnb0xuukzrHCbu40ZmojIzgoIulc=";
+  cargoHash = "sha256-Tf9fCLbJvrI3bTSquykMA6DrrF8XUI5yMWZ3Vonmuho=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -418,6 +418,11 @@ rustPlatform.buildRustPackage {
     libxkbcommon
     wayland
     libGL
+    # The top bar is GPUI's, drawn inside the session (smithay-gpui): its
+    # X11 backend links libxcb, and fontconfig lists the fonts.
+    libxcb
+    libx11
+    fontconfig
     libinput
     udev
     libgbm
@@ -436,7 +441,9 @@ rustPlatform.buildRustPackage {
   # time rather than linking them, so nothing puts them on the RUNPATH and the
   # session would die looking for them. First-boot setup dlopens libpwquality,
   # as homed does, to say a password homed would refuse is too weak while it
-  # is typed (docs/first-boot.md).
+  # is typed (docs/first-boot.md). GPUI, which draws the top bar, dlopens
+  # Vulkan's loader (the ICDs come from hardware.graphics), fontconfig and the
+  # X11 libraries by name too.
   postFixup = ''
     patchelf --add-rpath ${
       lib.makeLibraryPath [
@@ -444,6 +451,13 @@ rustPlatform.buildRustPackage {
         libxkbcommon
         libGL
         libpwquality
+        vulkan-loader
+        fontconfig
+        libxcb
+        libx11
+        libxcursor
+        libxi
+        libxrandr
       ]
     } $out/bin/derisk
   '';
