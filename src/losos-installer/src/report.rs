@@ -6,15 +6,13 @@
 //! is. derisk shows the whole text before anything is sent, and nothing in
 //! it is collected that the person cannot read there.
 //!
-//! Signing in and filing it, the fingerprint that makes the same failure one
-//! issue, and taking addresses out are losos-report's, which the desktop
-//! reports its own problems with (`src/losos-report`).
+//! The report's text, signing in and filing it, the fingerprint that makes
+//! the same failure one issue, and taking addresses out are losos-report's,
+//! which the desktop reports its own problems with (`src/losos-report`), and
+//! through it LosOS's shared core.
 use std::collections::VecDeque;
 
-pub use losos_report::{
-    BODY_LIMIT, Progress, Report, System, Target, fenced, fingerprint, normalise,
-    os_release_version, redact, send, with_note,
-};
+pub use losos_report::{OsRelease, Progress, Report, System, Target, send, this_system};
 
 /// How many lines of the tools' output a report carries.
 pub const LOG_LINES: usize = 300;
@@ -39,52 +37,13 @@ pub struct Failure {
 /// The report for `failure` on `system`, with `journal` (the boot's
 /// warnings and errors) at the end.
 pub fn build(failure: &Failure, system: &System, journal: &[String]) -> Report {
-    let fingerprint = fingerprint(&failure.step, &failure.message);
-    let first = failure.message.lines().next().unwrap_or("").trim();
-    let short: String = first.chars().take(72).collect();
-    let ellipsis = if first.chars().count() > 72 {
-        "…"
-    } else {
-        ""
+    let failed = losos_report::Failure {
+        step: failure.step.clone(),
+        position: failure.position,
+        message: failure.message.clone(),
+        log: failure.log.iter().cloned().collect(),
     };
-    let title = format!("Installer: {short}{ellipsis} [{fingerprint}]");
-
-    let mut body = format!(
-        "The install stopped at **{}** (step {} of {}):\n\n{}\n\n",
-        failure.step,
-        failure.position.0,
-        failure.position.1,
-        failure
-            .message
-            .lines()
-            .map(|l| format!("> {l}"))
-            .collect::<Vec<_>>()
-            .join("\n"),
-    );
-    body.push_str(&system.table(&[("Disk", &failure.disk)]));
-
-    // The log first: it is what says why. The journal gets what is left.
-    let log: Vec<String> = failure.log.iter().cloned().collect();
-    let remaining = BODY_LIMIT.saturating_sub(body.len() + 400);
-    let log_block = fenced(&log, remaining * 2 / 3);
-    let journal_block = fenced(journal, remaining.saturating_sub(log_block.len()));
-    body.push_str(&format!(
-        "\n<details><summary>Install output ({} lines)</summary>\n\n{log_block}\n\n</details>\n",
-        log.len()
-    ));
-    if !journal.is_empty() {
-        body.push_str(&format!(
-            "\n<details><summary>Journal warnings and errors from this boot</summary>\n\n{journal_block}\n\n</details>\n"
-        ));
-    }
-    body.push_str(&format!(
-        "\n<sub>Sent by the LosOS installer. Fingerprint {fingerprint}: reports of the same failure are added here as comments.</sub>\n"
-    ));
-    Report {
-        title,
-        body: redact(&body),
-        fingerprint,
-    }
+    failed.report(system, &[("Disk", &failure.disk)], &(), journal)
 }
 
 /// The boot's warnings and errors, oldest first.
@@ -130,13 +89,16 @@ mod tests {
         assert!(report.body.contains(&format!("line {} ", LOG_LINES - 1)));
         assert!(report.body.contains("earlier lines left out"));
         assert!(report.body.len() < 65_536);
+        assert!(report.body.contains("| Disk | QEMU HARDDISK, 21.5 GB |"));
         assert_eq!(
-            os_release_version("NAME=x\nIMAGE_VERSION=\"20261027.081500\"\n").as_deref(),
+            OsRelease("NAME=x\nIMAGE_VERSION=\"20261027.081500\"\n")
+                .version()
+                .as_deref(),
             Some("20261027.081500")
         );
-        assert_eq!(os_release_version("NAME=x\n"), None);
-        let noted = with_note(&report, NOTE_HEADING, "It froze\nat 3%");
+        assert_eq!(OsRelease("NAME=x\n").version(), None);
+        let noted = report.with_note(NOTE_HEADING, "It froze\nat 3%");
         assert!(noted.starts_with("**From the person installing:**\n\n> It froze\n> at 3%\n\n"));
-        assert_eq!(with_note(&report, NOTE_HEADING, "  "), report.body);
+        assert_eq!(report.with_note(NOTE_HEADING, "  "), report.body);
     }
 }

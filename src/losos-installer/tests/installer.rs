@@ -910,12 +910,11 @@ fn a_report_signs_in_then_files_an_issue() {
     };
     let scratch = Scratch::new("report");
     let report = a_report();
-    let said = std::sync::Mutex::new(Vec::new());
-    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let (said, cancel) = (std::sync::Mutex::new(Vec::new()), std::sync::atomic::AtomicBool::new(false));
     report::send(
         &target,
         &report,
-        &report::with_note(&report, report::NOTE_HEADING, "It stopped at 3%"),
+        &report.with_note(report::NOTE_HEADING, "It stopped at 3%"),
         &scratch.0,
         &cancel,
         |p| said.lock().unwrap().push(p),
@@ -927,6 +926,7 @@ fn a_report_signs_in_then_files_an_issue() {
             report::Progress::SignIn {
                 uri: "https://github.com/login/device".into(),
                 code: "WDJB-MJHT".into(),
+                expires: 900,
             },
             report::Progress::Sent {
                 url: "https://github.com/losos-project/desktop/issues/7".into(),

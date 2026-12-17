@@ -2,6 +2,9 @@
 
 `nixos/modules/kernel-hardening.nix` turns on three of the kernel's own
 defences in every image: signed modules, a strict IOMMU, and locked-down BPF.
+It does so through the hardening module of
+[losos-project/common](https://github.com/losos-project/common), which LosOS
+uses too, and takes only these parts of it.
 It can also turn on lockdown, which is off by default so that
 [saving power on battery](battery.md) can undervolt the CPU. The
 [security report](security-report.md) checks each of them.

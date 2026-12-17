@@ -14,7 +14,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use crate::{BODY_LIMIT, Report, System, fenced, fingerprint, redact};
+use crate::{Limit, LogLines, Report, ReportText, Source, System};
 
 /// How many journal lines a report carries.
 pub const JOURNAL_LINES: usize = 200;
@@ -242,25 +242,6 @@ pub fn gather(problem: &Problem) -> Evidence {
     }
 }
 
-/// `unit` with its instance taken out, `app-derisk-org.foo@3.service` as
-/// `app-derisk-org.foo@.service`, so every instance is the same problem.
-fn template(unit: &str) -> String {
-    match (unit.split_once('@'), unit.rsplit_once('.')) {
-        (Some((name, _)), Some((_, kind))) => format!("{name}@.{kind}"),
-        _ => unit.to_owned(),
-    }
-}
-
-/// `text` cut to `max` characters, with an ellipsis when it was longer.
-fn short(text: &str, max: usize) -> String {
-    let first = text.lines().next().unwrap_or("").trim();
-    if first.chars().count() > max {
-        format!("{}…", first.chars().take(max).collect::<String>())
-    } else {
-        first.to_owned()
-    }
-}
-
 /// The report for `problem` on `system`, from `evidence`.
 pub fn build(problem: &Problem, system: &System, evidence: &Evidence) -> Report {
     let unit = evidence.unit.as_ref();
@@ -269,9 +250,12 @@ pub fn build(problem: &Problem, system: &System, evidence: &Evidence) -> Report 
         .unwrap_or("");
     let (title, fingerprint, mut body) = match problem {
         Problem::NotResponding { app, seconds, .. } => {
-            let fingerprint = fingerprint("not responding", app);
+            let fingerprint = app.fingerprint_in("not responding");
             (
-                format!("{} stopped responding [{fingerprint}]", short(app, 72)),
+                format!(
+                    "{} stopped responding [{fingerprint}]",
+                    app.first_line_within(Limit::Subject.chars())
+                ),
                 fingerprint,
                 format!(
                     "A window of **{app}** stopped answering the desktop: the compositor's check \
@@ -280,16 +264,19 @@ pub fn build(problem: &Problem, system: &System, evidence: &Evidence) -> Report 
             )
         }
         Problem::Failed { unit: name, user } => {
-            let template = template(name);
+            let template = name.unit_template();
             let why = if result.is_empty() { "failed" } else { result };
-            let fingerprint = fingerprint("failed", &format!("{template} {why}"));
+            let fingerprint = format!("{template} {why}").fingerprint_in("failed");
             let kind = if *user {
                 "user service"
             } else {
                 "system service"
             };
             (
-                format!("{} failed ({why}) [{fingerprint}]", short(&template, 72)),
+                format!(
+                    "{} failed ({why}) [{fingerprint}]",
+                    template.first_line_within(Limit::Subject.chars())
+                ),
                 fingerprint,
                 format!("The {kind} **{name}** failed: `{why}`.\n\n"),
             )
@@ -300,12 +287,12 @@ pub fn build(problem: &Problem, system: &System, evidence: &Evidence) -> Report 
             seconds,
             ..
         } => {
-            let fingerprint = fingerprint(&format!("stuck {app}"), action);
+            let fingerprint = action.fingerprint_in(&format!("stuck {app}"));
             (
                 format!(
                     "{}: \"{}\" never finished [{fingerprint}]",
-                    short(app, 40),
-                    short(action, 48)
+                    app.first_line_within(40),
+                    action.first_line_within(48)
                 ),
                 fingerprint,
                 format!(
@@ -338,36 +325,28 @@ pub fn build(problem: &Problem, system: &System, evidence: &Evidence) -> Report 
         details.push((format!("State of {}", unit.name), unit.state.clone()));
     }
     // The journal last, with whatever room is left: it is the longest.
-    let mut remaining = BODY_LIMIT.saturating_sub(body.len() + 600);
+    let mut remaining = Limit::Body.chars().saturating_sub(body.len() + 600);
     for (summary, lines) in &details {
-        let block = fenced(lines, remaining / 2);
+        let block = lines.details(summary, remaining / 2);
         remaining = remaining.saturating_sub(block.len());
-        body.push_str(&format!(
-            "\n<details><summary>{summary}</summary>\n\n{block}\n\n</details>\n"
-        ));
+        body.push_str(&block);
     }
-    if !evidence.journal.is_empty() {
-        let from = if unit_name.is_empty() {
-            "the process".to_owned()
-        } else {
-            unit_name.to_owned()
-        };
-        let count = match evidence.journal.len() {
-            1 => "1 line".to_owned(),
-            n => format!("{n} lines"),
-        };
-        body.push_str(&format!(
-            "\n<details><summary>Journal of {from} from this boot ({count})</summary>\n\n{}\n\n</details>\n",
-            fenced(&evidence.journal, remaining)
-        ));
-    }
-    body.push_str(&format!(
-        "\n<sub>Sent from LosOS Desktop. Fingerprint {fingerprint}: reports of the same problem \
-         are added here as comments.</sub>\n"
+    let from = if unit_name.is_empty() {
+        "the process"
+    } else {
+        unit_name
+    };
+    body.push_str(&evidence.journal.details(
+        &format!(
+            "Journal of {from} from this boot ({})",
+            evidence.journal.counted()
+        ),
+        remaining,
     ));
+    body.push_str(&Source::Desktop.footer(&fingerprint, "problem"));
     Report {
         title,
-        body: redact(&body),
+        body: body.redacted(&[]),
         fingerprint,
     }
 }

@@ -61,9 +61,12 @@
     crane.url = "git+https://github.com/ipetkov/crane";
     crane.flake = false;
 
-    # Code the box (dasmatus/losos) and this OS share: system administration
-    # without root (system-control.nix) and LosOS's layout (storage.nix,
-    # grub.nix). Its own inputs as git+https, for the api.github.com reason above.
+    # Code the box (dasmatus/losos) and this OS share: here, the brand, the
+    # kernel hardening and system administration without root
+    # (nixos/common-modules.nix). Its own
+    # inputs are the ones this flake already has, as git+https for the
+    # api.github.com reason above; disko and impermanence only matter to
+    # the modules this OS does not import.
     common = {
       url = "git+https://github.com/losos-project/common?shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -79,6 +82,7 @@
       url = "git+https://github.com/nix-community/home-manager?ref=master&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
   };
 
   outputs =
@@ -142,7 +146,8 @@
       # Secure Boot off, as they always have.
       secureBootKey = builtins.getEnv "LOSOS_SECURE_BOOT_KEY";
 
-      # What release images take from the proxy's URL, a CI repository variable.
+      # What the images built for release take from the proxy's URL, which
+      # is a repository variable in CI rather than anything written here.
       proxySettings =
         lib.optionalAttrs (proxyUrl != "") {
           losos.ping.url = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/ping";
@@ -202,16 +207,8 @@
       configOf = system: self.nixosConfigurations."losos-desktop-${archOf system}".config;
     in
     {
-      nixosModules.default.imports = [
-        ./nixos/modules
-        common.nixosModules.disko
-        common.nixosModules.impermanence
-        common.nixosModules.updates
-        common.nixosModules.boot-assessment
-        common.nixosModules.branding
-        common.nixosModules.system-control
-      ];
-      nixosModules.gsi = ./nixos/halium;
+      # The OS and the GSI, each with its modules from losos-project/common.
+      nixosModules = import ./nixos/common-modules.nix { inherit common; };
 
       overlays.default = import ./nixos/pkgs;
 
@@ -344,7 +341,7 @@
         // lib.optionalAttrs (system == "x86_64-linux") {
           boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
-          hardware = pkgs.testers.runNixOSTest ./nixos/tests/hardware.nix;
+          hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
           # The same image on a legacy BIOS, started by Limine (bios.nix).
           boot-bios = pkgs.testers.runNixOSTest (import ./nixos/tests/boot-bios.nix { inherit self; });
           # The same image with Secure Boot on: shim, the signed Limine and
