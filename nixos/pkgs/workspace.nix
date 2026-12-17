@@ -43,10 +43,9 @@ let
     # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
     outputHashes."git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
       "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
-    # LosOS's installer core (src/losos-installer/src/stateless/), at the rev
-    # flake.lock's `common` input locks, so the two hashes match.
-    outputHashes."git+https://github.com/losos-project/common?rev=879a1ec7d569be09c35f1520a1d8424ac9639bf4#879a1ec7d569be09c35f1520a1d8424ac9639bf4" =
-      "sha256-Fb5JR1jlSePkz3Fd5fIRkEkI/iF+01pQk/RZVObQvDg=";
+    # The report core (src/losos-report), from losos-project/common.
+    outputHashes."git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
+      "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
     # libvirt's own protocol, from the code LosOS and Desktop share
     # (src/losos-machine).
     outputHashes."git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1" =

@@ -1,13 +1,8 @@
 # The installer: a small live system on its own ISO, which partitions a disk
-# with systemd-repart and fills it with systemd-sysupdate.
-#
-# It used to be the image itself, booted from a stick with a second UKI whose
-# command line said `losos.install`, copying its own /usr onto the target with
-# CopyBlocks=. That medium was the whole desktop, and it installed whatever
-# version the stick happened to be written with. It is not coming back:
-# installing is now an update into an empty slot, from the channel, from GHCR
-# or from a release copy on the ISO when the build had the update signing key
-# (image.nix, installer-embedded-release.nix).
+# with systemd-repart and fills it with systemd-sysupdate. Installing is an
+# update into an empty slot, from the channel, from GHCR or from a release
+# copy on the ISO when the build had the update signing key (image.nix,
+# installer-embedded-release.nix).
 #
 # This module is the OS's half, the half that decides what is written. The
 # repart definitions are disk.nix's own ESP and /usr slots, and the transfers are
@@ -21,6 +16,7 @@
   lib,
   pkgs,
   modulesPath,
+  commonModules, # losos-project/common's, as the OS takes them
   ...
 }:
 
@@ -93,25 +89,21 @@ let
   # here reads the same as its original in /etc/sysupdate.d.
   sysupdateFormat = pkgs.formats.ini { listToValue = toString; };
 
-  # Limine, as limine.nix puts it on the image's ESP, with shim, MokManager
-  # and the certificate when the image is signed for Secure Boot, and on
-  # x86_64 Limine's BIOS stage file: the BIOS boot code itself lives in the
-  # BIOS boot partition.
-  # The UKI is not in this set (repart-verity-store.nix adds it later), which
-  # is as it should be: sysupdate installs the UKI, counted, like any update.
+  # Limine as limine.nix puts it on the image's ESP: shim, MokManager and the
+  # certificate when signed for Secure Boot, and on x86_64 Limine's BIOS stage
+  # file (the boot code lives in the BIOS boot partition). The UKI is not here
+  # (repart-verity-store.nix adds it): sysupdate installs it, counted.
   espFiles = lib.mapAttrsToList (
     target: file: "${file.source}:${target}"
   ) config.image.repart.partitions.${partitionIds.esp}.contents;
 
   # The ESP and both /usr slots, and nothing else. Root, /home and swap are
-  # made by the installed system's first boot, from disk.nix, as they are for
-  # an image written with dd. Both slots are created at their full size and
-  # labelled `_empty`, the label sysupdate looks for when it needs a partition
-  # to write a version into. Slot B has to be here too, though nothing is
-  # written to it yet: sysupdate refuses a disk with fewer than two partitions
-  # of a type it updates ("less than two partition slots"), and its own
-  # definitions are the ones first boot would make it from, so first boot finds
-  # it already there.
+  # made by the installed system's first boot, from disk.nix, as for an image
+  # written with dd. Both slots are made at full size and labelled `_empty`,
+  # the label sysupdate looks for when it needs a partition to write into.
+  # Slot B must be here though nothing is written to it yet: sysupdate refuses
+  # a disk with fewer than two partitions of a type it updates ("less than two
+  # partition slots"), and first boot, whose definitions match, finds it there.
   repartPartitions =
     let
       inherit (config.systemd.repart) partitions;
@@ -132,10 +124,9 @@ let
       };
       inherit (partitions) "22-usr-verity-b" "23-usr-b";
     }
-    # The BIOS boot partition Limine's stage goes in on a legacy BIOS PC, laid
-    # out as image.nix lays out the image's (bios.nix). First boot has no
-    # definition of it, and leaves it be as it leaves any partition it does
-    # not know.
+    # The BIOS boot partition for Limine's stage on a legacy BIOS PC, laid out
+    # as image.nix lays out the image's (bios.nix). First boot has no definition
+    # of it, and leaves it be as it leaves any partition it does not know.
     // lib.optionalAttrs (config.image.repart.partitions ? "05-bios-boot") {
       "05-bios-boot" = config.image.repart.partitions."05-bios-boot".repartConfig;
     };
@@ -182,13 +173,12 @@ let
       Target = target // moved;
     };
 
-  # The installed system's own definitions, all of them, for an install
-  # that encrypts root (src/losos-installer's encrypt.rs): it then makes
-  # root, /home and swap itself, as first boot would, and only this drop-in
-  # differs, making root LUKS2 locked to the TPM. That slot is the
-  # installer's to replace with one that also asks for the person's PIN.
-  # First boot leaves the volume as it finds it: repart's Encrypt= applies
-  # to partitions it creates.
+  # The installed system's own definitions, all of them, for an install that
+  # encrypts root (src/losos-installer's encrypt.rs): it then makes root, /home
+  # and swap itself, as first boot would, and only this drop-in differs, making
+  # root LUKS2 locked to the TPM, a slot the installer replaces with one that
+  # also asks for the person's PIN. First boot leaves the volume as it finds
+  # it: repart's Encrypt= applies to partitions it creates.
   rootDefinitions = pkgs.linkFarm "losos-installer-root-repart.d" (
     lib.mapAttrsToList (name: settings: {
       name = "${name}.conf";
@@ -213,12 +203,11 @@ let
     system = null;
     modules = [
       ../installer
-      # The image's own package set, overlay and all, so the installer's
-      # systemd is the image's systemd and nothing is evaluated twice.
-      # The image's pkgs already carries nvidia.nix's allowUnfreePredicate;
-      # eval-config forbids nixpkgs.config when pkgs is injected.
+      # The image's own pkgs (overlay, nvidia.nix's allowUnfreePredicate):
+      # one systemd, one evaluation, and eval-config forbids nixpkgs.config.
       { nixpkgs.pkgs = pkgs; }
-    ];
+    ]
+    ++ commonModules;
     specialArgs.losos = {
       inherit (cfg) version channel;
       embeddedRelease = config.system.build.installerEmbeddedRelease;
