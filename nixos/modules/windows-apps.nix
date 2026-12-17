@@ -23,7 +23,7 @@ let
 
   # `podman` for everyone, which runs the real one for anyone but root. A
   # container of root's would run with the whole system's privilege, so
-  # here there are none: Podman is rootless only, as pm's podman plugin is.
+  # here there are none: Podman is rootless only.
   # Root inside a person's own rootless namespace, which Podman becomes as
   # it works, has a uid_map of its own and is let through; Podman re-runs
   # itself by its real path in any case.
@@ -60,8 +60,8 @@ lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
 
   # Podman, rootless: each person's Windows is their own container, with
   # their own image store in their home. Docker's group would make everyone
-  # in it root, so there is only Podman, run through pm
-  # (nixos/pkgs/windows-app-support.nix).
+  # in it root, so there is only Podman, which the app and its setup run
+  # with podman-compose (nixos/pkgs/windows-app-support.nix).
   virtualisation.podman.enable = true;
   # Nor root's Podman API, whose socket NixOS opens to the podman group: a
   # rootful daemon by another name. Each person's own socket stays.
