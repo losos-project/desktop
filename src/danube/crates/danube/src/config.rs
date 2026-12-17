@@ -26,6 +26,10 @@ pub struct Settings {
     /// How many connections aria2 splits a download over; one per
     /// hardware thread when unset.
     pub connections: Option<usize>,
+    /// Global Privacy Control: every request carries `Sec-GPC: 1` and
+    /// pages read `navigator.globalPrivacyControl` as `true`
+    /// (webkit/gpc.rs). On by default.
+    pub gpc: bool,
 }
 
 impl Default for Settings {
@@ -35,6 +39,7 @@ impl Default for Settings {
             jit: false,
             aria2: true,
             connections: None,
+            gpc: true,
         }
     }
 }
@@ -53,6 +58,7 @@ impl Settings {
             match key {
                 "home" if !value.is_empty() => self.home = value.into(),
                 "javascript.jit" => self.jit = value == "true",
+                "privacy.gpc" => self.gpc = value != "false",
                 "downloads.aria2" => self.aria2 = value != "false",
                 "downloads.connections" => {
                     self.connections = value.parse().ok().filter(|&n: &usize| n > 0)
@@ -133,6 +139,16 @@ mod tests {
         assert_eq!(s.home, "about:blank");
         s.apply("home = https://start.example/\nsearch = google\n");
         assert_eq!(s.home, "https://start.example/");
+    }
+
+    #[test]
+    fn global_privacy_control_is_on_until_turned_off() {
+        let mut s = Settings::default();
+        assert!(s.gpc);
+        s.apply("privacy.gpc = false\n");
+        assert!(!s.gpc);
+        s.apply("privacy.gpc = true\n");
+        assert!(s.gpc);
     }
 
     #[test]

@@ -1,9 +1,9 @@
 # Danube, the OS's web browser, on WPE WebKit (docs/danube.md): the
-# browser, and the Hakoniwa launcher that sandboxes it and each of WebKit's
-# web processes.
+# browser, the web process extension that sends Global Privacy Control, and
+# the Hakoniwa launcher that sandboxes it and each of WebKit's web processes.
 [workspace]
 resolver = "2"
-members = ["crates/danube", "crates/danube-sandbox"]
+members = ["crates/danube", "crates/danube-gpc", "crates/danube-sandbox"]
 
 [workspace.dependencies]
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
