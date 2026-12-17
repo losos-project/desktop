@@ -1,0 +1,6 @@
+# Fetch git dependencies (Zed's GPUI is most of a gigabyte of history) with
+# depth 1. Cargo can only do that on nightly; a stable Cargo ignores this
+# table, and the Nix builds fetch shallow through their own fetchers.
+[unstable]
+gitoxide = { fetch = true }
+git = { shallow_deps = true }
