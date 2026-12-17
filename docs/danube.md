@@ -359,6 +359,30 @@ failed load or a dead web process ends the run with the reason on stderr, and
 derisk falls back to its own background. Stdout carries only frames, and the
 web processes write to stderr.
 
+## Privacy signal
+
+Danube tells every site not to sell or share what it learns about you, with
+[Global Privacy Control](https://globalprivacycontrol.org). Every request, a
+page's own, its images and scripts, its `fetch` calls and the redirects they
+follow, carries `Sec-GPC: 1`, and `navigator.globalPrivacyControl` is `true` in
+every frame, an extension's pages included, before the page's own scripts run.
+It is on by default. `privacy.gpc = false` in the [settings](#settings) stops
+sending it and stops showing it, together.
+
+WPE WebKit 2.54 has no setting for it. (2.56 adds
+`WebKitWebsitePolicies:global-privacy-control`, and this can go when the
+machine's WebKit has it.) So the work is a web process extension, `danube-gpc`
+in `src/danube/crates/danube-gpc`, a shared library WebKit loads into each web
+process. It signs each request in the page's `send-request` signal and defines
+the property when WebKit clears a frame's window object. The browser points
+WebKit at the directory that holds it, `lib/danube` beside its `bin`, or
+`DANUBE_EXTENSIONS_DIR`, and shows the web processes that directory read-only.
+WebKit loads every library in the directory, so nothing else goes there. If the
+library is missing, Danube logs it and sends nothing, rather than claim to.
+
+It doesn't reach web workers, which have their own `navigator`, and a Danube
+machine made before this existed has no extension until it is set up again.
+
 ## Sandbox and hardening
 
 Danube uses two sandboxes, both built with the
@@ -437,6 +461,7 @@ and `losos.danube.jit` were removed because nothing set them.
 | --- | --- |
 | `home` | What a new tab opens (an empty page by default) |
 | `javascript.jit` | `true` turns JavaScriptCore's JIT compilers on |
+| `privacy.gpc` | `false` stops sending and showing Global Privacy Control, which is on by default ([Privacy signal](#privacy-signal)) |
 | `downloads.aria2` | `false` leaves downloads to WebKit's own downloader, one connection each (on by default) |
 | `downloads.connections` | How many connections aria2 splits a download over (one per hardware thread by default; at most 16 go to one server) |
 
