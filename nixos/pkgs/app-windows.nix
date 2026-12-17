@@ -3,12 +3,12 @@
 # each guest window as a window of its own, from a guest that runs an app
 # server such as macos-app-server.
 #
-# Built from src/app-windows, a cargo workspace of the protocol, the macOS
-# server and this client; only the client is built here, since the server
-# runs inside macOS. Cargo.lock pins every crate with its SHA-256, and
-# importCargoLock turns each pin into a fixed-output fetch.
+# Built from src/app-windows, whose protocol, macOS server and client are
+# members of the root workspace (workspace.nix); only the client is built
+# here, since the server runs inside macOS.
 {
   lib,
+  losos-workspace,
   rustPlatform,
   pkg-config,
   ffmpeg-headless,
@@ -17,24 +17,11 @@
   makeDesktopItem,
 }:
 
-rustPlatform.buildRustPackage {
+losos-workspace.member {
   pname = "app-windows";
   version = "0.1.0";
 
-  src = ../../src/app-windows;
-
-  cargoLock.lockFile = ../../src/app-windows/Cargo.lock;
-
-  cargoBuildFlags = [
-    "-p"
-    "app-windows"
-  ];
-  cargoTestFlags = [
-    "-p"
-    "app-windows-protocol"
-    "-p"
-    "app-windows"
-  ];
+  cargoTestExtraArgs = "-p app-windows-protocol";
 
   # bindgen reads FFmpeg's headers for the decoder's bindings.
   nativeBuildInputs = [
