@@ -183,6 +183,50 @@ certificate never verifies. With the disk attached, the installer does not
 need the network at all. The backend's `hello` names the disk as `release`,
 and derisk then skips its Network page.
 
+## Installing LosOS's layout
+
+An OS built with `losos.storage.stateless` on (LosOS's layout: a tmpfs root
+and an encrypted `/persist`, see `nixos/modules/storage.nix`) makes an ISO
+that installs that layout instead of the image, as LosOS's own installer
+does, offline. `nixos/modules/installer-stateless.nix` builds, ahead, the
+installed system once for each firmware (UEFI, and legacy BIOS on x86_64)
+and unlock (TPM2 or key file), a disko script for each firmware, and a
+manifest naming them and this flake, which the installer's live system keeps
+in `/etc/losos-installer/stateless.json`. Being there puts all of it in the
+medium's store. With the switch off there is no manifest, and the installer
+installs the image as described above.
+
+When the backend finds the manifest, an install of the disk picked runs
+through [losos-project/common](https://github.com/losos-project/common)'s
+installer core, `losos-install-core`, the same steps in the same order as
+LosOS's `losos-ctl install` (`src/losos-installer/src/stateless/`):
+
+1. it writes the disk key to `/etc/keys/persist-keyfile` on the live system,
+   2048 random bytes as 4096 hex characters with no newline, because disko
+   formats through a shell substitution that drops NUL bytes;
+2. it copies the flake and writes `install-target.nix` into it: the drive by
+   its `/dev/disk/by-id` name, the firmware, the unlock and the architecture,
+   which the installed system reads impurely (`install-target.nix`);
+3. it registers the medium's store, links `/dev/losos-install/drive0` to the
+   drive (the name the prebuilt disko script was built for) and runs the
+   script, which partitions, encrypts and mounts the drive at `/mnt`;
+4. where a TPM2 is visible, it seals a token to it with `--tpm2-pcrs=`, no
+   PCRs, so an update never locks the machine out; without one the key file
+   rides in the initrd, and the installer says that anyone with the disk can
+   read it;
+5. it binds `/mnt/persist/nix` over `/mnt/nix`, copies the key file into
+   `/persist/etc/keys`, and runs `nixos-install --system` with the medium's
+   closure for this firmware and unlock, which copies from the medium's own
+   store and downloads nothing;
+6. it lays the flake at `/persist/etc/nixos` as a git repository with one
+   commit, which the installed system rebuilds from (`rebuild.nix`).
+
+The Disk page still picks one disk and offers no choice of unlock: the
+installer takes the TPM2 where there is one. Several disks, the choice
+between TPM2 and key file, and a PIN at startup (refused on this layout for
+now) are later changes to derisk's pages; the manifest and the planner
+already take several disks.
+
 ## Starting the ISO in virt-manager
 
 virt-manager on Fedora, Arch and others starts a UEFI VM from edk2 with
@@ -267,8 +311,9 @@ from unless it is set. The backend writes the report from what it saw:
   and model, its CPU, memory and kernel, and the disk it was installing onto.
 
 The page shows the whole text before anything is sent, and the person can
-add a note of their own above it. The report is public, so MAC and IP
-addresses are replaced before it is shown. Only loopback addresses stay,
+add a note of their own above it. The report is public, so MAC, IP and e-mail
+addresses, Tor and I2P names and long runs of hex are replaced before it is
+shown. Only loopback addresses stay,
 because the installer's own mirror runs on 127.0.0.1.
 
 GitHub lets only a signed-in account open an issue. A token baked into the

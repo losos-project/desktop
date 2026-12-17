@@ -113,10 +113,10 @@ let
     CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --release \
       --manifest-path "$build/src/danube/Cargo.toml"
     install -m 0755 "$build/target/release/danube" /usr/local/bin/danube
-    install -Dm 0644 "$cdpath/org.losos.Danube.desktop" \
-      /usr/local/share/applications/org.losos.Danube.desktop
-    install -Dm 0644 "$cdpath/org.losos.Danube.svg" \
-      /usr/local/share/icons/hicolor/scalable/apps/org.losos.Danube.svg
+    # The Global Privacy Control extension, alone in WebKit's extension directory.
+    install -Dm 0755 "$build/target/release/libdanube_gpc.so" /usr/local/lib/danube/libdanube_gpc.so
+    install -Dm 0644 "$cdpath/org.losos.Danube.desktop" /usr/local/share/applications/org.losos.Danube.desktop
+    install -Dm 0644 "$cdpath/org.losos.Danube.svg" /usr/local/share/icons/hicolor/scalable/apps/org.losos.Danube.svg
 
     # The guest machinery, as the tools CD's setup.sh installs it.
     install -m 0755 "$cdpath/losos-guest-run" /usr/local/bin/losos-guest-run

@@ -53,18 +53,12 @@ fn parse(mut args: impl Iterator<Item = String>) -> miette::Result<Config> {
         Err(e) => return Err(miette!("{}: {e}", file.display())),
     };
     let saved = |key: &str| saved[key].as_str().map(str::to_owned);
-    let target = match (
-        repo.or_else(|| saved("repository")),
-        client_id.or_else(|| saved("client_id")),
-    ) {
-        (Some(repo), Some(client_id)) => Some(Target {
-            repo,
-            client_id,
-            login: login.unwrap_or_else(|| "https://github.com".to_owned()),
-            api: api.unwrap_or_else(|| "https://api.github.com".to_owned()),
-        }),
-        _ => None,
-    };
+    let target = Target::from_settings(
+        repo.or_else(|| saved("repository")).as_deref(),
+        client_id.or_else(|| saved("client_id")).as_deref(),
+        login.as_deref(),
+        api.as_deref(),
+    );
     // Private to this user: curl reads the request bodies from here, and
     // they are the person's to read before anyone else.
     let scratch = std::env::var_os("XDG_RUNTIME_DIR")

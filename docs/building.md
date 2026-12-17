@@ -77,15 +77,17 @@ image ([pm on LosOS](pm.md)).
 
 ## The Rust programs
 
-The programs under `src/losos-*` are one Cargo workspace: the `Cargo.toml` and
+The programs under `src/` (`losos-*`, the Windows installer and app-windows) are one Cargo workspace: the `Cargo.toml` and
 `Cargo.lock` at the root. `cargo build -p losos-netd` and `cargo test
 --workspace` work from the root as in any workspace, and
 [`nixos/pkgs/workspace.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace.nix)
 builds them with crane: every dependency once, then each program on top of
 it, so `nix build .#losos-netd` does not compile tokio again. A new program
 goes into `members` and gets a recipe that calls `losos-workspace.member`.
-The Windows installer, Danube, app-windows, `plugins/` and `proxy/` build for
-other targets and keep workspaces of their own.
+The Windows-only programs (the Windows installer, `windows-app-server`) are
+members too, built from the same source and lock by nixpkgs' cross-compiling
+`buildRustPackage`. Danube, `plugins/` and `proxy/` build for other targets
+and keep workspaces of their own for now.
 
 ## glibc and stock packages
 

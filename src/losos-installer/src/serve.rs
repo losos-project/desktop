@@ -41,6 +41,10 @@ use crate::disks::{self, Disk};
 use crate::encrypt;
 use crate::install::{self, Pin, Plan, Step};
 use crate::report::{self, Failure, Progress, Target};
+use crate::stateless::{
+    self,
+    medium::{MANIFEST, Medium},
+};
 
 /// What the backend was started with.
 #[derive(Debug, Clone)]
@@ -152,10 +156,10 @@ pub fn hello(config: &Config) -> Value {
     if encryption(config).is_some() {
         hello["encryption"] = json!(true);
     }
-    if let Ok(text) = std::fs::read_to_string("/run/losos-installer/livepatch-offer.json") {
-        if let Ok(offer) = serde_json::from_str::<Value>(&text) {
-            hello["livepatch"] = offer;
-        }
+    if let Ok(text) = std::fs::read_to_string("/run/losos-installer/livepatch-offer.json")
+        && let Ok(offer) = serde_json::from_str::<Value>(&text)
+    {
+        hello["livepatch"] = offer;
     }
     hello
 }
@@ -178,32 +182,6 @@ fn describe(disk: &Disk) -> String {
     }
 }
 
-/// The `report` event: what would be sent, to be shown before it is.
-pub fn report_event(target: &Target, report: &report::Report) -> Value {
-    json!({
-        "event": "report",
-        "repository": target.repo,
-        "title": report.title,
-        "body": report.body,
-    })
-}
-
-pub fn disks_event(disks: &[Disk]) -> Value {
-    let disks: Vec<Value> = disks
-        .iter()
-        .map(|d| {
-            json!({
-                "path": d.path.to_string_lossy(),
-                "name": d.name,
-                "model": d.model,
-                "size": d.size,
-                "removable": d.removable,
-            })
-        })
-        .collect();
-    json!({"event": "disks", "disks": disks})
-}
-
 pub fn steps_event(steps: &[Step]) -> Value {
     let labels: Vec<&str> = steps.iter().map(|s| s.title()).collect();
     json!({"event": "steps", "labels": labels})
@@ -222,22 +200,7 @@ pub fn step_event(steps: &[Step], step: Step, fraction: Option<f32>) -> Value {
     })
 }
 
-/// The last percentage in a line of systemd-pull's or sysupdate's output,
-/// as a fraction: "Got 45% of https://…" is 0.45. Each file sysupdate
-/// fetches counts from 0 to 100 again; the page shows the current one.
-pub fn percent(line: &str) -> Option<f32> {
-    let end = line.rfind('%')?;
-    let digits: String = line[..end]
-        .chars()
-        .rev()
-        .take_while(char::is_ascii_digit)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-    let value: f32 = digits.parse().ok()?;
-    (value <= 100.0).then_some(value / 100.0)
-}
+pub use crate::events::{disks_event, percent, report_event};
 
 /// One request, parsed.
 #[derive(Debug, PartialEq, Eq)]
@@ -298,8 +261,8 @@ fn current_disks(config: &Config) -> impl Iterator<Item = Disk> + use<> {
     let sys = Path::new("/sys");
     let info = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
     let medium = disks::backing_disk(&info, sys, &config.medium);
-    let release = release(config)
-        .and_then(|dir| disks::backing_disk(&info, sys, &dir.to_string_lossy()));
+    let release =
+        release(config).and_then(|dir| disks::backing_disk(&info, sys, &dir.to_string_lossy()));
     disks::list(sys, medium.as_deref())
         .into_iter()
         .filter(move |disk| Some(&disk.name) != release.as_ref())
@@ -369,6 +332,19 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                     .find(|d| d.path == Path::new(&disk))
                     .map(|d| describe(&d))
                     .unwrap_or_default();
+                // LosOS's layout, when the medium carries it (stateless/).
+                if let Some(medium) = Medium::read(Path::new(MANIFEST)) {
+                    let pinned = pin.is_some();
+                    let (work, disk) = (config.work.join("flake"), PathBuf::from(disk));
+                    let request = stateless::serve::Request {
+                        disks: vec![disk],
+                        described,
+                        work,
+                    };
+                    installing =
+                        stateless::serve::begin(medium, request, pinned, &events, &failure);
+                    continue;
+                }
                 let encrypt = match (pin, encryption(config)) {
                     (None, _) => None,
                     (Some(_), None) => {
@@ -425,11 +401,11 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                         // is told one only when it installs that exact release.
                         let os_release =
                             std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-                        let version = report::os_release_version(&os_release)
+                        let version = report::OsRelease(&os_release).version()
                             .or_else(|| config.release_version.clone())
                             .unwrap_or_else(|| "unknown version".to_owned());
                         let release = format!("{version}, {}", std::env::consts::ARCH);
-                        let system = report::System::read(release);
+                        let system = report::this_system(release);
                         let built = report::build(&last, &system, &report::journal());
                         let _ = events.send(report_event(&target, &built));
                         written = Some(built);
@@ -451,7 +427,7 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                 let thread = thread::spawn(move || {
                     let tell = |progress| {
                         let _ = events.send(match progress {
-                            Progress::SignIn { uri, code } => {
+                            Progress::SignIn { uri, code, .. } => {
                                 json!({"event": "report_sign_in", "uri": uri, "code": code})
                             }
                             Progress::Sent { url, existing } => {
@@ -459,7 +435,7 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                             }
                         });
                     };
-                    let body = report::with_note(&built, report::NOTE_HEADING, &note);
+                    let body = built.with_note(report::NOTE_HEADING, &note);
                     if let Err(e) = report::send(&target, &built, &body, &scratch, &stop, tell) {
                         let _ = events.send(report_failed(e));
                     }
@@ -477,7 +453,8 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                 ));
             }
             Request::TryLive => {
-                let _ = events.send(json!({"event": "line", "text": "Starting an ephemeral try session…"}));
+                let _ = events
+                    .send(json!({"event": "line", "text": "Starting an ephemeral try session…"}));
                 match Command::new("systemctl")
                     .args(["start", "--no-block", "losos-installer-try-live.service"])
                     .status()
@@ -490,7 +467,8 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                         )));
                     }
                     Err(e) => {
-                        let _ = events.send(failed(format!("Could not start the try session: {e}")));
+                        let _ =
+                            events.send(failed(format!("Could not start the try session: {e}")));
                     }
                 }
             }
