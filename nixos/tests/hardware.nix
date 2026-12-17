@@ -11,6 +11,10 @@
 #
 # Only the two modules under test, not the whole image, so it boots the test
 # driver's kernel quickly and runs without KVM too.
+#
+# kernel-hardening.nix, which nvidia.nix imports, sets the options of
+# losos-project/common's hardening module, so the flake passes that in.
+{ common }:
 { lib, ... }:
 
 {
@@ -25,6 +29,7 @@
       imports = [
         ../modules/hardware.nix
         ../modules/nvidia.nix
+        common.nixosModules.hardening
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 

@@ -50,15 +50,16 @@ look beside the EFI program. It reads `/limine.conf`, where serial stays
 on, and it still draws the graphical menu.
 
 The menu, the splash systemd-stub shows while the kernel loads, and the
-Plymouth splash all come from one picture, `nixos/branding/salmon.png`. It
-is the same coho salmon that LosOS itself boots behind, cut out of a NOAA
-Fisheries photo, and `nixos/branding/CREDITS.md` credits it.
-`nixos/branding/default.nix` makes every picture from it at build time, on
-the dark palette that derisk and LosOS's WebUI share. Replace that one file
-and all of them change.
+Plymouth splash all come from one picture: the coho salmon that LosOS itself
+boots behind, cut out of a NOAA Fisheries photo. It lives in
+[losos-project/common](https://github.com/losos-project/common)
+(`modules/branding/art/`, with its credit), the flake's `common` input, whose
+branding module draws every picture from it at build time, on the dark
+palette that derisk and LosOS's WebUI share. Replace that one file and all
+of them change, on both systems.
 
-- **Limine**'s wallpaper is `limine/salmon.png`, from the `limine/` output of
-  `nixos/branding/default.nix`.
+- **Limine**'s wallpaper is `limine/salmon.png`, the salmon common fits into
+  a 640x420 box (`art.framed`).
 - **systemd-stub** shows the UKI's `.splash`, the salmon and the name on
   black, centred while the kernel and initrd load. That keeps the screen
   from going dark between the boot loader and Plymouth. `nixos/modules/splash.nix` sets
