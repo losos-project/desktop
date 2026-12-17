@@ -7,10 +7,16 @@
 //! transfers the OS wrote (nixos/installer/default.nix). This crate offers
 //! the disks and runs the two in order. Joining a network moved to derisk,
 //! which does it the same way on the ISO and on an installed system.
+//!
+//! A medium built from an OS with LosOS's layout on (`losos.storage.stateless`)
+//! installs that instead, as LosOS's `losos-ctl install` does: disko, a TPM2
+//! token and `nixos-install` of a closure the medium carries ([`stateless`]).
 pub mod disks;
 pub mod encrypt;
+pub mod events;
 pub mod github;
 pub mod install;
 pub mod report;
 pub mod serve;
 pub mod stage;
+pub mod stateless;

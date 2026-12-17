@@ -3,7 +3,10 @@
 When something on the desktop stops responding, derisk offers to file it as a
 GitHub issue in the project's repository. The installer does the same for a
 failed install ([Reporting a failed install](installer.md#reporting-a-failed-install)).
-Both use the same code, `src/losos-report`.
+Both use the same code, `src/losos-report`, whose report text, fingerprints,
+redaction and GitHub sign-in come from `losos-report-core` in
+[losos-project/common](https://github.com/losos-project/common), the crate
+LosOS files its problems with too.
 
 ## What can be reported
 
@@ -48,7 +51,8 @@ draws both with the same page.
 4. `losos-report` files the issue with the token GitHub returns, and derisk
    shows the issue's address.
 
-The issue is public, so MAC and IP addresses are replaced before you see the
+The issue is public, so MAC, IP and e-mail addresses, Tor and I2P names and
+long runs of hex (a token a program logged) are replaced before you see the
 text. The token belongs to a GitHub App whose only permission is issues. It
 stays in `losos-report`'s memory for that one report and is never written to
 disk.
