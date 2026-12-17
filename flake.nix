@@ -127,18 +127,15 @@
       # send no ping.
       proxyUrl = builtins.getEnv "LOSOS_PROXY_URL";
 
-      # The cadence CI builds for (ci.yml): `nightly`, or `weekly`,
-      # `monthly` or `yearly` for a run cadence.yml started. Empty outside
-      # Actions, where options.nix's default, nightly, stands.
+      # The cadence CI builds for: `nightly` (ci.yml), or `weekly`, `monthly` or
+      # `yearly` (cadence.yml). Empty outside Actions: options.nix's nightly.
       channel = builtins.getEnv "LOSOS_CHANNEL";
 
-      # The repository CI runs in, which is the one its releases go to.
-      # Empty outside Actions, where options.nix's default stands.
+      # The repository CI runs in and releases to; outside Actions, options.nix's.
       releaseRepo = builtins.getEnv "GITHUB_REPOSITORY";
 
-      # The GitHub App the installer signs in with to report a failed
-      # install (docs/installer.md), a repository variable in CI. Empty
-      # outside Actions, where the ISO offers no report.
+      # The GitHub App the installer reports a failed install with
+      # (docs/installer.md), a CI variable; empty elsewhere, so no report.
       reportClientId = builtins.getEnv "LOSOS_REPORT_CLIENT_ID";
 
       # Where the private half of nixos/keys/secure-boot.crt is on this
@@ -328,6 +325,8 @@
           losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
           # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
           limine-menu = import ./nixos/tests/limine-menu.nix { inherit pkgs; };
+          # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
+          storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
         }
         // lib.optionalAttrs (system == "aarch64-linux") {
           # Every GSI module and assertion, libhybris's build, and the
