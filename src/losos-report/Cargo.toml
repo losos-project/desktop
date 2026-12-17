@@ -11,5 +11,8 @@ miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 serde_json = "1"
+# What a report says, its fingerprint, redaction and GitHub's device flow,
+# shared with LosOS.
+losos-report-core = { git = "https://github.com/losos-project/common", rev = "74d747f0f32f29462072b59824dfc35a1f48d7d1" }
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds.

@@ -311,8 +311,9 @@ from unless it is set. The backend writes the report from what it saw:
   and model, its CPU, memory and kernel, and the disk it was installing onto.
 
 The page shows the whole text before anything is sent, and the person can
-add a note of their own above it. The report is public, so MAC and IP
-addresses are replaced before it is shown. Only loopback addresses stay,
+add a note of their own above it. The report is public, so MAC, IP and e-mail
+addresses, Tor and I2P names and long runs of hex are replaced before it is
+shown. Only loopback addresses stay,
 because the installer's own mirror runs on 127.0.0.1.
 
 GitHub lets only a signed-in account open an issue. A token baked into the

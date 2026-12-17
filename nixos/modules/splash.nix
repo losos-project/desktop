@@ -17,6 +17,9 @@
 # same picture there too. Without either, Plymouth runs in text mode. Esc shows the boot
 # log, and Esc again hides it.
 #
+# The pictures and the Plymouth plumbing come from losos-project/common
+# (losos.common.branding); what the screen draws and says is the desktop's.
+#
 # Halium phones boot through Android's boot loader and draw nothing until
 # the compositor starts, so nixos/halium does not import this.
 {
@@ -29,98 +32,68 @@
 let
   plymouth = config.boot.plymouth.package;
   name = config.system.nixos.distroName;
+  inherit (config.losos.common.branding) art palette;
 
-  art = import ../branding { inherit pkgs name; };
-  inherit (art.palette)
-    ground
-    ink
-    muted
-    accent
-    ;
+  # One stroke of the salmon's tail, at Plymouth's 50 frames a second each
+  # shown three times: one stroke a second, an unhurried swim.
+  swimFrames = 16;
+  swim = art.swim { frames = swimFrames; };
+  frameName = i: "swim-${lib.fixedWidthNumber 2 i}.png";
 
-  # The theme's colours as the 0..1 fractions Plymouth's script wants.
-  colour =
-    var: hex:
-    lib.concatMapStrings
-      (c: "${var}.${c.n} = ${toString ((lib.fromHexString (builtins.substring c.i 2 hex)) / 255.0)};\n")
-      [
-        {
-          n = "r";
-          i = 1;
-        }
-        {
-          n = "g";
-          i = 3;
-        }
-        {
-          n = "b";
-          i = 5;
-        }
-      ];
-
-  theme =
-    pkgs.runCommand "losos-plymouth-theme" { nativeBuildInputs = [ pkgs.buildPackages.imagemagick ]; }
-      ''
-        dir=$out/share/plymouth/themes/losos
-        mkdir -p $dir
-        for f in ${art}/swim/*.png; do
-          cp $f $dir/swim-$(basename $f)
-        done
-        magick -size 8x8 xc:'${accent}' PNG24:$dir/accent.png
-        cat > $dir/losos.script <<'EOF'
-        ${colour "ground" ground}${colour "ink" ink}${colour "muted" muted}${colour "accent" accent}name = "${name}";
-        swim_frames = ${toString art.swimFrames};
-        EOF
-        cat ${../branding/splash.script} >> $dir/losos.script
-        cat > $dir/losos.plymouth <<EOF
-        [Plymouth Theme]
-        Name=LosOS
-        Description=The salmon swimming, the system's name and how far the boot has got
-        ModuleName=script
-
-        [script]
-        ImageDir=$dir
-        ScriptFile=$dir/losos.script
-        EOF
-      '';
-
-  # The theme asks for DejaVu Sans and DejaVu Sans Bold by name. The NixOS
-  # module copies one font file into the initrd; this folder has both, and
-  # the running system carries it at the same path, because plymouthd moves
-  # into the real root with the rest of the boot and draws from there until
-  # the login screen.
-  fonts = pkgs.runCommand "losos-plymouth-fonts" { } ''
-    mkdir -p $out
-    cp ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans{,-Bold}.ttf $out
-  '';
+  # The salmon above the name on black, which systemd-stub centres on a
+  # screen it clears to black, so nothing frames it.
+  stubSplash = art.card {
+    name = "losos-splash.bmp";
+    size = "480x320";
+    ground = "black";
+    box = "300x200";
+    top = 20;
+    format = "bmp";
+    lines = [
+      {
+        text = name;
+        y = 236;
+        size = 30;
+        colour = palette.ink;
+        bold = true;
+      }
+    ];
+  };
 in
 {
-  boot.plymouth = {
+  # Plymouth, the theme's fonts and a quiet console come with
+  # losos-project/common's boot screen; the drawing code is the desktop's
+  # own (nixos/branding/splash.script).
+  losos.common.branding.splash = {
     enable = true;
-    theme = "losos";
-    themePackages = [ theme ];
-    logo = "${art}/logo.png";
+    script = ../branding/splash.script;
+    description = "The salmon swimming, the system's name and how far the boot has got";
+    variables = {
+      inherit name;
+      swim_frames = swimFrames;
+    };
+    images = lib.listToAttrs (
+      lib.genList (i: {
+        name = frameName i;
+        value = "${swim}/${lib.fixedWidthNumber 2 i}.png";
+      }) swimFrames
+    );
+    swatches = { inherit (palette) accent; };
   };
-
-  boot.initrd.systemd.contents."/etc/plymouth/fonts".source = lib.mkForce fonts;
-  environment.etc."plymouth/fonts".source = fonts;
 
   # The salmon again while the kernel loads, from the UKI's .splash section,
   # so the screen does not go black between Limine and Plymouth.
-  boot.uki.settings.UKI.Splash = "${art}/splash.bmp";
+  boot.uki.settings.UKI.Splash = "${stubSplash}";
 
-  # Errors only, so the kernel and systemd do not write over the splash.
-  # Every message is still in the journal and behind Esc.
-  boot.consoleLogLevel = lib.mkDefault 3;
+  # Errors only, so systemd does not write over the splash either (the
+  # kernel's level is common's). Every message is still in the journal and
+  # behind Esc.
   boot.kernelParams = [
     "udev.log_level=3"
     # systemd's "[  OK  ] Started ..." lines only when a unit fails or the
     # boot stalls, so nothing scrolls past before Plymouth takes the screen.
     "rd.systemd.show_status=auto"
     "systemd.show_status=auto"
-    # A serial console on the command line (a VM test's, say) would
-    # otherwise turn the screen's splash into the text log.
-    "plymouth.ignore-serial-consoles"
   ];
 
   # The splash fades out to the bare ground before Plymouth lets go of the

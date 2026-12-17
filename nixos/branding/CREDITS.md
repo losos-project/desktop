@@ -1,21 +1,18 @@
-# Where the boot pictures and sound come from
+# Where the boot screen and sound come from
 
-## salmon.png
+## The salmon
 
-The logo LosOS uses: a live coho salmon (*Oncorhynchus kisutch*), cut out
-of the photo "Coho salmon" by NOAA Fisheries, on the coho salmon page of
-<https://www.fisheries.noaa.gov/species/coho-salmon>. It is the same file as
-`admin-ui/themes/brand/salmon.png` in [LosOS](https://github.com/dasmatus/losos),
-copied unchanged, so the desktop boots behind the same fish as the box.
+The logo LosOS and LosOS Desktop boot behind, a live coho salmon cut out of
+a NOAA Fisheries photo (Photo: NOAA Fisheries; its use does not mean that
+NOAA endorses LosOS), is kept with its credit in
+[losos-project/common](https://github.com/losos-project/common), under
+`modules/branding/art/`. Every boot picture is drawn from it there, at
+build time.
 
-NOAA's website policy says images created by NOAA are not subject to
-copyright in the United States and may be used without permission, and asks
-for "NOAA" to be credited as the source. Photo: NOAA Fisheries. Its use here
-does not mean that NOAA endorses LosOS.
+## splash.script
 
-The cut-out is the photo with the river bed removed, turned 35 degrees so
-the fish rises from left to right, and scaled into a 512 px square. Every
-picture `default.nix` draws from it is made at build time.
+The desktop's own Plymouth drawing code. common builds it into the
+`losos` theme (`nixos/modules/splash.nix`).
 
 ## end-track.flac
 

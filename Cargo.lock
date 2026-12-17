@@ -1293,10 +1293,19 @@ dependencies = [
 name = "losos-report"
 version = "0.1.0"
 dependencies = [
+ "losos-report-core",
  "miette",
  "serde_json",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "losos-report-core"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
