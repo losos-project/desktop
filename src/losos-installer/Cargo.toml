@@ -10,10 +10,15 @@ rust-version = "1.95"
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Signing in to GitHub and filing a report, shared with the desktop's own
 # reporter.
 losos-report = { path = "../losos-report" }
+# LosOS's installer core, shared with `losos-ctl install`: the disks, the
+# key file, the unlock and the steps of an install planned as data
+# (src/stateless/). Pinned to the rev flake.lock's `common` input locks.
+losos-install-core = { git = "https://github.com/losos-project/common", rev = "879a1ec7d569be09c35f1520a1d8424ac9639bf4" }
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds:
 # the release binary is the one on the installer ISO, so it trades some build
