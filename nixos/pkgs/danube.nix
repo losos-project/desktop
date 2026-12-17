@@ -105,7 +105,12 @@ rustPlatform.buildRustPackage {
       --prefix GIO_EXTRA_MODULES : ${glib-networking}/lib/gio/modules
   '';
 
+  # danube-gpc, the web process extension that sends Global Privacy Control,
+  # goes where the browser looks for it: lib/danube beside its bin, alone,
+  # because WebKit loads every library in the directory it is given.
   postInstall = ''
+    install -Dm755 $out/lib/libdanube_gpc.so $out/lib/danube/libdanube_gpc.so
+    rm $out/lib/libdanube_gpc.so
     install -Dm644 ${./danube/danube.svg} $out/share/icons/hicolor/scalable/apps/org.losos.Danube.svg
     install -Dm644 ${./danube/org.losos.Danube.desktop} $out/share/applications/org.losos.Danube.desktop
     substituteInPlace $out/share/applications/org.losos.Danube.desktop \

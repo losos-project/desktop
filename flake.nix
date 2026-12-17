@@ -43,14 +43,18 @@
     # one; tools/update-lockfiles moves them to their repositories' weekly
     # releases (docs/trust.md, "The component inputs").
     #
+    # shallow=1, because the image builds the pinned commit and nothing
+    # reads their history: Nix then fetches that one commit rather than every
+    # branch and tag of each repository.
+    #
     # They are read from the lock rather than passed through the overlay's
     # arguments (nixos/pkgs/sources.nix says why), so nothing here forces
     # their fetch; sources.nix's fetchGit and this fetcher resolve the same
     # store path when both run.
-    derisk.url = "git+https://github.com/losos-project/derisk";
-    mcsapi.url = "git+https://github.com/losos-project/mcsapi";
-    pm.url = "git+https://github.com/losos-project/pm";
-    flatkvm.url = "git+https://github.com/losos-project/flatkvm?ref=main";
+    derisk.url = "git+https://github.com/losos-project/derisk?shallow=1";
+    mcsapi.url = "git+https://github.com/losos-project/mcsapi?shallow=1";
+    pm.url = "git+https://github.com/losos-project/pm?shallow=1";
+    flatkvm.url = "git+https://github.com/losos-project/flatkvm?ref=main&shallow=1";
     derisk.flake = false;
     mcsapi.flake = false;
     pm.flake = false;
@@ -59,11 +63,12 @@
     # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix):
     # their dependencies once, then each program on top. A source like the
     # components above, read from the lock by sources.nix.
-    crane.url = "git+https://github.com/ipetkov/crane";
+    crane.url = "git+https://github.com/ipetkov/crane?shallow=1";
     crane.flake = false;
 
-    # Code the box (dasmatus/losos) and this OS share: here, system
-    # administration without root (nixos/modules/system-control.nix). Its own
+    # Code the box (dasmatus/losos) and this OS share: here, the brand, the
+    # kernel hardening and system administration without root
+    # (nixos/common-modules.nix). Its own
     # inputs are the ones this flake already has, as git+https for the
     # api.github.com reason above; disko and impermanence only matter to
     # the modules this OS does not import.
@@ -75,14 +80,14 @@
     };
 
     # Only for the check that builds the Home Manager module (nixos/home/pm.nix)
-    # into a real Home Manager generation. A user's own Home Manager is what
-    # imports the module, so nothing the image or a release builds reads this.
-    # git+https rather than github:, for the same api.github.com reason as
-    # nixpkgs above; shallow, because the history is not needed.
+    # into a real Home Manager generation; nothing the image or a release builds
+    # reads it. git+https for nixpkgs's api.github.com reason above; shallow, as
+    # the history is not needed.
     home-manager = {
       url = "git+https://github.com/nix-community/home-manager?ref=master&shallow=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
   };
 
   outputs =
@@ -91,10 +96,9 @@
       nixpkgs,
       common,
       home-manager,
-      # The component sources (flake.nix, `derisk`, `mcsapi` and `pm`): the
-      # evaluator passes every locked input here. The overlay reads them from
-      # the lock instead of these arguments, so its standalone imports
-      # resolve the same pin (nixos/pkgs/sources.nix); unused here, the flake
+      # The component sources: the evaluator passes every locked input here.
+      # The overlay reads them from the lock instead (nixos/pkgs/sources.nix),
+      # so its standalone imports resolve the same pin; unused here, the flake
       # never fetches them a second way.
       derisk,
       mcsapi,
@@ -128,18 +132,15 @@
       # send no ping.
       proxyUrl = builtins.getEnv "LOSOS_PROXY_URL";
 
-      # The cadence CI builds for (ci.yml): `nightly`, or `weekly`,
-      # `monthly` or `yearly` for a run cadence.yml started. Empty outside
-      # Actions, where options.nix's default, nightly, stands.
+      # The cadence CI builds for: `nightly` (ci.yml), or `weekly`, `monthly` or
+      # `yearly` (cadence.yml). Empty outside Actions: options.nix's nightly.
       channel = builtins.getEnv "LOSOS_CHANNEL";
 
-      # The repository CI runs in, which is the one its releases go to.
-      # Empty outside Actions, where options.nix's default stands.
+      # The repository CI runs in and releases to; outside Actions, options.nix's.
       releaseRepo = builtins.getEnv "GITHUB_REPOSITORY";
 
-      # The GitHub App the installer signs in with to report a failed
-      # install (docs/installer.md), a repository variable in CI. Empty
-      # outside Actions, where the ISO offers no report.
+      # The GitHub App the installer reports a failed install with
+      # (docs/installer.md), a CI variable; empty elsewhere, so no report.
       reportClientId = builtins.getEnv "LOSOS_REPORT_CLIENT_ID";
 
       # Where the private half of nixos/keys/secure-boot.crt is on this
@@ -149,11 +150,6 @@
       # signing steps read it. Unset, the images are unsigned and start with
       # Secure Boot off, as they always have.
       secureBootKey = builtins.getEnv "LOSOS_SECURE_BOOT_KEY";
-
-      # requireProxy refused to build an image without LOSOS_PROXY_URL, back
-      # when the proxy was the only place an image could update from. It
-      # went when GitHub Releases became the default source, and is not
-      # coming back.
 
       # What the images built for release take from the proxy's URL, which
       # is a repository variable in CI rather than anything written here.
@@ -216,13 +212,8 @@
       configOf = system: self.nixosConfigurations."losos-desktop-${archOf system}".config;
     in
     {
-      nixosModules.default = {
-        imports = [
-          ./nixos/modules
-          common.nixosModules.system-control
-        ];
-      };
-      nixosModules.gsi = ./nixos/halium;
+      # The OS and the GSI, each with its modules from losos-project/common.
+      nixosModules = import ./nixos/common-modules.nix { inherit common; };
 
       overlays.default = import ./nixos/pkgs;
 
@@ -339,6 +330,8 @@
           losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
           # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
           limine-menu = import ./nixos/tests/limine-menu.nix { inherit pkgs; };
+          # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
+          storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
         }
         // lib.optionalAttrs (system == "aarch64-linux") {
           # Every GSI module and assertion, libhybris's build, and the
@@ -353,7 +346,7 @@
         // lib.optionalAttrs (system == "x86_64-linux") {
           boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
-          hardware = pkgs.testers.runNixOSTest ./nixos/tests/hardware.nix;
+          hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
           # The same image on a legacy BIOS, started by Limine (bios.nix).
           boot-bios = pkgs.testers.runNixOSTest (import ./nixos/tests/boot-bios.nix { inherit self; });
           # The same image with Secure Boot on: shim, the signed Limine and

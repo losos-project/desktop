@@ -49,8 +49,14 @@ let
   vendor = pkgs.rustPlatform.importCargoLock {
     lockFile = ../../src/danube/Cargo.lock;
     # The window is gpui, which Cargo.lock takes from a pinned git revision
-    # of Zed rather than from crates.io.
+    # of Zed rather than from crates.io. allowBuiltinFetchGit fetches the
+    # other git pins with Nix's own fetcher; Zed gets a hash, so that
+    # fetchgit takes the one commit with depth 1 rather than every branch,
+    # tag and pull request of a repository that is most of a gigabyte.
+    # One crate's name stands for the repository, and a new Zed revision
+    # in Cargo.lock moves the hash (the build prints the one it got).
     allowBuiltinFetchGit = true;
+    outputHashes."gpui-0.2.2" = "sha256-qllXMPGCBVKY14MwcClqGEVAB36nJY+3/CF2MBe2IRw=";
   };
 
   # losos-guest-run for this machine: the one script the LosOS guest and the
@@ -107,10 +113,10 @@ let
     CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --release \
       --manifest-path "$build/src/danube/Cargo.toml"
     install -m 0755 "$build/target/release/danube" /usr/local/bin/danube
-    install -Dm 0644 "$cdpath/org.losos.Danube.desktop" \
-      /usr/local/share/applications/org.losos.Danube.desktop
-    install -Dm 0644 "$cdpath/org.losos.Danube.svg" \
-      /usr/local/share/icons/hicolor/scalable/apps/org.losos.Danube.svg
+    # The Global Privacy Control extension, alone in WebKit's extension directory.
+    install -Dm 0755 "$build/target/release/libdanube_gpc.so" /usr/local/lib/danube/libdanube_gpc.so
+    install -Dm 0644 "$cdpath/org.losos.Danube.desktop" /usr/local/share/applications/org.losos.Danube.desktop
+    install -Dm 0644 "$cdpath/org.losos.Danube.svg" /usr/local/share/icons/hicolor/scalable/apps/org.losos.Danube.svg
 
     # The guest machinery, as the tools CD's setup.sh installs it.
     install -m 0755 "$cdpath/losos-guest-run" /usr/local/bin/losos-guest-run
