@@ -22,7 +22,7 @@ Opening **macOS app support** from the app grid runs
    share, in `~/.config/app-windows/macos/token`.
 3. It writes a container of the person's own, with
    [dockur/macos](https://github.com/dockur/macos) 3.12, and starts it
-   through `pm container` with rootless Podman. Its disk is in
+   with rootless Podman and podman-compose. Its disk is in
    `~/.local/share/macos-app-support`. It gets half the computer's memory
    (4 to 16 GB) and half its processors (2 to 8).
 4. dockur downloads macOS 15's recovery from Apple's servers and installs

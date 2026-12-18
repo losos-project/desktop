@@ -15,7 +15,7 @@ shows macOS's apps. It runs on x86-64 only, and it needs KVM.
 | The container | the person's own, in rootless Podman, its disk in `~/.local/share/windows-app-support` |
 | Each app's window | a Windows.Graphics.Capture stream, H.264 from OpenH264, sent by `windows-app-server` |
 | Who shows them | `app-windows`, with the prefix `windows`, which writes an app grid entry for every Windows app |
-| Who starts the container | pm (`pm container`, its podman plugin), never Podman or Docker directly |
+| Who starts the container | the setup, with the person's own `podman` and `podman-compose`, never Docker |
 
 dockur downloads Windows from Microsoft, in the person's language, and
 installs it unattended with an answer file. When Microsoft's servers refuse
@@ -40,7 +40,7 @@ unit supplies the answers dockur asks for:
 - Windows in the person's language when dockur has it, English otherwise.
 
 It writes a compose file and an `oem` folder under
-`~/.local/state/windows-app-support`, then has pm bring the container up.
+`~/.local/state/windows-app-support`, then has podman-compose bring the container up.
 The `oem` folder holds `install.bat`, `windows-app-server.exe` and the token
 in `~/.config/app-windows/windows/token`, which is the secret `app-windows`
 and the server share. A notification says when Windows is ready, which takes
@@ -91,19 +91,14 @@ package on a real Windows each time the script changes.
 A container owned by root would run with the whole system's privilege, so
 root runs no containers:
 
-- The setup runs `pm`, and [pm](pm.md)'s podman plugin turns each request
-  into Podman's commands, or podman-compose's for a compose file, and
-  refuses root's requests.
+- The app and its setup run as the person, with Podman's own commands, and
+  podman-compose for the compose file. They never ask for root.
 - The image's `podman` refuses root outside a user namespace. Root's Podman
   API socket, which NixOS would open to the `podman` group, is not started,
   as `nixos/modules/windows-apps.nix` sets up. Docker is not installed.
 
-pm runs only plugins its user signed. So that nobody has to sign one by
-hand, the setup runs its own `pm`, which keeps its configuration under
-`~/.local/state/windows-app-support`. That configuration holds its own key
-and the image's podman plugin signed with it, re-signed when an update brings
-a new plugin. The containers still belong to the person, in their own Podman
-store, and `podman ps` in a terminal shows them.
+The containers belong to the person, in their own Podman store, and
+`podman ps` in a terminal shows them.
 
 Rootless Podman maps a container's users onto the person's subordinate
 IDs. People here are systemd-homed users, made after the image was built. So
