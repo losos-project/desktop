@@ -65,7 +65,7 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Re-fetching the vendored crates of derisk and pm takes a few
+      # Re-fetching the vendored crates of derisk takes a few
       # gigabytes on top of the toolchains.
       - name: Free disk space
         if: steps.gate.outputs.skip != 'true'

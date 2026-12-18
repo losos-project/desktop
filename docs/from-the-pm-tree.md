@@ -6,7 +6,7 @@
 | `recipes/10-systemd/nvidia-open` | `nvidia.nix`: nixpkgs' NVIDIA open module and userspace | chosen per machine at boot from nixos-facter's report; older cards keep nouveau and NVK ([Hardware and NVIDIA](drivers.md)) |
 | `recipes/00-*` through `30-gnome`, `manifest/`, `share/` | nixpkgs | every package the recipes built. Their build-system patches existed only for the CFI toolchain |
 | `recipes/30-gnome/gnome-control-center` patches | removed | gnome-control-center is not in the image, see [What is not done](not-done.md) |
-| `recipes/90-image/losos-image` (mkosi), `plugins/` | `nixos/modules/image.nix` (`image/repart.nix`) | the same `systemd-repart`; no fingerprint table to get past, so no plugins |
+| `recipes/90-image/losos-image` (mkosi) | `nixos/modules/image.nix` (`image/repart.nix`) | the same `systemd-repart`; no fingerprint table to get past |
 | `mkuki.py`, `files/cmdline` | `boot.uki`, verity-store module | the UKI carries `usrhash=` |
 | `overlay/usr/lib/repart.d/` | `systemd.repart.partitions` in `disk.nix` | runs in the initrd, as before |
 | `overlay/usr/lib/sysupdate.d/` | `systemd.sysupdate.transfers` in `update.nix` | UKI plus both `/usr` halves |
@@ -25,4 +25,4 @@
 | `tools/configure --version --channel` | `losos.version`, `losos.channel` | the flake derives the version from the commit date |
 | `tools/vm-test` | `nixos/tests/boot.nix` | boots the real image under UEFI |
 | `tools/` gates, `Containerfile`, `./do` | `nix flake check`, `nix fmt` | the gates checked generated recipes against pm's fingerprint table, and neither exists now |
-| pm, the system manager | pm, the system manager (`pm.nix`) | the `pm` flake input |
+| pm, the system manager | `losos-system` and `losos-machine` | pm itself is gone: [System control](system-control.md) administers the machine and [Hypervisor](hypervisor.md) makes machines |

@@ -97,28 +97,6 @@
         "url": "https://github.com/losos-project/flatkvm"
       }
     },
-    "home-manager": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795366757,
-        "narHash": "sha256-Tp4Kh4R7ID1f2mMCDlb2PiFQ/DZZsnXB2u2juWN+TT4=",
-        "ref": "master",
-        "rev": "3b8140d21fa0a70b1b38c2ed29853dfe686234a6",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/nix-community/home-manager"
-      },
-      "original": {
-        "ref": "master",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/nix-community/home-manager"
-      }
-    },
     "impermanence": {
       "inputs": {
         "home-manager": [
@@ -174,33 +152,14 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
       }
     },
-    "pm": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795435764,
-        "narHash": "sha256-n9Pk8l8CdK/q9DN7sMEebvD6hoLaILphUCyHZWYqMho=",
-        "ref": "refs/heads/master",
-        "rev": "2c9f5411497e93d466f2f5c27b89c5442c310924",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/losos-project/pm"
-      },
-      "original": {
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/losos-project/pm"
-      }
-    },
     "root": {
       "inputs": {
         "common": "common",
         "crane": "crane",
         "derisk": "derisk",
         "flatkvm": "flatkvm",
-        "home-manager": "home-manager",
         "mcsapi": "mcsapi",
-        "nixpkgs": "nixpkgs",
-        "pm": "pm"
+        "nixpkgs": "nixpkgs"
       }
     }
   },

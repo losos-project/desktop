@@ -19,8 +19,8 @@
 # - Then tools/nix-refresh-hashes, for losos-docs' npm deps and anything
 #   else whose fetch the above changed.
 #
-# - The component inputs derisk, mcsapi and pm (flake.nix): derisk and pm to
-#   each repository's newest weekly release, which that repository cut at
+# - The component inputs derisk and mcsapi (flake.nix): derisk to
+#   its repository's newest weekly release, which that repository cut at
 #   02:17 UTC the same day (its .github/release); mcsapi to the revision
 #   derisk's Cargo.lock names at that release, so the two agree (docs/
 #   trust.md, "The component inputs"). A pin only moves forward: one someone
@@ -95,7 +95,7 @@ newest_weekly() {
 }
 
 if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
-  for name in derisk pm; do
+  for name in derisk; do
     if release=$(newest_weekly "$name"); then
       read -r tag rev <<<"$release"
       move_input "$name" "$rev" "[\`$tag\`](https://github.com/$(repository "$name")/releases/tag/$tag)"

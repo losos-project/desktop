@@ -16,14 +16,12 @@ input is pinned.
   can include pinned bootstrap tools or prebuilt upstream compilers. Each
   copied flat or NAR output is checked against its derivation's hash, and
   outputs using other hash methods are rejected.
-- pm: the `pm` flake input from `github.com/losos-project/pm`, pinned by
-  revision in `flake.lock`, built by `nixos/pkgs/pm.nix`.
 - derisk: the `derisk` flake input from `github.com/losos-project/derisk`,
   pinned by revision in `flake.lock`, built by `nixos/pkgs/derisk.nix`, with
   its crates (mcsapi among them) pinned by its `Cargo.lock` and `cargoHash`.
   It is the desktop, the display manager and the portal backend. The `mcsapi`
   flake input is the same mcsapi commit and builds `x2mcsapi`.
-- crates.io, for the dependencies of pm and of the programs under `src/`, which
+- crates.io, for the dependencies of the programs under `src/`, which
   are one Cargo workspace pinned by the root `Cargo.lock` and checked by hash.
 - Device firmware from nixpkgs' `linux-firmware`, pinned by hash. Vendors ship
   it prebuilt and nothing can compile it. `hardware.nix` ships it because
@@ -48,9 +46,6 @@ input is pinned.
   lososd's crates, is read only by `nix flake check` to boot a box in
   `nixos/tests/losos-box.nix`. The LosOS repository's release workflow proposes
   each new pin as a pull request ([LosOS boxes](losos-boxes.md)).
-- Home Manager, `github.com/nix-community/home-manager`, pinned by revision and
-  `narHash` in `flake.lock`. Only `nix flake check` reads it, to build
-  `homeModules.pm` in `nixos/tests/home-manager-pm.nix`.
 - Halium's generic system image (`nixos/pkgs/halium-gsi.nix`): the Android 14
   system the [Halium GSI](halium.md) runs vendor HALs under, UBports' build of
   Halium's AOSP tree as Droidian publishes it, pinned by the hash in Droidian's
@@ -79,7 +74,7 @@ input is pinned.
 
 ## The component inputs
 
-derisk, mcsapi and pm are flake inputs (`flake.nix`). `nixos/pkgs/sources.nix`
+derisk and mcsapi are flake inputs (`flake.nix`). `nixos/pkgs/sources.nix`
 fetches each at the revision `flake.lock` pins with `builtins.fetchGit`, and
 the inputs are `shallow=1`, so Nix takes that one commit and not the history. The
 revision and `narHash` are the pin: a fetch that yields a different tree fails,
@@ -121,10 +116,10 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
 - Runs `cargo update` on every `Cargo.lock` and
   `npm update --package-lock-only` on every `package-lock.json`, within their
   manifests, using cargo and npm from the new nixpkgs.
-- Moves the component inputs to releases. derisk, mcsapi and pm publish GitHub
+- Moves the component inputs to releases. derisk and mcsapi publish GitHub
   releases on the OS's cadences ([Release cadences](releases.md#release-cadences))
-  and cut weekly ones at 02:17 UTC, before this runs. `derisk` and `pm` move to
-  their newest weekly release, and `mcsapi` to the revision derisk's
+  and cut weekly ones at 02:17 UTC, before this runs. `derisk` moves to
+  its newest weekly release, and `mcsapi` to the revision derisk's
   `Cargo.lock` names at that release. Pins only move forward, so one moved past
   the release by hand stays until a newer release passes it.
 - Runs `tools/update-packages` to move the custom packages' upstream pins,

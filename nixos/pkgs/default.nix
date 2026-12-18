@@ -1,5 +1,5 @@
 # Packages this repository builds itself. They are the programs under
-# github.com/losos-project (this tree, plus the derisk, mcsapi and pm
+# github.com/losos-project (this tree, plus the derisk, mcsapi and flatkvm
 # inputs). GTK, Qt, Limine, QEMU and WebKit stay nixpkgs' builds, so
 # they substitute from cache.nixos.org. A patch of one of those used to
 # rebuild it and everything callPackage'd against it.
@@ -21,7 +21,7 @@ let
         inherit (final) rustc cargo;
         stdenv = moldStdenv;
       };
-      # Force every Cargo build to one job. pm's checkPhase and other Rust
+      # Force every Cargo build to one job. Rust
       # builds can saturate all cores and OOM the host; this keeps them
       # serialized. Individual packages may still set their own cargo flags,
       # but CARGO_BUILD_JOBS=1 wins for cargo's -j default.
@@ -69,8 +69,6 @@ in
     pkgs = final;
     inherit (sources) crane;
   };
-  pm = callWithMold ./pm.nix { source = sources.pm; };
-  pm-plugins = callWithMold ./pm-plugins.nix { };
   flatkvm = callWithMold ./flatkvm.nix { source = sources.flatkvm; };
   derisk = callWithMold ./derisk.nix { source = sources.derisk; };
   losos-installer = callWithMold ./losos-installer.nix { };
@@ -192,7 +190,4 @@ in
   # sonne.nix is gone: Sonne, the project's fork of Zed, took about half a
   # gigabyte of /usr for an editor, and its agent, the part the OS wanted,
   # is derisk's Agent now (derisk.nix, docs/agent.md).
-  # Not a package: every package in nixpkgs, as a pm package's contents.
-  pm-payloads = import ./pm-payloads.nix { inherit (final) lib pkgsStatic runCommand; };
-
 }
