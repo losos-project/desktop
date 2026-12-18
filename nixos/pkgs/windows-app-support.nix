@@ -19,24 +19,19 @@
 #   Windows 7 games (win7games.ps1). Nobody types anything in Windows.
 {
   lib,
-  pm,
-  pm-plugins,
   app-windows,
   windows-app-server,
   writeShellApplication,
   writeText,
-  runCommand,
   makeDesktopItem,
   symlinkJoin,
   coreutils,
-  diffutils,
   gawk,
   jq,
   libnotify,
   podman,
   podman-compose,
   systemd,
-  util-linux,
 }:
 
 let
@@ -49,49 +44,6 @@ let
   # on this PC, so Windows' is a port beside it. app-windows is told which.
   guestPort = "7180";
   port = "7181";
-
-  # pm with the podman plugin, under a configuration of its own, as
-  # macos-app-support.nix does. pm runs only plugins its user signed, from
-  # their own configuration: its own key, and the plugin signed with it,
-  # renewed when the image brings another. The containers are the person's
-  # as ever, in their Podman's store.
-  containerPm = writeShellApplication {
-    name = "pm";
-    runtimeInputs = [
-      coreutils
-      diffutils
-      podman
-      util-linux
-      # What the plugin's steps run besides Podman, which the person's PATH
-      # has, beside the setuid newuidmap it needs.
-      podman-compose
-    ];
-    text = ''
-      state=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support
-      export XDG_CONFIG_HOME=$state/config
-      plugins=$XDG_CONFIG_HOME/pm/plugins
-      plugin=${pm-plugins}/share/pm/plugins/podman.wasm
-      if ! cmp -s "$plugin" "$plugins/podman.wasm"; then
-        mkdir -p "$plugins"
-        chmod 0700 "$state"
-        # Several things ask at once; one of them sets this up.
-        (
-          flock 9
-          [ -e "$XDG_CONFIG_HOME/pm/signing.key" ] || ${lib.getExe pm} keygen >&2
-          if ! cmp -s "$plugin" "$plugins/podman.wasm"; then
-            install -m 0644 "$plugin" "$plugins/podman.wasm.new"
-            mv "$plugins/podman.wasm.new" "$plugins/podman.wasm"
-            ${lib.getExe pm} sign "$plugins/podman.wasm" >&2
-          fi
-        ) 9> "$state/lock"
-      fi
-      exec ${lib.getExe pm} "$@"
-    '';
-  };
-  containerPmPath = runCommand "windows-app-support-pm" { } ''
-    mkdir -p $out/bin
-    ln -s ${lib.getExe containerPm} $out/bin/pm
-  '';
 
   # The container, less what the setup fills in per person. The server's
   # port goes into Windows over QEMU's user network (USER_PORTS) and is bound
@@ -132,7 +84,8 @@ let
       gawk
       jq
       libnotify
-      containerPmPath
+      podman
+      podman-compose
     ];
     text = ''
       state=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support
@@ -148,7 +101,7 @@ let
       trap 'notify "Windows could not be set up" "See journalctl --user -u windows-app-support-setup."' ERR
 
       exists() {
-        pm container list | grep -x Windows > /dev/null
+        podman ps --all --format '{{.Names}}' | grep -x Windows > /dev/null
       }
 
       # The token app-windows here and the server in Windows share.
@@ -225,14 +178,14 @@ let
 
         notify "Setting up Windows" "Windows is downloading and installing itself. This takes a while; you will be told when it is ready."
         # Podman pulls dockur's image the first time.
-        pm container up "$compose"
+        podman-compose --file "$compose" up --detach
         fresh=1
       fi
 
       # Windows is ready when its app server answers, which it does once
       # Windows has installed itself and run the installer above.
       until (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; do
-        if [ "$(pm container status Windows 2> /dev/null)" != running ]; then
+        if [ "$(podman inspect --format '{{.State.Status}}' -- Windows 2> /dev/null)" != running ]; then
           notify "Windows stopped while setting up" "Open Windows app support to start it again."
           exit 1
         fi
@@ -249,7 +202,8 @@ let
     runtimeInputs = [
       systemd
       app-windows
-      containerPmPath
+      podman
+      podman-compose
     ];
     text = ''
       # Windows first, its container started if it is stopped, through the
@@ -257,9 +211,9 @@ let
       # app-windows, whose entries for Windows' apps run this again.
       if ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
         # Podman's own word for its state: "exited" once it has stopped.
-        status=$(pm container status Windows 2> /dev/null || true)
+        status=$(podman inspect --format '{{.State.Status}}' -- Windows 2> /dev/null || true)
         if [ -n "$status" ] && [ "$status" != running ]; then
-          pm container start Windows
+          podman container start -- Windows
         fi
         systemctl --user reset-failed windows-app-support-setup.service 2> /dev/null || true
         systemctl --user start --wait windows-app-support-setup.service
@@ -290,7 +244,6 @@ symlinkJoin {
   ];
   passthru = {
     inherit setup install;
-    pm = containerPm;
   };
   meta = {
     description = "Windows apps as windows of their own, from Windows in a container";

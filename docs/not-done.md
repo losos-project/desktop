@@ -294,7 +294,7 @@ working part.
   any. derisk's Text Editor can't be handed a file, because its desktop entry
   lives inside the derisk binary with no file argument and no types.
 - [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
-  The setup, `pm container` and rootless Podman ran, but dockur's Windows needs
+  The setup and rootless Podman ran, but dockur's Windows needs
   KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
   Windows runner, not yet inside a dockur Windows. With no GPU, Windows draws
   apps and encodes H.264 in software. USB passthrough is not offered, the

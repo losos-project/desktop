@@ -22,12 +22,9 @@
 #   item, with the token that app-windows here holds.
 {
   lib,
-  pm,
-  pm-plugins,
   app-windows,
   writeShellApplication,
   writeText,
-  runCommand,
   makeDesktopItem,
   symlinkJoin,
   coreutils,
@@ -36,7 +33,6 @@
   libnotify,
   podman-compose,
   systemd,
-  util-linux,
   xdg-utils,
 }:
 
@@ -48,41 +44,6 @@ let
   # The server's port, inside macOS and here. app-windows uses it unless
   # told otherwise, so the entries it writes need no address.
   port = "7180";
-
-  # pm with the podman plugin, under a configuration of its own, as
-  # windows-app-support.nix does for Windows'.
-  containerPm = writeShellApplication {
-    name = "pm";
-    runtimeInputs = [
-      coreutils
-      util-linux
-      podman-compose
-    ];
-    text = ''
-      state=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support
-      export XDG_CONFIG_HOME=$state/config
-      plugins=$XDG_CONFIG_HOME/pm/plugins
-      plugin=${pm-plugins}/share/pm/plugins/podman.wasm
-      if ! cmp -s "$plugin" "$plugins/podman.wasm"; then
-        mkdir -p "$plugins"
-        chmod 0700 "$state"
-        (
-          flock 9
-          [ -e "$XDG_CONFIG_HOME/pm/signing.key" ] || ${lib.getExe pm} keygen >&2
-          if ! cmp -s "$plugin" "$plugins/podman.wasm"; then
-            install -m 0644 "$plugin" "$plugins/podman.wasm.new"
-            mv "$plugins/podman.wasm.new" "$plugins/podman.wasm"
-            ${lib.getExe pm} sign "$plugins/podman.wasm" >&2
-          fi
-        ) 9> "$state/lock"
-      fi
-      exec ${lib.getExe pm} "$@"
-    '';
-  };
-  containerPmPath = runCommand "macos-app-support-pm" { } ''
-    mkdir -p $out/bin
-    ln -s ${lib.getExe containerPm} $out/bin/pm
-  '';
 
   # The container, less what the setup fills in per person. The server's
   # port goes into macOS over QEMU's user network (USER_PORTS) and is bound
@@ -171,7 +132,9 @@ let
       jq
       libnotify
       xdg-utils
-      containerPmPath
+      # Podman is the person's own, from the image's PATH, beside the
+      # setuid newuidmap it needs.
+      podman-compose
     ];
     text = ''
       state=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support
@@ -194,7 +157,7 @@ let
       fi
 
       exists() {
-        pm container list | grep -x macOS > /dev/null
+        podman ps --all --format '{{.Names}}' | grep -x macOS > /dev/null
       }
 
       # The token app-windows here and the server in macOS share.
@@ -246,14 +209,14 @@ let
 
         notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in the browser for its Setup Assistant."
         # Podman pulls dockur's image the first time.
-        pm container up "$compose"
+        podman-compose --file "$compose" up --detach
         fresh=1
       fi
 
       # The first time, macOS's own screen, for its Setup Assistant and the
       # one command that installs the app server.
       if [ -n "''${fresh:-}" ]; then
-        until viewer=$(pm container ports macOS 2> /dev/null | awk '$1 == "8006/tcp" { print $3 }') && [ -n "$viewer" ]; do
+        until viewer=$(podman port -- macOS 2> /dev/null | awk '$1 == "8006/tcp" { print $3 }') && [ -n "$viewer" ]; do
           sleep 2
         done
         xdg-open "http://$viewer/" || true
@@ -262,7 +225,7 @@ let
 
       # macOS is ready when its app server answers.
       until (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; do
-        if [ "$(pm container status macOS 2> /dev/null)" != running ]; then
+        if [ "$(podman inspect --format '{{.State.Status}}' -- macOS 2> /dev/null)" != running ]; then
           notify "macOS stopped" "Open macOS app support to start it again."
           exit 1
         fi
@@ -279,7 +242,9 @@ let
     runtimeInputs = [
       systemd
       app-windows
-      containerPmPath
+      # Podman is the person's own, from the image's PATH, beside the
+      # setuid newuidmap it needs.
+      podman-compose
     ];
     text = ''
       # macOS first, its container started if it is stopped, through the
@@ -287,9 +252,9 @@ let
       # app-windows, whose entries for macOS's apps run this again.
       if ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
         # Podman's own word for its state: "exited" once it has stopped.
-        status=$(pm container status macOS 2> /dev/null || true)
+        status=$(podman inspect --format '{{.State.Status}}' -- macOS 2> /dev/null || true)
         if [ -n "$status" ] && [ "$status" != running ]; then
-          pm container start macOS
+          podman container start -- macOS
         fi
         systemctl --user reset-failed macos-app-support-setup.service 2> /dev/null || true
         systemctl --user start --wait macos-app-support-setup.service
@@ -319,7 +284,6 @@ symlinkJoin {
   ];
   passthru = {
     inherit setup install;
-    pm = containerPm;
   };
   meta = {
     description = "macOS apps as windows of their own, from macOS in a container";
