@@ -1138,11 +1138,30 @@ jobs:
     if: needs.changes.outputs.android-desktop == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
+    outputs:
+      amd: ${{ steps.processor.outputs.amd }}
     permissions:
       contents: read
       issues: write
     env: *nix-env
     steps:
+      # The Pixel runs three levels of KVM down here (the runner's, the
+      # image's VM, the emulator's), and on an AMD runner it never finished
+      # starting: every run on an EPYC (9V74, 9V45, 7763) stopped at "The
+      # Pixel did not start" after half an hour, three times over, and
+      # every run on an Intel Xeon passed. GitHub hands out either, so a
+      # runner of the wrong kind ends the job here, in seconds, and
+      # android-desktop-retry.yml runs the job again on another runner.
+      - name: Check the runner can nest three levels of KVM
+        id: processor
+        run: |
+          vendor=$(awk -F': ' '/^vendor_id/ { print $2; exit }' /proc/cpuinfo)
+          echo "The runner's processor: $vendor, $(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)"
+          if [ "$vendor" = AuthenticAMD ]; then
+            echo "amd=true" >> "$GITHUB_OUTPUT"
+            echo "::error title=AMD runner::The Pixel does not start three KVM levels deep on an AMD runner. This job runs again on another one (android-desktop-retry.yml)."
+            exit 1
+          fi
       - *free-disk
       - *install-nix
       - *checkout
