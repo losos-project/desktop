@@ -38,8 +38,10 @@ let
   # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
   edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
 
-  # libvirt's protocol crate (losos-libvirt), from losos-project/common.
-  commonHash = "sha256-GmfYAJWw7/YwNTlu4cFCD0qmTEJDcJ/x9g6uo9wT/jo=";
+  # Two revisions of losos-project/common: the report core and libvirt's
+  # protocol crate (losos-libvirt).
+  reportHash = "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
+  libvirtHash = "sha256-DUD875xe6phpxj6utKl48zpVWDfM2re8aBIm5D3zZgU=";
 
   common = {
     inherit src;
@@ -51,10 +53,13 @@ let
     cargoExtraArgs = "--locked";
     outputHashes."git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
       edgePathHash;
+    # The report core (src/losos-report), from losos-project/common.
+    outputHashes."git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
+      reportHash;
     # libvirt's own protocol, from the code LosOS and Desktop share
     # (src/losos-machine).
-    outputHashes."git+https://github.com/losos-project/common?rev=3908d7a#3908d7a1aa381240f9374a0a371c98f3768c0d98" =
-      commonHash;
+    outputHashes."git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1" =
+      libvirtHash;
     # One job, as for every Cargo build in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
     # A member built with -p would unify its dependencies' features by itself
@@ -83,8 +88,12 @@ in
     lockFile = root + "/Cargo.lock";
     outputHashes = {
       "losos-edge-path-0.1.0" = edgePathHash;
-      "losos-libvirt-0.1.0" = commonHash;
+      "losos-report-core-0.1.0" = reportHash;
+      "losos-libvirt-0.1.0" = libvirtHash;
     };
+    # The installer's install core (losos-project/common, pinned by rev) has
+    # no hash here; crane fetches it by its locked rev, and so does this.
+    allowBuiltinFetchGit = true;
   };
 
   # One program of the workspace, tested when it is built.
