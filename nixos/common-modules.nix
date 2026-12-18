@@ -15,6 +15,12 @@ in
     imports = [
       ./modules
       common.nixosModules.system-control
+      # LosOS's disk layout (storage.nix), its boot (grub.nix) and its updates
+      # (rebuild.nix).
+      common.nixosModules.disko
+      common.nixosModules.impermanence
+      common.nixosModules.boot-assessment
+      common.nixosModules.updates
     ]
     ++ commonModules;
     _module.args = { inherit commonModules; };
