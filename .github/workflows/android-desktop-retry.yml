@@ -1,0 +1,47 @@
+# Run `android-desktop` again when it was given an AMD runner.
+#
+# The job boots the image in a VM and the Pixel inside that VM, three levels
+# of KVM down, and on an AMD runner the Pixel never finishes starting (ci.yml,
+# "Check the runner can nest three levels of KVM"). GitHub hands out AMD and
+# Intel runners alike and gives no way to ask for one, so the job refuses an
+# AMD runner in its first step and this workflow, once the run has finished,
+# runs just that job again, which lands on another runner. A run that
+# failed for any other reason is left alone, as is every job but this one.
+#
+# Four tries at most: after the fourth the run stays red and says why.
+name: android-desktop-retry
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # No checkout: nothing of the run's branch is read or run here. The
+      # run's numbers reach the shell only through the environment.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          job=$(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '
+            .jobs[]
+            | select(.name == "android-desktop" and .conclusion == "failure")
+            | select(any(.steps[]; .name == "Check the runner can nest three levels of KVM" and .conclusion == "failure"))
+            | .id')
+          if [ -z "$job" ]; then
+            echo "android-desktop did not fail on an AMD runner in attempt $ATTEMPT of run $RUN."
+            exit 0
+          fi
+          echo "android-desktop (job $job) got an AMD runner in attempt $ATTEMPT; running it again."
+          gh api -X POST "repos/$GH_REPO/actions/jobs/$job/rerun"
