@@ -10,7 +10,6 @@
 #   nix build .#windows-installer  x86_64: the .exe that installs beside Windows
 #   nix build .#release            the files CI publishes through the proxy
 #   nix run .#vm                   boot the image in QEMU with UEFI firmware
-#   nix build .#pm-payloads.<pkg>  any nixpkgs package, static, for a pm build file
 #   nix flake check                evaluate both architectures, test this repository's
 #                                  programs, and (with KVM) boot the image
 {
@@ -34,11 +33,11 @@
     # desktop and the Halium target (nixos/halium/) want.
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
 
-    # derisk, mcsapi and pm, the three repositories the OS builds its own
+    # derisk, mcsapi and flatkvm, the repositories the OS builds its own
     # programs from. git+https rather than github:, for the api.github.com
     # reason nixpkgs gives above. flake = false, because their sources are
-    # what is wanted and pm has no flake.nix: as sources they all behave the
-    # same. The commit each is pinned at lives in flake.lock, so the image
+    # what is wanted and some have no flake.nix: as sources they all behave
+    # the same. The commit each is pinned at lives in flake.lock, so the image
     # builds exactly what the lock names, and `nix flake update <name>` moves
     # one; tools/update-lockfiles moves them to their repositories' weekly
     # releases (docs/trust.md, "The component inputs").
@@ -53,11 +52,9 @@
     # store path when both run.
     derisk.url = "git+https://github.com/losos-project/derisk?shallow=1";
     mcsapi.url = "git+https://github.com/losos-project/mcsapi?shallow=1";
-    pm.url = "git+https://github.com/losos-project/pm?shallow=1";
     flatkvm.url = "git+https://github.com/losos-project/flatkvm?ref=main&shallow=1";
     derisk.flake = false;
     mcsapi.flake = false;
-    pm.flake = false;
     flatkvm.flake = false;
 
     # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix):
@@ -78,16 +75,6 @@
       inputs.disko.url = "git+https://github.com/nix-community/disko?shallow=1";
       inputs.impermanence.url = "git+https://github.com/nix-community/impermanence?shallow=1";
     };
-
-    # Only for the check that builds the Home Manager module (nixos/home/pm.nix)
-    # into a real Home Manager generation; nothing the image or a release builds
-    # reads it. git+https for nixpkgs's api.github.com reason above; shallow, as
-    # the history is not needed.
-    home-manager = {
-      url = "git+https://github.com/nix-community/home-manager?ref=master&shallow=1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
   };
 
   outputs =
@@ -95,14 +82,12 @@
       self,
       nixpkgs,
       common,
-      home-manager,
       # The component sources: the evaluator passes every locked input here.
       # The overlay reads them from the lock instead (nixos/pkgs/sources.nix),
       # so its standalone imports resolve the same pin; unused here, the flake
       # never fetches them a second way.
       derisk,
       mcsapi,
-      pm,
       flatkvm,
       crane,
     }:
@@ -217,12 +202,6 @@
 
       overlays.default = import ./nixos/pkgs;
 
-      # pm with its plugins installed by the user's Home Manager
-      # (docs/pm.md, "pm's plugins"): `programs.pm.enable = true`.
-      # homeManagerModules is the older name Home Manager's docs still use.
-      homeModules.pm = import ./nixos/home/pm.nix { inherit self; };
-      homeManagerModules.pm = self.homeModules.pm;
-
       nixosConfigurations =
         lib.listToAttrs (
           map (system: lib.nameValuePair "losos-desktop-${archOf system}" (mkSystem system)) systems
@@ -264,7 +243,7 @@
               build.releaseArtifacts;
           uki = build.uki;
           toplevel = build.toplevel;
-          # Packages of their own (derisk, pm, ...) are reached
+          # Packages of their own (derisk, flatkvm, ...) are reached
           # through legacyPackages below, which `nix build .#<name>` falls
           # back to.
           default = build.disk;
@@ -282,10 +261,8 @@
 
       # The whole of nixpkgs at the pinned revision, as this OS builds it:
       # glibc, with this repository's overlay. `nix build .#<package>`
-      # reaches any of it, and `.#pm-payloads.<package>` is the same package
-      # static and laid out for a pm build file to install (docs/nixos.md,
-      # "nixpkgs in a pm build"). It is the system's own package set, so a
-      # package here and the same package in the image are one store path.
+      # reaches any of it. It is the system's own package set, so a package
+      # here and the same package in the image are one store path.
       legacyPackages = forAllSystems (
         system: _: self.nixosConfigurations."losos-desktop-${archOf system}".pkgs
       );
@@ -310,8 +287,6 @@
           "losos-swap"
           "losos-windows-installer"
           "derisk"
-          "pm"
-          "pm-plugins"
           "flatkvm"
           "losos-adblock"
           "losos-backup"
@@ -323,9 +298,6 @@
         // {
           # No source file passes 200 lines (tools/check-lines).
           line-limit = import ./tools/check-lines { inherit pkgs self; };
-          home-manager-pm = import ./nixos/tests/home-manager-pm.nix {
-            inherit self home-manager pkgs;
-          };
           # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
           losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
           # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
@@ -365,7 +337,7 @@
           # beside the desktop: found by its announcement, signed in to with
           # losos, and backed up to (losos-box.nix).
           losos-box = pkgs.testers.runNixOSTest ./nixos/tests/losos-box.nix;
-          # pm makes a machine from the guest template, which boots, lists its
+          # losos-machine makes a machine from the guest template, which boots, lists its
           # apps and sends an app's window to the host over vsock
           # (machines.nix).
           machines = pkgs.testers.runNixOSTest ./nixos/tests/machines.nix;
@@ -421,8 +393,8 @@
           # at the box (company.nix).
           company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
           # Windows app support's containers: a person's rootless Podman from
-          # the image's subordinate IDs, a container run through Windows app
-          # support's pm and its podman plugin, and none of either for root
+          # the image's subordinate IDs, a container run from a compose file with
+          # Podman, and no Podman for root
           # (windows-apps.nix).
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           # The games machine's template lists both launchers, so the

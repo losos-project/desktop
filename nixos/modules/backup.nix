@@ -22,10 +22,10 @@ let
     # a user manager, has no home to back up.
     unitConfig.ConditionUser = "!@system";
     # git does the pushing. virsh, read-only, finds the LosOS boxes machine
-    # and pm starts it.
+    # and losos-machine starts it.
     path = [
       pkgs.git
-      pkgs.pm
+      pkgs.losos-machine
     ]
     ++ lib.optional machines config.virtualisation.libvirtd.package;
     serviceConfig = {

@@ -69,7 +69,6 @@ jobs:
           rustup target add wasm32-unknown-unknown
           for manifest in \
             proxy/Cargo.toml \
-            plugins/Cargo.toml \
             src/app-windows/Cargo.toml \
             src/danube/Cargo.toml; do
             cargo fmt --manifest-path "$manifest"

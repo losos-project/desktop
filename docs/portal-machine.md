@@ -54,7 +54,7 @@ written to the same place in the host's folder, and a file it removes is
 removed there. The relay lets the machine write only under that folder,
 and a link in the folder that leads out of it does not count as under it.
 
-A machine pm made for one person, such as their Agent machine, says so in
+A machine `losos-machine` made for one person, such as their Agent machine, says so in
 its libvirt definition (`<pm:person>`). The relay answers it only while
 that person is the one in front.
 

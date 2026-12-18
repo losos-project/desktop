@@ -9,8 +9,7 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
 
-# Recipe templates are YAML, and pm's serde reader is whitespace-sensitive in
-# the ordinary YAML way. Two spaces, never tabs.
+# YAML is whitespace-sensitive. Two spaces, never tabs.
 [*.{yaml,yaml.in,yml}]
 indent_size = 2
 

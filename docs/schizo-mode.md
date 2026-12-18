@@ -122,7 +122,7 @@ is a tmpfs, and anything it keeps lives on its state disk.
 
 Each one is a libvirt domain, redefined from the image every time its unit,
 `losos-service-machine-<name>.service`, starts. It runs on KVM when available
-and emulated otherwise. Its pm metadata marks it as a service, so the Machines
+and emulated otherwise. Its `pm:` metadata marks it as a service, so the Machines
 app, palette, overview and top bar hide it, though `virsh` and virt-manager
 show it. `virsh console losos-tor-gateway` shows the gateway's journal,
 including Tor's bootstrap, and the last output is kept in

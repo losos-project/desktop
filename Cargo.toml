@@ -1,6 +1,6 @@
 # One Cargo workspace for the programs under src/. They share this
 # Cargo.lock, and the Linux ones one build of their dependencies (nixos/pkgs/
-# workspace.nix). Danube, plugins/ and proxy/ keep their own workspaces for now.
+# workspace.nix). Danube and proxy/ keep their own workspaces for now.
 [workspace]
 resolver = "3"
 members = [

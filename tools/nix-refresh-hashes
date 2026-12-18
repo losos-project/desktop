@@ -7,7 +7,7 @@
 # component input's Cargo.lock, or nixpkgs' own fetcher. Nix does not notice
 # on a machine that still has the old output, because the old hash names the
 # same store path, so the build reuses it. Main went red that way once
-# already (pm's plugins vendor hash). This compares the fixed-output derivations
+# already (a vendor hash). This compares the fixed-output derivations
 # before and after a change: one whose derivation is new is built again with
 # --rebuild, which re-runs the fetch even when the output was substituted,
 # and the hash it reports replaces the pinned one.
