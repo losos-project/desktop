@@ -14,7 +14,7 @@ const { createSlugger } = require('@docusaurus/utils');
 
 const docs = path.join(__dirname, '..', 'docs');
 
-// "## Building `.#image`" and "## [pm](pm.md)" have the anchors of their text.
+// "## Building `.#image`" and "## [Binary cache](binary-cache.md)" have the anchors of their text.
 const text = (heading) =>
   heading
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')

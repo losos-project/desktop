@@ -119,7 +119,7 @@ in
             losos
             losos-boxes
             losos-backup
-            pm
+            losos-machine
             ;
         })
       ];

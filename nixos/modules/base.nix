@@ -29,7 +29,6 @@
     # itself.
     ./services.nix
     ./kernel-hardening.nix
-    ./pm.nix
     ./ping.nix
     ./focus.nix
     ./power.nix

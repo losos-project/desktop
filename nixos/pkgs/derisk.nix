@@ -9,7 +9,7 @@
 # `derisk.agent` the Agent, the window that runs Claude Code on the desktop
 # (docs/agent.md).
 #
-# Pinned by the derisk input in flake.lock and moved by hand, like pm,
+# Pinned by the derisk input in flake.lock and moved by hand,
 # because both derisk and the mcsapi it builds against are moving fast.
 # mcsapi comes in through Cargo.lock's git entries, which the cargo vendor
 # step fetches and cargoHash covers.
@@ -341,7 +341,7 @@ let
     #
     # nixpkgs' cargo setup hook forces AWS_LC_SYS_USE_SYSTEM=1 on every
     # aws-lc-sys build, which then refuses to compile its vendored copy and
-    # panics unless a system install is there (pm.nix says the same): aws-lc
+    # panics unless a system install is there: aws-lc
     # is that install. derisk's lock took aws-lc-sys in with rustls, in
     # derisk-agent only.
     buildInputs = [
@@ -378,10 +378,8 @@ rustPlatform.buildRustPackage {
   pname = "derisk";
   inherit version src cargoHash;
   env = cargoEnv;
-  # New-user fixes against the pinned derisk: the Store names how many
-  # Flathub apps it read, a machine is not "Started" until its apps are
-  # listed, and palette ties prefer a machine's app. cargoHash is unchanged: the patch does not touch
-  # Cargo.lock.
+  # New-user fixes against the pinned derisk (Store counts, machine start-up,
+  # palette ties). cargoHash is unchanged: Cargo.lock is not touched.
   patches = [ ../patches/derisk-new-user.patch ];
   postPatch = rten-gemm-postPatch;
 
@@ -398,6 +396,8 @@ rustPlatform.buildRustPackage {
     "derisk-portal"
     "-p"
     "derisk-faces"
+    "-p"
+    "derisk-plugin"
   ];
   buildFeatures = [ "derisk/host" ] ++ lib.optional withHardenedMalloc "derisk/hardened-malloc";
 

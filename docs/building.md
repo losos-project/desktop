@@ -40,7 +40,7 @@ inside the sandbox, with no loop device, root or KVM. Only the VM tests need KVM
 A clone of Zed, which GPUI comes from, is most of a gigabyte, so nothing here
 fetches a dependency's history:
 
-- The `derisk`, `mcsapi` and `pm` inputs in `flake.nix` are `shallow=1`, and
+- The `derisk`, `mcsapi` and `flatkvm` inputs in `flake.nix` are `shallow=1`, and
   `nixos/pkgs/sources.nix` fetches them shallow too, so both resolve to the
   same store path.
 - Danube's vendored crates (`nixos/modules/danube-machine.nix`) take Zed
@@ -71,9 +71,7 @@ the limit and any file in `tools/check-lines/line-limit.json` that grows. After
 splitting one of those files by purpose, `just check-lines --update` writes the
 shorter lengths down.
 
-`just` has short names for these commands. `just plugins` builds pm's plugin
-components into `plugins/dist/share/pm/plugins`, for a pm installed outside the
-image ([pm on LosOS](pm.md)).
+`just` has short names for these commands.
 
 ## The Rust programs
 
@@ -99,7 +97,7 @@ NSS lets account lookups see systemd-homed users through `nss-systemd` and the
 nscd forwarder.
 
 Everything the overlay builds links with [mold](https://github.com/rui314/mold)
-instead of `ld.bfd`: derisk, pm and its plugins, `losos-installer`,
+instead of `ld.bfd`: derisk, `losos-installer`,
 `losos-security`, `losos-swap`, `losos-adblock`, the LosOS client `losos`,
 `x2mcsapi` and libhybris. The overlay builds them through one helper,
 `callWithMold`, which gives a package nixpkgs' stdenv and a `rustPlatform`
@@ -111,7 +109,7 @@ stop them substituting from cache.nixos.org.
 
 ## Building on a host running systemd-oomd
 
-The heavy derivations, such as the derisk and pm LTO links, image assembly and
+The heavy derivations, such as the derisk LTO link, image assembly and
 the VM test guests, need more memory than a desktop keeps free. On a multi-user
 Nix install they all run inside `nix-daemon.service` in `system.slice`. Desktop
 distributions often have systemd-oomd watch `system.slice` (Fedora kills at 80%

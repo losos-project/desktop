@@ -165,9 +165,9 @@ in
               "${nodes.machine.systemd.package}/lib/systemd/systemd-sysupdate --offline list | grep -q '1'"
           )
 
-      with subtest("pm is installed as the system manager"):
-          machine.succeed("pm --help")
-          machine.succeed("pm source-path https://example.org/x-1.0.tar.xz | grep -q x-1.0.tar.xz")
+      with subtest("losos-machine makes the machines and pm is gone"):
+          machine.succeed("command -v losos-machine")
+          machine.fail("command -v pm")
 
       with subtest("the system service administers the machine as its own user, and nothing else does"):
           machine.fail("command -v sudo")
