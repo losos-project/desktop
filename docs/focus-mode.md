@@ -72,7 +72,7 @@ is in focus mode.
 ## Who may turn it on
 
 polkit lets the person signed in at the computer start and stop their own
-`losos-focus@<name>.service` and no other unit. pm's rule refuses every
-other systemd action to anyone but pm. GameMode's helpers that set the
+`losos-focus@<name>.service` and no other unit. `losos-system`'s rule refuses every
+other systemd action to anyone but the system service. GameMode's helpers that set the
 processor governor and the split-lock slowdown are allowed to the same
 person. Its GPU overclocking helper is not.

@@ -1,9 +1,7 @@
-# Build output. `plugins/` and `proxy/` are cargo workspaces, and target/ holds
-# what they compile. plugins/dist is the result link `just plugins` leaves, a
-# symlink, so the pattern has no trailing slash. A compiled copy in git goes
-# stale without anyone noticing, so neither is committed.
+# Build output. `proxy/` is a cargo workspace, and target/ holds what it
+# compiles. A compiled copy in git goes stale without anyone noticing, so it is
+# not committed.
 target/
-/plugins/dist
 
 # nix-direnv caches the dev shell in .direnv/, `nix build` leaves result
 # symlinks, and `nix run .#vm` writes a disk and a firmware variable store into

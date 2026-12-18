@@ -75,7 +75,7 @@ which does mDNS on every host network. `LOSOS_BOXES_RESOLVE` points
 `systemd-socket-proxyd` carries to the host over vsock port 7351. On the host,
 `losos-boxes relay` (`nixos/modules/losos-boxes.nix`) asks libvirt which
 machine has the connection's kernel-stamped vsock address. It passes the
-connection to resolved's Varlink socket only if pm recorded that machine's
+connection to resolved's Varlink socket only if `losos-machine` recorded that machine's
 template as `losos-boxes`. Varlink's resolve interface only looks things up, so
 the machine can browse and resolve through the host but change nothing there.
 
@@ -194,7 +194,7 @@ the host kept a password still asks for the password you chose then. To switch,
 remove and recreate the machine, then sign `losos` in again.
 
 `key import --gpg` reads the key from gpg. Both tools are on `losos`'s `PATH`
-after your own entries, so a gpg installed with [pm](pm.md) wins.
+after your own entries, so a gpg installed in your profile wins.
 
 ## How it is built
 

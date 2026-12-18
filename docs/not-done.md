@@ -279,7 +279,7 @@ working part.
   nixpkgs) nor the Rust toolchain for previews. You install `claude`, and
   `cargo`, first. The Agent works on a copy of
   the folder you pick, so host changes appear only when you pick the folder
-  again. The machine has no Nix or pm, so `nix_build` and `pm_build` fail
+  again. The machine has no Nix, so `nix_build` fails
   there. Files the Agent opens, such as an artifact, stay in the machine,
   because only web links open on the desktop. The machine draws in software.
   Nothing shows it running or stops it, except closing the Agent and waiting
@@ -325,16 +325,6 @@ working part.
   Linux on ARM, so aarch64 PCs and the GSI have no Android apps.
 - [Focus mode](focus-mode.md) pauses background work, but the desktop's bar
   and dock stay visible: a program's full-screen request doesn't hide them yet.
-- [pm](pm.md) on a NixOS host. pm's jail mirrors the host's `/bin`, `/lib` and
-  `/usr` and mounts `/nix/store` and the store-backed `PATH` directories
-  read-only, so steps whose tools come from the store run. A `losos-nix` step
-  running `nix eval` and `nix hash` worked that way on a Nix-provisioned host.
-  A recipe that names FHS paths such as `/bin/cat` or a compiler under `/usr`
-  finds nothing, and every recipe in the old pm tree did that. Here `/usr` is
-  the Nix store partition and `/bin` holds only `sh`. pm itself runs
-  (`pm --help`, `pm source-path`, signing, `explain`), and the boot test checks
-  it is installed, but FHS recipes don't build. Seven of pm's test targets are
-  skipped in the Nix build for the same reason. `nixos/pkgs/pm.nix` lists them.
 - [Desktop reports](reporting.md) see only some problems. A window counts as
   hung only when it misses the ping a click or key sends, so an untouched hung
   window goes unnoticed. Only Settings reports an action that never finished,

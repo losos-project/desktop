@@ -9,7 +9,7 @@ settings. Your apps are meant to run in machines. Each machine has a colour
 label, and its windows carry that colour.
 
 [libvirt](https://libvirt.org) is the only control plane. Nothing in the OS
-starts QEMU itself or keeps its own list of machines. pm, virsh and
+starts QEMU itself or keeps its own list of machines. `losos-machine`, virsh and
 virt-manager all talk to `qemu:///system` and see the same machines.
 
 > [!NOTE]
@@ -23,7 +23,7 @@ virt-manager all talk to `qemu:///system` and see the same machines.
 - libvirtd runs from boot, with QEMU for the PC's architecture and KVM where
   the processor has it. Without hardware virtualisation the image is the same,
   and machines run slowly under emulation.
-- `LIBVIRT_DEFAULT_URI` is `qemu:///system` in every session, so `virsh`, pm
+- `LIBVIRT_DEFAULT_URI` is `qemu:///system` in every session, so `virsh`, `losos-machine`
   and virt-manager find the machines without being told. A per-user
   `qemu:///session` would see none of them, and could not give a machine a
   vsock device, because `/dev/vhost-vsock` belongs to root.
@@ -146,7 +146,7 @@ mDNS, and pings the address it gets.
 
 ## Labels on the network
 
-Every machine pm creates is on `virbr0`, where libvirt's NAT alone would let it
+Every machine `losos-machine` creates is on `virbr0`, where libvirt's NAT alone would let it
 reach the host, the LAN and every other machine. The machine's label decides
 what it reaches instead:
 
@@ -154,7 +154,7 @@ what it reaches instead:
 | --- | --- | --- |
 | Red | the host's DHCP and DNS, the internet | the host's other services, the LAN, LosOS boxes, any other machine |
 | Any other label | the host, the LAN, the internet, machines with its own label, the LosOS boxes machine | machines with other labels, red machines |
-| No label (made outside pm) | the same, with the other machines without a label | labelled machines |
+| No label (made outside `losos-machine`) | the same, with the other machines without a label | labelled machines |
 | The LosOS boxes machine | every machine but a red one | red machines |
 
 Red is for untrusted work, and red windows also cannot be kept on top. A red

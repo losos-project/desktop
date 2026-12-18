@@ -232,9 +232,9 @@ jobs:
           sudo systemctl restart nix-daemon
           echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
 
-      # derisk, mcsapi and pm are flake inputs (flake.nix) the flake fetches
+      # derisk, mcsapi and flatkvm are flake inputs (flake.nix) the flake fetches
       # from the revisions flake.lock pins, so a plain checkout carries
-      # everything the build reads. All three repositories are public, so
+      # everything the build reads. All of them are public, so
       # the checkout needs no token for them.
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -328,8 +328,7 @@ jobs:
       - name: Find the packages
         run: tools/nix-prebuild-plan ${{ matrix.arch }} > "$RUNNER_TEMP/plan.txt"
 
-      # One derivation at a time: the runners have 16 GB, and derisk's or
-      # pm's LTO link on every core beside another heavy job filled it,
+      # One derivation at a time: the runners have 16 GB, and derisk's LTO link on every core beside another heavy job filled it,
       # after which the machine swapped until it stopped answering and the
       # service took the runner away ("received a shutdown signal", exit
       # 143, on main and every pull request since #145). Each of those fits

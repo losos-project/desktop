@@ -4,7 +4,7 @@
 #
 # `update` runs tools/update-lockfiles: flake.lock, every Cargo.lock and
 # package-lock.json, tools/update-packages for the custom packages' upstream
-# pins, the component inputs (derisk, mcsapi and pm) to their repositories'
+# pins, the component inputs (derisk and mcsapi) to their repositories'
 # newest weekly releases, and the fixed-output hashes they move.
 #
 # If anything changed, `update` pushes the result to a `lockfiles/update`
@@ -44,7 +44,7 @@ jobs:
       # install.sha256 for that version, as in ci.yml.
       NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
     steps:
-      # Re-fetching the vendored crates of Sonne, derisk and pm takes a few
+      # Re-fetching the vendored crates of Sonne and derisk takes a few
       # gigabytes on top of the toolchains.
       - name: Free disk space
         run: |

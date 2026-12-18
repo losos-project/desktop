@@ -11,7 +11,7 @@ Which systemd component does each job, and where LosOS uses something else.
 | Updates | `systemd-sysupdate` with A/B slots, and `fwupd` for firmware |
 | Factory reset | `FactoryReset=` on root and `/home`, and systemd's reset Varlink API |
 | Accounts | `systemd-homed`, `systemd-userdbd`, `pam_systemd_home` |
-| Administration | pm's system service as its own `pm` user, driving units through the system manager's D-Bus API ([pm on LosOS](pm.md#administering-the-machine)) |
+| Administration | `losos-system`'s service as its own user, driving units through the system manager's D-Bus API ([System control](system-control.md)) |
 | Session | derisk as the display manager, with its lock screen as the login screen, `systemd-logind` seats, and the user manager driving `derisk-session.target` and `graphical-session.target` |
 | File search | `derisk-index.service`, a user service started on its socket, `derisk-index.socket`, at idle priority and with home read-only, indexing the names and text of each person's files for the command palette |
 | Network | NetworkManager with NixOS's defaults, `systemd-resolved`, `systemd-timesyncd` |
@@ -40,7 +40,7 @@ requires one:
 In these places the image picks the systemd tool where NixOS would pick
 something else:
 
-- pm's system service, driving systemd as its own user, instead of sudo, su or run0.
+- `losos-system`'s service, driving systemd as its own user, instead of sudo, su or run0.
 - resolved's mDNS instead of avahi.
 - `systemd-sysusers` instead of the Perl user script.
 - The `/etc` overlay instead of activation scripts writing files.

@@ -24,7 +24,7 @@ administrator. A standard user can use apps and change their own settings.
 
 homed asks polkit before it creates, removes or changes any account, and polkit
 asks for an administrator's password in
-[derisk's dialog](sign-in.md#polkit-and-pm). So a standard user can open the
+[derisk's dialog](sign-in.md#polkit-and-losos-system). So a standard user can open the
 page and have an administrator type the password. The page always keeps one
 administrator: the last one can't be made standard or removed, and nobody can
 remove their own account here.
