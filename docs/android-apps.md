@@ -166,6 +166,14 @@ the desktop's windows. The setup downloads from Google, so the test runs
 outside the Nix sandbox, and it is in the flake's `networkTests` rather
 than `checks`. Its screenshots are the job's `android-desktop` artifact.
 
+The Pixel is three levels of KVM down there, and on an AMD runner it never
+finished starting: every run on an EPYC (9V74, 9V45, 7763) stopped at "The
+Pixel did not start" after half an hour, three times over, and every run on
+an Intel Xeon passed. GitHub hands out both and lets a job pick neither, so
+the job's first step ends it at once on an AMD runner, and
+`android-desktop-retry.yml` runs that job again on another runner, up to
+four times. After the fourth AMD runner the run stays red.
+
 Both jobs take a runner for an hour or more, so a pull request runs them
 only when it changes Android app support, its test, the overlay or the
 flake's inputs (`tools/ci-changes` lists the paths). A push to main runs
