@@ -77,7 +77,7 @@ let
   # LosOS's key when there is one so shim will start it.
   efi = pkgs.runCommand "losos-limine-${arch.efi}" { } ''
     mkdir $out
-    cp ${if sb.enable then sb.sign "limine${arch.efi}.efi" withSbat else withSbat} $out/limine.efi
+    cp ${if sb.signInBuild then sb.sign "limine${arch.efi}.efi" withSbat else withSbat} $out/limine.efi
   '';
 
   # A menu the image can boot before losos-limine-menu has rewritten it
