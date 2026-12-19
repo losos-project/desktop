@@ -166,11 +166,11 @@ let
     inherit pkgs;
     inherit efiArch;
   };
-  limine = if sb.enable then sb.sign "limine${efiArch}.efi" limineEfi else limineEfi;
+  limine = if sb.signInBuild then sb.sign "limine${efiArch}.efi" limineEfi else limineEfi;
   # The UKI Limine starts, signed as the installed system's are
   # (modules/secure-boot.nix).
   uki =
-    if sb.enable then
+    if sb.signInBuild then
       sb.sign "installer.efi" "${config.system.build.uki}/${ukiFile}"
     else
       "${config.system.build.uki}/${ukiFile}";
@@ -197,7 +197,7 @@ let
           ${config.boot.uki.settings.UKI.Linux} ${config.boot.uki.settings.UKI.Initrd} \
           ${losos.tryLinux} ${losos.tryInitrd} \
           | tail -n 1 | cut -f1)
-        size=$(( (size * 110 / 100 / 1048576 + 1) * 1048576 ))
+        size=$(( (size * 110 / 100 / 1048576 + 8) * 1048576 ))
         truncate --size=$size $out
         mkfs.vfat --invariant -i 4c4f534f -n LOSOS-EFI $out
         mmd -i $out ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/limine ::/boot

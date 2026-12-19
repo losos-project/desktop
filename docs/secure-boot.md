@@ -175,57 +175,34 @@ Corporation.
 
 ## The key
 
-Signing is off for now: `nixos/keys/secure-boot.crt` is not committed, so
-every image is unsigned and starts only with Secure Boot off. It was taken
-out because the committed certificate did not belong to the
-`SECURE_BOOT_KEY` secret, and every signing build failed. To turn signing
-back on, make a new pair as below and commit its certificate.
-
 The certificate is committed at `nixos/keys/secure-boot.crt`, as the
 [update key's](binary-cache.md) public half is, so a change to it shows in
-review. The private key is never in the repository or the Nix store, which
-anyone can read and the binary cache publishes. CI has it as the repository
-secret `SECURE_BOOT_KEY`, and each build job writes it to a file only the
-build users can read and points `LOSOS_SECURE_BOOT_KEY` at it. Only the
-repository's owner can set that secret.
+review. The private key never enters the repository, a Nix build, or the Nix
+store. CI holds it in the `secure-boot` GitHub Environment as
+`SECURE_BOOT_KEY` (restricted to `main` and release tags, never pull
+requests), and signs release UKIs, installer ISOs, and disk images **after**
+`nix build` using `losos-desktop-sign`.
 
-To make the pair, once, on a machine you trust:
-
-```sh
-(umask 077; mkdir -p ~/secrets/losos-secure-boot)
-openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 36500 \
-  -subj "/CN=LosOS Desktop Secure Boot/" \
-  -keyout ~/secrets/losos-secure-boot/secure-boot.key \
-  -out nixos/keys/secure-boot.crt
-gh secret set SECURE_BOOT_KEY < ~/secrets/losos-secure-boot/secure-boot.key
-```
-
-The key goes outside the checkout so that no `git add` can pick it up, and
-`.gitignore` refuses `*.key` as well. Keep a copy offline, and commit
-`nixos/keys/secure-boot.crt`. A secret with no committed
-certificate signs nothing, and CI says so in a notice. A committed
-certificate with no secret fails CI's builds outside a pull request, because
-those releases would ask people to enroll a key nothing was signed with.
-
-The signing steps (`sign` in `nixos/modules/shim.nix`) are the only builds
-that read the key. Each one reads it with no sandbox around it, checks that
-it belongs to the certificate, and signs one file, Limine or a UKI. So a
-builder that signs needs `sandbox = relaxed` in `nix.conf` and the key
-readable by the `nixbld` group, and the flake needs `--impure` to see the
-variable:
+To make a keypair once, on a machine you trust (outside any checkout):
 
 ```sh
-LOSOS_SECURE_BOOT_KEY=/var/lib/losos-secure-boot/key.pem nix build --impure
+bun docs/provisioning/secure-boot/keygen.ts ~/losos-desktop-secure-boot --upload
+cp ~/losos-desktop-secure-boot/losos-desktop-secure-boot.crt nixos/keys/secure-boot.crt
 ```
 
-Every other build stays sandboxed. Putting the key in `extra-sandbox-paths`
-instead would show it to every build, fetchers with network access included.
+See `docs/provisioning/secure-boot/README.md` for the full ceremony and
+environment setup. To sign or verify an artifact locally after `nix build`:
+
+```sh
+nix run .#losos-desktop-sign -- sign-iso --key ~/losos-desktop-secure-boot/losos-desktop-secure-boot.key \
+  --cert nixos/keys/secure-boot.crt ./losos-desktop-installer.iso
+nix run .#losos-desktop-sign -- verify --cert nixos/keys/secure-boot.crt ./losos-desktop-installer.iso
+```
 
 > [!CAUTION]
 > Anyone with the private key can make boot code that every PC which
 > enrolled the certificate starts. Losing it means the next release has to be
 > signed with a new key, and every PC has to enroll that one.
-
 ## While Secure Boot is on
 
 - systemd-stub uses only the command line built into the UKI, and ignores

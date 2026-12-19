@@ -223,17 +223,12 @@ in
       privateKey = mkOption {
         type = types.nullOr types.str;
         default = null;
-        example = "/var/lib/losos-secure-boot/key.pem";
+        example = null;
         description = ''
-          Where the build finds the certificate's private key, in PEM. A
-          string, not a path, so the key is never copied into the Nix
-          store, which anyone can read and the binary cache publishes. The
-          signing steps read it with no sandbox around them, so the builder
-          needs `sandbox = relaxed` and the file readable by its build
-          users (the nixbld group). The flake sets it from
-          LOSOS_SECURE_BOOT_KEY, which CI points at the repository secret
-          SECURE_BOOT_KEY (docs/secure-boot.md). Without it Limine and the
-          UKIs are not signed and no shim is installed.
+          Throwaway in-store PEM private key used only by VM tests. Release
+          artifacts leave `nix build` unsigned and are signed post-build by
+          `losos-desktop-sign` inside CI's `secure-boot` environment
+          (docs/secure-boot.md).
         '';
       };
     };
