@@ -353,6 +353,8 @@ pub fn show(
 impl App {
     fn event(&mut self, event: Event) {
         match event {
+            Event::Message(Message::WindowOpened(info) | Message::WindowChanged(info))
+                if !self.acceptable(&info) => {}
             Event::Message(Message::WindowOpened(info)) => self.open(info),
             Event::Message(Message::WindowChanged(info)) => self.changed(info),
             Event::Message(Message::WindowClosed(WindowRef { window })) => self.close(window),
@@ -380,6 +382,38 @@ impl App {
             Event::Picture(window) => self.draw(window),
             Event::Lost(why) => self.lost = Some(why),
         }
+    }
+
+    /// Whether what the guest says of a window is something to draw: a
+    /// size that is a size, a place that is a place, no parent that is its
+    /// own descendant, and no more windows than a person has use for. The
+    /// guest is another machine's, and these numbers become buffers.
+    fn acceptable(&self, info: &WindowInfo) -> bool {
+        let size = |v: f64| v.is_finite() && v > 0.0 && v <= 16384.0;
+        let place = |v: f64| v.is_finite() && v.abs() <= 1.0e6;
+        let known = self.windows.contains_key(&info.window);
+        let mut up = info.parent;
+        let mut steps = 0;
+        while let Some(parent) = up {
+            steps += 1;
+            if parent == info.window || steps > self.windows.len() + 1 {
+                eprintln!(
+                    "app-windows: window {} is its own ancestor; ignored",
+                    info.window
+                );
+                return false;
+            }
+            up = self.windows.get(&parent).and_then(|s| s.info.parent);
+        }
+        let ok = size(info.width)
+            && size(info.height)
+            && place(info.x)
+            && place(info.y)
+            && (known || self.windows.len() < 512);
+        if !ok {
+            eprintln!("app-windows: window {} has no usable size or place, or there are too many; ignored", info.window);
+        }
+        ok
     }
 
     fn open(&mut self, info: WindowInfo) {
@@ -614,9 +648,18 @@ impl App {
         let (pw, ph) = (picture.width as usize, picture.height as usize);
         let (scale, ox, oy) = shown.fit();
         let per_point = pw as f64 / (shown.info.width.max(1.0) * scale);
-        let (bw, bh, bx, by) = if shown.viewport.is_some() && (ox >= 1.0 || oy >= 1.0) {
-            let bw = ((f64::from(shown.size.0) * per_point).round() as usize).max(pw);
-            let bh = ((f64::from(shown.size.1) * per_point).round() as usize).max(ph);
+        let barred_size = (
+            (f64::from(shown.size.0) * per_point).round(),
+            (f64::from(shown.size.1) * per_point).round(),
+        );
+        // A guest's idea of its window's size must not make a buffer of
+        // gigabytes: past 64 megapixels the picture is drawn as it is.
+        let sane = barred_size.0.is_finite()
+            && barred_size.1.is_finite()
+            && barred_size.0 * barred_size.1 <= f64::from(1u32 << 26);
+        let (bw, bh, bx, by) = if sane && shown.viewport.is_some() && (ox >= 1.0 || oy >= 1.0) {
+            let bw = (barred_size.0 as usize).max(pw);
+            let bh = (barred_size.1 as usize).max(ph);
             (bw, bh, (bw - pw) / 2, (bh - ph) / 2)
         } else {
             (pw, ph, 0, 0)
@@ -1200,8 +1243,15 @@ impl DataDeviceHandler for App {
         // Read off this thread: the offer may be this program's own, whose
         // text this thread has to write.
         std::thread::spawn(move || {
+            // What a program offers is its own say; it gets 16 MiB of ours.
+            let limit = 16 << 20;
             let mut text = String::new();
-            if pipe.read_to_string(&mut text).is_err() {
+            if (&mut pipe)
+                .take(limit + 1)
+                .read_to_string(&mut text)
+                .is_err()
+                || text.len() as u64 > limit
+            {
                 return;
             }
             let mut last = clipboard.lock().unwrap();

@@ -22,7 +22,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use app_windows_protocol::{ActivateMenu, Menu, Message};
-use crossbeam_channel::{unbounded, Receiver, RecvTimeoutError, Sender};
+use crossbeam_channel::{bounded, unbounded, Receiver, RecvTimeoutError, Sender};
 use serde_json::{json, Value};
 
 use crate::link::Link;
@@ -58,11 +58,13 @@ pub struct Bridge {
 
 impl Bridge {
     pub fn register(&self, register: Register) {
-        let _ = self.tx.send(Job::Menus(register));
+        // A full queue drops this one: newer menus follow, and the guest's
+        // pace is not the compositor's to wait for.
+        let _ = self.tx.try_send(Job::Menus(register));
     }
 
     pub fn place(&self, place: Place) {
-        let _ = self.tx.send(Job::Place(place));
+        let _ = self.tx.try_send(Job::Place(place));
     }
 }
 
@@ -81,7 +83,7 @@ pub fn connect(link: Link) -> Option<Bridge> {
 fn connect_to(path: &std::path::Path, link: Link) -> Option<Bridge> {
     let stream = UnixStream::connect(path).ok()?;
     let reader = BufReader::new(stream.try_clone().ok()?);
-    let (tx, rx) = unbounded();
+    let (tx, rx) = bounded(256);
     let (answers_tx, answers) = unbounded();
     // derisk's window ids to the guest's, for picks.
     let windows: Arc<Mutex<HashMap<u64, u32>>> = Arc::default();
@@ -199,7 +201,7 @@ fn send(
         // Only the newest menus matter when several came meanwhile; every
         // placement goes, in order.
         let mut jobs = vec![first];
-        jobs.extend(rx.try_iter());
+        jobs.extend(rx.try_iter().take(255));
         let newest_menus = jobs.iter().rposition(|j| matches!(j, Job::Menus(_)));
         for (i, job) in jobs.into_iter().enumerate() {
             let (window, app_id, title) = match &job {

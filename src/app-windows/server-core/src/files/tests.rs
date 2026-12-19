@@ -82,3 +82,14 @@ fn names_stay_in_the_folder() {
     assert_eq!(numbered("archive", 3), "archive (3)");
     assert_eq!(numbered(".dmg", 2), ".dmg (2)");
 }
+
+#[test]
+fn names_carry_no_drive_stream_or_device() {
+    // The dot that hid the name goes first, then what a drive would read.
+    assert_eq!(file_name(".C:example.txt").unwrap(), "C_example.txt");
+    assert_eq!(file_name("a:b").unwrap(), "a_b");
+    assert_eq!(file_name("NUL.txt").unwrap(), "_NUL.txt");
+    assert_eq!(file_name("com1").unwrap(), "_com1");
+    assert_eq!(file_name("com10").unwrap(), "com10");
+    assert_eq!(file_name("name. ").unwrap(), "name");
+}

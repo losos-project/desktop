@@ -9,6 +9,7 @@ use std::time::Duration;
 use app_windows_protocol::{self as protocol, Message};
 use crossbeam_channel::Receiver;
 
+use crate::deadline::Within;
 use crate::dispatch::Dispatch;
 use crate::files::Incoming;
 use crate::{Guest, Hub, Session};
@@ -29,12 +30,15 @@ pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: &TcpStream) {
         return;
     };
     let (session, rx) = Session::new(hub.next_id());
-    let writer = thread::spawn(move || write_loop(write_half, &rx));
+    let Ok(writer) = thread::Builder::new()
+        .name("writer".into())
+        .spawn(move || write_loop(write_half, &rx))
+    else {
+        return;
+    };
 
     // Nobody gets as far as a session without the token.
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-    let mut reader = BufReader::new(stream);
-    if let Err(message) = greet(guest.as_ref(), hub, &mut reader) {
+    if let Err(message) = greet(guest.as_ref(), hub, stream) {
         eprintln!("{peer}: {message}");
         session.error(message);
         drop(session);
@@ -42,6 +46,7 @@ pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: &TcpStream) {
         return;
     }
     let _ = stream.set_read_timeout(None);
+    let mut reader = BufReader::new(stream);
     session.reply(&Message::Welcome(guest.welcome()));
     hub.add(session.clone());
     eprintln!("{peer}: connected as {}", session.id());
@@ -66,9 +71,12 @@ pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: &TcpStream) {
     let _ = writer.join();
 }
 
-/// Reads the host's hello and checks its version and token.
-fn greet<G: Guest>(guest: &G, hub: &Hub, reader: &mut BufReader<&TcpStream>) -> Result<(), String> {
-    match protocol::read(reader) {
+/// Reads the host's hello and checks its version and token. It is a few
+/// hundred bytes and has ten seconds in all, whoever sends it: the big
+/// frames are for those who got past it.
+fn greet<G: Guest>(guest: &G, hub: &Hub, stream: &TcpStream) -> Result<(), String> {
+    let mut within = Within::new(stream, Duration::from_secs(10));
+    match protocol::read_up_to(&mut within, 4096) {
         Ok(Message::Hello(hello)) if hello.version != protocol::VERSION => Err(format!(
             "{} speaks version {}, not {}",
             guest.describe(),

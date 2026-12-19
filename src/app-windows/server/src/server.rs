@@ -13,6 +13,13 @@ use app_windows_protocol::{self as protocol, AppInfo, Message, Welcome, WindowRe
 
 use crate::{apps, ax, capture, input};
 
+/// The windows whose menus are being read, one reading each.
+fn reading() -> &'static std::sync::Mutex<std::collections::BTreeSet<u32>> {
+    static READING: std::sync::Mutex<std::collections::BTreeSet<u32>> =
+        std::sync::Mutex::new(std::collections::BTreeSet::new());
+    &READING
+}
+
 struct Mac;
 
 /// What one connection keeps between its messages.
@@ -115,11 +122,21 @@ impl Guest for Mac {
                         ax::raise(w.pid, window);
                         // Reading every menu takes a moment; the connection
                         // carries on meanwhile.
+                        // One reading per window at a time: a host that
+                        // keeps asking gets the one that is under way.
+                        if !reading().lock().unwrap().insert(window) {
+                            return;
+                        }
                         let send = session.sender();
-                        thread::spawn(move || {
-                            let menus = ax::menus(w.pid);
-                            send(&Message::Menus(protocol::Menus { window, menus }));
-                        });
+                        let started =
+                            thread::Builder::new().name("menus".into()).spawn(move || {
+                                let menus = ax::menus(w.pid);
+                                reading().lock().unwrap().remove(&window);
+                                send(&Message::Menus(protocol::Menus { window, menus }));
+                            });
+                        if started.is_err() {
+                            reading().lock().unwrap().remove(&window);
+                        }
                     }
                 }
             }

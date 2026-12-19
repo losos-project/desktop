@@ -88,8 +88,10 @@ impl Guest for Windows {
     /// Opens a file as a double click in File Explorer would: an installer
     /// starts, a document opens in its program.
     fn open_file(path: &Path) -> Result<(), String> {
-        Command::new("cmd.exe")
-            .args(["/C", "start", ""])
+        // Not through cmd.exe, which reads `&`, `|`, `^` and `%` in a file's
+        // name as its own: Explorer is given the path as one argument.
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        Command::new(Path::new(&root).join("explorer.exe"))
             .arg(path)
             .spawn()
             .map(drop)
