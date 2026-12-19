@@ -136,7 +136,9 @@ fn fetch(agent: &ureq::Agent, paths: &Paths, source: &str) -> Result<(), Error> 
         // A local file is read where it is when compiling.
         return Ok(());
     }
-    if !source.starts_with("https://") && !source.starts_with("http://") {
+    // A list decides what the whole system blocks, and over plain HTTP
+    // anyone on the way could write it.
+    if !source.starts_with("https://") {
         return Err(Error::Source(source.to_owned()));
     }
     let base = paths.downloads().join(slug(source));
@@ -291,6 +293,12 @@ pub fn content_blockers(text: &str, trailing: &[serde_json::Value]) -> Vec<Strin
     let (exceptions, blocks): (Vec<_>, Vec<_>) = rules
         .into_iter()
         .partition(|rule| rule["action"]["type"] == "ignore-previous-rules");
+    // Every set carries all the exceptions; a list with this many would
+    // make each set mostly copies, and the whole of them too big to hold.
+    // It is not compiled, and the last good one stays.
+    if exceptions.len() > 10_000 {
+        return Vec::new();
+    }
     let mut tail = exceptions;
     tail.extend_from_slice(trailing);
     let per_set = RULES_PER_SET.saturating_sub(tail.len()).max(1);

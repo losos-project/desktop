@@ -270,7 +270,9 @@ fn ask(socket: &Path, request: &str) -> io::Result<UnixStream> {
 /// streaming while an app uses it.
 fn camera(socket: &Path, stop: &AtomicBool) -> io::Result<()> {
     let mut name = String::new();
-    BufReader::new(ask(socket, NAME)?).read_line(&mut name)?;
+    // A name is a few words: a machine that sends more without ending the
+    // line is not waited on for memory.
+    BufReader::new(ask(socket, NAME)?.take(256)).read_line(&mut name)?;
     let label = label(&name);
     let device = Loopback::add(&label)?;
     let video = OpenOptions::new()

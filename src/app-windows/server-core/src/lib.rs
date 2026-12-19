@@ -12,6 +12,7 @@
 
 mod clipboard;
 mod connection;
+mod deadline;
 mod dispatch;
 pub mod files;
 mod guest;
@@ -20,6 +21,7 @@ mod limit;
 mod locked;
 mod options;
 mod server;
+mod slots;
 
 pub use guest::Guest;
 pub use hub::{Hub, Session, Tracked};

@@ -111,3 +111,23 @@ test("the GSI's ramdisk follows the phone's at a 4-byte boundary, in gzip after 
   const kept = Buffer.from(await stackRamdisks(new Uint8Array(lz4Stock), new Uint8Array(LZ4)));
   assert.ok(kept.subarray(pad(lz4Stock.length, 4)).equals(LZ4));
 });
+
+// A legacy LZ4 frame holding one block.
+const frame = (block) => {
+  const head = Buffer.alloc(8);
+  head.writeUInt32LE(0x184c2102, 0);
+  head.writeUInt32LE(block.length, 4);
+  return new Uint8Array(Buffer.concat([head, block]));
+};
+
+test("an LZ4 match that reaches before its block is refused", () => {
+  // One literal, then a match at offset 5 where only one byte exists.
+  assert.throws(() => unlz4Legacy(frame(Buffer.from([0x10, 0x61, 0x05, 0x00]))), /before the start/);
+});
+
+test("an LZ4 block that unpacks past 8 MiB is refused", () => {
+  // One literal, then a match of 4 + 15 + 255 * n bytes at offset 1.
+  const runs = Math.ceil((9 << 20) / 255);
+  const block = Buffer.concat([Buffer.from([0x1f, 0x61, 0x01, 0x00]), Buffer.alloc(runs, 255), Buffer.from([0])]);
+  assert.throws(() => unlz4Legacy(frame(block)), /more than 8 MiB/);
+});

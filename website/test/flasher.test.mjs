@@ -229,3 +229,8 @@ test("fetch reads a partition back in max-fetch-size pieces", async () => {
   const read = await fastboot.fetch("boot_b");
   assert.ok(Buffer.from(read).equals(boot));
 });
+
+test("a sparse checksum chunk that is not four bytes is refused", async () => {
+  const image = sparse([[CRC32, 0, Buffer.alloc(8)]], 0);
+  await assert.rejects(pieces(image, 1 << 20), /not 4/);
+});

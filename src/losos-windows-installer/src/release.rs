@@ -287,9 +287,16 @@ pub fn index_urls<'a>(index: &'a str, name: &str) -> Option<Vec<&'a str>> {
 fn download(url: &str, path: &Path) -> Result<()> {
     // -C - resumes; --retry-all-errors covers a connection the redirect
     // target drops halfway. curl's own progress meter is the progress shown.
+    // The address comes from an index nothing signed: only a web address,
+    // and given as curl's `--url`, so that one starting with `-` is a
+    // value and not an option (`-K`, `--output`).
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        bail!("{url} is not a web address");
+    }
     let status = Command::new(curl())
         .args(["-fL", "--retry", "5", "--retry-all-errors", "-C", "-", "-o"])
         .arg(path)
+        .arg("--url")
         .arg(url)
         .status()
         .into_diagnostic()

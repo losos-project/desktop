@@ -352,6 +352,16 @@ pub(super) fn safe_relative(name: &str) -> Result<PathBuf, Error> {
     Ok(relative)
 }
 
+/// The real path of `name` inside `dir`, when it is a file that stays there:
+/// no `..`, root or drive in `name`, and no link in it that leads out. An
+/// extension reaches its own files and no others.
+pub(super) fn contained(dir: &Path, name: &str) -> Option<PathBuf> {
+    let relative = safe_relative(name.trim_start_matches('/')).ok()?;
+    let root = dir.canonicalize().ok()?;
+    let path = root.join(relative).canonicalize().ok()?;
+    path.starts_with(&root).then_some(path)
+}
+
 /// When `dir` holds one directory and nothing else, its contents move up
 /// and it goes.
 fn hoist_single_directory(dir: &Path) -> Result<(), Error> {

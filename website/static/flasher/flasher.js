@@ -143,7 +143,11 @@ async function connect() {
   state.flashed = false;
   log(`Connected to ${vars.product || "a device"}, slot ${slot || "none"}, unlocked: ${vars.unlocked}`);
   // The boot image read or chosen before belongs to that phone only.
-  if (state.stockBoot && state.stockBoot.product !== vars.product) state.stockBoot = null;
+  // The same model is not the same phone: its serial number must match too.
+  const serial = fastboot.device.serialNumber || "";
+  if (state.stockBoot && (state.stockBoot.product !== vars.product || state.stockBoot.serial !== serial)) {
+    state.stockBoot = null;
+  }
 
   step("connect", "done", `${vars.product || "Phone"} in fastboot mode, slot ${slot.slice(1) || "-"}.`);
   $("boot-section").hidden = state.device.mode !== "boot";
@@ -177,7 +181,11 @@ async function useStockBoot(bytes, source) {
         "which phones that launched with Android 12 or later have.",
     );
   }
-  state.stockBoot = { image, product: state.device.product };
+  state.stockBoot = {
+    image,
+    product: state.device.product,
+    serial: state.fastboot.device.serialNumber || "",
+  };
   const kernel = version ? `Linux ${version.join(".")}` : "a kernel whose version could not be read";
   if (!version) log("The kernel's version could not be read; if it is older than 5.10, LosOS will not start.");
   step("boot", "done", `${source}: boot image v${image.version} with ${kernel}.`);
@@ -271,6 +279,10 @@ function parseSums(text) {
 }
 
 async function download() {
+  // Nothing from an earlier download or choice survives into this one, so
+  // a failure part-way cannot leave files that were never checked.
+  state.files = null;
+  state.version = null;
   const { proxy, channel = "nightly", releases = {} } = await config();
   if (!proxy && releases[channel]) {
     const { tag, url } = releases[channel];
@@ -323,6 +335,8 @@ async function download() {
 // Files the person built or downloaded themselves: matched by name, and
 // checked against a SHA256SUMS when one is among them.
 async function pick(event) {
+  state.files = null;
+  state.version = null;
   const chosen = Array.from(event.target.files);
   const files = {};
   for (const [partition, suffix] of Object.entries(FILES)) {

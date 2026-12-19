@@ -231,6 +231,16 @@ pub fn disable_fast_startup() -> Result<()> {
 // ---------------------------------------------------------------------------
 // PowerShell, for the Storage and BitLocker calls
 
+/// A program of Windows by its whole path: a bare name is looked for first
+/// beside this installer, which runs as administrator, and Downloads may
+/// hold anything.
+fn system_tool(name: &str) -> PathBuf {
+    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+    PathBuf::from(root)
+        .join("System32")
+        .join(format!("{name}.exe"))
+}
+
 fn powershell(script: &str) -> Result<serde_json::Value> {
     let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
     let exe = PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
@@ -644,7 +654,7 @@ impl MountedEsp {
             .find(|l| used & (1 << (l - b'A')) == 0)
             .ok_or_else(|| miette!("there is no free drive letter to mount the ESP at"))?;
         let drive = format!("{}:", free as char);
-        let status = Command::new("mountvol")
+        let status = Command::new(system_tool("mountvol"))
             .args([drive.as_str(), "/S"])
             .status()
             .into_diagnostic()?;
@@ -670,7 +680,7 @@ impl MountedEsp {
 
 impl Drop for MountedEsp {
     fn drop(&mut self) {
-        let _ = Command::new("mountvol")
+        let _ = Command::new(system_tool("mountvol"))
             .args([self.drive.as_str(), "/D"])
             .status();
     }
@@ -999,6 +1009,30 @@ pub fn remove_partitions(disk: &Disk, layout: &Layout, which: &[usize]) -> Resul
     disk.write_layout(&after)
 }
 
+/// Whether `path`, from the marker, names something inside the ESP: plain
+/// names, joined by `/` or `\\`, and nothing that Windows reads as more
+/// (a drive, a stream, `..`).
+pub fn is_below_esp(path: &str) -> bool {
+    !path.trim().is_empty()
+        && path.split(['/', '\\']).all(|part| {
+            !part.is_empty()
+                && part != "."
+                && part != ".."
+                && !part.contains([':', '*', '?', '"', '<', '>', '|'])
+        })
+}
+
+/// Whether this installer left its marker on the ESP of `disk`: what it
+/// takes before it deletes partitions, so that a disk it never installed
+/// on loses none.
+pub fn has_install_marker(disk: u32, esp_offset: u64) -> Result<bool> {
+    let esp = MountedEsp::mount(disk, esp_offset)?;
+    Ok(esp
+        .root
+        .join(crate::install::MARKER.replace('/', "\\"))
+        .is_file())
+}
+
 pub fn remove_esp_files(disk: u32, esp_offset: u64) -> Result<Vec<String>> {
     let esp = MountedEsp::mount(disk, esp_offset)?;
     let marker = esp.root.join(crate::install::MARKER.replace('/', "\\"));
@@ -1007,6 +1041,11 @@ pub fn remove_esp_files(disk: u32, esp_offset: u64) -> Result<Vec<String>> {
     };
     let mut removed = Vec::new();
     for path in list.lines().filter(|l| !l.trim().is_empty()) {
+        // The marker is on a disk anything can write: what it lists is
+        // only ever below the ESP, never a drive, a root or a `..`.
+        if !is_below_esp(path) {
+            continue;
+        }
         let full = esp.root.join(path.replace('/', "\\"));
         if fs::remove_file(&full).is_ok() {
             removed.push(path.to_owned());

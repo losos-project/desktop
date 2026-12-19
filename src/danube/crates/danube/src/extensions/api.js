@@ -475,7 +475,11 @@
     onRemoved: Event(),
     contains: remote("permissions.contains"),
     request: remote("permissions.request"),
-    remove: noop(true),
+    // Permissions here are the manifest's and are not revoked at run time,
+    // so say so rather than report a removal that did not happen.
+    remove: api(async () => {
+      throw new Error("chrome.permissions.remove is not supported");
+    }),
     getAll: remote("permissions.getAll"),
   };
 

@@ -15,16 +15,36 @@ active_user() {
   loginctl show-session "$session" -p Name --value 2>/dev/null
 }
 
+# Whether the machine's name for a volume is one single, visible path
+# component. The machine is untrusted, so a name with a slash, a leading dot
+# or a control character (../../etc, say) is never used to build a path.
+valid_name() {
+  local name=$1
+  [ -n "$name" ] && [ "${#name}" -le 255 ] || return 1
+  case $name in
+    .* | */*) return 1 ;;
+  esac
+  [[ $name != *[[:cntrl:]]* ]]
+}
+
 # A mount is an sshfs whose "ssh" is losos-vm-call (@sftp@ runs it with
 # the volume's name), kept by its pid in $state/mounts/<name>, which also
 # holds where it is mounted.
 mount_one() {
   local name=$1 user=$2 uid gid dir
+  if ! valid_name "$name"; then
+    echo "$name: not a name to mount, skipped" >&2
+    return 0
+  fi
   uid=$(id -u "$user")
   gid=$(id -g "$user")
   dir=/run/media/$user/$name
   install -d -m 0700 -o "$uid" -g "$gid" "/run/media/$user"
-  mkdir -p "$dir"
+  # Never follow a link someone left where the mount point goes.
+  if [ -L "$dir" ] || { [ ! -d "$dir" ] && ! mkdir "$dir"; }; then
+    echo "$name: cannot make $dir, skipped" >&2
+    return 0
+  fi
   # The files are the person's: sshfs shows them as theirs and lets the
   # kernel check access as it would for their own.
   LOSOS_FILES_NAME=$name setsid sshfs -f \
@@ -62,7 +82,9 @@ while :; do
     user=$now
   fi
   if [ -n "$user" ] && list=$(losos-vm-call call @list@ 2>/dev/null); then
-    names=$(printf '%s\n' "$list" | cut -f1)
+    names=$(printf '%s\n' "$list" | cut -f1 | while IFS= read -r candidate; do
+      if valid_name "$candidate"; then printf '%s\n' "$candidate"; fi
+    done)
     for file in "$state"/mounts/*; do
       [ -e "$file" ] || continue
       name=$(basename "$file")

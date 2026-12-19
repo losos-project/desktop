@@ -314,11 +314,21 @@ impl Server {
     }
 }
 
+/// One line of at most 8 KiB, with its newline, into `line`; a resolver
+/// that sends more without ending it is not listened to.
+fn bounded_line(reader: &mut impl BufRead, line: &mut String) -> io::Result<usize> {
+    let read = reader.take(8192).read_line(line)?;
+    if read == 8192 && !line.ends_with('\n') {
+        return Err(io::Error::other("a line of the response is too long"));
+    }
+    Ok(read)
+}
+
 /// An HTTP/1.1 response's body, read from `reader`, and whether its
 /// connection may carry another request.
 pub fn read_response(reader: &mut impl BufRead) -> io::Result<(Vec<u8>, bool)> {
     let mut line = String::new();
-    reader.read_line(&mut line)?;
+    bounded_line(reader, &mut line)?;
     let status = line
         .split_whitespace()
         .nth(1)
@@ -328,13 +338,15 @@ pub fn read_response(reader: &mut impl BufRead) -> io::Result<(Vec<u8>, bool)> {
     let mut chunked = false;
     let mut keep = true;
     let mut dns = false;
-    loop {
+    let mut ended = false;
+    for _ in 0..200 {
         line.clear();
-        if reader.read_line(&mut line)? == 0 {
+        if bounded_line(reader, &mut line)? == 0 {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
         let header = line.trim_end();
         if header.is_empty() {
+            ended = true;
             break;
         }
         let Some((name, value)) = header.split_once(':') else {
@@ -348,6 +360,9 @@ pub fn read_response(reader: &mut impl BufRead) -> io::Result<(Vec<u8>, bool)> {
             "content-type" => dns = value.starts_with("application/dns-message"),
             _ => {}
         }
+    }
+    if !ended {
+        return Err(io::Error::other("too many headers"));
     }
     let body = if chunked {
         read_chunked(reader)?
@@ -373,26 +388,27 @@ fn read_chunked(reader: &mut impl BufRead) -> io::Result<Vec<u8>> {
     let mut line = String::new();
     loop {
         line.clear();
-        reader.read_line(&mut line)?;
+        bounded_line(reader, &mut line)?;
         let size = usize::from_str_radix(line.trim().split(';').next().unwrap_or("").trim(), 16)
             .map_err(|_| io::Error::other("bad chunk size"))?;
         if size == 0 {
-            // Trailers, up to the blank line that ends them.
-            loop {
+            // Trailers, up to the blank line that ends them: a few.
+            for _ in 0..100 {
                 line.clear();
-                if reader.read_line(&mut line)? == 0 || line.trim_end().is_empty() {
+                if bounded_line(reader, &mut line)? == 0 || line.trim_end().is_empty() {
                     return Ok(body);
                 }
             }
+            return Err(io::Error::other("too many trailers"));
         }
-        if body.len() + size > MAX_BODY {
+        if size > MAX_BODY - body.len() {
             return Err(io::Error::other("body too large"));
         }
         let start = body.len();
         body.resize(start + size, 0);
         reader.read_exact(&mut body[start..])?;
         line.clear();
-        reader.read_line(&mut line)?;
+        bounded_line(reader, &mut line)?;
     }
 }
 
