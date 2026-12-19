@@ -164,6 +164,8 @@ in
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
   # Secure Boot on (secure-boot.nix). Unpacked, not built.
   shim-signed = final.callPackage ./shim-signed.nix { };
+  # Post-build Secure Boot signing CLI for UKIs, installer ISOs, and disk images.
+  losos-desktop-sign = final.callPackage ./losos-desktop-sign.nix { };
   # Android app support (android-apps.nix): a virtual Pixel of each
   # person's own and its apps as windows. scrcpy and the emulator's sandbox
   # are nixpkgs' packages.
