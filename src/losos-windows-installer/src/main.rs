@@ -21,7 +21,7 @@ use losos_windows_installer::layout::{self, GIB};
 use losos_windows_installer::release::{self, Arch, Release, Source};
 
 const USAGE: &str = "\
-usage: losos-windows-installer [--size GB] [--release DIR] [--channel URL] [--dry-run] [--yes]
+usage: losos-windows-installer [--size GB] [--release DIR] [--channel URL] [--dry-run] [--yes] [--insecure-no-verify]
        losos-windows-installer --uninstall [--yes]
        losos-windows-installer --image DISK --release DIR [--loader FILE] [--pubring FILE] [--ram GB] [--yes]";
 
@@ -33,6 +33,9 @@ struct Options {
     dry_run: bool,
     yes: bool,
     uninstall: bool,
+    /// Installs without checking the release's signature, for a build that
+    /// has no release key.
+    insecure_no_verify: bool,
     image: Option<PathBuf>,
     loader: Option<PathBuf>,
     pubring: Option<PathBuf>,
@@ -63,6 +66,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Options> {
             "--dry-run" => o.dry_run = true,
             "--yes" => o.yes = true,
             "--uninstall" => o.uninstall = true,
+            "--insecure-no-verify" => o.insecure_no_verify = true,
             "--help" | "-h" => bail!(help = USAGE, "LosOS's installer for Windows machines"),
             _ => bail!(help = USAGE, "unknown argument {flag}"),
         }
@@ -84,6 +88,7 @@ struct Settings {
     keyring: Option<Vec<u8>>,
     loader: Vec<u8>,
     source: Source,
+    insecure_no_verify: bool,
 }
 
 fn settings(o: &Options) -> Result<Settings> {
@@ -120,6 +125,7 @@ fn settings(o: &Options) -> Result<Settings> {
         keyring,
         loader,
         source,
+        insecure_no_verify: o.insecure_no_verify,
     })
 }
 
@@ -129,9 +135,19 @@ fn choose_release(s: &Settings, cache: &std::path::Path) -> Result<Release> {
     let (sums, signature) = s.source.manifest(cache)?;
     match &s.keyring {
         Some(keyring) => release::verify_signature(&sums, &signature, keyring)?,
-        // As the OS's own updates do without a key (update.nix), and said
-        // as loudly.
-        None => eprintln!("warning: this build has no release key, so the release is not verified"),
+        // What is written to the disk and the boot chain is not taken on
+        // the word of an unsigned manifest unless the person says so, and
+        // says it again here.
+        None if s.insecure_no_verify => {
+            eprintln!("warning: this build has no release key, so the release is not verified");
+            if ask("Type insecure to install it anyway:")? != "insecure" {
+                bail!("nothing was changed");
+            }
+        }
+        None => bail!(
+            help = "Use an installer built with a release key, or pass --insecure-no-verify to install without checking.",
+            "this build has no release key, so the release cannot be verified"
+        ),
     }
     release::newest(&String::from_utf8_lossy(&sums), config::IMAGE_ID, &s.arch)
 }
@@ -195,9 +211,7 @@ fn image_install(o: &Options) -> Result<()> {
     );
     let mut console = Console::default();
     let files = install::fetch_files(&s.source, &release, &cache, &mut console)?;
-    let boot = Boot {
-        loader: &s.loader,
-    };
+    let boot = Boot { loader: &s.loader };
     if let Err(e) = install::run(
         &mut image,
         &plan,
@@ -419,9 +433,7 @@ mod platform {
                 Guid::new_v4(),
             )?;
             let mut target = WindowsTarget::new(Disk::open(disk.number)?, &table)?;
-            let boot = Boot {
-                loader: &s.loader,
-            };
+            let boot = Boot { loader: &s.loader };
             install::run(
                 &mut target,
                 &plan,
@@ -505,12 +517,27 @@ mod platform {
         let esp = table
             .esp()
             .ok_or_else(|| miette!("the disk Windows is on has no EFI system partition"))?;
+        // Partitions of LosOS's kinds are not proof that this installer
+        // made them: its marker on the ESP is.
+        if !ours.is_empty() && !win::has_install_marker(disk.number, esp.StartingOffset as u64)? {
+            bail!(
+                "this installer did not install LosOS on this disk (its marker is not on the EFI system partition), so it will not delete partitions"
+            );
+        }
         println!("This will remove Limine and LosOS's boot entry, and delete");
         println!(
             "{} partitions ({}) behind {drive}, giving their space back to it.",
             ours.len(),
             size_text(size)
         );
+        for &i in &ours {
+            println!(
+                "  partition {} at {} ({})",
+                i + 1,
+                size_text(table.entries[i].StartingOffset as u64),
+                size_text(table.entries[i].PartitionLength as u64)
+            );
+        }
         println!("Everything in LosOS, its users' homes included, is lost.");
         if !o.yes && ask("\nType remove to go ahead:")? != "remove" {
             bail!("nothing was changed");

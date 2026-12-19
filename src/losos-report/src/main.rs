@@ -64,7 +64,13 @@ fn parse(mut args: impl Iterator<Item = String>) -> miette::Result<Config> {
     let scratch = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join(format!("losos-report-{}", std::process::id()));
+        .join(format!(
+            "losos-report-{}-{:x}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
     Ok(Config { target, scratch })
 }
 

@@ -40,9 +40,9 @@ fn rules(dir: &Path) -> Vec<Rule> {
 }
 
 fn tmp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("losos-hardware-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let at = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_nanos());
+    let dir = std::env::temp_dir().join(format!("lh-{name}-{}-{at:x}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
     dir
 }
 

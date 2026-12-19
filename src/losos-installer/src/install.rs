@@ -452,7 +452,18 @@ fn cryptsetup_name(path: &str) -> String {
 }
 
 pub fn vgs_on_disk(pvs_listing: &str, disk: &str) -> Vec<String> {
-    let prefix = disk.to_owned();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    // A partition of the disk: `sda1`, or `nvme0n1p1` when the disk's own
+    // name ends in a digit. `nvme0n10` is another disk.
+    let partition = |pv: &str| {
+        pv.strip_prefix(disk).is_some_and(|rest| {
+            if disk.ends_with(|c: char| c.is_ascii_digit()) {
+                rest.strip_prefix('p').is_some_and(digits)
+            } else {
+                digits(rest)
+            }
+        })
+    };
     let mut vgs = BTreeSet::new();
     for line in pvs_listing.lines() {
         let mut fields = line.split_whitespace();
@@ -462,7 +473,7 @@ pub fn vgs_on_disk(pvs_listing: &str, disk: &str) -> Vec<String> {
         let Some(pv) = fields.next() else {
             continue;
         };
-        if pv == disk || pv.starts_with(&prefix) {
+        if pv == disk || partition(pv) {
             vgs.insert(vg.to_owned());
         }
     }
@@ -1041,8 +1052,9 @@ fn relocate(text: &str, url: &str, mirror: &str) -> String {
 /// signed by the release key, and then every file beside it listed there
 /// with the hash it has. A file it does not list is refused rather than
 /// skipped, because sysupdate would install it all the same if its name
-/// matched. Without a key on the system, as without one sysupdate verifies
-/// nothing, only the hashes are checked.
+/// matched. With a key on the system the signature is required; without
+/// one, as without one sysupdate verifies nothing, only the hashes are
+/// checked.
 pub fn verify_release(
     dir: &Path,
     pubring: &Path,
@@ -1077,10 +1089,10 @@ pub fn verify_release(
             false,
             events,
         )?;
-    } else if pubring.exists() && !signature.is_file() {
-        let _ = events.send(Event::Line(
-            "SHA256SUMS.gpg is missing; checking file hashes only.".into(),
-        ));
+    } else if pubring.exists() {
+        // The hashes come from the same place as the files: with a key on
+        // the system, a release that is not signed is not this release.
+        return Err("SHA256SUMS.gpg is missing, so the release is not signed".into());
     } else {
         let _ = events.send(Event::Line(format!(
             "{} is missing, so the release's signature is not checked",
@@ -1173,10 +1185,18 @@ pub(crate) fn command(
     let mut captured = String::new();
     let stdout = child.stdout.take().expect("piped");
     let stdout_thread = if capture {
-        let mut stdout = stdout;
+        // What is captured is a short answer or a listing, not a download:
+        // a program that says more than 16 MiB is stopped.
+        let limit = 16 << 20;
         stdout
+            .take(limit + 1)
             .read_to_string(&mut captured)
             .map_err(|e| format!("{program}: {e}"))?;
+        if captured.len() as u64 > limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("{program} said more than {limit} bytes"));
+        }
         None
     } else {
         Some(forward(Box::new(stdout)))

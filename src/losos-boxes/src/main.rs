@@ -321,19 +321,23 @@ fn run(until: Option<Instant>, mut apply: impl FnMut(&Change) -> Result<()>) -> 
                     recv(done) -> why => return why.unwrap_or(Ok(())),
                     recv(deadline) -> _ => return Ok(()),
                 };
-                let change = match event {
+                let changes = match event {
                     Seen::Added(instance) => match identify(&mut resolver, &instance) {
-                        Ok(Some(found)) => boxes.add(instance, found),
-                        Ok(None) => None,
+                        Ok(Some(found)) => boxes.replace(instance, found),
+                        Ok(None) => Vec::new(),
                         Err(e) => {
                             debug!(name = %instance.name, error = ?e, "cannot resolve");
-                            None
+                            Vec::new()
                         }
                     },
-                    Seen::Removed(instance) => boxes.remove(&instance),
+                    Seen::Removed(instance) => boxes.remove(&instance).into_iter().collect(),
                 };
-                if let Some(change) = change {
-                    apply(&change)?;
+                for change in &changes {
+                    // One box's entry that cannot be written is not the end
+                    // of watching the others.
+                    if let Err(e) = apply(change) {
+                        warn!(error = ?e, "cannot update a box's entry");
+                    }
                 }
             }
         })();
@@ -755,7 +759,11 @@ fn name_boxes(stream: vsock::VsockStream) -> Result<()> {
             let line = line.into_diagnostic()?;
             if !line.is_empty() {
                 // Only a name a box could have reaches dnsmasq.
-                if let Some(found) = LososBox::new(&line, 80, None) {
+                // and only in the box namespace: this machine may not name
+                // anything else for the others to resolve.
+                if let Some(found) =
+                    LososBox::new(&line, 80, None).filter(|b| b.host.ends_with(".local"))
+                {
                     list.insert(found.host);
                 }
                 continue;

@@ -675,7 +675,7 @@ impl Engine {
         });
         page.on_close(move |_| later(Command::Close(id)));
         page.on_load_failed(move |_, uri, error| {
-            warn!(tab = id, uri, error, "a load failed");
+            warn!(tab = id, host = %config::host(&uri), "a load failed");
             emit(Event::LoadFailed {
                 tab: id,
                 uri,
@@ -1082,14 +1082,22 @@ fn ask(page: &WebView, request: PermissionRequest, tab: TabId) -> bool {
         request.deny();
         return true;
     };
-    let host = config::host(&page.uri());
-    let asked = try_with(|e| match e.permissions.get(&host, kind) {
+    // What is remembered is the origin (scheme, host and port), not the
+    // host: another service on the same host is another site. A page with
+    // no origin cannot be told apart from any other, so it is refused.
+    let uri = page.uri();
+    let Some(origin) = config::origin(&uri) else {
+        request.deny();
+        return true;
+    };
+    let host = config::host(&uri);
+    let asked = try_with(|e| match e.permissions.get(&origin, kind) {
         Some(true) => request.allow(),
         Some(false) => request.deny(),
         None => {
             let id = e.next_permission;
             e.next_permission += 1;
-            e.pending.insert(id, (request.clone(), host.clone(), kind));
+            e.pending.insert(id, (request.clone(), origin.clone(), kind));
             emit(Event::Permission(PermissionAsk {
                 id,
                 tab,
@@ -1259,7 +1267,7 @@ impl Engine {
             );
             return Some(WebKitDownload { id, path, cancelled });
         }
-        info!(id, uri, "aria2 takes a download");
+        info!(id, host = %config::host(&uri), "aria2 takes a download");
         let job = Job {
             id,
             uri: uri.clone(),

@@ -14,7 +14,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt as _, OpenOptionsExt as _, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -45,10 +45,29 @@ pub fn read(path: &Path) -> io::Result<()> {
             Err(io::Error::other("tar failed"))
         };
     }
-    let mut file = File::open(path)?;
+    let mut file = open_plain(path)?;
     writeln!(out, "file")?;
     io::copy(&mut file, &mut out)?;
     out.flush()
+}
+
+/// `path` opened for reading, when it is a regular file itself and not a
+/// link to one: what was opened is checked against what the path names, so
+/// a link put in its place cannot lead anywhere else.
+fn open_plain(path: &Path) -> io::Result<File> {
+    let file = File::open(path)?;
+    let (opened, named) = (file.metadata()?, fs::symlink_metadata(path)?);
+    if opened.is_file()
+        && named.is_file()
+        && (opened.dev(), opened.ino()) == (named.dev(), named.ino())
+    {
+        Ok(file)
+    } else {
+        Err(io::Error::other(format!(
+            "{} is not a plain file",
+            path.display()
+        )))
+    }
 }
 
 /// `losos-portal write PATH`: standard input into `PATH`, whole or not at
@@ -68,15 +87,15 @@ fn write_from(path: &Path, input: &mut impl Read) -> io::Result<()> {
     let name = path
         .file_name()
         .ok_or_else(|| io::Error::other("no file name"))?;
-    let mut temp_name = std::ffi::OsString::from(".");
-    temp_name.push(name);
-    temp_name.push(format!(".losos-portal-{}", std::process::id()));
-    let temp = parent.join(temp_name);
+    let mut prefix = std::ffi::OsString::from(".");
+    prefix.push(name);
+    prefix.push(".losos-portal-");
+    sweep(parent, &prefix);
     let mode = fs::metadata(path)
         .map(|m| m.permissions().mode())
         .unwrap_or(0o644);
+    let (mut file, temp) = temp_file(parent, &prefix)?;
     let result = (|| {
-        let mut file = File::create(&temp)?;
         io::copy(input, &mut file)?;
         file.set_permissions(fs::Permissions::from_mode(mode & 0o7777))?;
         file.sync_all()?;
@@ -86,6 +105,59 @@ fn write_from(path: &Path, input: &mut impl Read) -> io::Result<()> {
         let _ = fs::remove_file(&temp);
     }
     result
+}
+
+/// A new file in `parent` named from `prefix`, which did not exist: made
+/// with `O_EXCL`, so a link left there is never written through, and for
+/// the person alone until it is renamed.
+fn temp_file(parent: &Path, prefix: &std::ffi::OsStr) -> io::Result<(File, PathBuf)> {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let mut last = io::Error::other("no temporary file");
+    for _ in 0..16 {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let mut name = prefix.to_os_string();
+        name.push(format!(
+            "{}-{unique:x}-{}",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let temp = parent.join(name);
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temp)
+        {
+            Ok(file) => return Ok((file, temp)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => last = e,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last)
+}
+
+/// Takes away what writes into `parent` that began with `prefix` and never
+/// finished, an hour on: a transfer that was cut leaves its file behind.
+fn sweep(parent: &Path, prefix: &std::ffi::OsStr) {
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > Duration::from_secs(3600));
+        if old
+            && entry.file_name().as_bytes().starts_with(prefix.as_bytes())
+            && entry.file_type().is_ok_and(|t| t.is_file())
+        {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// `losos-portal remove PATH`: a file, or a folder with everything in it,
@@ -489,12 +561,17 @@ impl Staging {
 }
 
 fn store<S: Read + Write>(copy: &Copy, connect: impl Fn() -> io::Result<S>) -> io::Result<()> {
-    let mut file = File::open(&copy.local)?;
+    let mut file = open_plain(&copy.local)?;
+    // A name that is not text would be sent as another one: refused.
+    let host = copy
+        .host
+        .to_str()
+        .ok_or_else(|| io::Error::other("a name that is not text"))?;
     let mut relay = connect()?;
     write_json(
         &mut relay,
         &Request::Store {
-            path: copy.host.to_string_lossy().into_owned(),
+            path: host.to_owned(),
         },
     )?;
     send_stream(&mut relay, &mut file)?;
@@ -510,11 +587,14 @@ fn remove_on_host<S: Read + Write>(
     host: &Path,
     connect: impl Fn() -> io::Result<S>,
 ) -> io::Result<()> {
+    let host = host
+        .to_str()
+        .ok_or_else(|| io::Error::other("a name that is not text"))?;
     let mut relay = connect()?;
     write_json(
         &mut relay,
         &Request::Remove {
-            path: host.to_string_lossy().into_owned(),
+            path: host.to_owned(),
         },
     )?;
     let reply: Reply = read_json(&mut relay)?;

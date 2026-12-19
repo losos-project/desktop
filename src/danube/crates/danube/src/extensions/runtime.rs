@@ -175,6 +175,8 @@ struct Pending {
     reply: Option<Reply>,
     /// Contexts that have not said yet whether they handled it.
     outstanding: HashSet<String>,
+    /// Every context it was sent to: only they may respond to it.
+    targets: HashSet<String>,
     /// One said it will respond.
     handled: bool,
 }
@@ -260,11 +262,27 @@ pub struct Runtime {
     first_views_before: bool,
 }
 
-/// Which content manager a script message came through.
-#[derive(Clone, Copy)]
+/// Which content manager, and which script world of it, a script message
+/// came through. WebKit decides that, not the script.
+#[derive(Clone)]
 enum Origin {
+    /// The page's own world in a tab, which any web page can reach.
     Tab(TabId),
+    /// An extension's isolated world in a tab (its content scripts), by the
+    /// world's name.
+    Content(TabId, String),
     View(u64),
+}
+
+impl Origin {
+    /// Whether `context` is the one this origin registered.
+    fn owns(&self, context: &Context) -> bool {
+        match self {
+            Origin::Tab(tab) => context.tab == Some(*tab) && context.kind != Kind::Content,
+            Origin::Content(tab, _) => context.tab == Some(*tab) && context.kind == Kind::Content,
+            Origin::View(serial) => context.view == Some(*serial),
+        }
+    }
 }
 
 /// Runs `f` with the engine's runtime taken out, so both can be borrowed;
@@ -310,6 +328,15 @@ fn now_ms() -> f64 {
 /// 128 random bits as hex, for tokens a page must not guess. There is no
 /// fallback: a clock reading in their place, as there once was, is a
 /// token a page could guess.
+/// Whether a content script may call `method`. It is a web page's guest:
+/// messaging and storage, not the browser's tabs, windows or downloads.
+fn content_may(method: &str) -> bool {
+    matches!(
+        method,
+        "wait" | "ack" | "bye" | "respond" | "runtime.sendMessage" | "runtime.connect" | "port.post" | "port.disconnect"
+    ) || method.starts_with("storage.")
+}
+
 fn random_token() -> String {
     let mut bytes = [0u8; 16];
     // SAFETY: `bytes` is 16 writable bytes. getrandom(2) fills a request
@@ -535,8 +562,10 @@ impl Runtime {
             return;
         }
         let name = (!world.is_empty()).then_some(world);
+        let world = world.to_owned();
         manager.register_message_handler("danube", name, move |text, reply| {
-            message(Origin::Tab(tab), text, reply);
+            let origin = if world.is_empty() { Origin::Tab(tab) } else { Origin::Content(tab, world.clone()) };
+            message(origin, text, reply);
         });
     }
 
@@ -673,7 +702,10 @@ impl Runtime {
         let mut scripts = Vec::new();
         let mut sheets = Vec::new();
         for file in &cs.js {
-            let path = loaded.dir.join(file.trim_start_matches('/'));
+            let Some(path) = super::store::contained(&loaded.dir, file) else {
+                warn!(extension = %loaded.id, file, "a content script is outside the extension");
+                continue;
+            };
             let Ok(mut source) = std::fs::read_to_string(&path) else {
                 warn!(extension = %loaded.id, file, "a content script is missing");
                 continue;
@@ -685,7 +717,10 @@ impl Runtime {
             scripts.push(script);
         }
         for file in &cs.css {
-            let path = loaded.dir.join(file.trim_start_matches('/'));
+            let Some(path) = super::store::contained(&loaded.dir, file) else {
+                warn!(extension = %loaded.id, file, "a content style sheet is outside the extension");
+                continue;
+            };
             let Ok(source) = std::fs::read_to_string(&path) else {
                 warn!(extension = %loaded.id, file, "a content style sheet is missing");
                 continue;
@@ -916,7 +951,10 @@ impl Runtime {
             request.finish(404, "text/plain", &[], b"Not found");
             return;
         };
-        let file = loaded.dir.join(relative);
+        let Some(file) = super::store::contained(&loaded.dir, &relative.to_string_lossy()) else {
+            request.finish(404, "text/plain", &[], b"Not found");
+            return;
+        };
         match std::fs::read(&file) {
             Ok(body) => {
                 let mut body = body;
@@ -976,12 +1014,15 @@ impl Runtime {
         let world = info["world"].as_str().unwrap_or_default();
         let kind = Kind::from_name(info["kind"].as_str().unwrap_or_default()).ok_or("unknown context kind")?;
         let loaded = self.loaded(&ext).ok_or("no such extension")?;
-        if !world.is_empty() {
+        if let Origin::Content(_, named) = &origin {
             // An isolated world is reachable only by what was injected
-            // into it, so it vouches for itself.
-            if world != loaded.world || kind != Kind::Content {
+            // into it, and WebKit says which world this message came from:
+            // not the page, whatever world the message claims.
+            if world != loaded.world || world != named || kind != Kind::Content {
                 return Err("wrong world".into());
             }
+        } else if !world.is_empty() || kind == Kind::Content {
+            return Err("wrong world".into());
         } else if info["secret"].as_str() != Some(self.secret.as_str()) {
             return Err("not an extension page".into());
         }
@@ -991,7 +1032,7 @@ impl Runtime {
                 let v = self.view(serial).ok_or("the view is gone")?;
                 (Some(serial), None, v.kind)
             }
-            Origin::Tab(tab) => (None, Some(tab), kind),
+            Origin::Tab(tab) | Origin::Content(tab, _) => (None, Some(tab), kind),
         };
         let frame_id = if info["top"].as_bool().unwrap_or(true) {
             0
@@ -1147,7 +1188,7 @@ impl Runtime {
             if self.loaded(ext).is_some_and(|l| l.background.is_some() && !l.ready) {
                 let id = self.next_request;
                 self.next_request += 1;
-                self.pending.insert(id, Pending { reply: Some(reply), outstanding: HashSet::new(), handled: true });
+                self.pending.insert(id, Pending { reply: Some(reply), outstanding: HashSet::new(), targets: HashSet::new(), handled: true });
                 if let Some(loaded) = self.loaded_mut(ext) {
                     loaded.queued.push(Queued::Message { id, message, sender });
                 }
@@ -1163,6 +1204,7 @@ impl Runtime {
             Pending {
                 reply: Some(reply),
                 outstanding: targets.iter().map(|c| c.token.clone()).collect(),
+                targets: targets.iter().map(|c| c.token.clone()).collect(),
                 handled: false,
             },
         );
@@ -1231,6 +1273,7 @@ impl Runtime {
                     if let Some(pending) = self.pending.get_mut(&id) {
                         pending.handled = false;
                         pending.outstanding = targets.iter().map(|c| c.token.clone()).collect();
+                        pending.targets = pending.outstanding.clone();
                     }
                     self.dispatch_message(id, message, sender, targets.clone());
                 }
@@ -1316,6 +1359,9 @@ impl Runtime {
 
     fn port_post(&mut self, port: u64, from: &str, message: Value) {
         let Some(p) = self.ports.get(&port) else { return };
+        if p.creator != from && !p.offered.iter().any(|t| t == from) {
+            return;
+        }
         let item = json!({"t": "portmsg", "port": port, "msg": message});
         let targets: Vec<String> = if p.creator == from {
             p.offered.clone()
@@ -1332,6 +1378,9 @@ impl Runtime {
     /// `from` left port `port`: the other side hears when it is alone.
     fn disconnect(&mut self, port: u64, from: &str) {
         let Some(p) = self.ports.get_mut(&port) else { return };
+        if p.creator != from && !p.offered.iter().any(|t| t == from) {
+            return;
+        }
         let item = json!({"t": "disconnect", "port": port});
         let tell: Vec<String> = if p.creator == from {
             let all = p.offered.clone();
@@ -1376,6 +1425,20 @@ impl Runtime {
             reply.error("unknown context");
             return;
         };
+        // The token is a bearer credential, and `documentId` shows it to
+        // other contexts: it counts only from the view that registered it.
+        let world_matches = match &origin {
+            Origin::Content(_, named) => self.loaded(&context.ext).is_some_and(|l| l.world == *named),
+            _ => true,
+        };
+        if !origin.owns(&context) || !world_matches {
+            reply.error("unknown context");
+            return;
+        }
+        if context.kind == Kind::Content && !content_may(&method) {
+            reply.error(&format!("{method} is not available to content scripts"));
+            return;
+        }
         match self.call(e, &context, &method, &args, reply) {
             Ok(Some(reply)) => reply.value("null"),
             Ok(None) => {}
@@ -1421,7 +1484,9 @@ impl Runtime {
                 Ok(None)
             }
             "ack" => {
-                if let Some((_, done)) = a(0).as_u64().and_then(|seq| self.acks.remove(&seq)) {
+                // Only the context it was delivered to can answer for it.
+                let seq = a(0).as_u64().filter(|seq| self.acks.get(seq).is_some_and(|(token, _)| *token == ctx.token));
+                if let Some((_, done)) = seq.and_then(|seq| self.acks.remove(&seq)) {
                     done(self, e, Ok(a(1).clone()));
                 }
                 Ok(Some(reply))
@@ -1436,7 +1501,9 @@ impl Runtime {
                 Ok(Some(reply))
             }
             "respond" => {
-                if let Some(id) = a(0).as_u64() {
+                // Only a context the message was sent to can respond to it.
+                let id = a(0).as_u64().filter(|id| self.pending.get(id).is_some_and(|p| p.targets.contains(&ctx.token)));
+                if let Some(id) = id {
                     self.settle(id, Some(a(1).clone()));
                 }
                 Ok(Some(reply))
@@ -1511,6 +1578,7 @@ impl Runtime {
             }
             "tabs.query" => {
                 let q = a(0);
+                let manifest = self.loaded(&ext).map(|l| &l.manifest);
                 let list: Vec<Value> = e
                     .tabs
                     .iter()
@@ -1521,7 +1589,12 @@ impl Runtime {
                             Value::Array(a) => a.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
                             _ => Vec::new(),
                         };
-                        patterns.is_empty() || patterns.iter().any(|p| pattern_matches(p, &t.page.uri()))
+                        // Matching an address tells it, so only an extension
+                        // with the `tabs` permission or access to the site
+                        // may ask about it.
+                        let uri = t.page.uri();
+                        let may = manifest.is_some_and(|m| m.has_permission("tabs") || m.allows_host(&uri));
+                        patterns.is_empty() || (may && patterns.iter().any(|p| pattern_matches(p, &uri)))
                     })
                     .filter(|t| q["status"].as_str().is_none_or(|s| (s == "loading") == t.page.is_loading()))
                     .map(|t| tab_json(t, e.active == Some(t.id)))
@@ -1709,7 +1782,11 @@ impl Runtime {
                 if let Some(files) = injection["files"].as_array() {
                     let dir = self.loaded(&ext).map(|l| l.dir.clone()).unwrap_or_default();
                     for file in files.iter().filter_map(Value::as_str) {
-                        css.push_str(&std::fs::read_to_string(dir.join(file.trim_start_matches('/'))).unwrap_or_default());
+                        let Some(text) = super::store::contained(&dir, file).and_then(|p| std::fs::read_to_string(p).ok()) else {
+                            reply.error(&format!("Could not load file: '{file}'."));
+                            return Ok(None);
+                        };
+                        css.push_str(&text);
                         css.push('\n');
                     }
                 }
@@ -2064,7 +2141,7 @@ impl Runtime {
         let mut source = String::new();
         if let Some(files) = injection["files"].as_array() {
             for file in files.iter().filter_map(Value::as_str) {
-                match std::fs::read_to_string(loaded.dir.join(file.trim_start_matches('/'))) {
+                match super::store::contained(&loaded.dir, file).ok_or(()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ())) {
                     Ok(text) => {
                         source.push_str(&text);
                         source.push_str(&format!("\n//# sourceURL=chrome-extension://{ext}/{file}\n"));

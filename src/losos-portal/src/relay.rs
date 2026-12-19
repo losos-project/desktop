@@ -144,13 +144,21 @@ pub fn run(config: Config) -> Result<()> {
         "relaying portal requests"
     );
 
+    // Connections being served: a peer that opens them without end gets no
+    // more threads than this.
+    let live = AtomicUsize::new(0);
     thread::scope(|scope| {
-        let relay = &relay;
+        let (relay, live) = (&relay, &live);
         scope.spawn(move || relay.idle());
         scope.spawn(move || {
             for stream in local.incoming() {
                 let Ok(stream) = stream else { continue };
+                let Some(_place) = Place::take(live) else {
+                    warn!("refused: too many connections");
+                    continue;
+                };
                 scope.spawn(move || {
+                    let _place = _place;
                     let caller = match peer_uid(&stream) {
                         Ok(uid) if active_person().is_some_and(|p| p.uid == uid) => Caller::Host,
                         Ok(uid) => {
@@ -162,7 +170,8 @@ pub fn run(config: Config) -> Result<()> {
                             return;
                         }
                     };
-                    if let Err(e) = relay.one(caller, stream) {
+                    let Ok(uid) = peer_uid(&stream) else { return };
+                    if let Err(e) = relay.one(caller, Bound::Uid(uid), stream) {
                         debug!(error = %e, "host request");
                     }
                 });
@@ -170,7 +179,13 @@ pub fn run(config: Config) -> Result<()> {
         });
         for stream in machines.incoming() {
             let Ok(stream) = stream else { continue };
+            let Some(place) = Place::take(live) else {
+                warn!("refused: too many connections");
+                continue;
+            };
             scope.spawn(move || {
+                let _place = place;
+                let mut bound = Bound::Anyone;
                 let caller = match stream.peer_addr().map(|a| a.cid()) {
                     Ok(PORTAL_CID) => Caller::Portal,
                     Ok(cid) => match machine_at(cid) {
@@ -180,6 +195,7 @@ pub fn run(config: Config) -> Result<()> {
                                     warn!(machine = %found.name, %owner, "refused: its person is not in front");
                                     return;
                                 }
+                                bound = Bound::Owner(owner.clone());
                             }
                             Caller::Machine(found.name)
                         }
@@ -193,7 +209,7 @@ pub fn run(config: Config) -> Result<()> {
                         return;
                     }
                 };
-                if let Err(e) = relay.one(caller, stream) {
+                if let Err(e) = relay.one(caller, bound, stream) {
                     debug!(error = %e, "machine request");
                 }
             });
@@ -202,10 +218,52 @@ pub fn run(config: Config) -> Result<()> {
     Ok(())
 }
 
+/// Whom a connection was let in for. The person in front may change
+/// while it waits to be read, and then it is no one's to serve.
+enum Bound {
+    /// The person with this uid, for a host process.
+    Uid(u32),
+    /// The person a machine was made for.
+    Owner(String),
+    /// A machine that belongs to no one in particular.
+    Anyone,
+}
+
+impl Bound {
+    fn holds(&self, person: &Person) -> bool {
+        match self {
+            Bound::Uid(uid) => person.uid == *uid,
+            Bound::Owner(name) => &person.name == name,
+            Bound::Anyone => true,
+        }
+    }
+}
+
+/// One of the connections being served; given back when dropped.
+struct Place<'a>(&'a AtomicUsize);
+
+impl<'a> Place<'a> {
+    fn take(live: &'a AtomicUsize) -> Option<Self> {
+        if live.fetch_add(1, Ordering::SeqCst) >= 128 {
+            live.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Place(live))
+    }
+}
+
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// A stream either listener gives.
 trait Stream: Read + Write + Send + Sized + 'static {
     fn try_clone(&self) -> io::Result<Self>;
     fn shutdown(&self);
+    /// How long a read waits; `None` for as long as it takes.
+    fn wait_at_most(&self, time: Option<Duration>);
 }
 
 impl Stream for UnixStream {
@@ -214,6 +272,9 @@ impl Stream for UnixStream {
     }
     fn shutdown(&self) {
         let _ = UnixStream::shutdown(self, std::net::Shutdown::Both);
+    }
+    fn wait_at_most(&self, time: Option<Duration>) {
+        let _ = self.set_read_timeout(time);
     }
 }
 
@@ -224,13 +285,26 @@ impl Stream for vsock::VsockStream {
     fn shutdown(&self) {
         let _ = vsock::VsockStream::shutdown(self, std::net::Shutdown::Both);
     }
+    fn wait_at_most(&self, time: Option<Duration>) {
+        let _ = self.set_read_timeout(time);
+    }
 }
 
 impl Relay {
-    fn one(&self, caller: Caller, mut stream: impl Stream) -> io::Result<()> {
+    fn one(&self, caller: Caller, bound: Bound, mut stream: impl Stream) -> io::Result<()> {
+        // A request that does not come is not waited for, and one that
+        // comes is the business of whoever the connection was let in for.
+        stream.wait_at_most(Some(Duration::from_secs(30)));
         let request: Request = read_json(&mut stream)?;
+        stream.wait_at_most(None);
         let person = match active_person() {
-            Some(person) => person,
+            Some(person) if bound.holds(&person) => person,
+            Some(_) => {
+                return write_json(
+                    &mut stream,
+                    &Reply::failed("the person in front has changed"),
+                );
+            }
             None => {
                 return write_json(&mut stream, &Reply::failed("nobody is signed in"));
             }
@@ -587,6 +661,11 @@ fn store(person: &Person, path: &Path, stream: &mut impl Read) -> Reply {
         }
     };
     let sent = receive_stream(stream, child.stdin.as_mut().unwrap());
+    // A transfer that broke off is not the file: the helper is stopped
+    // before it can put what it got over the one that is there.
+    if sent.is_err() {
+        let _ = child.kill();
+    }
     drop(child.stdin.take());
     match (sent, child.wait()) {
         (Ok(_), Ok(status)) if status.success() => Reply::ok(),
@@ -679,8 +758,12 @@ fn within(root: &Path, path: &Path) -> bool {
     let Ok(root) = root.canonicalize() else {
         return false;
     };
-    // The file itself may be new, and so may folders above it; a link as
-    // the last part is replaced, not followed, when it is written.
+    // The file itself may be new, and so may folders above it. A link as
+    // the last part is no file of the folder: reading it would lead out of
+    // it, and writing it is not what was picked.
+    if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
+        return false;
+    }
     let mut existing = path.parent();
     while let Some(dir) = existing {
         if let Ok(real) = dir.canonicalize() {

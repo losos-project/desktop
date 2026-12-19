@@ -214,7 +214,7 @@ pub fn parse_descriptors(raw: &[u8]) -> Option<Descriptors> {
         protocol: raw[6],
         ..Default::default()
     };
-    let mut rest = &raw[raw[0] as usize..];
+    let mut rest = raw.get(raw[0] as usize..)?;
     // The first configuration: type 2, wTotalLength covering it and every
     // interface and endpoint descriptor under it.
     if rest.len() < 9 || rest[1] != 2 {

@@ -81,6 +81,17 @@ fn run(program: &str, args: &[&str]) -> bool {
     {
         Ok(out) if out.status.success() => true,
         Ok(out) => {
+            // The options of a mount hold the share's password: not logged.
+            let args: Vec<&str> = args
+                .iter()
+                .map(|a| {
+                    if a.contains("password=") {
+                        "<options with a password>"
+                    } else {
+                        a
+                    }
+                })
+                .collect();
             debug!(program, ?args, stderr = %String::from_utf8_lossy(&out.stderr).trim(), "failed");
             false
         }
@@ -462,6 +473,22 @@ fn load_shares(dir: &Path) -> Vec<Share> {
     all
 }
 
+/// `text` into `path`, which no one but its owner can read at any moment:
+/// made with that mode, and held to it before anything is written, as an
+/// older file of the name may have had another.
+fn write_private(path: &str, text: &str) -> std::io::Result<()> {
+    use std::io::Write as _;
+    use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    file.write_all(text.as_bytes())
+}
+
 fn mount_share(share: &Share) -> bool {
     let path = Path::new(MEDIA).join(&share.name);
     let _ = std::fs::create_dir_all(&path);
@@ -476,17 +503,12 @@ fn mount_share(share: &Share) -> bool {
             share.password.replace('"', "\\\"")
         );
         let _ = std::fs::create_dir_all("/etc/davfs2");
-        let written = std::fs::write("/etc/davfs2/secrets", secrets).is_ok()
+        let written = write_private("/etc/davfs2/secrets", &secrets).is_ok()
             && std::fs::write(
                 "/etc/davfs2/davfs2.conf",
                 "dav_user root\ndav_group root\nuse_locks 0\n",
             )
             .is_ok();
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(
-            "/etc/davfs2/secrets",
-            std::fs::Permissions::from_mode(0o600),
-        );
         written
             && run(
                 "mount.davfs",
