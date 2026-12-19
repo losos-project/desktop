@@ -117,10 +117,22 @@ if [ -n "$private" ]; then
   }
   blkid "$private" >/dev/null 2>&1 || mkfs.ext4 -q -L flatkvm-private "$private"
   group=$(id -gn "$user")
-  install -d -o "$user" -g "$group" "/home/$user/.var" "/home/$user/.var/app"
-  install -d -o "$user" -g "$group" "/home/$user/.var/app/$id"
+  # The user owns these directories, so one of them may be a link by now:
+  # root creating, mounting or taking ownership through it would act on
+  # whatever it points to.
+  for dir in "/home/$user/.var" "/home/$user/.var/app" "/home/$user/.var/app/$id"; do
+    if [ -L "$dir" ]; then
+      echo "$dir is a link; not mounting the app's disk" >&2
+      exit 1
+    fi
+    install -d -o "$user" -g "$group" "$dir"
+    [ -L "$dir" ] || [ ! -d "$dir" ] && {
+      echo "$dir is not a directory; not mounting the app's disk" >&2
+      exit 1
+    }
+  done
   mountpoint -q "/home/$user/.var/app/$id" || mount "$private" "/home/$user/.var/app/$id"
-  chown "$user:$group" "/home/$user/.var/app/$id"
+  chown -h "$user:$group" "/home/$user/.var/app/$id"
 fi
 
 for dir in "${dirs[@]}"; do

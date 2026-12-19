@@ -46,10 +46,15 @@ valid() {
   [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] && [ "${#1}" -le 255 ]
 }
 
+# What the user owns is read as the user, not led through a link as root.
+asowner() {
+  if [[ $1 == "$home"/* ]]; then runuser -u "$user" -- "${@:2}"; else "${@:2}"; fi
+}
+
 # A file, base64-encoded on one line; nothing for a file that is not there.
 encoded() {
-  if [ -f "$1" ]; then
-    base64 -w0 <"$1"
+  if asowner "$1" test -f "$1"; then
+    asowner "$1" base64 -w0 "$1"
   fi
 }
 
@@ -71,7 +76,7 @@ apps)
       fi
       seen[$id]=1
       # A tab in the name would end its field early.
-      name=$(sed -n 's/^Name=//p' "$active/export/share/applications/$id.desktop" 2>/dev/null |
+      name=$(asowner "$active" sed -n 's/^Name=//p' "$active/export/share/applications/$id.desktop" 2>/dev/null |
         head -n 1 | tr -d '\t')
       printf 'app\t%s\t%s\t%s\t%s\t%s\n' "$id" "$kind" "$name" \
         "$(encoded "$active/metadata")" "$(encoded "$userdir/overrides/$id")"
