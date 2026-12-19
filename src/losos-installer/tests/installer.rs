@@ -910,7 +910,10 @@ fn a_report_signs_in_then_files_an_issue() {
     };
     let scratch = Scratch::new("report");
     let report = a_report();
-    let (said, cancel) = (std::sync::Mutex::new(Vec::new()), std::sync::atomic::AtomicBool::new(false));
+    let (said, cancel) = (
+        std::sync::Mutex::new(Vec::new()),
+        std::sync::atomic::AtomicBool::new(false),
+    );
     report::send(
         &target,
         &report,
@@ -1043,4 +1046,23 @@ fn a_refused_download_is_explained_in_plain_words() {
     let busy =
         "vda has a partition in use, so it cannot be erased: blockdev failed (exit status: 1)";
     assert_eq!(install::explain_failure(busy, true), busy);
+}
+
+#[test]
+fn a_release_without_its_signature_is_refused_when_a_key_is_installed() {
+    let dir = Scratch::new("unsigned");
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let hello = "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03";
+    dir.write("release/one.efi", "hello\n");
+    dir.write("release/SHA256SUMS", &format!("{hello}  one.efi\n"));
+    dir.write("import-pubring.pgp", "a keyring");
+    let pubring = dir.0.join("import-pubring.pgp");
+    assert!(install::verify_release(&dir.0.join("release"), &pubring, &dir.0, &tx).is_err());
+}
+
+#[test]
+fn volume_groups_are_found_on_the_disk_and_its_partitions_only() {
+    let pvs = "vg0 /dev/nvme0n1p2\nvg1 /dev/nvme0n10p1\nvg2 /dev/sda1\nvg3 /dev/sdaa1\n";
+    assert_eq!(install::vgs_on_disk(pvs, "/dev/nvme0n1"), ["vg0"]);
+    assert_eq!(install::vgs_on_disk(pvs, "/dev/sda"), ["vg2"]);
 }
