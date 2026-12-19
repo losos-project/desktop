@@ -150,7 +150,8 @@ export async function* splitSparse(stream, limit, onBlocks = () => {}) {
       yield* add(chunkHeader(DONT_CARE, blocks, CHUNK_HEADER), null, blocks);
     } else if (type === CRC32) {
       // A checksum of what came before, which the pieces cannot carry over.
-      await input.read(bytes);
+      if (bytes !== 4) throw new Error(`a sparse checksum chunk of ${bytes} bytes, not 4`);
+      await input.read(4);
     } else {
       throw new Error(`unknown sparse chunk type 0x${type.toString(16)}`);
     }

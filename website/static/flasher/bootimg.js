@@ -131,9 +131,33 @@ async function gunzipPrefix(bytes) {
   }
 }
 
+// No kernel or ramdisk of a phone unpacks to more than this; a stream that
+// does is a decompression bomb, so it is cut off and refused.
+const MAX_UNPACKED = 256 << 20;
+const MAX_LZ4_BLOCK = 8 << 20;
+
 async function gunzip(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = stream.getReader();
+  const parts = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_UNPACKED) {
+      await reader.cancel();
+      throw new Error("a gzip stream unpacks to more than 256 MiB");
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
 }
 
 const LZ4_LEGACY = 0x184c2102;
@@ -148,13 +172,17 @@ export function isLz4Legacy(bytes) {
 export function unlz4Legacy(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out = [];
+  let unpacked = 0;
   let at = 0;
   while (at + 4 <= bytes.length) {
     const size = view.getUint32(at, true);
     at += 4;
     if (size === LZ4_LEGACY) continue;
     if (size === 0 || at + size > bytes.length) break;
-    out.push(lz4Block(bytes.subarray(at, at + size)));
+    const block = lz4Block(bytes.subarray(at, at + size));
+    unpacked += block.length;
+    if (unpacked > MAX_UNPACKED) throw new Error("an LZ4 stream unpacks to more than 256 MiB");
+    out.push(block);
     at += size;
   }
   const total = out.reduce((n, b) => n + b.length, 0);
@@ -168,10 +196,11 @@ export function unlz4Legacy(bytes) {
 }
 
 function lz4Block(src) {
-  let out = new Uint8Array(Math.max(src.length * 4, 1 << 16));
+  let out = new Uint8Array(Math.min(Math.max(src.length * 4, 1 << 16), MAX_LZ4_BLOCK));
   let o = 0;
   let i = 0;
   const grow = (need) => {
+    if (o + need > MAX_LZ4_BLOCK) throw new Error("an LZ4 block unpacks to more than 8 MiB");
     if (o + need <= out.length) return;
     const bigger = new Uint8Array(Math.max(out.length * 2, o + need));
     bigger.set(out.subarray(0, o));
@@ -187,6 +216,7 @@ function lz4Block(src) {
         literals += b;
       } while (b === 255);
     }
+    if (i + literals > src.length) throw new Error("an LZ4 block ends inside its literals");
     grow(literals);
     out.set(src.subarray(i, i + literals), o);
     o += literals;
@@ -194,6 +224,7 @@ function lz4Block(src) {
     if (i >= src.length) break;
     const offset = src[i] | (src[i + 1] << 8);
     i += 2;
+    if (offset === 0 || offset > o) throw new Error("an LZ4 match reaches before the start of its block");
     let length = token & 15;
     if (length === 15) {
       let b;
