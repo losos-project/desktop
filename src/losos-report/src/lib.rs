@@ -79,6 +79,25 @@ pub fn journal(args: &[&str]) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The folder the request bodies go through, for this person alone. It is
+/// made here and must not be there already, unless this program made it: a
+/// folder someone else made first is theirs to look into.
+fn make_private(scratch: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
+    match fs::DirBuilder::new().mode(0o700).create(scratch) {
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            // A real folder (not a link), and only its owner can take
+            // the others' access from it.
+            if fs::symlink_metadata(scratch)?.is_dir() {
+                fs::set_permissions(scratch, fs::Permissions::from_mode(0o700))
+            } else {
+                Err(e)
+            }
+        }
+        other => other,
+    }
+}
+
 /// Signs in with the device flow, then files `report` under `target` with
 /// `body` (its own, or [`Report::with_note`]'s), telling `progress` as it
 /// goes. Request bodies go through `scratch`; it stops, with an error, once
@@ -91,7 +110,7 @@ pub fn send(
     cancel: &AtomicBool,
     mut progress: impl FnMut(Progress),
 ) -> Result<(), String> {
-    fs::create_dir_all(scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
+    make_private(scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
     let mut curl = Curl { scratch, cancel };
     target
         .send(report, body, &mut curl, &mut progress)

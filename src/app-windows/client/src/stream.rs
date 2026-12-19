@@ -107,7 +107,9 @@ pub fn run(
                 return;
             }
         };
-        if let Some(out) = recording.as_mut() {
+        // What the guest's clipboard held is the person's, not a test's to
+        // keep: a recording gets everything but that.
+        if let (Some(out), false) = (recording.as_mut(), matches!(message, Message::Clipboard(_))) {
             let at = started.elapsed().as_micros() as u64;
             // A full disk ends the recording, not the session.
             if out
@@ -123,16 +125,30 @@ pub fn run(
         match message {
             Message::Video(video) => {
                 let window = video.window;
-                let (tx, lost) = decoders.entry(window).or_insert_with(|| {
-                    decoder(
-                        window,
-                        options.hardware,
-                        link.clone(),
-                        frames.clone(),
-                        stats.clone(),
-                        sink.clone(),
-                    )
-                });
+                // Window numbers are the guest's to choose, a thread and a
+                // decoder each: there is a limit to how many are kept.
+                if !decoders.contains_key(&window) {
+                    let made = (decoders.len() < 64)
+                        .then(|| {
+                            decoder(
+                                window,
+                                options.hardware,
+                                link.clone(),
+                                frames.clone(),
+                                stats.clone(),
+                                sink.clone(),
+                            )
+                        })
+                        .flatten();
+                    let Some(made) = made else {
+                        eprintln!(
+                            "app-windows: no decoder for window {window}; its pictures are dropped"
+                        );
+                        continue;
+                    };
+                    decoders.insert(window, made);
+                }
+                let (tx, lost) = &decoders[&window];
                 if options.every_picture {
                     // Only fails once the decoder has given up.
                     let _ = tx.send(video);
@@ -164,7 +180,7 @@ fn decoder(
     frames: Arc<Frames>,
     stats: Stats,
     sink: Sink,
-) -> (Sender<Video>, Arc<AtomicBool>) {
+) -> Option<(Sender<Video>, Arc<AtomicBool>)> {
     let (tx, rx) = bounded::<Video>(DECODE_QUEUE);
     // Until a keyframe comes there is nothing to decode against.
     let lost = Arc::new(AtomicBool::new(true));
@@ -218,8 +234,8 @@ fn decoder(
                 }
             }
         })
-        .expect("spawning a decoder thread");
-    (tx, lost)
+        .ok()?;
+    Some((tx, lost))
 }
 
 /// A recording read back at the pace it was made, as if from the guest.

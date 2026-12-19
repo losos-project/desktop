@@ -344,6 +344,10 @@ impl Locale {
         chain.push(short);
         chain.push(lang);
         for code in chain {
+            // A locale is one plain name (`en`, `pt-BR`), not a path.
+            if code.is_empty() || !code.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')) {
+                continue;
+            }
             let path = dir.join("_locales").join(code.replace('-', "_")).join("messages.json");
             let Ok(text) = fs::read_to_string(path) else { continue };
             let Ok(Value::Object(map)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else {
@@ -530,8 +534,8 @@ pub fn pattern_matches(pattern: &str, url: &str) -> bool {
     };
     let path = path.split(['?', '#']).next().unwrap_or(path);
     let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-    let host = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
-    let p_host = p_host.split(':').next().unwrap_or(p_host).to_ascii_lowercase();
+    let host = without_port(host).to_ascii_lowercase();
+    let p_host = without_port(p_host).to_ascii_lowercase();
     let host_ok = if p_host == "*" {
         true
     } else if let Some(suffix) = p_host.strip_prefix("*.") {
@@ -542,10 +546,26 @@ pub fn pattern_matches(pattern: &str, url: &str) -> bool {
     host_ok && glob_matches(p_path, path)
 }
 
+/// `authority`'s host without a port, whole when it is a bracketed IPv6
+/// address (`[::1]:80` gives `[::1]`).
+fn without_port(authority: &str) -> &str {
+    if authority.starts_with('[') {
+        return authority.find(']').map_or(authority, |end| &authority[..=end]);
+    }
+    authority.split(':').next().unwrap_or(authority)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn ipv6_hosts_keep_their_whole_address() {
+        assert_eq!(without_port("[2001:db8::1]:8080"), "[2001:db8::1]");
+        assert_eq!(without_port("[2001:db8::2]"), "[2001:db8::2]");
+        assert_eq!(without_port("example.com:443"), "example.com");
+    }
 
     fn parse(raw: Value) -> Manifest {
         Manifest::parse(raw, &Locale::default(), None).unwrap()

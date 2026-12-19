@@ -327,8 +327,21 @@ fn create_linux(sys: &Path, disk_gib: u64) -> miette::Result<()> {
         true,
         vec![linux::SEED_VOLUME.to_owned()],
     )?;
-    let scratch = std::env::temp_dir().join(format!("losos-gaming-{}", std::process::id()));
-    std::fs::create_dir_all(&scratch).into_diagnostic()?;
+    // A folder of this run's own, new and private: the image and the seed
+    // that go into the VM's disk are not left where another person's name
+    // for a folder could be waiting.
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let scratch =
+        std::env::temp_dir().join(format!("losos-gaming-{}-{unique:x}", std::process::id()));
+    {
+        use std::os::unix::fs::DirBuilderExt as _;
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&scratch)
+            .into_diagnostic()?;
+    }
     let result = create_linux_in(sys, disk_gib, &scratch);
     let _ = std::fs::remove_dir_all(&scratch);
     result

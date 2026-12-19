@@ -191,21 +191,23 @@ jobs:
           head -c 60000 /tmp/ci-failure.log > /tmp/ci-failure.log.tmp && mv /tmp/ci-failure.log.tmp /tmp/ci-failure.log
           echo "failed log: $(wc -l < /tmp/ci-failure.log) lines"
 
-      # The published nightly, checksum-verified — pinned by checksum to
-      # whatever nightly existed when this file was last reviewed. A glibc
+      # The published nightly, checked against a SHA-256 pinned in this file
+      # (never one downloaded from the same release, which whoever can replace
+      # the binary can replace too). When the nightly moves, the check fails
+      # until the new hash is reviewed and put here. A glibc
       # build, right for the ubuntu runner. (`deploy/install.sh` in the
       # tinycode repository builds the musl variant; a runner does not need
       # it.)
       - name: install tinycode
         if: steps.triage.outputs.run == 'true'
+        env:
+          TINYCODE_SHA256: "f25c7b9a1979ed7be4a8729d5ad863e42606c5bbbb436126c3acac3ae542ff6b"
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
           base=https://github.com/dasmatus/tinycode/releases/download/nightly
           curl -fsSL -o "$HOME/.local/bin/tinycode" "$base/tinycode-x86_64-unknown-linux-gnu"
-          curl -fsSL -o /tmp/tinycode.sha256 "$base/tinycode-x86_64-unknown-linux-gnu.sha256"
-          hash=$(awk '{print $1}' /tmp/tinycode.sha256)
-          echo "$hash  $HOME/.local/bin/tinycode" | sha256sum -c - >/dev/null
+          echo "$TINYCODE_SHA256  $HOME/.local/bin/tinycode" | sha256sum -c - >/dev/null
           chmod +x "$HOME/.local/bin/tinycode"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -438,14 +440,14 @@ jobs:
           git config user.email "losos-ci-bot@users.noreply.github.com"
 
       - name: install tinycode
+        env:
+          TINYCODE_SHA256: "f25c7b9a1979ed7be4a8729d5ad863e42606c5bbbb436126c3acac3ae542ff6b"
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
           base=https://github.com/dasmatus/tinycode/releases/download/nightly
           curl -fsSL -o "$HOME/.local/bin/tinycode" "$base/tinycode-x86_64-unknown-linux-gnu"
-          curl -fsSL -o /tmp/tinycode.sha256 "$base/tinycode-x86_64-unknown-linux-gnu.sha256"
-          hash=$(awk '{print $1}' /tmp/tinycode.sha256)
-          echo "$hash  $HOME/.local/bin/tinycode" | sha256sum -c - >/dev/null
+          echo "$TINYCODE_SHA256  $HOME/.local/bin/tinycode" | sha256sum -c - >/dev/null
           chmod +x "$HOME/.local/bin/tinycode"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 

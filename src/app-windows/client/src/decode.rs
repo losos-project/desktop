@@ -99,6 +99,9 @@ impl Decoder {
             // ahead: the stream has no reordered frames to wait for.
             (*context).flags |= ffi::AV_CODEC_FLAG_LOW_DELAY as c_int;
             (*context).thread_type = ffi::FF_THREAD_SLICE as c_int;
+            // A window is never more than 64 megapixels; a stream that says
+            // it is gets nothing decoded, however small it is on the wire.
+            (*context).max_pixels = 1 << 26;
             let mut on_gpu = false;
             if hardware {
                 let mut device = ptr::null_mut();
@@ -179,6 +182,14 @@ impl Decoder {
             }
             let (width, height) = ((*source).width, (*source).height);
             let format = AVPixelFormat((*source).format as _);
+            if width <= 0
+                || height <= 0
+                || width > 16384
+                || height > 16384
+                || i64::from(width) * i64::from(height) > 1 << 26
+            {
+                return Err(format!("a picture of {width}x{height} is too large"));
+            }
             if self.scaler.is_null() || self.scaler_for != (width, height, format) {
                 ffi::sws_freeContext(self.scaler);
                 self.scaler = ffi::sws_getContext(

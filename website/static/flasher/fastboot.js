@@ -12,6 +12,8 @@ export const FILTER = { classCode: 0xff, subclassCode: 0x42, protocolCode: 0x03 
 // Bulk transfers of this size keep the USB stack busy without a large
 // buffer per call.
 const TRANSFER = 1 << 20;
+// The largest partition fetch() will buffer; a boot image is far smaller.
+const MAX_FETCH = 256 << 20;
 
 export class FastbootError extends Error {}
 
@@ -128,6 +130,10 @@ export class Fastboot {
   async fetch(partition, onBytes = () => {}) {
     const size = parseInt(await this.getvar(`partition-size:${partition}`), 16);
     if (!Number.isFinite(size)) throw new FastbootError(`the phone has no ${partition} partition`);
+    // A boot image is a few tens of MiB; a bootloader that claims more is lying.
+    if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_FETCH) {
+      throw new FastbootError(`the phone reports a ${partition} partition of ${size} bytes`);
+    }
     const limit = parseInt(await this.getvar("max-fetch-size"), 16) || size;
     const out = new Uint8Array(size);
     for (let offset = 0; offset < size; ) {

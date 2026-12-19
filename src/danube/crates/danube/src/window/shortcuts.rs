@@ -46,7 +46,13 @@ impl BrowserWindow {
             |key| Chord::new(false, false, false, key),
             |key| Chord::new(false, false, true, key),
         );
-        let fired = self.extension_shortcuts(keystroke);
+        // Not in the security key's PIN field: what is typed there is
+        // the person's, and no extension may see or take it.
+        let fired = if self.pin_field_focused(window, cx) {
+            Vec::new()
+        } else {
+            self.extension_shortcuts(keystroke)
+        };
         if !fired.is_empty() {
             for command in fired {
                 self.send(command);

@@ -118,6 +118,7 @@ pub fn allow_scripts(csp: &str, sources: &[String]) -> String {
 /// A style sheet's `url()`s, which would not load in the opaque page:
 /// each of the extension's own files becomes a `data:` address.
 fn urls(css: &str, dir: &Path, base: &str, sheet: &str) -> String {
+    let mut budget = Budget::new();
     let mut out = String::with_capacity(css.len());
     let mut rest = css;
     while let Some(at) = rest.find("url(") {
@@ -125,7 +126,13 @@ fn urls(css: &str, dir: &Path, base: &str, sheet: &str) -> String {
         rest = &rest[at + 4..];
         let Some(end) = rest.find(')') else { break };
         let reference = rest[..end].trim().trim_matches(['"', '\'']);
-        let inlined = resolve(base, sheet, reference).and_then(|path| Some(data_url(super::runtime::content_type(&path), &read(dir, &path)?)));
+        // A file used again and again would grow the sheet without end, so
+        // what is inlined is capped; the rest keeps its address.
+        let inlined = resolve(base, sheet, reference).and_then(|path| {
+            let bytes = read(dir, &path)?;
+            budget.spend(bytes.len())?;
+            Some(data_url(super::runtime::content_type(&path), &bytes))
+        });
         match inlined {
             Some(url) => out.push_str(&format!("\"{url}\"")),
             None => out.push_str(&rest[..end]),
@@ -134,6 +141,21 @@ fn urls(css: &str, dir: &Path, base: &str, sheet: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// How many bytes of files one style sheet may take in.
+struct Budget(usize);
+
+impl Budget {
+    fn new() -> Self {
+        Self(8 << 20)
+    }
+
+    /// Takes `bytes` from what is left, or `None` when there is not that much.
+    fn spend(&mut self, bytes: usize) -> Option<()> {
+        self.0 = self.0.checked_sub(bytes)?;
+        Some(())
+    }
 }
 
 fn data_url(mime: &str, bytes: &[u8]) -> String {

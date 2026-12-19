@@ -46,7 +46,7 @@ use app_windows_protocol::{
     modifiers, ActivateMenu, Button, Clipboard, Key, Launch, Menu, MenuEntry, Message, Pointer,
     Resize, Scroll, Text, Welcome, WindowInfo, WindowKind, WindowRef,
 };
-use crossbeam_channel::{unbounded, Receiver};
+use crossbeam_channel::{bounded, Receiver};
 use serde::Serialize;
 
 use crate::decode::Picture;
@@ -137,8 +137,18 @@ pub fn main(target: &Target, script: &Path, out: &Path, hardware: bool) -> Resul
             format!(", still to allow: {}", welcome.missing.join(", "))
         }
     );
-    let recording = std::fs::File::create(out.join("session.rec")).map_err(|e| e.to_string())?;
-    let (tx, events) = unbounded();
+    // The person's own: a session may hold what they typed and saw.
+    let recording = {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(out.join("session.rec"))
+            .map_err(|e| e.to_string())?
+    };
+    let (tx, events) = bounded(8192);
     let frames = Arc::new(Frames::default());
     let stats: Stats = Arc::default();
     {
@@ -302,8 +312,13 @@ impl Run {
                 world.saved.insert(f.file, f.path);
             }
             Event::Message(Message::Error(e)) => {
-                eprintln!("          the guest says: {}", e.message);
-                world.errors.push(e.message);
+                // A guest that never stops saying so does not get to fill
+                // the report: a hundred of them, a kilobyte each.
+                let message: String = e.message.chars().take(1024).collect();
+                eprintln!("          the guest says: {message}");
+                if world.errors.len() < 100 {
+                    world.errors.push(message);
+                }
             }
             Event::Message(_) => {}
             Event::Picture(window) => {
@@ -686,9 +701,14 @@ impl Run {
             "expect-clipboard" => {
                 let (text, wait) = trailing_seconds(rest);
                 if !self.pump(wait, |w| w.clipboard.as_deref() == Some(text.as_str())) {
+                    // Not what it holds: that is the guest's person's.
                     return Err(format!(
-                        "the guest's clipboard is {:?}",
-                        self.world.clipboard
+                        "the guest's clipboard is not what was expected ({})",
+                        if self.world.clipboard.is_some() {
+                            "it has something else"
+                        } else {
+                            "nothing came"
+                        }
                     ));
                 }
                 Ok(())

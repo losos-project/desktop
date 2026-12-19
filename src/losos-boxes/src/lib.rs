@@ -251,7 +251,9 @@ impl LososBox {
     pub fn new(host: &str, port: u16, version: Option<&str>) -> Option<LososBox> {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
         let valid = !host.is_empty()
-            && host.len() <= 253
+            // The name goes into file names with a prefix and a suffix of
+            // their own: short enough that none of them is too long.
+            && host.len() <= 160
             && host.split('.').all(|label| {
                 !label.is_empty()
                     && label.len() <= 63
@@ -584,6 +586,22 @@ impl Boxes {
     /// Records `instance` as showing `found`. A box already present keeps
     /// the version its own announcement gave when a workstation probe, which
     /// knows none, arrives later.
+    /// [`Boxes::add`], but with every change it means: an instance that
+    /// moved to another host takes the old host's entry with it when it was
+    /// the last there, and the new host's entry is written besides.
+    pub fn replace(&mut self, instance: Instance, found: LososBox) -> Vec<Change> {
+        let mut changes = Vec::new();
+        if self
+            .hosts
+            .get(&instance)
+            .is_some_and(|previous| *previous != found.host)
+        {
+            changes.extend(self.remove(&instance));
+        }
+        changes.extend(self.add(instance, found));
+        changes
+    }
+
     pub fn add(&mut self, instance: Instance, found: LososBox) -> Option<Change> {
         if let Some(previous) = self.hosts.get(&instance) {
             if *previous != found.host {
@@ -1060,6 +1078,22 @@ mod tests {
         assert_eq!(tls_server_name(&record).as_deref(), Some("mattbox.local"));
         assert_eq!(tls_server_name(&record[..record.len() - 3]), None);
         assert_eq!(tls_server_name(b"GET / HTTP/1.1\r\n\r\n"), None);
+    }
+
+    #[test]
+    fn an_instance_that_moves_takes_the_old_entry_with_it() {
+        let mut boxes = Boxes::default();
+        let one = instance("mattbox", BOX_TYPE, 2);
+        boxes.replace(one.clone(), mattbox(Some("v0.4.0")));
+        let moved = LososBox {
+            host: "otherbox.local".into(),
+            port: 80,
+            version: Some("v0.4.0".into()),
+        };
+        let changes = boxes.replace(one, moved.clone());
+        assert_eq!(changes.len(), 2);
+        assert!(matches!(&changes[0], Change::Remove(_)));
+        assert_eq!(changes[1], Change::Write(moved));
     }
 
     #[test]

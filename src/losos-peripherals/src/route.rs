@@ -51,6 +51,7 @@ impl Route {
     }
 }
 
+const CLASS_HUB: u8 = 0x09;
 const CLASS_AUDIO: u8 = 0x01;
 const CLASS_COMM: u8 = 0x02;
 const CLASS_HID: u8 = 0x03;
@@ -72,7 +73,10 @@ const CLASS_WIRELESS: u8 = 0xe0;
 /// is for; input (HID, and the joystick drivers that take vendor-specific
 /// game pads) decides only when it is all there is.
 pub fn route<'a>(device: &Device, modules: impl IntoIterator<Item = &'a str>) -> Route {
-    if device.is_hub() {
+    // A hub is only a hub: a device that has a hub interface among others
+    // (storage, a network card) is what the others make it, not a port the
+    // host may configure whole.
+    if device.is_hub() && device.interfaces.iter().all(|i| i.class == CLASS_HUB) {
         return Route::Hub;
     }
     let mut by_driver = None;
@@ -96,7 +100,25 @@ pub fn route<'a>(device: &Device, modules: impl IntoIterator<Item = &'a str>) ->
         };
         by_driver = Some(by_driver.map_or(found, |r: Route| first(r, found)));
     }
-    if let Some(r) = by_driver {
+    // Input drivers are the host's own, but only for a device that is
+    // nothing else: one interface of another kind (a still-image camera, a
+    // network card) is routed by that kind, whatever else the device has.
+    let mixed = || {
+        device.interfaces.iter().any(|i| {
+            matches!(
+                i.class,
+                CLASS_AUDIO
+                    | CLASS_COMM
+                    | CLASS_CDC_DATA
+                    | CLASS_PRINTER
+                    | CLASS_STORAGE
+                    | CLASS_IMAGE
+                    | CLASS_VIDEO
+                    | CLASS_WIRELESS
+            )
+        })
+    };
+    if let Some(r) = by_driver.filter(|r| *r != Route::Host || !mixed()) {
         return r;
     }
     let classes = || {

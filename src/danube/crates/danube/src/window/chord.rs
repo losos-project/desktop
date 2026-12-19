@@ -47,6 +47,12 @@ impl Chord {
             }
             _ => return None,
         };
+        // As in Chrome, a shortcut holds Ctrl or Alt (or is a function key):
+        // a bare letter or digit is typing, and no extension may take it.
+        let function_key = chord.key.len() > 1 && chord.key.starts_with('f') && chord.key[1..].parse::<u8>().is_ok();
+        if !(chord.control || chord.alt || function_key) {
+            return None;
+        }
         Some(chord)
     }
 
@@ -90,6 +96,8 @@ mod tests {
         assert!(comma.is(&stroke(",", Modifiers::alt())));
         assert!(Chord::parse("Ctrl+MediaPlayPause").is_none());
         assert!(Chord::parse("Ctrl").is_none());
+        assert!(Chord::parse("A").is_none());
+        assert!(Chord::parse("Shift+7").is_none());
         assert!(Chord::parse("F5")
             .unwrap()
             .is(&stroke("f5", Modifiers::default())));

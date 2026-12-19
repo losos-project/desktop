@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -33,6 +34,19 @@ pub fn send(
     paths: &[PathBuf],
     open: bool,
 ) -> Result<Vec<String>, String> {
+    send_with(link, reader, paths, open, |_, _| {})
+}
+
+/// [`send`], telling `saved` the number of each file in `paths` and where
+/// the guest put it as soon as the guest has it, so that what was handed
+/// over stays handed over when a later file fails.
+pub fn send_with(
+    link: &Link,
+    reader: &mut link::Reader,
+    paths: &[PathBuf],
+    open: bool,
+    mut saved_one: impl FnMut(usize, &str),
+) -> Result<Vec<String>, String> {
     let mut saved = Vec::new();
     for (n, path) in paths.iter().enumerate() {
         let file = n as u32 + 1;
@@ -40,6 +54,7 @@ pub fn send(
         loop {
             match protocol::read(reader).map_err(|e| format!("the guest hung up: {e}"))? {
                 Message::FileSaved(s) if s.file == file => {
+                    saved_one(n, &s.path);
                     saved.push(s.path);
                     break;
                 }
@@ -53,10 +68,20 @@ pub fn send(
 
 pub fn send_one(link: &Link, file: u32, path: &Path, open: bool) -> Result<(), String> {
     let mut input = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let size = input
+    let meta = input
         .metadata()
-        .map_err(|e| format!("{}: {e}", path.display()))?
-        .len();
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    // What was opened must be the regular file the path names now, not a
+    // link put there since it was looked at that leads somewhere else.
+    let named = std::fs::symlink_metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if !meta.is_file() || !named.is_file() || (meta.dev(), meta.ino()) != (named.dev(), named.ino())
+    {
+        return Err(format!(
+            "{} is not the file that was looked at",
+            path.display()
+        ));
+    }
+    let size = meta.len();
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -103,16 +128,16 @@ pub fn watch(target: &Target, folder: &Path, extensions: &[String]) -> Result<()
         if ready.is_empty() {
             continue;
         }
-        let sent = link::connect(target)
-            .and_then(|(_, link, mut reader)| send(&link, &mut reader, &ready, true));
-        match sent {
-            Ok(saved) => {
-                for (path, there) in ready.iter().zip(&saved) {
-                    eprintln!("app-windows: {} opened as {there}", path.display());
-                }
-                downloads.sent(&ready);
-            }
-            Err(e) => eprintln!("app-windows: {e}; trying again"),
+        // Each file counts as handed over the moment the guest has it, so
+        // a later one failing does not make it open again.
+        let sent = link::connect(target).and_then(|(_, link, mut reader)| {
+            send_with(&link, &mut reader, &ready, true, |n, there| {
+                eprintln!("app-windows: {} opened as {there}", ready[n].display());
+                downloads.sent(&ready[n..=n]);
+            })
+        });
+        if let Err(e) = sent {
+            eprintln!("app-windows: {e}; trying again");
         }
     }
 }
