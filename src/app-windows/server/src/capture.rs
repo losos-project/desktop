@@ -499,7 +499,8 @@ pub fn track(hub: &Arc<Hub>) {
                 match start(hub, window, display.as_deref(), &tracked) {
                     Ok(stream) => {
                         eprintln!(
-                            "window {id}: capturing at {}x{}{}",
+                            "window {id}: capturing {} at {}x{}{}",
+                            tracked.info.app,
                             stream.width,
                             stream.height,
                             if display.is_some() {
