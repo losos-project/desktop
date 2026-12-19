@@ -128,14 +128,6 @@
       # (docs/installer.md), a CI variable; empty elsewhere, so no report.
       reportClientId = builtins.getEnv "LOSOS_REPORT_CLIENT_ID";
 
-      # Where the private half of nixos/keys/secure-boot.crt is on this
-      # builder, which signs Limine and the UKIs for Secure Boot
-      # (docs/secure-boot.md). CI writes the repository secret
-      # SECURE_BOOT_KEY there, readable by the build users, and only the
-      # signing steps read it. Unset, the images are unsigned and start with
-      # Secure Boot off, as they always have.
-      secureBootKey = builtins.getEnv "LOSOS_SECURE_BOOT_KEY";
-
       # What the images built for release take from the proxy's URL, which
       # is a repository variable in CI rather than anything written here.
       proxySettings =
@@ -151,9 +143,7 @@
         // lib.optionalAttrs (reportClientId != "") {
           losos.report.clientId = lib.mkDefault reportClientId;
         }
-        // lib.optionalAttrs (secureBootKey != "") {
-          losos.secureBoot.privateKey = lib.mkDefault secureBootKey;
-        };
+;
 
       mkSystem =
         system:
@@ -241,6 +231,7 @@
               ''
             else
               build.releaseArtifacts;
+          losos-desktop-sign = self.legacyPackages.${system}.losos-desktop-sign;
           uki = build.uki;
           toplevel = build.toplevel;
           # Packages of their own (derisk, flatkvm, ...) are reached

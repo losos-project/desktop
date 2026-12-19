@@ -126,9 +126,8 @@ in
       # A key in the store is in the binary cache. The tests sign with one
       # that is public on purpose, which they say by putting it there.
       assertion =
-        cfg.privateKey != null && lib.hasPrefix builtins.storeDir cfg.privateKey
-        -> lib.hasInfix "losos-secure-boot-test-key" cfg.privateKey;
-      message = "losos.secureBoot.privateKey is in the Nix store, where anyone can read it. Give the build a path outside it (docs/secure-boot.md).";
+        cfg.privateKey != null -> lib.hasInfix "losos-secure-boot-test-key" cfg.privateKey;
+      message = "losos.secureBoot.privateKey is for throwaway VM test keys only; sign release artifacts post-build with losos-desktop-sign (docs/secure-boot.md).";
     }
   ];
 
@@ -138,7 +137,7 @@ in
   # reads the kernel, the initrd and the rest too; the signing step reads
   # one file (shim.nix). The kernel inside is left unsigned: shim accepts it
   # as part of the UKI it has already checked.
-  system.build.uki = lib.mkIf shim.enable (
+  system.build.uki = lib.mkIf shim.signInBuild (
     lib.mkOverride 98 (
       let
         inherit (config.system.boot.loader) ukiFile;

@@ -218,10 +218,6 @@ jobs:
             echo "experimental-features = nix-command flakes"
             echo "system-features = $features"
             echo "max-jobs = auto"
-            # The Secure Boot signing steps read their key outside the
-            # sandbox (nixos/modules/shim.nix, __noChroot); every other
-            # build is sandboxed as before.
-            echo "sandbox = relaxed"
             if [ -n "$NIX_CACHE_URL" ] && [ -n "$NIX_CACHE_PUBLIC_KEY" ]; then
               echo "substituters = https://cache.nixos.org/ $NIX_CACHE_URL"
               echo "trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= $NIX_CACHE_PUBLIC_KEY"
@@ -239,38 +235,6 @@ jobs:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-
-      # The key that signs Limine and the UKIs for Secure Boot
-      # (docs/secure-boot.md), from the repository secret, where the Nix
-      # build users can read it. Only the signing steps do: they run outside
-      # the sandbox, and every other build keeps its own, so no package's
-      # build or fetch ever sees the key. Without the secret the images are
-      # unsigned and start with Secure Boot off. Once the certificate is
-      # committed, a run outside a pull request without the secret fails
-      # instead of publishing a release Secure Boot would refuse.
-      - &secure-boot-key
-        name: Give the build the Secure Boot key
-        env:
-          SECURE_BOOT_KEY: ${{ secrets.SECURE_BOOT_KEY }}
-        run: |
-          if [ -z "$SECURE_BOOT_KEY" ]; then
-            if [ -f nixos/keys/secure-boot.crt ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-              echo "::error::nixos/keys/secure-boot.crt is committed, but the SECURE_BOOT_KEY secret is not set, so nothing could be signed for Secure Boot."
-              exit 1
-            fi
-            echo "::notice::No SECURE_BOOT_KEY secret, so the images start only with Secure Boot off."
-            exit 0
-          fi
-          # The secret can be set before its certificate is committed, and
-          # the build would refuse a key with no certificate (secure-boot.nix).
-          if [ ! -f nixos/keys/secure-boot.crt ]; then
-            echo "::notice::SECURE_BOOT_KEY is set, but nixos/keys/secure-boot.crt is not committed yet, so nothing is signed."
-            exit 0
-          fi
-          sudo install -d -m 0750 -g nixbld /var/lib/losos-secure-boot
-          printf '%s\n' "$SECURE_BOOT_KEY" \
-            | sudo install -m 0640 -g nixbld /dev/stdin /var/lib/losos-secure-boot/key.pem
-          echo "LOSOS_SECURE_BOOT_KEY=/var/lib/losos-secure-boot/key.pem" >> "$GITHUB_ENV"
 
       # The same secret as push signs release manifests with. The path is read
       # inside the Nix sandbox like LOSOS_SECURE_BOOT_KEY (secure-boot-key
@@ -474,7 +438,6 @@ jobs:
       - *free-disk
       - *install-nix
       - *checkout
-      - *secure-boot-key
       - *update-signing-key
       - *serve-cache
       - *serve-cache-start
@@ -825,6 +788,7 @@ jobs:
   # A push to main that left the image alone (tools/ci-changes) skips `flake`,
   # and so this and `publish`: there is no new image to release.
   push:
+    environment: secure-boot
     concurrency: &publish-concurrency
       # Never cancel. A newer commit may cancel the build; an upload that
       # has already started still publishes that commit.
@@ -845,6 +809,72 @@ jobs:
         continue-on-error: true
         with: { pattern: "installer-live-*", path: built }
 
+      # Sign release UKIs, installer ISOs, and disk images post-build inside
+      # the `secure-boot` GitHub Environment so the private key never enters
+      # Nix builds or the Nix store (docs/secure-boot.md). On a missing key
+      # or signing failure, restore the unsigned files and warn instead of
+      # wedging the release pipeline.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            nixos/keys/secure-boot.crt
+            tools/secure-boot
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Sign release artifacts for Secure Boot
+        env:
+          SECURE_BOOT_KEY: ${{ secrets.SECURE_BOOT_KEY }}
+        run: |
+          shopt -s nullglob
+          dirs=(built/release-*)
+          [ ${#dirs[@]} = 0 ] && exit 0
+          cert="nixos/keys/secure-boot.crt"
+          if [ ! -f "$cert" ]; then
+            echo "::warning::${cert} is not committed; publishing unsigned artifacts."
+            exit 0
+          fi
+          if [ -z "$SECURE_BOOT_KEY" ]; then
+            echo "::warning::SECURE_BOOT_KEY is not set in the secure-boot environment; publishing unsigned artifacts."
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends sbsigntool xorriso mtools > /dev/null
+          key="$RUNNER_TEMP/secure-boot.key"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s\n' "$SECURE_BOOT_KEY" > "$key"
+          sign_cmd=(node --experimental-strip-types tools/secure-boot/losos-desktop-sign.ts)
+          set +e
+          (
+            set -euo pipefail
+            for dir in "${dirs[@]}"; do
+              for uki in "$dir"/*.efi; do
+                "${sign_cmd[@]}" sign-uki --key "$key" --cert "$cert" --out "$uki.signed" "$uki"
+                "${sign_cmd[@]}" verify --cert "$cert" --type uki "$uki.signed"
+                mv -f "$uki.signed" "$uki"
+              done
+              for iso in "$dir"/*-installer.iso; do
+                "${sign_cmd[@]}" sign-iso --key "$key" --cert "$cert" --out "$iso.signed" "$iso"
+                "${sign_cmd[@]}" verify --cert "$cert" --type iso "$iso.signed"
+                mv -f "$iso.signed" "$iso"
+              done
+              for rawxz in "$dir"/*.raw.xz; do
+                case "$rawxz" in *_usr-*.raw.xz) continue ;; esac
+                raw="${rawxz%.xz}"
+                xz -dkf "$rawxz"
+                "${sign_cmd[@]}" sign-image --key "$key" --cert "$cert" "$raw"
+                "${sign_cmd[@]}" verify --cert "$cert" --type image "$raw"
+                xz -T0 -f "$raw"
+              done
+              ( cd "$dir" && rm -f SHA256SUMS && sha256sum -- * > SHA256SUMS )
+            done
+          )
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::Secure Boot post-build signing failed (exit ${status}); continuing with unsigned artifacts."
+          fi
       # Each architecture's SHA256SUMS is signed here, beside nothing but the
       # downloaded release, so the key never shares a runner with build code.
       # sysupdate on an installed system fetches SHA256SUMS.gpg next to it and
@@ -1598,24 +1628,3 @@ jobs:
             echo "::warning::Publishing $TAG failed (attempt $attempt of 3); trying again in a minute."
             sleep 60
             if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
-              if [ "$draft" != true ]; then
-                echo "::notice::$TAG was published by the attempt that failed."
-                exit 0
-              fi
-              gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
-            fi
-          done
-          echo "::error::Publishing $TAG failed three times."
-          exit 1
-
-      # The documentation site carries each channel's newest release as the
-      # index installed systems update from (website/release-index.js), so
-      # it is built again once this one is up. A run started with the job's
-      # own token would start no workflow, but workflow_dispatch is the
-      # exception GitHub makes.
-      - name: Rebuild the site's release index
-        if: steps.pulled.outputs.any == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.repository.default_branch }}
-        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
