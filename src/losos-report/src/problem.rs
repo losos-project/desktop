@@ -345,7 +345,9 @@ pub fn build(problem: &Problem, system: &System, evidence: &Evidence) -> Report 
     ));
     body.push_str(&Source::Desktop.footer(&fingerprint, "problem"));
     Report {
-        title,
+        // What names a file, an address or a key is as private in the title
+        // as in the body, and the title goes to the issue list.
+        title: title.redacted(&[]),
         body: body.redacted(&[]),
         fingerprint,
     }
