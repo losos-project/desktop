@@ -621,7 +621,7 @@ fn entry_for(part: &NewPartition) -> PARTITION_INFORMATION_EX {
     e.PartitionStyle = PARTITION_STYLE_GPT;
     e.StartingOffset = part.start as i64;
     e.PartitionLength = part.size as i64;
-    e.RewritePartition = true;
+    e.RewritePartition = 1;
     let mut name = [0u16; 36];
     for (slot, unit) in name.iter_mut().zip(part.label.encode_utf16()) {
         *slot = unit;
