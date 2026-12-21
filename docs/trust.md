@@ -115,7 +115,9 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   inputs don't move a second way.
 - Runs `cargo update` on every `Cargo.lock` and
   `npm update --package-lock-only` on every `package-lock.json`, within their
-  manifests, using cargo and npm from the new nixpkgs.
+  manifests, using cargo and npm from the new nixpkgs. Danube's Cargo.toml
+  reaches mcsapi by path at `components/mcsapi`, which is not in the tree;
+  the update fetches the mcsapi pin there for that step.
 - Moves the component inputs to releases. derisk and mcsapi publish GitHub
   releases on the OS's cadences ([Release cadences](releases.md#release-cadences))
   and cut weekly ones at 02:17 UTC, before this runs. `derisk` moves to
