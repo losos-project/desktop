@@ -68,8 +68,11 @@ Every release belongs to one of four cadences, and its tag says which:
 release is a full release, and only a yearly one is marked as the
 repository's latest release on GitHub.
 
-Each green run on main publishes a nightly. Once a day,
-`.github/workflows/cadence.yml` lists the repository's releases and checks
+A push to main publishes a nightly once its build finishes on both
+architectures, but the next push cancels that build, and a push that leaves
+the image alone starts none. So once a day `.github/workflows/cadence.yml`
+starts `ci` on main for a nightly that no push cancels, unless main's newest
+commit is released already. It then lists the repository's releases and checks
 each slower cadence. If that cadence's newest release came out in an earlier
 ISO week, month or year than today, or there is none yet, it starts `ci` on
 the newest nightly's tag for that cadence. So a weekly comes out on Monday, a
@@ -81,7 +84,9 @@ nightly it has not released yet. The run builds the same commit again with
 and the images built from them change, because the cadence a system follows by
 default is part of `/usr`. A system installed from a weekly release's ISO or
 disk image therefore follows the weekly releases. A cadence whose run failed
-has no release for that period yet, so the next day starts it again.
+has no release for that period yet, so the next day starts it again. If the
+newest nightly is a week old and main has newer commits, the builds are
+failing and no cadence has anything to release, so `cadence` itself fails.
 
 A weekly, monthly or yearly GitHub release is that channel's promotion of
 one nightly, the same commit, not a newer one. Its tag stays
