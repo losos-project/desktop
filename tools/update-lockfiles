@@ -9,7 +9,10 @@
 # - flake.lock: nixpkgs and Home Manager (`nix flake update`, named, so the
 #   component inputs below are not touched a second way).
 # - Every Cargo.lock: `cargo update`, which stays within the versions each
-#   Cargo.toml allows, so no manifest changes.
+#   Cargo.toml allows, so no manifest changes. Danube's path dependencies
+#   name `components/mcsapi`; that directory is not in the tree (the mcsapi
+#   flake input replaced the submodule), so the pin flake.lock holds is
+#   fetched there for this step and removed after.
 # - Every package-lock.json: `npm update --package-lock-only`, the same.
 # - tools/update-packages: the custom packages whose upstreams move on
 #   their own schedule, each pin bumped forward only with the hash its
@@ -38,7 +41,15 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+fetched_mcsapi=
+cleanup() {
+  if [ -n "$fetched_mcsapi" ]; then
+    rm -f components/mcsapi
+    rmdir components 2>/dev/null || true
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
 
 echo "Listing the pinned fixed outputs before anything moves" >&2
 tools/nix-refresh-hashes --list > "$work/before"
@@ -123,6 +134,20 @@ nix flake update nixpkgs home-manager 2>&1 | tee "$work/flake" >&2
 # `nix shell` evaluates the newly locked nixpkgs, so this runs after the
 # flake update.
 PATH=$(nix shell --inputs-from . nixpkgs#cargo nixpkgs#nodejs -c printenv PATH)
+# cargo update has to load danube's path deps
+# (src/danube/crates/danube/Cargo.toml). A developer who already cloned
+# mcsapi there is left alone; the lockfiles checkout has none.
+if [ ! -e components/mcsapi ]; then
+  echo "Fetching mcsapi to components/mcsapi for cargo update" >&2
+  url=$(jq -r --arg n mcsapi '.nodes[.nodes.root.inputs[$n]].locked.url' flake.lock)
+  mkdir -p "$work/mcsapi" components
+  fetched_mcsapi=1
+  git -C "$work/mcsapi" init -q
+  git -C "$work/mcsapi" remote add origin "$url"
+  git -C "$work/mcsapi" fetch -q --depth 1 origin "$(pinned_rev mcsapi)"
+  git -C "$work/mcsapi" checkout -q FETCH_HEAD
+  ln -sfn "$work/mcsapi" components/mcsapi
+fi
 git ls-files ':(glob)**/Cargo.lock' | while read -r lock; do
   echo "cargo update in ${lock%/*}" >&2
   cargo update --manifest-path "$(dirname "$lock")/Cargo.toml" < /dev/null
