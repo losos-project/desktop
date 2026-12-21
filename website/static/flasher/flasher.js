@@ -12,14 +12,15 @@
 // its own (bootimg.js). Either way the phone keeps its own kernel and vendor
 // partitions, which is why one image fits every Treble phone with a kernel
 // systemd runs on (docs/web-flasher.md). The files come from the newest
-// release through the proxy's /flasher/ path, checked against that
-// release's SHA256SUMS, or from files the person already has. Without a
+// release through the proxy's /flasher/ path, checked against that release's
+// signed SHA256SUMS (release.js), or from files the person already has. Without a
 // proxy, Download opens the newest release on GitHub, whose files a page
 // cannot read itself, for the person to download and choose.
 
 import { Fastboot, FastbootError } from "./fastboot.js";
 import { splitSparse } from "./sparse.js";
 import { Sha256 } from "./sha256.js";
+import { Release } from "./release.js";
 import { parseBootImage, withRamdisk, kernelVersion, stackRamdisks } from "./bootimg.js";
 
 const ARCH = "aarch64";
@@ -256,28 +257,6 @@ async function fetchFile(url, name, onBytes) {
   return { blob: handle ? await handle.getFile() : new Blob(parts), sha256: hash.hex() };
 }
 
-async function hashBlob(blob, onBytes) {
-  const hash = new Sha256();
-  const reader = blob.stream().getReader();
-  let at = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return hash.hex();
-    hash.update(value);
-    at += value.length;
-    onBytes(at, blob.size);
-  }
-}
-
-function parseSums(text) {
-  const sums = {};
-  for (const line of text.split("\n")) {
-    const match = line.match(/^([0-9a-f]{64}) [ *](.+)$/);
-    if (match) sums[match[2]] = match[1];
-  }
-  return sums;
-}
-
 async function download() {
   // Nothing from an earlier download or choice survives into this one, so
   // a failure part-way cannot leave files that were never checked.
@@ -290,19 +269,22 @@ async function download() {
     step(
       "download",
       "",
-      `Download the three _gsi- files and SHA256SUMS-${ARCH} from ${tag} in the tab that opened, then choose all four with Use files on this computer.`,
+      `Download the three _gsi- files, SHA256SUMS-${ARCH} and SHA256SUMS-${ARCH}.gpg from ${tag} in the tab that opened, then choose all five with Use files on this computer.`,
     );
     return;
   }
   if (!proxy) throw new Error("This copy of the flasher was built without the proxy's address; use files on this computer.");
   const base = `${proxy.replace(/\/$/, "")}/flasher/${channel}/${ARCH}`;
   step("download", "working", "Reading the newest release.");
-  const response = await fetch(`${base}/SHA256SUMS`, { cache: "no-store" });
-  if (!response.ok) throw new Error(`SHA256SUMS: ${response.status} from the proxy`);
-  const sums = parseSums(await response.text());
+  const manifest = async (name) => {
+    const response = await fetch(`${base}/${name}`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`${name}: ${response.status} from the proxy`);
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const release = await Release.open(await manifest("SHA256SUMS"), await manifest("SHA256SUMS.gpg"));
   const names = {};
   for (const [partition, suffix] of Object.entries(FILES)) {
-    names[partition] = Object.keys(sums).find((name) => name.endsWith(suffix));
+    names[partition] = release.find(suffix);
     if (!names[partition]) throw new Error(`The ${channel} release has no ${suffix} yet.`);
   }
   state.version = names.userdata.split("_")[1];
@@ -321,19 +303,18 @@ async function download() {
     const file = await fetchFile(`${base}/${name}`, name, (done, total) =>
       progress("download-progress", done, total, `${megabytes(done)} of ${megabytes(total)}`),
     );
-    if (file.sha256 !== sums[name]) {
-      throw new Error(`${name} does not match the release's SHA256SUMS; download again.`);
-    }
+    release.check(name, file.sha256);
     files[partition] = file.blob;
     log(`${name}: ${megabytes(file.blob.size)}, SHA-256 matches`);
   }
   state.files = files;
-  step("download", "done", `LosOS ${state.version}, checked against the release's SHA256SUMS.`);
+  step("download", "done", `LosOS ${state.version}, checked against the release's signed SHA256SUMS.`);
   refresh();
 }
 
-// Files the person built or downloaded themselves: matched by name, and
-// checked against a SHA256SUMS when one is among them.
+// Files the person built or downloaded themselves, matched by name. A
+// release's need its signed manifest beside them; only someone's own build
+// goes without, and only when they say that it is theirs.
 async function pick(event) {
   state.files = null;
   state.version = null;
@@ -344,18 +325,23 @@ async function pick(event) {
     if (!files[partition]) throw new Error(`Choose the ${suffix} file too.`);
   }
   // A release names each architecture's manifest SHA256SUMS-<arch>.
-  const sumsFile = chosen.find((file) => file.name === "SHA256SUMS" || file.name === `SHA256SUMS-${ARCH}`);
-  if (sumsFile) {
-    const sums = parseSums(await sumsFile.text());
-    for (const file of Object.values(files)) {
-      step("download", "working", `Checking ${file.name}`);
-      const sha256 = await hashBlob(file, (done, total) => progress("download-progress", done, total));
-      if (sha256 !== sums[file.name]) throw new Error(`${file.name} does not match SHA256SUMS.`);
-    }
+  const read = async (end) => {
+    const file = chosen.find(({ name }) => name === `SHA256SUMS${end}` || name === `SHA256SUMS-${ARCH}${end}`);
+    return file && new Uint8Array(await file.arrayBuffer());
+  };
+  const [sums, signature] = [await read(""), await read(".gpg")];
+  const own = $("own-build").checked;
+  if (!own && !(sums && signature)) {
+    throw new Error(`Choose SHA256SUMS-${ARCH} and SHA256SUMS-${ARCH}.gpg too, or say that you built these files yourself.`);
+  }
+  const release = sums && (own ? Release.unsigned(sums) : await Release.open(sums, signature));
+  for (const file of release ? Object.values(files) : []) {
+    step("download", "working", `Checking ${file.name}`);
+    await release.checkBlob(file.name, file, (done, total) => progress("download-progress", done, total));
   }
   state.files = files;
   state.version = files.userdata.name.split("_")[1];
-  step("download", "done", sumsFile ? "Checked against SHA256SUMS." : "Not checked: no SHA256SUMS was chosen.");
+  step("download", "done", own ? "Your own build: no signature was checked." : "Checked against the release's signed SHA256SUMS.");
   refresh();
 }
 
@@ -427,8 +413,8 @@ function init() {
     if (!proxy && releases[channel]) {
       $("download").textContent = "Open the release on GitHub";
       $("download-about").textContent =
-        `The newest release, ${releases[channel].tag}, opens on GitHub. Download its three _gsi- files and ` +
-        `SHA256SUMS-${ARCH}, then choose all four here: they are checked against the release's SHA-256 sums ` +
+        `The newest release, ${releases[channel].tag}, opens on GitHub. Download its three _gsi- files, ` +
+        `SHA256SUMS-${ARCH} and SHA256SUMS-${ARCH}.gpg, then choose all five here: they are checked against the release's signature ` +
         "before anything is written.";
     }
   });
