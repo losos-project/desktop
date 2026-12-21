@@ -40,10 +40,13 @@ drv_path() {
 }
 
 # SRI form of a fixed-output hash. Matching against the .nix pins needs
-# sha256-…=; some nix versions still emit hex in derivation show.
+# sha256-…=; some nix versions still emit hex in derivation show. Other
+# SRI algorithms (sha512 npm integrity, and so on) are not pins here:
+# converting them as sha256 only prints a misleading error.
 sri_hash() {
   case "$1" in
     sha256-*=) printf '%s\n' "$1" ;;
+    *-*) return 1 ;;
     *) nix hash convert --hash-algo sha256 --to sri "$1" ;;
   esac
 }
@@ -65,7 +68,8 @@ list() {
       | select(.value.outputs.out.hash? != null)
       | "\(.key)\t\(.value.outputs.out.hash)"' |
     while IFS=$'\t' read -r key hash; do
-      printf '%s %s\n' "$(drv_path "$key")" "$(sri_hash "$hash")"
+      sri=$(sri_hash "$hash") || continue
+      printf '%s %s\n' "$(drv_path "$key")" "$sri"
     done |
     awk 'NR == FNR { pinned[$1]; next } $2 in pinned' "$work/pinned" - | sort -u
 }
