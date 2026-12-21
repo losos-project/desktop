@@ -26,10 +26,9 @@
 
 use std::fs;
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, SocketAddr, SocketAddrV6, TcpListener, TcpStream, UdpSocket};
+use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::os::fd::FromRawFd;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -42,17 +41,8 @@ use crate::encrypted;
 use crate::lists::Paths;
 use crate::portal;
 use crate::rules::{Blocklist, Verdict};
+use crate::upstreams::{forced, load_upstreams, FORCED};
 
-/// Where resolved lists the servers it uses, for a system without
-/// NetworkManager.
-const RESOLV_CONF: &str = "/run/systemd/resolve/resolv.conf";
-/// Servers that replace every network's while the file is there, in
-/// resolv.conf's `nameserver` lines: schizo mode's Tor gateway
-/// (nixos/modules/schizo.nix), past which no other server is reachable.
-const OVERRIDE: &str = "/run/losos-adblock/upstreams";
-/// There, empty, while `OVERRIDE`'s servers must be the only ones asked,
-/// encrypted DNS's included (`Switch`).
-const FORCED: &str = "/run/losos-adblock/upstreams-forced";
 /// How long one upstream gets before the next is tried.
 const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(2);
 /// How often the compiled list is checked for changes and the upstreams
@@ -212,7 +202,7 @@ impl Switch {
 
     /// Whether `FORCED` is there, and encrypted DNS stands aside.
     pub fn overridden(&self) -> bool {
-        self.overridden.exists()
+        !matches!(self.overridden.try_exists(), Ok(false))
     }
 
     /// Encrypted DNS's servers and strictness, or `None` while it is off.
@@ -346,6 +336,9 @@ struct Shared {
 /// Whether a captive portal is in the way of encrypted DNS: one found
 /// lately, or found now by a check, unless one ran within the gap.
 fn behind_portal(shared: &Shared) -> bool {
+    if shared.switch.overridden() {
+        return false;
+    }
     let now = Instant::now();
     if shared
         .portal_until
@@ -404,97 +397,6 @@ fn load_list(path: &std::path::Path) -> Blocklist {
     }
 }
 
-/// A server's address from its text, `ip` or `ip%link`, minus resolved's
-/// own stubs and us.
-fn server(text: &str, link: Option<&str>, own: &[SocketAddr]) -> Option<SocketAddr> {
-    let (ip, link) = match text.split_once('%') {
-        Some((ip, link)) => (ip, Some(link)),
-        None => (text, link),
-    };
-    let addr = match ip.parse::<IpAddr>().ok()? {
-        // A link-local IPv6 server is only reachable through its link.
-        IpAddr::V6(v6) if v6.segments()[0] & 0xffc0 == 0xfe80 => {
-            let name = std::ffi::CString::new(link?).ok()?;
-            // SAFETY: a NUL-terminated interface name.
-            let index = unsafe { libc::if_nametoindex(name.as_ptr()) };
-            SocketAddr::V6(SocketAddrV6::new(v6, 53, 0, index))
-        }
-        ip => SocketAddr::new(ip, 53),
-    };
-    let stub = matches!(addr.ip(), IpAddr::V4(v4) if v4.octets()[..3] == [127, 0, 0] && matches!(v4.octets()[3], 53 | 54));
-    (!stub && !own.iter().any(|o| o.ip() == addr.ip())).then_some(addr)
-}
-
-/// The servers in a resolv.conf, minus resolved's own stubs and us.
-pub fn upstreams(text: &str, own: &[SocketAddr]) -> Vec<SocketAddr> {
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let Some(text) = line.trim().strip_prefix("nameserver") else {
-            continue;
-        };
-        match server(text.trim(), None, own) {
-            Some(addr) if !out.contains(&addr) => out.push(addr),
-            _ => {}
-        }
-    }
-    out
-}
-
-/// The servers in `nmcli -t -f GENERAL.DEVICE,IP4.DNS,IP6.DNS device show`,
-/// each device's after its `GENERAL.DEVICE` line, minus us. Terse output
-/// escapes a colon in a value, as in every IPv6 address, with a backslash.
-pub fn nm_upstreams(text: &str, own: &[SocketAddr]) -> Vec<SocketAddr> {
-    let mut out = Vec::new();
-    let mut device = String::new();
-    for line in text.lines() {
-        let Some((key, value)) = line.split_once(':') else {
-            continue;
-        };
-        let value = value.replace("\\:", ":").replace("\\\\", "\\");
-        if key == "GENERAL.DEVICE" {
-            device = value;
-        } else if key.starts_with("IP4.DNS[") || key.starts_with("IP6.DNS[") {
-            match server(&value, Some(&device), own) {
-                Some(addr) if !out.contains(&addr) => out.push(addr),
-                _ => {}
-            }
-        }
-    }
-    out
-}
-
-fn load_upstreams(own: &[SocketAddr]) -> Vec<SocketAddr> {
-    if let Ok(text) = fs::read_to_string(OVERRIDE) {
-        let found = upstreams(&text, own);
-        debug!(?found, "upstream servers, from {OVERRIDE}");
-        return found;
-    }
-    // NetworkManager knows each network's servers. Without it, resolved's
-    // resolv.conf lists them, and outside a resolved system /etc/resolv.conf
-    // does; under resolved that names only the stub, which is skipped.
-    let nmcli = Command::new("nmcli")
-        .args([
-            "-t",
-            "-f",
-            "GENERAL.DEVICE,IP4.DNS,IP6.DNS",
-            "device",
-            "show",
-        ])
-        .stderr(Stdio::null())
-        .output();
-    let found = match nmcli {
-        Ok(out) if out.status.success() => nm_upstreams(&String::from_utf8_lossy(&out.stdout), own),
-        _ => {
-            let text = fs::read_to_string(RESOLV_CONF)
-                .or_else(|_| fs::read_to_string("/etc/resolv.conf"))
-                .unwrap_or_default();
-            upstreams(&text, own)
-        }
-    };
-    debug!(?found, "upstream servers");
-    found
-}
-
 /// Reads the upstreams again, unless that was done within `gap`; true if
 /// they changed.
 fn refresh_upstreams(shared: &Shared, gap: Duration) -> bool {
@@ -530,6 +432,8 @@ fn answer(shared: &Shared, query: &[u8], tcp: bool) -> Option<Vec<u8>> {
             }
         }
         match &state.encrypted {
+            // Read afresh: the state may be a second behind the mark.
+            _ if shared.switch.overridden() => None,
             // Local names go to the network's server; so does the portal
             // check's own name unless strict, so Danube's sign-in window
             // can find a portal that lets DNS through (docs/danube.md).
@@ -583,9 +487,14 @@ fn answer(shared: &Shared, query: &[u8], tcp: bool) -> Option<Vec<u8>> {
     dns::servfail(query)
 }
 
-/// The first upstream's reply to `query`, if any gives one.
+/// The first upstream's reply to `query`, if any gives one. Forced servers
+/// are read for each query, so one never goes to a server known from before
+/// they were.
 fn forward(shared: &Shared, query: &[u8], tcp: bool) -> Option<Vec<u8>> {
-    let upstreams = shared.state.read().ok()?.upstreams.clone();
+    let upstreams = match forced(&shared.own) {
+        Some(servers) => servers,
+        None => shared.state.read().ok()?.upstreams.clone(),
+    };
     for upstream in upstreams {
         let result = if tcp {
             forward_tcp(upstream, query)
@@ -828,33 +737,5 @@ mod tests {
         assert!(!is_local("plan"));
         assert!(!is_local("example.com"));
         assert!(!is_local("1.1.1.1.in-addr.arpa"));
-    }
-
-    #[test]
-    fn reads_networkmanagers_servers() {
-        let own: Vec<SocketAddr> = vec!["169.254.153.53:53".parse().unwrap()];
-        let text = "GENERAL.DEVICE:eth0\nIP4.DNS[1]:192.168.1.1\nIP4.DNS[2]:192.168.1.1\nIP6.DNS[1]:2001\\:db8\\:\\:1\n\nGENERAL.DEVICE:adblock0\nIP4.DNS[1]:169.254.153.53\n\nGENERAL.DEVICE:lo\n";
-        let found = nm_upstreams(text, &own);
-        assert_eq!(
-            found,
-            vec![
-                "192.168.1.1:53".parse::<SocketAddr>().unwrap(),
-                "[2001:db8::1]:53".parse::<SocketAddr>().unwrap()
-            ]
-        );
-    }
-
-    #[test]
-    fn reads_resolveds_servers() {
-        let own: Vec<SocketAddr> = vec!["127.0.0.153:53".parse().unwrap()];
-        let text = "# generated\nnameserver 127.0.0.153\nnameserver 192.168.1.1\nnameserver 127.0.0.53\nnameserver 2001:db8::1\nnameserver 192.168.1.1\nsearch lan\n";
-        let found = upstreams(text, &own);
-        assert_eq!(
-            found,
-            vec![
-                "192.168.1.1:53".parse::<SocketAddr>().unwrap(),
-                "[2001:db8::1]:53".parse::<SocketAddr>().unwrap()
-            ]
-        );
     }
 }
