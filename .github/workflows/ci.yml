@@ -537,19 +537,30 @@ jobs:
               [ ! -e "$path" ] || nix-store --delete "$path" > /dev/null || echo "::warning::Could not delete $path."
             done < <(jq -r '.[]')
           }
+          # Both rounds build the disk image on its own first and delete the
+          # two repart outputs it is a copy of: with them there, x86_64 had
+          # 4 GB left after the layers and too little for the release.
+          build() {
+            local left=$((300 * 60 - SECONDS))
+            [ "$left" -ge 600 ] || left=600
+            timeout --signal=INT "$left" nix build --impure -L --keep-going --max-jobs 1 "$@" \
+              2>&1 | tee -a build.log "$RUNNER_TEMP/nix-build.log"
+            return "${PIPESTATUS[0]}"
+          }
+          image() {
+            build --no-link .#image || return
+            nix eval --impure --json .#image.scratch | drop
+          }
           # inputDerivation is a derivation that builds everything the ISO's
           # own build takes in, which is the layers and the rest but not the ISO.
-          timeout --signal=INT 300m nix build --impure -L --keep-going --max-jobs 1 --no-link \
-            .#installer.inputDerivation \
-            2>&1 | tee build.log "$RUNNER_TEMP/nix-build.log"
-          status=${PIPESTATUS[0]}
+          image && build --no-link .#installer.inputDerivation
+          status=$?
           if [ "$status" = 0 ]; then
             df -h /
             nix eval --impure --json .#installer.layerSources | drop
             df -h /
-            timeout --signal=INT 300m nix build --impure -L --keep-going --max-jobs 1 --out-link installer-iso .#installer \
-              2>&1 | tee -a build.log "$RUNNER_TEMP/nix-build.log"
-            status=${PIPESTATUS[0]}
+            build --out-link installer-iso .#installer
+            status=$?
           fi
           if [ "$status" = 0 ]; then
             df -h /
@@ -558,11 +569,8 @@ jobs:
             # first.
             nix eval --impure --json .#installer --apply 'iso: [ iso.inputDerivation ] ++ iso.scratch' | drop
             df -h /
-            left=$((300 * 60 - SECONDS))
-            [ "$left" -ge 600 ] || left=600
-            timeout --signal=INT "$left" nix build --impure -L --keep-going --max-jobs 1 --out-link release .#release \
-              2>&1 | tee -a build.log "$RUNNER_TEMP/nix-build.log"
-            status=${PIPESTATUS[0]}
+            image && build --out-link release .#release
+            status=$?
           fi
           set -e
           if [ "$status" = 0 ]; then
