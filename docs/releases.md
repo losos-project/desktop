@@ -46,13 +46,10 @@ as a channel, so an image reads the release through its own service that
 joins the parts as it streams them, described
 [below](#updating-from-github-releases).
 
-The installer ISO pulls the versioned OCI release artifact directly from GHCR
-with `oras`, falling back to the channel's moving OCI tag for branch builds.
-It stages only the manifest, signature and files its transfers need, verifies
-them, and gives them to sysupdate locally. It does not need GitHub release
-asset downloads or a hosted proxy to install. [The installer](installer.md)
-has the details. GitHub releases remain available for people downloading
-artifacts manually and for the web flasher.
+The installer ISO does not pin the version it was built with. It installs the
+newest release of its channel over the network, from the same update source an
+installed system uses, or the release on a release disk. [The
+installer](installer.md) has the details.
 
 > [!NOTE]
 > A release is created once and never edited, so the repository can make
