@@ -24,10 +24,6 @@ let
 
   # Where a release disk is mounted, when one is attached.
   releaseDisk = "/run/losos/release";
-  # Where the embedded release is mounted when the ISO carries one. /iso is
-  # the medium's read-only ISO 9660 filesystem, so systemd cannot create a
-  # mount point there; /run is a tmpfs.
-  embeddedRelease = "/run/losos/embedded-release";
 
   # systemd-sysupdate is a libexec program, not one on PATH.
   sysupdateBin = pkgs.linkFarm "systemd-sysupdate-bin" [
@@ -212,17 +208,6 @@ in
       where = releaseDisk;
       type = "auto";
       options = "ro";
-    }
-    # The sysupdate payload baked into the ISO at build time (image.nix), read
-    # without the network when UPDATE_SIGNING_KEY_FILE was set for that build.
-    {
-      what = "/iso/release.squashfs";
-      where = embeddedRelease;
-      type = "squashfs";
-      options = "loop,ro";
-      requiredBy = [ "derisk-installer.service" ];
-      before = [ "derisk-installer.service" ];
-      unitConfig.ConditionPathExists = "/iso/release.squashfs";
     }
   ];
   services.udev.extraRules = ''

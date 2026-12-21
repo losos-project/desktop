@@ -272,14 +272,6 @@ in
           pkgs.buildPackages.xorriso
           pkgs.buildPackages.limine
         ];
-        # The layers the ISO is made from. Nothing refers to them once it is
-        # built, since the ISO holds copies, but the embedded release alone is
-        # about 10 GB. CI deletes them (nix eval .#installer.scratch) before
-        # the release's own build.
-        passthru.scratch = [
-          squashfs
-          losos.embeddedRelease
-        ];
       }
       ''
         xorriso -as mkisofs \
@@ -305,7 +297,6 @@ in
           -output $out \
           nix-store.squashfs=${squashfs} \
           boot/installer.efi=${uki} \
-          release.squashfs=${losos.embeddedRelease} \
           ${lib.optionalString (bios != { }) ''
             boot/limine-bios-cd.bin=${bios.cd} \
             boot/limine-bios.sys=${bios.sys} \
