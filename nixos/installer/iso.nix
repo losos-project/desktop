@@ -49,10 +49,6 @@ let
   # reaches it. BIOS Limine reads the other file from the ISO.
   cmdline = config.boot.uki.settings.UKI.Cmdline;
 
-  # The Try entry starts the desktop kernel and initrd from the same version
-  # the ISO ships. Its command line comes from that version's finished UKI, so
-  # the usrhash names the /usr in the compressed raw disk even though the hash
-  # is only known once the image has been built.
   # UEFI must not ask for serial: Limine then skips its graphical terminal on
   # every machine with a serial port, including QEMU's OVMF. BIOS reads its
   # own file from the ISO and does want the serial console.
@@ -101,24 +97,13 @@ let
     assert (firmware == "efi" -> lib.hasInfix "boot():/limine/salmon.png" header);
     assert (firmware == "bios" -> lib.hasInfix "boot():/boot/salmon.png" header);
     pkgs.runCommand name { } ''
-      try_cmdline=$(< ${losos.tryCmdline})
       cat > $out <<EOF
       ${header}/Install LosOS Desktop
           comment: Install LosOS Desktop
       ${installEntry}
-
-      /Try LosOS Desktop
-          comment: Try LosOS Desktop
-          protocol: linux
-          path: boot():/boot/try-linux
-          module_path: boot():/boot/try-initrd
-          cmdline: $try_cmdline
       EOF
       # Limine throws away an entry without a protocol and path, and with none
-      # left it only shows "config file contains no valid entries". The Try
-      # button also reboots into the entry by the id Limine derives from the
-      # name "Try LosOS Desktop" (nixos/pkgs/losos-installer-try-live.nix), so
-      # that name must not change.
+      # left it only shows "config file contains no valid entries".
       awk '
         function finish() {
           if (!has_protocol || !has_path)
@@ -147,8 +132,6 @@ let
             fail("no boot entries")
           if (!("/Install LosOS Desktop" in seen))
             fail("missing entry \"/Install LosOS Desktop\"")
-          if (!("/Try LosOS Desktop" in seen))
-            fail("missing entry \"/Try LosOS Desktop\"")
           if (bad)
             exit 1
         }
@@ -195,7 +178,6 @@ let
           ${toString (lib.attrValues starters)} \
           ${efiConf} ${salmon} ${uki} \
           ${config.boot.uki.settings.UKI.Linux} ${config.boot.uki.settings.UKI.Initrd} \
-          ${losos.tryLinux} ${losos.tryInitrd} \
           | tail -n 1 | cut -f1)
         size=$(( (size * 110 / 100 / 1048576 + 8) * 1048576 ))
         truncate --size=$size $out
@@ -212,8 +194,6 @@ let
         mcopy -i $out ${uki} ::/EFI/Linux/installer.efi
         mcopy -i $out ${config.boot.uki.settings.UKI.Linux} ::/boot/linux
         mcopy -i $out ${config.boot.uki.settings.UKI.Initrd} ::/boot/initrd
-        mcopy -i $out ${losos.tryLinux} ::/boot/try-linux
-        mcopy -i $out ${losos.tryInitrd} ::/boot/try-initrd
         fsck.vfat -n $out
       '';
 
@@ -292,14 +272,13 @@ in
           pkgs.buildPackages.xorriso
           pkgs.buildPackages.limine
         ];
-        # The three big layers the ISO is made from. Nothing refers to them
-        # once it is built, since the ISO holds copies, but each is over 7 GB
-        # and the store keeps them. CI deletes them (nix eval .#installer.scratch)
-        # before the release's own build, which was out of disk with them.
+        # The layers the ISO is made from. Nothing refers to them once it is
+        # built, since the ISO holds copies, but the embedded release alone is
+        # about 10 GB. CI deletes them (nix eval .#installer.scratch) before
+        # the release's own build.
         passthru.scratch = [
           squashfs
           losos.embeddedRelease
-          losos.tryImage
         ];
       }
       ''
@@ -327,16 +306,13 @@ in
           nix-store.squashfs=${squashfs} \
           boot/installer.efi=${uki} \
           release.squashfs=${losos.embeddedRelease} \
-          try.squashfs=${losos.tryImage} \
           ${lib.optionalString (bios != { }) ''
             boot/limine-bios-cd.bin=${bios.cd} \
             boot/limine-bios.sys=${bios.sys} \
             boot/limine.conf=${biosConf} \
             boot/salmon.png=${salmon} \
             boot/linux=${config.boot.uki.settings.UKI.Linux} \
-            boot/initrd=${config.boot.uki.settings.UKI.Initrd} \
-            boot/try-linux=${losos.tryLinux} \
-            boot/try-initrd=${losos.tryInitrd}
+            boot/initrd=${config.boot.uki.settings.UKI.Initrd}
           ''}
         ${lib.optionalString (bios != { }) ''
           limine bios-install $out

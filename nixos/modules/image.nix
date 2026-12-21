@@ -290,9 +290,7 @@ in
       payloads = config.system.build.updateImages;
     };
 
-  # A qcow2 of the same disk for `nix run .#vm`. The installer ISO grafts the
-  # raw disk instead (modules/try.nix): a device-mapper snapshot of it gives a
-  # Try session a writable layer without a nested hypervisor.
+  # A qcow2 of the same disk for `nix run .#vm`.
   system.build.qcow2 =
     pkgs.runCommand "${id}_${version}.qcow2" { nativeBuildInputs = [ pkgs.buildPackages.qemu-utils ]; }
       ''

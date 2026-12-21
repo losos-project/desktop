@@ -137,16 +137,8 @@ pub fn release(config: &Config) -> Option<&Path> {
         })
 }
 
-/// Whether the medium carries an ephemeral try image.
-pub fn live_available() -> bool {
-    Path::new("/iso/try.squashfs").is_file()
-}
-
 pub fn hello(config: &Config) -> Value {
     let mut hello = json!({"event": "hello", "name": config.name, "source": config.source});
-    if live_available() {
-        hello["live"] = json!(true);
-    }
     if let Some(dir) = release(config) {
         hello["release"] = json!(dir.to_string_lossy());
     }
@@ -215,7 +207,6 @@ pub enum Request {
     /// With the person's own words to add, which may be empty.
     ReportSend(String),
     ReportCancel,
-    TryLive,
 }
 
 pub fn parse_request(line: &str) -> Result<Request, String> {
@@ -237,7 +228,6 @@ pub fn parse_request(line: &str) -> Result<Request, String> {
             value["note"].as_str().unwrap_or_default().to_owned(),
         )),
         Some("report_cancel") => Ok(Request::ReportCancel),
-        Some("try_live") => Ok(Request::TryLive),
         other => Err(format!("unknown method {other:?}")),
     }
 }
@@ -445,31 +435,6 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
             Request::ReportCancel => {
                 if let Some((_, cancel)) = &sending {
                     cancel.store(true, Ordering::Release);
-                }
-            }
-            Request::TryLive if !live_available() => {
-                let _ = events.send(failed(
-                    "Try LosOS is not on this medium (try.squashfs is missing).",
-                ));
-            }
-            Request::TryLive => {
-                let _ = events
-                    .send(json!({"event": "line", "text": "Starting an ephemeral try session…"}));
-                match Command::new("systemctl")
-                    .args(["start", "--no-block", "losos-installer-try-live.service"])
-                    .status()
-                {
-                    Ok(status) if status.success() => {}
-                    Ok(status) => {
-                        let _ = events.send(failed(format!(
-                            "Could not start the try session (exit {}).",
-                            status
-                        )));
-                    }
-                    Err(e) => {
-                        let _ =
-                            events.send(failed(format!("Could not start the try session: {e}")));
-                    }
                 }
             }
         }

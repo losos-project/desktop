@@ -522,24 +522,21 @@ jobs:
         run: |
           set +e
           set -o pipefail
-          # The installer ISO goes first, apart from the rest, and its three
-          # squashfs layers (over 29 GB together) before the ISO itself. The ISO
-          # holds copies of the layers and is as big as all three, and xorriso
-          # fails with "Image size ... exceeds free space on media" when the disk
-          # has less room than that. What the layers were made from (the repart
-          # output, the disk image, the sysupdate files) is no use to the ISO's
-          # build, so it is deleted between the two. The layers themselves
-          # are deleted once the ISO exists, for the release's own build. `nix
-          # build` skips what is already built, so the release still finds the
-          # ISO, and builds again what was deleted.
+          # The disk image goes first, then the installer ISO, then the rest,
+          # and what each was made from is deleted before the next. /usr is
+          # about 10 GB on x86_64, and the repart output, its intermediate, the
+          # disk, the compressed /usr and the ISO's layers each hold a copy:
+          # all of them at once do not fit on the runner. `nix build` skips
+          # what is already built, and nothing later needs what is deleted.
+          #
+          # nix-store refuses to delete a path that anything in the store
+          # still refers to, so `drop` takes them one at a time, in order.
           drop() {
             while read -r path; do
               [ ! -e "$path" ] || nix-store --delete "$path" > /dev/null || echo "::warning::Could not delete $path."
             done < <(jq -r '.[]')
+            df -h /
           }
-          # Both rounds build the disk image on its own first and delete the
-          # two repart outputs it is a copy of: with them there, x86_64 had
-          # 4 GB left after the layers and too little for the release.
           build() {
             local left=$((300 * 60 - SECONDS))
             [ "$left" -ge 600 ] || left=600
@@ -547,29 +544,16 @@ jobs:
               2>&1 | tee -a build.log "$RUNNER_TEMP/nix-build.log"
             return "${PIPESTATUS[0]}"
           }
-          image() {
-            build --no-link .#image || return
-            nix eval --impure --json .#image.scratch | drop
-          }
-          # inputDerivation is a derivation that builds everything the ISO's
-          # own build takes in, which is the layers and the rest but not the ISO.
-          image && build --no-link .#installer.inputDerivation
+          build --no-link .#image
           status=$?
           if [ "$status" = 0 ]; then
-            df -h /
-            nix eval --impure --json .#installer.layerSources | drop
-            df -h /
+            nix eval --impure --json .#image.scratch | drop
             build --out-link installer-iso .#installer
             status=$?
           fi
           if [ "$status" = 0 ]; then
-            df -h /
-            # inputDerivation's output refers to the layers, and nix-store
-            # keeps a path that anything in the store refers to, so it goes
-            # first.
-            nix eval --impure --json .#installer --apply 'iso: [ iso.inputDerivation ] ++ iso.scratch' | drop
-            df -h /
-            image && build --out-link release .#release
+            nix eval --impure --json .#installer.scratch | drop
+            build --out-link release .#release
             status=$?
           fi
           set -e
@@ -748,8 +732,8 @@ jobs:
       # only marks the step.
       #
       # It is the job's last step, after the release is uploaded and the
-      # cache is pushed: the release's ISO and the installer's are over 20 GB
-      # apiece, and with them on the disk the gaming test's build filled the
+      # cache is pushed: the release and the ISO are over 30 GB
+      # together, and with them on the disk the gaming test's build filled the
       # runner ("No space left on device" in the runner's own log, 12-15) and
       # killed the job before any of this was uploaded.
       - name: Boot the VM tests

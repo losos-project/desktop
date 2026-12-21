@@ -101,33 +101,16 @@ newest nightly; a weekly ISO installs the newest weekly. The installed system
 then follows its configured channel.
 
 When the installer ISO is built from this repository, it grafts the same flake's
-sysupdate files as `release.squashfs` (`installer-embedded-release.nix`) and the
-desktop disk image as `try.squashfs` for an ephemeral try session. A install reads
-the release at `/run/losos/embedded-release` instead of the network, and derisk skips the
-Network page. CI sets `UPDATE_SIGNING_KEY_FILE` so the embedded manifest matches
-what published releases use; a local build without it checks file hashes only.
-The Limine entry (`losos.try=1`) starts the desktop's own kernel and initrd
-directly. On UEFI the welcome page's button reboots into that entry, with
-`systemctl reboot --boot-loader-entry=Try-LosOS-Desktop` and the firmware's
-BootNext set to the stick, because kexec from the installer's running session
-left some GPUs (a GTX 1660 Super) with no signal; it falls back to kexec,
-through `systemctl kexec`, where the firmware or loader cannot do that. Its
-initrd makes a device-mapper snapshot of the raw disk in `try.squashfs` whose
-copy-on-write store is in tmpfs, and puts a partition-scanning loop device on
-it, so the kernel makes real partitions that udev links by PARTUUID for
-dm-verity and the root lookup. The desktop then runs on the machine's
-hardware, and nothing on its own disks is touched. No nested hypervisor or X
-server is involved.
+sysupdate files as `release.squashfs` (`installer-embedded-release.nix`). An
+install reads the release at `/run/losos/embedded-release` instead of the
+network, and derisk skips the Network page. CI sets `UPDATE_SIGNING_KEY_FILE` so
+the embedded manifest matches what published releases use; a local build without
+it checks file hashes only.
 
-The initrd does not find the medium at once: a CD-ROM or USB stick appears
-seconds after udev's coldplug, and much later on a slow or emulated machine.
-`losos-try-attach` therefore waits up to two minutes for the medium's label
-and for the snapshot's ESP, and says which one never came, instead of failing
-the boot with "Can't lookup blockdev". The `try-attach` flake check boots the
-desktop's kernel and initrd with a medium plugged in late and fails without
-the wait.
+The ISO only installs. It has no live desktop to try first: carrying one put two
+more copies of the desktop on the medium, its disk image and its Nix closure.
 
-Without those files on the medium, the installer still pulls the
+Without that file on the medium, the installer still pulls the
 architecture-specific OCI artifact from GHCR with
 `oras`, without a hosted proxy or GitHub release-asset downloads. CI publishes
 each version as `images:<channel>-<version>-<arch>` and moves

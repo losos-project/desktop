@@ -84,8 +84,6 @@ in
   testScript = ''
     machine.${if bios then "fail" else "succeed"}("test -d /sys/firmware/efi")
     machine.succeed("findmnt --kernel /iso")
-    machine.succeed("test -f /iso/try.squashfs")
-    machine.fail("test -e /iso/try.qcow2")
     machine.succeed("findmnt --kernel /nix/store")
     # The squashfs is read from the medium, but mounted on tmpfs: /iso is
     # read-only, so a mount point there makes iso-release.mount fail and takes

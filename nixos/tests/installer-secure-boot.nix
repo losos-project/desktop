@@ -9,9 +9,8 @@
 # before any LosOS code runs, so there is nothing a test could check there
 # except the firmware's message; docs/installer.md says what to do instead.
 #
-# The medium is slimmed: the release and the Try disk that make the real ISO
-# tens of gigabytes are empty squashfs files, since this test reads nothing of
-# them. installer-boot.nix boots the real one without Secure Boot.
+# The medium is slimmed: the release, most of the real ISO's size, is an empty
+# squashfs file, since this test reads nothing of it. installer-boot.nix boots the real one without Secure Boot.
 { self }:
 
 { pkgs, ... }:
@@ -34,7 +33,6 @@ let
   installerSystem = base.extendModules {
     specialArgs.losos = base._module.specialArgs.losos // {
       embeddedRelease = empty;
-      tryImage = empty;
       secureBoot = {
         privateKey = "${key}/key.pem";
         certificate = "${key}/cert.pem";
