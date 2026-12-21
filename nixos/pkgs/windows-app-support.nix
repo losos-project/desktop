@@ -110,18 +110,14 @@ let
         (umask 077 && head -c 32 /dev/urandom | base64 > "$token")
       fi
 
-      if ! exists; then
-        if ! [ -r /dev/kvm ] || ! [ -w /dev/kvm ]; then
-          notify "Windows could not be set up" "This PC has no hardware virtualisation (KVM) for Windows to run on."
-          exit 1
-        fi
-        mkdir -p "$state" "$storage"
-        chmod 0700 "$state"
-
-        # The folder dockur copies to C:\OEM: the installer, the server and
-        # the token, new from this image each time.
-        rm -rf "$oem"
+      # The folder dockur copies to C:\OEM: the installer, the server and the
+      # token. Filled again, in place as the container has it mounted, whenever
+      # this image brings another server. Only the server's own version talks
+      # to app-windows, so a Windows that is set up has to take it too.
+      if [ "$(cat "$oem/from" 2> /dev/null)" != ${windows-app-server} ]; then
         mkdir -p "$oem"
+        chmod 0700 "$state"
+        rm -rf "''${oem:?}"/*
         install -m 0644 ${install} "$oem/install.bat"
         install -m 0644 ${../../src/app-windows/windows-server/oem/win7games.ps1} "$oem/win7games.ps1"
         # The exe and the mingw runtime DLLs it loads from its own folder
@@ -129,6 +125,18 @@ let
         cp -L ${windows-app-server}/bin/*.exe ${windows-app-server}/bin/*.dll "$oem/"
         chmod 0755 "$oem"/*.exe "$oem"/*.dll
         install -m 0600 "$token" "$oem/token"
+        printf %s ${windows-app-server} > "$oem/from"
+        if exists; then
+          notify "Update Windows' app server" "On Windows' screen, http://$(podman port -- Windows 8006/tcp || true), run this as administrator: "'\\host.lan\Data\.local\state\windows-app-support\oem\install.bat'
+        fi
+      fi
+
+      if ! exists; then
+        if ! [ -r /dev/kvm ] || ! [ -w /dev/kvm ]; then
+          notify "Windows could not be set up" "This PC has no hardware virtualisation (KVM) for Windows to run on."
+          exit 1
+        fi
+        mkdir -p "$storage"
 
         # The Windows account. Its name is the person's, as far as Windows
         # takes one (letters and digits, at most 20); its password is random
@@ -209,7 +217,10 @@ let
       # Windows first, its container started if it is stopped, through the
       # setup unit so it carries on while nothing here is open; then
       # app-windows, whose entries for Windows' apps run this again.
-      if ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
+      # The setup also runs for a new image, whose server Windows needs.
+      from=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support/oem/from
+      if [ "$(cat "$from" 2> /dev/null)" != ${windows-app-server} ] ||
+        ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
         # Podman's own word for its state: "exited" once it has stopped.
         status=$(podman inspect --format '{{.State.Status}}' -- Windows 2> /dev/null || true)
         if [ -n "$status" ] && [ "$status" != running ]; then

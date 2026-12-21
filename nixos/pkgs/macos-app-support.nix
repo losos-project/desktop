@@ -166,20 +166,29 @@ let
         (umask 077 && head -c 32 /dev/urandom | base64 > "$token")
       fi
 
+      # The folder macOS mounts with mount_9p: the installer, the token and
+      # the app server's source. Filled again, in place as the container has
+      # it mounted, whenever this image brings another server. Only the
+      # server's own version talks to app-windows, so a macOS that is set up
+      # has to take it too.
+      if [ "$(cat "$shared/from" 2> /dev/null)" != ${app-windows.src} ]; then
+        mkdir -p "$shared"
+        rm -rf "''${shared:?}"/*
+        cp -r --no-preserve=mode ${app-windows.src} "$shared/app-windows"
+        install -m 0755 ${install} "$shared/install"
+        install -m 0600 "$token" "$shared/token"
+        printf %s ${app-windows.src} > "$shared/from"
+        if exists; then
+          notify "Update macOS's app server" "In macOS, open Terminal and run: sudo mount_9p shared && /Volumes/shared/install"
+        fi
+      fi
+
       if ! exists; then
         if ! [ -r /dev/kvm ] || ! [ -w /dev/kvm ]; then
           notify "macOS could not be set up" "This Mac has no hardware virtualisation (KVM) for macOS to run on."
           exit 1
         fi
-        mkdir -p "$state" "$storage"
-
-        # The folder macOS mounts with mount_9p: the installer, the token
-        # and the app server's source, new from this image each time.
-        rm -rf "$shared"
-        mkdir -p "$shared"
-        cp -r --no-preserve=mode ${app-windows.src} "$shared/app-windows"
-        install -m 0755 ${install} "$shared/install"
-        install -m 0600 "$token" "$shared/token"
+        mkdir -p "$storage"
 
         # Half the Mac's memory and processors, within what macOS needs.
         memory=$(awk '/^MemTotal:/ { print int($2 / 1048576 / 2) }' /proc/meminfo)
@@ -250,7 +259,10 @@ let
       # macOS first, its container started if it is stopped, through the
       # setup unit so it carries on while nothing here is open; then
       # app-windows, whose entries for macOS's apps run this again.
-      if ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
+      # The setup also runs for a new image, whose server macOS needs.
+      from=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support/shared/from
+      if [ "$(cat "$from" 2> /dev/null)" != ${app-windows.src} ] ||
+        ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
         # Podman's own word for its state: "exited" once it has stopped.
         status=$(podman inspect --format '{{.State.Status}}' -- macOS 2> /dev/null || true)
         if [ -n "$status" ] && [ "$status" != running ]; then
