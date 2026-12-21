@@ -21,11 +21,14 @@
 //! current artifact instead. No hosted proxy or GitHub release-asset download
 //! is needed.
 //!
-//! With a release disk attached, the same transfers read from it instead: their sources become local files, and the files are checked
-//! against the release's signed SHA256SUMS here first, since sysupdate only
-//! verifies signatures on what it downloads. That is how an install works
-//! where the channel cannot be reached, such as a VM whose network
-//! re-signs TLS with a certificate authority the installer does not know.
+//! With a release disk attached, the same transfers read from it instead,
+//! served from 127.0.0.1 like every other source ([`github::Mirror`]), since
+//! sysupdate only verifies what it downloads. The disk is checked against its
+//! signed SHA256SUMS here first too, to say plainly what is wrong with it;
+//! sysupdate's own check, on the bytes it writes, is the one that counts.
+//! That is how an install works where the channel cannot be reached, such as a
+//! VM whose network re-signs TLS with a certificate authority the installer
+//! does not know.
 //!
 //! sysupdate's partition targets name the disk they write to, which the OS
 //! cannot know when it writes the transfers, so they say [`TARGET`] and are
@@ -43,7 +46,8 @@ use std::time::{Duration, Instant};
 
 use crate::encrypt;
 use crate::github;
-use crate::stage::{self, Scratch};
+use crate::held::Held;
+use crate::stage::{self, Scratch, Staged};
 
 /// Stands for the target disk's device node in the transfer templates.
 pub const TARGET: &str = "@TARGET@";
@@ -491,13 +495,8 @@ fn download(plan: &Plan, disk: &str, events: &Sender<Event>) -> Result<(), Strin
                 dir.display()
             )));
             verify_release(dir, Path::new(PUBRING), &plan.work, events)?;
-            render_transfers(
-                &plan.sysupdate_templates,
-                &transfers,
-                disk,
-                Source::Disk(Local { url, dir }),
-            )?;
-            sysupdate(plan, events)?;
+            let held = Held { dir };
+            from_mirror(plan, disk, url, held.files()?, events)?;
         }
         (Some(url), _, Some(release)) => {
             let (image, current) = ghcr_refs(release);
@@ -579,6 +578,31 @@ fn sysupdate(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
     .map(|_| ())
 }
 
+/// Runs sysupdate against `files` served from [`github::Mirror`] in place of
+/// the channel at `url`: a download, so sysupdate checks the signature and
+/// every hash on the bytes it writes.
+fn from_mirror(
+    plan: &Plan,
+    disk: &str,
+    url: &str,
+    files: BTreeMap<String, Staged>,
+    events: &Sender<Event>,
+) -> Result<(), String> {
+    let mirror =
+        github::Mirror::new(files).map_err(|e| format!("serving the release to sysupdate: {e}"))?;
+    let local = mirror.url().map_err(|e| format!("{e}"))?;
+    render_transfers(
+        &plan.sysupdate_templates,
+        &plan.work.join("sysupdate.d"),
+        disk,
+        Source::Mirror {
+            url,
+            mirror: &local,
+        },
+    )?;
+    mirror.serve(events, || sysupdate(plan, events))
+}
+
 /// Fetches an OCI image manifest from GHCR. The artifact is public, so
 /// oras can pull it without a token.
 fn oci_manifest(reference: &str, events: &Sender<Event>) -> Result<serde_json::Value, String> {
@@ -634,7 +658,7 @@ fn oci_files(
 
 /// Pull only the files sysupdate needs from an OCI release artifact. The
 /// selected layers are staged on the target disk, verified against the
-/// release's signed SHA256SUMS, and served to sysupdate as local files.
+/// release's signed SHA256SUMS, and served to sysupdate by [`from_mirror`].
 fn online_oci(
     plan: &Plan,
     disk: &str,
@@ -672,16 +696,10 @@ fn online_oci(
             )?;
         }
         verify_release(&scratch.mount, Path::new(PUBRING), &plan.work, events)?;
-        render_transfers(
-            &plan.sysupdate_templates,
-            &plan.work.join("sysupdate.d"),
-            disk,
-            Source::Disk(Local {
-                url,
-                dir: &scratch.mount,
-            }),
-        )?;
-        sysupdate(plan, events)
+        let held = Held {
+            dir: &scratch.mount,
+        };
+        from_mirror(plan, disk, url, held.files()?, events)
     })();
     let removed = scratch.remove(disk, events);
     match (installed, removed) {
@@ -837,16 +855,10 @@ fn online_oci_archive(
         // The original signed manifest hashes the restored payload names.
         // sysupdate then writes them into the selected empty slot.
         verify_release(&scratch.mount, Path::new(PUBRING), &plan.work, events)?;
-        render_transfers(
-            &plan.sysupdate_templates,
-            &plan.work.join("sysupdate.d"),
-            disk,
-            Source::Disk(Local {
-                url,
-                dir: &scratch.mount,
-            }),
-        )?;
-        sysupdate(plan, events)
+        let held = Held {
+            dir: &scratch.mount,
+        };
+        from_mirror(plan, disk, url, held.files()?, events)
     })();
     // The scratch partition (including every staged update file) is deleted
     // on both success and error, restoring the space needed on first boot.
@@ -913,19 +925,7 @@ fn online(
     let scratch = Scratch::create(disk, stage::scratch_size(&wanted), &plan.work, events)?;
     let installed = (|| {
         let staged = stage::fetch(&wanted, &scratch.mount, &plan.work, events)?;
-        let mirror = github::Mirror::new(staged)
-            .map_err(|e| format!("serving the release to sysupdate: {e}"))?;
-        let local = mirror.url().map_err(|e| format!("{e}"))?;
-        render_transfers(
-            &plan.sysupdate_templates,
-            &plan.work.join("sysupdate.d"),
-            disk,
-            Source::Mirror {
-                url,
-                mirror: &local,
-            },
-        )?;
-        mirror.serve(events, || sysupdate(plan, events))
+        from_mirror(plan, disk, url, staged, events)
     })();
     // Removed even when the install failed, though the next attempt erases
     // the disk anyway, so a disk left as it is has no scratch partition in
@@ -962,20 +962,11 @@ pub fn esp_node(json: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| "systemd-repart reported no ESP".to_owned())
 }
 
-/// A release directory standing in for the channel at `url`.
-#[derive(Debug, Clone, Copy)]
-pub struct Local<'a> {
-    pub url: &'a str,
-    pub dir: &'a Path,
-}
-
 /// Where the rendered transfers read from.
 #[derive(Debug, Clone, Copy)]
 pub enum Source<'a> {
     /// The channel, as the OS wrote them.
     Channel,
-    /// A release disk's directory.
-    Disk(Local<'a>),
     /// The channel's files at another URL, the release served by
     /// [`crate::github::Mirror`].
     Mirror { url: &'a str, mirror: &'a str },
@@ -1008,30 +999,12 @@ pub fn render_transfers(
         let text = fs::read_to_string(&template).map_err(|e| fail(&template, e))?;
         let text = match source {
             Source::Channel => text,
-            Source::Disk(local) => localise(&text, local),
             Source::Mirror { url, mirror } => relocate(&text, url, mirror),
         };
         let target = out.join(template.file_name().unwrap_or_default());
         fs::write(&target, text.replace(TARGET, disk)).map_err(|e| fail(&target, e))?;
     }
     Ok(())
-}
-
-/// A transfer whose source is the channel, turned into one whose source is
-/// the same files in a directory. Only the source's own two lines change:
-/// the patterns stay, so sysupdate picks the newest version there exactly as
-/// it would from the channel, and `Verify=` stays too, though sysupdate only
-/// acts on it for downloads ([`verify_release`] stands in for it).
-fn localise(text: &str, local: Local) -> String {
-    let path = format!("Path={}", local.url);
-    text.lines()
-        .map(|line| match line.trim() {
-            "Type=url-file" => "Type=regular-file".to_owned(),
-            trimmed if trimmed == path => format!("Path={}", local.dir.display()),
-            _ => line.to_owned(),
-        })
-        .map(|line| line + "\n")
-        .collect()
 }
 
 /// A transfer whose source is the channel, reading the same files from
@@ -1052,9 +1025,9 @@ fn relocate(text: &str, url: &str, mirror: &str) -> String {
 /// signed by the release key, and then every file beside it listed there
 /// with the hash it has. A file it does not list is refused rather than
 /// skipped, because sysupdate would install it all the same if its name
-/// matched. With a key on the system the signature is required; without
-/// one, as without one sysupdate verifies nothing, only the hashes are
-/// checked.
+/// matched. With a key on the system the signature is required. The files can
+/// change after this (a release disk is another machine's to write), so what
+/// installs them checks them again ([`from_mirror`]).
 pub fn verify_release(
     dir: &Path,
     pubring: &Path,
