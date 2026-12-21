@@ -46,7 +46,9 @@ app gets the copy. Whenever the app saves the copy, it is written back to
 the file on the host. A file picked in a save dialog is written to the
 place picked the same way. A machine can fetch and write only the files
 picked for it, and the relay does both as the person, so the kernel checks
-their own access.
+their own access. What one person picked for a machine counts only while
+that person is in front, and only for that machine: the relay knows it by
+its libvirt UUID, so a new machine under an old name starts with nothing.
 
 A folder picked for an app in a machine is copied in whole, and it goes
 back the same way. A file the app saves or adds anywhere in the copy is
