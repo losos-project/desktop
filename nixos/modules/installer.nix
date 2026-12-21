@@ -1,8 +1,7 @@
 # The installer: a small live system on its own ISO, which partitions a disk
 # with systemd-repart and fills it with systemd-sysupdate. Installing is an
-# update into an empty slot, from the channel, from GHCR or from a release
-# copy on the ISO when the build had the update signing key (image.nix,
-# installer-embedded-release.nix).
+# update into an empty slot, from the channel over the network or from a
+# release disk. The ISO carries no copy of the system it installs.
 #
 # This module is the OS's half, the half that decides what is written. The
 # repart definitions are disk.nix's own ESP and /usr slots, and the transfers are
@@ -153,7 +152,6 @@ let
     ++ commonModules;
     specialArgs.losos = {
       inherit (cfg) version channel;
-      embeddedRelease = config.system.build.installerEmbeddedRelease;
       releaseRepository = cfg.release.repository;
       inherit (cfg.update) baseUrl pubring;
       # Where the backend reads which assets make up the channel's files,

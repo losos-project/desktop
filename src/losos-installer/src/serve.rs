@@ -120,21 +120,13 @@ pub fn github(config: &Config) -> Option<install::GitHub> {
     })
 }
 
-/// Where an embedded release is mounted when the medium carries one. The
-/// squashfs lives on the ISO, but its mount point cannot: /iso is read-only.
-const EMBEDDED_RELEASE: &str = "/run/losos/embedded-release";
-
-/// The release to install from: an attached release disk, or the copy on the
-/// ISO when there is one.
+/// The release to install from in place of the channel: an attached release
+/// disk, when it holds one.
 pub fn release(config: &Config) -> Option<&Path> {
     config
         .local_source
         .as_deref()
         .filter(|dir| install::has_release(dir))
-        .or_else(|| {
-            let embedded = Path::new(EMBEDDED_RELEASE);
-            install::has_release(embedded).then_some(embedded)
-        })
 }
 
 pub fn hello(config: &Config) -> Value {

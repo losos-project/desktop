@@ -239,23 +239,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
 
-      # The same secret as push signs release manifests with. The path is read
-      # inside the Nix sandbox like LOSOS_SECURE_BOOT_KEY (secure-boot-key
-      # above), so the secret never lands in the store.
-      - &update-signing-key
-        name: Give the build the update signing key
-        env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: |
-          if [ -z "$UPDATE_SIGNING_KEY" ]; then
-            echo "::notice::No UPDATE_SIGNING_KEY; the installer ISO will not embed a release."
-            exit 0
-          fi
-          sudo install -d -m 0750 -g nixbld /var/lib/losos-update-signing
-          printf '%s' "$UPDATE_SIGNING_KEY" \
-            | sudo install -m 0640 -g nixbld /dev/stdin /var/lib/losos-update-signing/key.asc
-          echo "UPDATE_SIGNING_KEY_FILE=/var/lib/losos-update-signing/key.asc" >> "$GITHUB_ENV"
-
       # The proxy's handler, run by node on this runner at NIX_CACHE_URL,
       # before anything asks Nix to substitute. The GHCR packages are public,
       # so it holds no token. It runs in the background for the rest of the
@@ -444,7 +427,6 @@ jobs:
       - *free-disk
       - *install-nix
       - *checkout
-      - *update-signing-key
       - *serve-cache
       - *serve-cache-start
 
@@ -522,21 +504,12 @@ jobs:
         run: |
           set +e
           set -o pipefail
-          # The disk image goes first, then the installer ISO, then the rest,
-          # and what each was made from is deleted before the next. /usr is
-          # about 10 GB on x86_64, and the repart output, its intermediate, the
-          # disk, the compressed /usr and the ISO's layers each hold a copy:
-          # all of them at once do not fit on the runner. `nix build` skips
-          # what is already built, and nothing later needs what is deleted.
-          #
-          # nix-store refuses to delete a path that anything in the store
-          # still refers to, so `drop` takes them one at a time, in order.
-          drop() {
-            while read -r path; do
-              [ ! -e "$path" ] || nix-store --delete "$path" > /dev/null || echo "::warning::Could not delete $path."
-            done < <(jq -r '.[]')
-            df -h /
-          }
+          # The disk image goes first, and what it was made from is deleted
+          # before the rest. /usr is about 10 GB on x86_64, and the repart
+          # output, its intermediate, the disk and the compressed files each
+          # hold a copy: all of them at once do not fit on the runner. `nix
+          # build` skips what is already built, and nothing later needs what
+          # is deleted.
           build() {
             local left=$((300 * 60 - SECONDS))
             [ "$left" -ge 600 ] || left=600
@@ -547,12 +520,10 @@ jobs:
           build --no-link .#image
           status=$?
           if [ "$status" = 0 ]; then
-            nix eval --impure --json .#image.scratch | drop
-            build --out-link installer-iso .#installer
-            status=$?
-          fi
-          if [ "$status" = 0 ]; then
-            nix eval --impure --json .#installer.scratch | drop
+            while read -r path; do
+              [ ! -e "$path" ] || nix-store --delete "$path" > /dev/null || echo "::warning::Could not delete $path."
+            done < <(nix eval --impure --json .#image.scratch | jq -r '.[]')
+            df -h /
             build --out-link release .#release
             status=$?
           fi
@@ -719,7 +690,7 @@ jobs:
       - name: Make room for the VM tests
         if: steps.check.outputs.system != ''
         run: |
-          rm -rf "$RUNNER_TEMP/release" "$RUNNER_TEMP"/installer-live-* release installer-iso
+          rm -rf "$RUNNER_TEMP/release" "$RUNNER_TEMP"/installer-live-* release
           tools/ci-reclaim
           df -h / | tail -n 1
 
@@ -732,10 +703,10 @@ jobs:
       # only marks the step.
       #
       # It is the job's last step, after the release is uploaded and the
-      # cache is pushed: the release and the ISO are over 30 GB
-      # together, and with them on the disk the gaming test's build filled the
-      # runner ("No space left on device" in the runner's own log, 12-15) and
-      # killed the job before any of this was uploaded.
+      # cache is pushed: with the release's files still on the disk, the
+      # gaming test's build filled the runner ("No space left on device" in
+      # the runner's own log, 12-15) and killed the job before any of this was
+      # uploaded.
       - name: Boot the VM tests
         if: steps.check.outputs.system != ''
         continue-on-error: true
