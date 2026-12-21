@@ -1578,7 +1578,7 @@ jobs:
 
           The files are for x86_64 and aarch64, version \`$VERSION\`.
 
-          - **Install:** write \`*-installer.iso\`, joined first if it comes in parts, to a USB stick and boot it, or run the Windows installer on a PC that keeps Windows. The ISO carries this version and installs it without a network; the Windows installer installs the newest $LOSOS_CHANNEL release.
+          - **Install:** write \`*-installer.iso\` to a USB stick and boot it, or run the Windows installer on a PC that keeps Windows. The ISO installs this version from this release over the network; the Windows installer installs the newest $LOSOS_CHANNEL release.
           - **Update images:** the UKI (\`.efi\`) and the two halves of \`/usr\` (\`_usr-*.raw.xz\`) are what systemd-sysupdate installs. Systems installed from this release follow the $LOSOS_CHANNEL releases, until another cadence is picked in Settings, System, and $fetched; these are the same files, pinned to this version.
           - **Disk image:** \`<arch>.raw.xz\`. Unpack it and write it to a disk, or convert it for a VM with \`qemu-img convert -O qcow2\`.
           - **Files of 2 GiB or more** are split into \`.part-00\`, \`.part-01\` and on, because GitHub rejects larger assets. \`cat <file>.part-* > <file>\` joins one.
