@@ -553,7 +553,10 @@ jobs:
           fi
           if [ "$status" = 0 ]; then
             df -h /
-            nix eval --impure --json .#installer.scratch | drop
+            # inputDerivation's output refers to the layers, and nix-store
+            # keeps a path that anything in the store refers to, so it goes
+            # first.
+            nix eval --impure --json .#installer --apply 'iso: [ iso.inputDerivation ] ++ iso.scratch' | drop
             df -h /
             left=$((300 * 60 - SECONDS))
             [ "$left" -ge 600 ] || left=600
