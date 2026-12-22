@@ -3,7 +3,8 @@
    keeps them whatever the site's colour mode, as the desktop does. */
 
 /* Inter for those who don't have it. The offline copy can't load it, and
-   uses the one the OS has. */
+   uses the one the OS has. The build drops a font whose name it only finds
+   in a custom property, so .lander names it itself. */
 @font-face {
   font-family: 'Inter Web';
   font-weight: 200 700;
@@ -12,12 +13,14 @@
 }
 
 .lander {
-  --sans: 'Inter Web', 'Inter', system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --gutter: clamp(20px, 5vw, 80px);
   background: var(--ground);
   color: var(--ink);
-  font: 450 17px/1.55 var(--sans);
+  font-family: 'Inter Web', 'Inter', system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 450;
+  line-height: 1.55;
   overflow-x: clip;
 }
 
@@ -28,7 +31,7 @@
   font-family: inherit;
   font-weight: 600;
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.022em;
   text-wrap: balance;
 }
 

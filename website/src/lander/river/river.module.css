@@ -19,7 +19,7 @@
 .below { z-index: 0; }
 .above { z-index: 3; pointer-events: none; }
 
-.below text { font: 600 16px var(--sans); }
+.below text { font-size: 16px; font-weight: 600; }
 
 .fish {
   position: absolute;
@@ -71,7 +71,7 @@
   font-size: clamp(56px, 7vw, 112px);
   font-weight: 250;
   line-height: 1;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
 }
 
