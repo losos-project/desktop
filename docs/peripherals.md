@@ -162,6 +162,14 @@ in between. The device goes away when the camera is unplugged.
 
 As with sound cards, only plain characters of the camera's name show.
 
+## Who may use the sockets
+
+Each socket under `/run/losos-peripherals` is for one program of the host's. A
+camera's is root's, for the service that makes the camera. A printer's belongs
+to CUPS. A sound card's takes connections from people who are signed in, since
+their own PipeWire plays to it, and from no service. Any other account is
+refused, so it cannot reach the machine behind the socket.
+
 ## BusyBox machines
 
 Every other peripheral machine is BusyBox and the host's kernel, nothing else

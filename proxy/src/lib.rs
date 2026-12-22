@@ -206,12 +206,13 @@ pub fn route(path: &str) -> Route {
             }
         }
         ["flasher", channel, arch, file] => {
-            // The GSI's files and the manifest that hashes them; the rest of
-            // a release is for sysupdate and stays a redirect under /updates/.
+            // The GSI's files and the signed manifest that hashes them; the
+            // rest is for sysupdate and stays a redirect under /updates/.
+            let manifest = matches!(*file, "SHA256SUMS" | "SHA256SUMS.gpg");
             if !is_channel(channel)
                 || !ARCHES.contains(arch)
                 || !is_release_file(file)
-                || !(*file == "SHA256SUMS" || file.contains("_gsi-"))
+                || !(manifest || file.contains("_gsi-"))
             {
                 return Route::Missing("not a file the flasher writes");
             }
@@ -219,11 +220,7 @@ pub fn route(path: &str) -> Route {
                 repository: "images",
                 tag: format!("{channel}-{arch}"),
                 title: (*file).into(),
-                kind: if *file == "SHA256SUMS" {
-                    Kind::Inline
-                } else {
-                    Kind::Stream
-                },
+                kind: if manifest { Kind::Inline } else { Kind::Stream },
             }
         }
         ["build-cache", name, arch, file] => {
@@ -671,17 +668,18 @@ mod tests {
 
     #[test]
     fn the_flasher_streams_only_the_gsi_files() {
-        assert_eq!(
-            plan("/flasher/nightly/aarch64/SHA256SUMS"),
-            "layer images nightly-aarch64 SHA256SUMS inline"
-        );
+        for file in ["SHA256SUMS", "SHA256SUMS.gpg"] {
+            assert_eq!(
+                plan(&format!("/flasher/nightly/aarch64/{file}")),
+                format!("layer images nightly-aarch64 {file} inline")
+            );
+        }
         assert_eq!(
             plan("/flasher/nightly/aarch64/losos-desktop_1.2_gsi-userdata.simg.gz"),
             "layer images nightly-aarch64 losos-desktop_1.2_gsi-userdata.simg.gz stream"
         );
         for path in [
             "/flasher/nightly/aarch64/losos-desktop_1.2_aarch64.raw.xz",
-            "/flasher/nightly/aarch64/SHA256SUMS.gpg",
             "/flasher/nightly/riscv64/losos-desktop_1.2_gsi-vbmeta.img",
             "/flasher/nightly/aarch64/../x_gsi-vbmeta.img",
         ] {

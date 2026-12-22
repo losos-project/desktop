@@ -79,6 +79,13 @@ let
     ${pkgs.dbus}/bin/dbus-uuidgen --ensure=/etc/machine-id
   '';
 
+  # A socket on the host for a port of a machine's, and whose program may
+  # use it: root's, a service's, or that of whoever is signed in (bridge.rs).
+  bridge = name: port: user: {
+    dir = "/run/losos-peripherals/${name}";
+    inherit port user;
+  };
+
   # The router's view of the machines: the units that start them, their
   # vsock addresses, and where Bluetooth's state is kept.
   routerConfig = pkgs.writeText "losos-peripherals.json" (
@@ -107,30 +114,15 @@ let
       disposable = disposable;
       disposables.audio = {
         template = sound;
-        bridges = [
-          {
-            dir = "/run/losos-peripherals/sound";
-            port = 3244;
-          }
-        ];
+        bridges = [ (bridge "sound" 3244 "person") ];
       };
       disposables.printer = {
         template = printer;
-        bridges = [
-          {
-            dir = "/run/losos-peripherals/printer";
-            port = 3245;
-          }
-        ];
+        bridges = [ (bridge "printer" 3245 { service = "cups"; }) ];
       };
       disposables.camera = {
         template = camera;
-        bridges = [
-          {
-            dir = "/run/losos-peripherals/camera";
-            port = 3246;
-          }
-        ];
+        bridges = [ (bridge "camera" 3246 "root") ];
       };
       disposable_cids = [
         4120

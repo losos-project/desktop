@@ -18,8 +18,8 @@ use std::collections::HashSet;
 pub enum Rule {
     /// Block this name; `subdomains` when the rule covers them too.
     Block { name: String, subdomains: bool },
-    /// Never block this name or anything under it.
-    Allow(String),
+    /// Never block this name; `subdomains` when that covers them too.
+    Allow { name: String, subdomains: bool },
 }
 
 /// Options that keep a network rule meaning the whole domain. `important`
@@ -63,7 +63,7 @@ pub fn parse_line(line: &str) -> Option<Rule> {
     }
 
     if let Some(rest) = line.strip_prefix("@@") {
-        return network_rule(rest).map(|(name, _)| Rule::Allow(name));
+        return network_rule(rest).map(|(name, subdomains)| Rule::Allow { name, subdomains });
     }
     if line.starts_with("||") || line.starts_with('|') {
         return network_rule(line).map(|(name, subdomains)| Rule::Block { name, subdomains });
@@ -168,6 +168,8 @@ pub struct Blocklist {
     names: HashSet<String>,
     /// Never blocked, with their subdomains.
     allowed: HashSet<String>,
+    /// Never blocked by exact name; their subdomains still can be.
+    allowed_names: HashSet<String>,
 }
 
 /// Why a name is blocked or not.
@@ -184,23 +186,13 @@ pub enum Verdict {
 impl Blocklist {
     /// Adds one rule.
     pub fn add(&mut self, rule: Rule) {
-        match rule {
-            Rule::Block {
-                name,
-                subdomains: true,
-            } => {
-                self.trees.insert(name);
-            }
-            Rule::Block {
-                name,
-                subdomains: false,
-            } => {
-                self.names.insert(name);
-            }
-            Rule::Allow(name) => {
-                self.allowed.insert(name);
-            }
-        }
+        let (set, name) = match rule {
+            Rule::Block { name, subdomains } if subdomains => (&mut self.trees, name),
+            Rule::Block { name, .. } => (&mut self.names, name),
+            Rule::Allow { name, subdomains } if subdomains => (&mut self.allowed, name),
+            Rule::Allow { name, .. } => (&mut self.allowed_names, name),
+        };
+        set.insert(name);
     }
 
     /// Adds every rule in a list's text.
@@ -223,11 +215,12 @@ impl Blocklist {
         let mut blocked = None;
         let mut suffix = name.as_str();
         loop {
-            if self.allowed.contains(suffix) {
+            let exact = suffix == name;
+            if self.allowed.contains(suffix) || (exact && self.allowed_names.contains(suffix)) {
                 return Verdict::Allowed(suffix.to_owned());
             }
             if blocked.is_none()
-                && (self.trees.contains(suffix) || (suffix == name && self.names.contains(suffix)))
+                && (self.trees.contains(suffix) || (exact && self.names.contains(suffix)))
             {
                 blocked = Some(suffix.to_owned());
             }
@@ -241,13 +234,19 @@ impl Blocklist {
 
     /// Writes the blocklist in the form [`Blocklist::read`] takes: one rule
     /// per line, `||name^` for a tree, the bare name for an exact one, and
-    /// `@@||name^` for an exemption, so the compiled file is itself a valid
+    /// the same behind `@@` for an exemption (`|https://name^` for an exact
+    /// one, which a bare name cannot say there), so the compiled file is itself a valid
     /// filter list a person can read.
     pub fn write(&self) -> String {
-        let mut lines: Vec<String> = Vec::with_capacity(self.len() + self.allowed.len());
+        let mut lines: Vec<String> = Vec::with_capacity(self.len());
         lines.extend(self.trees.iter().map(|n| format!("||{n}^")));
         lines.extend(self.names.iter().cloned());
         lines.extend(self.allowed.iter().map(|n| format!("@@||{n}^")));
+        lines.extend(
+            self.allowed_names
+                .iter()
+                .map(|n| format!("@@|https://{n}^")),
+        );
         lines.sort_unstable();
         let mut text = lines.join("\n");
         text.push('\n');
@@ -263,115 +262,4 @@ impl Blocklist {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn block(name: &str, subdomains: bool) -> Option<Rule> {
-        Some(Rule::Block {
-            name: name.into(),
-            subdomains,
-        })
-    }
-
-    #[test]
-    fn reads_the_three_formats() {
-        assert_eq!(
-            parse_line("||ads.example.com^"),
-            block("ads.example.com", true)
-        );
-        assert_eq!(
-            parse_line("||Ads.Example.com^$important"),
-            block("ads.example.com", true)
-        );
-        assert_eq!(
-            parse_line("0.0.0.0 tracker.example.net"),
-            block("tracker.example.net", false)
-        );
-        assert_eq!(
-            parse_line("127.0.0.1\tt.example.org # why"),
-            block("t.example.org", false)
-        );
-        assert_eq!(
-            parse_line("metrics.example.io"),
-            block("metrics.example.io", false)
-        );
-        assert_eq!(
-            parse_line("@@||cdn.example.com^"),
-            Some(Rule::Allow("cdn.example.com".into()))
-        );
-        assert_eq!(
-            parse_line("|https://ads.example.com/"),
-            block("ads.example.com", false)
-        );
-    }
-
-    #[test]
-    fn leaves_browser_rules_to_the_browser() {
-        for line in [
-            "||example.com/ads/*",
-            "||example.com^$third-party",
-            "||example.com^$script,domain=foo.com",
-            "/banner/*/ad_",
-            "example.com##.ad",
-            "##.sponsored",
-            "! comment",
-            "# comment",
-            "[Adblock Plus 2.0]",
-            "192.168.1.10 nas.home.example",
-            "0.0.0.0 localhost",
-            "0.0.0.0 0.0.0.0",
-            "||*.example.com^",
-            "||1.2.3.4^",
-        ] {
-            assert_eq!(parse_line(line), None, "{line}");
-        }
-    }
-
-    #[test]
-    fn blocks_subdomains_only_for_tree_rules() {
-        let list = Blocklist::read("||ads.example.com^\n0.0.0.0 t.example.net\n");
-        assert_eq!(
-            list.verdict("x.ads.example.com"),
-            Verdict::Blocked("ads.example.com".into())
-        );
-        assert_eq!(
-            list.verdict("ads.example.com."),
-            Verdict::Blocked("ads.example.com".into())
-        );
-        assert_eq!(
-            list.verdict("t.example.net"),
-            Verdict::Blocked("t.example.net".into())
-        );
-        assert_eq!(list.verdict("x.t.example.net"), Verdict::Unlisted);
-        assert_eq!(list.verdict("example.com"), Verdict::Unlisted);
-    }
-
-    #[test]
-    fn exemptions_win() {
-        let list = Blocklist::read("||example.com^\n@@||good.example.com^\n");
-        assert_eq!(
-            list.verdict("a.good.example.com"),
-            Verdict::Allowed("good.example.com".into())
-        );
-        assert_eq!(
-            list.verdict("bad.example.com"),
-            Verdict::Blocked("example.com".into())
-        );
-    }
-
-    #[test]
-    fn round_trips() {
-        let list = Blocklist::read("||a.example^\nb.example\n@@||c.example^\n");
-        let again = Blocklist::read(&list.write());
-        assert_eq!(again.len(), 2);
-        assert_eq!(
-            again.verdict("x.a.example"),
-            Verdict::Blocked("a.example".into())
-        );
-        assert_eq!(again.verdict("x.b.example"), Verdict::Unlisted);
-        assert_eq!(
-            again.verdict("c.example"),
-            Verdict::Allowed("c.example".into())
-        );
-    }
-}
+mod tests;

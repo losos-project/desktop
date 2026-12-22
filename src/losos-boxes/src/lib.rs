@@ -10,6 +10,8 @@
 //! replies mean, which boxes are present, and the `.desktop` file each one
 //! gets. main.rs does the talking.
 
+mod lan;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -272,15 +274,6 @@ impl LososBox {
                 })
                 .map(str::to_owned),
         })
-    }
-
-    /// A box from its `_losos._tcp` announcement.
-    pub fn announced(resolved: &Resolved) -> Option<LososBox> {
-        LososBox::new(
-            &resolved.host,
-            resolved.port,
-            txt_value(&resolved.txt, "version"),
-        )
     }
 
     /// The address of its admin pages, and of the box for `losos`, which
