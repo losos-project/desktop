@@ -58,10 +58,6 @@ names the front tab. Over the page it draws only:
 - A notice on a page whose web process died.
 - The link under the pointer.
 
-A phone window, one whose short side is under 600 logical pixels
-([GTK and Qt apps on a phone](halium.md#gtk-and-qt-apps-on-a-phone)), sends a mobile User-Agent with
-"Android" and "Mobile", so sites serve their phone version from the next load.
-
 ### The palette as address bar
 
 Press Ctrl+L or Alt+D to open derisk's palette. Text that reads as a web
@@ -444,7 +440,7 @@ start rather than run with less protection.
 
 WebKit is built with level-3 fortify, stack clash protection, zeroed automatic
 variables, eager binding (a read-only GOT), and control-flow protection where
-the CPU has it: CET on x86_64, BTI and PAC on aarch64. WebDriver, the remote
+the CPU has it (CET). WebDriver, the remote
 inspector and unshipped experimental features such as WebXR are not built.
 
 JavaScriptCore's JIT compilers are off by default (`JSC_useJIT=false`).
@@ -458,7 +454,7 @@ passwords in.
 
 > [!WARNING]
 > The sandboxes need unprivileged user namespaces, which NixOS's kernel
-> allows. A phone's kernel may not ([What is not done](not-done.md)).
+> allows.
 
 ## Settings
 

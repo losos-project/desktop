@@ -30,7 +30,7 @@ the dev shell (or let direnv load it: `.envrc` is `use flake`). Then:
 
 ```bash
 nix build --impure      # the disk image (just build)
-nix flake check         # both architectures, the tests, and with KVM the VM boot tests (just check)
+nix flake check         # the configuration, the tests, and with KVM the VM boot tests (just check)
 nix run .#vm --impure   # boot the image in QEMU with UEFI firmware (just vm)
 nix fmt                 # format, as CI's format check expects (just fmt)
 ```

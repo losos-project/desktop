@@ -220,7 +220,7 @@ in
   #
   # This was `losos-installer` alone, a terminal interface on the same tty.
   # derisk draws the pages now, the same ones first-boot setup is made of,
-  # so the installer works with a mouse, a touchscreen and a phone-sized
+  # so the installer works with a mouse, a touchscreen and a small
   # screen, and losos-installer is only the backend it starts.
   systemd.defaultUnit = "graphical.target";
 

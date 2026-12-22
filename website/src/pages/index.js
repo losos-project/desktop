@@ -18,7 +18,6 @@ import errorDialog from '../../../docs/images/error-dialog.png';
 // diagram's own <style> into the page's document and style the whole page with
 // it. Loading it as a file keeps it an image, as it is on the docs pages.
 const layout = require('!!file-loader?name=assets/images/[name]-[contenthash].[ext]!../../../docs/images/layout.svg').default;
-const halium = require('!!file-loader?name=assets/images/[name]-[contenthash].[ext]!../../../docs/images/halium.svg').default;
 
 import styles from './index.module.css';
 
@@ -36,10 +35,10 @@ const features = [
     link: 'Signing in',
   },
   {
-    title: 'One desktop, PC and phone',
-    text: 'derisk is the desktop, the login screen and the setup. The same OS builds as one generic image for Treble phones, over Halium.',
-    to: '/halium',
-    link: 'Halium GSI',
+    title: 'Risky things run in machines',
+    text: 'Flatpaks, the browser, the network and USB devices each get a virtual machine, and app windows sit on the desktop like any other.',
+    to: '/hypervisor',
+    link: 'Machines',
   },
   {
     title: 'Apps and the web',
@@ -52,7 +51,6 @@ const features = [
 const ways = [
   { title: 'The installer ISO', text: 'Boot it from a stick and install the newest release onto a disk.', to: '/installer' },
   { title: 'Beside Windows', text: 'One program shrinks C: and adds LosOS, no stick needed.', to: '/windows-installer' },
-  { title: 'On a phone', text: 'Flash the GSI from a browser over USB.', to: '/web-flasher' },
   { title: 'Build it yourself', text: 'nix build makes the image, the ISO and a release.', to: '/building' },
 ];
 
@@ -63,7 +61,7 @@ const gallery = [
   { src: errorDialog, alt: 'An error dialog with its cause, what to do, and Copy details, Learn more and OK', caption: 'When something goes wrong', to: '/troubleshooting' },
 ];
 
-function Hero({ offline }) {
+function Hero() {
   return (
     <header className={styles.hero}>
       <div className={styles.heroInner}>
@@ -77,8 +75,6 @@ function Hero({ offline }) {
           <div className={styles.actions}>
             <Link className={styles.primary} to="/overview">Read the overview</Link>
             <Link className={styles.secondary} to="/installer">Install it</Link>
-            {/* The flasher is a page outside the docs, and the offline copy has none. */}
-            {!offline && <Link className={styles.secondary} to="pathname:///flasher/">Flash a phone</Link>}
           </div>
         </div>
         <img className={styles.heroShot} src={overview} alt="The derisk overview: open windows as tiles, workspaces along the top, and the clock, suggestions, calendar and notes beside them" />
@@ -101,7 +97,7 @@ export default function Home() {
   const { groups } = usePluginData('landing-data');
   return (
     <Layout title="Home" description={siteConfig.tagline}>
-      <Hero offline={siteConfig.customFields.offline} />
+      <Hero />
       <main className={styles.main}>
         <Section title="What it is">
           <div className={styles.features}>
@@ -144,10 +140,6 @@ export default function Home() {
             <Link className={styles.diagram} to="/layout">
               <img src={layout} alt="The disk: the image's ESP and slot A, and slot B, root, home and swap made on the first boot" loading="lazy" />
               <span>The disk, and what each partition holds</span>
-            </Link>
-            <Link className={styles.diagram} to="/halium">
-              <img src={halium} alt="A phone's partitions and how it starts the Halium GSI" loading="lazy" />
-              <span>How a phone starts the same OS</span>
             </Link>
           </div>
         </Section>

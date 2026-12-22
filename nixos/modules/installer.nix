@@ -32,7 +32,7 @@ let
   sysupdateFormat = pkgs.formats.ini { listToValue = toString; };
 
   # Limine as limine.nix puts it on the image's ESP: shim, MokManager and the
-  # certificate when signed for Secure Boot, and on x86_64 Limine's BIOS stage
+  # certificate when signed for Secure Boot, and Limine's BIOS stage
   # file (the boot code lives in the BIOS boot partition). The UKI is not here
   # (repart-verity-store.nix adds it): sysupdate installs it, counted.
   espFiles = lib.mapAttrsToList (
@@ -178,9 +178,8 @@ let
       # image's are (secure-boot.nix).
       secureBoot = { inherit (cfg.secureBoot) privateKey certificate; };
       # Run on the disk once it is installed, so a legacy BIOS PC starts it
-      # too; null where there is no BIOS (aarch64).
-      biosBoot =
-        if config.system.build ? limineInstall then lib.getExe config.system.build.limineInstall else null;
+      # too.
+      biosBoot = lib.getExe config.system.build.limineInstall;
     };
   };
 

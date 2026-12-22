@@ -534,7 +534,7 @@ impl Runtime {
             "world": if kind == Kind::Content { loaded.world.as_str() } else { "" },
             "kind": kind.name(),
             "lang": self.lang,
-            "platform": {"os": "linux", "arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x86-64" }, "nacl_arch": if cfg!(target_arch = "aarch64") { "arm64" } else { "x86-64" }},
+            "platform": {"os": "linux", "arch": "x86-64", "nacl_arch": "x86-64"},
             "ua": CHROME_UA,
             "version": env!("CARGO_PKG_VERSION"),
             "serviceWorker": service_worker,

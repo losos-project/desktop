@@ -8,20 +8,16 @@ losos-desktop_<v>_usr-x86-64_<uuid>.raw.xz          /usr for a sysupdate slot
 losos-desktop_<v>_usr-x86-64-verity_<uuid>.raw.xz   its hash tree
 losos-desktop_<v>.linux, .initrd, .cmdline        the UKI's kernel, initrd and
                                                     command line, for Limine on
-                                                    a BIOS PC, x86_64 only
-losos-desktop_<v>_aarch64.cmdline                   the UKI's command line,
-                                                    aarch64 only; that machine
-                                                    has no BIOS, so the menu
-                                                    chainloads the UKI
+                                                    a BIOS PC
 losos-desktop_<v>_x86_64.raw.xz                     the disk image
 losos-desktop_<v>_x86_64-installer.iso              the installer (a link to
                                                     its store path, not a
                                                     second copy)
-losos-desktop_<v>_x86_64-windows-installer.exe      the installer for Windows, x86_64 only
+losos-desktop_<v>_x86_64-windows-installer.exe      the installer for Windows
 SHA256SUMS
 ```
 
-CI pushes it to GHCR with `oras`, as one OCI artifact per architecture.
+CI pushes it to GHCR with `oras`, as one OCI artifact.
 Alongside the individual files, the OCI artifact carries
 `initial-update.tar.xz`: the signed manifest and only the files named by
 the sysupdate transfers, with update payloads individually XZ-compressed
@@ -33,15 +29,16 @@ itself, but a deployment of [`proxy/`](binary-cache.md) serves the
 individual file layers to installed systems. The publish job then creates a
 GitHub release for that run, tagged with its cadence and version.
 Version `20261010.175322` becomes `nightly-20261010T1753` for a nightly, which
-is marked as a [prerelease](#release-cadences). The release carries both
-architectures' files: the update images, disk images, installer ISOs and the
-[Windows installer](windows-installer.md). Each architecture's signed manifest
-goes beside them as `SHA256SUMS-<arch>` and `SHA256SUMS-<arch>.gpg`.
+is marked as a [prerelease](#release-cadences). The release carries the
+update images, the disk image, the installer ISO and the
+[Windows installer](windows-installer.md). The signed manifest goes beside
+them as `SHA256SUMS-x86_64` and `SHA256SUMS-x86_64.gpg`. The architecture
+stays in the names because installed systems ask for them.
 
 GitHub rejects a release asset of 2 GiB or more, and `/usr` and the disk
 image are larger than that. So such a file is uploaded in 2000 MiB parts,
 starting at `<file>.part-00`. `cat <file>.part-* > <file>` gives back the
-file that its line of `SHA256SUMS-<arch>` names. sysupdate cannot read that
+file that its line of `SHA256SUMS-x86_64` names. sysupdate cannot read that
 as a channel, so an image reads the release through its own service that
 joins the parts as it streams them, described
 [below](#updating-from-github-releases).
@@ -65,9 +62,9 @@ Every release belongs to one of four cadences, and its tag says which:
 release is a full release, and only a yearly one is marked as the
 repository's latest release on GitHub.
 
-A push to main publishes a nightly once its build finishes on both
-architectures, but the next push cancels that build, and a push that leaves
-the image alone starts none. So once a day `.github/workflows/cadence.yml`
+A push to main publishes a nightly once its build finishes, but the
+next push cancels that build, and a push that leaves the image alone starts
+none. So once a day `.github/workflows/cadence.yml`
 starts `ci` on main for a nightly that no push cancels, unless main's newest
 commit is released already. It then lists the repository's releases and checks
 each slower cadence. If that cadence's newest release came out in an earlier
@@ -139,7 +136,7 @@ from the next update. sysupdate never installs a version older than the one
 running, so moving to a slower cadence keeps the current version until that
 cadence has a newer one. A factory reset forgets the choice.
 
-![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage and streams the GSI's files to the web flasher; each nightly is also a GitHub release](images/binary-cache.svg)
+![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
 
 The `/usr` halves are cut out of the finished disk image at the offsets
 repart reported, not built a second time, so the bytes sysupdate installs are

@@ -12,10 +12,6 @@ label, and its windows carry that colour.
 starts QEMU itself or keeps its own list of machines. `losos-machine`, virsh and
 virt-manager all talk to `qemu:///system` and see the same machines.
 
-> [!NOTE]
-> The GSI does none of this. Most phone kernels have no KVM, so apps there run
-> on the host ([Halium GSI](halium.md)).
-
 ## The host
 
 `nixos/modules/libvirt.nix` turns the PC into the host:
@@ -327,9 +323,8 @@ waypipe then failed to reach the host, because there was no vsock device.
 
 On a PC, Flatpak apps run in their own purple-labelled machine, `flatpak`, and
 none of Flatpak is on the host. `nixos/modules/flatpak-machine.nix` adds the
-`losos-flatpak` template from `nixos/guest/flatpak.nix`, the same `flatpak.nix`
-a phone runs on its host, and has the host create the machine at first boot
-through `losos.machines.system`. Its user may install Flatpaks system-wide
+`losos-flatpak` template from `nixos/guest/flatpak.nix`, and has the host create
+the machine at first boot through `losos.machines.system`. Its user may install Flatpaks system-wide
 without a prompt. It has no store of its own: the host's [Store](store.md)
 installs into it. Each Flatpak's sandbox still runs inside the machine, so apps
 stay apart from each other, and the machine keeps all of them apart from the

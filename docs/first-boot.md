@@ -23,10 +23,8 @@ homed's console wizard asks for the user instead. homed's own first-boot unit
 stays for `home.create.*` credentials, without its prompt.
 
 The language list is the thirty-odd locales built into the archive that derisk
-has names for, and `i18n.imperativeLocale` lets localed's choice stick. On a
-phone-sized screen the pages fill the screen and the on-screen keyboard opens
-under a focused field. On a PC the card floats and the keyboard is a button in
-the corner.
+has names for, and `i18n.imperativeLocale` lets localed's choice stick. The
+pages are a floating card, and the on-screen keyboard is a button in the corner.
 
 ## Password quality
 

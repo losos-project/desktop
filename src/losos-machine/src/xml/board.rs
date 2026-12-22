@@ -31,8 +31,7 @@ const UEFI: &str = " firmware='efi'>
       <feature enabled='no' name='secure-boot'/>
     </firmware";
 
-/// The parts of a definition that depend on the architecture, the firmware,
-/// KVM and Windows.
+/// The parts of a definition that depend on the firmware, KVM and Windows.
 pub struct Board {
     pub arch: &'static str,
     pub machine: &'static str,
@@ -47,46 +46,35 @@ impl Board {
     /// The board `spec` runs on.
     ///
     /// # Errors
-    /// The host's architecture is not one machines run on, or the firmware or
-    /// system does not exist there.
+    /// The host's architecture is not one machines run on.
     pub fn of(spec: &Spec) -> miette::Result<Self> {
-        let (arch, machine) = match spec.arch.as_str() {
-            "x86_64" => ("x86_64", "q35"),
-            "aarch64" => ("aarch64", "virt"),
-            other => return Err(miette!("libvirt machines on {other} are not supported")),
-        };
-        if spec.source.is_windows() && arch != "x86_64" {
-            return Err(miette!("Windows machines on {arch} are not supported"));
+        if spec.arch != "x86_64" {
+            return Err(miette!(
+                "libvirt machines on {} are not supported",
+                spec.arch
+            ));
         }
-        let firmware = match (Self::firmware_of(&spec.source), arch) {
-            (Firmware::Uefi, _) => UEFI,
-            (Firmware::Bios, "x86_64") => "",
-            (Firmware::Bios, _) => {
-                return Err(miette!("an {arch} machine cannot boot from a BIOS"));
-            }
+        let firmware = match Self::firmware_of(&spec.source) {
+            Firmware::Uefi => UEFI,
+            Firmware::Bios => "",
         };
         // Without KVM, QEMU emulates the processor; `maximum` gives the guest
-        // every feature it can emulate, which an arm64 machine needs to have a
-        // CPU at all.
+        // every feature it can emulate.
         let (kind, cpu) = if spec.kvm {
             ("kvm", "host-passthrough")
         } else {
             ("qemu", "maximum")
         };
         let windows = spec.source.is_windows();
-        let mut features = if arch == "x86_64" {
-            "<acpi/>\n    <apic/>".to_owned()
-        } else {
-            "<acpi/>\n    <gic version='3'/>".to_owned()
-        };
+        let mut features = "<acpi/>\n    <apic/>".to_owned();
         // Windows runs far faster when told it is under a hypervisor; KVM
         // implements the shortcuts Hyper-V gives it, and TCG does not.
         if windows && spec.kvm {
             features.push_str(HYPERV);
         }
         Ok(Self {
-            arch,
-            machine,
+            arch: "x86_64",
+            machine: "q35",
             kind,
             cpu,
             firmware,
