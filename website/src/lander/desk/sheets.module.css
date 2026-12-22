@@ -1,0 +1,94 @@
+/* The desktop taken apart: five sheets in one 3D space, 1000 by 625. */
+
+.sheets {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1000px;
+  height: 625px;
+  margin: -312px 0 0 -500px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.sheets > div {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.desktop {
+  background-size: 100% 100%;
+  box-shadow: 0 0 0 2px var(--line);
+}
+
+.hardware {
+  display: grid;
+  grid-template: 1fr 1fr / repeat(6, 1fr);
+  gap: 60px 30px;
+  padding: 50px;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.hardware > div {
+  grid-column: span 2;
+  align-self: start;
+  padding: 18px 22px;
+  background: var(--line);
+  box-shadow: inset 0 0 0 2px var(--muted);
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.hardware > div:nth-child(n + 4) { grid-column: span 3; align-self: end; }
+
+.host { display: grid; }
+.guards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.apps { display: grid; grid-template: 60fr 34fr / 1fr 1fr; gap: 36px 40px; }
+
+/* A machine: a slab with its label's colour along the edge, as its windows
+   have on the desktop. */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 24px 22px;
+  border-top: 14px solid var(--label, var(--accent));
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 2px var(--line);
+  color: var(--ink);
+  font-size: 33px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  transform-style: preserve-3d;
+}
+
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: -14px 0 0;
+  background: var(--label, var(--accent));
+  transform: translateZ(-16px);
+}
+
+.tile small {
+  font-size: 22px;
+  font-weight: 450;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.host .tile { background: var(--line); }
+
+/* The desktop's own label colours (derisk-machines' Label). */
+.tile[data-label='red'] { --label: #cc0000; }
+.tile[data-label='orange'] { --label: #f57900; }
+.tile[data-label='yellow'] { --label: #edd400; }
+.tile[data-label='green'] { --label: #73d216; }
+.tile[data-label='gray'] { --label: #888a85; }
+.tile[data-label='blue'] { --label: #3465a4; }
+.tile[data-label='purple'] { --label: #75507b; }

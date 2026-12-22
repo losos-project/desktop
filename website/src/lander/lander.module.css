@@ -1,0 +1,73 @@
+/* What every part of the front page shares: the desktop's font and text
+   sizes. The colours are custom properties set from palette.js, and the page
+   keeps them whatever the site's colour mode, as the desktop does. */
+
+/* Inter for those who don't have it. The offline copy can't load it, and
+   uses the one the OS has. The build drops a font whose name it only finds
+   in a custom property, so .lander names it itself. */
+@font-face {
+  font-family: 'Inter Web';
+  font-weight: 200 700;
+  font-display: swap;
+  src: url(./img/inter-latin.woff2) format('woff2');
+}
+
+.lander {
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --gutter: clamp(20px, 5vw, 80px);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: 'Inter Web', 'Inter', system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 450;
+  line-height: 1.55;
+  overflow-x: clip;
+}
+
+.lander h1,
+.lander h2 {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.lander h1 { font-size: clamp(44px, 8.2vw, 128px); }
+.lander h2 { font-size: clamp(32px, 4vw, 58px); }
+
+.lander p {
+  max-width: 31em;
+  margin: 16px 0 0;
+  text-wrap: pretty;
+}
+
+.lander a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.lander a:hover { text-decoration-thickness: 2px; }
+.lander a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+
+.lander .actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lander .actions a:first-child { background: var(--accent); box-shadow: none; color: var(--ground); }
+.lander .actions a:hover { background: var(--stripe); box-shadow: none; color: var(--ground); }
+
+.lander .dark a:first-child { background: var(--ground); color: var(--ink); }

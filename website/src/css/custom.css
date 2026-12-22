@@ -1,5 +1,5 @@
 /* Callouts (callouts.js) in the colours GitHub gives the same five kinds,
-   with the OS's lime for a tip, as on the landing page. Each is a tinted
+   with a lime for a tip. Each is a tinted
    panel with a bar down its left edge and a small heading in its colour;
    the text stays the page's own colour so it reads like the prose around it.
    Light mode takes darker shades of each colour so the heading keeps its
@@ -64,3 +64,16 @@
   background-color: rgba(var(--callout), 0.12);
   border-color: transparent;
 }
+
+/* The front page (lander/) is drawn in the OS's own dark colours in either
+   colour mode, so its navbar and footer are too. */
+.lander-page {
+  --ifm-navbar-background-color: #0a0e12;
+  --ifm-navbar-link-color: #e2e8ee;
+  --ifm-navbar-link-hover-color: #7bc8d1;
+  --ifm-navbar-shadow: none;
+  --ifm-footer-background-color: #0a0e12;
+}
+
+.lander-page .navbar__title,
+.lander-page .navbar .clean-btn { color: #e2e8ee; }
