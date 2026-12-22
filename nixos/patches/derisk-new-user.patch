@@ -106,25 +106,6 @@ index 832ed30..fad4976 100644
 +        assert!(error.contains("guest agent is down"), "{error}");
 +    }
 +}
-diff --git a/crates/derisk-store/src/app.rs b/crates/derisk-store/src/app.rs
-index 6c12219..0ae8359 100644
---- a/crates/derisk-store/src/app.rs
-+++ b/crates/derisk-store/src/app.rs
-@@ -631,6 +631,14 @@ impl StoreApp {
-         let Some(catalog) = self.loading(ui, tokens) else {
-             return;
-         };
-+        // Above the scrolling list, so a short window still shows that the
-+        // fetch produced a catalogue rather than an empty page.
-+        let count = catalog.apps().len();
-+        ui.label(if count == 0 {
-+            "Flathub's catalogue has no apps.".to_owned()
-+        } else {
-+            format!("{count} apps on Flathub")
-+        });
-         let mut open: Option<Page> = None;
-         derisk_frame::scroll(ui, "explore", |ui| {
-             if !self.updates.is_empty() {
 diff --git a/crates/derisk/src/palette.rs b/crates/derisk/src/palette.rs
 index 29e9f65..4ebb21d 100644
 --- a/crates/derisk/src/palette.rs

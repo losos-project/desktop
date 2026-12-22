@@ -214,7 +214,7 @@ in
   system.forbiddenDependenciesRegexes = lib.mkForce [ ];
 
   # Mesa's software renderers, as in common.nix: no GPU here, and the
-  # Agent draws with egui.
+  # Agent draws with GPUI.
   hardware.graphics.enable = true;
   # service.nix's minimal profile goes without fonts' configuration and
   # the icon and MIME databases, which a window needs.
