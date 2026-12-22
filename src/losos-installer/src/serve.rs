@@ -130,7 +130,9 @@ pub fn release(config: &Config) -> Option<&Path> {
 }
 
 pub fn hello(config: &Config) -> Value {
-    let mut hello = json!({"event": "hello", "name": config.name, "source": config.source});
+    // The channel's index where there is one: the source is then this PC's own mirror of it.
+    let source = config.index.as_ref().or(config.source.as_ref());
+    let mut hello = json!({"event": "hello", "name": config.name, "source": source});
     if let Some(dir) = release(config) {
         hello["release"] = json!(dir.to_string_lossy());
     }

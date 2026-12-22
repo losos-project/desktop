@@ -487,7 +487,7 @@ fn hello_names_a_release_disk_only_when_it_holds_a_release() {
         medium: "/nonexistent".into(),
         work: PathBuf::from("/nonexistent"),
         source: Some("https://proxy.example/".into()),
-        index: None,
+        index: Some("https://index.example/".into()),
         local_source: Some(dir.0.join("release")),
         bios_boot: None,
         release_repo: None,
@@ -506,7 +506,7 @@ fn hello_names_a_release_disk_only_when_it_holds_a_release() {
         dir.0.join("release").to_string_lossy().as_ref()
     );
     config.local_source = None;
-    assert!(serve::hello(&config).get("release").is_none());
+    assert_eq!(serve::hello(&config)["source"], "https://index.example/");
 }
 
 #[test]

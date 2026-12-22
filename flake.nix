@@ -417,8 +417,10 @@
           # local-only inference/voice environment defaults (skydive.nix).
           skydive = pkgs.testers.runNixOSTest ./nixos/tests/skydive.nix;
         }
-        # The installer ISO under UEFI, legacy BIOS and Secure Boot.
-        // import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
+        # The x86_64 installer ISO under UEFI, legacy BIOS and Secure Boot.
+        // lib.optionalAttrs (system == "x86_64-linux") (
+          import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
+        )
       );
 
       # VM tests that need the internet, which the sandbox `checks` build

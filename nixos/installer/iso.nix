@@ -160,9 +160,8 @@ let
   starters = sb.removable limine;
 
   # What starts Limine at the removable-media boot path: Limine alone, or
-  # shim with Limine beside it under the name shim loads. The UKI Limine
-  # starts is on the ISO 9660 filesystem
-  # with the rest of the medium. Sized from its contents as nixpkgs sizes
+  # shim with Limine beside it under the name shim loads, and the UKI Limine
+  # starts, which is nowhere else on the medium. Sized from its contents as nixpkgs sizes
   # its own EFI image: a tenth more for FAT's own overhead, rounded up to a
   # whole MiB.
   esp =
@@ -177,12 +176,11 @@ let
         size=$(du --block-size=1 --apparent-size --total \
           ${toString (lib.attrValues starters)} \
           ${efiConf} ${salmon} ${uki} \
-          ${config.boot.uki.settings.UKI.Linux} ${config.boot.uki.settings.UKI.Initrd} \
           | tail -n 1 | cut -f1)
         size=$(( (size * 110 / 100 / 1048576 + 8) * 1048576 ))
         truncate --size=$size $out
         mkfs.vfat --invariant -i 4c4f534f -n LOSOS-EFI $out
-        mmd -i $out ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/limine ::/boot
+        mmd -i $out ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/limine
         ${lib.concatStrings (
           lib.mapAttrsToList (target: source: ''
             mcopy -i $out ${source} ::${target}
@@ -192,8 +190,6 @@ let
         mcopy -i $out ${efiConf} ::/EFI/BOOT/limine.conf
         mcopy -i $out ${salmon} ::/limine/salmon.png
         mcopy -i $out ${uki} ::/EFI/Linux/installer.efi
-        mcopy -i $out ${config.boot.uki.settings.UKI.Linux} ::/boot/linux
-        mcopy -i $out ${config.boot.uki.settings.UKI.Initrd} ::/boot/initrd
         fsck.vfat -n $out
       '';
 
@@ -296,7 +292,6 @@ in
           -graft-points \
           -output $out \
           nix-store.squashfs=${squashfs} \
-          boot/installer.efi=${uki} \
           ${lib.optionalString (bios != { }) ''
             boot/limine-bios-cd.bin=${bios.cd} \
             boot/limine-bios.sys=${bios.sys} \
