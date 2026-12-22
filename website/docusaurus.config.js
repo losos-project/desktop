@@ -69,24 +69,7 @@ module.exports = {
   // use for.
   customFields: { offline: Boolean(process.env.DOCS_OFFLINE) },
 
-  // The web flasher (static/flasher/) is plain files, and what it needs from
-  // the build is where the proxy is, which CI has as the repository variable
-  // LOSOS_PROXY_URL and nothing here names, and each channel's newest
-  // release page (release-index.js). Without a proxy it sends the person to
-  // that page and installs from the files they download.
   plugins: [
-    () => ({
-      name: 'flasher-config',
-      async postBuild({ outDir }) {
-        const fs = require('node:fs/promises');
-        const config = {
-          proxy: process.env.LOSOS_PROXY_URL || null,
-          channel: 'nightly',
-          releases: await require('./release-index.js').flasherReleases(),
-        };
-        await fs.writeFile(`${outDir}/flasher/config.json`, `${JSON.stringify(config)}\n`);
-      },
-    }),
     // Every page by its sidebar category and title, for the landing page's
     // index, so a page added to sidebars.js shows up there with nothing else
     // to change.
@@ -126,13 +109,6 @@ module.exports = {
       navbar: {
         title: 'LosOS Desktop',
         items: [
-          // A page of its own outside the docs, so not a route Docusaurus
-          // knows; pathname:// links to it as a file. Not in the offline
-          // copy, where it would name file:///flasher/, and flashing a phone
-          // is done from a PC's browser on the published site.
-          ...(process.env.DOCS_OFFLINE
-            ? []
-            : [{ href: 'pathname:///flasher/', label: 'Flasher', position: 'left' }]),
           ...(repository
             ? [
               { href: `${repository}/wiki`, label: 'Wiki', position: 'right' },

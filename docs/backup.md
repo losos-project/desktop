@@ -156,8 +156,7 @@ boxes machine with `losos-machine start`, waits up to five minutes for it to see
 the box, and stops it again afterwards. A run never goes around the machine
 to reach the box. Only an administrator may start a machine on
 `qemu:///system`, so for anyone else the machine has to be running already. A
-system without the directory, such as a phone, has no machines and reaches
-the box by name through resolved's mDNS.
+system without the directory has no machines and reaches the box by name through resolved's mDNS.
 
 ## Where things are kept
 

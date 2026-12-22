@@ -19,9 +19,6 @@ This file used to hold all the build documentation on one page. Comments in
 | First-boot setup | [First-boot setup](first-boot.md) |
 | The installer | [The installer](installer.md) |
 | Releases and GHCR | [Releases and GHCR](releases.md) |
-| Halium | [Halium GSI](halium.md) |
-| What a device port supplies | [Halium GSI](halium.md#which-devices): there are no device ports any more |
-| GTK and Qt on a phone | [Halium GSI](halium.md#gtk-and-qt-apps-on-a-phone) |
 | Uranium | [Danube](danube.md), which replaced it |
 | Active users and the choice screens | [Active users and the choice screens](choice-screens.md) |
 | One icon theme | [One icon theme](icon-theme.md) |

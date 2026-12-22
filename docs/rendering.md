@@ -45,7 +45,6 @@ numbers.
 
 | Screen | Typing in the palette, before | after | Overview with the pointer moving, before | after |
 | ------ | ----------------------------- | ----- | ----------------------------------------- | ----- |
-| 540 × 1170 (phone) | 23 ms | 11 ms | 26 ms | 19 ms |
 | 1920 × 1080 | 42 ms | 26 ms | 81 ms | 59 ms |
 | 3840 × 2160 | 112 ms | 122 ms | 250 ms | 179 ms |
 
