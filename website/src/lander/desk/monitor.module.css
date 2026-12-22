@@ -1,0 +1,82 @@
+/* The room, 900 by 760 with its foot at the window's, and what the monitor
+   on its desk shows. Pictures are cropped below the desktop's top bar, whose
+   own clock would argue with the page's. */
+
+.room {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 900px;
+  height: 760px;
+  transform-origin: 100% 100%;
+  visibility: hidden;
+}
+
+.room > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.monitor {
+  position: absolute;
+  left: 238px;
+  top: 318px;
+  box-sizing: content-box;
+  width: 520px;
+  height: 325px;
+  border: 12px solid var(--line);
+  border-radius: 14px;
+  background: var(--ground);
+  overflow: hidden;
+}
+
+.monitor > div {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.tiled { background-size: 100% 100%; }
+.palette { background-position: -110px -52px; background-size: 740px auto; }
+.store { background-size: 520px auto; background-repeat: no-repeat; }
+
+.shot {
+  padding: 20px 24px;
+  background: var(--sunk);
+  color: var(--ink);
+  font: 500 17px/1.82 var(--mono);
+  white-space: nowrap;
+  isolation: isolate;
+  --bar: #000;
+}
+
+.shot em { color: var(--accent); font-style: normal; }
+
+.game { background: linear-gradient(var(--stripe) 0 58%, var(--deep) 58%); }
+
+.game i {
+  position: absolute;
+  width: 190px;
+  aspect-ratio: 501 / 227;
+  background-size: 100% 1200%;
+}
+
+.game u {
+  position: absolute;
+  left: -10%;
+  top: 55%;
+  width: 220%;
+  height: 46px;
+  background: radial-gradient(circle at 24px 0, transparent 22px, var(--accent) 23px) 0 0 / 48px 46px;
+}
+
+.game b {
+  position: absolute;
+  right: 16px;
+  top: 10px;
+  color: var(--ground);
+  font-size: 20px;
+}
