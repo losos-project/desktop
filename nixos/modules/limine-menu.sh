@@ -286,7 +286,7 @@ if [ "$mode" = --esp ]; then
 else
   offset=$(cat "$work/esp-offset")
   for dir in ::/limine ::/EFI ::/EFI/BOOT ::/EFI/losos; do
-    mmd -i "$target@@$offset" "$dir" 2>/dev/null || true
+    mmd -D s -i "$target@@$offset" "$dir" 2>/dev/null || true # -D s: mmd asks on /dev/tty about one that is there
   done
   mcopy -o -i "$target@@$offset" "$wallpaper_src" ::/limine/salmon.png
   mcopy -o -i "$target@@$offset" "$work/limine-bios.conf" ::/limine.conf
