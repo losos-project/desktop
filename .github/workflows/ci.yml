@@ -21,8 +21,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   # A run started by hand publishes like a main run, as a release of the
-  # cadence it names (`publish`). cadence.yml starts one on the newest
-  # nightly's tag for each weekly, monthly or yearly release that is due.
+  # cadence it names (`publish`). cadence.yml starts one on main for the
+  # day's nightly, and one on the newest nightly's tag for each weekly,
+  # monthly or yearly release that is due.
   workflow_dispatch:
     inputs:
       cadence:
@@ -49,10 +50,12 @@ permissions:
 # main run behind the previous one, so a superseded build held the next
 # commit for hours. A newer push or pull request cancels the build jobs it
 # replaces. The group is per job (and per architecture), so one run's jobs
-# still run together. A cadence promotion is a different group and is not
-# cancelled. push and publish never cancel: an upload already going is left
-# to finish, and a weekly, a monthly and a yearly promotion can upload at
-# once.
+# still run together. A run cadence.yml starts, the day's nightly among
+# them, is a different group and is not cancelled: a build takes about five
+# hours, and on a day with merges closer together than that no push's run
+# lives to publish one. push and publish never cancel: an upload already
+# going is left to finish, and a weekly, a monthly and a yearly promotion can
+# upload at once.
 #
 # A job's group is only entered when the job starts, and `flake` starts after
 # `prebuild`, so a pull request's older run kept its flake check (up to six
@@ -398,7 +401,10 @@ jobs:
       group: ci-build-flake-${{ matrix.arch }}-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
     needs: [changes, prebuild]
-    if: ${{ !cancelled() && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
+    # A `changes` a newer push cancelled can still have set its outputs. That
+    # skipped `prebuild` and ran this job alone, which compiled everything
+    # itself for three hours until the disk was full.
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
     strategy: *arches
     runs-on: ${{ matrix.runner }}
     timeout-minutes: &flake-minutes 355
@@ -758,7 +764,9 @@ jobs:
     concurrency: &publish-concurrency
       # Never cancel. A newer commit may cancel the build; an upload that
       # has already started still publishes that commit.
-      group: ci-publish-${{ github.ref }}-${{ inputs.cadence }}
+      # A push's run is a nightly too, so it and the day's nightly wait for
+      # each other: both may be publishing the same commit.
+      group: ci-publish-${{ github.ref }}-${{ inputs.cadence || 'nightly' }}
       cancel-in-progress: false
     needs: [flake]
     if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped'
@@ -1438,6 +1446,16 @@ jobs:
               echo "::warning::The Oxford word list could not be fetched, so this release has no name."
             fi
           fi
+          # The day's nightly and a push's run build at the same time, so an
+          # older commit can finish last. It is still released, but the
+          # channel's tag stays on the newer one. Stamps sort by time.
+          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100000 --exclude-drafts \
+            --json tagName --jq '.[].tagName' | grep -E "^$LOSOS_CHANNEL-[0-9]{8}T[0-9]{4}$" | sort | tail -n 1 || true)
+          superseded=false
+          if [[ "$newest" > "$tag" ]]; then
+            echo "::notice::$newest is newer than $tag, so the $LOSOS_CHANNEL tags in GHCR stay on it."
+            superseded=true
+          fi
           # A title is one line, so it cannot add outputs of its own.
           title=${title//[$'\r\n']/ }
           {
@@ -1449,6 +1467,7 @@ jobs:
             echo "promoted=$promoted"
             echo "nightly_tag=$nightly_tag"
             echo "has_nightly=$has_nightly"
+            echo "superseded=$superseded"
           } >> "$GITHUB_OUTPUT"
 
       # proxy/ serves `images:<channel>-<arch>` at /updates/<channel>/<arch>/,
@@ -1456,7 +1475,7 @@ jobs:
       # of: `nightly-<arch>` for a nightly, `weekly-<arch>` for a weekly
       # release, and so on.
       - name: Move the channel tags in GHCR
-        if: steps.pulled.outputs.any == 'true'
+        if: steps.pulled.outputs.any == 'true' && steps.pulled.outputs.superseded == 'false'
         run: |
           for arch in x86_64 aarch64; do
             oras tag "$(cat "refs/release-ref-$arch.txt")" "$LOSOS_CHANNEL-$arch"
@@ -1559,7 +1578,7 @@ jobs:
 
           The files are for x86_64 and aarch64, version \`$VERSION\`.
 
-          - **Install:** write \`*-installer.iso\` to a USB stick and boot it, or run the Windows installer on a PC that keeps Windows. The ISO installs this version from this release over the network; the Windows installer installs the newest $LOSOS_CHANNEL release.
+          - **Install:** write \`*-installer.iso\` to a USB stick and boot it, or run the Windows installer on a PC that keeps Windows. Both install the newest $LOSOS_CHANNEL release over the network, which may be newer than this one.
           - **Update images:** the UKI (\`.efi\`) and the two halves of \`/usr\` (\`_usr-*.raw.xz\`) are what systemd-sysupdate installs. Systems installed from this release follow the $LOSOS_CHANNEL releases, until another cadence is picked in Settings, System, and $fetched; these are the same files, pinned to this version.
           - **Disk image:** \`<arch>.raw.xz\`. Unpack it and write it to a disk, or convert it for a VM with \`qemu-img convert -O qcow2\`.
           - **Files of 2 GiB or more** are split into \`.part-00\`, \`.part-01\` and on, because GitHub rejects larger assets. \`cat <file>.part-* > <file>\` joins one.

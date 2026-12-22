@@ -25,9 +25,7 @@ in
 {
   name = "losos-desktop-machine-labels";
 
-  # Stock nixpkgs with this one package, not the OS's overlay, whose
-  # patched GTK would have QEMU and its UI rebuilt for a test that needs
-  # neither changed.
+  # Stock nixpkgs with this one package, not the OS's whole overlay.
   node.pkgsReadOnly = false;
 
   nodes.internet =
@@ -51,7 +49,9 @@ in
         ../modules/machine-labels.nix
       ];
       nixpkgs.overlays = [
-        (final: _: { losos-machine-labels = final.callPackage ../pkgs/losos-machine-labels.nix { }; })
+        (final: prev: {
+          inherit (import ../pkgs final prev) losos-workspace losos-machine-labels;
+        })
       ];
 
       # The image's firewall is nftables (network.nix), as libvirt's rules are.
