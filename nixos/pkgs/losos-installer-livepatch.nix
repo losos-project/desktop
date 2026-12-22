@@ -100,7 +100,7 @@ writeShellApplication {
         exit 0
       fi
       echo "Updating the installer from $version to $remote"
-      ${lib.getExe pkgs.zstd} -d -c "$work/export.nar.zst" | ${pkgs.nix}/bin/nix-store --import /nix/store
+      ${lib.getExe pkgs.zstd} -d -c "$work/export.nar.zst" | ${pkgs.nix}/bin/nix-store --import
       jq -r '"DERISK=" + .derisk, "BACKEND=" + .backend' "$work/manifest.json" > "$session"
       rm -f "$offer"
       rm -rf "$work"
