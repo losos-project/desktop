@@ -172,7 +172,7 @@ Pixel did not start" after half an hour, three times over, and every run on
 an Intel Xeon passed. GitHub hands out both and lets a job pick neither, so
 the job's first step ends it at once on an AMD runner, and
 `android-desktop-retry.yml` runs that job again on another runner, up to
-four times. After the fourth AMD runner the run stays red.
+ten tries in all. After the tenth AMD runner the run stays red.
 
 Both jobs take a runner for an hour or more, so a pull request runs them
 only when it changes Android app support, its test, the overlay or the
