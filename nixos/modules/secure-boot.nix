@@ -125,8 +125,7 @@ in
     {
       # A key in the store is in the binary cache. The tests sign with one
       # that is public on purpose, which they say by putting it there.
-      assertion =
-        cfg.privateKey != null -> lib.hasInfix "losos-secure-boot-test-key" cfg.privateKey;
+      assertion = cfg.privateKey != null -> lib.hasInfix "losos-secure-boot-test-key" cfg.privateKey;
       message = "losos.secureBoot.privateKey is for throwaway VM test keys only; sign release artifacts post-build with losos-desktop-sign (docs/secure-boot.md).";
     }
   ];
