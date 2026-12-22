@@ -27,6 +27,7 @@ mod lists;
 mod portal;
 mod rules;
 mod serve;
+mod upstreams;
 
 use std::io::{IsTerminal, Write};
 use std::net::SocketAddr;

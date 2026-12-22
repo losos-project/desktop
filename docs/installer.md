@@ -148,11 +148,12 @@ A machine that cannot reach the channel installs from a release disk
 instead. That is any filesystem labelled `LOSOS-RELEASE` that holds a
 release's `SHA256SUMS`, `SHA256SUMS.gpg` and the `/usr`, verity and UKI files
 they list. udev mounts it at `/run/losos/release` whenever it appears, and
-the installer then turns the transfers' sources into local files. sysupdate
-verifies signatures only on downloads, so the installer checks the release
-first. It checks `SHA256SUMS` against the signing key with `gpg`, as
-`systemd-pull` does, then checks every file on the disk against its line
-there and refuses any file not listed. The release disk is for a VM on a
+the installer then serves its files to sysupdate from 127.0.0.1. sysupdate
+verifies only what it downloads, so this makes it check the signature and
+every hash itself, on the bytes it writes. The installer also checks the disk
+first, to say plainly what is wrong with it: `SHA256SUMS` against the signing
+key with `gpg`, as `systemd-pull` does, then every file against its line
+there, refusing any file not listed. The release disk is for a VM on a
 network that re-signs TLS with its own authority, where the channel's
 certificate never verifies. With the disk attached, the installer does not
 need the network at all. The backend's `hello` names the disk as `release`,

@@ -15,6 +15,7 @@ pub mod disks;
 pub mod encrypt;
 pub mod events;
 pub mod github;
+pub mod held;
 pub mod install;
 pub mod report;
 pub mod serve;

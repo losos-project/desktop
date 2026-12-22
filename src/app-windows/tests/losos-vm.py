@@ -249,8 +249,7 @@ class Run:
 
 
 def serve(folder):
-    """The bundle and the token over HTTP, for the VM to fetch from
-    10.0.2.2:8000."""
+    """The bundle over HTTP, for the VM to fetch from 10.0.2.2:8000."""
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=folder)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 8000), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -452,13 +451,15 @@ def sign_in(machine, run):
     return uid
 
 
-def start_client(machine, run):
+def start_client(machine, run, token):
     status, out = machine.sh(
         f"{PATH}; mkdir -p /run/aw && curl -sSf http://10.0.2.2:8000/bundle.tar | tar -x -C /run/aw"
-        " && curl -sSf -o /run/aw/token http://10.0.2.2:8000/token && chmod -R a+rX /run/aw",
-        timeout=600,
-    )
+        " && chmod -R a+rX /run/aw", timeout=600)
     if not run.step("fetched app-windows into the VM", status == 0, out[-300:]):
+        return False
+    # Over the VM's serial line, not HTTP, which anyone here could read.
+    install = f"{PATH}; echo '{open(token).read().strip()}' | install -m 600 -o {USER} /dev/stdin /run/aw/token"
+    if not run.step("gave the VM the server's token", machine.sh(install)[0] == 0):
         return False
     status, out = client(machine, f"--exec '{CLIENT}'", "show", unit="aw")
     if not run.step("started app-windows in the session", status == 0, out[-300:]):
@@ -592,7 +593,6 @@ def main():
         files = os.path.join(work, "files")
         os.makedirs(files, exist_ok=True)
         shutil.copy(args.bundle, os.path.join(files, "bundle.tar"))
-        shutil.copy(args.token, os.path.join(files, "token"))
         serve(files)
 
     qemu = boot(args, machine)
@@ -601,7 +601,7 @@ def main():
         if boot_menu(args, machine, run) and sign_in(machine, run):
             if args.only_boot:
                 ok = True
-            elif start_client(machine, run):
+            elif start_client(machine, run, args.token):
                 run.picture("02-apps-listed")
                 ok = scenes(machine, run)
         else:

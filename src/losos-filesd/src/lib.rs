@@ -7,6 +7,8 @@
 //!
 //! The pieces that are pure text, and tested as such, are here.
 
+pub mod fstab;
+
 use std::path::PathBuf;
 
 /// Where each volume is mounted, by its name.
@@ -209,9 +211,7 @@ impl Share {
                 options.push("soft".into());
             }
             "nfs" => {
-                options.push("soft".into());
-                options.push("timeo=100".into());
-                options.push("nolock".into());
+                options.extend(["soft", "timeo=100", "nolock"].map(str::to_owned));
             }
             _ => {}
         }

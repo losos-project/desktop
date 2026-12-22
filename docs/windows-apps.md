@@ -50,8 +50,8 @@ At Windows' first sign-in `install.bat` copies the server and token into
 `%ProgramData%\LosOS App Server`, lets the server's port through Windows'
 firewall, and makes a scheduled task that starts the server at every
 sign-in with the account's highest rights, so windows of programs that run
-as administrator can be driven too. The task is renewed when the image
-brings a new server. The server's port is forwarded to `127.0.0.1:7181` on
+as administrator can be driven too. Run again, it replaces what it
+installed. The server's port is forwarded to `127.0.0.1:7181` on
 this PC and nowhere else. macOS's container uses 7180.
 
 Windows is ready when the server answers. Then `app-windows` lists every app
@@ -59,6 +59,19 @@ of Windows' Apps folder in the app grid and the palette, and each app's
 window opens as a window of its own. Windows is not activated. It runs as
 Windows does before a product key is entered, and a key can be entered in
 Windows' own Settings.
+
+## A new server
+
+`app-windows` talks only to a server of its own protocol version. When the
+image brings another server, opening Windows app support fills the `oem` folder
+again and a notification asks for one thing in Windows. On its screen, in the
+browser at the address the notification gives, run this as administrator:
+
+```bat
+\\host.lan\Data\.local\state\windows-app-support\oem\install.bat
+```
+
+It stops the old server, installs the new one and starts it.
 
 ## The classic games
 

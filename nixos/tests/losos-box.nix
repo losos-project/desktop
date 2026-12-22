@@ -115,8 +115,8 @@ in
       nixpkgs.overlays = [
         (final: prev: {
           inherit (import ../pkgs final prev)
-            losos
             losos-workspace
+            losos
             losos-boxes
             losos-backup
             losos-machine

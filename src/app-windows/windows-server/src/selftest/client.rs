@@ -1,39 +1,42 @@
 //! The test's end of the connection.
 
-use std::io::BufReader;
+use std::io::{BufReader, BufWriter, Write as _};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::time::Duration;
 
+use app_windows_protocol::secure::{Keys, Opened, Sealed};
 use app_windows_protocol::{self as protocol, Hello, Message};
 
 /// A connection to the server, as a host would make one.
 pub struct Client {
-    write: TcpStream,
-    read: BufReader<TcpStream>,
+    write: BufWriter<Sealed<TcpStream>>,
+    read: BufReader<Opened<TcpStream>>,
 }
 
 impl Client {
     /// Connects and says hello.
     pub fn connect(address: SocketAddr) -> Result<Client, String> {
-        let stream = TcpStream::connect(address).map_err(|e| e.to_string())?;
+        let mut stream = TcpStream::connect(address).map_err(|e| e.to_string())?;
+        let keys = Keys::call(&mut stream, "selftest").map_err(|e| e.to_string())?;
         stream
             .set_read_timeout(Some(Duration::from_millis(500)))
             .map_err(|e| e.to_string())?;
         let write = stream.try_clone().map_err(|e| e.to_string())?;
         let mut client = Client {
-            write,
-            read: BufReader::new(stream),
+            write: BufWriter::new(keys.writer(write)),
+            read: BufReader::new(keys.reader(stream)),
         };
         client.send(&Message::Hello(Hello {
             version: protocol::VERSION,
-            token: "selftest".into(),
         }))?;
         Ok(client)
     }
 
     pub fn send(&mut self, message: &Message) -> Result<(), String> {
-        protocol::write(&mut self.write, message).map_err(|e| e.to_string())
+        protocol::write(&mut self.write, message)
+            .and_then(|()| self.write.flush())
+            .map_err(|e| e.to_string())
     }
 
     /// The next message, or none if nothing came in half a second.
