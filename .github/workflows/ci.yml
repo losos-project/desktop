@@ -670,13 +670,17 @@ jobs:
       # The check step builds every driver and failed with "the hosted
       # runner lost communication with the server" when this ran first: the
       # cache push's second copy of the store left no room for those builds.
+      # The copies just uploaded go first, or it fills the disk itself.
+      - name: Drop the uploaded copies
+        if: steps.collect.outcome == 'success'
+        run: rm -rf "$RUNNER_TEMP/release" "$RUNNER_TEMP/installer-live"
       - *setup-oras
       - *cache-push
 
       - name: Make room for the VM tests
         if: steps.check.outputs.system != ''
         run: |
-          rm -rf "$RUNNER_TEMP/release" "$RUNNER_TEMP/installer-live" release
+          rm -f release
           tools/ci-reclaim
           df -h / | tail -n 1
 
@@ -756,11 +760,21 @@ jobs:
     needs: [flake]
     if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Signing the disk image compresses it again, about 25 minutes, and the
+    # download and the uploads take as long.
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: write
     steps:
+      # First: it empties a folder that is not a checkout yet, and with it
+      # any release downloaded before.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            nixos/keys/secure-boot.crt
+            tools/secure-boot
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: release, path: built/release }
@@ -771,14 +785,10 @@ jobs:
       # Sign release UKIs, installer ISOs, and disk images post-build inside
       # the `secure-boot` GitHub Environment so the private key never enters
       # Nix builds or the Nix store (docs/secure-boot.md). On a missing key
-      # or signing failure, restore the unsigned files and warn instead of
-      # wedging the release pipeline.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            nixos/keys/secure-boot.crt
-            tools/secure-boot
+      # or signing failure, publish the unsigned files and warn instead of
+      # wedging the release pipeline. Copies are signed and take the files'
+      # places only once all of them are: a file changed without its line of
+      # SHA256SUMS is one nothing can install.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       - name: Sign release artifacts for Secure Boot
@@ -800,7 +810,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends sbsigntool xorriso mtools > /dev/null
           key="$RUNNER_TEMP/secure-boot.key"
-          trap 'rm -f "$key"' EXIT
+          signed=$(mktemp -d built/signed.XXXXXX)
+          trap 'rm -rf "$key" "$signed"' EXIT
           umask 077
           printf '%s\n' "$SECURE_BOOT_KEY" > "$key"
           sign_cmd=(node --experimental-strip-types tools/secure-boot/losos-desktop-sign.ts)
@@ -808,23 +819,24 @@ jobs:
           (
             set -euo pipefail
             for uki in "$dir"/*.efi; do
-              "${sign_cmd[@]}" sign-uki --key "$key" --cert "$cert" --out "$uki.signed" "$uki"
-              "${sign_cmd[@]}" verify --cert "$cert" --type uki "$uki.signed"
-              mv -f "$uki.signed" "$uki"
+              out="$signed/${uki##*/}"
+              "${sign_cmd[@]}" sign-uki --key "$key" --cert "$cert" --out "$out" "$uki"
+              "${sign_cmd[@]}" verify --cert "$cert" --type uki "$out"
             done
             for iso in "$dir"/*-installer.iso; do
-              "${sign_cmd[@]}" sign-iso --key "$key" --cert "$cert" --out "$iso.signed" "$iso"
-              "${sign_cmd[@]}" verify --cert "$cert" --type iso "$iso.signed"
-              mv -f "$iso.signed" "$iso"
+              out="$signed/${iso##*/}"
+              "${sign_cmd[@]}" sign-iso --key "$key" --cert "$cert" --out "$out" "$iso"
+              "${sign_cmd[@]}" verify --cert "$cert" --type iso "$out"
             done
             for rawxz in "$dir"/*.raw.xz; do
               case "$rawxz" in *_usr-*.raw.xz) continue ;; esac
-              raw="${rawxz%.xz}"
-              xz -dkf "$rawxz"
+              raw="$signed/$(basename "$rawxz" .xz)"
+              xz -dc "$rawxz" > "$raw"
               "${sign_cmd[@]}" sign-image --key "$key" --cert "$cert" "$raw"
               "${sign_cmd[@]}" verify --cert "$cert" --type image "$raw"
-              xz -T0 -f "$raw"
+              xz -T0 "$raw"
             done
+            mv -f "$signed"/* "$dir"/
             ( cd "$dir" && rm -f SHA256SUMS && sha256sum -- * > SHA256SUMS )
           )
           status=$?
@@ -849,8 +861,8 @@ jobs:
         run: |
           dir=built/release
           if [ ! -d "$dir" ]; then
-            echo "The build did not finish, so there is nothing to push."
-            exit 0
+            echo "::error::The release was downloaded, but $dir is gone."
+            exit 1
           fi
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
             echo "::error::UPDATE_SIGNING_KEY is not set, so the release cannot be signed. docs/nixos.md says how to make it."
