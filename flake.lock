@@ -125,10 +125,10 @@
     "mcsapi": {
       "flake": false,
       "locked": {
-        "lastModified": 1795435669,
-        "narHash": "sha256-ph2K3lnCUUk/bymtASTUmz9jtWVlHgzTfxyFO6Zsrw0=",
+        "lastModified": 1797931829,
+        "narHash": "sha256-DIVFSFRYfE/9JMx4TRhtl6AmxsG8rDG0SJZ4PqG8LbY=",
         "ref": "refs/heads/main",
-        "rev": "2d484846374e7b605c47cdc543d245397a84e609",
+        "rev": "d343c093d29157b7bae504b789aba036dc249671",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/mcsapi"
