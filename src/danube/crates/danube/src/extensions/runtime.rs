@@ -43,6 +43,7 @@ use tracing::{debug, info, trace, warn};
 use super::inline;
 use super::manifest::{self, Background, Manifest, pattern_matches, webkit_patterns};
 use super::store::{Installed, Store};
+use super::token::Token;
 use crate::engine::{emit, later, try_with, Engine, TabChange};
 use crate::ffi::{WEBKIT_LOAD_COMMITTED, WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED};
 use crate::frame::Frame;
@@ -110,7 +111,10 @@ impl Kind {
 /// One place api.js runs: a frame of a page, in one world.
 #[derive(Clone, Debug)]
 struct Context {
+    /// What it shows for every call it makes; no one else is told.
     token: String,
+    /// What others may know it by: Chrome's `documentId`.
+    public: String,
     ext: String,
     kind: Kind,
     /// The hidden view it is in, if not a tab.
@@ -325,9 +329,6 @@ fn now_ms() -> f64 {
         .map_or(0.0, |d| d.as_millis() as f64)
 }
 
-/// 128 random bits as hex, for tokens a page must not guess. There is no
-/// fallback: a clock reading in their place, as there once was, is a
-/// token a page could guess.
 /// Whether a content script may call `method`. It is a web page's guest:
 /// messaging and storage, not the browser's tabs, windows or downloads.
 fn content_may(method: &str) -> bool {
@@ -335,16 +336,6 @@ fn content_may(method: &str) -> bool {
         method,
         "wait" | "ack" | "bye" | "respond" | "runtime.sendMessage" | "runtime.connect" | "port.post" | "port.disconnect"
     ) || method.starts_with("storage.")
-}
-
-fn random_token() -> String {
-    let mut bytes = [0u8; 16];
-    // SAFETY: `bytes` is 16 writable bytes. getrandom(2) fills a request
-    // this small whole, uninterrupted, once the kernel's pool is ready,
-    // which it is long before a browser starts.
-    let filled = unsafe { libc::getrandom(bytes.as_mut_ptr().cast(), bytes.len(), 0) };
-    assert_eq!(filled, bytes.len() as isize, "getrandom fills 16 bytes");
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// `chrome-extension://<id>/<path>` taken apart; the query and fragment go.
@@ -431,7 +422,7 @@ impl Runtime {
             managers: HashMap::new(),
             pages: HashMap::new(),
             _context: context,
-            secret: random_token(),
+            secret: Token::random(),
             loaded: Vec::new(),
             views: Vec::new(),
             next_view: 1,
@@ -1040,9 +1031,10 @@ impl Runtime {
             self.next_frame_id += 1;
             self.next_frame_id
         };
-        let token = random_token();
+        let token = Token::random();
         let context = Context {
             token: token.clone(),
+            public: Token::random(),
             ext,
             kind,
             view,
@@ -1050,7 +1042,7 @@ impl Runtime {
             frame_id,
             url,
         };
-        debug!(?context, "an extension context registered");
+        debug!(id = context.public, ext = context.ext, url = context.url, "an extension context registered");
         self.contexts.insert(token.clone(), context);
         Ok(json!({"ctx": token, "tab": tab, "frameId": frame_id, "kind": kind.name()}))
     }
@@ -1127,7 +1119,7 @@ impl Runtime {
                 sender["frameId"] = json!(context.frame_id);
             }
         }
-        sender["documentId"] = json!(context.token);
+        sender["documentId"] = json!(context.public);
         sender
     }
 
@@ -1425,8 +1417,7 @@ impl Runtime {
             reply.error("unknown context");
             return;
         };
-        // The token is a bearer credential, and `documentId` shows it to
-        // other contexts: it counts only from the view that registered it.
+        // The token counts only from the view that registered it.
         let world_matches = match &origin {
             Origin::Content(_, named) => self.loaded(&context.ext).is_some_and(|l| l.world == *named),
             _ => true,
@@ -1555,11 +1546,11 @@ impl Runtime {
                     .map(|c| {
                         json!({
                             "contextType": c.kind.context_type(),
-                            "contextId": c.token,
+                            "contextId": c.public,
                             "tabId": c.tab.map_or(-1, |t| t as i64),
                             "windowId": if c.tab.is_some() { 1 } else { -1 },
                             "frameId": c.frame_id,
-                            "documentId": c.token,
+                            "documentId": c.public,
                             "documentUrl": c.url,
                             "documentOrigin": origin_of(&c.url),
                             "incognito": false,
@@ -2015,7 +2006,7 @@ impl Runtime {
             if frames.iter().any(|f| f["frameId"].as_u64() == Some(c.frame_id as u64)) {
                 continue;
             }
-            frames.push(json!({"frameId": c.frame_id, "parentFrameId": 0, "tabId": tab, "url": c.url, "processId": 0, "errorOccurred": false, "documentId": c.token, "frameType": "sub_frame", "documentLifecycle": "active"}));
+            frames.push(json!({"frameId": c.frame_id, "parentFrameId": 0, "tabId": tab, "url": c.url, "processId": 0, "errorOccurred": false, "documentId": c.public, "frameType": "sub_frame", "documentLifecycle": "active"}));
         }
         frames
     }
@@ -2401,7 +2392,7 @@ impl Runtime {
             .collect();
         let gone: Vec<String> = waiting.intersection(&self.stale).cloned().collect();
         for token in gone {
-            debug!(token, "an extension context stopped answering");
+            debug!(id = self.contexts.get(&token).map(|c| &c.public), "an extension context stopped answering");
             self.drop_context(&token);
         }
         self.stale = waiting;

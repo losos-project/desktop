@@ -46,6 +46,7 @@ use crossbeam_channel::{bounded, select, tick, Sender};
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
+use crate::bridge::{Bridge, Bridged};
 use crate::guest::{Answer, Report, Request, ATTACH, COMMAND, EVENTS, EXPORT};
 use crate::keep::mounted_disks;
 use crate::machines;
@@ -105,15 +106,6 @@ pub struct Disposable {
     pub template: PathBuf,
     #[serde(default)]
     pub bridges: Vec<Bridge>,
-}
-
-/// A socket on the host for a port of the machine's, one for each machine
-/// made: `<dir>/<machine>`, which appears once the machine answers on the
-/// port and goes when the machine does.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Bridge {
-    pub dir: PathBuf,
-    pub port: u32,
 }
 
 /// Where a device is.
@@ -707,7 +699,7 @@ impl Router {
             let bridged = stack
                 .bridges
                 .iter()
-                .map(|b| Bridged::open(cid, b.port, b.dir.join(&name)))
+                .map(|b| Bridged::open(b, cid, &name))
                 .collect();
             self.bridges.insert(cid, bridged);
         }
@@ -988,7 +980,7 @@ fn export(usb: u32, busid: &str) -> io::Result<(File, u32, u32)> {
 }
 
 /// Waits up to `timeout` for machine `cid` to listen on `port`.
-fn connect_when_up(cid: u32, port: u32, timeout: Duration) -> io::Result<File> {
+pub(crate) fn connect_when_up(cid: u32, port: u32, timeout: Duration) -> io::Result<File> {
     let deadline = Instant::now() + timeout;
     loop {
         match vsock::connect(cid, port) {
@@ -1035,75 +1027,6 @@ fn relay(usb: u32, cid: u32, device: &Device, machine: &str, events: &Sender<Msg
     let _ = events.send(Msg::Relayed(busid.clone()));
     splice(&from, &to);
     info!(busid, machine, "the relay ended");
-}
-
-/// One bridge's socket for one machine.
-struct Bridged {
-    path: PathBuf,
-    /// Set as the machine goes, under the lock the socket is made under,
-    /// so the socket is either never made or is there to be removed.
-    closed: Arc<Mutex<bool>>,
-}
-
-impl Bridged {
-    fn open(cid: u32, port: u32, path: PathBuf) -> Bridged {
-        let closed = Arc::new(Mutex::new(false));
-        let bridged = Bridged {
-            path: path.clone(),
-            closed: closed.clone(),
-        };
-        thread::spawn(move || bridge(cid, port, &path, &closed));
-        bridged
-    }
-}
-
-impl Drop for Bridged {
-    fn drop(&mut self) {
-        *self.closed.lock().expect("not poisoned") = true;
-        // Wakes the listener, which sees it is closed and stops.
-        let _ = UnixStream::connect(&self.path);
-        let _ = fs::remove_file(&self.path);
-    }
-}
-
-/// Makes `path` once machine `cid` answers on `port`, a NixOS machine
-/// taking a while to boot, so whatever watches for the socket finds one
-/// it can use; then joins every connection to it to a connection to the
-/// port, until the machine goes.
-fn bridge(cid: u32, port: u32, path: &Path, closed: &Mutex<bool>) {
-    if let Err(e) = connect_when_up(cid, port, Duration::from_secs(300)) {
-        warn!(cid, port, error = %e, "the machine never answered; no socket for it");
-        return;
-    }
-    let listener = {
-        let closed = closed.lock().expect("not poisoned");
-        if *closed {
-            return;
-        }
-        let _ = fs::remove_file(path);
-        match UnixListener::bind(path) {
-            Ok(l) => {
-                use std::os::unix::fs::PermissionsExt;
-                let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o666));
-                l
-            }
-            Err(e) => {
-                warn!(path = %path.display(), error = %e, "cannot make a bridge's socket");
-                return;
-            }
-        }
-    };
-    info!(path = %path.display(), cid, port, "bridged");
-    for conn in listener.incoming() {
-        if *closed.lock().expect("not poisoned") {
-            return;
-        }
-        let Ok(conn) = conn else { continue };
-        thread::spawn(move || match vsock::connect(cid, port) {
-            Ok(to) => splice(&conn, &to),
-            Err(e) => warn!(cid, port, error = %e, "cannot reach the machine"),
-        });
-    }
 }
 
 /// Runs bluetoothctl in the Bluetooth machine, for one caller of the

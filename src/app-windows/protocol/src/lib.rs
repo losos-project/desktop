@@ -14,13 +14,15 @@
 //! a fixed binary header and H.264 in Annex B, the framing any decoder takes
 //! without knowing the encoder's own.
 
+pub mod secure;
+
 use std::io::{self, Read, Write};
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 /// The version both ends speak. A client with another is told so and let
 /// go rather than misreading what follows.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// The port servers listen on when nobody says otherwise.
 pub const DEFAULT_PORT: u16 = 7180;
@@ -42,9 +44,6 @@ pub mod modifiers {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hello {
     pub version: u32,
-    /// The secret the server was set up with, which is all that stands
-    /// between anyone who can reach its port and its desktop.
-    pub token: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -527,17 +526,6 @@ pub fn read_up_to(r: &mut impl Read, limit: usize) -> io::Result<Message> {
     Message::decode(body[0], &body[1..])
 }
 
-/// Compares a token in time that does not depend on where they differ, so
-/// the answer's timing tells a guesser nothing about how close they came.
-pub fn token_matches(given: &str, expected: &str) -> bool {
-    let (a, b) = (given.as_bytes(), expected.as_bytes());
-    let mut diff = (a.len() ^ b.len()) as u8 | u8::from(a.len() != b.len());
-    for i in 0..a.len().max(b.len()) {
-        diff |= a.get(i).copied().unwrap_or(0) ^ b.get(i).copied().unwrap_or(0);
-    }
-    diff == 0 && !expected.is_empty()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -550,10 +538,7 @@ mod tests {
 
     #[test]
     fn every_kind_round_trips() {
-        round_trip(Message::Hello(Hello {
-            version: VERSION,
-            token: "t".into(),
-        }));
+        round_trip(Message::Hello(Hello { version: VERSION }));
         round_trip(Message::Welcome(Welcome {
             version: VERSION,
             name: "Mac".into(),
@@ -654,13 +639,5 @@ mod tests {
         assert!(read(&mut &[0u8, 0, 0, 0][..]).is_err());
         assert!(read(&mut &u32::MAX.to_le_bytes()[..]).is_err());
         assert!(read(&mut &[2u8, 0, 0, 0, 0x7f, 0][..]).is_err());
-    }
-
-    #[test]
-    fn tokens() {
-        assert!(token_matches("secret", "secret"));
-        assert!(!token_matches("secreT", "secret"));
-        assert!(!token_matches("secret!", "secret"));
-        assert!(!token_matches("", ""));
     }
 }

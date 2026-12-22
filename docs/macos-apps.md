@@ -53,6 +53,17 @@ server, and runs `app-windows show`. Each macOS app's entry runs
 A `.dmg` or `.pkg` downloaded here or opened in Files opens in macOS
 ([Mac packages](app-windows.md#mac-packages)).
 
+## A new server
+
+`app-windows` talks only to a server of its own protocol version. When the
+image brings another server, opening macOS app support fills the shared folder
+again and a notification asks for the same command in macOS's Terminal as the
+first time, which builds and starts the new one:
+
+```sh
+sudo mount_9p shared && /Volumes/shared/install
+```
+
 ## Graphics
 
 Where the Mac has a GPU render node, the container gets `/dev/dri` and

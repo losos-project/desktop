@@ -237,7 +237,7 @@ fn identify(resolver: &mut Varlink, instance: &Instance) -> Result<Option<LososB
     }
     // A workstation: a box serves its state on its front port, 80, whatever
     // port the workstation record names.
-    Ok(LososBox::new(&resolved.host, 80, None).filter(|b| probe(&b.host, &resolved.addresses)))
+    Ok(LososBox::found(&resolved.host, 80, None).filter(|b| probe(&b.host, &resolved.addresses)))
 }
 
 /// Whether the machine at `addresses` answers `/setup/state.json` as a box.
@@ -758,12 +758,9 @@ fn name_boxes(stream: vsock::VsockStream) -> Result<()> {
         for line in BufReader::new(stream).lines() {
             let line = line.into_diagnostic()?;
             if !line.is_empty() {
-                // Only a name a box could have reaches dnsmasq.
-                // and only in the box namespace: this machine may not name
-                // anything else for the others to resolve.
-                if let Some(found) =
-                    LososBox::new(&line, 80, None).filter(|b| b.host.ends_with(".local"))
-                {
+                // Only a name a box could have reaches dnsmasq: this machine
+                // may not name anything else for the others to resolve.
+                if let Some(found) = LososBox::found(&line, 80, None) {
                     list.insert(found.host);
                 }
                 continue;

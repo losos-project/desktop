@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
+use app_windows_protocol::secure::{Keys, Opened};
 use app_windows_protocol::{self as protocol, Hello, Message, Welcome};
 use crossbeam_channel::{unbounded, Sender};
 
@@ -50,9 +51,10 @@ impl Link {
     }
 }
 
-pub type Reader = BufReader<TcpStream>;
+pub type Reader = BufReader<Opened<TcpStream>>;
 
-/// Connects and says hello, and returns what the guest said back.
+/// Connects and says hello, and returns what the guest said back. The
+/// token is not sent: both ends prove to each other that they have it.
 pub fn connect(target: &Target) -> Result<(Welcome, Link, Reader), String> {
     let token = std::fs::read_to_string(&target.token_file).map_err(|e| {
         format!(
@@ -66,17 +68,26 @@ pub fn connect(target: &Target) -> Result<(Welcome, Link, Reader), String> {
         .map_err(|e| format!("{}: {e}", target.server))?
         .next()
         .ok_or_else(|| format!("{} has no address", target.server))?;
-    let stream = TcpStream::connect_timeout(&address, Duration::from_secs(5))
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5))
         .map_err(|e| format!("connecting to {}: {e}", target.server))?;
     let _ = stream.set_nodelay(true);
-    let write_half = stream.try_clone().map_err(|e| e.to_string())?;
-    let mut reader = BufReader::with_capacity(1 << 20, stream);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let keys = Keys::call(&mut stream, token.trim()).map_err(|e| {
+        format!(
+            "{} did not prove it has the token in {}, or its server is older than this one: {e}",
+            target.server,
+            target.token_file.display()
+        )
+    })?;
+    let _ = stream.set_read_timeout(None);
+    let sealed = keys.writer(stream.try_clone().map_err(|e| e.to_string())?);
+    let mut reader = BufReader::with_capacity(1 << 20, keys.reader(stream));
 
     let (tx, rx) = unbounded::<Message>();
     thread::Builder::new()
         .name("send".into())
         .spawn(move || {
-            let mut out = BufWriter::new(write_half);
+            let mut out = BufWriter::new(sealed);
             while let Ok(message) = rx.recv() {
                 if protocol::write(&mut out, &message).is_err() {
                     return;
@@ -90,7 +101,6 @@ pub fn connect(target: &Target) -> Result<(Welcome, Link, Reader), String> {
     let link = Link { tx };
     link.send(Message::Hello(Hello {
         version: protocol::VERSION,
-        token: token.trim().to_owned(),
     }));
     match protocol::read(&mut reader) {
         Ok(Message::Welcome(welcome)) => Ok((welcome, link, reader)),

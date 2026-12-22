@@ -19,6 +19,7 @@
 //! machines' (`usb-machine`, `receiver`, `forward` and `camera-machine`, guest.rs), plus `keep`, which
 //! says before any controller moves which ones must stay.
 
+pub mod bridge;
 pub mod camera;
 pub mod guest;
 pub mod host;
