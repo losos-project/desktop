@@ -24,7 +24,12 @@ stays for `home.create.*` credentials, without its prompt.
 
 The language list is the thirty-odd locales built into the archive that derisk
 has names for, and `i18n.imperativeLocale` lets localed's choice stick. The
-pages are a floating card, and the on-screen keyboard is a button in the corner.
+on-screen keyboard is a button in the corner.
+
+The pages, and the installer's, are open water with a salmon that swims on as
+you go. On 19 December, the day the first of the Epstein files came out in 2025,
+both are drawn as redacted paper instead. `DERISK_LOOK` picks one of derisk's
+six looks on any day.
 
 ## Password quality
 

@@ -70,10 +70,11 @@ from.
 
 ## The installer stopped
 
-The message comes from the installer backend's failed step, and **Show
-details** shows its log. A refused disk was either not in the backend's list or
-is the medium the installer booted from. If a download fails to verify because
-your network re-signs TLS, install from a release disk instead.
+The message comes from the installer backend's failed step, and the log under
+it ends with what the tools said. A refused disk was either not in the
+backend's list or is the medium the installer booted from. If a download fails
+to verify because your network re-signs TLS, install from a release disk
+instead.
 [The installer](installer.md) describes each step.
 
 > [!WARNING]
@@ -81,14 +82,14 @@ your network re-signs TLS, install from a release disk instead.
 > leaves the disk without a working system, and the install can be run again
 > from the start. tty2 has a root shell for looking around first.
 
-If the installer won't erase a disk that used LVM or LUKS, the details usually
+If the installer won't erase a disk that used LVM or LUKS, the log usually
 say the partition table could not be reread. The backend deactivates volume
 groups on that disk and closes LUKS on its partitions before wiping it. LosOS
 never installs into an existing LVM-on-LUKS layout. It replaces the whole disk
 with its own GPT partitions ([Where the OS lives](layout.md)). TPM-locked LUKS on the
 root partition is [a separate option](installer.md#asking-for-a-pin-at-startup).
 
-![The installer's "The install failed" page: partitioning and mounting done, "Downloading and writing the system" failed with systemd-sysupdate's exit status, and Show details open on a log ending in "SSL peer certificate or SSH remote key was not OK"](images/installer-failed.png)
+![The installer's "The install failed" page: no step was finished, a red box says that the update server could not be reached and nothing on the disk was changed, and the log below ends with curl refusing the server's certificate](images/installer-failed.png)
 
 ## Setup could not finish
 
