@@ -68,10 +68,14 @@ pkgs.runCommand "limine-menu-check"
     }
 
     # Case a: a UKI with a boot count yields a UEFI entry naming it, both in
-    # EFI/BOOT/limine.conf and in /limine.conf.
+    # EFI/BOOT/limine.conf and in /limine.conf. It runs on a terminal nobody
+    # types on, as under derisk on tty1, where mtools would wait for ever for
+    # an answer about a directory that is already there.
     disk_a=$scratch/disk-a.img
     off_a=$(make_disk "$disk_a" losos-desktop_20261126.123456+3-0.efi)
-    bash "$menu" --disk "$disk_a"
+    mkfifo "$scratch/quiet"
+    exec 9<> "$scratch/quiet"
+    timeout 60 script -qec "bash $menu --disk $disk_a" /dev/null <&9
     mtype -i "$disk_a@@$off_a" ::/EFI/BOOT/limine.conf > "$scratch/a-boot.conf"
     mtype -i "$disk_a@@$off_a" ::/limine.conf > "$scratch/a-root.conf"
     grep -q '^/' "$scratch/a-boot.conf"
