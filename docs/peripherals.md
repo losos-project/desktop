@@ -79,6 +79,10 @@ verity) and above any keyboard or pointer, as udev's own test identifies them.
 The passthrough unit skips those functions and refuses any IOMMU group that
 holds one.
 
+A graphics card reserved for the [gaming machine](gaming-machine.md) goes before
+udev's coldplug, so `losos-gaming-bind.service` writes the same list for itself
+first, from what the initrd found.
+
 On a laptop the keyboard and touchpad are usually not USB, so every USB
 controller goes to sys-usb. On a desktop with a USB keyboard, its controller
 stays with the host, and the router holds that controller's other ports.
