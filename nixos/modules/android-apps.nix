@@ -22,7 +22,7 @@
   ...
 }:
 
-lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
+{
   environment.systemPackages = [ pkgs.android-app-support ];
 
   # "Open" on an APK installs it into the Pixel.

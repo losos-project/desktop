@@ -354,7 +354,7 @@ struct VirtgpuGetparam {
     value: u64,
 }
 
-/// `_IOWR('d', nr, size)`, the same encoding on x86_64 and aarch64.
+/// `_IOWR('d', nr, size)`.
 const fn drm_iowr(nr: libc::c_ulong, size: usize) -> libc::c_ulong {
     (3 << 30) | ((size as libc::c_ulong) << 16) | ((b'd' as libc::c_ulong) << 8) | nr
 }

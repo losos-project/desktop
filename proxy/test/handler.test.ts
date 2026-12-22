@@ -12,8 +12,6 @@ const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
 const D4 = `sha256:${"4".repeat(64)}`;
-const D9 = `sha256:${"9".repeat(64)}`;
-const GSI = "0123456789abcdef";
 // Not valid UTF-8 anywhere: the bytes a binary OpenPGP signature starts with.
 const SIGNATURE = new Uint8Array([0x89, 0x02, 0x33, 0x04, 0x00, 0x01, 0x08, 0xff, 0xfe, 0x80]);
 const layer = (digest: string, title: string) => ({
@@ -28,18 +26,12 @@ const ARTIFACTS: Record<string, ReturnType<typeof layer>[]> = {
     layer(D4, "SHA256SUMS.gpg"),
     layer(D2, "losos-desktop_1_x86_64.efi"),
   ],
-  "dasmatus/losos-desktop/images:nightly-aarch64": [
-    layer(D3, "SHA256SUMS"),
-    layer(D2, "losos-desktop_1_aarch64.efi"),
-    layer(D9, "losos-desktop_1_gsi-userdata.simg.gz"),
-  ],
-  "dasmatus/losos-desktop/losos-ccache:aarch64": [layer(D2, "ccache.tar.zst.part-00")],
+  "dasmatus/losos-desktop/losos-ccache:x86_64": [layer(D2, "ccache.tar.zst.part-00")],
 };
 const BLOBS: Record<string, string | Uint8Array> = {
   [D1]: NARINFO,
   [D3]: "abc  losos-desktop_1_x86_64.efi\n",
   [D4]: SIGNATURE,
-  [D9]: GSI,
 };
 
 interface Logged {
@@ -61,17 +53,7 @@ function registry(log: Logged[] = []): Fetch {
     if (init.redirect === "manual") {
       return new Response(null, { status: 307, headers: { location: `https://blob.example/${ref}` } });
     }
-    // Storage answers a range as a 206, which is what the flasher reads.
-    const range = (init.headers as Record<string, string>).range?.match(/^bytes=(\d+)-(\d+)$/);
-    const whole = BLOBS[ref];
-    if (range && typeof whole === "string") {
-      const [start, end] = [Number(range[1]), Number(range[2])];
-      return new Response(whole.slice(start, end + 1), {
-        status: 206,
-        headers: { "content-range": `bytes ${start}-${end}/${whole.length}`, "content-length": String(end - start + 1) },
-      });
-    }
-    return new Response(whole as BodyInit);
+    return new Response(BLOBS[ref] as BodyInit);
   };
 }
 
@@ -125,46 +107,12 @@ test("SHA256SUMS.gpg comes back byte for byte", async () => {
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), SIGNATURE);
 });
 
-test("the flasher gets a GSI file one range at a time, readable from any origin", async () => {
-  const log: Logged[] = [];
-  const h = handler(core, env, registry(log));
-  const part = await get(h, "flasher/nightly/aarch64/losos-desktop_1_gsi-userdata.simg.gz", "GET", {
-    range: "bytes=4-9",
-  });
-  assert.equal(part.status, 206);
-  assert.equal(await part.text(), "456789");
-  assert.equal(part.headers.get("content-range"), "bytes 4-9/16");
-  assert.equal(part.headers.get("access-control-allow-origin"), "*");
-  assert.match(part.headers.get("access-control-expose-headers") || "", /content-range/);
-  // Streamed, so the proxy followed GHCR's redirect itself.
-  assert.notEqual(log.at(-1)?.init.redirect, "manual");
-  const sums = await get(h, "flasher/nightly/aarch64/SHA256SUMS");
-  assert.equal(sums.headers.get("access-control-allow-origin"), "*");
-  // The PC's files are sysupdate's, and stay under /updates/.
-  assert.equal((await get(h, "flasher/nightly/aarch64/losos-desktop_1_aarch64.efi")).status, 404);
-});
-
-test("a browser's preflight is answered without the registry", async () => {
-  const log: Logged[] = [];
-  const response = await get(handler(core, env, registry(log)), "flasher/nightly/aarch64/SHA256SUMS", "OPTIONS");
-  assert.equal(response.status, 204);
-  assert.equal(response.headers.get("access-control-allow-headers"), "range");
-  assert.equal(log.length, 0);
-});
-
-test("a ping does not invite other pages to read its answer", async () => {
-  const response = await handler(core, env, registry())(
-    new Request("https://cache.example/api/proxy?path=ping", { method: "POST", body: "x" }),
-  );
-  assert.equal(response.headers.get("access-control-allow-origin"), null);
-});
-
 test("a build cache part is redirected, and the part after the last is a 404", async () => {
   const h = handler(core, env, registry());
-  const part = await get(h, "build-cache/losos/aarch64/ccache.tar.zst.part-00");
+  const part = await get(h, "build-cache/losos/x86_64/ccache.tar.zst.part-00");
   assert.equal(part.status, 302);
   assert.equal(part.headers.get("location"), `https://blob.example/${D2}`);
-  const after = await get(h, "build-cache/losos/aarch64/ccache.tar.zst.part-01");
+  const after = await get(h, "build-cache/losos/x86_64/ccache.tar.zst.part-01");
   assert.equal(after.status, 404);
 });
 
@@ -259,12 +207,12 @@ test("EU users are counted once each and turn the screens on in the EEA at the t
   assert.deepEqual(await (await post(h, `id=${ID}\narch=x86_64`, "DE")).json(), OFF("eu"));
   // Outside the EU: counted in the total, not towards the threshold.
   assert.deepEqual(await (await post(h, `id=${"e".repeat(64)}\narch=x86_64`, "US")).json(), OFF("other"));
-  assert.deepEqual(await (await post(h, `id=${"f".repeat(64)}\narch=aarch64`, "FR")).json(), ON("eu"));
-  assert.deepEqual(await (await post(h, `id=${"d".repeat(64)}\narch=aarch64`, "NO")).json(), ON("eea"));
-  assert.deepEqual(await (await post(h, `id=${"c".repeat(64)}\narch=aarch64`, "CH")).json(), OFF("other"));
+  assert.deepEqual(await (await post(h, `id=${"f".repeat(64)}\narch=x86_64`, "FR")).json(), ON("eu"));
+  assert.deepEqual(await (await post(h, `id=${"d".repeat(64)}\narch=x86_64`, "NO")).json(), ON("eea"));
+  assert.deepEqual(await (await post(h, `id=${"c".repeat(64)}\narch=x86_64`, "CH")).json(), OFF("other"));
   assert.equal(sets.get(`actives:${month}`)!.size, 5);
   assert.equal(sets.get(`actives:${month}:eu`)!.size, 2);
-  assert.equal(sets.get(`actives:${month}:aarch64`)!.size, 3);
+  assert.equal(sets.get(`actives:${month}:x86_64`)!.size, 5);
 });
 
 test("daily EU pings past their own threshold turn the screens on too", async () => {
@@ -279,10 +227,10 @@ test("daily EU pings past their own threshold turn the screens on too", async ()
 
 test("the screens can be forced either way", async () => {
   const forced = handler(core, { ...env, CHOICE_SCREENS: "on" }, registry());
-  assert.deepEqual(await (await post(forced, `id=${ID}\narch=aarch64`, "")).json(), ON("other"));
+  assert.deepEqual(await (await post(forced, `id=${ID}\narch=x86_64`, "")).json(), ON("other"));
   const sets = new Map<string, Set<string>>();
   const off = handler(core, { ...kv, CHOICE_SCREENS: "off", CHOICE_SCREENS_AT: "1" }, redis(sets));
-  assert.deepEqual(await (await post(off, `id=${ID}\narch=aarch64`)).json(), OFF("eu"));
+  assert.deepEqual(await (await post(off, `id=${ID}\narch=x86_64`)).json(), OFF("eu"));
 });
 
 test("a malformed ping is refused before anything is stored", async () => {

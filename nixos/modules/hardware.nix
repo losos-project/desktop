@@ -246,7 +246,7 @@ in
       virtualisation = [ "none" ];
       flags = [ "intel-cpu" ];
     };
-    services.thermald.enable = pkgs.stdenv.hostPlatform.isx86;
+    services.thermald.enable = true;
     systemd.services.thermald.unitConfig.ConditionPathExists = "${dir}/flags/intel-cpu";
   };
 }

@@ -29,7 +29,7 @@ let
   # would be refused.
   ovmf = pkgs.OVMFFull.fd;
 in
-lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
+{
   environment.systemPackages = [
     pkgs.losos-gaming
     # The window the machine's picture is shown in. Its half in Windows,

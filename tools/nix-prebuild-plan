@@ -1,28 +1,26 @@
 #!/usr/bin/env bash
-# Print the derivations CI's `prebuild` job builds for one architecture, one
-# `<drv>^*` installable per line, found from the flake rather than listed.
+# Print the derivations CI's `prebuild` job builds, one `<drv>^*`
+# installable per line, found from the flake rather than listed.
 #
 # What is wanted is every package the release needs, built before the image
 # that holds them: this repository's own programs, with whatever a later
-# overlay or module adds. The line between a package and the image is drawn by evaluating the
-# release twice, the second time with a different `losos.version`. The
-# version is baked into os-release, the UKI, the image and the ISO, so a
-# derivation whose path changes is assembly (os-release, /etc, the initrd,
-# the toplevel, the image), and one whose path does not is a package, or a
-# config file cheap enough not to matter. The plan is the packages the
-# assembly uses directly; building those builds everything under them, and
-# nothing a substituter already has is built or even downloaded.
+# overlay or module adds. The line between a package and the image is drawn
+# by evaluating the release twice, the second time with a different
+# `losos.version`. The version is baked into os-release, the UKI, the image
+# and the ISO, so a derivation whose path changes is assembly (os-release,
+# /etc, the initrd, the toplevel, the image), and one whose path does not is
+# a package, or a config file cheap enough not to matter. The plan is the
+# packages the assembly uses directly; building those builds everything under
+# them, and nothing a substituter already has is built or even downloaded.
 #
-#   tools/nix-prebuild-plan x86_64 > plan.txt
+#   tools/nix-prebuild-plan > plan.txt
 #   nix build --stdin < plan.txt
 #
-# On aarch64 the GSI's images are included the same way, since the release
-# carries them and flake check builds them. Reads LOSOS_PROXY_URL when it is
-# set, as building the release does, so the plan matches the release.
+# Reads LOSOS_PROXY_URL when it is set, as building the release does, so the
+# plan matches the release.
 set -euo pipefail
 
-[ $# = 1 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
-arch=$1
+[ $# = 0 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -33,16 +31,12 @@ targets() {
   nix eval --impure --raw --expr "
     let
       flake = builtins.getFlake (toString $PWD);
-      at = name: version:
-        let sys = flake.nixosConfigurations.\${name}; in
+      at = version:
+        let sys = flake.nixosConfigurations.losos-desktop-x86_64; in
         if version == null then sys
         else sys.extendModules { modules = [ { losos.version = version; } ]; };
-      for = version:
-        [ (at \"losos-desktop-$arch\" version).config.system.build.releaseArtifacts.drvPath ]
-        ++ (if \"$arch\" == \"aarch64\"
-            then [ (at \"losos-desktop-gsi-aarch64\" version).config.system.build.gsiImages.drvPath ]
-            else [ ]);
-    in builtins.concatStringsSep \"\n\" (for $1)"
+      for = version: (at version).config.system.build.releaseArtifacts.drvPath;
+    in for $1"
 }
 targets null > "$work/as-built"
 targets '"0-prebuild-plan"' > "$work/other"

@@ -15,7 +15,7 @@
   ...
 }:
 
-lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
+{
   environment.systemPackages = [ pkgs.macos-app-support ];
 
   # The setup, as each person's own unit, which the app starts when macOS

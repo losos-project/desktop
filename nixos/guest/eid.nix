@@ -56,7 +56,7 @@ let
     '';
   };
 in
-lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
+{
   environment.systemPackages = [
     launcher
     (pkgs.makeDesktopItem {

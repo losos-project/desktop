@@ -16,7 +16,7 @@
   ...
 }:
 
-lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
+{
   losos.machines.guests.losos-games = ../guest/games.nix;
 
   losos.machines.system.games = {

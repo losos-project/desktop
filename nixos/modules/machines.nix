@@ -115,15 +115,11 @@ let
   );
 
   # Where losos-machine looks for each, under XDG_DATA_DIRS.
-  tools = pkgs.runCommand "losos-machine-tools" { } (
-    ''
-      mkdir -p $out/share/losos/machines
-      ln -s ${linuxTools} $out/share/losos/machines/linux-tools.iso
-    ''
-    + lib.optionalString pkgs.stdenv.hostPlatform.isx86_64 ''
-      ln -s ${windowsTools} $out/share/losos/machines/windows-tools.iso
-    ''
-  );
+  tools = pkgs.runCommand "losos-machine-tools" { } (''
+    mkdir -p $out/share/losos/machines
+    ln -s ${linuxTools} $out/share/losos/machines/linux-tools.iso
+    ln -s ${windowsTools} $out/share/losos/machines/windows-tools.iso
+  '');
 
   # qcow2, compressed: the raw image is as large as a machine's whole disk,
   # and all but the store in it is empty. libvirt reads a compressed qcow2

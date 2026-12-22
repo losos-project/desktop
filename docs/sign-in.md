@@ -86,7 +86,7 @@ service, because it would ask a homed user for the password a second time.
 The login screen, lock screen and polkit dialog dim the backlight from the
 first character of a password, and restore it once the field has been empty for
 a moment or the prompt is gone. They use logind's `SetBrightness` on their own
-session, so only displays in `/sys/class/backlight`, as on laptops and phones,
+session, so only displays in `/sys/class/backlight`, as on laptops,
 dim. A desktop monitor stays as it is.
 
 The privacy display is a software take on Samsung's feature of the same name,

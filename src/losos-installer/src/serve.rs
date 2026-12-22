@@ -114,8 +114,7 @@ pub fn github(config: &Config) -> Option<install::GitHub> {
             .clone()
             .unwrap_or_else(|| "nightly".to_owned()),
         version: config.release_version.clone()?,
-        // The names release files carry, which are the kernel's: x86_64
-        // and aarch64.
+        // The name release files carry, which is the kernel's: x86_64.
         arch: std::env::consts::ARCH.to_owned(),
     })
 }
@@ -383,7 +382,8 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                         // is told one only when it installs that exact release.
                         let os_release =
                             std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-                        let version = report::OsRelease(&os_release).version()
+                        let version = report::OsRelease(&os_release)
+                            .version()
                             .or_else(|| config.release_version.clone())
                             .unwrap_or_else(|| "unknown version".to_owned());
                         let release = format!("{version}, {}", std::env::consts::ARCH);

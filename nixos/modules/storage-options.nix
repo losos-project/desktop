@@ -31,7 +31,7 @@ in
       default = false;
       description = ''
         Whether the machine starts by legacy BIOS, so the first drive gets
-        a BIOS boot partition for GRUB's core image. x86_64 only.
+        a BIOS boot partition for GRUB's core image.
       '';
     };
 

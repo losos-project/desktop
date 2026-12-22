@@ -1,12 +1,11 @@
 # Boot loader and boot screen
 
 LosOS boots with [Limine](https://github.com/limine-bootloader/limine) on
-every PC. On UEFI it starts from the ESP. On an x86_64 PC that starts by
+every PC. On UEFI it starts from the ESP. On a PC that starts by
 legacy BIOS, or by UEFI's Compatibility Support Module with UEFI turned off,
 it starts from the MBR. One disk carries both, so the same image, the same
 install and the same updates start on either kind of firmware, and both hand
-over to the same Plymouth splash. arm64 has no BIOS, so only the UEFI half
-applies there.
+over to the same Plymouth splash.
 
 ```
 UEFI   firmware -> ESP: Limine -> chainloads the newest UKI -> systemd-stub
@@ -97,16 +96,15 @@ the machine was left at. A machine without a sound card plays nothing.
 > journal.
 
 The [installer ISO](installer.md) looks the same, but says "LosOS Desktop
-installer". Halium phones boot through Android's boot loader and draw
-nothing until the compositor starts, so none of this applies to them.
+installer".
 
 ## What is on the disk
 
 ```
 MBR boot code                       Limine's BIOS boot code (UEFI ignores it)
-BIOS boot partition, 1 MiB          Limine's BIOS stage (x86_64 only)
+BIOS boot partition, 1 MiB          Limine's BIOS stage
 ESP
-  limine-bios.sys                   the rest of Limine for a BIOS (x86_64 only)
+  limine-bios.sys                   the rest of Limine for a BIOS
   limine.conf                       the menu a BIOS reads, with serial on
   limine/salmon.png                 the menu's wallpaper
   EFI/BOOT/BOOTX64.EFI              Limine (shim, with Secure Boot's key)
@@ -115,9 +113,9 @@ ESP
   EFI/losos/limine.conf             the same UEFI menu
   EFI/losos/installed               what losos-limine-update installed last
   EFI/Linux/losos-desktop_<v>.efi     the UKI, version <v>
-  EFI/Linux/losos-desktop_<v>.linux   its kernel (x86_64 only)
-  EFI/Linux/losos-desktop_<v>.initrd  its initrd (x86_64 only)
-  EFI/Linux/losos-desktop_<v>.cmdline its command line, one line (x86_64 BIOS)
+  EFI/Linux/losos-desktop_<v>.linux   its kernel
+  EFI/Linux/losos-desktop_<v>.initrd  its initrd
+  EFI/Linux/losos-desktop_<v>.cmdline its command line, one line (for a BIOS)
 ```
 
 Limine's EFI program sits under the name `grub<arch>.efi`, because that is
@@ -127,7 +125,7 @@ Boot](secure-boot.md)). `nixos/modules/limine.nix` defines the ESP, and
 
 The image, `system.build.disk` in `image.nix`, and the
 [installer ISO](installer.md) run `losos-limine-menu` on the finished disk.
-It writes the menu, the wallpaper and, on x86_64 when the disk has a BIOS
+It writes the menu, the wallpaper and, when the disk has a BIOS
 boot partition, `limine-bios.sys` and Limine's BIOS boot code, with
 `limine bios-install`. The [Windows installer](windows-installer.md) writes
 a short `EFI/losos/limine.conf` of its own instead, because it only adds
@@ -142,11 +140,10 @@ kernel with the built-in command line. Limine sets the EFI variables
 ESP.
 
 BIOS Limine cannot run a UKI, because a UKI is an EFI program. So every
-x86_64 release also carries each UKI's kernel, initrd and command line as
+release also carries each UKI's kernel, initrd and command line as
 separate files, cut from the finished UKI. sysupdate installs them beside the
 UKI as part of the same version, through the transfers in `uki-files.nix`.
-An aarch64 release carries the `.cmdline` file and not the kernel. A BIOS
-entry's command line is the UKI's with two changes. systemd
+A BIOS entry's command line is the UKI's with two changes. systemd
 finds the root partition from `LoaderDevicePartUUID`, and a BIOS has no EFI
 variables, so `root=gpt-auto` becomes `root=/dev/disk/by-loader/root
 losos.esp=<partition UUID of the ESP>`. A udev rule in the initrd links that
@@ -178,7 +175,7 @@ hold LosOS's Limine, the GRUB an older install still starts, LosOS's
 systemd-boot, or shim with one of those beside it. So on a disk the
 [Windows installer](windows-installer.md) set up, `EFI/BOOT/BOOT<ARCH>.EFI`
 stays Windows'. A `grubenv` left from GRUB is removed. It then
-rewrites the menu with `losos-limine-menu`. On x86_64, when the disk has a
+rewrites the menu with `losos-limine-menu`. When the disk has a
 BIOS boot partition, it also rewrites `limine-bios.sys` and Limine's BIOS
 boot code. Any file it adds to a disk the Windows installer set up goes on
 that installer's list, so uninstalling LosOS from Windows removes it as
@@ -210,7 +207,7 @@ each UKI:
    their comment;
 3. on UEFI, Windows Boot Manager when it is on the ESP.
 
-Each UKI gets a UEFI entry, which chainloads it, and on x86_64, when its
+Each UKI gets a UEFI entry, which chainloads it, and, when its
 kernel and `.cmdline` file are beside it, a BIOS entry, which starts that
 kernel and initrd with the command line described above. `if_fw_type` makes
 Limine show only the entries for the firmware it is running on.

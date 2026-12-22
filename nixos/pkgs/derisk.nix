@@ -16,9 +16,6 @@
 {
   lib,
   rustPlatform,
-  # stdenv.hostPlatform says whether this build compiles the x86_64 code the
-  # rten-gemm patch (the top-level postPatch) rewrites.
-  stdenv,
   fetchurl,
   linkFarm,
   pkg-config,
@@ -114,40 +111,36 @@ let
   # below attaches it: the lock's derisk-redact pulls in rten, and cargo
   # unifies features across these builds, so any one of them may pull
   # rten-gemm's x86 code in; where it does not, the patch merely edits
-  # vendored source that nothing compiles. The crate's own code is the only
-  # x86_64 part here (aarch64 never compiles the AVX-512VNNI path), so the
-  # patch applies on x86_64-linux alone.
-  rten-gemm-postPatch =
-    lib.optionalString (stdenv.hostPlatform.isx86_64 && stdenv.hostPlatform.isLinux)
-      ''
-        rtenGemmDirs=$(find "$cargoDepsCopy" -type d -name "rten-gemm-*") || exit 1
-        if [ -z "$rtenGemmDirs" ]; then
-          echo "no rten-gemm-* crate found in \$cargoDepsCopy=$cargoDepsCopy; the rten-gemm patch cannot apply" >&2
-          exit 1
-        fi
-        for d in $rtenGemmDirs; do
-          patch -p1 --directory="$d" < ${../patches/rten-gemm-no-vnni.patch}
-          # The patch removes this intrinsic's use line and its call in
-          # src/i8dot.rs, so a build that would hit the signature mismatch is
-          # gone. (The patch's own added comment still names the intrinsic,
-          # so the checks look for the value line and the use with the
-          # paren'ed call, not the bare name.)
-          if grep -rqF 'use std::arch::x86_64::_mm512_dpbusd_epi32' "$d"; then
-            echo "rten-gemm at $d still uses the _mm512_dpbusd_epi32 intrinsic after patching" >&2
-            exit 1
-          fi
-          if grep -rqE '_mm512_dpbusd_epi32 *\(' "$d"; then
-            echo "rten-gemm at $d still calls _mm512_dpbusd_epi32 after patching" >&2
-            exit 1
-          fi
-          # The replacement is inline asm of this instruction; its absence
-          # would mean the patch does not apply to this crate version.
-          if ! grep -qF 'vpdpbusd {result}, {a}, {b}' "$d/src/i8dot.rs"; then
-            echo "rten-gemm at $d shows no vpdpbusd inline asm after patching" >&2
-            exit 1
-          fi
-        done
-      '';
+  # vendored source that nothing compiles.
+  rten-gemm-postPatch = ''
+    rtenGemmDirs=$(find "$cargoDepsCopy" -type d -name "rten-gemm-*") || exit 1
+    if [ -z "$rtenGemmDirs" ]; then
+      echo "no rten-gemm-* crate found in \$cargoDepsCopy=$cargoDepsCopy; the rten-gemm patch cannot apply" >&2
+      exit 1
+    fi
+    for d in $rtenGemmDirs; do
+      patch -p1 --directory="$d" < ${../patches/rten-gemm-no-vnni.patch}
+      # The patch removes this intrinsic's use line and its call in
+      # src/i8dot.rs, so a build that would hit the signature mismatch is
+      # gone. (The patch's own added comment still names the intrinsic,
+      # so the checks look for the value line and the use with the
+      # paren'ed call, not the bare name.)
+      if grep -rqF 'use std::arch::x86_64::_mm512_dpbusd_epi32' "$d"; then
+        echo "rten-gemm at $d still uses the _mm512_dpbusd_epi32 intrinsic after patching" >&2
+        exit 1
+      fi
+      if grep -rqE '_mm512_dpbusd_epi32 *\(' "$d"; then
+        echo "rten-gemm at $d still calls _mm512_dpbusd_epi32 after patching" >&2
+        exit 1
+      fi
+      # The replacement is inline asm of this instruction; its absence
+      # would mean the patch does not apply to this crate version.
+      if ! grep -qF 'vpdpbusd {result}, {a}, {b}' "$d/src/i8dot.rs"; then
+        echo "rten-gemm at $d shows no vpdpbusd inline asm after patching" >&2
+        exit 1
+      fi
+    done
+  '';
 
   # What GPUI dlopens at run time, for derisk-gpui and the Agent: Wayland and
   # X11, the font list, and Vulkan's loader (its ICDs come from

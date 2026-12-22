@@ -12,7 +12,7 @@
 # IOMMU is what keeps it from the rest of memory, kernel-hardening.nix) and
 # lockdown and module signatures (it boots the host's kernel, which forces
 # module signatures, and lockdown when the host's build asks for it).
-{ isx86, falseProgram }:
+{ falseProgram }:
 
 {
   kernelParams = [
@@ -37,33 +37,26 @@
     # them can only be complete without.
     "mitigations=auto,nosmt"
     "nosmt=force"
-  ]
-  ++ (
-    if isx86 then
-      [
-        "vsyscall=none"
-        "vdso32=0"
-        "ia32_emulation=0"
-        "cfi=kcfi"
-        "spectre_v2=on"
-        "spectre_bhi=on"
-        "pti=on"
-        "spec_store_bypass_disable=on"
-        "ssbd=force-on"
-        "l1tf=full,force"
-        "mds=full,nosmt"
-        "tsx=off"
-        "tsx_async_abort=full,nosmt"
-        "l1d_flush=on"
-        "mmio_stale_data=full,nosmt"
-        "retbleed=auto,nosmt"
-        "gather_data_sampling=force"
-        "reg_file_data_sampling=on"
-        "indirect_target_selection=force"
-      ]
-    else
-      [ "kpti=1" ]
-  );
+    "vsyscall=none"
+    "vdso32=0"
+    "ia32_emulation=0"
+    "cfi=kcfi"
+    "spectre_v2=on"
+    "spectre_bhi=on"
+    "pti=on"
+    "spec_store_bypass_disable=on"
+    "ssbd=force-on"
+    "l1tf=full,force"
+    "mds=full,nosmt"
+    "tsx=off"
+    "tsx_async_abort=full,nosmt"
+    "l1d_flush=on"
+    "mmio_stale_data=full,nosmt"
+    "retbleed=auto,nosmt"
+    "gather_data_sampling=force"
+    "reg_file_data_sampling=on"
+    "indirect_target_selection=force"
+  ];
 
   sysctl = {
     # What the kernel tells whom.

@@ -13,7 +13,7 @@ nix build .#installer --impure  # the installer ISO, which installs the channel'
                                # newest release, not this build
 nix build .#release --impure    # the files CI publishes
 nix run .#vm --impure           # boot the image in QEMU with UEFI firmware
-nix flake check        # both architectures, the losos-security and
+nix flake check        # the configuration, the losos-security and
                        # losos-installer tests, and a VM boot test on a KVM builder
 ```
 
@@ -53,13 +53,10 @@ fetches a dependency's history:
 
 ## Check a change to `nixos/`
 
-Evaluate every target. This runs every module and assertion without building an
-image:
+Evaluate the image. This runs every module and assertion without building it:
 
 ```sh
 nix eval --raw .#nixosConfigurations.losos-desktop-x86_64.config.system.build.toplevel.drvPath
-nix eval --raw .#nixosConfigurations.losos-desktop-aarch64.config.system.build.toplevel.drvPath
-nix eval --raw .#nixosConfigurations.losos-desktop-gsi-aarch64.config.system.build.toplevel.drvPath
 ```
 
 `nix fmt` formats the Nix files. CI runs `nix fmt -- --ci`.
@@ -88,8 +85,7 @@ and keep workspaces of their own for now.
 
 ## glibc and stock packages
 
-`flake.nix` selects nixpkgs' standard `x86_64-linux` and `aarch64-linux`
-platforms, and the NixOS configuration uses nixpkgs' stock glibc packages. The
+`flake.nix` selects nixpkgs' standard `x86_64-linux` platform, and the NixOS configuration uses nixpkgs' stock glibc packages. The
 only overlay adds this repository's own packages. GTK, Qt and the rest of
 nixpkgs keep nixpkgs' defaults, so they substitute from cache.nixos.org. glibc's
 NSS lets account lookups see systemd-homed users through `nss-systemd` and the

@@ -119,7 +119,6 @@ pub(crate) struct Engine {
     keys: HashMap<u64, Asking>,
     next_key: u64,
     home: String,
-    desktop_agent: String,
     started: Instant,
     /// What the window last pasted into WebKit's clipboard, so that
     /// putting it there is not mistaken for the page copying it; shared
@@ -296,7 +295,6 @@ pub fn run(commands: Receiver<Command>, events: Events, options: Options) {
     // when danube::engine traces.
     let settings = webkit::Settings::new(false, tracing::enabled!(tracing::Level::TRACE));
     settings.set_application("Danube", env!("CARGO_PKG_VERSION"));
-    let desktop_agent = settings.user_agent();
 
     let pasted = Rc::new(RefCell::new(None));
     let ours = pasted.clone();
@@ -366,7 +364,6 @@ pub fn run(commands: Receiver<Command>, events: Events, options: Options) {
         keys: HashMap::new(),
         next_key: 1,
         home: options.settings.home.clone(),
-        desktop_agent,
         started: Instant::now(),
         pasted,
         extensions,
@@ -526,20 +523,6 @@ impl Engine {
                     asking.reply.value(&answer);
                 }
                 emit(Event::KeyDone(id));
-            }
-            Command::Phone(phone) => {
-                let agent = if phone {
-                    // What phone sites look for: "Mobile", and "Android"
-                    // for the many that only check for it. The engine is
-                    // still WebKit's, as the rest of the string says.
-                    format!(
-                        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile Safari/605.1.15 Danube/{}",
-                        env!("CARGO_PKG_VERSION")
-                    )
-                } else {
-                    self.desktop_agent.clone()
-                };
-                self.settings.set_user_agent(&agent);
             }
             Command::Extensions(command) => {
                 runtime::with(self, |rt, e| rt.command(e, command));
@@ -1276,8 +1259,7 @@ impl Engine {
             // What WebKit sent: a page's referrer policy is already in it,
             // so a download it would have sent none for gets none here.
             referer: download.request_header("Referer"),
-            // The page's own, the phone's when the window is laid out
-            // for one.
+            // The page's own.
             user_agent: self.settings.user_agent(),
         };
         let tab = download

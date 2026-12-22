@@ -66,7 +66,7 @@ let
     text = ''
       export LOSOS_ID=${lib.escapeShellArg id}
       export LOSOS_NAME=${lib.escapeShellArg config.system.nixos.distroName}
-      export LOSOS_BIOS=${if arch.name == "x86_64" then "1" else "0"}
+      export LOSOS_BIOS=1
       export LOSOS_LIMINE=${pkgs.limine}
       export LOSOS_WALLPAPER=${wallpaper}
       ${builtins.readFile ./limine-menu.sh}
@@ -109,8 +109,6 @@ let
       "/limine.conf" = stubConf;
       "/EFI/BOOT/limine.conf" = stubConf;
       "/EFI/losos/limine.conf" = stubConf;
-    }
-    // lib.optionalAttrs (arch.name == "x86_64") {
       "/limine-bios.sys" = "${pkgs.limine}/share/limine/limine-bios.sys";
     }
     // lib.optionalAttrs sb.enable {
@@ -230,7 +228,7 @@ let
   # its base-revision string; the GRUB an older install still starts,
   # recognised by the variable its early config set; or the systemd-boot
   # older installs started with. EFI/BOOT/BOOT<ARCH>.EFI on a disk the
-  # Windows installer set up is Windows', and stays so. On an x86_64 disk
+  # Windows installer set up is Windows', and stays so. On a disk
   # with a BIOS boot partition it reinstalls Limine's BIOS stage too.
   # EFI/losos/installed records what it installed last, so a boot with
   # nothing new writes nothing.
@@ -332,20 +330,18 @@ let
         echo "Removed EFI/losos/grubenv."
       fi
       ${lib.getExe limineMenu} --esp "$esp"
-      ${lib.optionalString (arch.name == "x86_64") ''
-        source=$(findmnt --noheadings --raw --output SOURCE --types vfat --mountpoint "$esp")
-        disk=/dev/$(lsblk --noheadings --nodeps --output PKNAME "$source")
-        idx=$(sfdisk --json "$disk" | jq -r '
-          .partitiontable.partitions
-          | to_entries[]
-          | select(.value.type | ascii_downcase == "21686148-6449-6e6f-744e-656564454649")
-          | .key + 1' | head -n 1)
-        if [ -n "$idx" ]; then
-          put ${pkgs.limine}/share/limine/limine-bios.sys "$esp/limine-bios.sys"
-          ${pkgs.limine}/bin/limine bios-install "$disk" "$idx"
-          echo "Installed Limine's BIOS boot code on $disk."
-        fi
-      ''}
+      source=$(findmnt --noheadings --raw --output SOURCE --types vfat --mountpoint "$esp")
+      disk=/dev/$(lsblk --noheadings --nodeps --output PKNAME "$source")
+      idx=$(sfdisk --json "$disk" | jq -r '
+        .partitiontable.partitions
+        | to_entries[]
+        | select(.value.type | ascii_downcase == "21686148-6449-6e6f-744e-656564454649")
+        | .key + 1' | head -n 1)
+      if [ -n "$idx" ]; then
+        put ${pkgs.limine}/share/limine/limine-bios.sys "$esp/limine-bios.sys"
+        ${pkgs.limine}/bin/limine bios-install "$disk" "$idx"
+        echo "Installed Limine's BIOS boot code on $disk."
+      fi
 
       [ -e "$record" ] || created EFI/losos/installed
       printf '%s\n' "$stamp" > "$record.new"
@@ -414,7 +410,7 @@ in
   };
 
   # image.nix and the installer run this on the disk after its UKIs are
-  # copied. It writes limine.conf, and on x86_64 installs Limine's BIOS
+  # copied. It writes limine.conf and installs Limine's BIOS
   # boot code. The ESP need not be mounted: the program reads the disk.
   system.build.limineInstall = limineMenu;
 

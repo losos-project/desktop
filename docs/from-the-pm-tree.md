@@ -21,7 +21,7 @@
 | `50-losos-factory-reset.rules` | `security.polkit.extraConfig` in `disk.nix` | same rule |
 | `losos-selftest.service`, `losos-ota-test.service` | nothing | no test booted with either; the selftest made an ordering cycle that could drop `boot-complete.target`, see `nixos/modules/default.nix` |
 | `recipes/10-core/losos-release` | `system.nixos.distroId`, `system.image.*` | NixOS writes os-release itself, with `IMAGE_VERSION` |
-| `manifest/architectures.yaml` | `losos.arch` in `options.nix` | x86_64 and aarch64 |
+| `manifest/architectures.yaml` | `losos.arch` in `options.nix` | x86_64 only |
 | `tools/configure --version --channel` | `losos.version`, `losos.channel` | the flake derives the version from the commit date |
 | `tools/vm-test` | `nixos/tests/boot.nix` | boots the real image under UEFI |
 | `tools/` gates, `Containerfile`, `./do` | `nix flake check`, `nix fmt` | the gates checked generated recipes against pm's fingerprint table, and neither exists now |

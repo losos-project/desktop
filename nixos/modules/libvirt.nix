@@ -9,9 +9,6 @@
 # partition, so the verity /usr and the update model are untouched, and nothing
 # in it is per machine: a PC without hardware virtualisation gets the same
 # image, and libvirt reports that its QEMU emulates rather than runs on KVM.
-#
-# The GSI does not import this (nixos/halium/): most phones' kernels have no
-# KVM, so apps there keep running on the host.
 {
   config,
   lib,

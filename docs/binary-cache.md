@@ -30,13 +30,8 @@ fetches. It serves four things from this project's GHCR namespace:
   each channel's newest GitHub release instead. They go through an index on
   the documentation site and a service on the machine that joins split
   files, as [Releases](releases.md#updating-from-github-releases) explains.
-- **The web flasher's files.** `/flasher/<channel>/<arch>/<file>` serves the
-  same release's `_gsi-` files and `SHA256SUMS`. It streams them one byte
-  range at a time instead of redirecting, because a page on another origin
-  cannot read GHCR's storage. [Web flasher](web-flasher.md) has the details.
-  Every read the proxy answers carries `Access-Control-Allow-Origin: *`.
 
-![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage and streams the GSI's files to the web flasher; each nightly is also a GitHub release](images/binary-cache.svg)
+![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
 
 CI does not read the cache through the public deployment. Each build job
 runs the same handler with node on its own runner, `proxy/serve.ts` at
@@ -65,7 +60,7 @@ Five things are set up once, outside the repository:
 
 1. **Vercel (optional for the binary cache).** A deployment with root
    directory `proxy/` and `GHCR_REPOSITORY=dasmatus/losos-desktop` hosts the
-   proxy's update, flasher, ping and shared-cache HTTP routes. Direct Nix cache
+   proxy's update, ping and shared-cache HTTP routes. Direct Nix cache
    consumers can pull `nix-cache:<store hash>` from GHCR with `oras` and do
    not need this deployment for cache substitution. `vercel.json` has the
    rest. Its build installs a pinned Rust with rustup when Rust is missing,

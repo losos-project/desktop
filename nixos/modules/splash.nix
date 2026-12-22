@@ -19,9 +19,6 @@
 #
 # The pictures and the Plymouth plumbing come from losos-project/common
 # (losos.common.branding); what the screen draws and says is the desktop's.
-#
-# Halium phones boot through Android's boot loader and draw nothing until
-# the compositor starts, so nixos/halium does not import this.
 {
   config,
   lib,

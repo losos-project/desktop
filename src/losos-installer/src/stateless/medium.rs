@@ -147,7 +147,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("stateless.json");
         assert!(Medium::read(&path).is_none(), "no manifest: the image");
-        fs::write(&path, r#"{"arch":"aarch64","disko":[{"bios":false,"drives":1,"path":"/nix/store/d","tpm":true}],
+        fs::write(&path, r#"{"arch":"x86_64","disko":[{"bios":false,"drives":1,"path":"/nix/store/d","tpm":true}],
           "keyfile":"/etc/keys/persist-keyfile","links":"/dev/losos-install","luks":"/dev/persist-vg/persist",
           "mount":"/mnt","path":"/nix/store/b/bin","persist":"persist","registration":"/nix/store/r/registration",
           "source":"/nix/store/s","systems":[{"bios":false,"path":"/nix/store/t","tpm":true}]}"#).unwrap();

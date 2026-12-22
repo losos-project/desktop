@@ -1,9 +1,6 @@
 # derisk's Agent (docs/agent.md), on the PC image, which is the desktop and
 # tablet image alike, and in a machine of each person's own rather than in
-# their session (docs/agent.md, "Its own machine"). The Halium image goes
-# without: it is one image for every Treble phone, and the Agent's window,
-# three columns at least 900 logical pixels wide, does not fit a screen
-# under 600 on its short side.
+# their session (docs/agent.md, "Its own machine").
 #
 # The Agent runs Claude Code, which runs whatever it decides to, with the
 # person's say-so or without. In their session that was everything they
@@ -85,9 +82,7 @@ let
       <memory unit='MiB'>2048</memory>
       <vcpu>2</vcpu>
       <os>
-        <type arch='${pkgs.stdenv.hostPlatform.qemuArch}' machine='${
-          if pkgs.stdenv.hostPlatform.isx86 then "q35" else "virt"
-        }'>hvm</type>
+        <type arch='x86_64' machine='q35'>hvm</type>
         <kernel>${
           # The image's kernel image, which carries every module's
           # certificate (kernel-hardening.nix), as service-machines.nix boots.

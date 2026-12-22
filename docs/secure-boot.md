@@ -81,7 +81,7 @@ Secure Boot"` shows the kernel loading LosOS's certificate from the MOK list.
 
 | File | What it is |
 | --- | --- |
-| `EFI/BOOT/BOOTX64.EFI` (`BOOTAA64.EFI` on arm64) | shim, at the path firmware starts with no boot entry |
+| `EFI/BOOT/BOOTX64.EFI` | shim, at the path firmware starts with no boot entry |
 | `EFI/BOOT/grubx64.efi` | Limine, signed with LosOS's key, which shim starts. The name stays `grub`, because that is the file shim loads |
 | `EFI/BOOT/mmx64.efi` | MokManager, which shim starts when Limine fails its check |
 | `EFI/losos/shimx64.efi`, `grubx64.efi`, `mmx64.efi` | the same three, for a firmware entry of LosOS's own |
@@ -111,10 +111,8 @@ from Fedora's build system (`nixos/pkgs/shim-signed.nix`). shim and
 MokManager are copied out of Fedora's package unchanged, since changing a
 byte would break Microsoft's signature.
 
-- The x86_64 shim is signed by Microsoft's UEFI CA 2011 and its 2023
+- The shim is signed by Microsoft's UEFI CA 2011 and its 2023
   successor, so firmware trusting either starts it.
-- The arm64 shim is signed by the 2023 CA alone. An arm64 PC whose firmware
-  trusts only the 2011 CA does not start it.
 - shim carries Fedora's certificate as well as the MOK list, so on a
   machine that trusts Microsoft's third-party CA it also starts Fedora's own
   GRUB and kernels. That machine already starts any distribution's shim, so

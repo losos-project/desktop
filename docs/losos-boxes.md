@@ -5,11 +5,10 @@ running Nextcloud and Forgejo, with no SSH and no shell, managed from its admin
 pages in a browser or from `losos`, its terminal client. LosOS Desktop finds
 boxes on the local network and offers each one on the desktop.
 
-On a PC this all happens in one [machine](hypervisor.md), the LosOS boxes
+This all happens in one [machine](hypervisor.md), the LosOS boxes
 machine, not on the host. It finds the boxes, holds `losos` with its keys and
 tokens, opens the admin pages, and carries the other machines' connections to
-boxes. The host only lends it its resolver. A phone has no machines, so the
-session does the work itself ([On a phone](#on-a-phone)).
+boxes. The host only lends it its resolver.
 
 ## The LosOS boxes machine
 
@@ -131,13 +130,6 @@ ports 80 and 443 go through the machine, because that is where a box serves its
 admin pages, cloud and Git. An app's own port on a box is reached directly, and
 nothing stops a machine from connecting to a box address it already knows.
 
-## On a phone
-
-The GSI has no machines, so the session runs `losos-boxes watch` itself and
-carries `losos`. Each box is an app on the phone. Opening it opens the admin
-pages in the default browser, and its action, **Manage in the terminal**, opens
-`losos`.
-
 ## In the command palette
 
 derisk's command palette also searches the files of the boxes `losos` is signed
@@ -150,11 +142,10 @@ both in the default browser.
 
 `losos-boxes search <text>` runs `losos hosts`, then `losos call GET
 /api/cloud/text` and `/api/git/text` on up to three boxes in parallel, and
-prints the rows as JSON. On a PC it runs in the LosOS boxes machine, where
+prints the rows as JSON. It runs in the LosOS boxes machine, where
 `losos` and its tokens are: derisk runs `losos-boxes-search` there through the
 guest agent, as the machine's user on that user's bus. derisk searches only
-while the machine is running and never starts it for a search. On a phone,
-derisk runs `losos-boxes search` in the session.
+while the machine is running and never starts it for a search.
 
 A search never prompts. Asking a locked keyring for tokens would pop up a
 password window, so while the keyring is locked the search finds nothing. It
@@ -184,7 +175,7 @@ losos
 
 `losos` keeps keys and tokens in the Secret Service through libsecret's
 `secret-tool` and never writes them to a file. GNOME Keyring provides the
-Secret Service in the LosOS boxes machine and in a phone's session. Nobody
+Secret Service in the LosOS boxes machine. Nobody
 signs in to the machine, so the host keeps a random keyring password for it in
 `/var/lib/losos-boxes/keyrings/`, created the first time the machine asks and
 readable only by the relay's account. At every boot the machine fetches it on
@@ -218,8 +209,8 @@ edge over TLS and a pseudo terminal, run in the LosOS repository's CI.
 builds it with its unit tests. Three VM tests cover it:
 
 - `nixos/tests/losos-boxes.nix` boots two boxes, as far as mDNS and nginx go,
-  one announcing `_losos._tcp` and one older, plus a phone session with
-  resolved and no Avahi. The session lists both, writes their entries, and
+  one announcing `_losos._tcp` and one older, plus a desktop with
+  resolved and no Avahi. The desktop lists both, writes their entries, and
   drops the first one's entry when it leaves the network.
 - `nixos/tests/losos-box.nix` boots a real box from the pinned commit's modules,
   with lososd, LosOS Login, LosOS Cloud and LosOS Git, claimed as the setup

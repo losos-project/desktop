@@ -11,10 +11,10 @@
 #
 #   system.build.image             the disk as systemd-repart makes it
 #   system.build.disk              the OS as a disk: write it to a disk and
-#                                  boot, on UEFI or (x86_64) a legacy BIOS
+#                                  boot, on UEFI or a legacy BIOS
 #   system.build.releaseArtifacts  what systemd-sysupdate downloads, plus the
 #                                  disk image, the installer ISO
-#                                  (installer.nix) and, on x86_64, the
+#                                  (installer.nix) and the
 #                                  Windows installer (windows-installer.nix),
 #                                  with SHA256SUMS
 #
@@ -139,7 +139,7 @@ in
   # how the initrd finds /usr from usrhash= on the command line, and
   # sysupdate gives a partition the UUID its source's name carries (@u).
   # The image with the image's own version's kernel, initrd and command
-  # line on the ESP beside its UKI (uki-files.nix), and on x86_64 Limine
+  # line on the ESP beside its UKI (uki-files.nix), and Limine
   # in the MBR and the BIOS boot partition (bios.nix). Added afterwards
   # rather than given to repart, because the command line carries the
   # usrhash= repart only reports once /usr is built, and the ESP is made
@@ -254,15 +254,12 @@ in
           || cp -a --no-preserve=ownership,mode ${config.system.build.updateImages}/. .
 
         xz --threads=$NIX_BUILD_CORES -c ${image}/${raw} > ${prefix}_${arch.name}.raw.xz
-        # A link, not a copy: the store already holds the ISO, and the aarch64
-        # release that adds the GSI would copy it once more. Readers follow the
+        # A link, not a copy: the store already holds the ISO. Readers follow the
         # link (sha256sum, cp, a web server), and it keeps the ISO alive as
         # long as this output is.
         ln -s ${config.system.build.installerIso} ${prefix}_${arch.name}-installer.iso
-        ${lib.optionalString (config.system.build ? windowsInstaller) ''
-          cp ${config.system.build.windowsInstaller}/bin/losos-windows-installer.exe \
-            ${prefix}_${arch.name}-windows-installer.exe
-        ''}
+        cp ${config.system.build.windowsInstaller}/bin/losos-windows-installer.exe \
+          ${prefix}_${arch.name}-windows-installer.exe
 
         sha256sum -- * > SHA256SUMS
       '';

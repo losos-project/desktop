@@ -1,7 +1,7 @@
 # Trying it in quickemu
 
 [quickemu](https://github.com/quickemu-project/quickemu) runs a VM from a
-short config file. `quickemu/` has one for each architecture. Both describe
+short config file. `quickemu/losos-desktop-x86_64.conf` describes
 the PC LosOS expects, not the smallest one it boots on:
 
 | | |
@@ -33,7 +33,7 @@ default, and it leaves most of the rest to `/home`. 8 GB of RAM is twice what
 quickemu needs `swtpm` beside QEMU for the TPM. The installer ISO is in every
 nightly release on [the releases
 page](https://github.com/losos-project/desktop/releases), as
-`losos-desktop_<version>_<arch>-installer.iso`. Save it next to the config,
+`losos-desktop_<version>_x86_64-installer.iso`. Save it next to the config,
 under the name the config gives it:
 
 ```sh
@@ -46,13 +46,7 @@ quickemu --vm losos-desktop-x86_64.conf
 The first start creates the disk and boots [the installer](installer.md),
 which installs the channel's newest release over the network. quickemu
 attaches the ISO only while the disk is still empty, so every later start
-boots the installed system. On an aarch64 host, use
-`losos-desktop-aarch64.conf` and the aarch64 ISO the same way.
-
-> [!WARNING]
-> quickemu will also run it on an x86_64 host, emulated, but that is too
-> slow to install from. In one try, the installer's initrd gave up
-> waiting for its CD after 90 seconds.
+boots the installed system.
 
 The TPM only counts if the firmware can use it too. quickemu takes OVMF
 from the host, and nixpkgs builds the OVMF that quickemu picks for Secure
