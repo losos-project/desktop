@@ -1,14 +1,14 @@
 // Writes each channel's newest GitHub release into the published site, as
-// updates/<channel>/<arch>/index: one line per file sysupdate asks for, its
+// updates/<channel>/x86_64/index: one line per file sysupdate asks for, its
 // size in bytes, and the release asset URLs that make it up, in order.
 //
 //   SHA256SUMS 1096 https://github.com/<repo>/releases/download/<tag>/SHA256SUMS-x86_64
 //   losos-desktop_..._usr-x86-64_<uuid>.raw.xz 2621440000 https://...part-00 https://...part-01
 //
 // GitHub Pages can only serve files, and sysupdate wants one URL with a
-// SHA256SUMS and whole files under it, which a release is not: each
-// architecture's manifest is SHA256SUMS-<arch>, and a file of 2 GiB or more
-// is split into .part-NN assets (ci.yml, publish). So the image runs
+// SHA256SUMS and whole files under it, which a release is not: its manifest
+// is SHA256SUMS-x86_64, and a file of 2 GiB or more is split into .part-NN
+// assets (ci.yml, publish). So the image runs
 // losos-update-source on 127.0.0.1 (nixos/modules/update-source.nix), which
 // reads this index and streams the assets to sysupdate as the files it asked
 // for. Nothing here is trusted: sysupdate checks SHA256SUMS's signature and
@@ -22,7 +22,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const ARCHES = ['x86_64', 'aarch64'];
+const ARCH = 'x86_64';
 
 // The channel a release belongs to: its cadence, which ci.yml's publish job
 // puts in front of the version stamp of its tag. A nightly is a
@@ -41,17 +41,18 @@ function channel(release) {
 // Code point order, as `sort` would give strings, whatever the locale.
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// The index of one architecture of a release, or null when the release has
-// none of that architecture. Mirrors src/losos-installer/src/github.rs's
-// `files`, which serves a release to the installer the same way.
-function index(release, arch) {
-  const manifest = `SHA256SUMS-${arch}`;
+// A release's index, or null when it has no signed manifest. A release from
+// before ARM support was dropped also carries aarch64's files. Mirrors
+// src/losos-installer/src/github.rs's `files`, which serves a release to the
+// installer the same way.
+function index(release) {
+  const manifest = `SHA256SUMS-${ARCH}`;
   const files = new Map();
   for (const asset of release.assets) {
     let name = asset.name;
     if (name === manifest) name = 'SHA256SUMS';
     else if (name === `${manifest}.gpg`) name = 'SHA256SUMS.gpg';
-    // The other architecture's manifest.
+    // aarch64's manifest, in an older release.
     else if (name.startsWith('SHA256SUMS')) continue;
     else {
       const part = name.match(/^(.+)\.part-[0-9]+$/);
@@ -70,49 +71,31 @@ function index(release, arch) {
   return `${lines.join('\n')}\n`;
 }
 
-// Each channel's newest release that carries the architecture, newest first
-// as the API lists them.
+// Each channel's newest release with an index, newest first as the API lists
+// them.
 function pick(releases) {
   const out = {};
   for (const release of releases) {
     const name = channel(release);
     if (!name) continue;
-    for (const arch of ARCHES) {
-      const key = `${name}/${arch}`;
-      if (out[key]) continue;
-      const text = index(release, arch);
-      if (text) out[key] = { tag: release.tag_name, url: release.html_url, text };
-    }
+    const key = `${name}/${ARCH}`;
+    if (out[key]) continue;
+    const text = index(release);
+    if (text) out[key] = { tag: release.tag_name, text };
   }
   return out;
 }
 
-// Each channel's pick, fetched once per build for both this plugin and the
-// flasher's config; empty without GITHUB_REPOSITORY.
-let once;
-function picked() {
+// Each channel's pick; empty without GITHUB_REPOSITORY.
+async function picked() {
   const repository = process.env.GITHUB_REPOSITORY;
-  if (!repository || process.env.DOCS_OFFLINE) return Promise.resolve({});
-  once ??= releases(repository).then(pick);
-  return once;
-}
-
-// The newest release page of each channel that has the GSI's architecture,
-// for the web flasher. Without a proxy it sends the person there, since a
-// page cannot read release assets itself: GitHub serves them without CORS
-// headers.
-async function flasherReleases() {
-  const out = {};
-  for (const [key, { tag, url }] of Object.entries(await picked())) {
-    const [name, arch] = key.split('/');
-    if (arch === 'aarch64') out[name] = { tag, url };
-  }
-  return out;
+  if (!repository || process.env.DOCS_OFFLINE) return {};
+  return pick(await releases(repository));
 }
 
 // Every release, newest first, a page at a time. Nightlies come several a
 // day, so a yearly release is soon hundreds of releases down the list; the
-// pages stop once every channel has its pick on both architectures.
+// pages stop once every channel has its pick.
 async function releases(repository) {
   const api = process.env.GITHUB_API_URL || 'https://api.github.com';
   const headers = { accept: 'application/vnd.github+json' };
@@ -125,7 +108,7 @@ async function releases(repository) {
     const batch = await response.json();
     all.push(...batch);
     if (batch.length < 100) return all;
-    if (Object.keys(pick(all)).length === CHANNELS.length * ARCHES.length) return all;
+    if (Object.keys(pick(all)).length === CHANNELS.length) return all;
   }
 }
 
@@ -144,4 +127,3 @@ module.exports = () => ({
 module.exports.pick = pick;
 module.exports.channel = channel;
 module.exports.CHANNELS = CHANNELS;
-module.exports.flasherReleases = flasherReleases;

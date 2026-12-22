@@ -53,8 +53,7 @@ in
   options.losos.eidSignin = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      # The eID klient is built for x86_64 alone.
-      default = pkgs.stdenv.hostPlatform.isx86_64;
+      default = true;
       description = "Whether a person can sign in with the Slovak eID card.";
     };
     machine = lib.mkOption {

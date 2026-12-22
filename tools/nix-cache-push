@@ -169,7 +169,7 @@ export -f push_one
 # all of it, so the work goes in batches: copy, push, delete the NARs, then the
 # next batch. Counting to --batch is not enough. After a finished image, 200
 # paths were a second copy of the biggest outputs and the runner's disk filled
-# (aarch64, "No space left on device") before the release could be uploaded.
+# ("No space left on device") before the release could be uploaded.
 # Each batch also stops at a quarter of the free space, measured again after
 # the NARs are deleted. One path bigger than that is a batch by itself: the
 # image has to be copied whole or not at all. zstd is what nix writes and
@@ -229,7 +229,7 @@ while read -r size path; do
   # A path the disk cannot hold even alone, NAR and the copy's own scratch
   # both, is skipped rather than staged into a nearly full disk: nix copy
   # writes each NAR whole, and a release directory of 25G against a few G
-  # of free space filled the aarch64 runner's disk ("No space left on
+  # of free space filled the runner's disk ("No space left on
   # device") after everything else had already pushed. Nothing is staged
   # when the free space cannot hold it.
   if [ "$chunk_n" = 0 ] && [ "$size" -gt "$cap" ]; then

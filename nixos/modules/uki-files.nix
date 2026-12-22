@@ -3,17 +3,13 @@
 # not simply chainload the UKI:
 #
 #   .cmdline its command line, one line, on every PC
-#   .linux   its kernel, x86_64 only
-#   .initrd  its initrd, x86_64 only
+#   .linux   its kernel
+#   .initrd  its initrd
 #
-# An x86_64 BIOS cannot run a UKI, which is an EFI program, so there Limine
+# A BIOS cannot run a UKI, which is an EFI program, so there Limine
 # starts the kernel and initrd with that command line (bios.nix,
 # limine-menu.sh). On UEFI, Limine chainloads the UKI and systemd-stub
-# starts the kernel with the command line built into it. aarch64 has no
-# BIOS, and its kernel is an uncompressed Image of some 70 MiB, which two
-# versions of beside two UKIs would nearly fill the 512M ESP with, so it
-# ships the command line and not the kernel. The command line is still
-# there for a menu that boots the kernel beside the UKI.
+# starts the kernel with the command line built into it.
 {
   config,
   lib,
@@ -29,8 +25,6 @@ let
 
   suffixes = [
     "cmdline"
-  ]
-  ++ lib.optionals (arch.name == "x86_64") [
     "linux"
     "initrd"
   ];
@@ -96,19 +90,12 @@ let
 
         mkdir $out
         printf '%s\n' "$cmdline" > $out/${id}_${version}.cmdline
-        ${lib.optionalString (arch.name == "x86_64") ''
-          cp ${config.boot.uki.settings.UKI.Linux} $out/${id}_${version}.linux
-          cp ${config.boot.uki.settings.UKI.Initrd} $out/${id}_${version}.initrd
-        ''}
+        cp ${config.boot.uki.settings.UKI.Linux} $out/${id}_${version}.linux
+        cp ${config.boot.uki.settings.UKI.Initrd} $out/${id}_${version}.initrd
       '';
 
-  # The release's name for each of them. Both architectures' files go up to
-  # one GitHub release, where every name has to be its own, so aarch64's
-  # carry the architecture. x86_64's keep the names they had while only
-  # x86_64 had them, because the x86_64 machines already installed look for
-  # those.
-  releaseName =
-    suffix: if arch.name == "x86_64" then "${id}_@v.${suffix}" else "${id}_@v_${arch.name}.${suffix}";
+  # The release's name for each of them.
+  releaseName = suffix: "${id}_@v.${suffix}";
 
   releaseFiles = pkgs.runCommand "${id}_${version}-uki-files-release" { } ''
     mkdir $out
@@ -149,8 +136,6 @@ in
 
   systemd.sysupdate.transfers = {
     "42-uki-cmdline" = transfer "cmdline";
-  }
-  // lib.optionalAttrs (arch.name == "x86_64") {
     "40-uki-linux" = transfer "linux";
     "41-uki-initrd" = transfer "initrd";
   };

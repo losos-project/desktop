@@ -18,10 +18,6 @@ in
         assertion = cfg.drives != [ ];
         message = "losos.storage.drives must list at least one drive.";
       }
-      {
-        assertion = cfg.bios -> config.nixpkgs.hostPlatform.isx86_64;
-        message = "losos.storage.bios: only an x86_64 PC starts by legacy BIOS.";
-      }
     ];
 
     losos.common.disko = {

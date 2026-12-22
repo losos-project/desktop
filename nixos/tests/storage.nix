@@ -2,7 +2,7 @@
 # under a TPM2 token, and one drive with the key file in the initrd on a
 # legacy BIOS; and the whole desktop with the switch on, which carries Nix
 # and rebuilds itself (rebuild.nix) and boots by GRUB with boot assessment
-# (grub.nix), while the image and the GSI do not. The
+# (grub.nix), while the image does not. The
 # check exists only if its assertions held; formatting a disk needs a VM.
 {
   pkgs,
@@ -48,7 +48,7 @@ let
   keyFile = evaluate {
     drives = [ "/dev/sda" ];
     tpm = false;
-    bios = pkgs.stdenv.hostPlatform.isx86_64;
+    bios = true;
   };
 
   luks = c: c.boot.initrd.luks.devices.persist;
@@ -56,8 +56,7 @@ let
   failing = c: map (a: a.message) (lib.filter (a: !a.assertion) c.assertions);
   persisted = map (d: d.directory) tpm.environment.persistence."/persist".directories;
 
-  arch = pkgs.stdenv.hostPlatform.parsed.cpu.name;
-  image = self.nixosConfigurations."losos-desktop-${arch}";
+  image = self.nixosConfigurations.losos-desktop-x86_64;
   stateless =
     (image.extendModules {
       modules = [
@@ -84,7 +83,6 @@ let
     }).config.boot.loader.grub.devices;
   upgrade = stateless.system.autoUpgrade;
   gate = stateless.losos.common.bootAssessment.healthGate;
-  gsi = self.nixosConfigurations.losos-desktop-gsi-aarch64.config;
 in
 assert lib.all lib.id [
   (assertMsg (tpm.fileSystems."/".fsType == "tmpfs") "/ is not a tmpfs")
@@ -112,18 +110,15 @@ assert lib.all lib.id [
   (builtins.seq tpm.system.build.diskoScript.drvPath true)
   (assertMsg (stateless.nix.enable && stateless.system.switch.enable) "the desktop cannot rebuild")
   (assertMsg (
-    upgrade.flake == "git+file:///etc/nixos#losos-desktop-${arch}"
+    upgrade.flake == "git+file:///etc/nixos#losos-desktop-x86_64"
   ) "the rebuild names another configuration")
   (assertMsg (lib.elem "--impure" upgrade.flags) "the rebuild cannot read install-target.nix")
   (assertMsg (!upgrade.allowReboot) "the desktop reboots under its person")
   (assertMsg stateless.nix.gc.automatic "old generations are never deleted")
   (assertMsg (!image.config.nix.enable && !image.config.system.switch.enable) "the image carries Nix")
-  (assertMsg (!gsi.nix.enable) "the GSI carries Nix")
   (assertMsg (stateless.boot.loader.grub.enable && stateless.boot.loader.grub.efiSupport) "no GRUB")
   (assertMsg (stateless.boot.loader.grub.devices == [ "nodev" ]) "GRUB goes to an MBR on UEFI")
-  (assertMsg (
-    !pkgs.stdenv.hostPlatform.isx86_64 || biosGrub == [ "/dev/sda" ]
-  ) "GRUB misses the BIOS boot partition")
+  (assertMsg (biosGrub == [ "/dev/sda" ]) "GRUB misses the BIOS boot partition")
   (assertMsg (stateless.boot.initrd.systemd.root == "fstab") "the tmpfs root is not mounted")
   (assertMsg (!stateless.boot.initrd.systemd.repart.enable) "the initrd repartitions disko's disk")
   (assertMsg (!stateless.systemd.services.losos-limine-menu.enable) "Limine's menu is written")

@@ -7,20 +7,11 @@
 #
 # Only pins with a machine-readable upstream move, and only forward, and
 # each check rewrites the hash from the same source it read the version
-# from, so a fetch on an architecture no runner can build never leaves a
-# stale hash behind:
+# from:
 #
 # - wpewebkit: the WPE release of the WebKit version nixpkgs' WebKitGTK
 #   (webkitgtk_6_0) is at, which is what the pin's own comment asks it to
 #   follow. The hash is the new tarball's, downloaded once.
-# - libhybris: master's head, compared forward only. The hash is the tree
-#   NAR that nix flake prefetch reports, which is the same hash fetchgit
-#   pins (checked against a pin that is current).
-# - android-headers: the halium-16.0 branch's head, which every Halium
-#   base from 11 to 16 shares. Same hash rule as libhybris.
-# - halium-gsi: Droidian's newest android-system-gsi-34 in its trixie
-#   repository, with the SHA-256 the repository's Packages file lists, so
-#   the aarch64-only .deb fetch never has to run.
 # - the Android emulator: Google's stable channel, whose repository XML
 #   lists the revision and the archive. The zip is downloaded to hash it,
 #   and Google's listed SHA-1 confirms the download before the pin moves.
@@ -31,8 +22,9 @@
 # reims' chosen commit, and the losos client, which the losos
 # repository's desktop-pin workflow updates in a pull request of its own.
 #
-# The two git pins need gh and a token, as the component input moves in
-# tools/update-lockfiles do; without them they stay where they are.
+# wpewebkit needs gh signed in, as tools/update-lockfiles does; without it
+# the pin stays where it is.
+#
 # Progress goes to stderr; stdout is a Markdown summary.
 set -euo pipefail
 
@@ -63,13 +55,6 @@ pinned_hash() {
   grep -om1 'sha256-[A-Za-z0-9+/]\{43\}=' "$1"
 }
 
-# SRI of the tree a git revision fetches, which is what fetchgit pins.
-# nix flake prefetch hashes the tree itself, so this needs no builder for
-# either architecture.
-git_tree_hash() {
-  nix flake prefetch "git+$1?rev=$2" --json 2>/dev/null | jq -r .hash
-}
-
 # SRI of a file, which is what fetchurl pins: the archive's own hash, not
 # the unpacked tree's. The download stays in $work/dl for the caller to
 # size or checksum.
@@ -88,46 +73,6 @@ hex_to_sri() {
     nix hash convert --hash-algo sha256 --to sri "$1" 2>/dev/null
   else
     nix hash to-sri --type sha256 "$1"
-  fi
-}
-
-# Moves a git pin to a revision and date, rewriting the rev, the
-# -unstable-YYYY-MM-DD the version carries and the tree hash. REPO names
-# the GitHub repository the pin is compared against: forward only, so a
-# pin someone moved past the head on purpose stays. URL is the fetchgit
-# URL, FILE the package file, NAME what the summary calls it.
-move_git_pin() {
-  local name=$1 file=$2 repo=$3 url=$4 rev=$5 date=$6 pin hash status
-  pin=$(grep -om1 '"[0-9a-f]\{40\}"' "$file" | tr -d '"')
-  [ "$pin" = "$rev" ] && { echo "$name is at $rev already" >&2; return 0; }
-  if ! status=$(gh api "repos/$repo/compare/$pin...$rev" --jq .status 2>/dev/null); then
-    echo "::warning::could not compare $name with $rev; it stays" >&2
-    return 0
-  fi
-  if [ "$status" != ahead ]; then
-    echo "$name stays at ${pin:0:12}, which $rev is not ahead of ($status)" >&2
-    return 0
-  fi
-  if ! hash=$(git_tree_hash "$url" "$rev") || [ -z "$hash" ]; then
-    echo "::warning::could not hash $name's new tree $rev; it stays" >&2
-    return 0
-  fi
-  sed -i "s|$pin|$rev|g" "$file"
-  sed -i "s|-unstable-[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}|-unstable-$date|g" "$file"
-  sed -i "s|$(pinned_hash "$file")|$hash|g" "$file"
-  echo "- \`$file\`: \`${pin:0:12}\` to \`${rev:0:12}\` ($date)" >> "$summary"
-}
-
-# True when the Debian version NEW is strictly newer than OLD. dpkg
-# compares the +git suffixes correctly; sort -V is the fallback for a
-# machine without dpkg, which orders the ubports dates right anyway.
-deb_newer() {
-  if command -v dpkg > /dev/null && dpkg --compare-versions "$2" gt "$1"; then
-    return 0
-  elif ! command -v dpkg > /dev/null; then
-    newer_version "$1" "$2"
-  else
-    return 1
   fi
 }
 
@@ -150,63 +95,8 @@ if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
   else
     echo "wpewebkit stays at $pinned; nixpkgs' webkitgtk_6_0 is at $upstream" >&2
   fi
-
-  echo "Checking libhybris" >&2
-  repo=libhybris/libhybris
-  if head=$(gh api "repos/$repo/commits/master" --jq .sha 2>/dev/null) &&
-    date=$(gh api "repos/$repo/commits/$head" --jq .commit.committer.date | cut -d T -f 1); then
-    move_git_pin libhybris nixos/pkgs/libhybris.nix "$repo" \
-      "https://github.com/$repo" "$head" "$date"
-  else
-    echo "warning: $repo's master did not resolve; it stays" >&2
-  fi
-
-  echo "Checking android-headers" >&2
-  repo=Halium/android-headers
-  if head=$(gh api "repos/$repo/commits/halium-16.0" --jq .sha 2>/dev/null) &&
-    date=$(gh api "repos/$repo/commits/$head" --jq .commit.committer.date | cut -d T -f 1); then
-    move_git_pin android-headers nixos/pkgs/android-headers.nix "$repo" \
-      "https://github.com/$repo" "$head" "$date"
-  else
-    echo "warning: $repo's halium-16.0 did not resolve; it stays" >&2
-  fi
 else
-  echo "warning: gh is not signed in, so the git pins and wpewebkit stay where they are" >&2
-fi
-
-echo "Checking halium-gsi" >&2
-file=nixos/pkgs/halium-gsi.nix
-pinned=$(pinned_version "$file")
-# The pin's URL is written as a template with ${finalAttrs.version} in
-# it, so the full Debian version is the version attribute plus the +git
-# suffix the URL carries beside it.
-old_suffix=$(grep -om1 '+git[^_"]*' "$file")
-pinned_full="$pinned$old_suffix"
-# trixie is where Droidian's newest production .debs land; the Packages
-# file lists the version, filename and SHA-256 of the one to pin.
-packages=$work/Packages
-if curl -fsSL "https://production.repo.droidian.org/dists/trixie/main/binary-arm64/Packages" -o "$packages"; then
-  new_full=$(sed -n '/^Package: android-system-gsi-34$/,/^$/{
-    /^Version: /s/^Version: //p
-  }' "$packages" | tail -1)
-  sha_hex=$(sed -n '/^Package: android-system-gsi-34$/,/^$/{
-    /^SHA256: /s/^SHA256: //p
-  }' "$packages" | tail -1)
-  if [ -n "$new_full" ] && deb_newer "$pinned_full" "$new_full"; then
-    new_base=${new_full%%+git*}
-    new_suffix="+git${new_full#*+git}"
-    hash=$(hex_to_sri "$sha_hex")
-    # The version attribute and the URL's first half move together; the
-    # URL's +git suffix moves on its own.
-    sed -i "s|$pinned|$new_base|g" "$file"
-    sed -i "s|$old_suffix|$new_suffix|g" "$file"
-    sed -i "s|$(pinned_hash "$file")|$hash|g" "$file"
-    echo "- \`$file\`: \`$pinned_full\` to \`$new_full\`" >> "$summary"
-  else
-    echo "halium-gsi stays at $pinned_full; Droidian's trixie lists $new_full" >&2
-  fi
-else
-  echo "::warning::could not read Droidian's trixie Packages; halium-gsi stays" >&2
+  echo "warning: gh is not signed in, so wpewebkit stays where it is" >&2
 fi
 
 echo "Checking the Android emulator" >&2

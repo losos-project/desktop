@@ -7,9 +7,6 @@
 # an update of this OS would fetch, into a slot of the size first boot
 # expects. A release carries it beside the ISO (image.nix).
 #
-# x86_64 only. Windows on arm64 runs on Snapdragon laptops this OS has no
-# kernel configuration for, so an aarch64 build would install a system that
-# does not start there.
 {
   config,
   lib,
@@ -26,7 +23,7 @@ let
   inherit (config.image.repart.verityStore) partitionIds;
   espContents = config.image.repart.partitions.${partitionIds.esp}.contents;
 in
-lib.mkIf (cfg.arch.name == "x86_64") {
+{
   system.build.windowsInstaller =
     pkgs.pkgsCross.mingwW64.callPackage ../pkgs/losos-windows-installer.nix
       {

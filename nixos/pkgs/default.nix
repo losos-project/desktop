@@ -154,13 +154,6 @@ in
   # This repository's documentation, for reading offline; built by Node, so
   # nothing to link.
   losos-docs = final.callPackage ./losos-docs.nix { };
-  # Halium (nixos/halium/): Android's HAL headers, libhybris, which loads
-  # the vendor's bionic-linked GPU and HAL libraries into glibc processes,
-  # and the generic Android system image that starts those HALs. That image
-  # is unpacked from Droidian's build, not linked, so it needs no mold.
-  android-headers = callWithMold ./android-headers.nix { };
-  libhybris = callWithMold ./libhybris.nix { };
-  halium-gsi = final.callPackage ./halium-gsi.nix { };
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
   # Secure Boot on (secure-boot.nix). Unpacked, not built.
   shim-signed = final.callPackage ./shim-signed.nix { };

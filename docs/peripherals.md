@@ -8,10 +8,6 @@ Desktop does the same and extends it to Bluetooth and to the devices
 themselves. You never see these machines: the Machines app hides them, they
 start when a device needs them, and they stop afterwards.
 
-> [!NOTE]
-> This applies to PCs. On a phone, USB and Bluetooth belong to the vendor,
-> behind Android's HALs ([Halium GSI](halium.md)).
-
 ## Where each device goes
 
 | Device | Where it goes |

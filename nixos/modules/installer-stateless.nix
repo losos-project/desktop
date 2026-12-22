@@ -34,7 +34,10 @@ let
   # The page picks one disk for now (docs/installer.md). Each count more is
   # one more script per firmware here, and an evaluation of this system each.
   maxDrives = 1;
-  firmwares = [ false ] ++ lib.optional host.isx86_64 true;
+  firmwares = [
+    false
+    true
+  ];
   drivesOf = n: map (i: "${links}/drive${toString i}") (lib.range 0 (n - 1));
 
   # This system with one machine's settings, as its install-target.nix

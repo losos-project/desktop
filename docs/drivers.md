@@ -71,7 +71,7 @@ image and tests its rule's flag with `ConditionPathExists=`:
 | --- | --- | --- | --- |
 | `nvidia-open` | an NVIDIA GPU the driver supports | `nvidia` | NVIDIA's modules, the tmpfs for video memory over suspend |
 | `fingerprint` | a reader in libfprint's list, under facter's `fingerprint`, `usb` or `unknown` | `fingerprint` | fprintd |
-| `intel-thermald` | an Intel CPU, on bare metal | `intel-cpu` | thermald (x86_64 only) |
+| `intel-thermald` | an Intel CPU, on bare metal | `intel-cpu` | thermald |
 
 fprintd starts over D-Bus, from `pam_fprintd` and from derisk's reader
 prompt. On a machine without a reader, systemd refuses that start at once
@@ -83,8 +83,7 @@ the firmware's emergency throttling.
 Bluetooth and power profiles are not in the table, because the image leaves
 them off everywhere for now. derisk has no UI for either yet, one of the
 things [not done](not-done.md). When it does, each one becomes a rule
-and a condition here. Phones use a different image, [Halium](halium.md), so
-nothing here decides between a PC and a phone.
+and a condition here.
 
 ## NVIDIA
 

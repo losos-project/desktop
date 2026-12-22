@@ -24,8 +24,6 @@
 # the route to it leads nowhere and every other way out is dropped, so
 # nothing leaves at all. UDP other than DNS and all of IPv6 have no way
 # through Tor, and are dropped too.
-#
-# The PC half only: the GSI has no machines (libvirt.nix).
 {
   config,
   lib,

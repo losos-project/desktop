@@ -34,13 +34,12 @@ let
       or "${config.boot.kernelPackages.kernel}/${config.system.boot.loader.kernelFile}";
 
   # The console QEMU's machine type has as its first serial port.
-  console = if pkgs.stdenv.hostPlatform.isx86 then "ttyS0" else "ttyAMA0";
+  console = "ttyS0";
 
   # Kicksecure's hardening, the same data the NixOS service machines take
   # through kicksecure.nix: a BusyBox machine has no sysctl.d, so /init sets
   # the sysctls, and its modprobe reads the modules from a modprobe.d file.
   kicksecure = import ../guest/kicksecure-settings.nix {
-    inherit (pkgs.stdenv.hostPlatform) isx86;
     # The guest's own BusyBox false, which core dumps are piped to.
     falseProgram = "/bin/false";
   };

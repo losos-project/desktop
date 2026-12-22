@@ -47,11 +47,6 @@ bar. It reads Flathub's catalogue and icons from the machine's disk, and starts
 the machine if it is off. Installed apps open on the desktop like any machine's
 apps.
 
-A phone has no machines and runs Flatpak itself, so the Store uses the system's
-`flatpak`. flatpak's polkit rule lets an administrator install for everyone
-without a password. Anyone else installs for themselves alone with `--user`,
-from the app's flatpakref, which needs no remote set up.
-
 ## Opening a .flatpakref or .flatpakrepo
 
 The Store is the default app for both file types, so opening one from Files or

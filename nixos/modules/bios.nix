@@ -1,6 +1,6 @@
 # Legacy BIOS PCs, started by Limine from the MBR (docs/boot-loaders.md).
 #
-# UEFI firmware starts Limine from the ESP (limine.nix). This is for x86_64
+# UEFI firmware starts Limine from the ESP (limine.nix). This is for
 # PCs whose firmware has no UEFI, or has it turned off: the same disk, the
 # same /usr slots, the same menu and the same updates, started by Limine
 # from the MBR instead. Every disk the image or the installer lays out
@@ -12,7 +12,7 @@
 # Limine cannot run a UKI, which is an EFI program, so on BIOS it starts
 # each UKI's kernel, initrd and command line (uki-files.nix).
 # losos-limine-menu writes that into limine.conf. image.nix and the
-# installer run that program on the disk, and on x86_64 it also installs
+# installer run that program on the disk, and it also installs
 # Limine's BIOS boot code.
 {
   config,
@@ -61,7 +61,7 @@ let
     ln -sf ../efi.mount "$1/local-fs.target.wants/efi.mount"
   '';
 in
-lib.mkIf (arch.name == "x86_64") {
+{
   # Where Limine's BIOS stage goes: 1M, more than the stage needs. Before
   # slot A's /usr, which grows into the
   # space behind it on first boot (disk.nix). disk.nix has no definition of

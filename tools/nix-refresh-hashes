@@ -16,10 +16,6 @@
 #   (update flake.lock, the Cargo.locks, the package-locks)
 #   tools/nix-refresh-hashes before.txt
 #
-# Only this machine's architecture is evaluated, since its builders can run
-# only its own fetches. Every pinned hash a lockfile moves is fetched on both
-# architectures alike, so the x86_64 release covers them; what only aarch64
-# fetches (the GSI's sources) is pinned to archives no lockfile moves.
 # Prints each rewritten file. A fetch that fails for another reason is tried
 # for every changed pin, then the script exits non-zero so a lockfile update
 # cannot land with an unchecked hash.
@@ -51,8 +47,8 @@ sri_hash() {
   esac
 }
 
-# "<derivation> <hash>" for every fixed-output derivation in this
-# architecture's release whose hash is written in one of this repository's
+# "<derivation> <hash>" for every fixed-output derivation in the
+# release whose hash is written in one of this repository's
 # own .nix files. x2mcsapi is listed beside the release: nothing in the
 # image builds it, but its cargoHash follows the mcsapi input's Cargo.lock
 # as derisk's follows derisk's.

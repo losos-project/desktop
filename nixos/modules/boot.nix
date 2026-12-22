@@ -65,6 +65,5 @@
   ];
   systemd.services.systemd-boot-check-no-failures.requiredBy = [ "boot-complete.target" ];
 
-  # nix.enable, the /etc overlay and sysusers are in base.nix: a Halium build
-  # is the same kind of image and shares them.
+  # nix.enable, the /etc overlay and sysusers are in base.nix.
 }

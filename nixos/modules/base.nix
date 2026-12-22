@@ -1,10 +1,8 @@
-# What every build of LosOS Desktop is, whatever it boots on: the desktop, its
-# accounts, network and services, pm, and the rule that the system is an
+# The part of LosOS Desktop that does not depend on how it boots: the desktop,
+# its accounts, network and services, pm, and the rule that the system is an
 # image nothing rebuilds in place.
 #
-# default.nix adds the PC half (UEFI, the verity /usr, sysupdate, the
-# installer). nixos/halium/ adds the Halium half instead: an Android boot
-# image and the device's vendor layer in an Android container.
+# default.nix adds UEFI, the verity /usr, sysupdate and the installer.
 {
   config,
   lib,
@@ -25,9 +23,8 @@
     ./skydive.nix
     ./danube.nix
     ./adblock.nix
-    # flatpak.nix is not here: a PC runs Flatpak in a machine of its own
-    # (flatpak-machine.nix), and the GSI, which has no machines, imports it
-    # itself.
+    # flatpak.nix is not here: Flatpak runs in a machine of its own
+    # (flatpak-machine.nix).
     ./services.nix
     ./kernel-hardening.nix
     ./ping.nix
@@ -48,9 +45,7 @@
   # project's own build (kernel-hardening.nix) and is rebuilt by CI anyway, so
   # it never substitutes from cache.nixos.org, and tracking the newest series
   # is what nixos-unstable is here for (flake.nix). The channel's default
-  # kernel can sit a whole series behind linuxPackages_latest for weeks. The
-  # Halium GSI boots its device's vendor kernel (halium/boot.nix), so the
-  # choice costs it nothing but an evaluation.
+  # kernel can sit a whole series behind linuxPackages_latest for weeks.
   boot.kernelPackages = lib.mkDefault pkgs.linuxPackages_latest;
 
   system.nixos = {

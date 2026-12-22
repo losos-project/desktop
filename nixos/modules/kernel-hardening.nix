@@ -2,15 +2,9 @@
 # BPF JIT hardening, with lockdown as an option (docs/kernel-hardening.md).
 # losos-security reports each of them (docs/security-report.md). They are
 # set through losos-project/common's hardening module.
-#
-# The sysctls apply wherever this OS runs, a phone's vendor kernel included.
-# Lockdown and the IOMMU's command line are for the kernel the PC image
-# boots; a Halium build carries no kernel (halium/boot.nix).
 { config, lib, ... }:
 
 let
-  pc = config.boot.kernel.enable;
-
   inherit (config.system.boot.loader) kernelFile;
 
   # The kernel image with the certificate of every module the system
@@ -45,10 +39,6 @@ in
   # this OS takes.
   config.losos.common.hardening = {
     enable = true;
-
-    # The sysctls apply wherever this OS runs, a phone's vendor kernel
-    # included; the command line only where the image carries the kernel.
-    commandLine.enable = pc;
 
     # BPF loads programs into the kernel and compiles them to machine code,
     # so it has been a steady source of privilege escalation. nixpkgs'
@@ -111,16 +101,14 @@ in
   # leaves room for them and puts them in only when asked. Without them
   # this kernel would load no module at all, its own included. This is a
   # second link of nixpkgs' own kernel, not a build of it.
-  config.boot.uki.settings.UKI.Linux = lib.mkIf pc "${kernelImage}/${kernelFile}";
+  config.boot.uki.settings.UKI.Linux = "${kernelImage}/${kernelFile}";
 
   # The same image for what boots this kernel without the UKI: the system's
   # own kernel link, which QEMU boots in the VM tests (NixOS links the plain
   # build first), and service machines (service-machines.nix).
-  config.system.build.kernelImage = lib.mkIf pc "${kernelImage}/${kernelFile}";
+  config.system.build.kernelImage = "${kernelImage}/${kernelFile}";
 
-  config.system.systemBuilderCommands = lib.mkIf pc (
-    lib.mkAfter ''
-      ln -sf ${kernelImage}/${kernelFile} $out/kernel
-    ''
-  );
+  config.system.systemBuilderCommands = lib.mkAfter ''
+    ln -sf ${kernelImage}/${kernelFile} $out/kernel
+  '';
 }

@@ -530,7 +530,7 @@ fn a_pattern_gives_the_version_it_matched() {
         Some("20261016.232901")
     );
     assert_eq!(
-        v("os_@v_x86_64.efi", "os_20261016.232901_aarch64.efi"),
+        v("os_@v_x86_64.efi", "os_20261016.232901_riscv64.efi"),
         None
     );
     assert_eq!(v("os_@v_x86_64.efi", "os__x86_64.efi"), None);

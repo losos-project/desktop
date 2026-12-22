@@ -30,8 +30,6 @@
 let
   inherit (lib) mkOption types;
   cfg = config.losos.power;
-  inherit (pkgs.stdenv.hostPlatform) isx86;
-  pc = config.boot.kernel.enable;
 
   millivolts =
     default: what:
@@ -54,19 +52,17 @@ let
       "--powertop"
       (lib.getExe pkgs.powertop)
     ]
-    ++ lib.optionals isx86 (
-      lib.concatLists (
-        lib.mapAttrsToList (plane: mv: [
-          "--intel"
-          "${plane}=${toString mv}"
-        ]) intel
-      )
-      ++ lib.optionals (cfg.undervolt.amd.curveOffset != null) [
-        "--ryzenadj"
-        (lib.getExe pkgs.ryzenadj)
-        (toString cfg.undervolt.amd.curveOffset)
-      ]
+    ++ lib.concatLists (
+      lib.mapAttrsToList (plane: mv: [
+        "--intel"
+        "${plane}=${toString mv}"
+      ]) intel
     )
+    ++ lib.optionals (cfg.undervolt.amd.curveOffset != null) [
+      "--ryzenadj"
+      (lib.getExe pkgs.ryzenadj)
+      (toString cfg.undervolt.amd.curveOffset)
+    ]
     ++ lib.optionals (cfg.undervolt.amdgpu.offsetMv != null) [
       "--amdgpu"
       (toString cfg.undervolt.amdgpu.offsetMv)
@@ -148,14 +144,14 @@ in
 
     # The module ryzenadj reaches a Ryzen's power management through. Loaded
     # by losos-power on AMD CPUs only; every other machine never loads it.
-    boot.extraModulePackages = lib.mkIf (pc && isx86 && cfg.undervolt.amd.curveOffset != null) [
+    boot.extraModulePackages = lib.mkIf (cfg.undervolt.amd.curveOffset != null) [
       config.boot.kernelPackages.ryzen-smu
     ];
 
     # amdgpu keeps overdrive, the interface a voltage offset goes through,
     # off unless bit 14 of its feature mask is set. 0xfff7bfff is the mask
     # it defaults to.
-    boot.kernelParams = lib.mkIf (pc && cfg.undervolt.amdgpu.offsetMv != null) [
+    boot.kernelParams = lib.mkIf (cfg.undervolt.amdgpu.offsetMv != null) [
       "amdgpu.ppfeaturemask=0xfff7ffff"
     ];
   };

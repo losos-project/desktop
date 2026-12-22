@@ -4,10 +4,8 @@ A desktop operating system built around the
 [derisk](https://github.com/losos-project/derisk) desktop. It installs as an
 image, updates with `systemd-sysupdate`, and uses systemd wherever systemd has
 a component for the job. The OS is a NixOS configuration (`flake.nix` and the
-modules in `nixos/`) on nixpkgs' stock glibc packages for `x86_64-linux` and
-`aarch64-linux`. The same OS builds as one generic system image for Android
-phones and tablets over [Halium](https://halium.org), which the
-[web flasher](https://losos-project.github.io/desktop/flasher/) installs.
+modules in `nixos/`) on nixpkgs' stock glibc packages for `x86_64-linux`. It
+runs on x86_64 PCs only.
 
 The documentation is on the
 [website](https://losos-project.github.io/desktop/) and in the

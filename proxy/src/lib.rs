@@ -14,12 +14,6 @@
 //!   the moving tag `<channel>-<arch>`. `/updates/<channel>/<arch>/<file>`
 //!   serves a file of the newest one, `SHA256SUMS` included, which is all a
 //!   `url-file` transfer asks of its source. That is the install side.
-//! * **The web flasher's downloads.** The flasher (`website/static/flasher/`)
-//!   is a page on another origin, and a browser reads a cross-origin
-//!   response only when it says `Access-Control-Allow-Origin`, which GHCR's
-//!   storage does not. `/flasher/<channel>/<arch>/<file>` serves the GSI's
-//!   files of the same release as `/updates/` does, streamed through the
-//!   proxy one byte range at a time instead of redirected, and only those.
 //! * **CI's build caches.** CI keeps its compiler caches in GHCR as
 //!   artifacts split into parts, `losos-ccache:<arch>` for the overlay's
 //!   patched GTK and Qt. `/build-cache/<name>/<arch>/<part>` serves one
@@ -52,8 +46,8 @@ use std::fmt::Write;
 /// Nix's base-32 alphabet: the digits and lowercase letters without e, o, t, u.
 const NIX32: &str = "0123456789abcdfghijklmnpqrsvwxyz";
 
-/// The architectures a release is built for.
-const ARCHES: &[&str] = &["x86_64", "aarch64"];
+/// The architecture a release is built for.
+const ARCH: &str = "x86_64";
 
 /// What a request maps to.
 #[derive(Debug, PartialEq)]
@@ -101,11 +95,6 @@ pub enum Kind {
     /// Redirected to GHCR's signed blob URL, so a NAR or a disk image is never
     /// streamed through the proxy.
     Redirect,
-    /// Fetched and streamed through, honouring a byte range, for a browser
-    /// that cannot follow a redirect to storage without CORS headers. Each
-    /// request is one range the flasher asks for, so none outlasts the
-    /// function's time limit.
-    Stream,
     /// Fetched and passed through byte for byte, for a small file whose client
     /// may not follow a redirect off the host it was pointed at. Bytes rather
     /// than text because `SHA256SUMS.gpg` is a binary `OpenPGP` signature, which
@@ -188,7 +177,7 @@ pub fn route(path: &str) -> Route {
             }
         }
         ["updates", channel, arch, file] => {
-            if !is_channel(channel) || !ARCHES.contains(arch) || !is_release_file(file) {
+            if !is_channel(channel) || *arch != ARCH || !is_release_file(file) {
                 return Route::Missing("not a release file");
             }
             // sysupdate reads SHA256SUMS (and its signature) itself and follows
@@ -205,29 +194,11 @@ pub fn route(path: &str) -> Route {
                 kind,
             }
         }
-        ["flasher", channel, arch, file] => {
-            // The GSI's files and the signed manifest that hashes them; the
-            // rest is for sysupdate and stays a redirect under /updates/.
-            let manifest = matches!(*file, "SHA256SUMS" | "SHA256SUMS.gpg");
-            if !is_channel(channel)
-                || !ARCHES.contains(arch)
-                || !is_release_file(file)
-                || !(manifest || file.contains("_gsi-"))
-            {
-                return Route::Missing("not a file the flasher writes");
-            }
-            Route::Layer {
-                repository: "images",
-                tag: format!("{channel}-{arch}"),
-                title: (*file).into(),
-                kind: if manifest { Kind::Inline } else { Kind::Stream },
-            }
-        }
         ["build-cache", name, arch, file] => {
             let Some((_, repository)) = BUILD_CACHES.iter().find(|(n, _)| n == name) else {
                 return Route::Missing("not a build cache");
             };
-            if !ARCHES.contains(arch) || !is_cache_part(file) {
+            if *arch != ARCH || !is_cache_part(file) {
                 return Route::Missing("not a part of a build cache");
             }
             // Parts are up to 4 GB, so they never pass through the proxy.
@@ -263,7 +234,6 @@ pub fn plan(path: &str) -> String {
             let kind = match kind {
                 Kind::Narinfo => "narinfo",
                 Kind::Redirect => "redirect",
-                Kind::Stream => "stream",
                 Kind::Inline => "inline",
             };
             format!("layer {repository} {tag} {title} {kind}")
@@ -479,7 +449,7 @@ pub fn ping(input: &str) -> String {
     let Some(id) = id.filter(|i| is_id(i)) else {
         return "bad id".into();
     };
-    let Some(arch) = arch.filter(|a| ARCHES.contains(a)) else {
+    let Some(arch) = arch.filter(|a| *a == ARCH) else {
         return "bad arch".into();
     };
     let region = Region::of(country);
@@ -661,30 +631,9 @@ mod tests {
             "layer images nightly-x86_64 SHA256SUMS inline"
         );
         assert_eq!(
-            plan("/updates/stable/aarch64/losos-desktop_1.2_aarch64.efi"),
-            "layer images stable-aarch64 losos-desktop_1.2_aarch64.efi redirect"
+            plan("/updates/stable/x86_64/losos-desktop_1.2_x86_64.efi"),
+            "layer images stable-x86_64 losos-desktop_1.2_x86_64.efi redirect"
         );
-    }
-
-    #[test]
-    fn the_flasher_streams_only_the_gsi_files() {
-        for file in ["SHA256SUMS", "SHA256SUMS.gpg"] {
-            assert_eq!(
-                plan(&format!("/flasher/nightly/aarch64/{file}")),
-                format!("layer images nightly-aarch64 {file} inline")
-            );
-        }
-        assert_eq!(
-            plan("/flasher/nightly/aarch64/losos-desktop_1.2_gsi-userdata.simg.gz"),
-            "layer images nightly-aarch64 losos-desktop_1.2_gsi-userdata.simg.gz stream"
-        );
-        for path in [
-            "/flasher/nightly/aarch64/losos-desktop_1.2_aarch64.raw.xz",
-            "/flasher/nightly/riscv64/losos-desktop_1.2_gsi-vbmeta.img",
-            "/flasher/nightly/aarch64/../x_gsi-vbmeta.img",
-        ] {
-            assert!(plan(path).starts_with("missing "), "{path}");
-        }
     }
 
     #[test]
@@ -694,8 +643,8 @@ mod tests {
             "layer losos-ccache x86_64 ccache.tar.zst.part-00 redirect"
         );
         assert_eq!(
-            plan("/build-cache/losos/aarch64/ccache.tar.zst.part-07"),
-            "layer losos-ccache aarch64 ccache.tar.zst.part-07 redirect"
+            plan("/build-cache/losos/x86_64/ccache.tar.zst.part-07"),
+            "layer losos-ccache x86_64 ccache.tar.zst.part-07 redirect"
         );
     }
 
@@ -710,7 +659,8 @@ mod tests {
             &format!("/nar/{HASH}/../x.nar"),
             &format!("/nar/{HASH}/{NAR}/more"),
             &format!("/nar/{HASH}/abc.tar"),
-            "/updates/nightly/riscv64/SHA256SUMS",
+            "/updates/nightly/aarch64/SHA256SUMS",
+            "/flasher/nightly/x86_64/SHA256SUMS",
             "/updates/Nightly/x86_64/SHA256SUMS",
             "/updates/nightly/x86_64/.hidden",
             "/updates/nightly/x86_64/a%2Fb",
@@ -784,9 +734,9 @@ mod tests {
             )
         );
         assert_eq!(
-            ping(&format!("2027-01-01\nNO\narch=aarch64\nid={ID}")),
+            ping(&format!("2027-01-01\nNO\narch=x86_64\nid={ID}")),
             format!(
-                "count {ID} eea actives:2027-01=8640000,actives:2027-01:aarch64=8640000 \
+                "count {ID} eea actives:2027-01=8640000,actives:2027-01:x86_64=8640000 \
                  actives:2027-01:eu,actives:2026-12:eu,actives:2027-01-01:eu,actives:2026-12-31:eu"
             )
         );

@@ -9,7 +9,7 @@
 //! where the home is and only while they are signed in is it unlocked
 //! (systemd-homed). It reaches the box the way every machine does: through
 //! the LosOS boxes machine where one routes boxes ([`boxes`]), straight to
-//! the box's name where none does, as on a phone.
+//! the box's name where none does.
 
 pub mod boxes;
 pub mod cloud;

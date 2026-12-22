@@ -122,7 +122,6 @@ impl BrowserWindow {
             palette: 0,
             captive: wiring.captive,
             focus: cx.focus_handle(),
-            phone: None,
             remember: false,
             key_pin: cx.new(|cx| TextInput::new(cx).masked(true).placeholder("PIN")),
             find: None,

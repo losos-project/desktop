@@ -1,6 +1,5 @@
-# LosOS Desktop as a NixOS module, for UEFI PCs and arm64 machines. Importing
-# this is the whole OS; a host configuration adds nothing but its architecture
-# and version (see flake.nix).
+# LosOS Desktop as a NixOS module, for x86_64 PCs. Importing
+# this is the whole OS; a host configuration adds nothing but its version (see flake.nix).
 #
 # docs/nixos.md maps each file here to the piece of the pm tree it replaces.
 {
