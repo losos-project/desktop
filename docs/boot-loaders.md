@@ -257,12 +257,10 @@ command line. A `grubenv` from a GRUB disk is not read, and
 The [installer ISO](installer.md) starts with Limine too, with the same
 colours and wallpaper. On UEFI, its appended FAT partition holds Limine as
 the removable-media boot path, with the installer's UKI, its kernel and
-initrd, and a menu with two entries: **Install LosOS Desktop**, which
-chainloads the UKI, and **Try LosOS Desktop**, which starts the kernel and
-initrd with the UKI's command line and `losos.try=1`. On an x86_64 BIOS,
-Limine's CD boot image starts it from a disc or a USB stick, and reads a
-menu of its own with the same two entries, both starting the kernel and
-initrd from `boot/` on the ISO 9660 filesystem. Plymouth then shows "LosOS
+initrd, and a menu with one entry, **Install LosOS Desktop**, which
+chainloads the UKI. On an x86_64 BIOS, Limine's CD boot image starts it from
+a disc or a USB stick, and reads a menu of its own whose entry starts the
+kernel and initrd from `boot/` on the ISO 9660 filesystem. Plymouth then shows "LosOS
 Desktop installer is starting" until the installer takes the screen.
 `nixos/installer/iso.nix` builds it.
 

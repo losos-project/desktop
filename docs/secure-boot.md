@@ -230,10 +230,10 @@ place of an older boot loader.
 `checks.x86_64-linux.installer-secure-boot` does the same for the installer
 ISO, signed with the test key: shim, the signed Limine and the signed
 installer UKI under that firmware, the key already in the MOK list. Its
-medium carries empty stand-ins for the release and the Try disk. The same
-firmware refuses an ISO with no signature at the boot-entry stage
-("Access Denied"), which [the installer page](installer.md#starting-the-iso-in-virt-manager)
-says how to avoid.
+medium carries an empty stand-in for the release. The same firmware refuses
+an ISO with no signature at the boot-entry stage ("Access Denied"), which
+[the installer page](installer.md#starting-the-iso-in-virt-manager) says how
+to avoid.
 
 MokManager's enrollment was walked through by hand under QEMU with the same
 firmware and no key enrolled, while LosOS still booted with GRUB. shim

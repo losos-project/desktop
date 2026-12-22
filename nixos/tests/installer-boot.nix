@@ -7,24 +7,16 @@
 }:
 
 let
-  # The test driver talks to a guest only through the backdoor shell that
-  # nixpkgs' test-instrumentation.nix starts on hvc0. A test node gets that
-  # module for free, but the ISO is a system of its own, evaluated in
-  # installer.nix, so without it every machine.succeed waits for a shell that
-  # never answers until the driver's global timeout kills the run. The module
-  # is added to that system here, not to the medium that ships.
-  installerSystem =
-    self.nixosConfigurations."losos-desktop-x86_64".config.system.build.installerSystem.extendModules
-      {
-        modules = [
-          (
-            { modulesPath, ... }:
-            {
-              imports = [ "${modulesPath}/testing/test-instrumentation.nix" ];
-            }
-          )
-        ];
-      };
+  desktop = self.nixosConfigurations."losos-desktop-x86_64";
+  releaseDisk = import ./release-disk.nix {
+    inherit (desktop) pkgs;
+    inherit (desktop.config.system.build) updateImages;
+  };
+  # It trusts the key the release disk is signed with, in place of LosOS's.
+  installerSystem = import ./installer-medium.nix {
+    inherit self;
+    losos = { inherit (releaseDisk) pubring; };
+  };
   installerIso = installerSystem.config.system.build.isoImage;
 
   # The installer's own command line, `derisk installer -- <backend> serve
@@ -68,6 +60,7 @@ in
         useEFIBoot = !bios;
         qemu.options = [
           "-cdrom ${installerIso}"
+          "-drive file=${releaseDisk},media=cdrom,format=raw,readonly=on"
           "-boot order=d"
         ];
         memorySize = 3072;
@@ -84,13 +77,11 @@ in
   testScript = ''
     machine.${if bios then "fail" else "succeed"}("test -d /sys/firmware/efi")
     machine.succeed("findmnt --kernel /iso")
-    machine.succeed("test -f /iso/try.squashfs")
-    machine.fail("test -e /iso/try.qcow2")
     machine.succeed("findmnt --kernel /nix/store")
-    # The squashfs is read from the medium, but mounted on tmpfs: /iso is
-    # read-only, so a mount point there makes iso-release.mount fail and takes
-    # derisk-installer.service down with it.
-    machine.succeed("findmnt --kernel /run/losos/embedded-release")
+    # The medium carries no release, so what is installed comes from the
+    # release disk, which udev mounts when it finds one.
+    machine.fail("test -e /iso/release.squashfs")
+    machine.wait_until_succeeds("test -f /run/losos/release/SHA256SUMS")
     # An ACPI power button (virsh shutdown, virt-manager's Shut Down, or the
     # physical button) must not cut an install short. The installer finishes
     # with an explicit request of its own after flashing is done.
@@ -108,7 +99,7 @@ in
     # as a failed install leaves one. repart's ESP format used to fail here
     # with "Failed to create new partition '/dev/vdb2': Device or resource
     # busy", since the kernel still had the old partition 2. The install is
-    # run for real, from the release the ISO carries, and read back below.
+    # run for real, from the release disk, and read back below.
     machine.succeed("printf 'label: gpt\\n,1M\\n,512M\\n,128M\\n' | sfdisk /dev/vdb")
     machine.succeed("test -b /dev/vdb2")
     machine.execute(${builtins.toJSON (install "/dev/vdb")}, timeout=900)
@@ -116,7 +107,7 @@ in
     machine.succeed("grep -q '\"label\":\"Downloading and writing the system\"' /tmp/install.log")
     machine.fail("grep -q 'resource busy' /tmp/install.log")
 
-    # The ISO carries its own release, so the install above runs to the end
+    # The release disk needs no network, so the install above runs to the end
     # and what it wrote can be read back. An install that "finished" with a
     # menu naming no UKI, which Limine refuses to show ("config file contains
     # no valid entries"), is the failure this guards: the installer and

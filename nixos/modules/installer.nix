@@ -1,8 +1,7 @@
 # The installer: a small live system on its own ISO, which partitions a disk
 # with systemd-repart and fills it with systemd-sysupdate. Installing is an
-# update into an empty slot, from the channel, from GHCR or from a release
-# copy on the ISO when the build had the update signing key (image.nix,
-# installer-embedded-release.nix).
+# update into an empty slot, from the channel over the network or from a
+# release disk. The ISO carries no copy of the system it installs.
 #
 # This module is the OS's half, the half that decides what is written. The
 # repart definitions are disk.nix's own ESP and /usr slots, and the transfers are
@@ -23,63 +22,6 @@
 let
   cfg = config.losos;
   inherit (config.image.repart.verityStore) partitionIds;
-
-  # The ISO's initrd finds the medium by this label, both for the embedded
-  # release and for the raw desktop disk a Try boot snapshots.
-  volumeID = "losos-${cfg.version}-${pkgs.stdenv.hostPlatform.parsed.cpu.name}";
-
-  tryRaw = "${config.system.build.disk}/${config.image.baseName}.raw";
-
-  # The desktop UKI's own command line carries the usrhash of the /usr in the
-  # raw disk. Read it from the finished UKI rather than the configuration, as
-  # uki-files.nix does, so a Try boot starts the same version it ships.
-  tryUki = "${config.system.build.uki}/${config.system.boot.loader.ukiFile}";
-  tryCmdline =
-    pkgs.runCommand "losos-try-cmdline"
-      {
-        nativeBuildInputs = with pkgs.buildPackages; [
-          jq
-          systemdUkify
-          coreutils
-          util-linux
-        ];
-      }
-      ''
-        cmdline=$(ukify --json=short inspect ${tryUki} \
-          | jq -er '.".cmdline".text' | tr -d '\0\n')
-        case " $cmdline " in
-          *" usrhash="*" root=gpt-auto "* | *" root=gpt-auto "*" usrhash="*) ;;
-          *) echo "unexpected UKI command line: $cmdline" >&2; exit 1 ;;
-        esac
-        # The snapshot disk is not the medium the firmware booted from, so
-        # gpt-auto cannot name its root. uki-files.nix's udev rule links the
-        # root partition of the disk holding the ESP named by losos.esp; it
-        # compares partition UUIDs, so pass the snapshot ESP's PARTUUID and
-        # not its device path.
-        esp=$(sfdisk --dump ${tryRaw} \
-          | sed -n 's/.*uuid=\([^,]*\), name="esp".*/\1/p' \
-          | tr A-F a-f)
-        case "$esp" in
-          ????????-????-????-????-????????????) ;;
-          *) echo "no ESP partition UUID in the Try disk: '$esp'" >&2; exit 1 ;;
-        esac
-        cmdline=''${cmdline/root=gpt-auto/root=/dev/disk/by-loader/root losos.esp=$esp}
-        printf '%s losos.try=1 losos.iso=${volumeID}\n' "$cmdline" > $out
-      '';
-
-  # ISO 9660 level 3 cannot hold a file this large, and a qcow2 would need a
-  # userspace NBD daemon to survive switch-root. A squashfs keeps the raw disk
-  # compressed and seekable: the initrd loop-mounts the file inside it.
-  tryImage =
-    pkgs.runCommand "losos-try-image"
-      {
-        nativeBuildInputs = [ pkgs.buildPackages.squashfsTools ];
-      }
-      ''
-        mksquashfs ${tryRaw} $out -noappend -all-root -no-hardlinks \
-          -b 1048576 -comp zstd -Xcompression-level 3 \
-          -processors $NIX_BUILD_CORES -no-progress
-      '';
 
   # Where the installer mounts the new ESP while sysupdate writes the UKI.
   esp = "/run/losos-installer/esp";
@@ -210,10 +152,6 @@ let
     ++ commonModules;
     specialArgs.losos = {
       inherit (cfg) version channel;
-      embeddedRelease = config.system.build.installerEmbeddedRelease;
-      inherit tryCmdline tryImage;
-      tryLinux = config.boot.uki.settings.UKI.Linux;
-      tryInitrd = config.boot.uki.settings.UKI.Initrd;
       releaseRepository = cfg.release.repository;
       inherit (cfg.update) baseUrl pubring;
       # Where the backend reads which assets make up the channel's files,
@@ -256,18 +194,7 @@ in
 {
   system.build = {
     installerSystem = installer;
-    installerIso = installer.config.system.build.isoImage.overrideAttrs (old: {
-      # What the three layers are made from, which the ISO's own build has no
-      # use for. CI deletes it once the layers are built, so the ISO has the
-      # room it needs: it is as big as the layers together.
-      passthru = old.passthru // {
-        layerSources = [
-          config.system.build.disk
-          config.system.build.updateImages
-        ]
-        ++ config.system.build.disk.scratch;
-      };
-    });
+    installerIso = installer.config.system.build.isoImage;
     inherit installerLiveBundle;
   };
 }
