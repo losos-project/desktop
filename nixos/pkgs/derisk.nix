@@ -1,9 +1,9 @@
 # derisk, the desktop: an adaptive, agent-first Wayland shell on mcsapi's
-# Smithay compositor, with its core apps (Files, Settings, Text Editor, System
-# Monitor, Calculator) built into the same binary. `derisk-gpui` goes beside
-# it: the same core apps as GPUI windows, and the portal's consent dialog
-# (`derisk-gpui ask`), which xdg-desktop-portal-derisk runs instead of GTK's
-# access dialog when it finds the binary next to `derisk` (docs/index.md).
+# Smithay compositor. `derisk-gpui` goes beside it and derisk needs it there:
+# it draws the core apps (Files, Settings, Text Editor, System Monitor,
+# Calculator), the login and lock screens, the installer, the first-boot
+# setup and the portal's consent dialog (`derisk-gpui ask`), which
+# xdg-desktop-portal-derisk runs instead of GTK's (docs/index.md).
 # `derisk.terminal` is the desktop's terminal, a package of its own,
 # `derisk.index` the user service indexing home for the palette, and
 # `derisk.agent` the Agent, the window that runs Claude Code on the desktop
@@ -82,7 +82,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-mwqRMk09AV7ru+XNev3BBVVW0LMIvpp0UO03QpGmaRA=";
+  cargoHash = "sha256-HbYiT8kHZWFrcdQBwzEmwn8jYEQm3QPS2QFLIi8k7K4=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -371,8 +371,8 @@ rustPlatform.buildRustPackage {
   pname = "derisk";
   inherit version src cargoHash;
   env = cargoEnv;
-  # New-user fixes against the pinned derisk (Store counts, machine start-up,
-  # palette ties). cargoHash is unchanged: Cargo.lock is not touched.
+  # New-user fixes against the pinned derisk (machine start-up, palette
+  # ties). cargoHash is unchanged: Cargo.lock is not touched.
   patches = [ ../patches/derisk-new-user.patch ];
   postPatch = rten-gemm-postPatch;
 
