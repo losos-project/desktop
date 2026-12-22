@@ -53,7 +53,7 @@ macOS asks the person once to allow **Screen Recording** and
 **Accessibility** for the server. Until both are allowed, the server tells
 every client what is missing, and the client says so in its log.
 
-The server listens on TCP port 7180 and lets in only a client that sends
+The server listens on TCP port 7180 and lets in only a client that has
 the token in `~/Library/Application Support/LosOS App Server/token`.
 
 ## What happens on Windows
@@ -92,7 +92,7 @@ double click would open it.
 
 Windows asks nobody to allow capture or input, so the server never has
 anything missing. It listens on TCP port 7180 and lets in only a client that
-sends the token in `%ProgramData%\LosOS App Server\token`. How it gets into
+has the token in `%ProgramData%\LosOS App Server\token`. How it gets into
 Windows is [Windows app support](windows-apps.md)'s part.
 
 ## What happens here
@@ -179,8 +179,16 @@ of the message. Control messages carry JSON. Video carries a fixed header
 Annex B, which any decoder takes. The types are in
 `src/app-windows/protocol/src/lib.rs`.
 
-A client says hello with the token, and the server answers with its name,
-its system, how it encodes video and what it still needs allowed. Nothing
+All of it is encrypted, in both directions. The two ends first run a Noise
+handshake, `NNpsk0_25519_ChaChaPoly_SHA256`, keyed with the token's SHA-256
+(`src/app-windows/protocol/src/secure.rs`). It succeeds only when both have
+the same token, and the token itself never crosses the connection. Every
+connection has keys of its own, so a recording of one stays closed even to
+someone who learns the token later. This is version 2 of the protocol: a
+server from before it does not answer the handshake and has to be updated
+([Windows](windows-apps.md#a-new-server), [macOS](macos-apps.md#a-new-server)).
+
+A client then says hello, and the server answers with its name, its system, how it encodes video and what it still needs allowed. Nothing
 is captured until a client asks to watch windows. A client that falls
 behind misses pictures rather than queueing them, and its next picture is a
 keyframe.

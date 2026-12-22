@@ -228,7 +228,16 @@ These commands run outside the sandbox, because the file can be anywhere, and
 tell a running Danube to reload. Each extension unpacks into
 `~/.local/share/danube/extensions/<id>/`, with the id Chrome would give it
 (from the manifest key or the `.crx` header), so it keeps the id its server
-knows. Its storage is JSON in `~/.local/share/danube/extension-data/<id>/`.
+knows.
+
+An id is also what an extension's stored data belongs to, so Danube checks who
+may use it. Every signature on a `.crx` has to match, and one has to be from
+the key the id comes from; a version 2 `.crx` is refused, as in Chrome. A
+signed package then replaces an earlier version of itself. A `.zip`, `.xpi` or
+directory carries no such proof, so it installs only under an id nobody has
+yet, unless you say otherwise with `install-extension --replace FILE`.
+
+Its storage is JSON in `~/.local/share/danube/extension-data/<id>/`.
 `~/.config/danube/extensions` records which extensions are off. The Extensions
 menu and palette heading turn each one on or off and open its options.
 

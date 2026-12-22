@@ -176,13 +176,19 @@
         <h2>Get LosOS</h2>
         <p id="download-about">
           The newest release is downloaded into this browser's own storage and checked against the
-          release's SHA-256 sums before anything is written.
+          release's signature before anything is written.
         </p>
         <p class="detail"></p>
         <progress id="download-progress" hidden></progress>
         <button id="download" data-needs disabled>Download</button>
         <button id="pick" class="secondary" data-needs disabled>Use files on this computer</button>
         <input id="pick-files" type="file" multiple hidden />
+        <p>
+          <label>
+            <input id="own-build" type="checkbox" />
+            I built these files myself. They are not signed, and nothing checks where they came from.
+          </label>
+        </p>
       </section>
 
       <section data-step="flash">

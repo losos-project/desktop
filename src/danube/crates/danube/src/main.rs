@@ -89,17 +89,11 @@ struct Args {
     /// `install-extension FILE`, `uninstall-extension ID` or
     /// `list-extensions`: done here, told to the running browser, no
     /// window.
-    extension: Option<ExtensionArg>,
+    extension: Option<extensions::command::Command>,
     /// `--background URL` and its `--size` and `--scale`.
     background: Option<String>,
     size: Option<String>,
     scale: Option<String>,
-}
-
-enum ExtensionArg {
-    Install(PathBuf),
-    Uninstall(String),
-    List,
 }
 
 fn args() -> Args {
@@ -122,13 +116,9 @@ fn args() -> Args {
             "--size" => args.size = rest.next(),
             "--scale" => args.scale = rest.next(),
             "captive-watch" if args.uris.is_empty() => args.watch = true,
-            "install-extension" if args.uris.is_empty() => {
-                args.extension = rest.next().map(|f| ExtensionArg::Install(PathBuf::from(f)));
+            "install-extension" | "uninstall-extension" | "list-extensions" if args.uris.is_empty() => {
+                args.extension = extensions::command::Command::parse(&arg, &mut rest);
             }
-            "uninstall-extension" if args.uris.is_empty() => {
-                args.extension = rest.next().map(ExtensionArg::Uninstall);
-            }
-            "list-extensions" if args.uris.is_empty() => args.extension = Some(ExtensionArg::List),
             // A file given by path opens as a file:// URL.
             _ if Path::new(&arg).exists() && !arg.contains("://") => {
                 let path = std::fs::canonicalize(&arg).unwrap_or_else(|_| PathBuf::from(&arg));
@@ -175,7 +165,7 @@ fn run(args: Args) -> Result<ExitCode, Error> {
     let instance = home.join(".cache/danube/instance.sock");
 
     if let Some(what) = args.extension {
-        return extension_command(&home, &instance, what);
+        return what.run(&home, &instance, &lang());
     }
     let background = background_page(&args)?;
 
@@ -402,51 +392,6 @@ fn tell_instance(socket: &Path, line: serde_json::Value) -> bool {
     };
     let line = line.to_string() + "\n";
     stream.write_all(line.as_bytes()).is_ok()
-}
-
-/// `danube install-extension FILE` and friends: the store changes, and a
-/// running browser is told to reload. Runs outside the sandbox, since the
-/// file may be anywhere.
-fn extension_command(home: &Path, instance: &Path, what: ExtensionArg) -> Result<ExitCode, Error> {
-    let store = extensions::store::Store::new(home);
-    let lang = lang();
-    let reload = match what {
-        ExtensionArg::Install(file) => {
-            let installed = store
-                .install(&file, &lang)
-                .map_err(|e| Error::Extension(e.to_string()))?;
-            println!(
-                "Installed {} {} ({})",
-                installed.manifest.name, installed.manifest.version, installed.id
-            );
-            Some(installed.id)
-        }
-        ExtensionArg::Uninstall(id) => {
-            store
-                .uninstall(&id)
-                .map_err(|e| Error::Extension(e.to_string()))?;
-            println!("Uninstalled {id}");
-            Some(id)
-        }
-        ExtensionArg::List => {
-            for installed in store.list(&lang) {
-                println!(
-                    "{}\t{}\t{}\t{}",
-                    installed.id,
-                    installed.manifest.name,
-                    installed.manifest.version,
-                    if installed.enabled { "enabled" } else { "disabled" }
-                );
-            }
-            None
-        }
-    };
-    if let Some(id) = reload {
-        if !tell_instance(instance, serde_json::json!({"reload_extensions": id})) {
-            info!("no Danube is running; the change applies at the next start");
-        }
-    }
-    Ok(ExitCode::SUCCESS)
 }
 
 /// The person's language for extensions' messages, from the locale

@@ -21,6 +21,7 @@ use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 use tracing::{debug, info, warn};
 use tracing_subscriber::EnvFilter;
 
+use losos_filesd::fstab::{Entry, Private};
 use losos_filesd::{
     device_of, mount_name, mount_options, names, parse_blkid, parse_url, valid_name, volume_line,
     Config, Share, Volume, EJECTED, MEDIA, VOLUMES,
@@ -28,6 +29,8 @@ use losos_filesd::{
 
 /// Where the configuration is in the initrd.
 const CONFIG: &str = "/etc/losos-filesd.conf";
+/// The share being mounted, for as long as that takes.
+const SHARE_TABLE: &str = "/etc/losos-share.fstab";
 /// How often the devices are looked at.
 const TICK: Duration = Duration::from_secs(1);
 
@@ -81,17 +84,6 @@ fn run(program: &str, args: &[&str]) -> bool {
     {
         Ok(out) if out.status.success() => true,
         Ok(out) => {
-            // The options of a mount hold the share's password: not logged.
-            let args: Vec<&str> = args
-                .iter()
-                .map(|a| {
-                    if a.contains("password=") {
-                        "<options with a password>"
-                    } else {
-                        a
-                    }
-                })
-                .collect();
             debug!(program, ?args, stderr = %String::from_utf8_lossy(&out.stderr).trim(), "failed");
             false
         }
@@ -473,22 +465,6 @@ fn load_shares(dir: &Path) -> Vec<Share> {
     all
 }
 
-/// `text` into `path`, which no one but its owner can read at any moment:
-/// made with that mode, and held to it before anything is written, as an
-/// older file of the name may have had another.
-fn write_private(path: &str, text: &str) -> std::io::Result<()> {
-    use std::io::Write as _;
-    use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)?;
-    file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
-    file.write_all(text.as_bytes())
-}
-
 fn mount_share(share: &Share) -> bool {
     let path = Path::new(MEDIA).join(&share.name);
     let _ = std::fs::create_dir_all(&path);
@@ -503,7 +479,9 @@ fn mount_share(share: &Share) -> bool {
             share.password.replace('"', "\\\"")
         );
         let _ = std::fs::create_dir_all("/etc/davfs2");
-        let written = write_private("/etc/davfs2/secrets", &secrets).is_ok()
+        let written = Private(Path::new("/etc/davfs2/secrets"))
+            .write(&secrets)
+            .is_ok()
             && std::fs::write(
                 "/etc/davfs2/davfs2.conf",
                 "dav_user root\ndav_group root\nuse_locks 0\n",
@@ -515,17 +493,16 @@ fn mount_share(share: &Share) -> bool {
                 &[&share.source, &target, "-o", "nosuid,nodev,noexec"],
             )
     } else {
-        run(
-            "mount",
-            &[
-                "-t",
-                &share.fstype,
-                "-o",
-                &share.options(),
-                &share.source,
-                &target,
-            ],
-        )
+        let table = Private(Path::new(SHARE_TABLE));
+        let entry = Entry {
+            share,
+            target: &target,
+        };
+        // Without a mount helper, which would be told the options again.
+        let ok =
+            table.write(&entry.line()).is_ok() && run("mount", &["-i", "-T", SHARE_TABLE, &target]);
+        let _ = std::fs::remove_file(SHARE_TABLE);
+        ok
     };
     if !ok {
         warn!(

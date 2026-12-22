@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use losos_installer::disks::{self, Disk};
 use losos_installer::github;
+use losos_installer::held;
 use losos_installer::install;
 use losos_installer::report;
 use losos_installer::serve::{self, Request};
@@ -166,33 +167,16 @@ fn transfers_name_the_chosen_disk() {
 }
 
 #[test]
-fn a_release_disk_replaces_only_the_source() {
-    let dir = Scratch::new("local");
-    dir.write(
-        "templates/20-usr.transfer",
-        "[Transfer]\nVerify=true\n\n[Source]\nMatchPattern=losos_@v.raw.xz\n\
-         Path=https://proxy.example/updates/nightly/x86_64/\nType=url-file\n\n\
-         [Target]\nPath=@TARGET@\nType=partition\n",
-    );
+fn a_release_disk_is_served_by_name_without_its_links() {
+    let dir = Scratch::new("held");
+    dir.write("release/SHA256SUMS", "sums");
+    dir.write("release/one.efi", "hello\n");
+    std::os::unix::fs::symlink("/etc/hostname", dir.0.join("release/two.efi")).unwrap();
     let release = dir.0.join("release");
-    install::render_transfers(
-        &dir.0.join("templates"),
-        &dir.0.join("out"),
-        "/dev/vda",
-        install::Source::Disk(install::Local {
-            url: "https://proxy.example/updates/nightly/x86_64/",
-            dir: &release,
-        }),
-    )
-    .unwrap();
-    assert_eq!(
-        fs::read_to_string(dir.0.join("out/20-usr.transfer")).unwrap(),
-        format!(
-            "[Transfer]\nVerify=true\n\n[Source]\nMatchPattern=losos_@v.raw.xz\n\
-             Path={}\nType=regular-file\n\n[Target]\nPath=/dev/vda\nType=partition\n",
-            release.display()
-        )
-    );
+    let files = held::Held { dir: &release }.files().unwrap();
+    assert_eq!(files.keys().collect::<Vec<_>>(), ["SHA256SUMS", "one.efi"]);
+    assert_eq!(files["one.efi"].size, 6);
+    assert_eq!(files["one.efi"].paths, [release.join("one.efi")]);
 }
 
 #[test]

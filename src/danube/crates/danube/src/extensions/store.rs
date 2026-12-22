@@ -1,7 +1,8 @@
 //! Where installed extensions live and how one gets there. Each is unpacked
 //! under `~/.local/share/danube/extensions/<id>/`, the id being the one
 //! Chrome would give it ([`Manifest::id`]), so the same extension installed
-//! twice replaces itself. `~/.config/danube/extensions` lists one
+//! twice replaces itself, when its signature shows that it is the same
+//! ([`Replace`]). `~/.config/danube/extensions` lists one
 //! `<id> enabled|disabled` per line; an extension absent from it is enabled,
 //! so a fresh install needs no line.
 //!
@@ -17,8 +18,8 @@ use std::io::{self, Cursor, Write};
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
+use super::crx::{self, Signed};
 use super::manifest::{self, Manifest};
 
 #[derive(Debug, thiserror::Error)]
@@ -38,6 +39,22 @@ pub enum Error {
     Path(String),
     #[error("{0}: no such extension")]
     Unknown(String),
+    #[error("{path} was refused: {source}")]
+    Crx { path: PathBuf, source: crx::Error },
+    #[error(
+        "{name} ({id}) is installed already, and nothing shows this package is by the same author; \
+         install it with --replace if you made it or trust it"
+    )]
+    Unproven { name: String, id: String },
+}
+
+/// What an install may take the place of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Replace {
+    /// An earlier version signed with the same key, and nothing else.
+    Proven,
+    /// Whatever has the package's id: the person said so.
+    Anything,
 }
 
 /// One installed extension: where it is and whether the person turned it
@@ -96,16 +113,17 @@ impl Store {
         found
     }
 
-    /// Installs `source`, replacing an earlier copy of the same extension,
+    /// Installs `source`, replacing an earlier copy of the same extension
+    /// when its signature proves it is one or `replace` allows it anyway,
     /// and returns what landed.
-    pub fn install(&self, source: &Path, lang: &str) -> Result<Installed, Error> {
+    pub fn install(&self, source: &Path, replace: Replace, lang: &str) -> Result<Installed, Error> {
         fs::create_dir_all(&self.root)?;
         // Unpack beside the final place so the rename at the end stays on
         // one filesystem, and so a failed install leaves nothing under an id.
         let staging = self.root.join(format!(".installing-{}", std::process::id()));
         let _ = fs::remove_dir_all(&staging);
         fs::create_dir_all(&staging)?;
-        let result = self.stage(source, &staging, lang);
+        let result = self.stage(source, &staging, replace, lang);
         let (id, manifest) = match result {
             Ok(found) => found,
             Err(error) => {
@@ -127,29 +145,49 @@ impl Store {
         })
     }
 
-    fn stage(&self, source: &Path, staging: &Path, lang: &str) -> Result<(String, Manifest), Error> {
+    fn stage(
+        &self,
+        source: &Path,
+        staging: &Path,
+        replace: Replace,
+        lang: &str,
+    ) -> Result<(String, Manifest), Error> {
         let mut key = None;
         if source.is_dir() {
             copy_tree(source, staging)?;
         } else {
             let bytes = fs::read(source)?;
-            let Some((zip, crx_key)) = zip_payload(&bytes) else {
+            if Signed::is_crx(&bytes) {
+                let signed = Signed::verify(&bytes).map_err(|error| Error::Crx {
+                    path: source.to_path_buf(),
+                    source: error,
+                })?;
+                extract(signed.zip, staging)?;
+                key = Some(signed.key.to_vec());
+            } else if bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06") {
+                extract(&bytes, staging)?;
+            } else {
                 return Err(Error::Format(source.to_path_buf()));
-            };
-            extract(zip, staging)?;
-            key = crx_key.map(<[u8]>::to_vec);
+            }
         }
         // A zip made of a folder (`ext/manifest.json`) unpacks one level
         // down; hoist that level when it is the only thing there.
         hoist_single_directory(staging)?;
-        if let Some(key) = key {
-            keep_key(staging, &key)?;
+        if let Some(key) = &key {
+            keep_key(staging, key)?;
         }
         let manifest = Manifest::load(staging, lang).map_err(|source| Error::Manifest {
             path: staging.join("manifest.json"),
             source,
         })?;
-        Ok((manifest.id(), manifest))
+        let id = manifest.id();
+        // A package nobody signed names its id itself, in its manifest. It
+        // does not get to take over an extension and what it has stored.
+        if key.is_none() && replace == Replace::Proven && self.root.join(&id).exists() {
+            let name = manifest.name;
+            return Err(Error::Unproven { name, id });
+        }
+        Ok((id, manifest))
     }
 
     /// Removes an extension's files and its state line.
@@ -208,95 +246,9 @@ impl Store {
     }
 }
 
-/// The zip inside `bytes`: the file itself, or what follows a crx header.
-/// crx3 (`Cr24`, version 3) carries a protobuf header whose length is the
-/// next little-endian u32; crx2 carries a public key and a signature with
-/// their lengths in the header. Neither signature is checked: an install
-/// is a command the person ran on a file they chose, like unzipping it.
-fn zip_payload(bytes: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
-    if bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06") {
-        return Some((bytes, None));
-    }
-    if !bytes.starts_with(b"Cr24") || bytes.len() < 16 {
-        return None;
-    }
-    let u32_at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().ok()?).try_into().ok();
-    let version: usize = u32_at(4)?;
-    let (start, key) = match version {
-        // CRX2: the public key, then the signature, then the zip.
-        2 => {
-            let key_len: usize = u32_at(8)?;
-            (16 + key_len + u32_at(12)?, bytes.get(16..16 + key_len))
-        }
-        // CRX3: a protobuf header, then the zip.
-        3 => {
-            let header_len: usize = u32_at(8)?;
-            (12 + header_len, bytes.get(12..12 + header_len).and_then(crx3_key))
-        }
-        _ => return None,
-    };
-    bytes.get(start..).filter(|rest| rest.starts_with(b"PK")).map(|zip| (zip, key))
-}
-
-/// The public key a CRX3 header names the extension by. The header
-/// (`CrxFileHeader`) holds every key that signed the file under field 2 and
-/// the id under 10000 (`SignedData.crx_id`); the id's key is the one whose
-/// SHA-256 starts with it, the store's own signature being another.
-fn crx3_key(header: &[u8]) -> Option<&[u8]> {
-    let fields = protobuf_fields(header);
-    let crx_id = fields
-        .iter()
-        .find(|(number, _)| *number == 10000)
-        .and_then(|(_, signed)| protobuf_fields(signed).into_iter().find(|(number, _)| *number == 1))
-        .map(|(_, id)| id)?;
-    fields
-        .iter()
-        .filter(|(number, _)| *number == 2)
-        .filter_map(|(_, proof)| protobuf_fields(proof).into_iter().find(|(number, _)| *number == 1))
-        .map(|(_, key)| key)
-        .find(|key| Sha256::digest(key).starts_with(crx_id))
-}
-
-/// The length-delimited fields of a protobuf message, as (number, bytes);
-/// varints are skipped and anything malformed ends the list. A CRX header
-/// needs no more of protobuf than this.
-fn protobuf_fields(mut bytes: &[u8]) -> Vec<(u64, &[u8])> {
-    fn varint(bytes: &mut &[u8]) -> Option<u64> {
-        let mut value = 0u64;
-        for shift in (0..64).step_by(7) {
-            let (&byte, rest) = bytes.split_first()?;
-            *bytes = rest;
-            value |= u64::from(byte & 0x7f) << shift;
-            if byte & 0x80 == 0 {
-                return Some(value);
-            }
-        }
-        None
-    }
-    let mut fields = Vec::new();
-    while let Some(tag) = varint(&mut bytes) {
-        match tag & 7 {
-            0 => {
-                if varint(&mut bytes).is_none() {
-                    break;
-                }
-            }
-            2 => {
-                let Some(len) = varint(&mut bytes).and_then(|l| usize::try_from(l).ok()) else { break };
-                let Some(value) = bytes.get(..len) else { break };
-                fields.push((tag >> 3, value));
-                bytes = &bytes[len..];
-            }
-            _ => break,
-        }
-    }
-    fields
-}
-
-/// Writes a CRX's public key into its unpacked manifest, as Chrome does,
-/// when the manifest has none: a store's manifest leaves it out, and the
-/// id, which the extension's own pages and its servers rely on, comes from
-/// it.
+/// Writes the key a CRX proved into its unpacked manifest, as Chrome does,
+/// over any the manifest claims: the id, which the extension's own pages and
+/// its servers rely on, comes from it.
 fn keep_key(dir: &Path, key: &[u8]) -> Result<(), Error> {
     use base64::Engine as _;
     let path = dir.join("manifest.json");
@@ -304,9 +256,6 @@ fn keep_key(dir: &Path, key: &[u8]) -> Result<(), Error> {
     let Ok(Value::Object(mut raw)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else {
         return Ok(());
     };
-    if raw.contains_key("key") {
-        return Ok(());
-    }
     raw.insert("key".into(), base64::engine::general_purpose::STANDARD.encode(key).into());
     fs::write(&path, serde_json::to_vec_pretty(&raw).unwrap_or_default())?;
     Ok(())
@@ -406,120 +355,4 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), Error> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A zip of `files`, stored or deflated; a name ending in `/` is a
-    /// directory entry.
-    fn zip_of(files: &[(&str, &[u8])], deflate: bool) -> Vec<u8> {
-        let method = if deflate {
-            zip::CompressionMethod::Deflated
-        } else {
-            zip::CompressionMethod::Stored
-        };
-        let options = zip::write::SimpleFileOptions::default().compression_method(method);
-        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        for (name, data) in files {
-            if name.ends_with('/') {
-                writer.add_directory(*name, options).unwrap();
-            } else {
-                writer.start_file(*name, options).unwrap();
-                writer.write_all(data).unwrap();
-            }
-        }
-        writer.finish().unwrap().into_inner()
-    }
-
-    const MANIFEST: &[u8] = br#"{"manifest_version": 3, "name": "Test", "version": "1.0"}"#;
-
-    fn temp_home(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("danube-store-{tag}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    #[test]
-    fn installs_a_zip_under_its_chrome_id() {
-        let home = temp_home("zip");
-        let zip = zip_of(&[("manifest.json", MANIFEST), ("bg.js", b"1")], true);
-        let file = home.join("ext.zip");
-        fs::write(&file, zip).unwrap();
-        let store = Store::new(&home);
-        let installed = store.install(&file, "en").unwrap();
-        assert_eq!(installed.id.len(), 32);
-        assert!(installed.dir.join("bg.js").exists());
-        assert!(installed.enabled);
-        assert_eq!(store.list("en").len(), 1);
-        store.set_enabled(&installed.id, false).unwrap();
-        assert!(!store.list("en")[0].enabled);
-        store.uninstall(&installed.id).unwrap();
-        assert!(store.list("en").is_empty());
-    }
-
-    #[test]
-    fn hoists_a_folder_and_reads_crx() {
-        let home = temp_home("crx");
-        let zip = zip_of(&[("ext/", b""), ("ext/manifest.json", MANIFEST)], false);
-        let mut crx = b"Cr24".to_vec();
-        crx.extend_from_slice(&3u32.to_le_bytes());
-        crx.extend_from_slice(&4u32.to_le_bytes());
-        crx.extend_from_slice(b"hdr!");
-        crx.extend_from_slice(&zip);
-        let file = home.join("ext.crx");
-        fs::write(&file, crx).unwrap();
-        let installed = Store::new(&home).install(&file, "en").unwrap();
-        assert!(installed.dir.join("manifest.json").exists());
-        assert!(!installed.dir.join("ext").exists());
-    }
-
-    /// A protobuf length-delimited field.
-    fn field(number: u64, value: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        for mut n in [number << 3 | 2, value.len() as u64] {
-            while n >= 0x80 {
-                out.push(n as u8 | 0x80);
-                n >>= 7;
-            }
-            out.push(n as u8);
-        }
-        out.extend_from_slice(value);
-        out
-    }
-
-    #[test]
-    fn names_a_crx3_by_its_header_key() {
-        let home = temp_home("crxkey");
-        let (store_key, own_key) = (b"the store's key".as_slice(), b"the extension's key".as_slice());
-        let crx_id = &Sha256::digest(own_key)[..16];
-        let mut header = field(2, &field(1, store_key));
-        header.extend(field(2, &field(1, own_key)));
-        header.extend(field(10000, &field(1, crx_id)));
-        let mut crx = b"Cr24".to_vec();
-        crx.extend_from_slice(&3u32.to_le_bytes());
-        crx.extend_from_slice(&(header.len() as u32).to_le_bytes());
-        crx.extend_from_slice(&header);
-        crx.extend(zip_of(&[("manifest.json", MANIFEST)], false));
-        let file = home.join("ext.crx");
-        fs::write(&file, crx).unwrap();
-        let installed = Store::new(&home).install(&file, "en").unwrap();
-        let expected: String = crx_id.iter().flat_map(|b| [b >> 4, b & 15]).map(|n| (b'a' + n) as char).collect();
-        assert_eq!(installed.id, expected);
-        // Kept in the manifest, so the id survives the next start.
-        assert_eq!(installed.manifest.id(), expected);
-    }
-
-    #[test]
-    fn refuses_escaping_paths() {
-        let home = temp_home("escape");
-        let store = Store::new(&home);
-        for evil in ["../evil.js", "/evil.js"] {
-            let zip = zip_of(&[(evil, b"1"), ("manifest.json", MANIFEST)], false);
-            let file = home.join("ext.zip");
-            fs::write(&file, zip).unwrap();
-            assert!(matches!(store.install(&file, "en"), Err(Error::Path(_))));
-            assert!(!home.join("evil.js").exists());
-            assert!(store.list("en").is_empty());
-        }
-    }
-}
+mod tests;

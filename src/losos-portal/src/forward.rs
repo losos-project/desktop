@@ -13,7 +13,6 @@
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -25,10 +24,12 @@ use zbus::message::Type;
 use zvariant::{OwnedValue, Value};
 
 use crate::files::Staging;
+use crate::picture::Picture;
+use crate::slots::Slots;
 use crate::{
-    backend, path_from_uri, read_json, response, response_body, result_uris, send_stream,
-    uri_from_path, write_frame, write_json, Body, Reply, Request, BUS_NAME, CLOSE, FILE_CHOOSER,
-    HOST_CID, PATH, PORTALS, RELAY_PORT, RELAY_SOCKET, REQUEST, SCREENSHOT, WALLPAPER,
+    backend, path_from_uri, read_json, response, response_body, result_uris, uri_from_path,
+    write_frame, write_json, Body, Reply, Request, BUS_NAME, CLOSE, FILE_CHOOSER, HOST_CID, PATH,
+    PORTALS, RELAY_PORT, RELAY_SOCKET, REQUEST, SCREENSHOT, WALLPAPER,
 };
 
 /// Where `forward` runs.
@@ -116,6 +117,8 @@ pub fn run(place: Place) -> Result<()> {
     info!(?place, "serving {BUS_NAME}");
 
     let running: Running = Arc::default();
+    // More than anyone has dialogs open at once.
+    let slots = Slots::new(64);
     for message in calls {
         let message = match message {
             Ok(m) => m,
@@ -170,9 +173,16 @@ pub fn run(place: Place) -> Result<()> {
                 bus.reply(&header, &())
             }
             (interface, _) if path == PATH && backend(interface).is_some() => {
+                let Some(slot) = slots.take() else {
+                    warn!(%interface, %member, "refused: too many requests");
+                    let busy = zbus::fdo::Error::LimitsExceeded("too many portal requests".into());
+                    let _ = bus.reply_dbus_error(&header, busy);
+                    continue;
+                };
                 let (bus, running, staging) = (bus.clone(), Arc::clone(&running), staging.clone());
                 let message = message.clone();
                 thread::spawn(move || {
+                    let _slot = slot;
                     request(&bus, &message, place, staging.as_deref(), &running);
                 });
                 Ok(())
@@ -324,7 +334,9 @@ fn outgoing(
         // (handle, app_id, parent_window, uri, options)
         if let Some(Value::Str(uri)) = fields.get(3) {
             let local = path_from_uri(uri).ok_or_else(|| fail("not a local file"))?;
-            let uploaded = upload(&local, place).map_err(fail)?;
+            let uploaded = Picture::open(&local)
+                .and_then(|picture| picture.upload(place))
+                .map_err(fail)?;
             fields[3] = Value::from(uri_from_path(&uploaded));
         }
         return Ok(());
@@ -343,29 +355,6 @@ fn outgoing(
         }
     }
     Ok(())
-}
-
-/// The relay's copy of a picture for the wallpaper, where the portal
-/// machine can read it.
-fn upload(local: &Path, place: Place) -> io::Result<std::path::PathBuf> {
-    let mut file = std::fs::File::open(local)?;
-    let mut relay = Relay::connect(place)?;
-    write_json(
-        &mut relay,
-        &Request::Upload {
-            name: local
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned(),
-        },
-    )?;
-    send_stream(&mut relay, &mut file)?;
-    let reply: Reply = read_json(&mut relay)?;
-    match reply.path {
-        Some(path) if reply.ok => Ok(path.into()),
-        _ => Err(io::Error::other(reply.message.unwrap_or_default())),
-    }
 }
 
 /// What reaches the app in a machine: its copies of the files the person

@@ -249,9 +249,8 @@ fn open(options: &Options, id: &str) -> Result<(), String> {
     link.send(Message::Launch(Launch { id: id.to_owned() }));
     // The guest says nothing when the app starts, and an error at once
     // when it cannot; a moment is enough to tell.
-    let _ = reader
-        .get_ref()
-        .set_read_timeout(Some(Duration::from_millis(500)));
+    let socket = reader.get_ref().get_ref();
+    let _ = socket.set_read_timeout(Some(Duration::from_millis(500)));
     if let Ok(Message::Error(e)) = protocol::read(&mut reader) {
         return Err(e.message);
     }

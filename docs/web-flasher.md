@@ -34,13 +34,18 @@ JavaScript in `website/static/flasher/`, which Docusaurus copies to
    exact build the phone runs. Either way, `bootimg.js` parses the header,
    reads `Linux version x.y.z` from the kernel, whether raw, gzip with device
    trees after it, or LZ4, and refuses a kernel older than 5.10.
-4. **Get LosOS.** The flasher reads the newest release's `SHA256SUMS` from
-   the proxy and finds the three `_gsi-` files in it by name. It downloads
-   them into the browser's private file storage, the origin private file
-   system, and hashes them as they arrive. A file whose SHA-256 differs from
-   `SHA256SUMS` stops the install. The person can choose files they already
-   have instead, such as the output of a local `nix build .#gsi`, and they
-   are checked when `SHA256SUMS` is among them.
+4. **Get LosOS.** The flasher reads the newest release's `SHA256SUMS` and
+   its signature, `SHA256SUMS.gpg`, from the proxy. It goes on only when the
+   LosOS release key signed the manifest, and finds the three `_gsi-` files
+   in it by name. It downloads them into the browser's private file storage,
+   the origin private file system, and hashes them as they arrive. A file
+   whose SHA-256 differs from `SHA256SUMS` stops the install. The person can
+   choose files they already have instead. Those need the signed manifest
+   and its signature among them too, unless the person ticks the box that
+   says they built the files themselves, such as with `nix build .#gsi`.
+
+   ![Step 4 of the flasher: Download, Use files on this computer, and a checkbox that reads "I built these files myself. They are not signed, and nothing checks where they came from."](images/web-flasher-get-losos.png)
+
 5. **Install.** It writes `vbmeta`, when the phone has one, and `init_boot`
    to the current slot, then `userdata`. On a phone without `init_boot` it
    writes `boot` instead. That is the phone's boot image with the GSI's
@@ -82,15 +87,15 @@ hold files of up to 100 MB, and `userdata` alone is over a gigabyte. So the
 Download button becomes **Open the release on GitHub**. It opens the
 channel's newest release page, which the site build looked up and
 `website/release-index.js` wrote into `flasher/config.json`. The person
-downloads the three `_gsi-` files and `SHA256SUMS-aarch64` there, and chooses
-them with **Use files on this computer**, which checks them against that
-manifest.
+downloads the three `_gsi-` files, `SHA256SUMS-aarch64` and
+`SHA256SUMS-aarch64.gpg` there, and chooses them with **Use files on this
+computer**, which checks the signature and then the files.
 
 The proxy serves `/updates/` to sysupdate as redirects to GHCR's storage. A
 page can only read a response from another origin if it carries
 `Access-Control-Allow-Origin`, and GHCR's storage does not send it. So
-`/flasher/` serves the same release, limited to the `_gsi-` files and
-`SHA256SUMS`, by streaming each byte range the flasher asks for through the
+`/flasher/` serves the same release, limited to the `_gsi-` files,
+`SHA256SUMS` and `SHA256SUMS.gpg`, by streaming each byte range the flasher asks for through the
 proxy. The flasher asks for 32 MiB at a time, so no request comes near the
 function's time limit. Those bytes count against the proxy's Vercel
 bandwidth, unlike `/updates/`, whose bytes never pass through it. Every read
@@ -103,6 +108,8 @@ the site build, and the build writes it to `flasher/config.json`. A build
 without it, such as `npm start`, still installs from files on the computer.
 
 > [!NOTE]
-> The SHA-256 check is against the `SHA256SUMS` the same proxy serves. It
-> catches a broken download; it does not check the release's OpenPGP
-> signature, which the browser has no key for.
+> The page carries the release key's public half, in `openpgp.js`, and a test
+> compares it with `nixos/keys/update-signing.asc`, which the installed system
+> trusts. So neither the proxy nor GitHub's storage can hand the flasher
+> another image. The page itself still comes from GitHub Pages. Whoever can
+> change that page can change the check.
