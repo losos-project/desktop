@@ -25,9 +25,7 @@ in
 {
   name = "losos-desktop-machine-labels";
 
-  # Stock nixpkgs with this one package and the workspace it is built from,
-  # not the OS's overlay, whose patched GTK would have QEMU and its UI rebuilt
-  # for a test that needs neither changed.
+  # Stock nixpkgs with this one package, not the OS's whole overlay.
   node.pkgsReadOnly = false;
 
   nodes.internet =

@@ -111,13 +111,11 @@ in
         # Login and presses Accept on the consent page as matus would.
         (import "${src}/nix/tests/screens" { inherit pkgs; }).browser
       ];
-      # The programs this test needs from the OS's overlay, not the overlay whole: its
-      # GTK and Qt would rebuild the keychain for nothing this test reads.
+      # Only the programs this test needs, and what they are built from.
       nixpkgs.overlays = [
         (final: prev: {
           inherit (import ../pkgs final prev)
             losos
-            # What the other programs here are built from (workspace.nix).
             losos-workspace
             losos-boxes
             losos-backup
