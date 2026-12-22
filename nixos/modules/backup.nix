@@ -4,10 +4,9 @@
 # the box, signs in to both and turns it on, all through `losos-backup`.
 #
 # It runs in the person's session because their home is theirs alone and
-# systemd-homed unlocks it only while they are signed in. On a PC it reaches
+# systemd-homed unlocks it only while they are signed in. It reaches
 # the box through the LosOS boxes machine (`losos-boxes route`), the one
-# machine that talks to boxes, starting it for the run when it is stopped;
-# on a phone, which has no machines, it reaches the box by name.
+# machine that talks to boxes, starting it for the run when it is stopped.
 {
   config,
   lib,
@@ -16,7 +15,6 @@
 }:
 
 let
-  machines = config.virtualisation.libvirtd.enable;
   unit = {
     # The login screen's own user, and any other system account that gets
     # a user manager, has no home to back up.
@@ -26,8 +24,8 @@ let
     path = [
       pkgs.git
       pkgs.losos-machine
-    ]
-    ++ lib.optional machines config.virtualisation.libvirtd.package;
+      config.virtualisation.libvirtd.package
+    ];
     serviceConfig = {
       Type = "oneshot";
       # A backup is never in a hurry: the session comes first.

@@ -117,7 +117,6 @@ in
           inherit (import ../pkgs final prev)
             losos-workspace
             losos
-            losos-workspace
             losos-boxes
             losos-backup
             losos-machine

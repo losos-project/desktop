@@ -346,7 +346,7 @@ in
   hardware.graphics.enable = true;
 
   # Nothing is needed for FIDO2. The pm tree had to add CONFIG_HIDRAW to its
-  # kernel fragment because arm64's defconfig leaves it off; nixpkgs'
-  # common-config.nix sets it for every architecture, and systemd's fido_id and
+  # kernel fragment; nixpkgs'
+  # common-config.nix sets it, and systemd's fido_id and
   # uaccess rules do the rest. `homectl update --fido2-device=auto` works as-is.
 }

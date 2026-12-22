@@ -23,7 +23,6 @@
 let
   cfg = config.losos.service.kicksecure;
   settings = import ./kicksecure-settings.nix {
-    inherit (pkgs.stdenv.hostPlatform) isx86;
     falseProgram = "${pkgs.coreutils}/bin/false";
   };
   disabled = lib.subtractLists cfg.allowModules (

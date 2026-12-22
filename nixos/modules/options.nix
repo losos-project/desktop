@@ -10,7 +10,6 @@
 
 let
   inherit (lib) mkOption types;
-  hostPlatform = pkgs.stdenv.hostPlatform;
 in
 {
   options.losos = {
@@ -248,34 +247,16 @@ in
       type = types.attrsOf types.str;
       readOnly = true;
       internal = true;
-      description = ''
-        Every per-architecture spelling the image needs, in one place: each
-        is easy to leave at its x86 value, and each such mistake builds
-        cleanly and fails on hardware.
-      '';
+      description = "How the image spells x86_64: its files, partition types and EFI programs.";
     };
   };
 
-  config.losos.arch =
-    {
-      x86_64 = {
-        name = "x86_64";
-        usr = "usr-x86-64";
-        usrVerity = "usr-x86-64-verity";
-        root = "root-x86-64";
-      };
-      aarch64 = {
-        name = "aarch64";
-        usr = "usr-arm64";
-        usrVerity = "usr-arm64-verity";
-        root = "root-arm64";
-      };
-    }
-    .${hostPlatform.parsed.cpu.name}
-      or (throw "losos: unsupported architecture ${hostPlatform.parsed.cpu.name}")
-    // {
-      # Limine's file names on the ESP and the stub are named after the EFI
-      # machine type, which nixpkgs already knows: x64, aa64.
-      efi = hostPlatform.efiArch;
-    };
+  config.losos.arch = {
+    name = "x86_64";
+    usr = "usr-x86-64";
+    usrVerity = "usr-x86-64-verity";
+    root = "root-x86-64";
+    # The EFI machine type, which Limine, shim and the stub are named after.
+    efi = "x64";
+  };
 }
