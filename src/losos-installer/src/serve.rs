@@ -129,7 +129,7 @@ pub fn release(config: &Config) -> Option<&Path> {
 }
 
 pub fn hello(config: &Config) -> Value {
-    let mut hello = json!({"event": "hello", "name": config.name, "source": config.source});
+    let mut hello = json!({"event": "hello", "name": config.name, "source": config.index.as_ref().or(config.source.as_ref())});
     if let Some(dir) = release(config) {
         hello["release"] = json!(dir.to_string_lossy());
     }

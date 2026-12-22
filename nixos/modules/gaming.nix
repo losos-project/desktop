@@ -44,15 +44,13 @@ in
   # Early, like losos-hardware: after the initrd mounted the root, where the
   # choice is kept, and before udev's coldplug or systemd-modules-load could
   # load a driver for the card. A USB-C controller on the card that the
-  # initrd's xhci already took is unbound instead. After the peripherals'
-  # keep list is written, which says what must never leave the host.
+  # initrd's xhci already took is unbound instead. It writes the list of
+  # what must never leave the host itself, from what the initrd found, since
+  # losos-peripherals-keep waits for the coldplug this has to precede.
   systemd.services.losos-gaming-bind = {
     description = "Move the gaming machine's graphics card to vfio-pci";
     wantedBy = [ "sysinit.target" ];
-    after = [
-      "systemd-remount-fs.service"
-      "losos-peripherals-keep.service"
-    ];
+    after = [ "systemd-remount-fs.service" ];
     before = [
       "sysinit.target"
       "systemd-modules-load.service"
@@ -68,7 +66,10 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStartPre = "${pkgs.kmod}/bin/modprobe vfio-pci";
+      ExecStartPre = [
+        "${lib.getExe pkgs.losos-peripherals} keep"
+        "${pkgs.kmod}/bin/modprobe vfio-pci"
+      ];
       ExecStart = "${gaming} bind";
     };
   };
