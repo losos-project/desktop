@@ -91,6 +91,8 @@ in
     # NVIDIA open and the rest of losos-hardware's rules, as on the
     # installed system (docs/drivers.md).
     ./drivers.nix
+    # Mesa and the fonts, for derisk.
+    ./drawing.nix
     ./livepatch.nix
     # LosOS's layout, when the OS has the switch on.
     ./stateless.nix
@@ -127,10 +129,6 @@ in
   # hardware.firmware and redistributable firmware are set in drivers.nix
   # after nvidia.nix, so the ISO keeps linux-firmware plus NVIDIA GSP without
   # pulling in nixpkgs' full redistributable-firmware tree.
-
-  # Mesa, for derisk's GLES renderer and the GBM buffers it scans out, as on
-  # the installed system (desktop.nix).
-  hardware.graphics.enable = true;
 
   # The same choices as the OS (boot.nix): no Nix on the system, /etc as an
   # overlay, users from systemd-sysusers. Here they also keep perl out of a
