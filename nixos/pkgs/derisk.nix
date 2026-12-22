@@ -201,12 +201,12 @@ let
       aws-lc
     ];
 
-    # GPUI dlopens libwayland-client, fontconfig (for the system's font
-    # list), Vulkan's loader (the ICDs come from hardware.graphics) and,
-    # under XWayland or an X11 session, the X11 libraries x11rb and its
-    # cursor code look up by name.
+    # All dlopened: libpwquality by first-boot setup, the rest by GPUI.
+    # Vulkan's drivers come from hardware.graphics.
     postFixup = ''
-      patchelf --add-rpath ${lib.makeLibraryPath gpuiRuntimeLibs} $out/bin/derisk-gpui
+      patchelf --add-rpath ${
+        lib.makeLibraryPath (gpuiRuntimeLibs ++ [ libpwquality ])
+      } $out/bin/derisk-gpui
     '';
 
     meta = {
@@ -431,7 +431,7 @@ rustPlatform.buildRustPackage {
 
   # winit and glutin dlopen libwayland-client, libxkbcommon and libEGL at run
   # time rather than linking them, so nothing puts them on the RUNPATH and the
-  # session would die looking for them. First-boot setup dlopens libpwquality,
+  # session would die looking for them. Password checks dlopen libpwquality,
   # as homed does, to say a password homed would refuse is too weak while it
   # is typed (docs/first-boot.md). GPUI, which draws the top bar, dlopens
   # Vulkan's loader (the ICDs come from hardware.graphics), fontconfig and the
