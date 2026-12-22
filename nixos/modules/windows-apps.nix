@@ -51,7 +51,7 @@ let
   ) homedUids;
 
 in
-lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
+{
   environment.systemPackages = [
     pkgs.windows-app-support
     # Ahead of Podman's own `podman` (above).

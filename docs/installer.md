@@ -13,7 +13,7 @@ live system, `nixos/installer/`, on its own ISO, and
 
 Under UEFI, the ISO's appended FAT partition holds Limine as
 `EFI/BOOT/BOOT<ARCH>.EFI`, which chainloads the installer's UKI from that
-partition. On x86_64 a legacy BIOS starts it too, through Limine's CD boot
+partition. A legacy BIOS starts it too, through Limine's CD boot
 image, from a disc or a USB stick. Either way, [Limine's menu and the
 Plymouth splash](boot-loaders.md#the-installer-iso) after it look as they do
 on an installed system, and Plymouth says "LosOS Desktop installer". The initrd then mounts the ISO by its volume
@@ -39,7 +39,7 @@ ISO passes the 2 GiB GitHub allows a release file.
 The installer is `derisk installer` on tty1, a logind session run as root,
 with a root shell on tty2 for anything it does not cover. It draws the same
 pages first-boot setup uses, so it works with a mouse, a touchscreen or a
-phone-sized screen. It starts `losos-installer serve`, from
+small screen. It starts `losos-installer serve`, from
 `src/losos-installer`, as its backend and talks to it in JSON lines on stdin
 and stdout. derisk owns the screen and the network, and the backend owns the
 disks. The Network page shows each wired port as having no cable, getting an
@@ -64,7 +64,7 @@ failure page says so without naming the tools. Then:
 2. `systemd-repart --empty=force` lays out the ESP, with the files
    `limine.nix` puts on the image's ESP copied in (Limine, a first menu with
    no entries, and its wallpaper), a BIOS boot partition
-   for Limine on x86_64, and both
+   for Limine, and both
    `/usr` slots at full size, labelled `_empty`. sysupdate refuses a disk
    with only one slot. These are `disk.nix`'s own definitions, so the disk is
    laid out the way the installed system expects to find it.
@@ -77,7 +77,7 @@ failure page says so without naming the tools. Then:
    instead of `auto` and at the new ESP, mounted under `/run/losos-installer`.
    The installer first unmounts the ESP, and only then does
    `losos-limine-menu` write Limine's menu from the UKIs now on the disk and,
-   on x86_64, Limine's boot code into the MBR and the BIOS boot partition, so
+   Limine's boot code into the MBR and the BIOS boot partition, so
    the disk starts on a legacy BIOS as well. It reads the FAT with mtools on
    the raw disk, which does not see files written through a still-mounted
    ESP; run earlier, it wrote a menu with no entries. It now refuses to write
@@ -98,7 +98,7 @@ then follows its configured channel.
 The ISO carries only the installer, not the system it installs, so an install
 needs a network or a [release disk](#installing-without-a-network). It has no
 live desktop to try first either. A copy of the release and a live desktop
-together made the ISO about 29 GB on x86_64.
+together made the ISO about 29 GB.
 
 An installer that is told its own release (`--release-repo`) pulls the
 architecture-specific OCI artifact from GHCR with
@@ -165,7 +165,7 @@ An OS built with `losos.storage.stateless` on (LosOS's layout: a tmpfs root
 and an encrypted `/persist`, see `nixos/modules/storage.nix`) makes an ISO
 that installs that layout instead of the image, as LosOS's own installer
 does, offline. `nixos/modules/installer-stateless.nix` builds, ahead, the
-installed system once for each firmware (UEFI, and legacy BIOS on x86_64)
+installed system once for each firmware (UEFI, and legacy BIOS)
 and unlock (TPM2 or key file), a disko script for each firmware, and a
 manifest naming them and this flake, which the installer's live system keeps
 in `/etc/losos-installer/stateless.json`. Being there puts all of it in the

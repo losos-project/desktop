@@ -13,8 +13,8 @@
 //! That directory exists on every PC with machines, and is empty while no
 //! LosOS boxes machine runs; then a run starts one the person has (and
 //! stops it again after), rather than going round it to the box. A system
-//! without the directory, a phone, has no machines and reaches the box by
-//! its name, through resolved's mDNS.
+//! without the directory has no machines and reaches the box by its name,
+//! through resolved's mDNS.
 //!
 //! The box's certificate is self-signed for its `.local` name. It is
 //! fetched over plain HTTP when the box is chosen, its fingerprint shown to

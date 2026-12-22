@@ -46,13 +46,6 @@ input is pinned.
   lososd's crates, is read only by `nix flake check` to boot a box in
   `nixos/tests/losos-box.nix`. The LosOS repository's release workflow proposes
   each new pin as a pull request ([LosOS boxes](losos-boxes.md)).
-- Halium's generic system image (`nixos/pkgs/halium-gsi.nix`): the Android 14
-  system the [Halium GSI](halium.md) runs vendor HALs under, UBports' build of
-  Halium's AOSP tree as Droidian publishes it, pinned by the hash in Droidian's
-  apt index. It is prebuilt bionic code that runs as host root in the Android
-  container, so it is trusted as much as the vendor blobs next to it. The
-  phone's kernel, vendor partitions and bootloader are the device maker's, and
-  the GSI trusts them as Android does.
 - Fedora's signed shim (`nixos/pkgs/shim-signed.nix`): shim and MokManager
   16.1 as Fedora's build system published them, pinned by hash and signed by
   Microsoft after shim-review. They stay prebuilt, because a rebuild would lose
@@ -128,10 +121,6 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   forward only, with the hash each upstream lists, so an unreachable fetch
   never leaves a stale hash:
   - wpewebkit to the WPE release matching nixpkgs' WebKitGTK version.
-  - libhybris to its master's head.
-  - android-headers to the head of the halium-16.0 branch shared by every
-    supported Halium base.
-  - halium-gsi to Droidian's newest `android-system-gsi-34` in trixie.
   - The Android emulator to Google's stable channel, downloaded once to hash
     and checked against Google's SHA-1.
 

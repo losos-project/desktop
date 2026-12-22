@@ -7,11 +7,11 @@
 #
 #   nix build                      the disk image (.#image)
 #   nix build .#installer          the installer ISO: Wi-Fi, a disk, sysupdate
-#   nix build .#windows-installer  x86_64: the .exe that installs beside Windows
+#   nix build .#windows-installer  the .exe that installs beside Windows
 #   nix build .#release            the files CI publishes through the proxy
 #   nix run .#vm                   boot the image in QEMU with UEFI firmware
-#   nix flake check                evaluate both architectures, test this repository's
-#                                  programs, and (with KVM) boot the image
+#   nix flake check                test this repository's programs and (with KVM) boot
+#                                  the image
 {
   description = "LosOS Desktop: a systemd-native, image-based derisk desktop on NixOS";
 
@@ -30,7 +30,7 @@
     # image that CI builds and the VM test boots before it is published, so
     # a breaking change upstream stops at CI rather than on a machine, and
     # tracking unstable buys the newer kernel, Mesa and systemd that the
-    # desktop and the Halium target (nixos/halium/) want.
+    # desktop wants.
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
 
     # derisk, mcsapi and flatkvm, the repositories the OS builds its own
@@ -94,12 +94,9 @@
     let
       inherit (nixpkgs) lib;
 
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
-
-      forAllSystems = f: lib.genAttrs systems (system: f system nixpkgs.legacyPackages.${system});
+      # LosOS Desktop runs on x86_64 PCs and nothing else.
+      system = "x86_64-linux";
+      forSystem = f: { ${system} = f nixpkgs.legacyPackages.${system}; };
 
       # strverscmp(3) orders this the way time does, which is what
       # systemd-sysupdate needs from a version: a later commit compares greater.
@@ -144,92 +141,50 @@
           losos.report.clientId = lib.mkDefault reportClientId;
         };
 
-      mkSystem =
-        system:
-        lib.nixosSystem {
-          modules = [
-            self.nixosModules.default
-            proxySettings
-            {
-              # Use nixpkgs' standard glibc platform so its stock package
-              # closures can substitute from cache.nixos.org.
-              nixpkgs.hostPlatform = system;
-              losos.version = lib.mkDefault version;
-            }
-            (
-              { config, ... }:
-              lib.optionalAttrs (proxyUrl != "") {
-                # The image's update source and the artifact published to the
-                # proxy must agree.
-                losos.update.baseUrl = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/updates/${config.losos.channel}/${archOf system}/";
-              }
-            )
-          ];
-        };
-
-      # The GSI: the same OS as one image for every Treble phone and tablet
-      # that takes generic system images and runs Linux 5.10 or newer, over
-      # Halium (nixos/halium/).
-      # arm64 only, since that is what those devices are.
-      gsiSystem = lib.nixosSystem {
+      desktop = lib.nixosSystem {
         modules = [
-          self.nixosModules.gsi
+          self.nixosModules.default
           proxySettings
           {
-            nixpkgs.hostPlatform = "aarch64-linux";
+            # Use nixpkgs' standard glibc platform so its stock package
+            # closures can substitute from cache.nixos.org.
+            nixpkgs.hostPlatform = system;
             losos.version = lib.mkDefault version;
           }
+          (
+            { config, ... }:
+            lib.optionalAttrs (proxyUrl != "") {
+              # The image's update source and the artifact published to the
+              # proxy must agree.
+              losos.update.baseUrl = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/updates/${config.losos.channel}/${config.losos.arch.name}/";
+            }
+          )
         ];
       };
 
-      archOf = system: lib.head (lib.splitString "-" system);
-      configOf = system: self.nixosConfigurations."losos-desktop-${archOf system}".config;
+      inherit (self.nixosConfigurations.losos-desktop-x86_64) config;
     in
     {
-      # The OS and the GSI, each with its modules from losos-project/common.
+      # The OS, with its modules from losos-project/common.
       nixosModules = import ./nixos/common-modules.nix { inherit common; };
 
       overlays.default = import ./nixos/pkgs;
 
-      nixosConfigurations =
-        lib.listToAttrs (
-          map (system: lib.nameValuePair "losos-desktop-${archOf system}" (mkSystem system)) systems
-        )
-        // {
-          losos-desktop-gsi-aarch64 = gsiSystem;
-        };
+      nixosConfigurations.losos-desktop-x86_64 = desktop;
 
-      packages = forAllSystems (
-        system: pkgs:
+      packages = forSystem (
+        _:
         let
-          build = (configOf system).system.build;
+          inherit (config.system) build;
         in
         {
           image = build.disk;
           installer = build.installerIso;
           installer-live-bundle = build.installerLiveBundle;
           qcow2 = build.qcow2;
-          # On arm64 the release also carries the GSI's files, under the
-          # same SHA256SUMS and signature, which is where the web flasher
-          # (website/static/flasher/) downloads them from.
-          release =
-            if system == "aarch64-linux" then
-              pkgs.runCommand "${build.releaseArtifacts.name}-with-gsi" { } ''
-                mkdir -p $out
-                # Both directories carry a SHA256SUMS, and one cp refuses to
-                # overwrite a file it just created, so each copy drops its own
-                # before the combined list is written.
-                # -P keeps the installer ISO a link to its store path instead
-                # of a third copy of it (see releaseArtifacts).
-                cp -P ${build.releaseArtifacts}/* $out/
-                rm $out/SHA256SUMS
-                cp ${gsiSystem.config.system.build.gsiImages}/* $out/
-                cd $out
-                rm SHA256SUMS
-                sha256sum -- * > SHA256SUMS
-              ''
-            else
-              build.releaseArtifacts;
+          release = build.releaseArtifacts;
+          # The channel URL is compiled in, as in the UKI.
+          windows-installer = build.windowsInstaller;
           losos-desktop-sign = self.legacyPackages.${system}.losos-desktop-sign;
           uki = build.uki;
           toplevel = build.toplevel;
@@ -238,27 +193,16 @@
           # back to.
           default = build.disk;
         }
-        // lib.optionalAttrs (system == "aarch64-linux") {
-          # init_boot.img, vbmeta.img and userdata.simg.gz, with SHA256SUMS:
-          # what the flasher writes. No update URL is baked into them.
-          gsi = gsiSystem.config.system.build.gsiImages;
-        }
-        // lib.optionalAttrs (build ? windowsInstaller) {
-          # The channel URL is compiled in, as in the UKI.
-          windows-installer = build.windowsInstaller;
-        }
       );
 
       # The whole of nixpkgs at the pinned revision, as this OS builds it:
       # glibc, with this repository's overlay. `nix build .#<package>`
       # reaches any of it. It is the system's own package set, so a package
       # here and the same package in the image are one store path.
-      legacyPackages = forAllSystems (
-        system: _: self.nixosConfigurations."losos-desktop-${archOf system}".pkgs
-      );
+      legacyPackages = forSystem (_: desktop.pkgs);
 
-      checks = forAllSystems (
-        system: pkgs:
+      checks = forSystem (
+        pkgs:
         {
           # Building the toplevel evaluates every module and every assertion in
           # them, which is most of what can go wrong in a configuration.
@@ -295,17 +239,10 @@
           # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
           storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
         }
-        // lib.optionalAttrs (system == "aarch64-linux") {
-          # Every GSI module and assertion, libhybris's build, and the
-          # images themselves: mkbootimg, avbtool, the ext4 rootfs and its
-          # sparse, compressed form only run when the images are built.
-          gsi = self.packages.${system}.gsi;
-          libhybris = self.legacyPackages.${system}.libhybris;
-        }
         # Boots the image under QEMU and checks the systemd pieces are actually
         # in place. Needs KVM, which the test driver asks for, so a builder
         # without it refuses rather than running for hours.
-        // lib.optionalAttrs (system == "x86_64-linux") {
+        // {
           boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
           hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
@@ -392,7 +329,7 @@
           # (games-machine.nix).
           games-machine =
             let
-              templates = self.nixosConfigurations.losos-desktop-x86_64.config.system.build.machineTemplates;
+              templates = config.system.build.machineTemplates;
             in
             pkgs.runCommand "losos-games-machine-apps" { } ''
               apps=${templates}/share/losos/machines/losos-games.apps
@@ -417,35 +354,23 @@
           # local-only inference/voice environment defaults (skydive.nix).
           skydive = pkgs.testers.runNixOSTest ./nixos/tests/skydive.nix;
         }
-        # The x86_64 installer ISO under UEFI, legacy BIOS and Secure Boot.
-        // lib.optionalAttrs (system == "x86_64-linux") (
-          import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
-        )
+        # The installer ISO under UEFI, legacy BIOS and Secure Boot.
+        // import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
       );
 
       # VM tests that need the internet, which the sandbox `checks` build
       # in has none of. CI's android-desktop job builds each one's driver
       # and runs it outside the sandbox.
-      networkTests = forAllSystems (
-        system: pkgs:
-        lib.optionalAttrs (system == "x86_64-linux") {
-          # Android app support in the booted image: the Pixel set up and
-          # booted inside it, and an app as a window of the desktop's
-          # (android-apps.nix).
-          android-apps = pkgs.testers.runNixOSTest (import ./nixos/tests/android-apps.nix { inherit self; });
-        }
-      );
+      networkTests = forSystem (pkgs: {
+        # Android app support in the booted image: the Pixel set up and
+        # booted inside it, and an app as a window of the desktop's
+        # (android-apps.nix).
+        android-apps = pkgs.testers.runNixOSTest (import ./nixos/tests/android-apps.nix { inherit self; });
+      });
 
-      apps = forAllSystems (
-        system: pkgs:
+      apps = forSystem (
+        pkgs:
         let
-          config = configOf system;
-          machine =
-            {
-              x86_64-linux = "q35,accel=kvm:tcg";
-              aarch64-linux = "virt,accel=kvm:tcg -cpu max";
-            }
-            .${system};
           vm = pkgs.writeShellApplication {
             name = "losos-desktop-vm";
             runtimeInputs = [
@@ -467,7 +392,7 @@
               if [ ! -e "$vars" ]; then
                 install -m 0644 ${pkgs.OVMF.variables} "$vars"
               fi
-              exec qemu-system-${config.losos.arch.name} -machine ${machine} \
+              exec qemu-system-x86_64 -machine q35,accel=kvm:tcg \
                 -drive if=pflash,format=raw,readonly=on,file=${pkgs.OVMF.firmware} \
                 -drive if=pflash,format=raw,file="$vars" \
                 -m 4096 -smp 4 \
@@ -485,24 +410,22 @@
         }
       );
 
-      devShells = forAllSystems (
-        system: pkgs: {
-          default = pkgs.mkShell {
-            packages = with pkgs; [
-              nixfmt
-              bun
-              qemu
-              jq
-              xz
-              # repart, ukify and sysupdate, to inspect what an image contains
-              # with the same tools that built it.
-              systemd
-              systemdUkify
-            ];
-          };
-        }
-      );
+      devShells = forSystem (pkgs: {
+        default = pkgs.mkShell {
+          packages = with pkgs; [
+            nixfmt
+            bun
+            qemu
+            jq
+            xz
+            # repart, ukify and sysupdate, to inspect what an image contains
+            # with the same tools that built it.
+            systemd
+            systemdUkify
+          ];
+        };
+      });
 
-      formatter = forAllSystems (system: pkgs: pkgs.nixfmt-tree);
+      formatter = forSystem (pkgs: pkgs.nixfmt-tree);
     };
 }

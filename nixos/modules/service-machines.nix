@@ -119,24 +119,18 @@ let
             <access mode='shared'/>
           </memoryBacking>''}
         <os>
-          <type arch='${pkgs.stdenv.hostPlatform.qemuArch}' machine='${
-            if pkgs.stdenv.hostPlatform.isx86 then "q35" else "virt"
-          }'>hvm</type>
+          <type arch='x86_64' machine='q35'>hvm</type>
           <kernel>${os.kernel}</kernel>
           <initrd>${os.initrd}</initrd>
           <cmdline>${os.cmdline}</cmdline>
         </os>
-        @CPU@${
-          # A PC's kernel finds its devices' interrupts through ACPI, which a
-          # domain booted by its kernel has only when asked for; on Arm the
-          # `virt` board describes itself in a device tree instead.
-          lib.optionalString pkgs.stdenv.hostPlatform.isx86 ''
-
-            <features>
-              <acpi/>
-              <apic/>
-            </features>''
-        }
+        @CPU@
+        <!-- The kernel finds its devices' interrupts through ACPI, which a
+             domain booted by its kernel has only when asked for. -->
+        <features>
+          <acpi/>
+          <apic/>
+        </features>
         <on_poweroff>destroy</on_poweroff>
         <on_reboot>restart</on_reboot>
         <on_crash>restart</on_crash>

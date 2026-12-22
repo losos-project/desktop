@@ -17,10 +17,6 @@ It can also turn on lockdown, which is off by default so that
 | Unprivileged BPF off | `kernel.unprivileged_bpf_disabled = 1` | the sysctl |
 | BPF JIT hardening | `net.core.bpf_jit_harden = 2` | the sysctl |
 
-The sysctls apply on a phone too, where the vendor's kernel reads them.
-Lockdown and the IOMMU's command line are for the kernel the PC image boots,
-since a [Halium](halium.md) build carries no kernel of its own.
-
 ## Lockdown
 
 Lockdown is **off by default**. CPU undervolting on battery writes a

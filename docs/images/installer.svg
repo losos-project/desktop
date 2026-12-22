@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 425" width="900" height="425" role="img">
 <title>What the installer ISO does</title>
-<desc>derisk installer owns the screen and the network and talks JSON lines to losos-installer serve, which owns the disks. The backend lays out the chosen disk with systemd-repart, fills slot A with systemd-sysupdate from the GitHub release of its own version, the channel when there is none, or a LOSOS-RELEASE disk, writes Limine's menu, and its BIOS boot code on x86_64, and the machine reboots into the installed system.</desc>
+<desc>derisk installer owns the screen and the network and talks JSON lines to losos-installer serve, which owns the disks. The backend lays out the chosen disk with systemd-repart, fills slot A with systemd-sysupdate from the GitHub release of its own version, the channel when there is none, or a LOSOS-RELEASE disk, writes Limine's menu and its BIOS boot code, and the machine reboots into the installed system.</desc>
 <style>
 text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px; fill: #e5e7eb; }
 .b { font-weight: 600; }
@@ -55,7 +55,7 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <rect x="40" y="234" width="180" height="22" rx="4" fill="#1d2a1c" stroke="#a3e635" stroke-width="1.5"/>
 <text x="130" y="249.5" text-anchor="middle">ESP</text>
 <rect x="40" y="261" width="180" height="22" rx="4" fill="#1d2a1c" stroke="#a3e635" stroke-width="1.5"/>
-<text x="130" y="276.5" text-anchor="middle">BIOS boot (x86_64)</text>
+<text x="130" y="276.5" text-anchor="middle">BIOS boot</text>
 <rect x="40" y="288" width="180" height="22" rx="4" fill="#1d2a1c" stroke="#a3e635" stroke-width="1.5"/>
 <text x="130" y="303.5" text-anchor="middle">usr-verity A, usr A</text>
 <rect x="40" y="315" width="180" height="22" rx="4" fill="#172033" stroke="#9aa8bc" stroke-width="1.5" stroke-dasharray="5 4"/>

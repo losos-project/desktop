@@ -105,9 +105,8 @@ host's half.
 
 ## Where it ships
 
-The Agent is on the PC image, the same image for desktops, laptops and tablets.
-The [phone](halium.md) image leaves it out: its three columns need at least 900
-logical pixels, which a screen under 600 on its short side can't fit.
+The Agent is on the image, the same one for desktops, laptops and tablets. Its
+three columns need at least 900 logical pixels of width.
 
 Claude Code is not in the image, because nixpkgs marks it unfree. The Agent
 runs `claude` from `PATH`, or the program `DERISK_AGENT_CLAUDE` names, and says

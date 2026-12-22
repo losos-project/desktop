@@ -67,8 +67,8 @@ impl FileChooser {
         let title = Var::Str(String::new());
         let args = Var::Tuple(vec![title, Var::Str("Upload".into()), options]);
         // The portal is often not running yet, and D-Bus starts it (and
-        // its backends) for this call, which takes a phone or a machine
-        // without a GPU most of a minute.
+        // its backends) for this call, which takes a machine without a GPU
+        // most of a minute.
         bus.call_waiting(PORTAL, PATH, CHOOSER, "OpenFile", &args, 120_000, move |reply| {
             let Some(me) = me.upgrade() else { return };
             let Ok(mut me) = me.try_borrow_mut() else { return };

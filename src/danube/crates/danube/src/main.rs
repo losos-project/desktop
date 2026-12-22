@@ -585,7 +585,7 @@ fn bus_proxy(runtime_dir: &Path, app_info: &str) -> Option<PathBuf> {
         Ok(code) => warn!(?code, "xdg-dbus-proxy ended"),
         Err(error) => warn!(error = ?miette::Report::new(error), "xdg-dbus-proxy did not start"),
     });
-    // A slow machine (a phone, a VM without a GPU) takes seconds to set up
+    // A slow machine (a VM without a GPU) takes seconds to set up
     // a sandbox; a proxy that ended already never makes its socket.
     for _ in 0..200 {
         if socket.exists() {
