@@ -32,16 +32,10 @@ let
 
   vramDir = "/run/nvidia-suspend";
 
-  # The userspace half, less what nothing in a desktop session loads. Every
-  # PC downloads this with each update, so the parts for compute and for
-  # other display servers come out: OpenCL and its ICD (an app that wants it
-  # ships it in its Flatpak runtime, as Flathub's NVIDIA GL extension does),
-  # OptiX, the CUDA debugger, Vulkan SC (the safety-critical variant, which
-  # no ICD file even names), the DLSS DLLs for Wine, and the X server's GLX
-  # module (Xorg is not in the image). That is about 210 MB of 784. GL, EGL,
-  # GLES, Vulkan with ray tracing, GBM, CUDA and NVDEC/NVENC stay: VA-API on
-  # NVIDIA decodes through CUDA. Nothing kept links against what is removed
-  # (readelf -d over every library).
+  # The userspace half, less what nvidia.nix takes out and less what only
+  # compute and video use: derisk draws the installer with GLES on EGL and
+  # scans out through GBM. No library kept links against one removed
+  # (readelf -d), and those that open CUDA by name do without it.
   nvidia = base.overrideAttrs (old: {
     postFixup = (old.postFixup or "") + ''
       rm -f $out/lib/libnvidia-opencl.so* $out/etc/OpenCL/vendors/nvidia.icd
@@ -50,6 +44,8 @@ let
       rm -f $out/lib/libnvidia-vksc-core.so*
       rm -rf $out/lib/nvidia/wine
       rm -f $out/lib/libglxserver_nvidia.so* $out/lib/xorg/modules/extensions/libglxserver_nvidia.so*
+      rm -f $out/lib/lib{cuda,nvcuvid}.so*
+      rm -f $out/lib/libnvidia-{encode,fbc,nvvm,nvvm70,opticalflow,present,ptxjitcompiler,tileiras}.so*
     '';
   });
 
@@ -146,10 +142,6 @@ in
   hardware.graphics.extraPackages = [
     nvidia.out
     eglPlatforms
-    # VA-API through NVDEC, so browsers and GStreamer decode video on the
-    # card. libva picks it by the DRM driver's name, so it stays idle on
-    # every other GPU.
-    pkgs.nvidia-vaapi-driver
   ];
 
   # libglvnd's EGL looks for external platforms here, not in

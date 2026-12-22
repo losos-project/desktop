@@ -30,7 +30,9 @@ without it, and the NVIDIA driver's GSP firmware when a supported card is
 present. The live medium also runs the same `losos-hardware` rules and open
 NVIDIA stack as an installed session (`nixos/installer/drivers.nix`,
 [Drivers](drivers.md)), so Turing-and-newer cards such as a GTX 16xx are not
-left on nouveau while derisk runs the GLES compositor.
+left on nouveau while derisk runs the GLES compositor. CUDA and NVIDIA's
+video libraries are left out: the installer uses neither, and with them the
+ISO passes the 2 GiB GitHub allows a release file.
 
 ![The installer's Disk page, listing the one disk it may install to, and the Erase this disk? page, which names the disk once more behind an Erase and install button](images/installer-pages.png)
 
