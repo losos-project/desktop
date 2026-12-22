@@ -39,6 +39,10 @@ input is pinned.
   derisk reads every screenshot's text with them to black out secrets
   ([Screenshots](screenshots.md)). They are data that
   [rten](https://github.com/robertknight/rten) runs, with no code in them.
+- Whisper's `base.en` speech model in 8 bits, `ggml-base.en-q8_0.bin`, fetched
+  by `nixos/modules/skydive.nix` from `huggingface.co/ggerganov/whisper.cpp` at
+  a fixed commit and pinned by hash. [Skydive](skydive.md)'s Mic button uses
+  it. It is data that whisper.cpp runs, with no code in it.
 - The LosOS terminal client, `losos`, from `github.com/dasmatus/losos` at the
   commit in `nixos/pkgs/losos-pin.nix`: a sparse `fetchgit` of the directories
   it builds from, checked by hash, with its crates pinned by `Cargo.lock` and

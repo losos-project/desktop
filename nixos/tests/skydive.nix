@@ -1,8 +1,14 @@
-# Skydive NixOS VM test (modules/skydive.nix): verifies local-only
-# inference and voice environment wiring, PipeWire capture availability,
-# and derisk's live IPC Skydive protocol (start, overlay_set, Guide-mode
-# input gating, exclude_overlay screenshot, and stop).
-{ ... }:
+# Skydive (modules/skydive.nix) in a real session of derisk's, with a server
+# that stands in for Ollama and answers with the same steps every time.
+#
+# A request typed into the pill has to reach that server and its steps the
+# desktop, Stop has to end the agent in the middle of a request, guide mode
+# has to refuse input, and Whisper has to write down speech without the
+# network.
+#
+# cage stands in for a seat and a login, as in terminal.nix: derisk runs as a
+# window of it, the way it runs nested during development.
+{ lib, ... }:
 
 {
   name = "losos-desktop-skydive";
@@ -11,94 +17,156 @@
   nodes.machine =
     { pkgs, ... }:
     let
-      ipcProbe = pkgs.writers.writePython3Bin "skydive-ipc-probe" { } ''
+      # Answers the first request at once and the second never, so that Stop
+      # finds the agent waiting for it.
+      model = pkgs.writers.writePython3Bin "stand-in-model" { } ''
         import json
+        import pathlib
+        import time
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        ASKED = pathlib.Path("/tmp/asked")
+        STEPS = [
+            {"step": "overlay_set", "status": "Looking", "primitives": [
+                {"kind": "circle", "x": 500, "y": 500, "radius": 30}
+            ]},
+            {"step": "done", "summary": "Finished"},
+        ]
+
+
+        class Model(BaseHTTPRequestHandler):
+            def answer(self, body):
+                body = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                self.answer({"data": [{"id": "qwen3-vl:4b-instruct"}]})
+
+            def do_POST(self):
+                size = int(self.headers["Content-Length"])
+                asked = self.rfile.read(size).decode()
+                with ASKED.open("a") as log:
+                    log.write(asked + "\n")
+                if "wait for me" in asked:
+                    time.sleep(600)
+                steps = json.dumps({"steps": STEPS})
+                self.answer({"choices": [{"message": {"content": steps}}]})
+
+
+        ThreadingHTTPServer(("127.0.0.1", 11434), Model).serve_forever()
+      '';
+      # One request to derisk's socket, its answer printed.
+      ask = pkgs.writers.writePython3Bin "ask-derisk" { } ''
         import socket
         import sys
 
-        sock_path = sys.argv[1]
-
-        def call(payload):
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-                s.settimeout(15)
-                s.connect(sock_path)
-                s.sendall((json.dumps(payload) + "\n").encode())
-                data = b""
-                while not data.endswith(b"\n"):
-                    chunk = s.recv(65536)
-                    if not chunk:
-                        break
-                    data += chunk
-                return json.loads(data.decode())
-
-        assert call({"method": "skydive_start", "mode": "guide"})["ok"] is True
-        overlay = call({
-            "method": "overlay_set",
-            "primitives": [
-                {"kind": "circle", "x": 120.0, "y": 80.0, "radius": 20.0, "label": "Target"}
-            ],
-        })
-        assert overlay["ok"] is True
-
-        blocked = call({
-            "method": "input",
-            "events": [{"type": "click", "x": 120, "y": 80}],
-        })
-        assert blocked["ok"] is False, f"guide mode must reject input: {blocked}"
-
-        shot = call({"method": "screenshot", "inline": True, "exclude_overlay": True})
-        assert shot["ok"] is True
-        assert shot["result"].get("png_base64"), "missing inline PNG screenshot"
-
-        assert call({"method": "skydive_stop"})["ok"] is True
-        assert call({"method": "tree"})["ok"] is True
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as derisk:
+            derisk.settimeout(60)
+            derisk.connect("/run/user/1000/derisk/agent.sock")
+            derisk.sendall(sys.argv[1].encode() + b"\n")
+            print(derisk.makefile().readline())
       '';
     in
     {
       imports = [ ../modules/skydive.nix ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
-      losos.skydive = {
-        enable = true;
-        inference.model = "qwen2.5vl:7b";
-        voice.enable = true;
-      };
-
       users.users.alice = {
         isNormalUser = true;
         uid = 1000;
       };
-
+      services.cage = {
+        enable = true;
+        user = "alice";
+        program = "${lib.getExe pkgs.derisk} session";
+        environment.WLR_RENDERER = "pixman";
+      };
+      systemd.services.stand-in-model = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = lib.getExe model;
+      };
+      environment.etc."jfk.wav".source = "${pkgs.whisper-cpp.src}/samples/jfk.wav";
       environment.systemPackages = [
-        pkgs.derisk
-        pkgs.derisk.agent
-        ipcProbe
+        ask
+        pkgs.curl
       ];
 
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
       hardware.graphics.enable = true;
-      virtualisation.memorySize = 2048;
+      virtualisation.memorySize = 3072;
+      virtualisation.cores = 2;
     };
 
   testScript = ''
+    import json
+    import shlex
+
+
+    def derisk(method, **params):
+        request = json.dumps({"method": method, **params})
+        answer = machine.succeed(f"runuser -u alice -- ask-derisk {shlex.quote(request)}")
+        return json.loads(answer)
+
+
+    AGENT = "pgrep -u alice -f 'derisk-agent skydive'"
+
+    # Without KVM everything takes minutes, and cage can start before udev has
+    # given the display to the seat, so it is started again after that.
     machine.wait_for_unit("multi-user.target")
     machine.succeed("udevadm settle")
+    machine.succeed("systemctl restart cage-tty1.service")
+    machine.wait_until_succeeds(
+        "runuser -u alice -- ask-derisk '{\"method\": \"tree\"}' | grep -q '\"ok\":true'", timeout=900
+    )
 
-    with subtest("local-only inference and voice environment variables are exported"):
-        env_out = machine.succeed("su - alice -c 'env'")
-        assert "DERISK_SKYDIVE_LOCAL_URL=http://127.0.0.1:11434/v1" in env_out
-        assert "DERISK_SKYDIVE_MODEL=qwen2.5vl:7b" in env_out
-        assert "DERISK_SKYDIVE_STT_URL=http://127.0.0.1:8178/inference" in env_out
-        assert "DERISK_SKYDIVE_STT_MODEL=whisper-base.en" in env_out
+    with subtest("the shortcut opens Skydive, and derisk starts its agent"):
+        machine.fail(AGENT)
+        machine.send_key("meta_l-shift-spc")
+        machine.wait_until_succeeds(AGENT, timeout=300)
+
+    with subtest("a request typed into the pill reaches the model with a picture"):
+        machine.sleep(5)
+        machine.send_chars("draw a circle\n", delay=0.1)
+        machine.wait_until_succeeds("grep -q 'draw a circle' /tmp/asked", timeout=600)
+        machine.succeed("grep -q 'data:image/png;base64' /tmp/asked")
+        machine.screenshot("skydive")
+
+    with subtest("Stop ends the agent while the model is still thinking"):
+        machine.send_key("meta_l-shift-spc")
+        machine.wait_until_fails(AGENT, timeout=120)
+        machine.send_key("meta_l-shift-spc")
+        machine.wait_until_succeeds(AGENT, timeout=300)
+        machine.sleep(5)
+        machine.send_chars("wait for me\n", delay=0.1)
+        machine.wait_until_succeeds("grep -q 'wait for me' /tmp/asked", timeout=600)
+        machine.send_key("esc", delay=0.1)
+        machine.send_key("esc", delay=0.1)
+        machine.wait_until_fails(AGENT, timeout=120)
+
+    with subtest("guide mode draws, and refuses input"):
+        assert derisk("skydive_start", mode="guide")["ok"]
+        circle = {"kind": "circle", "x": 120.0, "y": 80.0, "radius": 20.0}
+        assert derisk("overlay_set", primitives=[circle])["ok"]
+        click = {"type": "click", "x": 120, "y": 80}
+        refused = derisk("input", events=[click])
+        assert not refused["ok"], f"guide mode must refuse input: {refused}"
+        picture = derisk("screenshot", inline=True, exclude_overlay=True)
+        assert picture["result"]["png_base64"]
+        assert derisk("skydive_stop")["ok"]
+
+    with subtest("Whisper starts when spoken to and writes down what was said"):
+        machine.fail("systemctl is-active skydive-whisper-server.service")
         machine.succeed("command -v pw-record")
-
-    with subtest("derisk live IPC enforces Skydive overlay, Guide gating, clean screenshot, and stop"):
-        machine.succeed(
-            "su - alice -c 'mkdir -p /run/user/1000/derisk && "
-            "XDG_RUNTIME_DIR=/run/user/1000 derisk --socket /run/user/1000/derisk/agent.sock "
-            ">/tmp/derisk.log 2>&1 &'"
+        said = machine.succeed(
+            "curl -sf --max-time 800 -F response_format=json"
+            " -F file=@/etc/jfk.wav"
+            " http://127.0.0.1:8178/inference"
         )
-        machine.wait_until_succeeds("test -S /run/user/1000/derisk/agent.sock", timeout=60)
-        machine.succeed("su - alice -c 'skydive-ipc-probe /run/user/1000/derisk/agent.sock'")
+        assert "what you can do for your country" in said, said
+        machine.succeed("systemctl is-active skydive-whisper-server.service")
   '';
 }
