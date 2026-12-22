@@ -1613,3 +1613,24 @@ jobs:
             echo "::warning::Publishing $TAG failed (attempt $attempt of 3); trying again in a minute."
             sleep 60
             if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
+              if [ "$draft" != true ]; then
+                echo "::notice::$TAG was published by the attempt that failed."
+                exit 0
+              fi
+              gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+            fi
+          done
+          echo "::error::Publishing $TAG failed three times."
+          exit 1
+
+      # The documentation site carries each channel's newest release as the
+      # index installed systems update from (website/release-index.js), so
+      # it is built again once this one is up. A run started with the job's
+      # own token would start no workflow, but workflow_dispatch is the
+      # exception GitHub makes.
+      - name: Rebuild the site's release index
+        if: steps.pulled.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
