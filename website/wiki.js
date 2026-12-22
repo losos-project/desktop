@@ -7,7 +7,7 @@
 // so on every page.
 //
 // A wiki names a page by its file, so each page takes its first heading as
-// its name ("Halium" -> Halium.md, shown as "Halium") and loses that heading,
+// its name ("Danube" -> Danube.md, shown as "Danube") and loses that heading,
 // which the wiki would otherwise draw twice. index.md becomes Home.md, the
 // wiki's front page. Links between pages are rewritten to those names; the
 // sidebar follows sidebars.js, the same order the Pages site uses.

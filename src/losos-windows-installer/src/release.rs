@@ -40,30 +40,20 @@ pub struct Arch {
     pub efi: &'static str,
 }
 
-pub const ARCHES: [Arch; 2] = [
-    Arch {
-        name: "x86_64",
-        usr: "usr-x86-64",
-        usr_type: uuid!("8484680c-9521-48c6-9c11-b0720656f69e"),
-        verity: "usr-x86-64-verity",
-        verity_type: uuid!("77ff5f63-e7b6-4633-acf4-1565b864c0e6"),
-        root_type: uuid!("4f68bce3-e8cd-4db1-96e7-fbcaf984b709"),
-        efi: "x64",
-    },
-    Arch {
-        name: "aarch64",
-        usr: "usr-arm64",
-        usr_type: uuid!("b0e01050-ee5f-4390-949a-9101b17104e9"),
-        verity: "usr-arm64-verity",
-        verity_type: uuid!("6e11a4e7-fbca-4ded-b9e9-e1a512bb664e"),
-        root_type: uuid!("b921b045-1df0-41c3-af44-4c6f280d3fae"),
-        efi: "aa64",
-    },
-];
+/// `x86_64`, the only one releases are built for.
+pub const X86_64: Arch = Arch {
+    name: "x86_64",
+    usr: "usr-x86-64",
+    usr_type: uuid!("8484680c-9521-48c6-9c11-b0720656f69e"),
+    verity: "usr-x86-64-verity",
+    verity_type: uuid!("77ff5f63-e7b6-4633-acf4-1565b864c0e6"),
+    root_type: uuid!("4f68bce3-e8cd-4db1-96e7-fbcaf984b709"),
+    efi: "x64",
+};
 
 impl Arch {
     pub fn named(name: &str) -> Option<Arch> {
-        ARCHES.into_iter().find(|a| a.name == name)
+        (name == X86_64.name).then_some(X86_64)
     }
 }
 
@@ -431,7 +421,6 @@ mod tests {
 2222222222222222222222222222222222222222222222222222222222222222  losos-desktop_20261006.090000_usr-x86-64_a28067f9-25ea-dd94-670f-df04370bfc84.raw.xz
 3333333333333333333333333333333333333333333333333333333333333333  losos-desktop_20261006.090000_usr-x86-64-verity_80afbdea-1680-4d3e-322a-5f743f301a69.raw.xz
 4444444444444444444444444444444444444444444444444444444444444444  losos-desktop_20261008.000000_x86_64.efi
-5555555555555555555555555555555555555555555555555555555555555555  losos-desktop_20261007.102859_aarch64.efi
 ";
 
     #[test]
@@ -461,8 +450,8 @@ mod tests {
 
     #[test]
     fn refuses_a_manifest_without_this_architecture() {
-        let arch = Arch::named("aarch64").unwrap();
-        assert!(newest(SUMS, "losos-desktop", &arch).is_err());
+        let other = SUMS.replace("x86_64", "riscv64");
+        assert!(newest(&other, "losos-desktop", &X86_64).is_err());
     }
 
     #[test]

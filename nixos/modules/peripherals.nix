@@ -25,9 +25,6 @@
 # lazy: none runs before a device needs it, and sys-usb stops a minute
 # after its last device is gone. Settings' Bluetooth page keeps working
 # through the host's bluetoothctl, which is the router's.
-#
-# A phone has none of this (nixos/halium/): its USB and Bluetooth are the
-# vendor's, behind Android's HALs.
 {
   config,
   lib,
@@ -158,22 +155,18 @@ let
         <memory unit='MiB'>${toString memory}</memory>
         <vcpu>1</vcpu>
         <os>
-          <type arch='${pkgs.stdenv.hostPlatform.qemuArch}' machine='${
-            if pkgs.stdenv.hostPlatform.isx86 then "q35" else "virt"
-          }'>hvm</type>
+          <type arch='x86_64' machine='q35'>hvm</type>
           <kernel>${os.kernel}</kernel>
           <initrd>${os.initrd}</initrd>
           <cmdline>${os.cmdline}</cmdline>
         </os>
-        @CPU@${
-          # As service-machines.nix's: a PC's kernel booted by libvirt has
-          # ACPI only when asked for, and stalls without it.
-          lib.optionalString pkgs.stdenv.hostPlatform.isx86 ''
-            <features>
-              <acpi/>
-              <apic/>
-            </features>''
-        }
+        @CPU@
+        <!-- As service-machines.nix's: a kernel booted by libvirt has ACPI
+             only when asked for, and stalls without it. -->
+        <features>
+          <acpi/>
+          <apic/>
+        </features>
         <on_poweroff>destroy</on_poweroff>
         <on_reboot>destroy</on_reboot>
         <on_crash>destroy</on_crash>

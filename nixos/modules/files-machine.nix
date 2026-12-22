@@ -126,7 +126,6 @@ in
       # kernel, so a Mac's USB stick or a DVD opens here.
       kicksecure.allowModules =
         (import ../guest/kicksecure-settings.nix {
-          inherit (pkgs.stdenv.hostPlatform) isx86;
           falseProgram = "/bin/false";
         }).disabledModules.filesystems
         ++ [

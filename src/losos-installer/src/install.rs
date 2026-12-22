@@ -76,7 +76,7 @@ pub struct Plan {
     pub local: Option<PathBuf>,
     /// A program that makes the disk start on a legacy BIOS PC, run with
     /// the disk as its argument once the system is on it. The OS passes
-    /// its Limine installer here on x86_64 (bios.nix); UEFI firmware ignores
+    /// its Limine installer here (bios.nix); UEFI firmware ignores
     /// what it writes.
     pub bios_boot: Option<PathBuf>,
     /// Root encrypted with this PIN, laid out as this says, when the person

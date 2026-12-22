@@ -5,7 +5,7 @@
 #   UEFI  firmware -> ESP (/boot): GRUB at the removable-media path
 #         -> a generation's kernel and initrd from /boot/kernels
 #   BIOS  firmware -> MBR -> GRUB's core in the BIOS boot partition
-#         (losos.storage.bios, x86_64 only) -> the same menu on the ESP
+#         (losos.storage.bios) -> the same menu on the ESP
 #
 # The image's own chain stays as it is while the switch is off: Limine and
 # UKIs (limine.nix, uki-files.nix), gpt-auto root and repart (disk.nix).

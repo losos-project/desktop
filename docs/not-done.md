@@ -14,17 +14,15 @@ working part.
   through to the installed disk's first boot (the installer test stops at the
   download, so the menu `losos-limine-menu` writes after it is only checked on
   synthetic disks), a running system taking an update from the channel and
-  booting it (the tests rename a UKI to fake one), the aarch64 image starting at
-  all (the arm64 runner has no KVM, and emulation times out waiting for the
-  disk), and any of it on a real PC.
+  booting it (the tests rename a UKI to fake one), and any of it on a real PC.
 - A complete image build. CI builds release images within its runner time
   budget. Local builds may take longer.
 - A recovery shell under UEFI. The root shell from
   [When something goes wrong](troubleshooting.md#no-one-can-administer-the-machine)
   edits a BIOS entry's command line in Limine. A UEFI entry chainloads the UKI
   and has no command line, and a UKI only takes kernel arguments as a
-  replacement for its whole command line. So x86_64 PCs under UEFI and aarch64
-  PCs have no way to the shell since the switch from GRUB to Limine.
+  replacement for its whole command line. So PCs under UEFI have no way to
+  the shell since the switch from GRUB to Limine.
 - A PIN at startup. Only [the installer](installer.md#asking-for-a-pin-at-startup)
   encrypts root with a TPM and PIN. A written image, first-boot setup and the
   Windows installer leave root plain, and a factory reset recreates root plain
@@ -39,9 +37,7 @@ working part.
   owns the machine.
 - A shim of LosOS's own. [Secure Boot](secure-boot.md) uses Fedora's
   Microsoft-signed shim, because LosOS's shim has not been through
-  shim-review. Each PC enrolls LosOS's key in MokManager once. The arm64 shim
-  is signed only by Microsoft's 2023 CA, which older arm64 firmware may not
-  trust. Releases are signed only once the `SECURE_BOOT_KEY` secret and
+  shim-review. Each PC enrolls LosOS's key in MokManager once. Releases are signed only once the `SECURE_BOOT_KEY` secret and
   `nixos/keys/secure-boot.crt` are both in place.
 - Hibernation. No machine hibernates: the locked-down kernel refuses, and
   mainline Linux can't authenticate a hibernation image well enough
@@ -50,12 +46,10 @@ working part.
   so an extension can add a program but not replace one.
 - No hosted proxy. GitHub Pages serves only files. Updates moved to GitHub
   Releases ([Updating from GitHub Releases](releases.md#updating-from-github-releases)),
-  and CI reads the Nix cache through the proxy's code on its runner. Three
+  and CI reads the Nix cache through the proxy's code on its runner. Two
   things still need a deployment of [`proxy/`](binary-cache.md) set as
   `LOSOS_PROXY_URL`:
   - The daily `/ping` and the [choice screens](choice-screens.md) it turns on.
-  - The web flasher's own downloads. Without them it sends you to the release
-    page ([Where the files come from](web-flasher.md#where-the-files-come-from)).
   - A public cache URL for builders outside CI, though `proxy/serve.ts` runs
     the same cache locally.
 
@@ -81,8 +75,6 @@ working part.
   - Some firmware and Windows updates put Windows Boot Manager first again.
     LosOS moves its entry back each time it starts. Until then Windows boots by
     default, and LosOS is in the firmware boot menu.
-  - It is x86_64 only, because Windows on arm64 runs on laptops this OS has no
-    kernel configuration for.
 - [Installer reports](installer.md#reporting-a-failed-install) cover only a
   failed install. The backend writes them, so nothing is reported when the
   backend itself stops or derisk crashes. A report needs a GitHub account and a
@@ -121,8 +113,7 @@ working part.
   typed or compared don't pair. None of the three pages has run against a real
   adapter or `power-profiles-daemon` on hardware. The palette's Power Mode rows
   ran against the daemon's placeholder driver on a private bus, which has no
-  Performance profile. The Halium GSI has no Bluetooth, because nothing bridges
-  the vendor HAL to BlueZ.
+  Performance profile.
 - [Battery](battery.md) saving has never run on real hardware: not the
   `powertop --auto-tune` and ASPM changes and their undo, not the Intel,
   Ryzen or AMD GPU undervolts. The offsets are guesses small enough to be safe
@@ -144,7 +135,7 @@ working part.
   - A keyboard or mouse on a port sys-usb holds reaches the host over USB/IP,
     so the host parses its HID descriptors. Qubes's input proxy, which passes
     only key and pointer events, is not done.
-  - A Bluetooth radio on UART or SDIO, as on some Arm laptops, stays on the
+  - A Bluetooth radio on UART or SDIO, as in some tablets, stays on the
     host, and Settings doesn't see it.
   - All of it has run only in VMs: the router, sys-usb and a receiving machine
     nested in QEMU, and controller passthrough through QEMU's emulated IOMMU
@@ -257,10 +248,7 @@ working part.
 - [Danube](danube.md) extensions can't see requests through `webRequest`, talk
   to native programs, or use cookies, context menus, history, bookmarks or the
   side panel (see its "Extensions" section). Stopped downloads can't resume.
-  Its sandboxes need unprivileged user namespaces. A phone kernel may refuse
-  them, and then Danube stops rather than run a page unsandboxed, so it doesn't
-  open at all. `--no-sandbox` skips only the outer sandbox. Danube has run with
-  derisk in a VM, not on a phone. Its GPUI window gets no touch events at the
+  Its GPUI window gets no touch events at the
   pinned revision, so a touchscreen can't scroll or tap a page yet.
 - [Ad blocking](adblock.md) applies a filter list's URL and element rules in
   Danube only. Other apps get only blocked domains, and a program with its own
@@ -321,8 +309,7 @@ working part.
   is only on with one ([The GPU](android-apps.md#the-gpu)). Google Play needs
   you to sign in to a Google account on the Pixel first. The Pixel has no
   camera and no USB passthrough. Its windows have no colour, because they come
-  from scrcpy on the desktop, not from a machine. Google builds no emulator for
-  Linux on ARM, so aarch64 PCs and the GSI have no Android apps.
+  from scrcpy on the desktop, not from a machine.
 - [Focus mode](focus-mode.md) pauses background work, but the desktop's bar
   and dock stay visible: a program's full-screen request doesn't hide them yet.
 - [Desktop reports](reporting.md) see only some problems. A window counts as
@@ -335,38 +322,3 @@ working part.
   anything covering it is shared too. The colour and area pickers show a frozen
   screenshot. They were tried under X11, not in a derisk session, and neither
   was the lock screen's picture.
-
-## Phones
-
-The [Halium GSI](halium.md) has not run on a device. It evaluates for aarch64,
-and an x86_64 build of the same boot path booted under QEMU. No arm64 build has
-been flashed, no bootloader has loaded its `init_boot`, and the web flasher has
-only talked to a simulated fastboot device. Only a phone can confirm that a
-generic kernel has everything systemd and the desktop use (`CONFIG_USER_NS` for
-Flatpak's sandbox above all), that `vendor_boot`'s ramdisk and this one unpack
-together, and that Halium's Android 14 system image starts each vendor's HALs.
-Beyond that:
-
-- Display. derisk drives the display through DRM/KMS. A device whose kernel has
-  a DRM driver (msm, mediatek, panfrost) can show the desktop with Mesa. A
-  device with only Android's hwcomposer can't, until derisk gets a hwcomposer
-  backend or a compositor sits in front of it.
-- Updates. sysupdate is not wired up. The flasher writes userdata whole, so a
-  newer release erases the phone. Root has no verity, and the bootloader stays
-  unlocked.
-- Phones without `init_boot`. The flasher writes their boot image back with
-  this ramdisk after theirs. Its repacking matches AOSP's `mkbootimg` byte for
-  byte for header versions 0 to 4 and ran against a simulated phone in
-  fastbootd, but no real bootloader has booted such an image. A phone whose
-  ramdisk links `/etc` or `/lib` elsewhere would merge badly.
-- Kernels older than 5.10. Phones that launched with Android 11 or earlier run
-  4.x or 5.4 kernels, which systemd doesn't support. The flasher reads the
-  kernel version and refuses them.
-- hardened_malloc. The GSI's [allocator](allocator.md) is built for a 39-bit
-  address space and tested by the initrd before preloading, but no phone kernel
-  has run that test. A phone with 16 KiB pages fails it and keeps glibc's
-  malloc. derisk gets hardened_malloc only through the preload there, without
-  the length check on Rust's frees that a PC's derisk has.
-- Telephony, audio, sensors, camera. There is no ofono, no PulseAudio or
-  PipeWire droid modules, and no sensorfw. Android's init starts the HALs, but
-  nothing on the Linux side talks to them yet beyond EGL.
