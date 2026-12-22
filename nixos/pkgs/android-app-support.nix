@@ -5,13 +5,10 @@
 # a Pixel 10 Pro. Each app's window is a scrcpy window onto a display of
 # the Pixel's made for that app alone.
 #
-# What ships here is this repository's and open source: the setup and
-# the commands around it (android-app-support/android-app-support.sh), the
-# libraries the emulator links, for it to run on NixOS, and the small
-# program that lists the Pixel's apps with their icons. The emulator and
-# the system image are Google's, under the Android SDK licence, which lets
-# a person download and use them but not hand them on, so each person's
-# setup downloads them from Google, checked against the hashes below.
+# What ships here is open source: the setup and the commands around it
+# (android-app-support/), the libraries the emulator links, and the program
+# that lists the Pixel's apps. The emulator and the system image are Google's
+# and not ours to hand on, so each person's setup downloads them.
 {
   lib,
   stdenvNoCC,
@@ -228,7 +225,10 @@ let
         (lib.getExe emulatorEnv)
         "${appsDex}"
       ]
-      (builtins.readFile ./android-app-support/android-app-support.sh);
+      (
+        builtins.readFile ./android-app-support/connection.sh
+        + builtins.readFile ./android-app-support/android-app-support.sh
+      );
 
   cli = writeShellApplication {
     name = "android-app-support";
