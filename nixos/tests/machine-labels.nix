@@ -51,7 +51,9 @@ in
         ../modules/machine-labels.nix
       ];
       nixpkgs.overlays = [
-        (final: _: { losos-machine-labels = final.callPackage ../pkgs/losos-machine-labels.nix { }; })
+        (final: prev: {
+          inherit (import ../pkgs final prev) losos-workspace losos-machine-labels;
+        })
       ];
 
       # The image's firewall is nftables (network.nix), as libvirt's rules are.
