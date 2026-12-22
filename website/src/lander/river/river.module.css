@@ -65,16 +65,6 @@
 
 .scene { height: 100%; }
 
-.time {
-  display: block;
-  margin: 0 0 0.12em -0.04em;
-  font-size: clamp(56px, 7vw, 112px);
-  font-weight: 250;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-}
-
 .sea,
 .tunnel,
 .fork { color: var(--ink); }

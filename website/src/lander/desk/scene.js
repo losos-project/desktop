@@ -1,7 +1,7 @@
 // The desk's scroll: the desktop is lifted apart sheet by sheet, put back
 // together onto the monitor, and the day goes by around it.
 import { clamp, fade, follow, held, mix, prefersStill, ramp, step, swim } from '../scroll';
-import { clock, light, moment, seated, wordsAt } from './hours';
+import { light, moment, seated, wordsAt } from './hours';
 import { drawRoom } from './room';
 
 // The camera at each hour over the sheets: how far it leans and turns, how
@@ -83,7 +83,7 @@ function monitor(screens, still) {
 
 export function deskScene(track, signal) {
   const one = (name) => track.querySelector(`[data-${name}]`);
-  const [pin, scene, place, time, words] = ['pin', 'scene', 'room', 'clock', 'words'].map(one);
+  const [pin, scene, place, words] = ['pin', 'scene', 'room', 'words'].map(one);
   const still = prefersStill();
   const paint = drawRoom(...place.querySelectorAll('svg'));
   const lift = sheets(scene, [...scene.children]);
@@ -103,7 +103,6 @@ export function deskScene(track, signal) {
     show(spot, hour, on, minute);
     pin.style.background = light('wall', minute);
     words.style.color = wordsAt(minute);
-    time.textContent = clock(minute);
     captions.forEach((el, i) => {
       const [out, in_] = [step(on, 0, 0.35), step(on, 0.6, 1)];
       const shown = i === hour ? 1 - out : Number(i === hour + 1) * in_;

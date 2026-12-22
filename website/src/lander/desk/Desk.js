@@ -98,7 +98,6 @@ export default function Desk() {
           <Sheets />
         </div>
         <div className={styles.words} data-words>
-          <p className={styles.clock} data-clock aria-hidden="true">09:05</p>
           {hours.filter((h) => h.title).map((h) => (
             <div key={h.title} className={styles.hour} data-hour>
               <h2>{h.title}</h2>

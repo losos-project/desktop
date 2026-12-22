@@ -45,12 +45,6 @@ export function light(part, minute) {
 /** The colour the words take against the wall. */
 export const wordsAt = (minute) => (isLight(light('wall', minute)) ? ground : ink);
 
-/** A minute of the day as a clock shows it. */
-export function clock(minute) {
-  const pad = (v) => String(Math.floor(v)).padStart(2, '0');
-  return `${pad((minute / 60) % 24)}:${pad(minute % 60)}`;
-}
-
 /**
  * Where a scroll position (0 to 1) falls: the hour rested at, how far time
  * has run on from it to the next, and the minute that makes it.

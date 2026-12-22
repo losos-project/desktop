@@ -14,15 +14,15 @@ const parts = [
 ];
 
 const log = [
-  ['21:02', 'forecast.example', 'Weather'],
-  ['21:02', 'pixel.adsrv.example', 'Weather', true],
-  ['21:09', 'clinic-bratislava.example', 'Browser'],
-  ['21:09', 'metrics.adsrv.example', 'Browser', true],
-  ['21:31', 'jobs-vienna.example', 'Browser'],
-  ['21:44', 'mybank.example', 'Browser'],
-  ['21:44', 'track.shopstat.example', 'Music', true],
-  ['22:15', 'late-night-radio.example', 'Music'],
-  ['23:40', 'post.example', 'Mail'],
+  ['forecast.example', 'Weather'],
+  ['pixel.adsrv.example', 'Weather', true],
+  ['clinic-bratislava.example', 'Browser'],
+  ['metrics.adsrv.example', 'Browser', true],
+  ['jobs-vienna.example', 'Browser'],
+  ['mybank.example', 'Browser'],
+  ['track.shopstat.example', 'Music', true],
+  ['late-night-radio.example', 'Music'],
+  ['post.example', 'Mail'],
 ];
 
 function Sentence() {
@@ -32,7 +32,7 @@ function Sentence() {
         <h2>
           Tonight you looked up <Secret after=",">a lump behind the ear</Secret> read about{' '}
           <Secret after=",">quitting without notice</Secret> checked <Secret>your balance</Secret> twice,
-          and wrote to <Secret>Anna</Secret> at <Secret after=".">23:40</Secret>
+          and wrote to <Secret after=".">Anna</Secret>
         </h2>
         <p>That stays at home. Keep scrolling and watch what other people get to read.</p>
       </div>
@@ -55,15 +55,14 @@ function Log() {
         <div className={styles.sheet}>
           <h3>Router log, Tuesday evening</h3>
           <ol>
-            {log.map(([time, name, app, tracker]) => (
+            {log.map(([name, app, tracker]) => (
               <li key={name} data-tracker={tracker}>
-                <Secret>{time}</Secret>
                 <Secret>{name}</Secret>
                 <Secret>{app}</Secret>
               </li>
             ))}
           </ol>
-          <div className={styles.left} data-left>21:02 to 23:47, one Tor relay. End of log.</div>
+          <div className={styles.left} data-left>One Tor relay, all evening. End of log.</div>
         </div>
       </div>
     </section>

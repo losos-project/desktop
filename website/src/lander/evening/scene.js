@@ -41,13 +41,12 @@ export function logScene(track, signal) {
       fade(el, come * (1 - step(p, turns[i + 1] - 0.04, turns[i + 1])));
       el.style.transform = `translateY(${(1 - come) * 36}px)`;
     });
-    rows.forEach(({ el, tracker, cells: [time, name, app] }, i) => {
+    rows.forEach(({ el, tracker, cells: [name, app] }, i) => {
       const at = (from, to) => step(p, from + i * 0.009, to + i * 0.009);
       const struck = tracker ? at(0.26, 0.32) : 0;
       el.style.setProperty('--struck', struck);
       el.style.opacity = 1 - struck * 0.55;
       cover(name, at(0.485, 0.52), at(0.51, 0.55));
-      cover(time, 0, at(0.75, 0.79));
       cover(app, 0, at(0.75, 0.79));
     });
     const end = step(p, 0.88, 0.93);

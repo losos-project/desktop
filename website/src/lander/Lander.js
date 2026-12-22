@@ -39,13 +39,13 @@ function Morning() {
           <Link to="/overview">Read the docs</Link>
         </div>
       </Stretch>
-      <Stretch land="shore" work="shore" time="06:50" title="It arrives in one piece">
+      <Stretch land="shore" work="shore" title="It arrives in one piece">
         <p>
           You install an image, not a pile of packages. The whole system sits on a read-only
           partition, and your settings and files live somewhere else.
         </p>
       </Stretch>
-      <Stretch land="meadow" work="weir" time="08:10" right title="Nothing altered gets past the weir">
+      <Stretch land="meadow" work="weir" right title="Nothing altered gets past the weir">
         <p>
           Every block of the system is checked against a hash tree as it is read. The root of that
           tree is fixed at boot, so a changed block fails instead of running.
@@ -59,7 +59,7 @@ function Morning() {
 function Night() {
   return (
     <River scene={night}>
-      <Stretch land="rock" work="tunnel" time="00:20" right title="Schizo mode goes underground">
+      <Stretch land="rock" work="tunnel" right title="Schizo mode goes underground">
         <p>
           The gateway to Tor is a machine of its own. If it stops, nothing goes out at all.
         </p>
@@ -69,14 +69,14 @@ function Night() {
         </p>
         <p><Link to="/schizo-mode">What schizo mode covers</Link></p>
       </Stretch>
-      <Stretch land="wood" work="fork" time="03:30" title="An update takes the other channel">
+      <Stretch land="wood" work="fork" title="An update takes the other channel">
         <p>
           While you sleep, the next version is written beside the one you use. Restart when it
           suits you. It gets three tries to start, and if it can’t, the one before it
           carries on.
         </p>
       </Stretch>
-      <Stretch land="dawn" work="spring" time="06:50" right title="Home is encrypted">
+      <Stretch land="dawn" work="spring" right title="Home is encrypted">
         <p>
           Each person’s home is its own encrypted volume. A password or a security key opens
           it, and nobody else’s does.

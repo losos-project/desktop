@@ -12,9 +12,9 @@ const rules = `
 ${all(desk.track, evening.sentence, evening.log)}{height:auto}
 ${all(desk.pin, evening.pin)}{position:static;height:auto;padding-top:80px;padding-bottom:80px}
 .${desk.pin}{padding-left:var(--gutter)}
-${all(desk.words, desk.hour, evening.parts)}, .${evening.parts}>div{position:static;width:auto;height:auto;visibility:visible}
+${all(desk.words, desk.hour, evening.parts)}, .${evening.parts}>div{position:static;display:block;width:auto;height:auto;visibility:visible}
 .${desk.hour}, .${evening.parts}>div+div{margin-top:48px}
-${all(desk.stage, desk.clock, river.fish, river.scene, river.below, river.above, evening.left)}{display:none}
+${all(desk.stage, river.fish, river.scene, river.below, river.above, evening.left)}{display:none}
 .${river.stretch}{min-height:0;padding:80px 0}
 `;
 

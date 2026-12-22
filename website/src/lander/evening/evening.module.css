@@ -50,7 +50,7 @@
 .sheet li {
   position: relative;
   display: grid;
-  grid-template-columns: 4.2em minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.8em;
   margin: 0;
   padding: 0.42em 0;
@@ -83,6 +83,4 @@
   .log .pin { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; padding-top: 5vh; }
   .parts { height: auto; min-height: 215px; }
   .parts p { margin-top: 10px; font-size: 16px; }
-  .sheet li { grid-template-columns: 3.6em minmax(0, 1fr); }
-  .sheet li > :last-child { display: none; }
 }
