@@ -9,9 +9,8 @@ and the image updates from, and pings, that deployment instead.
 
 ```sh
 nix build --impure              # the disk image: dd it to a disk and boot
-nix build .#installer --impure  # the installer ISO, with the local release payload
-                               # and try.squashfs grafted in. Set
-                               # UPDATE_SIGNING_KEY_FILE to sign the manifest, as CI does.
+nix build .#installer --impure  # the installer ISO, which installs the channel's
+                               # newest release, not this build
 nix build .#release --impure    # the files CI publishes
 nix run .#vm --impure           # boot the image in QEMU with UEFI firmware
 nix flake check        # both architectures, the losos-security and

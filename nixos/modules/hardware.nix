@@ -137,14 +137,14 @@ in
     # source for them exists (docs/nixos.md, "What this trusts from outside").
     hardware.enableRedistributableFirmware = true;
 
-    # Disks behind virtio, which is how QEMU, `nix run .#vm` and most clouds
-    # attach them. NixOS's default initrd list covers SATA, NVMe and USB but no
-    # virtio, so the image booted on a virtio disk waited out every partition
-    # it looked for and dropped to emergency mode before repart ever ran.
+    # Virtio and USB disks, missing from NixOS's default initrd list. The image
+    # waits out every partition on them and drops to emergency mode without these.
     boot.initrd.availableKernelModules = [
       "virtio_pci"
       "virtio_blk"
       "virtio_scsi"
+      "usb_storage"
+      "uas"
     ];
 
     # NVIDIA cards older than Turing keep nouveau, with Mesa's NVK for Vulkan;

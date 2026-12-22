@@ -24,17 +24,6 @@ let
 
   # Where a release disk is mounted, when one is attached.
   releaseDisk = "/run/losos/release";
-  # Where the embedded release is mounted when the ISO carries one. /iso is
-  # the medium's read-only ISO 9660 filesystem, so systemd cannot create a
-  # mount point there; /run is a tmpfs.
-  embeddedRelease = "/run/losos/embedded-release";
-
-  # Kexec into the desktop kernel and initrd that ship with this image. The
-  # desktop initrd snapshots the raw disk in /iso/try.squashfs (modules/try.nix);
-  # no nested QEMU and no X server are involved.
-  tryLive = pkgs.callPackage ../pkgs/losos-installer-try-live.nix {
-    inherit (losos) tryLinux tryInitrd tryCmdline;
-  };
 
   # systemd-sysupdate is a libexec program, not one on PATH.
   sysupdateBin = pkgs.linkFarm "systemd-sysupdate-bin" [
@@ -220,17 +209,6 @@ in
       type = "auto";
       options = "ro";
     }
-    # The sysupdate payload baked into the ISO at build time (image.nix), read
-    # without the network when UPDATE_SIGNING_KEY_FILE was set for that build.
-    {
-      what = "/iso/release.squashfs";
-      where = embeddedRelease;
-      type = "squashfs";
-      options = "loop,ro";
-      requiredBy = [ "derisk-installer.service" ];
-      before = [ "derisk-installer.service" ];
-      unitConfig.ConditionPathExists = "/iso/release.squashfs";
-    }
   ];
   services.udev.extraRules = ''
     SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="LOSOS-RELEASE", ENV{SYSTEMD_WANTS}+="${utils.escapeSystemdPath releaseDisk}.mount"
@@ -260,32 +238,8 @@ in
     HandleRebootKeyLongPress = "ignore";
   };
 
-  systemd.services.losos-installer-try-live = {
-    description = "Ephemeral try session of LosOS Desktop";
-    unitConfig.ConditionPathExists = "/iso/try.squashfs";
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = lib.getExe tryLive;
-    };
-  };
-
-  systemd.services.losos-installer-try-on-boot = {
-    description = "Start an ephemeral try session from the boot menu";
-    unitConfig.ConditionKernelCommandLine = "losos.try";
-    unitConfig.ConditionPathExists = "/iso/try.squashfs";
-    wantedBy = [ "graphical.target" ];
-    before = [ "derisk-installer.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = "${lib.getExe' pkgs.systemd "systemctl"} start --no-block losos-installer-try-live.service";
-    };
-  };
-
   systemd.services.derisk-installer = {
     description = "LosOS Desktop installer";
-    unitConfig.ConditionKernelCommandLine = "!losos.try";
     wantedBy = [ "graphical.target" ];
     # After Plymouth has let go of the display, as the login screen is on
     # the installed system (desktop.nix).

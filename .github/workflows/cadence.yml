@@ -1,4 +1,9 @@
-# Cuts the weekly, monthly and yearly releases.
+# Builds the day's nightly and cuts the weekly, monthly and yearly releases.
+#
+# A push to main publishes a nightly only if its build outlives the next
+# push, which cancels it, and one that leaves the image alone builds none. So
+# once a day this starts ci.yml on main for a nightly nothing cancels, unless
+# main's newest commit is released already.
 #
 # A release's cadence is the prefix of its tag in GitHub Releases:
 # nightly-, weekly-, monthly- or yearly-<YYYYMMDD>T<HHMM> (ci.yml, publish).
@@ -15,6 +20,10 @@
 # Every nightly published is one whose build finished on both architectures,
 # so the newest nightly is the newest build to release. A cadence whose run
 # failed has no release this period yet, so the next day starts it again.
+#
+# Without new nightlies the slower cadences have nothing to release. This
+# workflow stayed green through two months of that, so it now fails once the
+# newest nightly is a week old and main has moved on.
 name: cadence
 
 on:
@@ -43,26 +52,54 @@ jobs:
       actions: write
       contents: read
     steps:
-      - name: Start the releases that are due
+      - name: Start the nightly and the releases that are due
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release list --repo "$GITHUB_REPOSITORY" --limit 100000 --exclude-drafts \
             --json tagName,publishedAt --jq '.[] | "\(.tagName) \(.publishedAt)"' > releases.txt
-          # The stamp sorts by time, whatever order the API lists them in.
-          nightly=$(awk '$1 ~ /^nightly-[0-9]{8}T[0-9]{4}$/ { print $1 }' releases.txt | sort | tail -n 1)
-          if [ -z "$nightly" ]; then
-            echo "::notice::There is no nightly to release yet."
-            exit 0
-          fi
-          stamp=${nightly#nightly-}
           # Runs of ci.yml not finished yet, by the name ci.yml's run-name
-          # gives a cadence run, so a build that takes longer than a day is
-          # not started a second time.
+          # gives a run started here, so a build that takes longer than a day
+          # is not started a second time.
           gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event workflow_dispatch \
             --limit 100 --json displayTitle,status \
             --jq '.[] | select(.status != "completed") | .displayTitle' > running.txt
           failed=0
+
+          # The version is the commit's time in UTC (flake.nix), and the tag
+          # is made from it, so main's newest commit says what its nightly
+          # is called.
+          committed=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .commit.committer.date)
+          head=nightly-$(date -u -d "$committed" +%Y%m%dT%H%M)
+          behind=true
+          if grep -q "^$head " releases.txt; then
+            echo "nightly: main is released as $head already."
+            behind=false
+          elif grep -qx "nightly release of main" running.txt; then
+            echo "nightly: a run is building one."
+          else
+            echo "nightly: building main, $head."
+            if gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f cadence=nightly; then
+              echo "- nightly release of main (\`$head\`) started" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::Could not start the nightly release of main."
+              failed=1
+            fi
+          fi
+
+          # The stamp sorts by time, whatever order the API lists them in.
+          nightly=$(awk '$1 ~ /^nightly-[0-9]{8}T[0-9]{4}$/ { print $1 }' releases.txt | sort | tail -n 1)
+          if [ -z "$nightly" ]; then
+            echo "::notice::There is no nightly to release yet."
+            exit "$failed"
+          fi
+          published=$(awk -v t="$nightly" '$1 == t { print $2 }' releases.txt)
+          age=$(( ($(date +%s) - $(date -d "$published" +%s)) / 86400 ))
+          if [ "$behind" = true ] && [ "$age" -ge 7 ]; then
+            echo "::error::The newest nightly, $nightly, is $age days old, and no build of main has published since. See the runs of ci."
+            failed=1
+          fi
+          stamp=${nightly#nightly-}
           for cadence in weekly monthly yearly; do
             case $cadence in
               weekly) period=+%G-W%V ;;
@@ -89,6 +126,7 @@ jobs:
               # started this way; the next nightly can.
               echo "::error::Could not start the $cadence release of $nightly."
               failed=1
+              continue
             fi
             echo "- $cadence release of \`$nightly\` started" >> "$GITHUB_STEP_SUMMARY"
           done

@@ -15,8 +15,8 @@ losos-desktop_<v>_aarch64.cmdline                   the UKI's command line,
                                                     chainloads the UKI
 losos-desktop_<v>_x86_64.raw.xz                     the disk image
 losos-desktop_<v>_x86_64-installer.iso              the installer (a link to
-                                                    its store path: a copy
-                                                    would be over 20 GB more)
+                                                    its store path, not a
+                                                    second copy)
 losos-desktop_<v>_x86_64-windows-installer.exe      the installer for Windows, x86_64 only
 SHA256SUMS
 ```
@@ -46,13 +46,10 @@ as a channel, so an image reads the release through its own service that
 joins the parts as it streams them, described
 [below](#updating-from-github-releases).
 
-The installer ISO pulls the versioned OCI release artifact directly from GHCR
-with `oras`, falling back to the channel's moving OCI tag for branch builds.
-It stages only the manifest, signature and files its transfers need, verifies
-them, and gives them to sysupdate locally. It does not need GitHub release
-asset downloads or a hosted proxy to install. [The installer](installer.md)
-has the details. GitHub releases remain available for people downloading
-artifacts manually and for the web flasher.
+The installer ISO does not pin the version it was built with. It installs the
+newest release of its channel over the network, from the same update source an
+installed system uses, or the release on a release disk. [The
+installer](installer.md) has the details.
 
 > [!NOTE]
 > A release is created once and never edited, so the repository can make
@@ -68,8 +65,11 @@ Every release belongs to one of four cadences, and its tag says which:
 release is a full release, and only a yearly one is marked as the
 repository's latest release on GitHub.
 
-Each green run on main publishes a nightly. Once a day,
-`.github/workflows/cadence.yml` lists the repository's releases and checks
+A push to main publishes a nightly once its build finishes on both
+architectures, but the next push cancels that build, and a push that leaves
+the image alone starts none. So once a day `.github/workflows/cadence.yml`
+starts `ci` on main for a nightly that no push cancels, unless main's newest
+commit is released already. It then lists the repository's releases and checks
 each slower cadence. If that cadence's newest release came out in an earlier
 ISO week, month or year than today, or there is none yet, it starts `ci` on
 the newest nightly's tag for that cadence. So a weekly comes out on Monday, a
@@ -81,7 +81,9 @@ nightly it has not released yet. The run builds the same commit again with
 and the images built from them change, because the cadence a system follows by
 default is part of `/usr`. A system installed from a weekly release's ISO or
 disk image therefore follows the weekly releases. A cadence whose run failed
-has no release for that period yet, so the next day starts it again.
+has no release for that period yet, so the next day starts it again. If the
+newest nightly is a week old and main has newer commits, the builds are
+failing and no cadence has anything to release, so `cadence` itself fails.
 
 A weekly, monthly or yearly GitHub release is that channel's promotion of
 one nightly, the same commit, not a newer one. Its tag stays
