@@ -117,6 +117,8 @@ in
         (final: prev: {
           inherit (import ../pkgs final prev)
             losos
+            # What the other programs here are built from (workspace.nix).
+            losos-workspace
             losos-boxes
             losos-backup
             losos-machine
