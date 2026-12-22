@@ -254,12 +254,10 @@ in
           || cp -a --no-preserve=ownership,mode ${config.system.build.updateImages}/. .
 
         xz --threads=$NIX_BUILD_CORES -c ${image}/${raw} > ${prefix}_${arch.name}.raw.xz
-        # A link, not a copy. The ISO is the biggest file here (its squashfs
-        # layers alone are over 20 GB), and the store already holds it: a copy
-        # here, and another into the aarch64 release that adds the GSI, filled
-        # the 145 GB runner disk ("No space left on device") before CI could
-        # check anything. Readers follow the link (sha256sum, cp, a web
-        # server), and it keeps the ISO alive as long as this output is.
+        # A link, not a copy: the store already holds the ISO, and the aarch64
+        # release that adds the GSI would copy it once more. Readers follow the
+        # link (sha256sum, cp, a web server), and it keeps the ISO alive as
+        # long as this output is.
         ln -s ${config.system.build.installerIso} ${prefix}_${arch.name}-installer.iso
         ${lib.optionalString (config.system.build ? windowsInstaller) ''
           cp ${config.system.build.windowsInstaller}/bin/losos-windows-installer.exe \
@@ -269,30 +267,7 @@ in
         sha256sum -- * > SHA256SUMS
       '';
 
-  # Squashfs of the sysupdate files for this build, grafted onto the installer
-  # ISO so an install reads local outputs instead of the network. It is not
-  # part of releaseArtifacts: that output still carries the installer ISO
-  # without waiting on itself.
-  system.build.installerEmbeddedRelease =
-    let
-      signingKeyFile = builtins.getEnv "UPDATE_SIGNING_KEY_FILE";
-      # Matches UPDATE_SIGNING_FPR in .github/workflows/ci.yml; the push job
-      # checks out no code, so both are maintained together.
-      signingFpr = "7FD984194AB8DDFF17DA0B0CDCDCF53B64988CBD";
-    in
-    pkgs.callPackage ../pkgs/installer-embedded-release.nix {
-      inherit
-        id
-        version
-        signingKeyFile
-        signingFpr
-        ;
-      payloads = config.system.build.updateImages;
-    };
-
-  # A qcow2 of the same disk for `nix run .#vm`. The installer ISO grafts the
-  # raw disk instead (modules/try.nix): a device-mapper snapshot of it gives a
-  # Try session a writable layer without a nested hypervisor.
+  # A qcow2 of the same disk for `nix run .#vm`.
   system.build.qcow2 =
     pkgs.runCommand "${id}_${version}.qcow2" { nativeBuildInputs = [ pkgs.buildPackages.qemu-utils ]; }
       ''

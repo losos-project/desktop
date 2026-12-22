@@ -9,9 +9,7 @@
 # before any LosOS code runs, so there is nothing a test could check there
 # except the firmware's message; docs/installer.md says what to do instead.
 #
-# The medium is slimmed: the release and the Try disk that make the real ISO
-# tens of gigabytes are empty squashfs files, since this test reads nothing of
-# them. installer-boot.nix boots the real one without Secure Boot.
+# installer-boot.nix installs from the medium, without Secure Boot.
 { self }:
 
 { pkgs, ... }:
@@ -19,35 +17,12 @@
 let
   key = import ./secure-boot-key.nix { inherit pkgs; };
 
-  empty =
-    pkgs.runCommand "empty.squashfs" { nativeBuildInputs = [ pkgs.buildPackages.squashfsTools ]; }
-      ''
-        mkdir nothing
-        mksquashfs nothing $out -noappend -no-progress
-      '';
-
-  base = self.nixosConfigurations."losos-desktop-x86_64".config.system.build.installerSystem;
-
-  # The installer's own configuration with a medium small enough to build for
-  # a test, signed with the test key, and the backdoor shell the driver talks
-  # to (installer-boot.nix says why it is added here).
-  installerSystem = base.extendModules {
-    specialArgs.losos = base._module.specialArgs.losos // {
-      embeddedRelease = empty;
-      tryImage = empty;
-      secureBoot = {
-        privateKey = "${key}/key.pem";
-        certificate = "${key}/cert.pem";
-      };
+  installerSystem = import ./installer-medium.nix {
+    inherit self;
+    losos.secureBoot = {
+      privateKey = "${key}/key.pem";
+      certificate = "${key}/cert.pem";
     };
-    modules = [
-      (
-        { modulesPath, ... }:
-        {
-          imports = [ "${modulesPath}/testing/test-instrumentation.nix" ];
-        }
-      )
-    ];
   };
 
   # Microsoft's KEK and db, Secure Boot on, and the test key in MokList under

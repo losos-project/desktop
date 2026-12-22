@@ -374,7 +374,7 @@ register() {
 # that died on the GPU before then is started once more on SwiftShader
 # (cmd_emulator); one that was stopped, or died on SwiftShader, is not.
 wait_booted() {
-  local seconds=$1 start=$SECONDS retried=
+  local seconds=$1 start=$SECONDS retried='' last_seen=unset since=$SECONDS
   while [ $((SECONDS - start)) -lt "$seconds" ]; do
     if ! active android-app-support.service; then
       [ -z "$retried" ] || return 1
@@ -388,36 +388,35 @@ wait_booted() {
       continue
     fi
     register
-    booted && return 0
-    reauthorize
+    booted && { offline_limit=60; return 0; }
+    reconnect_stuck
     sleep 2
   done
   return 1
 }
 
-# Asks adb's server to sign in to the Pixel again when it still says
-# "device unauthorized" twenty seconds after the last try, and says in the
-# journal what the server sees whenever that changes. "offline" is left
-# alone: it is adbd answering slowly while Android boots, and dropping the
-# connection every twenty seconds (CI, 12-15) kept a slow first start
-# flapping between offline and absent for the whole half hour. register reaches
-# adbd as soon as it listens, which on a first boot can be before Android
-# has copied the key the emulator gave it into adbd's list; adbd then
-# refuses the key, the server waits for someone to accept it on the
-# phone's screen, and every command said "unauthorized" until the setup
-# gave up half an hour later. A new connection signs in again with the key
-# now in place. reconnect drops the server's connection, and the next
-# register makes a new one.
-reauthorize() {
-  local seen
-  seen=$(adb devices 2> /dev/null | awk -v s="$serial" '$1 == s { print $2 }')
+# Connects adb's server to the Pixel again when it is stuck (reconnect drops
+# the connection, the next register makes a new one), and says in the journal
+# what the server sees whenever that changes. "unauthorized" gets twenty
+# seconds: register can reach adbd before Android has copied the emulator's
+# key into adbd's list. "offline" gets ten minutes while Android starts, as
+# adbd is slow then and drops every twenty seconds kept a first start from
+# ending (CI, 12-15), and one minute after: a connection made while adbd
+# restarts is never answered (CI, 12-22).
+reconnect_stuck() {
+  local seen limit=20
+  seen=$(adb devices 2> /dev/null | awk -v s="$serial" '$1 == s { print $2 }') || true
   if [ "$seen" != "${last_seen-unset}" ]; then
-    last_seen=$seen
+    last_seen=$seen since=$SECONDS
     say "android-app-support: adb sees the Pixel as ${seen:-absent}"
   fi
-  [ "$seen" = unauthorized ] || return 0
-  [ $((SECONDS - ${reauthorized:-0})) -ge 20 ] || return 0
-  reauthorized=$SECONDS
+  case $seen in
+    unauthorized) ;;
+    offline) limit=${offline_limit:-600} ;;
+    *) return 0 ;;
+  esac
+  [ $((SECONDS - since)) -ge "$limit" ] || return 0
+  since=$SECONDS
   adb -s "$serial" reconnect > /dev/null 2>&1 || true
 }
 
@@ -519,6 +518,7 @@ cmd_watch() {
   while active android-app-support.service; do
     # adb's server forgets a Pixel whose adbd restarted; this finds it again.
     register
+    reconnect_stuck
     now=$(adb -s "$serial" shell pm list packages -3 2> /dev/null | LC_ALL=C sort | sha256sum) || now=
     if [ -n "$now" ] && [ "$now" != "$last" ]; then
       cmd_sync && last=$now
