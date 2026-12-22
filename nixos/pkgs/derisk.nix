@@ -1,9 +1,9 @@
 # derisk, the desktop: an adaptive, agent-first Wayland shell on mcsapi's
-# Smithay compositor, with its core apps (Files, Settings, Text Editor, System
-# Monitor, Calculator) built into the same binary. `derisk-gpui` goes beside
-# it: the same core apps as GPUI windows, and the portal's consent dialog
-# (`derisk-gpui ask`), which xdg-desktop-portal-derisk runs instead of GTK's
-# access dialog when it finds the binary next to `derisk` (docs/index.md).
+# Smithay compositor. `derisk-gpui` goes beside it and derisk needs it there:
+# it draws the core apps (Files, Settings, Text Editor, System Monitor,
+# Calculator), the login and lock screens, the installer, the first-boot
+# setup and the portal's consent dialog (`derisk-gpui ask`), which
+# xdg-desktop-portal-derisk runs instead of GTK's (docs/index.md).
 # `derisk.terminal` is the desktop's terminal, a package of its own,
 # `derisk.index` the user service indexing home for the palette, and
 # `derisk.agent` the Agent, the window that runs Claude Code on the desktop
@@ -16,9 +16,6 @@
 {
   lib,
   rustPlatform,
-  # stdenv.hostPlatform says whether this build compiles the x86_64 code the
-  # rten-gemm patch (the top-level postPatch) rewrites.
-  stdenv,
   fetchurl,
   linkFarm,
   pkg-config,
@@ -85,7 +82,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-mwqRMk09AV7ru+XNev3BBVVW0LMIvpp0UO03QpGmaRA=";
+  cargoHash = "sha256-HbYiT8kHZWFrcdQBwzEmwn8jYEQm3QPS2QFLIi8k7K4=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -114,40 +111,36 @@ let
   # below attaches it: the lock's derisk-redact pulls in rten, and cargo
   # unifies features across these builds, so any one of them may pull
   # rten-gemm's x86 code in; where it does not, the patch merely edits
-  # vendored source that nothing compiles. The crate's own code is the only
-  # x86_64 part here (aarch64 never compiles the AVX-512VNNI path), so the
-  # patch applies on x86_64-linux alone.
-  rten-gemm-postPatch =
-    lib.optionalString (stdenv.hostPlatform.isx86_64 && stdenv.hostPlatform.isLinux)
-      ''
-        rtenGemmDirs=$(find "$cargoDepsCopy" -type d -name "rten-gemm-*") || exit 1
-        if [ -z "$rtenGemmDirs" ]; then
-          echo "no rten-gemm-* crate found in \$cargoDepsCopy=$cargoDepsCopy; the rten-gemm patch cannot apply" >&2
-          exit 1
-        fi
-        for d in $rtenGemmDirs; do
-          patch -p1 --directory="$d" < ${../patches/rten-gemm-no-vnni.patch}
-          # The patch removes this intrinsic's use line and its call in
-          # src/i8dot.rs, so a build that would hit the signature mismatch is
-          # gone. (The patch's own added comment still names the intrinsic,
-          # so the checks look for the value line and the use with the
-          # paren'ed call, not the bare name.)
-          if grep -rqF 'use std::arch::x86_64::_mm512_dpbusd_epi32' "$d"; then
-            echo "rten-gemm at $d still uses the _mm512_dpbusd_epi32 intrinsic after patching" >&2
-            exit 1
-          fi
-          if grep -rqE '_mm512_dpbusd_epi32 *\(' "$d"; then
-            echo "rten-gemm at $d still calls _mm512_dpbusd_epi32 after patching" >&2
-            exit 1
-          fi
-          # The replacement is inline asm of this instruction; its absence
-          # would mean the patch does not apply to this crate version.
-          if ! grep -qF 'vpdpbusd {result}, {a}, {b}' "$d/src/i8dot.rs"; then
-            echo "rten-gemm at $d shows no vpdpbusd inline asm after patching" >&2
-            exit 1
-          fi
-        done
-      '';
+  # vendored source that nothing compiles.
+  rten-gemm-postPatch = ''
+    rtenGemmDirs=$(find "$cargoDepsCopy" -type d -name "rten-gemm-*") || exit 1
+    if [ -z "$rtenGemmDirs" ]; then
+      echo "no rten-gemm-* crate found in \$cargoDepsCopy=$cargoDepsCopy; the rten-gemm patch cannot apply" >&2
+      exit 1
+    fi
+    for d in $rtenGemmDirs; do
+      patch -p1 --directory="$d" < ${../patches/rten-gemm-no-vnni.patch}
+      # The patch removes this intrinsic's use line and its call in
+      # src/i8dot.rs, so a build that would hit the signature mismatch is
+      # gone. (The patch's own added comment still names the intrinsic,
+      # so the checks look for the value line and the use with the
+      # paren'ed call, not the bare name.)
+      if grep -rqF 'use std::arch::x86_64::_mm512_dpbusd_epi32' "$d"; then
+        echo "rten-gemm at $d still uses the _mm512_dpbusd_epi32 intrinsic after patching" >&2
+        exit 1
+      fi
+      if grep -rqE '_mm512_dpbusd_epi32 *\(' "$d"; then
+        echo "rten-gemm at $d still calls _mm512_dpbusd_epi32 after patching" >&2
+        exit 1
+      fi
+      # The replacement is inline asm of this instruction; its absence
+      # would mean the patch does not apply to this crate version.
+      if ! grep -qF 'vpdpbusd {result}, {a}, {b}' "$d/src/i8dot.rs"; then
+        echo "rten-gemm at $d shows no vpdpbusd inline asm after patching" >&2
+        exit 1
+      fi
+    done
+  '';
 
   # What GPUI dlopens at run time, for derisk-gpui and the Agent: Wayland and
   # X11, the font list, and Vulkan's loader (its ICDs come from
@@ -208,12 +201,12 @@ let
       aws-lc
     ];
 
-    # GPUI dlopens libwayland-client, fontconfig (for the system's font
-    # list), Vulkan's loader (the ICDs come from hardware.graphics) and,
-    # under XWayland or an X11 session, the X11 libraries x11rb and its
-    # cursor code look up by name.
+    # All dlopened: libpwquality by first-boot setup, the rest by GPUI.
+    # Vulkan's drivers come from hardware.graphics.
     postFixup = ''
-      patchelf --add-rpath ${lib.makeLibraryPath gpuiRuntimeLibs} $out/bin/derisk-gpui
+      patchelf --add-rpath ${
+        lib.makeLibraryPath (gpuiRuntimeLibs ++ [ libpwquality ])
+      } $out/bin/derisk-gpui
     '';
 
     meta = {
@@ -378,8 +371,8 @@ rustPlatform.buildRustPackage {
   pname = "derisk";
   inherit version src cargoHash;
   env = cargoEnv;
-  # New-user fixes against the pinned derisk (Store counts, machine start-up,
-  # palette ties). cargoHash is unchanged: Cargo.lock is not touched.
+  # New-user fixes against the pinned derisk (machine start-up, palette
+  # ties). cargoHash is unchanged: Cargo.lock is not touched.
   patches = [ ../patches/derisk-new-user.patch ];
   postPatch = rten-gemm-postPatch;
 
@@ -438,7 +431,7 @@ rustPlatform.buildRustPackage {
 
   # winit and glutin dlopen libwayland-client, libxkbcommon and libEGL at run
   # time rather than linking them, so nothing puts them on the RUNPATH and the
-  # session would die looking for them. First-boot setup dlopens libpwquality,
+  # session would die looking for them. Password checks dlopen libpwquality,
   # as homed does, to say a password homed would refuse is too weak while it
   # is typed (docs/first-boot.md). GPUI, which draws the top bar, dlopens
   # Vulkan's loader (the ICDs come from hardware.graphics), fontconfig and the

@@ -106,19 +106,17 @@ fn a_bios_template_and_a_machine_without_kvm() {
     let xml = render(&spec).unwrap();
     assert!(xml.contains("<os>") && xml.contains("<domain type='qemu'>"));
     assert!(xml.contains("<cpu mode='maximum'/>"));
-    spec.arch = "aarch64".into();
-    assert!(render(&spec).is_err(), "no BIOS on arm64");
     spec.arch = "riscv64".into();
     assert!(render(&spec).is_err());
 }
 
 #[test]
 fn a_gpu_gives_a_template_machine_virgl() {
-    let mut spec = spec("aarch64", true, Source::Template(template(Firmware::Uefi)));
+    let mut spec = spec("x86_64", true, Source::Template(template(Firmware::Uefi)));
     spec.render_node = Some("/dev/dri/renderD128".into());
     let xml = render(&spec).unwrap();
     assert!(xml.contains("<gl rendernode='/dev/dri/renderD128'/>"));
-    assert!(xml.contains("<gic version='3'/>") && xml.contains("machine='virt'"));
+    assert!(xml.contains("<apic/>") && xml.contains("machine='q35'"));
     roxmltree::Document::parse(&xml).unwrap();
 }
 
@@ -153,17 +151,12 @@ fn a_windows_installer_gets_cds_a_screen_a_tpm_and_no_vsock() {
 }
 
 #[test]
-fn an_installer_needs_a_cd_and_windows_needs_x86() {
+fn an_installer_needs_a_cd() {
     let none = Source::Installer {
         system: System::Linux,
         media: vec![],
     };
     assert!(render(&spec("x86_64", true, none)).is_err());
-    let windows = Source::Installer {
-        system: System::Windows,
-        media: vec![cd("w")],
-    };
-    assert!(render(&spec("aarch64", true, windows)).is_err());
 }
 
 #[test]

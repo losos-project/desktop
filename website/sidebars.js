@@ -77,12 +77,6 @@ module.exports = {
     },
     {
       type: 'category',
-      label: 'Phones',
-      collapsed: false,
-      items: ['halium', 'web-flasher'],
-    },
-    {
-      type: 'category',
       label: 'History and gaps',
       collapsed: false,
       items: ['from-the-pm-tree', 'not-done', 'nixos'],

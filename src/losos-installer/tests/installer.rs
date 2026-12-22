@@ -471,7 +471,7 @@ fn hello_names_a_release_disk_only_when_it_holds_a_release() {
         medium: "/nonexistent".into(),
         work: PathBuf::from("/nonexistent"),
         source: Some("https://proxy.example/".into()),
-        index: None,
+        index: Some("https://index.example/".into()),
         local_source: Some(dir.0.join("release")),
         bios_boot: None,
         release_repo: None,
@@ -490,7 +490,7 @@ fn hello_names_a_release_disk_only_when_it_holds_a_release() {
         dir.0.join("release").to_string_lossy().as_ref()
     );
     config.local_source = None;
-    assert!(serve::hello(&config).get("release").is_none());
+    assert_eq!(serve::hello(&config)["source"], "https://index.example/");
 }
 
 #[test]
@@ -530,7 +530,7 @@ fn a_pattern_gives_the_version_it_matched() {
         Some("20261016.232901")
     );
     assert_eq!(
-        v("os_@v_x86_64.efi", "os_20261016.232901_aarch64.efi"),
+        v("os_@v_x86_64.efi", "os_20261016.232901_riscv64.efi"),
         None
     );
     assert_eq!(v("os_@v_x86_64.efi", "os__x86_64.efi"), None);

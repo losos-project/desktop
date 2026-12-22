@@ -32,7 +32,7 @@ swap         RAM-sized, a new key each boot          first boot (losos-swap)
 > the slots shipped with passed in early November 2026 (8.2G compressed),
 > which is why they now hold 16G, with 256M verity partitions to match.
 
-On x86_64, Limine's boot code is also in the MBR, so a PC without UEFI starts
+Limine's boot code is also in the MBR, so a PC without UEFI starts
 the same disk through the same [boot loader](boot-loaders.md).
 
 Swap's key is random and nobody keeps it, so it is new every boot and nothing

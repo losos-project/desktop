@@ -12,9 +12,8 @@
     enable = true;
     # The Vulkan build runs the model on a PC's GPU when it has one (Intel,
     # AMD, NVIDIA's open module), several times as fast as its CPU, and on
-    # the CPU otherwise, for 45 MiB more. A phone's GPU is Android's, behind
-    # libhybris, which no Vulkan loader here reaches.
-    package = if pkgs.stdenv.hostPlatform.isx86_64 then pkgs.ollama-vulkan else pkgs.ollama;
+    # the CPU otherwise, for 45 MiB more.
+    package = pkgs.ollama-vulkan;
     environmentVariables = {
       # The OpenAI wire has no num_ctx; the old backend passed 8192 because
       # the tools and a busy desktop's description take ~3000 tokens and

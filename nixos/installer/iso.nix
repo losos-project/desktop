@@ -10,7 +10,7 @@
 # syslinux, and around a Nix that registers the store at boot, none of
 # which is here.
 #
-# On x86_64 a legacy BIOS PC starts it too, with Limine's CD boot image,
+# A legacy BIOS PC starts it too, with Limine's CD boot image,
 # because the OS it installs starts on one (modules/bios.nix). That Limine
 # reads limine.conf from the ISO and starts the UKI's kernel and initrd.
 #
@@ -160,9 +160,8 @@ let
   starters = sb.removable limine;
 
   # What starts Limine at the removable-media boot path: Limine alone, or
-  # shim with Limine beside it under the name shim loads. The UKI Limine
-  # starts is on the ISO 9660 filesystem
-  # with the rest of the medium. Sized from its contents as nixpkgs sizes
+  # shim with Limine beside it under the name shim loads, and the UKI Limine
+  # starts, which is nowhere else on the medium. Sized from its contents as nixpkgs sizes
   # its own EFI image: a tenth more for FAT's own overhead, rounded up to a
   # whole MiB.
   esp =
@@ -177,12 +176,11 @@ let
         size=$(du --block-size=1 --apparent-size --total \
           ${toString (lib.attrValues starters)} \
           ${efiConf} ${salmon} ${uki} \
-          ${config.boot.uki.settings.UKI.Linux} ${config.boot.uki.settings.UKI.Initrd} \
           | tail -n 1 | cut -f1)
         size=$(( (size * 110 / 100 / 1048576 + 8) * 1048576 ))
         truncate --size=$size $out
         mkfs.vfat --invariant -i 4c4f534f -n LOSOS-EFI $out
-        mmd -i $out ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/limine ::/boot
+        mmd -i $out ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/limine
         ${lib.concatStrings (
           lib.mapAttrsToList (target: source: ''
             mcopy -i $out ${source} ::${target}
@@ -192,8 +190,6 @@ let
         mcopy -i $out ${efiConf} ::/EFI/BOOT/limine.conf
         mcopy -i $out ${salmon} ::/limine/salmon.png
         mcopy -i $out ${uki} ::/EFI/Linux/installer.efi
-        mcopy -i $out ${config.boot.uki.settings.UKI.Linux} ::/boot/linux
-        mcopy -i $out ${config.boot.uki.settings.UKI.Initrd} ::/boot/initrd
         fsck.vfat -n $out
       '';
 
@@ -201,7 +197,7 @@ let
   # `limine bios-install` finishes the ISO afterwards. The conf and
   # limine-bios.sys are grafted onto the ISO, which is where that stage
   # looks for them.
-  bios = lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
+  bios = {
     cd = "${pkgs.limine}/share/limine/limine-bios-cd.bin";
     sys = "${pkgs.limine}/share/limine/limine-bios.sys";
   };
@@ -284,29 +280,20 @@ in
           -partition_offset 16 \
           -append_partition 2 C12A7328-F81F-11D2-BA4B-00A0C93EC93B ${esp} \
           -appended_part_as_gpt \
-          ${
-            lib.optionalString (bios != { }) ''
-              -b boot/limine-bios-cd.bin \
-              -no-emul-boot -boot-load-size 4 -boot-info-table \
-              -eltorito-alt-boot \
-            ''
-          } \
+          -b boot/limine-bios-cd.bin \
+          -no-emul-boot -boot-load-size 4 -boot-info-table \
+          -eltorito-alt-boot \
           -e --interval:appended_partition_2:all:: \
           -no-emul-boot \
           -graft-points \
           -output $out \
           nix-store.squashfs=${squashfs} \
-          boot/installer.efi=${uki} \
-          ${lib.optionalString (bios != { }) ''
-            boot/limine-bios-cd.bin=${bios.cd} \
+          boot/limine-bios-cd.bin=${bios.cd} \
             boot/limine-bios.sys=${bios.sys} \
             boot/limine.conf=${biosConf} \
             boot/salmon.png=${salmon} \
             boot/linux=${config.boot.uki.settings.UKI.Linux} \
             boot/initrd=${config.boot.uki.settings.UKI.Initrd}
-          ''}
-        ${lib.optionalString (bios != { }) ''
           limine bios-install $out
-        ''}
       '';
 }

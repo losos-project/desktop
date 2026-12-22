@@ -12,9 +12,6 @@
 # machine once: the apps installed for everyone at the first boot that has
 # the machine, and each person's own apps and data at their next sign-in,
 # when their home is open.
-#
-# A phone has no machines; the GSI imports flatpak.nix itself and keeps
-# Flatpak on the host.
 {
   config,
   lib,

@@ -36,8 +36,8 @@ pub struct Definition<'a> {
 impl Definition<'_> {
     /// The XML libvirt defines the machine from.
     ///
-    /// A modern PC (q35) on x86-64 and QEMU's `virt` board on arm64, UEFI unless
-    /// the template boots from a BIOS, and nothing a desktop guest does not use.
+    /// A modern PC (q35), UEFI unless the template boots from a BIOS, and
+    /// nothing a desktop guest does not use.
     ///
     /// # Errors
     /// The architecture, firmware or system cannot be had, or an installer has

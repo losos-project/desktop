@@ -3,11 +3,11 @@
 # systemd-sysupdate wants one URL with a SHA256SUMS and whole files under it.
 # The proxy (proxy/) was that URL, out of GHCR, and a hosted function is a
 # thing whose bill or limits can stop every machine updating. A GitHub release
-# holds the same files, but not under those names: each architecture's
-# manifest is SHA256SUMS-<arch>, and a file of 2 GiB or more is .part-NN
+# holds the same files, but not under those names: the
+# manifest is SHA256SUMS-x86_64, and a file of 2 GiB or more is .part-NN
 # assets (docs/releases.md). GitHub Pages, which holds the documentation, can
-# only serve files, so it carries an index instead: per channel and
-# architecture, which assets make up which file (website/release-index.js).
+# only serve files, so it carries an index instead: per
+# channel, which assets make up which file (website/release-index.js).
 #
 # This socket answers sysupdate for that index. Each connection is one
 # instance of a short script: it reads the request line, looks the name up in

@@ -98,9 +98,6 @@ pub enum Command {
         allow: bool,
         remember: bool,
     },
-    /// The window was laid out for a phone (short side under 600 px) or
-    /// not; sets the User-Agent string for the next load.
-    Phone(bool),
     /// The PIN the person typed in a security key's bar.
     KeyPin(u64, Pin),
     /// The person pressed Cancel in a security key's bar.

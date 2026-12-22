@@ -215,7 +215,7 @@ in
   # drawn in. That interface asks for the system UI font, and fontconfig
   # answers sans-serif, so making Inter sans-serif here also gives it to
   # what does not read derisk's theme: Danube's pages, Flatpak apps and
-  # every `system-ui` stylesheet. derisk's egui apps load it themselves
+  # every `system-ui` stylesheet. derisk's shell loads it itself
   # through mcsapi. Before it, the theme named Ubuntu, which only egui's
   # built-in copy drew, and sans-serif was fontconfig's own DejaVu Sans, so
   # the rest of the desktop was lettered in a third face.
@@ -346,7 +346,7 @@ in
   hardware.graphics.enable = true;
 
   # Nothing is needed for FIDO2. The pm tree had to add CONFIG_HIDRAW to its
-  # kernel fragment because arm64's defconfig leaves it off; nixpkgs'
-  # common-config.nix sets it for every architecture, and systemd's fido_id and
+  # kernel fragment; nixpkgs'
+  # common-config.nix sets it, and systemd's fido_id and
   # uaccess rules do the rest. `homectl update --fido2-device=auto` works as-is.
 }

@@ -1,6 +1,6 @@
 // release-index.js against releases shaped the way ci.yml's publish job
-// makes them: both architectures in one release, each manifest renamed by
-// architecture, and a file of 2 GiB or more in parts.
+// makes them: the manifest renamed for its architecture, and a file of 2 GiB
+// or more in parts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -36,7 +36,8 @@ const NIGHTLY = release("nightly-20261016T1200", {
 
 test("a channel's index names each file once, its parts in order", () => {
   const out = pick([NIGHTLY]);
-  assert.deepEqual(Object.keys(out).sort(), ["nightly/aarch64", "nightly/x86_64"]);
+  // The older release's aarch64 half gets no index of its own.
+  assert.deepEqual(Object.keys(out), ["nightly/x86_64"]);
   const base = "https://example.com/download/nightly-20261016T1200";
   assert.equal(
     out["nightly/x86_64"].text,
@@ -49,7 +50,6 @@ test("a channel's index names each file once, its parts in order", () => {
       "",
     ].join("\n"),
   );
-  assert.match(out["nightly/aarch64"].text, /^SHA256SUMS 11 .*SHA256SUMS-aarch64$/m);
 });
 
 test("the newest release of each cadence wins, drafts and other tags never", () => {
@@ -65,9 +65,8 @@ test("the newest release of each cadence wins, drafts and other tags never", () 
   assert.equal(out["nightly/x86_64"].tag, "nightly-20261016T1200");
   assert.equal(out["weekly/x86_64"].tag, "weekly-20261016T1200");
   assert.equal(out["yearly/x86_64"].tag, "yearly-20261015T0529");
-  // Nothing monthly yet, and the weekly carries no aarch64.
+  // Nothing monthly yet.
   assert.equal(out["monthly/x86_64"], undefined);
-  assert.equal(out["weekly/aarch64"], undefined);
   assert.deepEqual(
     Object.keys(out).map((k) => k.split("/")[0]).filter((c) => !["nightly", "weekly", "yearly"].includes(c)),
     [],
