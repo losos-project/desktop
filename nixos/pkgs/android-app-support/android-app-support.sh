@@ -100,10 +100,6 @@ set_up() { [ -e "$avd/pixel.ini" ] && [ -e "$sdk/$system_image/system.img" ]; }
 
 active() { systemctl --user -q is-active "$1"; }
 
-booted() {
-  [ "$(adb -s "$serial" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]
-}
-
 cmd_status() {
   if [ "$(uname -m)" != x86_64 ] || [ ! -e /dev/kvm ]; then
     json unsupported "This computer cannot run virtual machines: Android app support needs an x86-64 processor with virtualisation turned on."
@@ -167,7 +163,8 @@ cmd_setup() {
   if [ "$data_partition" -lt 8 ]; then data_partition=8; fi
   if [ "$data_partition" -gt 32 ]; then data_partition=32; fi
   need=$(( download_term + data_partition * 1024 * 1024 * 6 / 5 ))
-  if [ "$free" -lt "$need" ]; then
+  # A setup run again has unpacked its downloads into that space already.
+  if [ "$free" -lt "$need" ] && [ "$(cat "$sdk/$system_image/.revision" 2> /dev/null)" != @imageRevision@ ]; then
     progress "Android needs $(numfmt --to=iec $((need * 1024))) free, and this computer has $(numfmt --to=iec $((free * 1024)))."
     return 1
   fi
@@ -321,6 +318,9 @@ cmd_emulator() {
   fi
   local -a flags
   read -ra flags <<< "${ANDROID_APP_SUPPORT_EMULATOR_FLAGS:-}"
+  # Not from a snapshot after a freeze (restart_frozen, connection.sh).
+  if [ -e "$state/frozen" ]; then flags+=(-no-snapshot-load); fi
+  rm -f "$state/frozen" "$state/booted"
   echo "android-app-support: drawing with -gpu $gpu"
   echo "$gpu" > "$state/gpu"
   # The emulator takes a directory as an SDK only when it has
@@ -355,69 +355,6 @@ cmd_gpu() {
 
 cmd_shutdown() {
   adb -s "$serial" emu kill > /dev/null 2>&1 || true
-}
-
-# Tells adb's server where the Pixel is. The server looks for emulators
-# on their ports once, as it starts, and after that only hears of one that
-# tells it on TCP port 5037, which is not where this server listens. So a
-# Pixel that starts after the server is told about by hand, with the
-# request the emulator would have sent: host:emulator and its adb port.
-# Telling it again about a Pixel it knows does nothing.
-register() {
-  local request="host:emulator:$((port + 1))"
-  adb start-server > /dev/null 2>&1 || return 0
-  printf '%04x%s' "${#request}" "$request" |
-    socat -t 2 - "UNIX-CONNECT:${ADB_SERVER_SOCKET#localfilesystem:}" 2> /dev/null || true
-}
-
-# Waits for Android to have started, for at most `seconds`. An emulator
-# that died on the GPU before then is started once more on SwiftShader
-# (cmd_emulator); one that was stopped, or died on SwiftShader, is not.
-wait_booted() {
-  local seconds=$1 start=$SECONDS retried='' last_seen=unset since=$SECONDS
-  while [ $((SECONDS - start)) -lt "$seconds" ]; do
-    if ! active android-app-support.service; then
-      [ -z "$retried" ] || return 1
-      [ "$(systemctl --user show -P Result android-app-support.service)" != success ] || return 1
-      [ "$(cat "$state/gpu" 2> /dev/null)" = host ] || return 1
-      retried=1
-      say "android-app-support: the Pixel stopped on the GPU before it started; starting it with SwiftShader"
-      touch "$state/swiftshader"
-      systemctl --user reset-failed android-app-support.service 2> /dev/null || true
-      systemctl --user start android-app-support.service || return 1
-      continue
-    fi
-    register
-    booted && { offline_limit=60; return 0; }
-    reconnect_stuck
-    sleep 2
-  done
-  return 1
-}
-
-# Connects adb's server to the Pixel again when it is stuck (reconnect drops
-# the connection, the next register makes a new one), and says in the journal
-# what the server sees whenever that changes. "unauthorized" gets twenty
-# seconds: register can reach adbd before Android has copied the emulator's
-# key into adbd's list. "offline" gets ten minutes while Android starts, as
-# adbd is slow then and drops every twenty seconds kept a first start from
-# ending (CI, 12-15), and one minute after: a connection made while adbd
-# restarts is never answered (CI, 12-22).
-reconnect_stuck() {
-  local seen limit=20
-  seen=$(adb devices 2> /dev/null | awk -v s="$serial" '$1 == s { print $2 }') || true
-  if [ "$seen" != "${last_seen-unset}" ]; then
-    last_seen=$seen since=$SECONDS
-    say "android-app-support: adb sees the Pixel as ${seen:-absent}"
-  fi
-  case $seen in
-    unauthorized) ;;
-    offline) limit=${offline_limit:-600} ;;
-    *) return 0 ;;
-  esac
-  [ $((SECONDS - since)) -ge "$limit" ] || return 0
-  since=$SECONDS
-  adb -s "$serial" reconnect > /dev/null 2>&1 || true
 }
 
 cmd_start() {

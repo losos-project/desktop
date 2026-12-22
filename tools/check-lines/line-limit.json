@@ -28,7 +28,7 @@
   "nixos/modules/shares-machine.nix": 229,
   "nixos/modules/update-source.nix": 280,
   "nixos/pkgs/android-app-support.nix": 287,
-  "nixos/pkgs/android-app-support/android-app-support.sh": 615,
+  "nixos/pkgs/android-app-support/android-app-support.sh": 552,
   "nixos/pkgs/derisk.nix": 509,
   "nixos/pkgs/macos-app-support.nix": 330,
   "nixos/pkgs/windows-app-support.nix": 301,
