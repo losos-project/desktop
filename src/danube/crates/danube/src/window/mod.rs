@@ -38,9 +38,6 @@ use find::FindBar;
 use page::PageInput;
 use state::State;
 
-/// The window's short side below which it is laid out for a phone.
-const PHONE: f32 = 600.0;
-
 pub struct BrowserWindow {
     commands: Commands,
     events: Receiver<Event>,
@@ -58,7 +55,6 @@ pub struct BrowserWindow {
     /// Where the page is and what the pointer and keys do over it.
     input: Rc<RefCell<PageInput>>,
     focus: FocusHandle,
-    phone: Option<bool>,
     remember: bool,
     /// What the person types of a security key's PIN, cleared once it is
     /// sent and whenever the bar goes.

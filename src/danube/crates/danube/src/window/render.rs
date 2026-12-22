@@ -7,21 +7,10 @@ use gpui::{
 use mcsapi_components_gpui::{Alert, Button, Progress, Toaster, Tokens};
 
 use super::page::Draw;
-use super::{BrowserWindow, PHONE};
+use super::BrowserWindow;
 use crate::shared::{Command, Tab};
 
 impl BrowserWindow {
-    /// A phone window is one whose short side is under 600 logical
-    /// pixels; `WebKit` is told when that changes.
-    fn sync_phone(&mut self, window: &Window) {
-        let view = window.viewport_size();
-        let phone = view.width.as_f32().min(view.height.as_f32()) < PHONE;
-        if self.phone != Some(phone) {
-            self.phone = Some(phone);
-            self.send(Command::Phone(phone));
-        }
-    }
-
     /// The page area: the page, an extension's popup over its top right
     /// corner, a crashed page's notice, and the link under the pointer.
     fn page_area(&self, tab: Option<&Tab>, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
@@ -119,9 +108,8 @@ impl BrowserWindow {
 }
 
 impl Render for BrowserWindow {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = Tokens::get(cx);
-        self.sync_phone(window);
         let tab = self
             .state
             .active

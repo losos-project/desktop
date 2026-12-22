@@ -485,7 +485,7 @@ mod platform {
             bail!(
                 "this installer is for {} machines, and this one is {}",
                 arch.name,
-                m.arch().unwrap_or("neither x86_64 nor arm64")
+                m.arch().unwrap_or("another architecture")
             );
         }
         if m.secure_boot {
