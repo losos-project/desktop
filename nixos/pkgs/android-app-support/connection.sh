@@ -22,9 +22,11 @@ register() {
 # Waits for Android to have started, for at most `seconds`. An emulator
 # that died on the GPU before then is started once more on SwiftShader
 # (cmd_emulator); one that was stopped, or died on SwiftShader, is not.
-# $state/booted says that Android has started since the emulator did.
+# $state/booted says that Android has started since the emulator did, and
+# its time is when Android was last heard of. One that then answers nothing
+# for four minutes is frozen, and is started again twice at most.
 wait_booted() {
-  local seconds=$1 start=$SECONDS retried='' last_seen=unset since=$SECONDS
+  local seconds=$1 start=$SECONDS retried='' last_seen=unset since=$SECONDS restarts=0
   while [ $((SECONDS - start)) -lt "$seconds" ]; do
     if ! active android-app-support.service; then
       # Another command is starting it again (restart_frozen).
@@ -44,7 +46,8 @@ wait_booted() {
       touch "$state/booted"
       return 0
     fi
-    if [ -e "$state/booted" ] && [ $((SECONDS - start)) -ge 180 ]; then
+    if [ "$restarts" -lt 2 ] && [ $((SECONDS - start)) -ge 240 ] && silent 240; then
+      restarts=$((restarts + 1))
       restart_frozen || return 1
       # Android starts from nothing again, which takes as long as it did.
       seconds=1800 start=$SECONDS
@@ -56,12 +59,30 @@ wait_booted() {
   return 1
 }
 
-# Starts the Pixel again after it had started and then answered nothing for
-# three minutes, new connections included (CI, 12-22: twice in five runs, a
-# minute after the first boot, and for the hour the test still waited). It is
-# killed: a clean stop would save the frozen Pixel as the snapshot the next
-# start resumes. $state/frozen keeps that start from an older snapshot too,
-# which would take the Pixel's apps and data back to when it was saved.
+# Passes on what the emulator prints, and notes when it says that Android has
+# started. adb can lose the Pixel within seconds of that, before it has
+# answered even once (CI, 12-23), so booted alone would miss the start.
+note_boot() {
+  local line
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    case $line in *'Boot completed in'*) touch "$state/booted" ;; esac
+  done
+}
+
+# Whether Android has started and was last heard of `seconds` ago or more.
+silent() {
+  local heard
+  heard=$(stat -c %Y "$state/booted" 2> /dev/null) || return 1
+  [ $(($(date +%s) - heard)) -ge "$1" ]
+}
+
+# Starts the Pixel again after it froze, which leaves new connections
+# unanswered too (CI, 12-22 and 12-23: up to a minute after the first boot,
+# and for the hour the test still waited). It is killed: a clean stop would
+# save the frozen Pixel as the snapshot the next start resumes. $state/frozen
+# keeps that start from an older snapshot too, which would take the Pixel's
+# apps and data back to when it was saved.
 restart_frozen() {
   say "android-app-support: the Pixel stopped answering; starting it again"
   touch "$state/frozen"
