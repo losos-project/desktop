@@ -3,21 +3,44 @@
 # compiled, once nothing refers to them: the images and disks a VM test or a
 # check made, which are over 10 GB apiece and filled the runner's disk.
 #
+# With a number, only when less than that many GB are free: what goes is built
+# again if a later check or test wants it, and an image takes ten minutes.
+#
 # A path is deleted when it is not a GC root's (the release's and installer's
 # out-links are), was not in the store when the job noted what came prebuilt
 # ($RUNNER_TEMP/prebuilt.txt), and is over 256 MiB. Small paths stay, so the
 # next test does not fetch its toolchain again. What a later step needs again
 # is built again.
+#
+# The paths that refer to a big one go with it, whatever their size. They are
+# dead as well, and nix-store deletes nothing at all when one path it is given
+# still has a referrer: a test's few lines of run-nixos-vm kept over 40 GB of
+# disks from every later test, until the runner's disk was full.
 set -uo pipefail
+
+usage() { df -h / | tail -n 1; }
 
 prebuilt="${RUNNER_TEMP:?}/prebuilt.txt"
 [ -s "$prebuilt" ] || exit 0
 
-nix-store --gc --print-dead | sort > "$RUNNER_TEMP/dead.txt"
+free=$(df --output=avail -k / | tail -n 1 | awk '{print int($1 / 1024 / 1024)}')
+if [ -n "${1:-}" ] && [ "$free" -ge "$1" ]; then
+  usage
+  exit 0
+fi
+
+nix-store --gc --print-dead 2> /dev/null | sort > "$RUNNER_TEMP/dead.txt"
 sort "$prebuilt" | comm -23 "$RUNNER_TEMP/dead.txt" - \
   | grep -v '\.drv$' \
   | xargs -r nix path-info -s 2> /dev/null \
   | awk '$2 > 268435456 { print $1 }' \
-  | xargs -r nix-store --delete > /dev/null 2>&1
-df -h / | tail -n 1
+  | xargs -r nix-store --query --referrers-closure \
+  | sort -u > "$RUNNER_TEMP/reclaim.txt"
+# One command for all of them: split over two, a path could come before its
+# referrer. What nix says when it refuses belongs in the log.
+mapfile -t paths < "$RUNNER_TEMP/reclaim.txt"
+if [ "${#paths[@]}" -gt 0 ]; then
+  nix-store --delete "${paths[@]}" 2>&1 > /dev/null | grep -i error
+fi
+usage
 exit 0

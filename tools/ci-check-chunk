@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build one slice of the flake's plain checks (builds.txt.<n>, made by the
 # "Check the flake" step), one check at a time, each followed by
-# tools/ci-reclaim. A check that fails is written to $RUNNER_TEMP/failed-checks
-# and the step goes on: the step after the last slice fails the job.
+# tools/ci-reclaim when the disk runs short. A check that fails is written to
+# $RUNNER_TEMP/failed-checks and the step goes on: the step after the last
+# slice fails the job.
 #
 # Why slices and not one loop: the x86_64 runner has died inside the old single
 # step three times (disk, then "lost communication" after 2 h 24 min), and a
@@ -28,6 +29,6 @@ while read -r name; do
     echo "::error title=check $name failed::checks.$system.$name did not build"
     echo "$name" >> "$RUNNER_TEMP/failed-checks"
   fi
-  tools/ci-reclaim
+  tools/ci-reclaim 50
   echo "::endgroup::"
 done < "$list"
