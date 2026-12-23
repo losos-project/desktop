@@ -165,7 +165,7 @@ pub fn fetch_certificate(host: &str) -> Result<String, Error> {
         .call()?
         .into_json()?;
     let stated = state
-        .get("fingerprint")
+        .pointer("/certificate/fingerprint")
         .and_then(|f| f.as_str())
         .and_then(|f| f.strip_prefix("sha256:"))
         .map(|hex| hex.replace(':', "").to_ascii_uppercase());
