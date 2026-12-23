@@ -35,6 +35,7 @@ impl Bus {
             .args(["--die-with-parent", "--ro-bind", "/nix/store", "/nix/store"])
             .arg("--bind")
             .args([&person.runtime, &person.runtime])
+            .args(Self::binds(&address))
             .arg("--lock-file")
             .arg(instance.lock())
             // A file rather than a mount, as Flatpak has it: a mount would
@@ -50,6 +51,20 @@ impl Bus {
             .spawn()
             .into_diagnostic()
             .wrap_err("starting the app's session bus")
+    }
+
+    /// The person's bus itself, for the proxy to reach. Theirs is in their
+    /// runtime folder, but `dbus-run-session` keeps its own in `/tmp`.
+    fn binds(address: &str) -> Vec<&str> {
+        address
+            .split(';')
+            .filter_map(|bus| {
+                bus.strip_prefix("unix:")?
+                    .split(',')
+                    .find_map(|part| part.strip_prefix("path="))
+            })
+            .flat_map(|path| ["--bind-try", path, path])
+            .collect()
     }
 
     fn filter(app: &AppId, permissions: &Permissions) -> Vec<String> {
@@ -68,6 +83,13 @@ impl Bus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_proxy_sees_a_bus_wherever_it_is() {
+        let bus = "/tmp/dbus-M4";
+        let address = format!("unix:abstract=/a;unix:path={bus},guid=09836c");
+        assert_eq!(Bus::binds(&address), ["--bind-try", bus, bus]);
+    }
 
     #[test]
     fn an_app_owns_only_its_own_names() {
