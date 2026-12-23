@@ -58,6 +58,7 @@ in
     { pkgs, ... }:
     {
       imports = [
+        ./emulated-guests.nix
         ../modules/network.nix
         ../modules/adblock.nix
         ../modules/libvirt.nix
@@ -89,10 +90,6 @@ in
       losos.machines.network.enable = false;
       losos.machines.files.enable = true;
 
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
-      ];
       # The emulated IOMMU passthrough needs, and the controller on its own
       # in its group.
       boot.kernelParams = [

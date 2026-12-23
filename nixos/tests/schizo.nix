@@ -184,6 +184,7 @@ in
     {
       imports = [
         ./dhcp-only.nix
+        ./emulated-guests.nix
         ../modules/network.nix
         ../modules/adblock.nix
         ../modules/libvirt.nix
@@ -203,10 +204,6 @@ in
         services.tor.settings."%include" = "${network}/network.conf";
       };
 
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
-      ];
       virtualisation = {
         cores = 2;
         memorySize = 2048;

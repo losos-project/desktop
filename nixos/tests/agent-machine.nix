@@ -24,14 +24,15 @@
     { config, pkgs, ... }:
     {
       imports = [
+        ./emulated-guests.nix
         ../modules/libvirt.nix
         ../modules/agent.nix
       ];
-      nixpkgs.overlays = [ (import ../pkgs) ];
-
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
+      nixpkgs.overlays = [
+        (import ../pkgs)
+        # The image's derisk (allocator.nix), which the cache has: any other
+        # is built here first, 38 minutes on CI.
+        (_: prev: { derisk = prev.derisk.override { withHardenedMalloc = true; }; })
       ];
 
       virtualisation = {
