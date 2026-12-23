@@ -318,8 +318,7 @@ cmd_emulator() {
   fi
   local -a flags
   read -ra flags <<< "${ANDROID_APP_SUPPORT_EMULATOR_FLAGS:-}"
-  # Not from a snapshot after a freeze (restart_frozen, connection.sh).
-  if [ -e "$state/frozen" ]; then flags+=(-no-snapshot-load); fi
+  if [ -e "$state/frozen" ]; then flags+=(-no-snapshot-load); fi # restart_frozen
   rm -f "$state/frozen" "$state/booted"
   echo "android-app-support: drawing with -gpu $gpu"
   echo "$gpu" > "$state/gpu"
@@ -329,6 +328,7 @@ cmd_emulator() {
   mkdir -p "$sdk/platform-tools"
   ln -sfn "$(command -v adb)" "$sdk/platform-tools/adb"
   rm -f "$avd"/pixel.avd/*.lock
+  exec > >(note_boot) 2>&1
   exec @emulatorEnv@ "$sdk/emulator/emulator" -avd pixel -port "$port" \
     -no-window -no-boot-anim -no-metrics -gpu "$gpu" "${flags[@]}" \
     -netdelay none -netspeed full
