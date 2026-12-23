@@ -213,6 +213,7 @@
           "losos-installer"
           "losos-report"
           "losos-hardware"
+          "losos-home-disks"
           "losos-peripherals"
           "losos-gaming"
           "losos-focus"
@@ -251,11 +252,10 @@
           hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
           # The same image on a legacy BIOS, started by Limine (bios.nix).
           boot-bios = pkgs.testers.runNixOSTest (import ./nixos/tests/boot-bios.nix { inherit self; });
+          home-disks = pkgs.testers.runNixOSTest (import ./nixos/tests/home-disks.nix { inherit self; });
           # The same image with Secure Boot on: shim, the signed Limine and UKI,
           # and the Security page's check passing (secure-boot.nix).
           secure-boot = pkgs.testers.runNixOSTest (import ./nixos/tests/secure-boot.nix { inherit self; });
-          # hibernate is gone with hibernate.nix: the locked-down kernel
-          # refuses to hibernate (kernel-hardening.nix).
           # The start-up sound plays, and backwards at shutdown (boot-sound.nix).
           boot-sound = pkgs.testers.runNixOSTest ./nixos/tests/boot-sound.nix;
           # LosOS boxes, one announcing _losos._tcp and one from before

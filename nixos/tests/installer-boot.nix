@@ -8,6 +8,7 @@
 
 let
   desktop = self.nixosConfigurations."losos-desktop-x86_64";
+  inherit (desktop.pkgs) lib;
   releaseDisk = import ./release-disk.nix {
     inherit (desktop) pkgs;
     inherit (desktop.config.system.build) updateImages;
@@ -23,8 +24,17 @@ let
   # shell-quoted by escapeShellArgs, with the backend in the session's place
   # so it runs without derisk and takes one request on stdin.
   backend = installerSystem.config.losos.installer.livepatch.backend;
-  install = disk: ''
-    printf '%s\n' '{"method":"install","disk":"${disk}"}' \
+  # Onto three disks under BIOS and one under UEFI, so both are covered.
+  several = import ./installer-several-disks.nix;
+  request = builtins.toJSON (
+    {
+      method = "install";
+      disk = "/dev/vdb";
+    }
+    // lib.optionalAttrs bios { inherit (several) more; }
+  );
+  install = ''
+    printf '%s\n' '${request}' \
       | (set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}; shift; ${backend} "$@") \
       > /tmp/install.log 2>&1
   '';
@@ -66,7 +76,7 @@ in
         # A disk to install onto, as large as repart's layout needs with
         # root, /home and swap: both 16G /usr slots, 8G of root, 4G of
         # /home and swap as large as RAM, about 48G plus RAM in all.
-        emptyDiskImages = [ 65536 ];
+        emptyDiskImages = [ 65536 ] ++ lib.optionals bios several.sizes;
         # A TPM 2.0, which encrypting root with a PIN needs; legacy BIOS
         # PCs are not offered it.
         tpm.enable = !bios;
@@ -101,7 +111,7 @@ in
     # run for real, from the release disk, and read back below.
     machine.succeed("printf 'label: gpt\\n,1M\\n,512M\\n,128M\\n' | sfdisk /dev/vdb")
     machine.succeed("test -b /dev/vdb2")
-    machine.execute(${builtins.toJSON (install "/dev/vdb")}, timeout=900)
+    machine.execute(${builtins.toJSON install}, timeout=900)
     print(machine.succeed("cat /tmp/install.log"))
     machine.succeed("grep -q '\"label\":\"Downloading and writing the system\"' /tmp/install.log")
     machine.fail("grep -q 'resource busy' /tmp/install.log")
@@ -150,10 +160,7 @@ in
   ''
   + (
     if bios then
-      ''
-        # No UEFI, so no PIN at startup is offered.
-        machine.fail("grep -q '\"encryption\":true' /tmp/install.log")
-      ''
+      several.testScript
     else
       ''
         import re

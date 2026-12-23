@@ -13,6 +13,8 @@ pub struct Disk {
     pub size: u64,
     pub model: String,
     pub removable: bool,
+    /// Whether it spins.
+    pub rotational: bool,
 }
 
 impl Disk {
@@ -72,6 +74,7 @@ pub fn list(sys: &Path, exclude: Option<&str>) -> Vec<Disk> {
             Some(Disk {
                 path: PathBuf::from("/dev").join(&name),
                 removable: flag("removable"),
+                rotational: flag("queue/rotational"),
                 name,
                 size,
                 model,

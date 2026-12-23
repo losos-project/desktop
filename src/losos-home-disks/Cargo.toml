@@ -1,0 +1,9 @@
+[package]
+name = "losos-home-disks"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+# No dependencies: the program is in the initrd, where every megabyte is on
+# the ESP twice, and what it says goes to the journal from stderr.
+[dependencies]
