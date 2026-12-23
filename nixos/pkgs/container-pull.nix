@@ -15,15 +15,12 @@
 {
   writeShellApplication,
   coreutils,
-  podman,
 }:
 
 writeShellApplication {
   name = "losos-container-pull";
-  runtimeInputs = [
-    coreutils
-    podman
-  ];
+  # Podman is the caller's, from its PATH.
+  runtimeInputs = [ coreutils ];
   text = ''
     image=$1
     state=$2
