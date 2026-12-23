@@ -15,6 +15,19 @@ pub struct Disk {
     pub removable: bool,
 }
 
+impl Disk {
+    /// How the disk list names it.
+    pub fn describe(&self) -> String {
+        let size = self.size as f64 / 1e9;
+        let name = if self.model.is_empty() {
+            &self.name
+        } else {
+            &self.model
+        };
+        format!("{name}, {size:.1} GB")
+    }
+}
+
 /// Block devices that are not disks someone would install onto: loop and RAM
 /// devices, optical drives, device-mapper and RAID assemblies (whose members
 /// are offered instead), and an eMMC's boot and RPMB areas.

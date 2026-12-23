@@ -90,10 +90,12 @@ int main(int argc, char **argv)
      * about a megabyte from one boot to the next. A minimum of it made swap
      * need to grow on any later boot that saw more RAM than the first, or
      * after a RAM upgrade, with root right behind it and no free space, so
-     * repart failed and the boot was never counted good. */
+     * repart failed and the boot was never counted good. A disk with no room
+     * for swap boots without it: Priority= makes it the one partition repart
+     * leaves out, where the whole first boot failed before. */
     fputs("[Partition]\nType=swap\nLabel=" LABEL "\nFormat=swap\n", out);
     if (!swap_partition_exists())
-        fprintf(out, "SizeMinBytes=%" PRIu64 "\n", bytes);
+        fprintf(out, "Priority=1\nSizeMinBytes=%" PRIu64 "\n", bytes);
     fprintf(out, "SizeMaxBytes=%" PRIu64 "\n", bytes);
     /* Written in full and synced before the rename publishes it, so repart
      * never reads half a file. */

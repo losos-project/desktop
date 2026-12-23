@@ -32,7 +32,8 @@ in
 
   testScript =
     { nodes, ... }:
-    image.disk nodes.machine
+    # Room for everything first boot makes except swap, which is the VM's 3G.
+    image.diskOfSize "46G" nodes.machine
     + ''
 
       machine.wait_for_unit("multi-user.target")
@@ -48,6 +49,10 @@ in
           machine.succeed("findmnt --kernel --types ext4 /")
           machine.succeed("findmnt --kernel /home")
           assert "ACTIVE" in machine.succeed("dmsetup info --target verity usr")
+
+      with subtest("A disk with no room for swap starts without it"):
+          machine.fail("lsblk --noheadings --output PARTLABEL /dev/vda | grep losos-swap")
+          machine.succeed('test -z "$(swapon --show --noheadings)"')
 
       with subtest("The ESP is mounted without EFI to name it"):
           esp = machine.succeed("bootctl --print-esp-path").strip()
