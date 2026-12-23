@@ -12,8 +12,7 @@ wrong() {
   status=1
 }
 # What an app's machine has to say of itself goes to a log of its own.
-app_does() { flatpak run "${options[@]}" --command=python3 "$app" "$data/in-app.py" "$@" 2>> "$OUT/$1.log"; }
-options=()
+app_does() { flatpak run --command=python3 "$app" "$data/in-app.py" "$@" 2>> "$OUT/$1.log"; }
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
 
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
@@ -97,14 +96,12 @@ else
 fi
 
 app_does network | grep -qx connected && ok "an online app is online" || wrong "an online app is offline"
-options=(--socket=session-bus)
 names=$(app_does names)
 if grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -q 'org.freedesktop.impl' <<< "$names"; then
   ok "it sees the portals on the bus and not what is behind them"
 else
   wrong "the bus it sees has: $names"
 fi
-options=()
 
 echo "from the person" > "$XDG_RUNTIME_DIR/given.txt"
 flatpak run --file-forwarding --command=cat "$app" @@ "$XDG_RUNTIME_DIR/given.txt" @@ | grep -qx "from the person" &&
