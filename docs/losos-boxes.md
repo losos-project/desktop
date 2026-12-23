@@ -156,22 +156,19 @@ a time.
 ## The terminal client
 
 `losos` shows the same panes as a box's admin pages, with the same words and
-colours. Every request is signed by your GPG key and encrypted to the box, and
-the box answers the same way, so it needs no SSH and plain `http://` is safe.
-The handbook's [terminal client](https://losos.dasmat.us/manual/terminal/) page
-is the full guide. On LosOS Desktop:
+colours. It signs in through LosOS Login and then acts as you, so it needs no
+SSH. The handbook's [terminal client](https://losos.dasmat.us/manual/terminal/)
+page is the full guide. On LosOS Desktop:
 
 ```sh
-losos key import --gpg you@example.com
-losos login http://mattbox.local
+losos login https://mattbox.local
 losos
 ```
 
 > [!IMPORTANT]
-> A box accepts only keys that were on the stick it was installed from. The
-> token `login` asks for comes from **Settings → Access tokens** in the box's
-> admin pages. `login` shows the box's key in groups of four. Compare it with
-> that pane before you accept.
+> `login` first shows the fingerprint of the box's certificate. Compare it with
+> the one your browser shows before you accept. Then it prints a link. Open it,
+> sign in as you always do and approve **LosOS terminal**.
 
 `losos` keeps keys and tokens in the Secret Service through libsecret's
 `secret-tool` and never writes them to a file. GNOME Keyring provides the

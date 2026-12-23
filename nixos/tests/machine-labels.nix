@@ -145,15 +145,10 @@ in
               f"ip -n {name} link set eth0 up",
               f"ip netns exec {name} dhcp-once",
           )
-          machine.wait_until_succeeds(
-              f"test -n \"$(awk -v mac='{mac}' 'tolower($2) == tolower(mac) {{print $3}}' "
-              "/var/lib/libvirt/dnsmasq/default.leases)\"",
-              timeout=30,
-          )
-          address = machine.succeed(
-              f"awk -v mac='{mac}' 'tolower($2) == tolower(mac) {{print $3}}' "
-              "/var/lib/libvirt/dnsmasq/default.leases"
-          ).strip()
+          # libvirt keeps the leases itself, not in a file of dnsmasq's.
+          lease = f"virsh net-dhcp-leases default --mac {mac} | grep -o '192[.]168[.]122[.][0-9]*'"
+          machine.wait_until_succeeds(lease, timeout=30)
+          address = machine.succeed(lease).strip()
           machine.wait_until_succeeds(
               f"nft list map bridge losos-machine-labels arp4 | grep -q '\"{port}\" . {mac.lower()} . {address} : accept'",
               timeout=30,
@@ -196,13 +191,13 @@ in
           machine.fail("ip netns exec red curl -sf --max-time 3 http://192.168.122.1:8000/")
           internet.succeed(
               "python3 -c 'import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); "
-              f"s.bind((\"${lan}\",67)); s.settimeout(3); open(\"/tmp/udp67.ready\",\"w\").close(); "
+              "s.bind((\"${lan}\",67)); s.settimeout(3); open(\"/tmp/udp67.ready\",\"w\").close(); "
               "s.recvfrom(1024); open(\"/tmp/udp67.received\",\"w\").close()' >/dev/null 2>&1 &"
           )
           internet.wait_until_succeeds("test -e /tmp/udp67.ready")
           machine.succeed(
-              f"ip netns exec red python3 -c 'import socket; "
-              f"socket.socket(socket.AF_INET,socket.SOCK_DGRAM).sendto(b\"probe\",(\"${lan}\",67))'"
+              "ip netns exec red python3 -c 'import socket; "
+              "socket.socket(socket.AF_INET,socket.SOCK_DGRAM).sendto(b\"probe\",(\"${lan}\",67))'"
           )
           internet.succeed("sleep 1")
           internet.fail("test -e /tmp/udp67.received")
@@ -280,6 +275,8 @@ in
 
       with subtest("a red guest cannot poison the IPv6 neighbor cache"):
           target = "2001:db8::2"
+          # libvirt turns IPv6 off on a bridge it has no IPv6 address for.
+          machine.succeed("sysctl -w net.ipv6.conf.virbr0.disable_ipv6=0")
           machine.succeed(
               f"ip -6 neigh replace {target} lladdr {macs['blue']} nud reachable dev virbr0"
           )
@@ -368,10 +365,7 @@ in
               "ip -n untouched link set eth0 up",
           )
           machine.fail("ip netns exec untouched dhcp-once")
-          machine.fail(
-              f"awk -v mac='{macs['untouched']}' 'tolower($2) == tolower(mac)' "
-              "/var/lib/libvirt/dnsmasq/default.leases | grep -q ."
-          )
+          machine.fail(f"virsh net-dhcp-leases default --mac {macs['untouched']} | grep -q ipv4")
 
       with subtest("a machine that stops leaves its label"):
           hook("blue2", "release", definition("blue", port="lab-blue2"))

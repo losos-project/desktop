@@ -213,11 +213,11 @@ fn sign_in(paths: &Paths, which: &str, login: &str) -> Result<()> {
     let (agent, route) = agent(paths, &config.box_name)?;
     let mut secrets = paths.load_secrets().into_diagnostic()?;
     if which == "cloud" {
-        let login = login.trim().to_owned();
-        let (app_password, user) =
-            cloud::sign_in(&agent, &cloud::base(&route.name), &login, secret).map_err(report)?;
+        let (app_password, account) =
+            cloud::sign_in(&agent, &cloud::base(&route.name), login.trim(), secret)
+                .map_err(report)?;
         secrets.cloud = Some(app_password);
-        config.cloud = Some(Account { login, user });
+        config.cloud = Some(account);
     } else {
         let token = secret.trim();
         let user = forge::check_token(&agent, &forge::base(&route.name), token).map_err(report)?;

@@ -14,11 +14,13 @@
 //!     losos-machine-labels hook DOMAIN OPERATION ...   # libvirt's qemu hook
 
 mod domain;
+mod leases;
 mod nft;
 
 use std::io::{IsTerminal, Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 
+use leases::Leases;
 use miette::IntoDiagnostic;
 use tracing_subscriber::EnvFilter;
 
@@ -26,7 +28,6 @@ const USAGE: &str =
     "usage: losos-machine-labels load|sync|refresh-arp|hook DOMAIN OPERATION SUB-OPERATION EXTRA";
 const LOCK_FILE: &str = "/run/losos-machine-labels/lock";
 const GENERATION_FILE: &str = "/run/losos-machine-labels/generation";
-const LEASES_FILE: &str = "/var/lib/libvirt/dnsmasq/default.leases";
 
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
@@ -72,7 +73,7 @@ fn locked_load() -> miette::Result<()> {
 /// Rebuilds the table from the running machines, as their hooks would have.
 fn sync() -> miette::Result<()> {
     let generation = read_generation()?;
-    let leases = read_leases()?;
+    let leases = Leases::snapshot()?;
     let list = Command::new("virsh")
         .args(["-r", "list", "--name"])
         .output()
@@ -110,7 +111,7 @@ fn sync() -> miette::Result<()> {
     }
     script.push_str(&nft::arp_owners(
         &ports.into_iter().collect::<Vec<_>>(),
-        &nft::leases(&String::from_utf8_lossy(&leases)),
+        &Leases::read(&leases)?.0,
     ));
 
     let mut input = leases;
@@ -125,7 +126,7 @@ fn sync() -> miette::Result<()> {
 
 /// Refreshes DHCP address bindings without deriving labels from live XML.
 fn refresh_arp() -> miette::Result<()> {
-    let leases = read_leases()?;
+    let leases = Leases::snapshot()?;
     with_lock("locked-arp", &[], &leases)
 }
 
@@ -155,7 +156,7 @@ fn locked_sync(expected_generation: &str, lease_len: &str) -> miette::Result<()>
     }
     let (expected_leases, script) = input.split_at(lease_len);
     let expected_generation = expected_generation.parse::<u64>().into_diagnostic()?;
-    if read_generation()? != expected_generation || read_leases()? != expected_leases {
+    if read_generation()? != expected_generation || Leases::snapshot()? != expected_leases {
         tracing::info!("discarding stale machine snapshot");
         return Ok(());
     }
@@ -170,7 +171,7 @@ fn locked_arp() -> miette::Result<()> {
     std::io::stdin()
         .read_to_end(&mut leases)
         .into_diagnostic()?;
-    if read_leases()? != leases {
+    if Leases::snapshot()? != leases {
         tracing::info!("discarding stale DHCP lease snapshot");
         return Ok(());
     }
@@ -180,7 +181,7 @@ fn locked_arp() -> miette::Result<()> {
     let mut script = nft::forget_gone();
     script.push_str(&nft::arp_owners(
         &nft::current_port_macs().into_diagnostic()?,
-        &nft::leases(&String::from_utf8_lossy(&leases)),
+        &Leases::read(&leases)?.0,
     ));
     nft::apply(&script).into_diagnostic()
 }
@@ -293,17 +294,9 @@ fn advance_generation() -> miette::Result<()> {
     std::fs::rename(temporary, GENERATION_FILE).into_diagnostic()
 }
 
-fn read_leases() -> miette::Result<Vec<u8>> {
-    match std::fs::read(LEASES_FILE) {
-        Ok(leases) => Ok(leases),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(error).into_diagnostic(),
-    }
-}
-
 fn hook_leases() -> Vec<(String, std::net::Ipv4Addr)> {
-    match read_leases() {
-        Ok(leases) => nft::leases(&String::from_utf8_lossy(&leases)),
+    match Leases::snapshot().and_then(|record| Leases::read(&record)) {
+        Ok(leases) => leases.0,
         Err(error) => {
             tracing::warn!("cannot read DHCP leases: {error}");
             Vec::new()
