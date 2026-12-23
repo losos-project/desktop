@@ -103,8 +103,8 @@ below describe what you get with it on.
 
 With **Show virtual machines** off, which is the default:
 
-- The palette offers the apps of the OS's own machines, such as the Flatpak
-  machine's, under their plain names. It offers nothing about starting,
+- The palette offers the apps of the OS's own machines, such as Danube's,
+  under their plain names. It offers nothing about starting,
   shutting down or showing a machine, and no other machine's apps.
 - Windows from a machine still carry the machine's label colour and name, so
   you can tell where a window came from. That is a security marker and does not
@@ -260,18 +260,16 @@ desktop starts things:
 
 ## The guest template
 
-The image ships three templates under `share/losos/machines` on
+The image ships templates under `share/losos/machines` on
 `XDG_DATA_DIRS`, inside the verity-protected `/usr`:
 
 - `losos-guest.qcow2`, the LosOS guest, for your own apps.
 - `losos-boxes.qcow2`, the [LosOS boxes machine](losos-boxes.md#the-losos-boxes-machine),
   the one machine that talks to LosOS boxes.
-- `losos-flatpak.qcow2`, [the Flatpak machine](#the-flatpak-machine).
 
-All three are the machine in `nixos/guest/common.nix` with different apps:
-`nixos/guest/default.nix` adds the Calculator, `nixos/guest/boxes.nix` adds
-`losos` and box discovery, and `nixos/guest/flatpak.nix` adds Flatpak and
-Flathub. Next to each template is `<name>.apps`, written at build time with
+Both are the machine in `nixos/guest/common.nix` with different apps:
+`nixos/guest/default.nix` adds the Calculator, and `nixos/guest/boxes.nix`
+adds `losos` and box discovery. Next to each template is `<name>.apps`, written at build time with
 what `losos-guest-run --list` prints in that guest, so the desktop can offer a
 machine's apps before it has ever started.
 
@@ -313,7 +311,7 @@ described below, more with all apps. The guest has:
   [losos-tokens](tokens.md).
 - Apps: `derisk-terminal` (drawing in software), Danube, and derisk's
   Calculator, the one derisk core app that is its own window (`derisk-gpui`).
-  Flatpak lives in [its own machine](#the-flatpak-machine) instead.
+  Flatpak apps are the host's, each in [a machine of its own](app-machines.md).
 - NetworkManager with NixOS's defaults, taking an address from `default`.
   resolved answers DNS and asks the host for `.local` names
   ([Names on the network](#names-on-the-network)).
@@ -334,101 +332,6 @@ answered the agent within two minutes, with its root grown from 3.3 GiB to fill
 an 8 GiB disk. `--list` showed foot's three desktop entries, and
 `losos-guest-run foot` started foot, which connected to the waypipe server.
 waypipe then failed to reach the host, because there was no vsock device.
-
-## The Flatpak machine
-
-On a PC, Flatpak apps run in their own purple-labelled machine, `flatpak`, and
-none of Flatpak is on the host. `nixos/modules/flatpak-machine.nix` adds the
-`losos-flatpak` template from `nixos/guest/flatpak.nix`, and has the host create
-the machine at first boot through `losos.machines.system`. Its user may install Flatpaks system-wide
-without a prompt. It has no store of its own: the host's [Store](store.md)
-installs into it. Each Flatpak's sandbox still runs inside the machine, so apps
-stay apart from each other, and the machine keeps all of them apart from the
-host.
-
-- On the desktop, each installed app shows as "Maps in flatpak" in the palette
-  and app grid, framed in purple. Apps are offered while the machine is off,
-  from the last list it gave, and opening one starts it.
-- The host's Store installs, removes and updates apps through the guest's
-  `losos-guest-flatpak`, which derisk calls over the guest agent.
-  `store run list|remote-ls ...` answers as the guest's user.
-  `store start install|uninstall|update ...` starts `flatpak` in a unit of the
-  user's manager and returns at once, and `store progress` returns the output
-  so far and, at the end, the exit status. The Store polls it a few times a
-  second for its progress bar, because the agent hands over output only after a
-  program exits. Flathub's catalogue and icons are too big for that output, so
-  the Store reads them from the machine's disk with the agent's file calls in
-  4 MiB pieces.
-- The **Privacy** page in Settings lists the machine's Flatpak apps and changes
-  their permissions, again through `losos-guest-flatpak`: `apps` reads each
-  app's metadata and the user's overrides, and `overrides <app>` writes them
-  from stdin. `flatpak permission-show`, `permission-set` and
-  `permission-remove` run as the guest's user, whose session holds the portal
-  permission store. While the machine is off, the page offers to start it and
-  reads nothing.
-- Apps that were on the host move in once. At the first boot with the machine,
-  `losos-flatpak-move` moves `/var/lib/flatpak` into the machine and deletes
-  it. At each administrator's next sign-in, a user service moves their
-  `~/.local/share/flatpak` in and deletes it, and copies `~/.var/app` (app
-  data) to the machine's user, leaving the host copy for you to delete. Each
-  move runs `losos-flatpak-move-host`, which packs the files into an ext4 disk
-  in the `default` pool and attaches it read-only for one boot with the serial
-  `losos-flatpak-move`. The guest's `losos-flatpak-move` copies the files into
-  place, then the host shuts the machine down and deletes the disk. The machine
-  must be off, because the disk is added to its definition, so a move that
-  finds it running waits for the next boot or sign-in.
-
-### In a terminal
-
-`flatpak` on the host is the machine's, run there, so `flatpak list` shows the
-apps the Store shows and `flatpak install` adds to them. It starts the machine
-if it is off, which takes as long as the machine takes to boot, and the machine
-powers itself off again when it has been idle for ten minutes. An administrator
-is not asked for anything. Anyone else is asked for an administrator's
-password, because it goes through libvirt.
-
-It behaves like a program on the host:
-
-- In a terminal, the command gets one in the machine with the same size and
-  `TERM`, so questions, progress bars and Ctrl-C work. Otherwise its input,
-  output and errors are pipes, as `flatpak list | grep` expects.
-- Its exit status is the command's.
-- A `.flatpakref`, `.flatpakrepo` or `.flatpak` file named on the command line
-  is copied into the machine for as long as the command runs, so
-  `flatpak install ./app.flatpakref` works.
-
-The machine has none of the host's other files. `flatpak run <app> photo.png`
-does not find the photo, and paths given to `flatpak override` are the
-machine's.
-
-`src/losos-flatpak` has both halves. A machine keeps the template it was made
-from, so nothing in the template is needed: the host writes the machine's half,
-`losos-flatpak-guest`, to the machine's `/run` with the guest agent, once per
-boot, and starts it with a random token. It connects back to the host over
-vsock. The host takes the connection only from the machine's own address and
-only with the token, then both sides speak `losos-vm-call`'s frames. The command
-runs as the machine's user, in a unit of that user's manager, like the Store's.
-The unit stops if the host's `flatpak` is interrupted.
-`nixos/tests/flatpak-command.nix` checks all of it.
-
-### One machine per app
-
-flatkvm can instead run one Flatpak app in a machine of its own:
-`flatkvm run --losos <app>`. The machine is a copy of the Flatpak machine,
-which has to be off. flatkvm takes libvirt's description of it and changes only
-what must differ: a new name and no UUID, a disposable disk on top of the
-machine's, a private disk for the app, and a vsock address libvirt picks. It
-starts the copy with `virDomainCreateXML` through `derisk-libvirt`, so the
-machine is never defined: libvirt forgets it when it stops, and destroys it if
-flatkvm dies.
-
-The guest's `losos-guest-run --wait --private <disk> <app>` runs the app. It
-mounts the private disk (an ext4 file system is made on a blank one) as the
-app's folder under `~/.var/app`, starts the app in the user's manager and
-returns when it ends, with its exit status. flatkvm then shuts the machine down.
-The disk, in `/var/lib/flatkvm/<uid>/`, is all that outlives a run. The
-windows reach the desktop as any machine's do, through the guest's waypipe and
-derisk's gate.
 
 ## Peripherals
 

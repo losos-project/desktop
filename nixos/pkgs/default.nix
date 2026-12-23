@@ -1,5 +1,5 @@
 # Packages this repository builds itself. They are the programs under
-# github.com/losos-project (this tree, plus the derisk, mcsapi and flatkvm
+# github.com/losos-project (this tree, plus the derisk and mcsapi
 # inputs). GTK, Qt, Limine, QEMU and WebKit stay nixpkgs' builds, so
 # they substitute from cache.nixos.org. A patch of one of those used to
 # rebuild it and everything callPackage'd against it.
@@ -69,7 +69,6 @@ in
     pkgs = final;
     inherit (sources) crane;
   };
-  flatkvm = callWithMold ./flatkvm.nix { source = sources.flatkvm; };
   derisk = callWithMold ./derisk.nix { source = sources.derisk; };
   losos-installer = callWithMold ./losos-installer.nix { };
   # Reports a problem on the desktop as a GitHub issue (docs/reporting.md).
@@ -141,9 +140,6 @@ in
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
   # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
   losos-machine = callWithMold ./losos-machine.nix { };
-  # `flatpak` in the host's terminal, run in the Flatpak machine
-  # (docs/hypervisor.md, "In a terminal").
-  losos-flatpak = callWithMold ./losos-flatpak.nix { };
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
   windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
