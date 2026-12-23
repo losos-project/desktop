@@ -136,7 +136,7 @@ let
       fi
 
       if ! exists; then
-        if ! [ -r /dev/kvm ] || ! [ -w /dev/kvm ]; then
+        if ! { [ -e /dev/kvm ] && true <>/dev/kvm; } 2>/dev/null; then
           notify "Windows could not be set up" "This PC has no hardware virtualisation (KVM) for Windows to run on."
           exit 1
         fi

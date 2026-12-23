@@ -163,7 +163,7 @@ let
       # Started without the launcher, it is still not set up unasked.
       [ "$(macos-app-support-choose)" = macos ] || exit 1
 
-      if ! exists && ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
+      if ! exists && ! { [ -e /dev/kvm ] && true <>/dev/kvm; } 2>/dev/null; then
         notify "macOS could not be set up" "This PC has no hardware virtualisation (KVM) for macOS to run on. It may be off in the firmware, or, in a virtual machine, on the host."
         exit 1
       fi

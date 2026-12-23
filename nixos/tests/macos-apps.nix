@@ -69,8 +69,13 @@
         ask
         (lib.hiPrio podman)
       ];
-      # Both only ask whether it may use KVM.
-      systemd.tmpfiles.rules = [ "f /dev/kvm 0666 root root -" ];
+      # As on a PC whose firmware has virtualisation off: /dev/kvm is there
+      # and does not open, whatever this runs on.
+      boot.blacklistedKernelModules = [
+        "kvm_amd"
+        "kvm_intel"
+      ];
+      systemd.tmpfiles.rules = [ "c+ /dev/kvm 0666 root root - 10:232" ];
 
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
       hardware.graphics.enable = true;
@@ -101,13 +106,14 @@
         )
 
 
-    def press(name):
-        def button(_last=False):
+    def press(name, without=None):
+        def button(name=name):
             return derisk("find", role="button", name=name)["result"]["elements"]
 
-        retry(lambda last: bool(button()), timeout_seconds=300)
+        retry(lambda _: bool(button()), timeout_seconds=300)
         machine.sleep(5)
         machine.screenshot(name.lower().replace(" ", "-"))
+        assert without is None or not button(without)
         assert derisk("act", element=button()[0]["id"], action="click")["ok"]
 
 
@@ -123,9 +129,10 @@
     # The tour of a first login covers the card and takes its clicks.
     press("Skip tour")
 
-    with subtest("Cancel leaves everything as it was"):
+    with subtest("macOS is not offered without KVM, and Cancel leaves everything as it was"):
+        machine.succeed("test -c /dev/kvm")
         launch()
-        press("Cancel")
+        press("Cancel", without="Set up macOS anyway")
         machine.wait_until_fails(APP, timeout=120)
         machine.fail("test -e /tmp/composed", "test -e /tmp/puredarwin", f"test -e {STATE}")
 
@@ -138,6 +145,8 @@
         machine.fail("test -e /tmp/composed")
 
     with subtest("macOS is set up once chosen instead"):
+        # A file opens. The setup only asks whether it may use KVM.
+        machine.succeed("rm /dev/kvm", "install -m 0666 /dev/null /dev/kvm")
         launch("choose")
         press("Set up macOS anyway")
         machine.wait_until_succeeds("grep -q 'up --detach' /tmp/composed", timeout=120)

@@ -24,9 +24,10 @@ elif [ -e "$puredarwin" ]; then
   exit
 fi
 
-# macOS runs under KVM only. PureDarwin can be emulated, slowly.
+# macOS runs under KVM only. PureDarwin can be emulated, slowly. /dev/kvm is
+# there without KVM too, and only opening it tells.
 actions=(--action=puredarwin="Use PureDarwin")
-if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+if { [ -e /dev/kvm ] && true <>/dev/kvm; } 2>/dev/null; then
   actions+=(--action=macos="Set up macOS anyway")
   why="Apple's licence allows macOS only on Apple hardware, so running it here breaks that licence. PureDarwin is free to run anywhere and opens some Mac apps."
 else

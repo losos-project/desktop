@@ -70,9 +70,10 @@ run() {
   cores=$((cores < 2 ? 2 : cores > 8 ? 8 : cores))
 
   # Without KVM it is emulated, slowly. PureDarwin's own runner emulates this
-  # processor, which it says is known to work.
+  # processor, which it says is known to work. /dev/kvm is there without KVM
+  # too, and only opening it tells.
   local cpu=(-accel tcg -cpu "IvyBridge,vendor=GenuineIntel")
-  if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+  if { [ -e /dev/kvm ] && true <>/dev/kvm; } 2>/dev/null; then
     cpu=(-accel kvm -cpu host)
   fi
 
