@@ -19,13 +19,19 @@ let
   };
   installerIso = installerSystem.config.system.build.isoImage;
 
-  # The installer's own command line, `derisk installer -- <backend> serve
-  # ...`, shell-quoted by escapeShellArgs, with derisk's three words shifted
-  # off so the backend runs alone and takes one request on stdin.
+  # The backend's own command line as the arguments: the service's, `<session>
+  # serve ...`, shell-quoted by escapeShellArgs, with the backend in place of
+  # the session, which would start derisk around it (livepatch.nix).
+  backendLine = ''
+    set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}
+    shift
+    set -- ${installerSystem.config.losos.installer.livepatch.backend} "$@"
+  '';
+
+  # The backend runs alone and takes one request on stdin.
   install = disk: ''
-    printf '%s\n' '{"method":"install","disk":"${disk}"}' \
-      | (set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}; shift 3; "$@") \
-      > /tmp/install.log 2>&1
+    ${backendLine}
+    printf '%s\n' '{"method":"install","disk":"${disk}"}' | "$@" > /tmp/install.log 2>&1
   '';
 
   # The install's last step on its own, `losos-installer encrypt`, with the
@@ -33,8 +39,7 @@ let
   # stdin: the install above asks for no PIN, so it never gets that far. The
   # recovery key is what it prints.
   encrypt = disk: pin: ''
-    set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}
-    shift 3
+    ${backendLine}
     backend=$1
     while [ $# -gt 0 ]; do
       case $1 in
