@@ -10,7 +10,8 @@
 //!   again before a `disks` answer whenever that changed;
 //! - `disks` lists the disks [`crate::disks`] offers, the ISO's own and the
 //!   release disk left out;
-//! - `install` runs [`crate::install`] on the disk named, reporting `steps`,
+//! - `install` runs [`crate::install`] on the `disk` named, and on `more` of
+//!   them where `hello` says `several_disks`, reporting `steps`,
 //!   then a `step` and `line`s as it goes, and ends with `installed` or
 //!   `failed`. With a `pin`, root is encrypted and the TPM asks for that PIN
 //!   at every start ([`crate::encrypt`]), and a `recovery_key` event comes
@@ -37,11 +38,12 @@ use std::thread;
 
 use serde_json::{Value, json};
 
+use crate::choice::Choice;
 use crate::disks::{self, Disk};
 use crate::encrypt;
-use crate::install::{self, Pin, Plan, Step};
+use crate::install::{self, Plan, Step};
 use crate::report::{self, Failure, Progress, Target};
-use crate::smallest::Smallest;
+use crate::spread::Spread;
 use crate::stateless::{
     self,
     medium::{MANIFEST, Medium},
@@ -140,6 +142,9 @@ pub fn hello(config: &Config) -> Value {
     if encryption(config).is_some() {
         hello["encryption"] = json!(true);
     }
+    if Choice::several(config) {
+        hello["several_disks"] = json!(true);
+    }
     if let Ok(text) = std::fs::read_to_string("/run/losos-installer/livepatch-offer.json")
         && let Ok(offer) = serde_json::from_str::<Value>(&text)
     {
@@ -175,44 +180,7 @@ pub fn step_event(steps: &[Step], step: Step, fraction: Option<f32>) -> Value {
 }
 
 pub use crate::events::{disks_event, percent, report_event};
-
-/// One request, parsed.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Request {
-    Disks,
-    /// The disk, and the PIN root is encrypted with if the person asked
-    /// for one.
-    Install(String, Option<Pin>),
-    Reboot,
-    PowerOff,
-    Report,
-    /// With the person's own words to add, which may be empty.
-    ReportSend(String),
-    ReportCancel,
-}
-
-pub fn parse_request(line: &str) -> Result<Request, String> {
-    let value: Value = serde_json::from_str(line.trim()).map_err(|e| format!("not JSON: {e}"))?;
-    match value["method"].as_str() {
-        Some("disks") => Ok(Request::Disks),
-        Some("install") => value["disk"]
-            .as_str()
-            .filter(|d| d.starts_with("/dev/"))
-            .map(|d| {
-                let pin = value["pin"].as_str().map(|p| Pin(p.to_owned()));
-                Request::Install(d.to_owned(), pin)
-            })
-            .ok_or_else(|| "install needs a disk under /dev".to_owned()),
-        Some("reboot") => Ok(Request::Reboot),
-        Some("power_off") => Ok(Request::PowerOff),
-        Some("report") => Ok(Request::Report),
-        Some("report_send") => Ok(Request::ReportSend(
-            value["note"].as_str().unwrap_or_default().to_owned(),
-        )),
-        Some("report_cancel") => Ok(Request::ReportCancel),
-        other => Err(format!("unknown method {other:?}")),
-    }
-}
+pub use crate::request::{Request, parse_request};
 
 fn failed(message: impl Into<String>) -> Value {
     json!({"event": "failed", "message": message.into()})
@@ -291,32 +259,25 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
             Request::Install(..) if busy => {
                 let _ = events.send(failed("An install is already running."));
             }
-            Request::Install(disk, pin) => {
-                // Only a disk this backend offered, which the person picked
-                // from the list: never the medium, never a partition.
-                let chosen = current_disks(config).find(|d| d.path == Path::new(&disk));
-                let Some(chosen) = chosen else {
-                    let _ = events.send(failed(format!(
-                        "{disk} is not a disk that can be installed onto."
-                    )));
-                    continue;
+            Request::Install(disks, pin) => {
+                let choice = match Choice::of(&disks, current_disks(config).collect(), config) {
+                    Ok(choice) => choice,
+                    Err(e) => {
+                        let _ = events.send(failed(e));
+                        continue;
+                    }
                 };
-                let described = chosen.describe();
+                let described = choice.describe();
                 // LosOS's layout, when the medium carries it (stateless/).
                 if let Some(medium) = Medium::read(Path::new(MANIFEST)) {
                     let pinned = pin.is_some();
-                    let (work, disk) = (config.work.join("flake"), PathBuf::from(disk));
                     let request = stateless::serve::Request {
-                        disks: vec![disk],
+                        disks: choice.nodes(),
                         described,
-                        work,
+                        work: config.work.join("flake"),
                     };
                     installing =
                         stateless::serve::begin(medium, request, pinned, &events, &failure);
-                    continue;
-                }
-                if let Err(e) = Smallest::of(config).check(&chosen) {
-                    let _ = events.send(failed(e));
                     continue;
                 }
                 let encrypt = match (pin, encryption(config)) {
@@ -337,7 +298,8 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                 };
                 *failure.lock().expect("never poisoned") = None;
                 let plan = Plan {
-                    disk: PathBuf::from(disk),
+                    spread: Spread::over(config, &choice),
+                    disk: choice.system.path,
                     repart_definitions: config.repart_definitions.clone(),
                     sysupdate_templates: config.sysupdate_templates.clone(),
                     esp: config.esp.clone(),

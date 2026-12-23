@@ -46,8 +46,9 @@ disks. The Network page shows each wired port as having no cable, getting an
 address, or online, and is skipped when the machine is already online. Then
 the backend lists the disks. It leaves out the disk the ISO booted from and
 refuses any disk it did not list. Before anything is touched, the installer
-names the chosen disk, its size and the source once more, behind an "Erase
-and install" button. Before anything on the disk is changed, it checks
+names each chosen disk, its size and the source once more, behind an "Erase
+and install" button. Several disks can be picked
+([Installing onto several disks](#installing-onto-several-disks)). Before anything on the disk is changed, it checks
 that a release can be read: the registry image for this installer, or the
 channel index when that image is not published. A server that cannot be
 reached or that refuses the download stops the install here, and the
@@ -85,8 +86,8 @@ failure page says so without naming the tools. Then:
    of booting to Limine's "config file contains no valid entries".
 4. The machine reboots into the installed system. Its first boot creates
    root, `/home` and swap from `disk.nix`, the same way an image written with
-   `dd` does. With a [PIN at startup](#asking-for-a-pin-at-startup), the
-   installer has made them already, root encrypted.
+   `dd` does. With a [PIN at startup](#asking-for-a-pin-at-startup) or more
+   than one disk, the installer has made them already.
 
 ![derisk installer talks JSON lines to losos-installer serve, which runs systemd-repart, then systemd-sysupdate from the channel or a LOSOS-RELEASE disk, then reboots; the disk ends with the ESP, BIOS boot and slot A written, slot B laid out empty, and root, home and swap left to the first boot](images/installer.svg)
 
@@ -141,6 +142,48 @@ tmpfs root and copied its own `/usr` with `CopyBlocks=`. That is gone, along
 with the `losos.install` condition it needed in `disk.nix`. When nixpkgs
 reaches v261, the installer should be compared against `systemd-sysinstall`
 again.
+
+## Installing onto several disks
+
+The Disk page has a box to tick on every row, and an install onto several
+disks makes one system across them: the system on one, and
+[`/home` over all of them](layout.md#more-than-one-disk). The page says how
+much they hold together, and that everyone's files are lost if one of them
+fails.
+
+derisk names the disks in the order they are listed, and the backend decides
+which holds the system. That one needs the room the layout asks for, 49 GB.
+Of the disks that have it, the backend takes one that is not removable, then
+one that does not spin, then the largest. If none of them is large enough, the
+install stops before anything is erased and says so. Two 32 GB disks do not
+make up for one of 64 GB.
+
+The install gets one more step, "Joining the disks", after the download:
+
+1. every other disk is erased with the system disk, at the start, and gets
+   one partition labelled after the new ESP's UUID;
+2. once the scratch partition is gone, the installer makes root, `/home` and
+   swap from `disk.nix`'s definitions, as it does for a
+   [PIN](#asking-for-a-pin-at-startup), with drop-ins from
+   `src/losos-home-disks` that make `/home` btrfs and leave root a share of
+   the system disk to match the disks' total;
+3. it mounts `/home` and adds the other partitions to it with
+   `btrfs device add`.
+
+A PIN encrypts root, on the system disk. `/home` stays as it is with one
+disk: each person's home is encrypted by systemd-homed, with their password,
+and the disks hold only its parts.
+
+In the protocol, the backend's `hello` says `"several_disks": true`, and the
+install request names the others in `more`:
+
+```json
+{"method": "install", "disk": "/dev/vda", "more": ["/dev/vdb"]}
+```
+
+`nixos/tests/installer-boot.nix` lays out three disks this way under BIOS and
+checks the `/home` they make, and `nixos/tests/home-disks.nix` starts a system
+on two disks and resets it to factory settings.
 
 ## Installing without a network
 
@@ -197,11 +240,12 @@ LosOS's `losos-ctl install` (`src/losos-installer/src/stateless/`):
 6. it lays the flake at `/persist/etc/nixos` as a git repository with one
    commit, which the installed system rebuilds from (`rebuild.nix`).
 
-The Disk page still picks one disk and offers no choice of unlock: the
-installer takes the TPM2 where there is one. Several disks, the choice
-between TPM2 and key file, and a PIN at startup (refused on this layout for
-now) are later changes to derisk's pages; the manifest and the planner
-already take several disks.
+The Disk page picks one disk here, because the manifest holds only the script
+for one, and offers no choice of unlock: the installer takes the TPM2 where
+there is one. Several disks, the choice between TPM2 and key file, and a PIN
+at startup (refused on this layout for now) are later changes. The manifest
+and the planner already take several disks, and the page offers them once the
+manifest has a script for more than one.
 
 ## Starting the ISO in virt-manager
 
