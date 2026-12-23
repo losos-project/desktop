@@ -19,5 +19,6 @@ pub mod held;
 pub mod install;
 pub mod report;
 pub mod serve;
+pub mod smallest;
 pub mod stage;
 pub mod stateless;

@@ -41,6 +41,7 @@ use crate::disks::{self, Disk};
 use crate::encrypt;
 use crate::install::{self, Pin, Plan, Step};
 use crate::report::{self, Failure, Progress, Target};
+use crate::smallest::Smallest;
 use crate::stateless::{
     self,
     medium::{MANIFEST, Medium},
@@ -153,16 +154,6 @@ pub fn encryption(config: &Config) -> Option<&encrypt::Layout> {
         .encryption
         .as_ref()
         .filter(|_| encrypt::possible(Path::new("/sys"), Path::new("/dev")))
-}
-
-/// How the disk list names `disk`, for a report.
-fn describe(disk: &Disk) -> String {
-    let size = disk.size as f64 / 1e9;
-    if disk.model.is_empty() {
-        format!("{}, {size:.1} GB", disk.name)
-    } else {
-        format!("{}, {size:.1} GB", disk.model)
-    }
 }
 
 pub fn steps_event(steps: &[Step]) -> Value {
@@ -303,16 +294,14 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
             Request::Install(disk, pin) => {
                 // Only a disk this backend offered, which the person picked
                 // from the list: never the medium, never a partition.
-                if !current_disks(config).any(|d| d.path == Path::new(&disk)) {
+                let chosen = current_disks(config).find(|d| d.path == Path::new(&disk));
+                let Some(chosen) = chosen else {
                     let _ = events.send(failed(format!(
                         "{disk} is not a disk that can be installed onto."
                     )));
                     continue;
-                }
-                let described = current_disks(config)
-                    .find(|d| d.path == Path::new(&disk))
-                    .map(|d| describe(&d))
-                    .unwrap_or_default();
+                };
+                let described = chosen.describe();
                 // LosOS's layout, when the medium carries it (stateless/).
                 if let Some(medium) = Medium::read(Path::new(MANIFEST)) {
                     let pinned = pin.is_some();
@@ -324,6 +313,10 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                     };
                     installing =
                         stateless::serve::begin(medium, request, pinned, &events, &failure);
+                    continue;
+                }
+                if let Err(e) = Smallest::of(config).check(&chosen) {
+                    let _ = events.send(failed(e));
                     continue;
                 }
                 let encrypt = match (pin, encryption(config)) {
