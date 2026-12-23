@@ -11,13 +11,42 @@ pointer, labelled Skydive, shows where it is working.
 
 - **Act** and **Guide** switch between the two ways to work. In Guide mode it
   can't click or type. It circles things and writes what to do beside them.
-- Asking for something else while it works replaces the first request.
+- Whatever you add while it works is taken into account. It looks at the screen
+  again and goes on from there.
+- With **Mic** on, your words appear in the pill as you say them. You can keep
+  talking while it works. Saying "stop" stops it.
+- Drag the pill by its edge to move it. It stays there the next time.
 - After Enter, the keyboard belongs to your apps again. Click the pill to type
   into it.
 
+## When you step in
+
+Move the mouse, click or type, and Skydive waits. It goes on once you have done
+nothing for a second and a half. If the thing it was about to press is gone or
+has changed by then, it looks at the screen again instead.
+
+Before it sends a message, buys something or deletes something, it asks in the
+pill. **Allow** lets it do that one thing. **Skip** tells it no, and it goes on
+another way. It never goes on by itself. What counts is decided from the
+button's name, the model's own description of the step and, for Enter, what was
+typed and where. An app that names its buttons badly can still slip through, so
+keep an eye on it when it matters.
+
+## Settings
+
+Under **Settings › Assistant**:
+
+- **Action speed**: Deliberate is slow enough to follow every move, Fast doesn't
+  wait at all, and Balanced is in between.
+- **Instructions**: what it should always keep to, such as "use Danube for the
+  web".
+- **Start and stop**: another shortcut, or `none`.
+- **Control pill**: puts a pill you moved back at the bottom.
+
 ## Stopping it
 
-Press **Stop**, press Escape twice, or press Super+Shift+Space again. derisk
+Press **Stop**, press Escape twice within a second, or press the shortcut
+again. derisk
 then ends the agent's process, even in the middle of a thought, and refuses any
 input still on its way from it. Only a real keyboard and mouse count for this,
 so the agent can neither press Stop nor prevent it.
@@ -32,7 +61,8 @@ it, and the pill shows how far that is.
 Of five small models tried on derisk's own apps, it was the best at pressing
 the right button. Without a GPU it is slow: a 4-core cloud machine needed
 about a minute for each look at the screen. Ollama uses the GPU when there is
-one.
+one. If the model answers within five seconds, Skydive also shows it small
+pictures of the last few seconds, so it can follow what moves.
 
 Speech goes to Whisper's `base.en` model in
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp), which is in the image
