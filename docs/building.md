@@ -30,8 +30,8 @@ inside the sandbox, with no loop device, root or KVM. Only the VM tests need KVM
 > as CI does, or set it in a file under `/etc/sysctl.d/` to keep it.
 
 > [!WARNING]
-> CI boots the VM tests last, and a VM test failure there is only a warning in
-> the run summary, so it never holds back the nightly. Run `nix flake check`
+> CI boots the VM tests in jobs of their own, and a VM test failure there is only
+> a warning in the run summary, so it never holds back the nightly. Run `nix flake check`
 > locally to see a real failure.
 
 ## Dependencies are fetched shallow
