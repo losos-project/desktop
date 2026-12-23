@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Boot the flake's VM tests (vm-tests.txt, made by ci.yml's "Check the flake"
+# step), one at a time, in the time the job has left. A test that fails is a
+# warning and a line in the job summary; ci.yml says why it is no more.
+#
+# Each test's driver is built first and kept by an out-link, then the disk is
+# cleared of what only building it took (tools/ci-reclaim), and then the test
+# runs. An installer test's build alone leaves 40 GB of images behind, and its
+# machine writes a whole installed system on top: together they filled the
+# runner's disk, which lost the job and every later test's result. The next
+# test's driver is built before anything is dropped, so tests that boot the
+# same disks share them.
+set -uo pipefail
+
+system="${SYSTEM:?}"
+minutes="${JOB_MINUTES:?}"
+list=vm-tests.txt
+driver="${RUNNER_TEMP:?}/vm-driver"
+# The job running out of time would fail it after all, so 20 minutes stay.
+ends=$(($(cat "$RUNNER_TEMP/job-started") + (minutes - 20) * 60))
+# Below this many GB free, what is dead goes.
+room=50
+
+[ -s "$list" ] || { echo "$system has no VM tests."; exit 0; }
+
+# within COMMAND...: run it in what is left of the job's time.
+within() {
+  local left=$((ends - $(date +%s)))
+  [ "$left" -gt 0 ] || return 124
+  timeout --signal=INT --kill-after=2m "$left" "$@"
+}
+
+boot() {
+  local check=".#checks.$system.$1"
+  within nix build --impure -L --max-jobs 1 --out-link "$driver" "$check.driver" || return
+  tools/ci-reclaim "$room"
+  within nix build --impure -L --max-jobs 1 --no-link "$check"
+}
+
+{
+  echo "### VM tests ($system)"
+  echo
+  echo "| Test | Result |"
+  echo "| --- | --- |"
+} >> "$GITHUB_STEP_SUMMARY"
+
+failed=0
+while read -r name; do
+  if [ "$(date +%s)" -ge "$ends" ]; then
+    result="did not start in the time the job had left"
+  else
+    boot "$name"
+    case $? in
+      0) result=passed ;;
+      124) result="did not finish in the time the job had left" ;;
+      *) result=failed ;;
+    esac
+    df -h / | tail -n 1
+  fi
+  if [ "$result" != passed ]; then
+    failed=$((failed + 1))
+    echo "::warning title=VM test $name::checks.$system.$name $result. This does not fail the job; its log is above."
+  fi
+  echo "| \`checks.$system.$name\` | $result |" >> "$GITHUB_STEP_SUMMARY"
+done < "$list"
+rm -f "$driver"
+echo "$failed of $(wc -l < "$list") VM test(s) did not pass."
