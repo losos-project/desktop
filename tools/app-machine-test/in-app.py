@@ -48,10 +48,11 @@ def play():
     print("played")
 
 
-def choose():
-    """Asks for a file, reads it and writes a line to it."""
+def choose(folder):
+    """Asks for a file from `folder`, reads it and writes a line to it."""
     loop = GLib.MainLoop()
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    options = {"current_folder": GLib.Variant.new_bytestring(folder.encode())}
     status = []
 
     def response(_bus, _sender, _path, _interface, _signal, parameters):
@@ -82,7 +83,7 @@ def choose():
         OBJECT,
         "org.freedesktop.portal.FileChooser",
         "OpenFile",
-        GLib.Variant("(ssa{sv})", ("", "Pick a file for the test", {})),
+        GLib.Variant("(ssa{sv})", ("", "Pick a file for the test", options)),
         None,
         Gio.DBusCallFlags.NONE,
         -1,
@@ -92,4 +93,4 @@ def choose():
     sys.exit(status[0] if status else 0)
 
 
-{"names": names, "network": network, "play": play, "choose": choose}[sys.argv[1]]()
+{"names": names, "network": network, "play": play, "choose": choose}[sys.argv[1]](*sys.argv[2:])
