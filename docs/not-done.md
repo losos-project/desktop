@@ -295,11 +295,11 @@ working part.
   the clipboard, and drag and drop and sound stay in the guest. A Mac package
   downloaded in another machine stays there. Only this desktop hands packages
   to macOS.
-- [macOS app support](macos-apps.md) hasn't set up macOS. That needs a Mac
-  running LosOS, because Apple's licence allows macOS only on Apple hardware,
-  and CI's Macs run macOS. The installer inside macOS builds the app server
-  with Rust and Apple's command line tools instead of installing a prebuilt
-  one. Reims vGPU hasn't drawn macOS here.
+- [macOS app support](macos-apps.md) hasn't set up macOS. The project
+  tests macOS only on Apple hardware, because Apple's licence allows it
+  nowhere else, and CI's Macs run macOS. The installer inside macOS builds
+  the app server with Rust and Apple's command line tools instead of
+  installing a prebuilt one. Reims vGPU hasn't drawn macOS here.
 - arm64 macOS. The image doesn't build `qemu-vmapple` or Reims, and stock QEMU
   has no `vmapple` machine. Nobody has booted macOS on the old port, and
   nothing in derisk starts it ([arm64 macOS machines](macos-arm64.md)).
