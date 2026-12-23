@@ -1,5 +1,6 @@
 # The network machine's links and addresses, shared by the host's half
-# and the machine's, both in network-machine.nix, so they cannot disagree. 10.139/16 is the range Qubes gives its own sys-net
+# and the machine's, both in network-machine.nix, so they cannot disagree,
+# and the other machines' network. 10.139/16 is the range Qubes gives its own sys-net
 # links; nothing on a home network is likely to use it.
 {
   # The host's way out: the host at .2, the network machine its router at
@@ -51,6 +52,9 @@
     mac = "52:54:00:4c:1e:07";
     link = "vpnext0";
   };
+  # libvirt's default network, where every other machine is (libvirt.nix):
+  # the first three numbers of its addresses, a /24 with the host at .1.
+  machines = "10.139.122";
   # The network shares machine (shares-machine.nix), on the host's link
   # with the network machine as its router, as the host is.
   shares = {

@@ -126,7 +126,8 @@ store)
   run)
     shift
     case "${1-}" in
-    list | remote-ls) ;;
+    list) ;;
+    remote-ls) nm-online -q -t 30 || true ;;
     *) usage ;;
     esac
     exec systemd-run --quiet --user --machine="$user@.host" --pipe --wait --collect \
@@ -168,6 +169,7 @@ store)
     install | uninstall | update | remote-add) ;;
     *) usage ;;
     esac
+    [ "$1" = uninstall ] || nm-online -q -t 30 || true # Up after the agent.
     if "$flatpak" "$@" >"$log" 2>&1; then code=0; else code=$?; fi
     echo "$code" >"$status.new"
     exec mv -f "$status.new" "$status"

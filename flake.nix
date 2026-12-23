@@ -252,8 +252,6 @@
           # the signed UKI, and the Security page's check passing
           # (secure-boot.nix).
           secure-boot = pkgs.testers.runNixOSTest (import ./nixos/tests/secure-boot.nix { inherit self; });
-          # hibernate is gone with hibernate.nix: the locked-down kernel
-          # refuses to hibernate (kernel-hardening.nix).
           # The start-up sound reaches a sound card, and plays backwards at
           # shutdown (boot-sound.nix).
           boot-sound = pkgs.testers.runNixOSTest ./nixos/tests/boot-sound.nix;
@@ -272,6 +270,8 @@
           # nothing else, and the others only their own label's machines and
           # the LosOS boxes machine (machine-labels.nix).
           machine-labels = pkgs.testers.runNixOSTest ./nixos/tests/machine-labels.nix;
+          # LosOS inside virt-manager, on libvirt's own addresses (libvirt.nix).
+          nested-network = pkgs.testers.runNixOSTest ./nixos/tests/nested-network.nix;
           # Encrypted DNS: names over HTTPS and no plain query leaving while
           # it is on, failing closed when the server is gone (adblock.nix).
           encrypted-dns = pkgs.testers.runNixOSTest ./nixos/tests/encrypted-dns.nix;

@@ -24,11 +24,14 @@ virt-manager all talk to `qemu:///system` and see the same machines.
   `qemu:///session` would see none of them, and could not give a machine a
   vsock device, because `/dev/vhost-vsock` belongs to root.
 - The `default` storage pool (`/var/lib/libvirt/images`) and network
-  (libvirt's NAT on `virbr0`, `192.168.122.0/24`) start with the host. The
+  (libvirt's NAT on `virbr0`, `10.139.122.0/24`) start with the host. The
   oneshot `libvirt-defaults` defines them through libvirt's API at boot, so
-  changes you make in virt-manager stick. The firewall accepts only DHCP and
-  DNS from machines on `virbr0`, and libvirt's nftables table masquerades
-  their traffic.
+  changes you make in virt-manager stick. The range is not libvirt's own
+  `192.168.122.0/24`, because LosOS in virt-manager or GNOME Boxes gets its
+  network from a router at `192.168.122.1`, and two networks can't share it.
+  An installed computer that still has libvirt's range moves at its next boot.
+  The firewall accepts only DHCP and DNS from machines on `virbr0`, and
+  libvirt's nftables table masquerades their traffic.
 - `vhost_vsock` loads at boot. It is the host's end of each machine's
   virtio-vsock device, which carries the machines' windows.
 - waypipe is installed. The desktop runs `waypipe client` for each running
@@ -121,7 +124,7 @@ machine:
 1. The guest's resolved does no mDNS or LLMNR. NetworkManager gives the link
    on `default` the routing domain `~local` through `ipv4.dns-search`, so
    `.local` lookups go to the DNS server from DHCP, the host at
-   `192.168.122.1`. Without that routing domain, resolved never sends `.local`
+   `10.139.122.1`. Without that routing domain, resolved never sends `.local`
    names to a unicast server.
 2. libvirt's dnsmasq on `virbr0` answers from the host's resolver,
    `/etc/resolv.conf`, which is resolved's stub.
@@ -171,7 +174,7 @@ the port's current libvirt DHCP lease, and lease changes refresh those bindings.
 Guest IPv6 neighbour advertisements and non-DAD solicitations are dropped until
 the network has an authoritative per-port IPv6 binding. The guest's label also
 follows traffic routed through the host, so sending to a peer via
-`192.168.122.1` does not get around the label checks.
+`10.139.122.1` does not get around the label checks.
 
 The table fails closed:
 
