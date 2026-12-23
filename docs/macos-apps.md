@@ -8,32 +8,36 @@ a window of its own here, beside the desktop's own. It does for macOS what
 > [!IMPORTANT]
 > Apple's licence lets macOS run only on Apple hardware, in a virtual
 > machine or not. On a computer whose firmware does not say Apple made it,
-> macOS app support says so and asks before it does anything. Going on there
-> breaks Apple's licence, and that is the person's own decision. Nothing of
-> macOS is in the image: it downloads from Apple the first time.
+> macOS app support asks before it does anything: use
+> [PureDarwin](#puredarwin), which may run anywhere, or set up macOS all
+> the same. The second breaks Apple's licence, and that is the person's own
+> decision. Nothing of macOS is in the image: it downloads from Apple the
+> first time.
 
 ## What happens the first time
 
 Opening **macOS app support** from the app grid runs
-`macos-app-support`, which starts the person's own
-`macos-app-support-setup` unit:
+`macos-app-support`. On a computer that is not a Mac, a card says what
+Apple's licence allows and waits for **Use PureDarwin**, **Set up macOS
+anyway** or **Cancel**. Closing the card cancels. The answer is kept in
+`~/.local/state/macos-app-support`, so it asks once. **Choose PureDarwin or
+macOS**, in the app's own menu in the app grid, asks again. Without KVM the
+card offers PureDarwin only.
+
+For macOS, it then starts the person's own `macos-app-support-setup` unit:
 
 1. It checks that the computer has KVM. In a virtual machine, that needs
    nested virtualisation turned on in the host.
-2. On a computer that is not a Mac, a card says what Apple's licence allows
-   and waits for **Set up anyway** or **Cancel**. Closing the card cancels.
-   Going on is remembered in `~/.local/state/macos-app-support`, so it asks
-   once.
-3. It makes a token that the app server in macOS and `app-windows` here
+2. It makes a token that the app server in macOS and `app-windows` here
    share, in `~/.config/app-windows/macos/token`.
-4. It writes a container of the person's own, with
+3. It writes a container of the person's own, with
    [dockur/macos](https://github.com/dockur/macos) 3.12, and starts it
    with rootless Podman and podman-compose. Its disk is in
    `~/.local/share/macos-app-support`. It gets half the computer's memory
    (4 to 16 GB) and half its processors (2 to 8).
-5. dockur downloads macOS 15's recovery from Apple's servers and installs
+4. dockur downloads macOS 15's recovery from Apple's servers and installs
    it. That takes most of an hour.
-6. macOS's own screen opens in the browser, for its Setup Assistant.
+5. macOS's own screen opens in the browser, for its Setup Assistant.
 
 When the Setup Assistant is done, one command in macOS's Terminal
 installs the app server:
@@ -88,6 +92,37 @@ into macOS, and it is bound here on 127.0.0.1, so nothing else on the
 network reaches the server. The token keeps out anything else on this
 computer. The web viewer, on port 8006 inside the container, goes to a free
 port on 127.0.0.1.
+
+## PureDarwin
+
+[PureDarwin](https://puredarwin.org/) is a free system built from Apple's
+open-source Darwin, with frameworks of its own in place of Apple's. It is
+not macOS: it runs a few unmodified Mac apps, Firefox among them, and larger
+ones may not start. Its makers call it experimental and advise against
+using it for anything that has to be secure or can't be lost.
+
+`puredarwin show` starts the person's own `puredarwin.service` and opens its
+screen in one window:
+
+1. The first time, it downloads PureDarwin's desktop image from its GitHub
+   release, about 660 MB, and checks it against the checksum in
+   `nixos/pkgs/puredarwin.nix`. It makes `~/.local/share/puredarwin/disk.img`
+   from it, grown from 6 GB to 64 GB. The file takes up only what is used.
+2. QEMU runs it with half the computer's memory (2 to 8 GB) and half its
+   processors (2 to 8), under KVM where there is one. Without KVM it is
+   emulated and slow.
+3. PureDarwin asks for a password for its account, `user`, on its own login
+   screen.
+
+Closing the window leaves PureDarwin running. Shut it down from its own
+menu, with `puredarwin stop`, or by logging out. It reaches the network
+through QEMU's user network, and nothing reaches it.
+
+Mac apps go in the way they do on a Mac: download one in PureDarwin's
+browser, open the `.dmg` or `.pkg`, and drag it to Applications. Its apps do
+not get windows of their own here, because `macos-app-server` needs
+ScreenCaptureKit, and PureDarwin's answers that screen capture is not
+available. Its screen is drawn in software.
 
 ## Apple silicon
 

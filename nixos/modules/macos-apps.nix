@@ -31,6 +31,19 @@
     };
   };
 
+  # PureDarwin, which a PC that is not a Mac can have instead: the person's
+  # own QEMU, on until it is shut down, whether or not its window is open.
+  # Stopping the unit, as logging out does, shuts it down properly.
+  systemd.user.services.puredarwin = {
+    description = "PureDarwin";
+    serviceConfig = {
+      Type = "exec";
+      ExecStart = "${lib.getExe pkgs.puredarwin} run";
+      ExecStop = "${lib.getExe pkgs.puredarwin} power-off";
+      TimeoutStopSec = 90;
+    };
+  };
+
   assertions = [
     {
       assertion = config.virtualisation.podman.enable;
