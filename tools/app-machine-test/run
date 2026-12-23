@@ -21,7 +21,7 @@ nixpkgs() { nix build --no-link --print-out-paths --inputs-from . "nixpkgs#$1"; 
 package=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.losos-app-machine^flatpak')
 path=$package/bin
 for tool in sway-unwrapped grim wtype wl-clipboard jq pipewire wireplumber pulseaudio dbus glib; do
-  path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool" | head -n 1)/bin
+  path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool^out")/bin
 done
 XDG_DATA_DIRS=$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk)
 XDG_DATA_DIRS=${XDG_DATA_DIRS//:/\/share:}/share
