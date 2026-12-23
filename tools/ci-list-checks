@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Sort the flake's checks into builds.txt and vm-tests.txt. A check with a
+# `driver` is a NixOS VM test (runNixOSTest); every other one is a build.
+#
+# One nix process per check, not one over all of them: evaluating every check
+# (every NixOS test among them) in one process lost the runner 46 minutes in,
+# before any check was built. Each process ends and gives its memory back; the
+# log says how much is left.
+set -euo pipefail
+
+system="${SYSTEM:?}"
+nix eval --impure --json ".#checks.$system" --apply builtins.attrNames | jq -r '.[]' > names.txt
+: > builds.txt
+: > vm-tests.txt
+while read -r name; do
+  kind=$(nix eval --impure --raw ".#checks.$system.$name" \
+    --apply 'c: if c ? driver then "vm" else "build"')
+  echo "$name: $kind ($(free -m | awk '/^Mem:/ {print $7}') MB memory free)"
+  if [ "$kind" = vm ]; then echo "$name" >> vm-tests.txt; else echo "$name" >> builds.txt; fi
+done < names.txt
