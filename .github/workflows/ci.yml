@@ -702,46 +702,7 @@ jobs:
         env:
           SYSTEM: ${{ steps.check.outputs.system }}
           JOB_MINUTES: *flake-minutes
-        run: |
-          if [ ! -s vm-tests.txt ]; then
-            echo "$SYSTEM has no VM tests."
-            exit 0
-          fi
-          failed=0
-          {
-            echo "### VM tests ($SYSTEM)"
-            echo
-            echo "| Test | Result |"
-            echo "| --- | --- |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          # One test at a time: its driver brings the disks and images it
-          # boots, which are over 10 GB apiece, and tools/ci-reclaim drops
-          # them before the next test.
-          while read -r name; do
-            left=$(( JOB_MINUTES * 60 - ($(date +%s) - $(cat "$RUNNER_TEMP/job-started")) - 20 * 60 ))
-            if [ "$left" -le 0 ]; then
-              result="did not start in the time the job had left"
-            else
-              set +e
-              timeout --signal=INT --kill-after=2m "$left" nix build --impure -L --keep-going --max-jobs 1 --no-link ".#checks.$SYSTEM.$name"
-              status=$?
-              set -e
-              if [ "$status" = 0 ]; then
-                result=passed
-              elif [ "$status" = 124 ]; then
-                result="did not finish in the time the job had left"
-              else
-                result=failed
-              fi
-              tools/ci-reclaim
-            fi
-            if [ "$result" != passed ]; then
-              failed=$((failed + 1))
-              echo "::warning title=VM test $name::checks.$SYSTEM.$name $result. This does not fail the job; its log is above."
-            fi
-            echo "| \`checks.$SYSTEM.$name\` | $result |" >> "$GITHUB_STEP_SUMMARY"
-          done < vm-tests.txt
-          echo "$failed of $(wc -l < vm-tests.txt) VM test(s) did not pass."
+        run: tools/ci-vm-tests
 
   # Pushes the release to GHCR. This is the only job that
   # holds packages: write next to release files, and it checks out and builds
