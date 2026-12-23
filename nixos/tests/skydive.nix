@@ -112,15 +112,30 @@
         return json.loads(answer)
 
 
+    # Typed again until it arrives: keys pressed before the pill is drawn go
+    # nowhere, and the tree leaves it out, so nothing says when that is.
+    def ask(request):
+        arrived = f"grep -q '{request}' /tmp/asked"
+        for _ in range(20):
+            machine.send_chars(f"{request}\n", delay=0.1)
+            try:
+                machine.wait_until_succeeds(arrived, timeout=30)
+                return
+            except Exception:
+                pass
+        machine.succeed(arrived)
+
+
     AGENT = "pgrep -u alice -f 'derisk-agent skydive'"
 
     # Without KVM everything takes minutes, and cage can start before udev has
-    # given the display to the seat, so it is started again after that.
+    # given the display to the seat, so it is started again after that. The
+    # tree names the top bar once derisk has drawn it.
     machine.wait_for_unit("multi-user.target")
     machine.succeed("udevadm settle")
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_until_succeeds(
-        "runuser -u alice -- ask-derisk '{\"method\": \"tree\"}' | grep -q '\"ok\":true'", timeout=900
+        "runuser -u alice -- ask-derisk '{\"method\": \"tree\"}' | grep -q 'Top bar'", timeout=900
     )
 
     with subtest("the shortcut opens Skydive, and derisk starts its agent"):
@@ -129,9 +144,7 @@
         machine.wait_until_succeeds(AGENT, timeout=300)
 
     with subtest("a request typed into the pill reaches the model with a picture"):
-        machine.sleep(5)
-        machine.send_chars("draw a circle\n", delay=0.1)
-        machine.wait_until_succeeds("grep -q 'draw a circle' /tmp/asked", timeout=600)
+        ask("draw a circle")
         machine.succeed("grep -q 'data:image/png;base64' /tmp/asked")
         machine.screenshot("skydive")
 
@@ -140,9 +153,7 @@
         machine.wait_until_fails(AGENT, timeout=120)
         machine.send_key("meta_l-shift-spc")
         machine.wait_until_succeeds(AGENT, timeout=300)
-        machine.sleep(5)
-        machine.send_chars("wait for me\n", delay=0.1)
-        machine.wait_until_succeeds("grep -q 'wait for me' /tmp/asked", timeout=600)
+        ask("wait for me")
         machine.send_key("esc", delay=0.1)
         machine.send_key("esc", delay=0.1)
         machine.wait_until_fails(AGENT, timeout=120)
