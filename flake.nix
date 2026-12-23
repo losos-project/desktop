@@ -321,8 +321,7 @@
           # refusals, the offline fallback to homed and a password changed
           # at the box (company.nix).
           company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
-          # Windows app support's containers: a person's rootless Podman
-          # (windows-apps.nix). macOS app support's question on a PC.
+          # Windows app support's containers and macOS app support's question.
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
           # The games machine's template lists both launchers, so the

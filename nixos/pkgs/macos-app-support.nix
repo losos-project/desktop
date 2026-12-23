@@ -12,9 +12,11 @@
 # firmware does not say Apple made it is asked first: PureDarwin
 # (puredarwin.nix), which may run anywhere, or macOS all the same.
 #
-# - `macos-app-support` is what the app grid opens, and what each macOS
-#   app's entry runs (`macos-app-support open ID`): macOS's container,
-#   made the first time, then app-windows against it.
+# - `macos-app-support` is what each macOS app's entry runs
+#   (`macos-app-support open ID`): macOS's container, made the first time,
+#   then app-windows against it. derisk's macOS app, which the app grid
+#   opens, asks it for `status` and gives it `setup`, `start`, `stop`,
+#   `screen` and `choose` (losos-app-support).
 # - `macos-app-support-choose` is that question (macos-app-support-choose.sh).
 # - `macos-app-support-setup` makes the container and the folder macOS
 #   shares with it, and waits for macOS's app server to answer.
@@ -24,9 +26,9 @@
 {
   lib,
   app-windows,
+  losos-app-support,
   writeShellApplication,
   writeText,
-  makeDesktopItem,
   symlinkJoin,
   coreutils,
   gawk,
@@ -130,12 +132,16 @@ let
   setup = writeShellApplication {
     name = "macos-app-support-setup";
     runtimeInputs = [
+      app-windows
       choose
       coreutils
       gawk
       jq
       libnotify
+      losos-app-support
       losos-container-pull
+      puredarwin
+      systemd
       xdg-utils
       # Podman is the person's own, from the image's PATH, beside the
       # setuid newuidmap it needs.
@@ -150,7 +156,7 @@ let
       token=''${XDG_CONFIG_HOME:-$HOME/.config}/app-windows/macos/token
 
       notify() {
-        notify-send --app-name="macOS app support" --icon=computer "$1" "$2" || true
+        notify-send --app-name=macOS --icon=computer "$1" "$2" || true
       }
       mkdir -p "$state"
       rm -f "$state/problem"
@@ -161,7 +167,9 @@ let
       }
 
       # Started without the launcher, it is still not set up unasked.
-      [ "$(macos-app-support-choose)" = macos ] || exit 1
+      system=$(macos-app-support-choose) || exit 1
+      [ "$system" = macos ] ||
+        exec systemd-run --user --collect --quiet --slice=app.slice -- puredarwin show
 
       if ! exists && ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
         notify "macOS could not be set up" "This PC has no hardware virtualisation (KVM) for macOS to run on. It may be off in the firmware, or, in a virtual machine, on the host."
@@ -236,14 +244,17 @@ let
         notify "Finish setting up macOS" "When macOS's Setup Assistant is done, open Terminal there and run: sudo mount_9p shared && /Volumes/shared/install"
       fi
 
-      # macOS is ready when its app server answers.
-      until (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; do
+      # macOS is ready when its app server answers. Podman opens the
+      # server's port with the container, long before that.
+      until losos-app-support macos ready 2> /dev/null; do
         if [ "$(podman inspect --format '{{.State.Status}}' -- macOS 2> /dev/null)" != running ]; then
-          notify "macOS stopped" "Open macOS app support to start it again."
+          notify "macOS stopped" "Open macOS from the app grid to start it again."
           exit 1
         fi
         sleep 10
       done
+      # Its apps in the app grid, before anyone opens one.
+      app-windows --exec macos-app-support apps > /dev/null || true
       if [ -n "''${fresh:-}" ]; then
         notify "macOS is ready" "Its apps are in the app grid."
       fi
@@ -264,17 +275,17 @@ let
     runtimeInputs = [
       systemd
       app-windows
+      losos-app-support
       choose
       puredarwin
-      # Podman is the person's own, from the image's PATH, beside the
-      # setuid newuidmap it needs.
+      # Podman comes from the image's PATH, as above.
       podman-compose
     ];
     text = ''
-      if [ "''${1:-}" = choose ]; then
-        macos-app-support-choose forget
-        shift
-      fi
+      case ''${1:-} in
+        choose) macos-app-support-choose forget && exec losos-app-support macos setup ;;
+        status | setup | start | stop | screen) exec losos-app-support macos "$1" ;;
+      esac
       system=$(macos-app-support-choose)
       [ "$system" = macos ] || exec puredarwin show
 
@@ -284,7 +295,7 @@ let
       # The setup also runs for a new image, whose server macOS needs.
       from=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support/shared/from
       if [ "$(cat "$from" 2> /dev/null)" != ${app-windows.src} ] ||
-        ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
+        ! losos-app-support macos ready 2> /dev/null; then
         # Podman's own word for its state: "exited" once it has stopped.
         status=$(podman inspect --format '{{.State.Status}}' -- macOS 2> /dev/null || true)
         if [ -n "$status" ] && [ "$status" != running ]; then
@@ -298,19 +309,6 @@ let
     '';
   };
 
-  desktopItem = makeDesktopItem {
-    name = "macos-app-support";
-    desktopName = "macOS app support";
-    comment = "macOS apps as windows of their own";
-    exec = "macos-app-support";
-    icon = "computer";
-    categories = [ "Utility" ];
-    actions.choose = {
-      name = "Choose PureDarwin or macOS";
-      exec = "macos-app-support choose";
-    };
-  };
-
 in
 symlinkJoin {
   pname = "macos-app-support";
@@ -319,7 +317,6 @@ symlinkJoin {
     launcher
     setup
     puredarwin
-    desktopItem
   ];
   passthru = {
     inherit setup install;
