@@ -93,15 +93,11 @@ in
     { nodes, ... }:
     {
       imports = [
+        ./dhcp-only.nix
         ../modules/network.nix
         ../modules/adblock.nix
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
-
-      # The address and resolver come from the router's DHCP, and the
-      # router is the only network there is.
-      networking.interfaces.eth1.ipv4.addresses = lib.mkForce [ ];
-      virtualisation.qemu.networkingOptions = lib.mkForce [ ];
 
       losos.adblock.lists = lib.mkForce [ "/etc/losos-adblock/test-list" ];
       environment.etc."losos-adblock/test-list".text = "||ads.test^\n";

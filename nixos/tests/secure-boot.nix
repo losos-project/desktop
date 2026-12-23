@@ -54,7 +54,8 @@ in
 
       with subtest("the firmware enforced Secure Boot and shim trusted LosOS's key"):
           machine.succeed(
-              "test \"$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | tr -d ' ')\" = 1"
+              # Through tail: uutils' od cannot skip in an efivarfs file.
+              "test \"$(tail -c +5 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | od -An -tu1 | tr -d ' ')\" = 1"
           )
           # shim hands the MOK list to the kernel, which loads it into its
           # platform keyring.

@@ -57,6 +57,7 @@
     { pkgs, ... }:
     {
       imports = [
+        ./dhcp-only.nix
         ../modules/network.nix
         ../modules/adblock.nix
         ../modules/libvirt.nix
@@ -82,8 +83,6 @@
         )
       ];
 
-      networking.interfaces.eth1.ipv4.addresses = lib.mkForce [ ];
-      virtualisation.qemu.networkingOptions = lib.mkForce [ ];
       losos.adblock.lists = lib.mkForce [ "/etc/losos-adblock/test-list" ];
       environment.etc."losos-adblock/test-list".text = "||ads.example^\n";
 

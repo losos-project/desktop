@@ -60,7 +60,8 @@
     # watches the lease file and starts the service for it, whose own
     # requires are what wait for libvirt.
     pathConfig = {
-      PathChanged = "/var/lib/libvirt/dnsmasq/default.leases";
+      # libvirt's record of the leases on virbr0 (src/leases.rs).
+      PathChanged = "/var/lib/libvirt/dnsmasq/virbr0.status";
       Unit = "losos-machine-labels-leases.service";
     };
   };

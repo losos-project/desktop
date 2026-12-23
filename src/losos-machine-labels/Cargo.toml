@@ -13,5 +13,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 thiserror = "2"
 # libvirt's domain XML, read without a DOM of our own.
 roxmltree = "0.21"
+# Its DHCP leases, which are JSON.
+serde_json = "1"
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds.

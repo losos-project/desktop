@@ -183,22 +183,22 @@ in
           machine.succeed("ps -o user= -C losos-systemd | grep -qx losos-system")
           # pkcheck: 0 authorized, 1 refused, 2 needs authentication. The
           # service may manage units unasked; alice, an administrator, may not
-          # manage them herself, which is what kept run0 and `systemctl
-          # restart` from her, and is asked to authenticate before the service
-          # does it for her.
+          # herself, which is what kept run0 and `systemctl restart` from her,
+          # and must authenticate before the service does it for her.
           machine.succeed(
               "pkcheck --action-id org.freedesktop.systemd1.manage-units"
               " --process $(pgrep -x losos-systemd | head -1)"
           )
           alice = "$(pgrep -u alice -f 'derisk session' | head -1)"
-          machine.succeed(
-              "pkcheck --action-id org.freedesktop.systemd1.manage-units"
-              f" --process {alice}; test $? = 1"
+          status, _ = machine.execute(
+              f"pkcheck --action-id org.freedesktop.systemd1.manage-units --process {alice}"
           )
-          machine.succeed(
+          assert status == 1, status
+          status, _ = machine.execute(
               "pkcheck --action-id org.losos1.system.manage-units"
-              f" --detail verb restart --detail unit sshd.service --process {alice}; test $? = 2"
+              f" --detail verb restart --detail unit sshd.service --process {alice}"
           )
+          assert status == 2, status
           # Without an agent nobody is there to authenticate, so it is refused.
           machine.fail("runuser -u alice -- losos-system restart systemd-hostnamed")
 

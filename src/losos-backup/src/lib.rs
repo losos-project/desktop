@@ -14,6 +14,7 @@
 pub mod boxes;
 pub mod cloud;
 pub mod config;
+mod direct;
 pub mod forge;
 pub mod login;
 pub mod run;
