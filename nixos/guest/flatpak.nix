@@ -17,6 +17,7 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       gnused
+      networkmanager
       systemd
       util-linux
     ];

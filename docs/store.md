@@ -44,8 +44,9 @@ agent, which runs `flatpak` as the machine's user, who may install for the
 whole machine. Installs, removals and updates run in a unit of that user's
 manager, and the Store polls their output a few times a second for its progress
 bar. It reads Flathub's catalogue and icons from the machine's disk, and starts
-the machine if it is off. Installed apps open on the desktop like any machine's
-apps. `flatpak` in a terminal
+the machine if it is off. A machine that has just started may not be online yet,
+so whatever needs Flathub waits up to 30 seconds for its network. Installed apps
+open on the desktop like any machine's apps. `flatpak` in a terminal
 [runs in the same machine](hypervisor.md#in-a-terminal) and sees the same apps.
 
 ## Opening a .flatpakref or .flatpakrepo
@@ -72,3 +73,7 @@ the Store streams it and keeps only what it shows. All of Flathub, over 3000
 apps, loads in about half a second, and category and search pages lay out only
 the rows on screen. A system that has never fetched the catalogue, such as one
 that first booted offline, fetches it the first time the Store opens.
+
+If Flathub can't be reached, flatpak reports a missing ref, `No such ref
+'appstream2/x86_64' in remote flathub`. The Store says instead that the machine
+could not reach Flathub.
