@@ -29,6 +29,7 @@
   gawk,
   jq,
   libnotify,
+  losos-container-pull,
   podman,
   podman-compose,
   systemd,
@@ -84,6 +85,7 @@ let
       gawk
       jq
       libnotify
+      losos-container-pull
       podman
       podman-compose
     ];
@@ -98,7 +100,9 @@ let
       notify() {
         notify-send --app-name="Windows app support" --icon=computer "$1" "$2" || true
       }
-      trap 'notify "Windows could not be set up" "See journalctl --user -u windows-app-support-setup."' ERR
+      mkdir -p "$state"
+      rm -f "$state/problem"
+      trap 'notify "Windows could not be set up" "$(cat "$state/problem" 2> /dev/null || echo "See journalctl --user -u windows-app-support-setup.")"' ERR
 
       exists() {
         podman ps --all --format '{{.Names}}' | grep -x Windows > /dev/null
@@ -185,7 +189,7 @@ let
         mv "$compose.new" "$compose"
 
         notify "Setting up Windows" "Windows is downloading and installing itself. This takes a while; you will be told when it is ready."
-        # Podman pulls dockur's image the first time.
+        losos-container-pull ${image} "$state"
         podman-compose --file "$compose" up --detach
         fresh=1
       fi
