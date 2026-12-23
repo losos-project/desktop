@@ -1,0 +1,18 @@
+/* The salmon's stroke: twelve frames, one above the other (pictures.js). It
+   beats slowly at rest and faster as the page moves, by --push frames. */
+
+@property --beat { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+.stroke {
+  background-position: 0 mod((var(--beat) + round(down, var(--push, 0), 1)) * 100% / 11, 1200% / 11);
+  background-size: 100% 1200%;
+  animation: beat 1.5s steps(12) infinite;
+}
+
+@keyframes beat {
+  to { --beat: 12; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stroke { --push: 0; animation: none; }
+}

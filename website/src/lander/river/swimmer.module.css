@@ -1,0 +1,110 @@
+/* The salmon. It keeps to one line of the window while the page moves, and
+   crosses the page where the river does: --at-1 to --at-5 are how far down
+   each of the river's curves it is, and the rules from course.js make of them
+   how far across it has come (--went) and how it lies (--turn). */
+
+@property --f-1 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --f-2 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --f-3 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --f-4 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --f-5 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --at-1 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --at-2 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --at-3 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --at-4 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --at-5 { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --down { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --gone { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --y { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
+.drive,
+.late,
+.place {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Safari would keep the salmon where it was and move the page instead. */
+.drive { z-index: 8; overflow-anchor: none; }
+
+/* --down is how far the river's top has come up from the salmon's line, on its
+   way to two windows above this one, and --p how much of the river, and 160 pixels more at each
+   of its ends, is above the salmon's line. */
+@supports (animation-timeline: view()) {
+  .drive {
+    animation: past 1s linear both, down 1s linear both, one 1s linear both, two 1s linear both, three 1s linear both, four 1s linear both, five 1s linear both;
+    animation-timeline: --river, --page, --curve-1, --curve-2, --curve-3, --curve-4, --curve-5;
+    animation-range: cover -160px cover calc(100% + 160px), exit-crossing calc(0% - var(--ifm-navbar-height) - 58vh) exit-crossing calc(0% - var(--ifm-navbar-height) + 200vh), cover, cover, cover, cover, cover;
+  }
+}
+
+@keyframes past { from { --p: 0; } to { --p: 1; } }
+@keyframes down { from { --down: 0; } to { --down: 1; } }
+@keyframes one { from { --f-1: 0; } to { --f-1: 1; } }
+@keyframes two { from { --f-2: 0; } to { --f-2: 1; } }
+@keyframes three { from { --f-3: 0; } to { --f-3: 1; } }
+@keyframes four { from { --f-4: 0; } to { --f-4: 1; } }
+@keyframes five { from { --f-5: 0; } to { --f-5: 1; } }
+
+.late {
+  --q: var(--p);
+  --gone: var(--down);
+  --at-1: var(--f-1);
+  --at-2: var(--f-2);
+  --at-3: var(--f-3);
+  --at-4: var(--f-4);
+  --at-5: var(--f-5);
+  transition: 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition-property: --q, --gone, --at-1, --at-2, --at-3, --at-4, --at-5;
+}
+
+/* As the river comes in the salmon starts --low, and rises to its line. */
+.place {
+  --passed: calc(258vh * var(--gone) - 58vh - var(--ifm-navbar-height));
+  --lift: clamp(0px, (var(--low) - 58) * (1vh - tan(atan2(var(--passed), 50vh)) * 1vh), (var(--low) - 58) * 1vh);
+  --y: calc(var(--passed) + 58vh + var(--lift));
+  --push: calc(var(--q) * 48);
+  transform: translate(calc(var(--across) * 1%), clamp(var(--start), var(--q) * (100% + 320px) - 160px + var(--lift), var(--end)));
+}
+
+.fish {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(210px, 27vw, 400px);
+  aspect-ratio: 501 / 227;
+  transform: translate(-50%, -50%) rotate(atan2(1, var(--slant)));
+}
+
+.fish i {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(var(--roll));
+  transition: transform 0.35s;
+}
+
+.fish .shade {
+  translate: 14px 18px;
+  filter: brightness(0);
+  opacity: 0.3;
+}
+
+[data-river='morning'] .place { --low: 62; --start: 40px; --end: calc(100% + 160px); }
+[data-river='night'] .place { --low: 62; --start: -160px; --end: calc(100% - 49.4vh); }
+
+@media (max-width: 760px) {
+  [data-river='morning'] .place { --low: 76; }
+  [data-river='night'] .place { --end: calc(100% - 28.12vh); }
+}
+
+/* Without motion it waits where it is seen: at sea, or home. */
+@media (prefers-reduced-motion: reduce) {
+  .drive { animation: none; }
+  .late { transition: none; }
+  [data-river='night'] .late { --q: 1; --at-1: 1; --at-2: 1; --at-3: 1; --at-4: 1; --at-5: 1; }
+  [data-river='morning'] .place {
+    --y: calc(var(--low) * 1vh);
+    transform: translate(calc(var(--across) * 1%), var(--y));
+  }
+}

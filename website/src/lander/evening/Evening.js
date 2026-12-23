@@ -2,8 +2,8 @@
 import React from 'react';
 
 import Secret from '../Secret';
-import { useScene } from '../scroll';
-import { logScene, sentenceScene } from './scene';
+import motion from '../motion.module.css';
+import { hideAt, tellAt } from './scene';
 import styles from './evening.module.css';
 
 const parts = [
@@ -27,12 +27,13 @@ const log = [
 
 function Sentence() {
   return (
-    <section className={styles.sentence} ref={useScene(sentenceScene)}>
-      <div className={styles.pin}>
-        <h2>
-          Tonight you looked up <Secret after=",">a lump behind the ear</Secret> read about{' '}
-          <Secret after=",">quitting without notice</Secret> checked <Secret>your balance</Secret> twice,
-          and wrote to <Secret after=".">Anna</Secret>
+    <section className={`${styles.sentence} ${motion.track}`}>
+      <div className={`${styles.pin} ${motion.pin}`}>
+        <h2 className={motion.late}>
+          Tonight you looked up <Secret when={tellAt(0)} after=",">a lump behind the ear</Secret> read about{' '}
+          <Secret when={tellAt(5)} after=",">quitting without notice</Secret> checked{' '}
+          <Secret when={tellAt(8)}>your balance</Secret> twice, and wrote to{' '}
+          <Secret when={tellAt(10)} after=".">Anna</Secret>
         </h2>
         <p>That stays at home. Keep scrolling and watch what other people get to read.</p>
       </div>
@@ -42,27 +43,27 @@ function Sentence() {
 
 function Log() {
   return (
-    <section className={styles.log} ref={useScene(logScene)}>
-      <div className={styles.pin}>
-        <div className={styles.parts}>
-          {parts.map((p) => (
-            <div key={p.title} data-part>
+    <section className={`${styles.log} ${motion.track}`}>
+      <div className={`${styles.pin} ${motion.pin}`}>
+        <div className={`${styles.parts} ${motion.late}`}>
+          {parts.map((p, i) => (
+            <div key={p.title} data-draw={`part-${i}`}>
               <h2>{p.title}</h2>
               <p>{p.text}</p>
             </div>
           ))}
         </div>
-        <div className={styles.sheet}>
+        <div className={`${styles.sheet} ${motion.late}`}>
           <h3>Router log, Tuesday evening</h3>
           <ol>
-            {log.map(([name, app, tracker]) => (
-              <li key={name} data-tracker={tracker}>
-                <Secret>{name}</Secret>
-                <Secret>{app}</Secret>
+            {log.map(([name, app, tracker], i) => (
+              <li key={name} data-tracker={tracker} style={{ '--row': i }}>
+                <Secret when={hideAt.name(i)}>{name}</Secret>
+                <Secret when={hideAt.app(i)}>{app}</Secret>
               </li>
             ))}
           </ol>
-          <div className={styles.left} data-left>One Tor relay, all evening. End of log.</div>
+          <div className={styles.left} data-draw="end-of-log">One Tor relay, all evening. End of log.</div>
         </div>
       </div>
     </section>
