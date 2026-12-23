@@ -1,0 +1,48 @@
+/* The mountain the river runs under, over the salmon (Landmarks.js). */
+
+.mountain {
+  position: absolute;
+  inset: 32vh 0 60px;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.slope {
+  position: absolute;
+  inset: 0;
+}
+
+.slope:nth-child(2) { top: 260px; }
+.slope:nth-child(3) { top: 62%; }
+
+/* The ridge along a slope's top, drawn about the river's middle. */
+.slope svg {
+  position: absolute;
+  left: calc(var(--x) - 3000px);
+  bottom: calc(100% - 1px);
+  width: 6000px;
+  height: 201px;
+}
+
+.into,
+.out {
+  position: absolute;
+  left: calc(var(--x) - var(--river) * 0.62 - 6px);
+  box-sizing: border-box;
+  width: calc(var(--river) * 1.24 + 12px);
+  height: calc(var(--river) * 0.5 + 46px);
+  border: 12px solid var(--muted);
+  background: var(--ground);
+}
+
+.into {
+  top: 0;
+  border-top: 0;
+  border-radius: 0 0 50% 50% / 0 0 calc(var(--river) * 0.5 + 6px) calc(var(--river) * 0.5 + 6px);
+}
+
+.out {
+  bottom: 0;
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / calc(var(--river) * 0.5 + 6px) calc(var(--river) * 0.5 + 6px) 0 0;
+}

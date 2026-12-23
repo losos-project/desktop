@@ -9,7 +9,6 @@
   width: 900px;
   height: 760px;
   transform-origin: 100% 100%;
-  visibility: hidden;
 }
 
 .room > svg {
@@ -36,7 +35,6 @@
 .monitor > div {
   position: absolute;
   inset: 0;
-  visibility: hidden;
 }
 
 .tiled { background-size: 100% 100%; }
@@ -61,7 +59,6 @@
   position: absolute;
   width: 190px;
   aspect-ratio: 501 / 227;
-  background-size: 100% 1200%;
 }
 
 .game u {

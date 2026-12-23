@@ -1,0 +1,56 @@
+/* How the front page moves without a script. A track is a tall element and a
+   pin is what is held on the screen while the track passes. The browser sets
+   the pin's --p to how far that has got, 0 to 1. What is inside takes it as
+   --q, a moment late, so a mouse wheel's steps read as one movement, and is
+   drawn from --q by the rules bake.js writes. drive.js sets --p in browsers
+   from before scroll timelines. */
+
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --q { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+.track {
+  view-timeline-name: --track;
+  view-timeline-inset: var(--ifm-navbar-height) 0px;
+}
+
+.pin {
+  position: sticky;
+  top: var(--ifm-navbar-height);
+  height: calc(100vh - var(--ifm-navbar-height));
+  height: calc(100svh - var(--ifm-navbar-height));
+  overflow: clip;
+}
+
+/* A line is something the salmon swims past, 58 hundredths down the window;
+   what is inside gets how far it has. */
+.line {
+  view-timeline-name: --line;
+  view-timeline-inset: 58% 42%;
+}
+
+@supports (animation-timeline: view()) {
+  .passed {
+    animation: held 1s linear both;
+    animation-timeline: --line;
+  }
+
+  .pin {
+    animation: held 1s linear both;
+    animation-timeline: --track;
+    animation-range: contain 0% contain 100%;
+  }
+}
+
+@keyframes held {
+  from { --p: 0; }
+  to { --p: 1; }
+}
+
+.late {
+  --q: var(--p);
+  transition: --q 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .late { transition: none; }
+}

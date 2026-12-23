@@ -1,0 +1,166 @@
+/* The works in the river (Landmarks.js). On a phone each stands in the stretch's
+   second row, under the words. */
+
+.weir,
+.spring,
+.fork,
+.sign {
+  position: absolute;
+  left: var(--x);
+}
+
+.weir { top: 50%; z-index: 6; }
+.spring { top: 62%; z-index: 4; }
+
+.coming { position: absolute; bottom: 0; left: 0; width: 1px; }
+.coming > div,
+.coming > div > div { position: absolute; inset: 0; }
+
+/* The weir. */
+.sill {
+  position: absolute;
+  left: calc(var(--river) * -0.75 - 34px);
+  top: -26px;
+  width: calc(var(--river) * 1.5 + 68px);
+  height: 60px;
+  border-radius: 4px;
+  background: var(--ground);
+  opacity: 0.2;
+}
+
+.boards,
+.posts {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--river) * -0.75);
+  display: flex;
+  justify-content: space-between;
+  width: calc(var(--river) * 1.5);
+}
+
+.boards { bottom: -14px; }
+
+.boards i {
+  width: calc(var(--river) * 0.3 - 6px);
+  height: 34px;
+  margin: 0 3px;
+  background: linear-gradient(var(--ink) 26px, var(--muted) 26px);
+}
+
+.posts { bottom: -30px; margin: 0 -7px; width: calc(var(--river) * 1.5 + 14px); }
+.posts i { width: 14px; height: 66px; border-radius: 3px; background: var(--line); }
+
+.crate {
+  position: absolute;
+  bottom: -24px;
+  left: -24px;
+  width: 48px;
+  height: 48px;
+  overflow: visible;
+}
+
+/* The fork, off to one side of the river. */
+.fork {
+  top: 20%;
+  bottom: 22%;
+  width: calc(var(--river) * 1.1);
+}
+
+.fork svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fork path {
+  fill: none;
+  stroke: var(--paint);
+  stroke-width: calc(var(--river) * var(--share));
+  vector-effect: non-scaling-stroke;
+}
+
+.fork svg:nth-child(1) { --share: 0.82; }
+.fork svg:nth-child(2) { --share: 0.7; }
+.fork svg:nth-child(3) { --share: 0.56; }
+.fork svg:nth-child(4) { --share: 0.26; }
+.fork .near { display: none; }
+
+.sign {
+  z-index: 6;
+  padding: 0 16px;
+  background: var(--stripe);
+  color: var(--ground);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 36px;
+  white-space: nowrap;
+  translate: -50% -20px;
+}
+
+.sign::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 4px);
+  top: 100%;
+  width: 8px;
+  height: 38px;
+  background: var(--line);
+}
+
+.sign b { font-weight: inherit; }
+.sign em { display: none; font-style: normal; }
+.next { left: calc(var(--x) + var(--river) * 0.55); top: calc(49% - 70px); }
+.now { left: calc(var(--x) - var(--river) * 0.95); top: calc(49% + 40px); background: var(--ink); }
+
+/* The spring. */
+.pool {
+  position: absolute;
+  left: calc(var(--river) * -0.95);
+  top: calc(var(--river) * -0.95);
+  width: calc(var(--river) * 1.9);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--shallow) 57.8%, var(--deep) 58.1% 88.2%, var(--bed) 88.6%);
+  background: radial-gradient(closest-side, var(--shallow) 57.8%, var(--deep) 58.1% 88.2%, var(--bed) 88.6%);
+}
+
+.egg {
+  --t: clamp(0, (var(--q) - var(--i) * 0.01333) / 0.5556, 1);
+  position: absolute;
+  left: calc(var(--river) * var(--ex) - 11px);
+  bottom: calc(var(--river) * var(--ey) * -1 - 11px);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 7px 7px, var(--ink) 2.7px, transparent 3.3px),
+    radial-gradient(circle at 14px 13px, color-mix(in srgb, var(--rose), var(--ground) 35%) 4.2px, transparent 4.8px),
+    var(--rose);
+  scale: calc(var(--t) * var(--t) * (3 - 2 * var(--t)));
+}
+
+@media (max-width: 760px) {
+  .weir,
+  .spring,
+  .fork,
+  .sign { grid-area: 2 / 1 / 3 / 2; }
+  .fork { left: calc(var(--x) - var(--river) * 1.15); width: calc(var(--river) * 1.15); }
+  .fork svg { transform: scaleX(-1); }
+  .fork .far { display: none; }
+  .fork .near { display: inline; }
+  .sign { font-size: 14px; }
+  .sign span,
+  .sign b { display: none; }
+  .sign em { display: inline; }
+  .next { left: calc(var(--x) - var(--river) * 0.575); }
+  .now { left: calc(var(--x) + var(--river) * 0.82); }
+}
+
+/* Without motion the salmon never comes to the weir, and is home at the
+   spring. */
+@media (prefers-reduced-motion: reduce) {
+  .weir .coming > div > div { --q: 0; }
+  .spring .coming > div > div { --q: 1; }
+}
