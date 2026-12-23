@@ -12,13 +12,12 @@
 # the front nginx, announcing itself through resolved as
 # modules/configuration.nix makes every box do. It is claimed by `matus`, as
 # the setup wizard would. `desktop` is a person's session with the backups
-# module, losos-boxes and the losos client, a keychain on its session bus
-# and a GPG key the box was given at install, as `losos-ctl install
-# --gpg-key` gives one. It:
+# module, losos-boxes and the losos client, and a keychain on its session
+# bus. It:
 #
 #   * finds the box by its `_losos._tcp` announcement, with its release;
-#   * signs the losos client in with a token the box made for that key, and
-#     reads the box's state through the signed, encrypted envelope;
+#   * signs the losos client in through LosOS Login, approved in a browser,
+#     and reads its account with it;
 #   * pins the box's certificate for the backups and signs in to LosOS
 #     Cloud with matus's LosOS Login password, the fallback;
 #   * signs the backups in through LosOS Login with a device code, which
@@ -38,21 +37,6 @@ let
   lososPkgs = import ./losos-box-packages.nix { inherit hostPkgs src; };
 
   password = "Correct-Horse-Battery-9";
-
-  # The key the box is installed with and the desktop signs with: Ed25519
-  # to sign, Curve25519 to decrypt, no passphrase, as `losos key import`
-  # takes one. Made once at build time; nothing secret leaves the test.
-  key = hostPkgs.runCommand "losos-box-test-key" { nativeBuildInputs = [ hostPkgs.gnupg ]; } ''
-    export GNUPGHOME=$PWD/gnupg
-    mkdir -m 700 "$GNUPGHOME"
-    gpg --batch --passphrase "" --quick-gen-key "Alice <alice@desktop>" ed25519 sign,cert never
-    fpr=$(gpg --list-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
-    gpg --batch --passphrase "" --quick-add-key "$fpr" cv25519 encr never
-    mkdir $out
-    gpg --armor --export "$fpr" > $out/public.asc
-    gpg --armor --export-secret-keys "$fpr" > $out/secret.asc
-    echo "$fpr" > $out/fingerprint
-  '';
 
   # The admin pages are not what this test reads, and building them builds
   # the Lab's Bevy canvas for wasm32. LosOS Login only needs them present.
@@ -87,9 +71,6 @@ in
         cloud.enable = true;
         cloud.photos.faces = false;
         git.enable = true;
-        # The key `losos-ctl install --gpg-key` would have written into
-        # install-target.nix.
-        access.gpgKeys = [ (builtins.readFile "${key}/public.asc") ];
       };
       # The test network's address is static, as NetworkManager would not
       # keep it without DHCP; every other link stays NetworkManager's.
@@ -127,10 +108,10 @@ in
         pkgs.losos
         pkgs.losos-boxes
         pkgs.curl
+        pkgs.git
         pkgs.jq
         pkgs.libsecret
       ];
-      environment.etc."losos-test/secret.asc".source = "${key}/secret.asc";
       users.users.alice = {
         isNormalUser = true;
         uid = 1000;
@@ -168,6 +149,29 @@ in
         full = f"su - alice -c {shlex.quote(script)}"
         return desktop.succeed(full) if check else desktop.execute(full)
 
+    def approve(link, client):
+        """Approves a device code on LosOS Login's consent page, as matus."""
+        assert link.startswith(f"{URL}/auth/consent/openid/device-authorization?user_code="), link
+        name = client.lower().replace(" ", "-")
+        shot = {
+            "name": name,
+            "path": link[len(URL):],
+            "waitFor": {"text": client},
+            "steps": [
+                {"click": {"selector": "button:has-text('Accept')"}},
+                {"waitText": "Consent has been accepted and processed"},
+            ],
+        }
+        plan = json.dumps({"width": 1280, "height": 800, "shots": [shot]})
+        desktop.succeed(f"echo {shlex.quote(plan)} > /tmp/plan.json")
+        _, said = desktop.execute(
+            f"losos-capture --base {URL} --plan /tmp/plan.json"
+            f" --out /tmp/{name} --user matus --password '{PASSWORD}' 2>&1",
+            timeout=1800,
+        )
+        print(said)
+        desktop.copy_from_machine(f"/tmp/{name}", "")
+
     start_all()
     box.wait_for_unit("lososd.service")
     box.wait_for_unit("nginx.service")
@@ -178,14 +182,18 @@ in
 
     with subtest("the box is claimed as the setup wizard claims it"):
         claim = json.dumps({"name": "matus", "password": PASSWORD})
-        out = box.succeed(
-            f"curl -sk -w '\\n%{{http_code}}' -X POST https://127.0.0.1/api/setup/claim"
-            f" -H 'Host: {BOX}' -H 'Content-Type: application/json' -d {shlex.quote(claim)}"
+        # From the desktop: the box takes a claim from the LAN only.
+        desktop.wait_until_succeeds(f"curl -skf {URL}/api/setup/claim | jq -e .ready", timeout=600)
+        out = desktop.succeed(
+            f"curl -sk -w '\\n%{{http_code}}' -X POST {URL}/api/setup/claim"
+            f" -H 'Content-Type: application/json' -d {shlex.quote(claim)}"
         )
         body, code = out.rsplit("\n", 1)
         assert code == "200", (code, body)
-        spare = json.loads(body)["token"]
+        box.systemctl("start losos-identity-setup.service")
+        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
         box.wait_for_unit("authelia-losos.service")
+        box.wait_for_open_port(9091)
         box.wait_for_unit("losos-cloud.service")
         box.wait_for_unit("losos-git.service")
 
@@ -200,24 +208,26 @@ in
         # The release the box's tree says it is, which its TXT record carries.
         assert version == "${import "${src}/nix/version.nix"}", version
 
-    with subtest("losos signs in with a token for the installed key"):
+    with subtest("losos signs in through LosOS Login, approved in a browser"):
         # A keychain on alice's session bus, unlocked, as a desktop has.
         alice("printf hunter2 | gnome-keyring-daemon --unlock --replace --daemonize --components=secrets")
-        alice("losos key import /etc/losos-test/secret.asc")
-        fingerprint = "${builtins.readFile "${key}/fingerprint"}".strip()
-        host = json.loads(desktop.succeed(f"curl -sk {URL}/api/access/host-key"))
-        # The Access tokens pane's request, with the spare key.
-        made = json.loads(desktop.succeed(
-            f"curl -sk -X POST {URL}/api/access/tokens -H 'Authorization: Bearer {spare}'"
-            " -H 'Content-Type: application/json'"
-            f" -d {shlex.quote(json.dumps({'name': 'desktop', 'fingerprint': fingerprint, 'scope': 'read', 'expiresInDays': None}))}"
-        ))
-        alice(f"printf '%s\\n' {made['token']} | losos login {URL} --fingerprint {host['fingerprint']}")
+        # What the box's own wizard shows for its certificate.
+        served = desktop.succeed(f"curl -sk {URL}/setup/state.json | jq -r .certificate.fingerprint").strip()
+        pin = served.removeprefix("sha256:")
+        alice(f"setsid nohup losos login {URL} --fingerprint {pin} >/tmp/login.out 2>&1 &")
+        try:
+            desktop.wait_until_succeeds("grep -q user_code= /tmp/login.out", timeout=120)
+        except Exception:
+            print(desktop.execute("cat /tmp/login.out; pgrep -af '[l]osos'")[1])
+            raise
+        printed = desktop.succeed("cat /tmp/login.out")
+        approve(next(w for w in printed.split() if "user_code=" in w), "LosOS terminal")
+        desktop.wait_until_fails("pgrep -f '[l]osos login'", timeout=300)
+        print(desktop.succeed("cat /tmp/login.out"))
         hosts = alice("losos hosts")
         assert URL in hosts, hosts
-        state = json.loads(alice("losos call GET /api/state"))
-        print(state)
-        assert state.get("hostName", state.get("hostname")) == "mattbox", state
+        me = json.loads(alice("losos call GET /api/me"))
+        assert me["name"] == "matus", me
 
     with subtest("backups pin the box and sign in to LosOS Cloud"):
         alice(
@@ -227,10 +237,8 @@ in
             " && git -c user.name=a -c user.email=a@a commit -qm first"
         )
         pinned = alice(f"losos-backup choose {BOX}").strip()
-        # What the box's own wizard shows for its certificate.
-        served = box.succeed("curl -s http://127.0.0.1/setup/state.json | jq -r .fingerprint").strip()
         assert "sha256:" + pinned.replace(":", "").lower() == served.lower(), (pinned, served)
-        desktop.fail(f"su - alice -c 'printf wrong | losos-backup sign-in cloud matus'")
+        desktop.fail("su - alice -c 'printf wrong | losos-backup sign-in cloud matus'")
         # The fallback: a password, for LosOS Cloud only.
         alice(f"printf %s {PASSWORD} | losos-backup sign-in cloud matus")
         status = json.loads(alice("losos-backup status"))
@@ -241,32 +249,8 @@ in
         desktop.wait_until_succeeds("test -s /tmp/sign-in.out", timeout=300)
         prompt = json.loads(desktop.succeed("head -n1 /tmp/sign-in.out"))
         print(prompt)
-        link = prompt["link"]
-        assert link.startswith(f"{URL}/auth/consent/openid/device-authorization?user_code="), link
-        assert link.endswith(prompt["code"]), prompt
-        plan = {
-            "width": 1280,
-            "height": 800,
-            "shots": [
-                {
-                    "name": "backups-consent",
-                    "path": link[len(URL):],
-                    "waitFor": {"text": "LosOS Desktop backups"},
-                    "steps": [
-                        {"click": {"selector": "button:has-text('Accept')"}},
-                        {"waitText": "Consent has been accepted and processed"},
-                    ],
-                },
-            ],
-        }
-        desktop.succeed(f"echo {shlex.quote(json.dumps(plan))} > /tmp/plan.json")
-        _, said = desktop.execute(
-            f"losos-capture --base {URL} --plan /tmp/plan.json"
-            f" --out /tmp/screens --user matus --password '{PASSWORD}' 2>&1",
-            timeout=1800,
-        )
-        print(said)
-        desktop.copy_from_machine("/tmp/screens", "")
+        assert prompt["link"].endswith(prompt["code"]), prompt
+        approve(prompt["link"], "LosOS Desktop backups")
         # The token is traded for this computer's credentials, and the
         # command prints which accounts it signed in to.
         desktop.wait_until_succeeds("test $(wc -l < /tmp/sign-in.out) -ge 2", timeout=300)
