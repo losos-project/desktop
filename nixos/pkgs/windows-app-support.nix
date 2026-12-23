@@ -8,9 +8,11 @@
 # Nothing of Windows is in the image or this repository: dockur fetches it
 # from Microsoft when a person first opens the app.
 #
-# - `windows-app-support` is what the app grid opens, and what each Windows
-#   app's entry runs (`windows-app-support open ID`): Windows' container,
-#   made the first time, then app-windows against it.
+# - `windows-app-support` is what each Windows app's entry runs
+#   (`windows-app-support open ID`): Windows' container, made the first
+#   time, then app-windows against it. derisk's Windows app, which the app
+#   grid opens, asks it for `status` and gives it `setup`, `start`, `stop`
+#   and `screen` (losos-app-support).
 # - `windows-app-support-setup` makes the container and the folder Windows
 #   copies its server from, and waits for the server to answer.
 # - `install.bat` in that folder, which dockur runs at Windows' first
@@ -20,10 +22,10 @@
 {
   lib,
   app-windows,
+  losos-app-support,
   windows-app-server,
   writeShellApplication,
   writeText,
-  makeDesktopItem,
   symlinkJoin,
   coreutils,
   gawk,
@@ -78,13 +80,18 @@ let
   # (windows-guest-install.nix).
   install = import ./windows-guest-install.nix { inherit writeText guestPort; };
 
+  # app-windows against this Windows, whose apps' entries run the launcher.
+  client = "app-windows --prefix windows --name Windows --server 127.0.0.1:${port} --exec windows-app-support";
+
   setup = writeShellApplication {
     name = "windows-app-support-setup";
     runtimeInputs = [
+      app-windows
       coreutils
       gawk
       jq
       libnotify
+      losos-app-support
       losos-container-pull
       podman
       podman-compose
@@ -98,7 +105,7 @@ let
       token=''${XDG_CONFIG_HOME:-$HOME/.config}/app-windows/windows/token
 
       notify() {
-        notify-send --app-name="Windows app support" --icon=computer "$1" "$2" || true
+        notify-send --app-name=Windows --icon=computer "$1" "$2" || true
       }
       mkdir -p "$state"
       rm -f "$state/problem"
@@ -195,14 +202,17 @@ let
       fi
 
       # Windows is ready when its app server answers, which it does once
-      # Windows has installed itself and run the installer above.
-      until (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; do
+      # Windows has installed itself and run the installer above. Podman
+      # opens the server's port with the container, long before that.
+      until losos-app-support windows ready 2> /dev/null; do
         if [ "$(podman inspect --format '{{.State.Status}}' -- Windows 2> /dev/null)" != running ]; then
-          notify "Windows stopped while setting up" "Open Windows app support to start it again."
+          notify "Windows stopped while setting up" "Open Windows from the app grid to start it again."
           exit 1
         fi
         sleep 10
       done
+      # Its apps in the app grid, before anyone opens one.
+      ${client} apps > /dev/null || true
       if [ -n "''${fresh:-}" ]; then
         notify "Windows is ready" "Its apps are in the app grid."
       fi
@@ -214,17 +224,21 @@ let
     runtimeInputs = [
       systemd
       app-windows
+      losos-app-support
       podman
       podman-compose
     ];
     text = ''
+      case ''${1:-} in
+        status | setup | start | stop | screen) exec losos-app-support windows "$1" ;;
+      esac
       # Windows first, its container started if it is stopped, through the
       # setup unit so it carries on while nothing here is open; then
       # app-windows, whose entries for Windows' apps run this again.
       # The setup also runs for a new image, whose server Windows needs.
       from=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support/oem/from
       if [ "$(cat "$from" 2> /dev/null)" != ${windows-app-server} ] ||
-        ! (exec 3<> /dev/tcp/127.0.0.1/${port}) 2> /dev/null; then
+        ! losos-app-support windows ready 2> /dev/null; then
         # Podman's own word for its state: "exited" once it has stopped.
         status=$(podman inspect --format '{{.State.Status}}' -- Windows 2> /dev/null || true)
         if [ -n "$status" ] && [ "$status" != running ]; then
@@ -234,18 +248,8 @@ let
         systemctl --user start --wait windows-app-support-setup.service
       fi
       [ $# -gt 0 ] || set -- show
-      exec app-windows --prefix windows --name Windows --server 127.0.0.1:${port} \
-        --exec windows-app-support "$@"
+      exec ${client} "$@"
     '';
-  };
-
-  desktopItem = makeDesktopItem {
-    name = "windows-app-support";
-    desktopName = "Windows app support";
-    comment = "Windows apps as windows of their own";
-    exec = "windows-app-support";
-    icon = "computer";
-    categories = [ "Utility" ];
   };
 
 in
@@ -255,7 +259,6 @@ symlinkJoin {
   paths = [
     launcher
     setup
-    desktopItem
   ];
   passthru = {
     inherit setup install;

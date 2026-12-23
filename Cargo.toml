@@ -13,6 +13,7 @@ members = [
     "src/losos-admin-call",
     "src/losos-agent-machine",
     "src/losos-app-machine",
+    "src/losos-app-support",
     "src/losos-backup",
     "src/losos-boxes",
     "src/losos-edge-chain",
