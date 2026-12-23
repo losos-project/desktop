@@ -225,6 +225,7 @@
           "losos-adblock"
           "losos-backup"
           "losos-boxes"
+          "losos-flatpak"
           "losos-machine-labels"
           "losos-login-bridge"
           "losos-tokens"
@@ -244,16 +245,16 @@
         # without it refuses rather than running for hours.
         // {
           boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
+          # losos-system asks for a password, and losos-vpn works, without root.
+          admin-call = pkgs.testers.runNixOSTest (import ./nixos/tests/admin-call.nix { inherit common; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
           hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
           # The same image on a legacy BIOS, started by Limine (bios.nix).
           boot-bios = pkgs.testers.runNixOSTest (import ./nixos/tests/boot-bios.nix { inherit self; });
-          # The same image with Secure Boot on: shim, the signed Limine and
-          # the signed UKI, and the Security page's check passing
-          # (secure-boot.nix).
+          # The same image with Secure Boot on: shim, the signed Limine and UKI,
+          # and the Security page's check passing (secure-boot.nix).
           secure-boot = pkgs.testers.runNixOSTest (import ./nixos/tests/secure-boot.nix { inherit self; });
-          # The start-up sound reaches a sound card, and plays backwards at
-          # shutdown (boot-sound.nix).
+          # The start-up sound plays, and backwards at shutdown (boot-sound.nix).
           boot-sound = pkgs.testers.runNixOSTest ./nixos/tests/boot-sound.nix;
           # LosOS boxes, one announcing _losos._tcp and one from before
           # that, found over mDNS and offered as applications (losos-boxes.nix).
@@ -262,9 +263,8 @@
           # beside the desktop: found by its announcement, signed in to with
           # losos, and backed up to (losos-box.nix).
           losos-box = pkgs.testers.runNixOSTest ./nixos/tests/losos-box.nix;
-          # losos-machine makes a machine from the guest template, which boots, lists its
-          # apps and sends an app's window to the host over vsock
-          # (machines.nix).
+          # losos-machine makes a machine from the guest template, which boots, lists
+          # its apps and sends an app's window to the host over vsock (machines.nix).
           machines = pkgs.testers.runNixOSTest ./nixos/tests/machines.nix;
           # A red machine reaches the host's DHCP and DNS and the internet and
           # nothing else, and the others only their own label's machines and
@@ -302,6 +302,8 @@
           # encrypted disk, kept across starts, and whose tools channel their
           # session answers (agent.nix).
           agent-machine = pkgs.testers.runNixOSTest ./nixos/tests/agent-machine.nix;
+          # `flatpak` in the host's terminal, run in the Flatpak machine.
+          flatpak-command = pkgs.testers.runNixOSTest ./nixos/tests/flatpak-command.nix;
           # Schizo mode: the kill switch before the network, the host's,
           # its names' and a machine's connections through the Tor gateway
           # to a Tor network of the test's own, and nothing out with the

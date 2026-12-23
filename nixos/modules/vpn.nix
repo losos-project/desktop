@@ -54,8 +54,18 @@ let
   };
 in
 {
+  imports = [ ./admin-call.nix ];
+
   config = lib.mkIf config.losos.machines.network.enable {
     environment.systemPackages = [ pkgs.losos-vpn ];
+
+    # Root's half of `losos-vpn set|off`.
+    losos.adminCalls.losos-vpn = {
+      command = lib.getExe pkgs.losos-vpn;
+      purpose = "change the VPN every connection goes through";
+      # systemctl, to start and stop losos-vpn.target.
+      path = [ config.systemd.package ];
+    };
 
     systemd.tmpfiles.rules = [
       "d ${stateDir} 0700 root root -"

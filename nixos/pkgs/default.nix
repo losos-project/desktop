@@ -112,11 +112,16 @@ in
   losos-eid-fetch = final.callPackage ./losos-eid-fetch.nix { };
   # Fetches the Epic Games Launcher, which no image may carry (docs/games-machine.md).
   losos-epic-fetch = final.callPackage ./losos-epic-fetch.nix { };
+  # Each Flatpak app in a libkrun machine of its own (docs/app-machines.md).
+  losos-app-machine = callWithMold ./losos-app-machine.nix { };
   # The Agent's machine's channels to the desktop, both ends (docs/agent.md).
   losos-agent-machine = callWithMold ./losos-agent-machine.nix { };
   # The host's way into its service machines: `nmcli` on the host runs in
   # the network machine (docs/network-machine.md).
   losos-vm-call = callWithMold ./losos-vm-call.nix { };
+  # Runs the OS's own commands as root for an administrator
+  # (docs/privileges.md).
+  losos-admin-call = callWithMold ./losos-admin-call.nix { };
   # The network machine's init and daemon, in place of NetworkManager there.
   losos-netd = callWithMold ./losos-netd.nix { };
   # The files machine's init and daemon: the storage it is given, mounted
@@ -136,9 +141,15 @@ in
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
   # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
   losos-machine = callWithMold ./losos-machine.nix { };
+  # `flatpak` in the host's terminal, run in the Flatpak machine
+  # (docs/hypervisor.md, "In a terminal").
+  losos-flatpak = callWithMold ./losos-flatpak.nix { };
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
   windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
+  # The download of an app support's container image, which outlasts a
+  # network that goes away.
+  losos-container-pull = final.callPackage ./container-pull.nix { };
   # Windows app support (windows-apps.nix): Windows in dockur/windows, set up
   # without asking anything, and its windows through app-windows.
   windows-app-support = final.callPackage ./windows-app-support.nix { };
@@ -149,7 +160,8 @@ in
   # gateway, each connection over Tor to the edge's onion exit.
   losos-edge-chain = callWithMold ./losos-edge-chain.nix { };
   # macOS app support (macos-apps.nix): macOS in dockur/macos, and
-  # its windows through app-windows.
+  # its windows through app-windows, or PureDarwin in QEMU.
+  puredarwin = final.callPackage ./puredarwin.nix { };
   macos-app-support = final.callPackage ./macos-app-support.nix { };
   # This repository's documentation, for reading offline; built by Node, so
   # nothing to link.

@@ -80,9 +80,11 @@ in
   # The setup, as each person's own unit, which the app starts when its
   # person has no Windows yet and which carries on while the app is closed:
   # Windows downloads and installs itself for most of an hour. Podman and
-  # newuidmap come from the PATH the user manager gives every unit.
+  # newuidmap come from the user manager's PATH, which NixOS's default one
+  # for a unit would hide.
   systemd.user.services.windows-app-support-setup = {
     description = "Set up Windows for Windows app support";
+    enableDefaultPath = false;
     serviceConfig = {
       Type = "exec";
       ExecStart = lib.getExe pkgs.windows-app-support.setup;

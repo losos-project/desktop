@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# The test itself, in the session `run` made.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+app=org.gnome.Calculator
+data=$HOME/.var/app/$app
+status=0
+ok() { printf 'ok    %s\n' "$*"; }
+wrong() {
+  printf '::error::%s\n' "$*"
+  status=1
+}
+# What an app's machine has to say of itself goes to a log of its own.
+app_does() { flatpak run "${options[@]}" --command=python3 "$app" "$data/in-app.py" "$1" 2>> "$OUT/$1.log"; }
+options=()
+trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
+
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+printf '%s\n' 'output HEADLESS-1 resolution 1280x800' 'output * bg #2b3a42 solid_color' \
+  'for_window [app_id=".*"] floating enable' > "$XDG_RUNTIME_DIR/sway.conf"
+sway --config "$XDG_RUNTIME_DIR/sway.conf" > "$OUT/sway.log" 2>&1 &
+for _ in $(seq 100); do
+  WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -d wayland-? 2> /dev/null) && break
+  sleep 0.1
+done
+SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*)
+export WAYLAND_DISPLAY SWAYSOCK
+dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_DIRS PATH
+for server in pipewire wireplumber pipewire-pulse; do
+  "$server" > "$OUT/$server.log" 2>&1 &
+  sleep 1
+done
+
+window() { swaymsg -t get_tree | jq -e --arg id "$1" '[.. | objects | select(.app_id? // "" | startswith($id))] | length > 0' > /dev/null; }
+wait_window() {
+  for _ in $(seq 600); do
+    if window "$1"; then return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
+
+flatpak --user remote-add --if-not-exists flathub "$here/../../nixos/modules/flathub.flatpakrepo"
+flatpak --user install -y --noninteractive flathub "$app" | tail -n 2
+mkdir -p "$data"
+cp "$here/in-app.py" "$data/"
+
+[ "$(flatpak run --command=id "$app" -u)" = "$(id -u)" ] && ok "the app is the person" || wrong "the app is someone else"
+code=0
+flatpak run --command=sh "$app" -c 'uname -r > /var/data/kernel; exit 7' || code=$?
+[ "$code" = 7 ] && ok "its exit status comes back" || wrong "exit status 7 came back as $code"
+kernel=$(cat "$data/data/kernel")
+[ "$kernel" != "$(uname -r)" ] && ok "its kernel is its own, $kernel" || wrong "it ran on the host's kernel"
+
+for run in 1 2; do
+  started=$(date +%s%N)
+  "$HOME/.local/share/flatpak/exports/bin/$app" > "$OUT/window.$run.log" 2>&1 &
+  if ! wait_window "$app"; then
+    wrong "no window in a minute"
+    tail -n 30 "$OUT/window.$run.log"
+    break
+  fi
+  ok "window $run opened in $((($(date +%s%N) - started) / 1000000)) ms"
+  sleep 3
+  swaymsg "[app_id=\"$app\"] focus" > /dev/null
+  wl-copy 345
+  wtype -M ctrl v -m ctrl && sleep 1 && wtype '*2' -k Return && sleep 1
+  grim "$OUT/window.$run.png"
+  wtype -M ctrl c -m ctrl && sleep 1
+  pasted=$(timeout 5 wl-paste --no-newline || true)
+  [ "$pasted" = 690 ] && ok "the clipboard goes both ways" || wrong "345*2 was copied back as '$pasted'"
+  swaymsg "[app_id=\"$app\"] kill" > /dev/null
+  wait $! && ok "the machine ended with its window" || wrong "the app ended badly: $?"
+done
+
+flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
+if wait_window "$app"; then
+  sleep 2
+  grim "$OUT/x11.png"
+  ok "an app that only knows X11 has a window"
+  swaymsg "[app_id=\"$app\"] kill" > /dev/null
+  wait $! || wrong "the X11 app ended badly: $?"
+else
+  wrong "no window for X11 in a minute"
+  tail -n 30 "$OUT/x11.log"
+fi
+
+app_does network | grep -qx connected && ok "an online app is online" || wrong "an online app is offline"
+options=(--socket=session-bus)
+names=$(app_does names)
+if grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -q 'org.freedesktop.impl' <<< "$names"; then
+  ok "it sees the portals on the bus and not what is behind them"
+else
+  wrong "the bus it sees has: $names"
+fi
+options=()
+
+echo "from the person" > "$XDG_RUNTIME_DIR/given.txt"
+flatpak run --file-forwarding --command=cat "$app" @@ "$XDG_RUNTIME_DIR/given.txt" @@ | grep -qx "from the person" &&
+  ok "a file it is opened with is its own" || wrong "it cannot read the file it was opened with"
+
+echo "to pick" > "$HOME/picked.txt"
+app_does choose > "$OUT/chosen.txt" &
+if wait_window xdg-desktop-portal-gtk; then
+  sleep 2
+  wtype "$HOME/picked.txt" && sleep 1
+  grim "$OUT/dialog.png"
+  wtype -k Return
+else
+  wrong "no file dialog in a minute"
+fi
+wait $! || wrong "the app got no file"
+if grep -qx "read=to pick" "$OUT/chosen.txt" && grep -qx "from the app" "$HOME/picked.txt"; then
+  ok "a picked file can be read and written: $(head -n 1 "$OUT/chosen.txt")"
+else
+  wrong "the picked file: $(cat "$OUT/chosen.txt" "$HOME/picked.txt")"
+fi
+
+app_does play && wrong "an app without the permission played sound"
+flatpak --user override --socket=pulseaudio "$app"
+pactl load-module module-null-sink sink_name=test > /dev/null
+pactl set-default-sink test
+timeout 60 parecord --device=test.monitor --raw --format=s16le "$OUT/sound.raw" &
+app_does play | grep -qx played || wrong "it could not play"
+kill %% && sleep 1
+loudest=$(od -An -v -w2 -td2 "$OUT/sound.raw" | sort -n | tail -n 1)
+[ "${loudest:-0}" -gt 1000 ] && ok "its sound is heard, up to $loudest" || wrong "silence: $loudest"
+rm -f "$OUT/sound.raw"
+
+flatpak --user override --unshare=network "$app"
+app_does network && wrong "an offline app is online" || ok "an app kept offline is offline"
+
+left=$(ls "$XDG_RUNTIME_DIR/losos-app-machine" "$XDG_RUNTIME_DIR/.flatpak" 2> /dev/null | grep -c '^[0-9]' || true)
+[ "$left" = 0 ] && ok "nothing is left behind" || wrong "$left folders are left behind"
+exit "$status"

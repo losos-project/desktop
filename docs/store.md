@@ -45,8 +45,9 @@ whole machine. Installs, removals and updates run in a unit of that user's
 manager, and the Store polls their output a few times a second for its progress
 bar. It reads Flathub's catalogue and icons from the machine's disk, and starts
 the machine if it is off. A machine that has just started may not be online yet,
-so whatever needs Flathub waits up to 30 seconds for its network. Installed apps open on the desktop like any machine's
-apps.
+so whatever needs Flathub waits up to 30 seconds for its network. Installed apps
+open on the desktop like any machine's apps. `flatpak` in a terminal
+[runs in the same machine](hypervisor.md#in-a-terminal) and sees the same apps.
 
 ## Opening a .flatpakref or .flatpakrepo
 

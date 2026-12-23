@@ -64,8 +64,8 @@ sys-net, its ad blocker and its firewall. The VM tests run this way.
 ## Through an edge
 
 A LosOS edge can be the PC's way out to the internet, like a VPN, so sites see
-the edge's address instead of your network's. It is off until root, or a user
-allowed by polkit, gives the PC an account on an edge:
+the edge's address instead of your network's. It is off until an administrator
+gives the PC an account on an edge, which asks for their password:
 
 ```sh
 losos-edge set <id> [<url>]   # the account's token on stdin

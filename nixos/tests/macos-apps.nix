@@ -1,13 +1,14 @@
-# macOS app support's setup (macos-apps.nix, docs/macos-apps.md) in a real
-# session of derisk's, on a computer that is not a Mac: a card says what
-# Apple's licence allows, Cancel fetches nothing, and going on is asked for
-# once.
+# macOS app support (macos-apps.nix, docs/macos-apps.md) in a real session
+# of derisk's, on a computer that is not a Mac: a card says what Apple's
+# licence allows, Cancel fetches nothing, each other answer starts its own
+# system, and the question comes once.
 #
-# Nothing of macOS is here. Podman and podman-compose are stand-ins that
-# write down what they were asked, so the test ends where the container
-# would start.
+# Nothing of macOS or PureDarwin is here. Podman, podman-compose and
+# puredarwin are stand-ins that write down what they were asked, so the test
+# ends where a download would start.
 #
-# cage stands in for a seat and a login, as in skydive.nix.
+# cage stands in for a seat and a login, as in skydive.nix. Only a session
+# with --execute shows notifications, which the card is.
 { lib, ... }:
 
 {
@@ -22,9 +23,12 @@
       '';
       # No container is there, before or after.
       podman = pkgs.writeShellScriptBin "podman" ''
+        echo "$@" >> /tmp/podman
         [ "$1" != port ] || echo "8006/tcp -> 127.0.0.1:8006"
       '';
-      support = pkgs.macos-app-support.override { podman-compose = compose; };
+      puredarwin = pkgs.writeShellScriptBin "puredarwin" ''
+        echo "$@" >> /tmp/puredarwin
+      '';
       # One request to derisk's socket, its answer printed.
       ask = pkgs.writers.writePython3Bin "ask-derisk" { } ''
         import socket
@@ -38,7 +42,18 @@
       '';
     in
     {
-      nixpkgs.overlays = [ (import ../pkgs) ];
+      imports = [ ../modules/macos-apps.nix ];
+      nixpkgs.overlays = [
+        (import ../pkgs)
+        (_: prev: {
+          macos-app-support = prev.macos-app-support.override {
+            inherit puredarwin;
+            podman-compose = compose;
+          };
+        })
+      ];
+      # The module wants the real one there; the stand-in is found first.
+      virtualisation.podman.enable = true;
 
       users.users.alice = {
         isNormalUser = true;
@@ -47,15 +62,14 @@
       services.cage = {
         enable = true;
         user = "alice";
-        program = "${lib.getExe pkgs.derisk} session";
+        program = "${lib.getExe pkgs.derisk} session --execute";
         environment.WLR_RENDERER = "pixman";
       };
       environment.systemPackages = [
         ask
-        podman
-        support.setup
+        (lib.hiPrio podman)
       ];
-      # The setup only asks whether it may use KVM.
+      # Both only ask whether it may use KVM.
       systemd.tmpfiles.rules = [ "f /dev/kvm 0666 root root -" ];
 
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
@@ -68,8 +82,8 @@
     import json
     import shlex
 
-    ACCEPTED = "/home/alice/.local/state/macos-app-support/not-a-mac-accepted"
-    SETUP = "pgrep -u alice -f macos-app-support-setup"
+    STATE = "/home/alice/.local/state/macos-app-support"
+    APP = "pgrep -u alice -f bin/macos-app-support"
 
 
     def derisk(method, **params):
@@ -78,25 +92,23 @@
         return json.loads(answer)
 
 
-    def set_up():
+    def launch(*args):
         machine.succeed(
             "systemd-run --uid=alice --setenv=XDG_RUNTIME_DIR=/run/user/1000"
             " --setenv=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
             " --setenv=HOME=/home/alice --setenv=PATH=/run/current-system/sw/bin"
-            " macos-app-support-setup"
+            f" macos-app-support {' '.join(args)}"
         )
 
 
     def press(name):
-        def shown(_last):
-            return bool(derisk("find", role="button", name=name)["result"])
+        def button(_last=False):
+            return derisk("find", role="button", name=name)["result"]["elements"]
 
-        retry(shown, timeout_seconds=300)
+        retry(lambda last: bool(button()), timeout_seconds=300)
         machine.sleep(5)
         machine.screenshot(name.lower().replace(" ", "-"))
-        print(derisk("find", role="button", name=name))
-        element = derisk("find", role="button", name=name)["result"][0]
-        print(derisk("act", element=element["id"], action="click"))
+        assert derisk("act", element=button()[0]["id"], action="click")["ok"]
 
 
     # Without KVM everything takes minutes, and cage can start before udev has
@@ -108,22 +120,29 @@
         "runuser -u alice -- ask-derisk '{\"method\": \"tree\"}' | grep -q '\"ok\":true'", timeout=900
     )
 
+    # The tour of a first login covers the card and takes its clicks.
+    press("Skip tour")
+
     with subtest("Cancel leaves everything as it was"):
-        set_up()
+        launch()
         press("Cancel")
-        machine.wait_until_fails(SETUP, timeout=120)
-        machine.fail("test -e /tmp/composed", f"test -e {ACCEPTED}")
+        machine.wait_until_fails(APP, timeout=120)
+        machine.fail("test -e /tmp/composed", "test -e /tmp/puredarwin", f"test -e {STATE}")
 
-    with subtest("Set up anyway starts the container"):
-        set_up()
-        press("Set up anyway")
-        machine.wait_until_succeeds("grep -q 'up --detach' /tmp/composed", timeout=120)
-        machine.succeed(f"test -e {ACCEPTED}")
-        machine.wait_until_fails(SETUP, timeout=120)
+    with subtest("PureDarwin opens, and is not asked about again"):
+        launch()
+        press("Use PureDarwin")
+        machine.wait_until_succeeds("grep -qx show /tmp/puredarwin", timeout=120)
+        launch()
+        machine.wait_until_succeeds("[ $(grep -cx show /tmp/puredarwin) = 2 ]", timeout=120)
+        machine.fail("test -e /tmp/composed")
 
-    with subtest("it is not asked again"):
-        machine.succeed("rm /tmp/composed")
-        set_up()
+    with subtest("macOS is set up once chosen instead"):
+        launch("choose")
+        press("Set up macOS anyway")
         machine.wait_until_succeeds("grep -q 'up --detach' /tmp/composed", timeout=120)
+        machine.succeed(f"test -e {STATE}/not-a-mac-accepted")
+        machine.wait_until_succeeds("grep -q '^port ' /tmp/podman", timeout=120)
+        machine.succeed("[ $(grep -cx show /tmp/puredarwin) = 2 ]")
   '';
 }

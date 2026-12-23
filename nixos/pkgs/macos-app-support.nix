@@ -8,13 +8,14 @@
 #
 # Nothing of macOS is in the image or this repository: dockur fetches it
 # from Apple when a person first opens the app. Apple's licence lets macOS
-# run only on Apple hardware, in a virtual machine or not. On a computer
-# whose firmware does not say Apple made it, the setup says so and fetches
-# nothing until the person chooses to go on.
+# run only on Apple hardware, in a virtual machine or not. A computer whose
+# firmware does not say Apple made it is asked first: PureDarwin
+# (puredarwin.nix), which may run anywhere, or macOS all the same.
 #
 # - `macos-app-support` is what the app grid opens, and what each macOS
 #   app's entry runs (`macos-app-support open ID`): macOS's container,
 #   made the first time, then app-windows against it.
+# - `macos-app-support-choose` is that question (macos-app-support-choose.sh).
 # - `macos-app-support-setup` makes the container and the folder macOS
 #   shares with it, and waits for macOS's app server to answer.
 # - `/Volumes/shared/install` inside macOS builds and installs
@@ -31,7 +32,9 @@
   gawk,
   jq,
   libnotify,
+  losos-container-pull,
   podman-compose,
+  puredarwin,
   systemd,
   xdg-utils,
 }:
@@ -127,10 +130,12 @@ let
   setup = writeShellApplication {
     name = "macos-app-support-setup";
     runtimeInputs = [
+      choose
       coreutils
       gawk
       jq
       libnotify
+      losos-container-pull
       xdg-utils
       # Podman is the person's own, from the image's PATH, beside the
       # setuid newuidmap it needs.
@@ -147,28 +152,20 @@ let
       notify() {
         notify-send --app-name="macOS app support" --icon=computer "$1" "$2" || true
       }
-      trap 'notify "macOS could not be set up" "See journalctl --user -u macos-app-support-setup."' ERR
+      mkdir -p "$state"
+      rm -f "$state/problem"
+      trap 'notify "macOS could not be set up" "$(cat "$state/problem" 2> /dev/null || echo "See journalctl --user -u macos-app-support-setup.")"' ERR
 
       exists() {
         podman ps --all --format '{{.Names}}' | grep -x macOS > /dev/null
       }
 
+      # Started without the launcher, it is still not set up unasked.
+      [ "$(macos-app-support-choose)" = macos ] || exit 1
+
       if ! exists && ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
         notify "macOS could not be set up" "This PC has no hardware virtualisation (KVM) for macOS to run on. It may be off in the firmware, or, in a virtual machine, on the host."
         exit 1
-      fi
-
-      # Apple's licence: macOS on Apple hardware only. Elsewhere the person
-      # decides, once, on a card that waits for them; closing it is a no.
-      accepted=$state/not-a-mac-accepted
-      vendor=$(cat /sys/class/dmi/id/sys_vendor 2> /dev/null || true)
-      if [ "$vendor" != "Apple Inc." ] && ! [ -e "$accepted" ]; then
-        answer=$(notify-send --app-name="macOS app support" --icon=computer \
-          --expire-time=0 --action=go-on="Set up anyway" --action=stop="Cancel" \
-          "This PC is not a Mac" "Apple's licence allows macOS only on Apple hardware, so running it here breaks that licence." || true)
-        [ "$answer" = go-on ] || exit 1
-        mkdir -p "$state"
-        touch "$accepted"
       fi
 
       # The token app-windows here and the server in macOS share.
@@ -224,7 +221,7 @@ let
         mv "$compose.new" "$compose"
 
         notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in the browser for its Setup Assistant."
-        # Podman pulls dockur's image the first time.
+        losos-container-pull ${image} "$state"
         podman-compose --file "$compose" up --detach
         fresh=1
       fi
@@ -253,16 +250,34 @@ let
     '';
   };
 
+  choose = writeShellApplication {
+    name = "macos-app-support-choose";
+    runtimeInputs = [
+      coreutils
+      libnotify
+    ];
+    text = builtins.readFile ./macos-app-support-choose.sh;
+  };
+
   launcher = writeShellApplication {
     name = "macos-app-support";
     runtimeInputs = [
       systemd
       app-windows
+      choose
+      puredarwin
       # Podman is the person's own, from the image's PATH, beside the
       # setuid newuidmap it needs.
       podman-compose
     ];
     text = ''
+      if [ "''${1:-}" = choose ]; then
+        macos-app-support-choose forget
+        shift
+      fi
+      system=$(macos-app-support-choose)
+      [ "$system" = macos ] || exec puredarwin show
+
       # macOS first, its container started if it is stopped, through the
       # setup unit so it carries on while nothing here is open; then
       # app-windows, whose entries for macOS's apps run this again.
@@ -290,6 +305,10 @@ let
     exec = "macos-app-support";
     icon = "computer";
     categories = [ "Utility" ];
+    actions.choose = {
+      name = "Choose PureDarwin or macOS";
+      exec = "macos-app-support choose";
+    };
   };
 
 in
@@ -299,6 +318,7 @@ symlinkJoin {
   paths = [
     launcher
     setup
+    puredarwin
     desktopItem
   ];
   passthru = {

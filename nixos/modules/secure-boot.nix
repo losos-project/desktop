@@ -36,9 +36,9 @@ let
   # on, whether LosOS's certificate is in the MOK list or waiting to be,
   # and the code MokManager will ask for. `losos-secure-boot enroll`, as
   # root, asks shim to enroll the certificate at the next start, and
-  # `cancel` takes the request back; Settings runs them through
-  # losos-secure-boot-{enroll,cancel}.service, so polkit asks an
-  # administrator first.
+  # `cancel` takes the request back; Settings has
+  # losos-system start losos-secure-boot-{enroll,cancel}.service for them, so
+  # polkit asks an administrator first.
   command = pkgs.writeShellApplication {
     name = "losos-secure-boot";
     runtimeInputs = [
