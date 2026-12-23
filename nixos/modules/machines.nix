@@ -305,7 +305,7 @@ in
     description = ''
       Machines the host makes by itself, by name, for a part of the OS that
       runs in a machine of its own rather than on the host, such as
-      flatpak-machine.nix's Flatpak machine. Each is made once, at the first
+      danube-machine.nix's browser machine. Each is made once, at the first
       boot that declares it, the way a person would make it with
       `losos-machine create`; one its owner has removed since is not made again.
     '';

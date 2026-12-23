@@ -156,11 +156,12 @@ working part.
   virt-manager is not filtered, and on a PC with a public address a red machine
   is not kept from it. A new label applies at the machine's next start
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
-- The Flatpak machine. Flatpaks move off the host only for administrators,
-  because anyone else would get an unexpected password dialog. Other users copy
-  their `~/.var/app` in by hand, and the host copy stays until its owner
-  deletes it. Flatpak apps in the machine draw in software, so Flathub games
-  run slower than on the host.
+- [App machines](app-machines.md). Flatpak apps draw in software, so Flathub
+  games run slower than they would on the host's graphics card. Screen
+  sharing, the camera and the secret portal don't work in them, because an
+  open file cannot cross into a machine. Apps leave the old Flatpak machine by
+  themselves only for administrators, because anyone else would get an
+  unexpected password dialog.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only
   been read. The Linux tools CD's `setup.sh` has not run in any distribution.
