@@ -7,9 +7,10 @@ a window of its own here, beside the desktop's own. It does for macOS what
 
 > [!IMPORTANT]
 > Apple's licence lets macOS run only on Apple hardware, in a virtual
-> machine or not. macOS app support starts only on a computer whose
-> firmware says Apple made it, such as an Intel Mac running LosOS. Nothing
-> of macOS is in the image: it downloads from Apple the first time.
+> machine or not. On a computer whose firmware does not say Apple made it,
+> macOS app support says so and asks before it does anything. Going on there
+> breaks Apple's licence, and that is the person's own decision. Nothing of
+> macOS is in the image: it downloads from Apple the first time.
 
 ## What happens the first time
 
@@ -17,17 +18,22 @@ Opening **macOS app support** from the app grid runs
 `macos-app-support`, which starts the person's own
 `macos-app-support-setup` unit:
 
-1. It checks that the computer is a Mac and that it has KVM.
-2. It makes a token that the app server in macOS and `app-windows` here
+1. It checks that the computer has KVM. In a virtual machine, that needs
+   nested virtualisation turned on in the host.
+2. On a computer that is not a Mac, a card says what Apple's licence allows
+   and waits for **Set up anyway** or **Cancel**. Closing the card cancels.
+   Going on is remembered in `~/.local/state/macos-app-support`, so it asks
+   once.
+3. It makes a token that the app server in macOS and `app-windows` here
    share, in `~/.config/app-windows/macos/token`.
-3. It writes a container of the person's own, with
+4. It writes a container of the person's own, with
    [dockur/macos](https://github.com/dockur/macos) 3.12, and starts it
    with rootless Podman and podman-compose. Its disk is in
    `~/.local/share/macos-app-support`. It gets half the computer's memory
    (4 to 16 GB) and half its processors (2 to 8).
-4. dockur downloads macOS 15's recovery from Apple's servers and installs
+5. dockur downloads macOS 15's recovery from Apple's servers and installs
    it. That takes most of an hour.
-5. macOS's own screen opens in the browser, for its Setup Assistant.
+6. macOS's own screen opens in the browser, for its Setup Assistant.
 
 When the Setup Assistant is done, one command in macOS's Terminal
 installs the app server:
@@ -66,7 +72,7 @@ sudo mount_9p shared && /Volumes/shared/install
 
 ## Graphics
 
-Where the Mac has a GPU render node, the container gets `/dev/dri` and
+Where the computer has a GPU render node, the container gets `/dev/dri` and
 dockur's `GPU=Y`. macOS then draws with
 [Reims vGPU](https://github.com/steelbrain/reims-vgpu): macOS's own
 `AppleParavirtGPU` driver sends Metal, which the host runs on its GPU
