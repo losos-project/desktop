@@ -4,8 +4,8 @@
 # to the templates as losos-flatpak and has the host make as the machine
 # `flatpak`, labelled purple. Its apps are on the desktop as that
 # machine's, in the palette whether it runs or not; picking one starts it.
-# The host's Store installs them there, and Settings' Privacy page changes
-# their permissions there.
+# The host's Store installs them there, Settings' Privacy page changes
+# their permissions there, and `flatpak` in a terminal runs there.
 #
 # Flatpak ran on the host before, so a host that updates into this may
 # have apps and their data where the host kept them. They move into the
@@ -44,12 +44,18 @@ in
     service = true;
   };
 
+  # `flatpak` on the host is the machine's, run there with this terminal
+  # (docs/hypervisor.md, "In a terminal"): the same apps as the Store's.
+  #
   # `flatkvm run --losos <app>` runs one app in a copy of the Flatpak
   # machine (docs/hypervisor.md, "One machine per app"). The copy's disks are
   # in /var/lib/flatkvm/<uid>, not in a home folder, which libvirt's QEMU
   # runs as another user and cannot enter: the folder is sticky and open to
   # everyone like /tmp, and flatkvm makes each person's own inside it.
-  environment.systemPackages = [ pkgs.flatkvm ];
+  environment.systemPackages = [
+    pkgs.losos-flatpak
+    pkgs.flatkvm
+  ];
   systemd.tmpfiles.rules = [ "d /var/lib/flatkvm 1777 root root -" ];
 
   # The apps the host had installed for everyone. /var/lib/flatpak is

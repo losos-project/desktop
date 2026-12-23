@@ -138,6 +138,9 @@ in
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
   # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
   losos-machine = callWithMold ./losos-machine.nix { };
+  # `flatpak` in the host's terminal, run in the Flatpak machine
+  # (docs/hypervisor.md, "In a terminal").
+  losos-flatpak = callWithMold ./losos-flatpak.nix { };
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
   windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
