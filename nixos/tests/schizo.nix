@@ -194,6 +194,8 @@ in
 
       losos.adblock.lists = lib.mkForce [ "/etc/losos-adblock/test-list" ];
       environment.etc."losos-adblock/test-list".text = "||ads.example^\n";
+      # The router's resolver is the only one, and speaks plain DNS.
+      losos.adblock.encryptedDns.mode = "off";
 
       # The gateway's Tor knows the test network's authority instead of
       # the real ones.
