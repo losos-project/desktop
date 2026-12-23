@@ -33,7 +33,7 @@
     # desktop wants.
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
 
-    # derisk, mcsapi and flatkvm, the repositories the OS builds its own
+    # derisk and mcsapi, the repositories the OS builds its own
     # programs from. git+https rather than github:, for the api.github.com
     # reason nixpkgs gives above. flake = false, because their sources are
     # what is wanted and some have no flake.nix: as sources they all behave
@@ -52,10 +52,8 @@
     # store path when both run.
     derisk.url = "git+https://github.com/losos-project/derisk?shallow=1";
     mcsapi.url = "git+https://github.com/losos-project/mcsapi?shallow=1";
-    flatkvm.url = "git+https://github.com/losos-project/flatkvm?ref=main&shallow=1";
     derisk.flake = false;
     mcsapi.flake = false;
-    flatkvm.flake = false;
 
     # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix):
     # their dependencies once, then each program on top. A source like the
@@ -88,7 +86,6 @@
       # never fetches them a second way.
       derisk,
       mcsapi,
-      flatkvm,
       crane,
     }:
     let
@@ -188,7 +185,7 @@
           losos-desktop-sign = self.legacyPackages.${system}.losos-desktop-sign;
           uki = build.uki;
           toplevel = build.toplevel;
-          # Packages of their own (derisk, flatkvm, ...) are reached
+          # Packages of their own (derisk, ...) are reached
           # through legacyPackages below, which `nix build .#<name>` falls
           # back to.
           default = build.disk;
@@ -221,11 +218,9 @@
           "losos-swap"
           "losos-windows-installer"
           "derisk"
-          "flatkvm"
           "losos-adblock"
           "losos-backup"
           "losos-boxes"
-          "losos-flatpak"
           "losos-machine-labels"
           "losos-login-bridge"
           "losos-tokens"
@@ -302,8 +297,11 @@
           # encrypted disk, kept across starts, and whose tools channel their
           # session answers (agent.nix).
           agent-machine = pkgs.testers.runNixOSTest ./nixos/tests/agent-machine.nix;
-          # `flatpak` in the host's terminal, run in the Flatpak machine.
-          flatpak-command = pkgs.testers.runNixOSTest ./nixos/tests/flatpak-command.nix;
+          # A Flatpak app opened by its launcher runs in a libkrun machine of
+          # its own, and what the Flatpak machine had comes to the host once
+          # (flatpak-apps.nix).
+          flatpak-apps = pkgs.testers.runNixOSTest ./nixos/tests/flatpak-apps.nix;
+          flatpak-leave-machine = pkgs.testers.runNixOSTest ./nixos/tests/flatpak-leave-machine.nix;
           # Schizo mode: the kill switch before the network, the host's,
           # its names' and a machine's connections through the Tor gateway
           # to a Tor network of the test's own, and nothing out with the

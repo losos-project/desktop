@@ -1,8 +1,8 @@
 # The LosOS guest: the machine template for a person's own apps
 # (docs/hypervisor.md, "The guest template"). common.nix is the machine;
-# this adds derisk's Calculator. Flatpak is not here: Flatpak apps have a
-# machine of their own, flatpak.nix, so there is one place they are
-# installed, updated and given permissions.
+# this adds derisk's Calculator. Flatpak is not here: its apps are the
+# host's, each in a machine of its own (modules/flatpak-apps.nix), so there
+# is one place they are installed, updated and given permissions.
 { pkgs, ... }:
 
 let
