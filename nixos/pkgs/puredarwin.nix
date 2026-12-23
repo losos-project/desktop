@@ -1,0 +1,51 @@
+# PureDarwin for macOS app support (docs/macos-apps.md#puredarwin): a free
+# system built from Apple's open-source Darwin, with frameworks of its own
+# that run some Mac apps. Apple's licence has no say in where it runs, so it
+# is what a PC that is not a Mac is offered first.
+#
+# One release is named here with its checksum. Each person downloads it from
+# PureDarwin's own releases the first time and keeps a disk of their own.
+# `puredarwin` (puredarwin.sh) makes that disk and runs it in QEMU, with
+# virt-viewer showing its screen as one window.
+{
+  writeShellApplication,
+  coreutils,
+  curl,
+  e2fsprogs,
+  gawk,
+  libnotify,
+  qemu_kvm,
+  socat,
+  systemd,
+  util-linux,
+  virt-viewer,
+  zstd,
+}:
+
+let
+  version = "2026.12.1";
+  image = "puredarwin-wayland-${version}.20261218.1115.111aea1-x86_64.img.zst";
+in
+writeShellApplication {
+  name = "puredarwin";
+  runtimeInputs = [
+    coreutils
+    curl
+    e2fsprogs
+    gawk
+    libnotify
+    # The QEMU libvirt runs, already in the image.
+    qemu_kvm
+    socat
+    systemd
+    util-linux
+    virt-viewer
+    zstd
+  ];
+  text = ''
+    url=https://github.com/PureDarwin/PureDarwin/releases/download/v${version}/${image}
+    sha256=f5fa46c6b9d020dc620112a17ca6a8884155ef7126f69f01c43343f9d4d598a7
+    firmware=${qemu_kvm}/share/qemu
+  ''
+  + builtins.readFile ./puredarwin.sh;
+}

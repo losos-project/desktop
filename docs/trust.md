@@ -56,6 +56,11 @@ input is pinned.
   Microsoft's signature, and they are the first code a PC with
   [Secure Boot](secure-boot.md) runs from the ESP. shim also trusts Fedora's
   certificate, as any machine trusting Microsoft's third-party CA already does.
+- PureDarwin, only for a person who picks it in
+  [macOS app support](macos-apps.md#puredarwin). It is a prebuilt system
+  image from PureDarwin's GitHub releases, at the version and checksum in
+  `nixos/pkgs/puredarwin.nix`. It runs in a virtual machine of that person's
+  own, and nothing of it is in the image.
 - Flathub, for apps installed later. Its repo file, with the signing key every
   install is checked against, is `nixos/modules/flathub.flatpakrepo` in this
   tree. The image adds the remote from that copy at boot and never fetches the
