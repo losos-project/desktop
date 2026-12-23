@@ -362,6 +362,39 @@ host.
   must be off, because the disk is added to its definition, so a move that
   finds it running waits for the next boot or sign-in.
 
+### In a terminal
+
+`flatpak` on the host is the machine's, run there, so `flatpak list` shows the
+apps the Store shows and `flatpak install` adds to them. It starts the machine
+if it is off, which takes as long as the machine takes to boot, and the machine
+powers itself off again when it has been idle for ten minutes. An administrator
+is not asked for anything. Anyone else is asked for an administrator's
+password, because it goes through libvirt.
+
+It behaves like a program on the host:
+
+- In a terminal, the command gets one in the machine with the same size and
+  `TERM`, so questions, progress bars and Ctrl-C work. Otherwise its input,
+  output and errors are pipes, as `flatpak list | grep` expects.
+- Its exit status is the command's.
+- A `.flatpakref`, `.flatpakrepo` or `.flatpak` file named on the command line
+  is copied into the machine for as long as the command runs, so
+  `flatpak install ./app.flatpakref` works.
+
+The machine has none of the host's other files. `flatpak run <app> photo.png`
+does not find the photo, and paths given to `flatpak override` are the
+machine's.
+
+`src/losos-flatpak` has both halves. A machine keeps the template it was made
+from, so nothing in the template is needed: the host writes the machine's half,
+`losos-flatpak-guest`, to the machine's `/run` with the guest agent, once per
+boot, and starts it with a random token. It connects back to the host over
+vsock. The host takes the connection only from the machine's own address and
+only with the token, then both sides speak `losos-vm-call`'s frames. The command
+runs as the machine's user, in a unit of that user's manager, like the Store's.
+The unit stops if the host's `flatpak` is interrupted.
+`nixos/tests/flatpak-command.nix` checks all of it.
+
 ### One machine per app
 
 flatkvm can instead run one Flatpak app in a machine of its own:
