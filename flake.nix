@@ -324,9 +324,8 @@
           # Windows app support's containers and macOS app support's question.
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
-          # The games machine's template lists both launchers, so the
-          # palette offers them before the machine has ever run
-          # (games-machine.nix).
+          # The games machine's template lists both launchers, so the palette
+          # offers them before the machine has ever run (games-machine.nix).
           games-machine =
             let
               templates = config.system.build.machineTemplates;
