@@ -35,7 +35,7 @@ let
   # The box's tree at the pinned commit. Imported, not only built: its
   # modules are this test's box.
   src = (hostPkgs.callPackage ../pkgs/losos.nix { }).box;
-  lososPkgs = import "${src}/nix/packages.nix" { pkgs = hostPkgs; };
+  lososPkgs = import ./losos-box-packages.nix { inherit hostPkgs src; };
 
   password = "Correct-Horse-Battery-9";
 
