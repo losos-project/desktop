@@ -350,8 +350,8 @@
           # takes a machine through battery and back through AC, and every
           # setting powertop changed is back as it was (power.nix).
           power = pkgs.testers.runNixOSTest ./nixos/tests/power.nix;
-          # Skydive local overlay, Guide-mode input gating, clean screenshots and
-          # local-only inference/voice environment defaults (skydive.nix).
+          # Skydive in a derisk session: typed and spoken requests, Stop in
+          # the middle of one, and guide mode refusing input (skydive.nix).
           skydive = pkgs.testers.runNixOSTest ./nixos/tests/skydive.nix;
         }
         # The installer ISO under UEFI, legacy BIOS and Secure Boot.
