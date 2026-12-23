@@ -213,7 +213,7 @@ in
       as test -d "$home"
       key=$home/.local/share/losos/agent-machine.key
       if ! as test -e "$key"; then
-        as sh -c 'umask 077 && mkdir -p "''${1%/*}" && head -c 32 /dev/urandom | base64 -w0 > "$1"' sh "$key"
+        as ${pkgs.runtimeShell} -c 'umask 077 && mkdir -p "''${1%/*}" && head -c 32 /dev/urandom | base64 -w0 > "$1"' sh "$key"
         # A disk whose key is gone opens for no one.
         rm -f "$disk"
       fi
