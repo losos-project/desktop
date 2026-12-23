@@ -81,12 +81,12 @@ serial=emulator-$port
 
 say() { printf '%s\n' "$*" >&2; }
 
-# What the setup is doing, in words, for `status` to show.
-progress() { printf '%s\n' "$*" > "$state/setup.new" && mv "$state/setup.new" "$state/setup"; }
+# What the setup is doing, in words, and its percentage, for `status`.
+progress() { printf '%s\n' "$@" > "$state/setup.new" && mv "$state/setup.new" "$state/setup"; }
 
 json() {
   jq -cn --arg state "$1" --arg detail "${2:-}" --arg serial "$serial" \
-    '{state: $state, detail: $detail, serial: $serial}'
+    '($detail / "\n") as [$words, $percent] | {state: $state, detail: ($words // ""), percent: ($percent // "null" | fromjson), serial: $serial}'
 }
 
 # The Pixel's data partition, where its apps and their data live, in GiB.
@@ -131,7 +131,7 @@ fetch() {
   curl -fsSL --retry 5 -C - -o "$file" "$url" &
   local curl=$!
   while kill -0 "$curl" 2> /dev/null; do
-    progress "Downloading $what: $(numfmt --to=iec "$(size_of "$file")") of $(numfmt --to=iec "$size")"
+    progress "Downloading $what: $(numfmt --to=iec "$(size_of "$file")") of $(numfmt --to=iec "$size")" $(($(size_of "$file") * 100 / size))
     sleep 1
   done
   if ! wait "$curl"; then
