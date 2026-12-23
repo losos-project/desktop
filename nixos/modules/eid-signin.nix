@@ -152,8 +152,7 @@ in
         };
 
         # Downloads the eID klient for the machine, when losos-eid-signin
-        # starts it (an administrator's to allow, as polkit asks for any unit
-        # started by hand) and weekly after, for the Ministry's updates.
+        # starts it through losos-system (an administrator's to allow) and weekly after, for the Ministry's updates.
         # As nobody in particular: the download is unpacked, never run,
         # here.
         systemd.services.losos-eid-fetch = {

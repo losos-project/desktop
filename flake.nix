@@ -245,6 +245,8 @@
         # without it refuses rather than running for hours.
         // {
           boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
+          # losos-system asks for a password, and losos-vpn works, without root.
+          admin-call = pkgs.testers.runNixOSTest (import ./nixos/tests/admin-call.nix { inherit common; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
           hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
           # The same image on a legacy BIOS, started by Limine (bios.nix).
@@ -254,8 +256,7 @@
           secure-boot = pkgs.testers.runNixOSTest (import ./nixos/tests/secure-boot.nix { inherit self; });
           # hibernate is gone with hibernate.nix: the locked-down kernel
           # refuses to hibernate (kernel-hardening.nix).
-          # The start-up sound reaches a sound card, and plays backwards at
-          # shutdown (boot-sound.nix).
+          # The start-up sound plays, and backwards at shutdown (boot-sound.nix).
           boot-sound = pkgs.testers.runNixOSTest ./nixos/tests/boot-sound.nix;
           # LosOS boxes, one announcing _losos._tcp and one from before
           # that, found over mDNS and offered as applications (losos-boxes.nix).

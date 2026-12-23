@@ -19,7 +19,7 @@ fi
 # Not where nixos/tests/eid-signin.nix runs the machine's half itself.
 if systemctl cat "$machine" >/dev/null 2>&1 && ! systemctl -q is-active "$machine"; then
   echo "Downloading the eID klient for the eID machine. An administrator is asked to allow it."
-  systemctl start losos-eid-fetch.service
+  losos-system start losos-eid-fetch.service
   for _ in $(seq 60); do
     systemctl -q is-active "$machine" && break
     sleep 1
