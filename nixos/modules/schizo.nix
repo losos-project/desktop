@@ -257,6 +257,8 @@ let
           echo "$mode"
           ;;
         on | off)
+          # polkit refuses systemctl to everyone but root (system-control.nix).
+          [ "$(id -u)" = 0 ] || exec losos-system start "losos-schizo@$1.service"
           exec systemctl start "losos-schizo@$1.service"
           ;;
         status)
@@ -453,10 +455,8 @@ in
       after = [ "losos-schizo-network.service" ];
     };
 
-    # `losos-schizo on|off`, which Settings runs through
-    # losos-schizo@on.service, so polkit asks an administrator, as for any
-    # unit started by hand. NetworkManager takes each link down and up again
-    # afterwards, so each comes back with the MAC address the mode gives it.
+    # What `losos-schizo on|off` and Settings have losos-system start. Each
+    # link goes down and up again, for the MAC address the mode gives it.
     systemd.services."losos-schizo@" = {
       description = "Turn schizo mode %i";
       path = [

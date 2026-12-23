@@ -2337,6 +2337,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-admin-call"
+version = "0.1.0"
+dependencies = [
+ "losos-vm-call",
+ "miette",
+ "nix",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "losos-agent-machine"
 version = "0.1.0"
 dependencies = [

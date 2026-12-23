@@ -15,6 +15,7 @@
     ./hardware.nix
     ./nvidia.nix
     ./system-control.nix
+    ./admin-call.nix
     ./libvirt.nix
     ./machine-labels.nix
     ./machines.nix

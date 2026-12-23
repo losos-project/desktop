@@ -1,0 +1,111 @@
+# What needs elevated privileges
+
+Most of LosOS runs as you, and what doesn't is on this page: the actions that
+ask for a password, the ones an administrator gets without being asked, and the
+services and programs that run as root.
+
+polkit makes these decisions. An administrator is a member of `wheel`, as the
+account [Setup](first-boot.md) makes is. Everyone else can still do anything
+that asks for an administrator, by having one type their password in
+[the dialog](sign-in.md#polkit-and-losos-system).
+
+## What asks for a password
+
+| Action | Where | How it runs |
+| --- | --- | --- |
+| Turn [schizo mode](schizo-mode.md) on or off | Settings › Network, `losos-schizo on\|off` | `losos-system start losos-schizo@…` |
+| Change [encrypted DNS](adblock.md) | Settings › Network | `losos-system start losos-adblock-encrypted-dns@…` |
+| Change the [update cadence](releases.md#choosing-a-cadence) | Settings › System | `losos-system start losos-update-channel@…` |
+| Enroll the [Secure Boot](secure-boot.md) key, or take that back | Settings › System | `losos-system start losos-secure-boot-enroll` or `-cancel` |
+| Reserve the graphics card for the [gaming machine](gaming-machine.md) | Terminal | `losos-system start losos-gaming-reserve@…` |
+| Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
+| Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
+| Install an update now | Terminal | `losos-system update` |
+| Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call` |
+| Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call` |
+| Reset the computer | Settings › System | `systemctl start factory-reset.target`, which asks every time |
+| [Join a company](company.md), or leave it | `losos-login-bridge join\|leave` | its own service, which asks every time |
+| Add, remove or change [someone else's account](users.md) | Settings › Users | `homectl` |
+| Sign someone else out | Settings › Users | `loginctl` |
+| Enroll a fingerprint | Settings › Sign-in | fprintd, which asks for your own password |
+| Change the computer's name, time zone or language | Terminal | `hostnamectl`, `timedatectl`, `localectl` |
+| Manage the system's machines as a standard user | Machines, `virsh` | libvirt |
+
+An answer counts for a few minutes, except where the table says it asks every
+time.
+
+## What an administrator isn't asked for
+
+- Managing the system's [machines](hypervisor.md) through libvirt. A machine
+  can be given any of the host's disks, so this is worth as much as root.
+- Installing, updating and removing Flatpak apps for everyone.
+- Setting up printers.
+
+Whoever is signed in at the screen can, without being asked, restart or shut
+down the computer, restart into the firmware's settings, use security keys and
+smart cards, and pause background work with their own
+[focus mode](focus-mode.md). Members of `networkmanager`, which Setup and
+Settings put new accounts in, can change networks. Everyone can change their
+own account's name, password and security keys.
+
+## What is refused
+
+polkit refuses `systemctl start`, `stop`, `restart`, `reload`, `enable` and
+`daemon-reload` on the system, and `systemd-run` and `run0`, to everyone except
+root and the `losos-system` service. An administrator is refused too, without
+being asked for a password: the error is "Access denied". The exceptions are
+the factory reset and focus mode. [System control](system-control.md) says why,
+and what to use instead.
+
+`systemctl --user` works as anywhere else, because your own units run as you.
+
+## What runs as root
+
+These services need root, or a capability only root starts with. The image's
+other services run as accounts of their own, such as the ad blocker, the lender
+of security keys, the update source, Skydive's speech recognition and
+`losos-system` itself.
+
+| Services | Why |
+| --- | --- |
+| `derisk-display-manager`, `derisk-setup` | start sessions as the person who signs in, and make the first account |
+| `systemd-sysupdate`, `losos-limine-*`, `losos-boot-order`, `losos-secure-boot-*` | write the system partitions, the boot partition and the firmware's variables |
+| `losos-update-channel@` | writes the system's settings in `/var/lib/losos` |
+| `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
+| `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |
+| `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd`, `losos-flatpak-move` | make and start the system's machines |
+| `losos-schizo*`, `losos-net-*`, `losos-network-links`, `losos-vpn-network`, `losos-edge-*`, `losos-machine-labels*`, `losos-boxes-dns` | change routes, firewall rules and bridges |
+| `losos-vm-call-relay`, `losos-portal-relay` | call the machines from ports only root may use |
+| `losos-login-bridge*` | make and lock company accounts |
+| `losos-focus@` | freezes the system's background work |
+| `losos-security` | reads the firmware's and kernel's settings, with no capabilities |
+| `losos-admin-call-*` | run `losos-vpn` and `losos-edge` for an administrator |
+
+These programs carry root or one of its capabilities whoever starts them:
+`mount`, `umount`, `fusermount3`, `newgrp`, `sg`, `unix_chkpwd`, `pkexec` and
+`qemu-bridge-helper` run as root, and `newuidmap`, `newgidmap`, `gamemoded` and
+`gnome-keyring-daemon` have a capability each.
+
+> [!WARNING]
+> `pkexec` runs any program as root once an administrator has authenticated,
+> which `losos-system` was made not to do. It is in the image for GameMode,
+> which sets the processor's governor through it.
+
+## Adding something that needs root
+
+1. If starting a unit can do it, write a unit that takes at most an instance
+   name, and start it with `losos-system start`. Never call `systemctl` for the
+   person: polkit refuses it without asking.
+2. If it also needs a file or a secret from the person, name the command in
+   `losos.adminCalls` (`nixos/modules/admin-call.nix`), with the subcommands
+   that need root, and run it with `losos-admin-call call <name>`. It gets the
+   caller's arguments and standard input as root, so it has to check both.
+
+`losos-admin-call` lives in `src/losos-admin-call`. Each command has a socket in
+`/run/losos-admin-call` and a polkit action, `org.losos.admin-call.<name>`. The
+service asks polkit about whoever connected before it reads anything they sent,
+and runs only the command and the subcommands the image named. The journal records who asked for
+what, without the input, which can hold keys.
+
+The `admin-call` and `boot` VM tests check that these ask for a password rather
+than refuse.

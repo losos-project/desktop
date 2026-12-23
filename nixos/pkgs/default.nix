@@ -117,6 +117,9 @@ in
   # The host's way into its service machines: `nmcli` on the host runs in
   # the network machine (docs/network-machine.md).
   losos-vm-call = callWithMold ./losos-vm-call.nix { };
+  # Runs the OS's own commands as root for an administrator
+  # (docs/privileges.md).
+  losos-admin-call = callWithMold ./losos-admin-call.nix { };
   # The network machine's init and daemon, in place of NetworkManager there.
   losos-netd = callWithMold ./losos-netd.nix { };
   # The files machine's init and daemon: the storage it is given, mounted
