@@ -19,12 +19,13 @@ let
   };
   installerIso = installerSystem.config.system.build.isoImage;
 
-  # The installer's own command line, `derisk installer -- <backend> serve
-  # ...`, shell-quoted by escapeShellArgs, with derisk's three words shifted
-  # off so the backend runs alone and takes one request on stdin.
+  # The installer's own command line, `losos-installer-session serve ...`,
+  # shell-quoted by escapeShellArgs, with the backend in the session's place
+  # so it runs without derisk and takes one request on stdin.
+  backend = installerSystem.config.losos.installer.livepatch.backend;
   install = disk: ''
     printf '%s\n' '{"method":"install","disk":"${disk}"}' \
-      | (set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}; shift 3; "$@") \
+      | (set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}; shift; ${backend} "$@") \
       > /tmp/install.log 2>&1
   '';
 
@@ -34,8 +35,6 @@ let
   # recovery key is what it prints.
   encrypt = disk: pin: ''
     set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}
-    shift 3
-    backend=$1
     while [ $# -gt 0 ]; do
       case $1 in
         --root-definitions) definitions=$2 ;;
@@ -44,7 +43,7 @@ let
       shift
     done
     printf '%s\n' '${pin}' \
-      | "$backend" encrypt --root-definitions "$definitions" --swap "$swap" --work /run/losos-encrypt ${disk} \
+      | ${backend} encrypt --root-definitions "$definitions" --swap "$swap" --work /run/losos-encrypt ${disk} \
       2> /tmp/encrypt.log
   '';
 in
