@@ -79,24 +79,6 @@
         "url": "https://github.com/nix-community/disko"
       }
     },
-    "flatkvm": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797333987,
-        "narHash": "sha256-TetXFnXxmM3L8lm03XNcSxiGYZ7LJ1+Bt5W51j8r0JE=",
-        "ref": "main",
-        "rev": "c9796ad0cd4d4128daa9c77e722581ad1a5752c2",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/losos-project/flatkvm"
-      },
-      "original": {
-        "ref": "main",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/losos-project/flatkvm"
-      }
-    },
     "impermanence": {
       "inputs": {
         "home-manager": [
@@ -157,7 +139,6 @@
         "common": "common",
         "crane": "crane",
         "derisk": "derisk",
-        "flatkvm": "flatkvm",
         "mcsapi": "mcsapi",
         "nixpkgs": "nixpkgs"
       }

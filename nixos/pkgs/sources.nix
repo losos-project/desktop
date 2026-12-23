@@ -1,5 +1,5 @@
-# derisk, mcsapi, flatkvm and crane, at the commits flake.lock pins for them (flake.nix,
-# `derisk`, `mcsapi`, `flatkvm` and `crane`).
+# derisk, mcsapi and crane, at the commits flake.lock pins for them (flake.nix,
+# `derisk`, `mcsapi` and `crane`).
 #
 # This reads the lock rather than taking the flake's inputs through the
 # overlay, because the overlay is imported standalone — by the OS
@@ -22,20 +22,14 @@ let
       locked = lock.nodes.${lock.nodes.${lock.root}.inputs.${name}}.locked;
     in
     assert locked.type or "" == "git";
-    builtins.fetchGit (
-      {
-        url = locked.url;
-        rev = locked.rev;
-        shallow = true;
-      }
-      # flatkvm's work is on `main`, which is not its default branch, so a
-      # fetch of the revision alone would not find it.
-      // (if locked ? ref then { ref = locked.ref; } else { })
-    );
+    builtins.fetchGit {
+      url = locked.url;
+      rev = locked.rev;
+      shallow = true;
+    };
 in
 {
   derisk = source "derisk";
   mcsapi = source "mcsapi";
-  flatkvm = source "flatkvm";
   crane = source "crane";
 }
