@@ -170,9 +170,9 @@
         assert alice(names).split() == []
 
     with subtest("the Windows app hears how the setup is going"):
-        # The checks for KVM look at the device alone, which a test machine
-        # may not have; nothing here starts a virtual machine.
-        machine.succeed("[ -e /dev/kvm ] || touch /dev/kvm; chmod 0666 /dev/kvm")
+        # A file in place of /dev/kvm, whose node is there without KVM and
+        # then can't be opened. Nothing here starts a virtual machine.
+        machine.succeed("rm -f /dev/kvm && install -m 0666 /dev/null /dev/kvm")
         def status():
             return json.loads(alice("windows-app-support status"))
         assert status()["state"] == "new", status()
