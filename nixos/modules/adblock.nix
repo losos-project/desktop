@@ -242,8 +242,8 @@ in
     };
 
     # `losos-adblock encrypted-dns on|strict|off`, which Settings runs
-    # through losos-adblock-encrypted-dns@on.service and its siblings, so
-    # polkit asks an administrator, as for any unit started by hand. As the
+    # by having losos-system start losos-adblock-encrypted-dns@on.service and
+    # its siblings, so polkit asks an administrator. As the
     # forwarder's own user, the one that owns the switch in its state
     # directory; the forwarder sees it within a second.
     systemd.services."losos-adblock-encrypted-dns@" = {

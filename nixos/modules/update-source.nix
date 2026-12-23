@@ -62,9 +62,9 @@ let
   '';
 
   # `losos-update-channel` says which channel this machine updates from;
-  # `losos-update-channel set <channel>`, as root, changes it. Settings runs
-  # the second through losos-update-channel@<channel>.service, so polkit
-  # asks an administrator, as it does for any unit started by hand.
+  # `losos-update-channel set <channel>`, as root, changes it. Settings has
+  # losos-system start losos-update-channel@<channel>.service for the second,
+  # so polkit asks an administrator.
   command = pkgs.writeShellApplication {
     name = "losos-update-channel";
     text = ''

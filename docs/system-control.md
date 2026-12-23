@@ -41,7 +41,8 @@ the run0 that systemd itself carries, and become root without going through
 `losos-system`. Root is never asked, so the system's own services and the test
 driver are unaffected. Narrower rules placed before it still answer first,
 such as the one in `nixos/modules/disk.nix` that lets an administrator ask for
-a factory reset from Settings. Everything else polkit governs works as before:
+a factory reset from Settings. [What needs elevated privileges](privileges.md) lists every
+action that asks and how each one runs. Everything else polkit governs works as before:
 accounts through homed, the network through NetworkManager, updates from
 Settings through `sysupdated`, and Flatpak.
 

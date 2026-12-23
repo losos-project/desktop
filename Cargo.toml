@@ -10,6 +10,7 @@ members = [
     "src/app-windows/server-core",
     "src/app-windows/windows-server",
     "src/losos-adblock",
+    "src/losos-admin-call",
     "src/losos-agent-machine",
     "src/losos-app-machine",
     "src/losos-backup",

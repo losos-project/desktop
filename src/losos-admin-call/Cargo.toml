@@ -1,0 +1,19 @@
+[package]
+name = "losos-admin-call"
+version = "0.1.0"
+edition = "2021"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+# Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
+# failures are reported by miette, as in every LosOS program.
+miette = { version = "7.6.0", features = ["fancy"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# The wire format: arguments, input, output and exit status in frames, the
+# same as a call into a service machine.
+losos-vm-call = { path = "../losos-vm-call" }
+# Who is at the other end of a socket, which std does not have yet.
+nix = { version = "0.31", default-features = false, features = ["socket"] }
