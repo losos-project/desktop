@@ -88,7 +88,14 @@ in
           )
           machine.succeed("udevadm settle")
           machine.succeed("mkfs.ext4 -q /dev/vdb1")
-          machine.succeed("mount /dev/vdb1 /mnt && touch /mnt/other-disk && umount /mnt")
+          # mount asks udev for the type first, which until it has looked
+          # again knows this partition only as an empty one.
+          machine.succeed("udevadm settle")
+          machine.succeed(
+              "mount --mkdir /dev/vdb1 /run/other",
+              "touch /run/other/other-disk",
+              "umount /run/other",
+          )
 
       with subtest("A counted UKI is blessed once it boots"):
           # The name sysupdate gives a new UKI (update.nix).

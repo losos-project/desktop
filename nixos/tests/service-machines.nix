@@ -58,6 +58,7 @@
     {
       imports = [
         ./dhcp-only.nix
+        ./emulated-guests.nix
         ../modules/network.nix
         ../modules/adblock.nix
         ../modules/libvirt.nix
@@ -87,11 +88,6 @@
       environment.etc."losos-adblock/test-list".text = "||ads.example^\n";
 
       losos.machines.files.idle = 30;
-
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
-      ];
 
       # The person at the screen, whose drives the files machine's are.
       users.users.alice = {
