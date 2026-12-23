@@ -20,6 +20,8 @@
 
 {
   name = "losos-desktop-portal-machine";
+  # Two machines boot under emulation, a quarter of an hour each.
+  globalTimeout = 2 * 3600;
 
   node.pkgsReadOnly = false;
 
@@ -28,49 +30,13 @@
     let
       # GTK's file chooser, as far as a request can tell, picking for the
       # person: report.txt to open, saved.txt to save.
-      standIn =
-        pkgs.writers.writePython3 "losos-portal-stand-in"
-          {
-            libraries = [
-              pkgs.python3Packages.dbus-python
-              pkgs.python3Packages.pygobject3
-            ];
-            flakeIgnore = [ "E501" ];
-          }
-          ''
-            import os
-            import dbus
-            import dbus.service
-            from dbus.mainloop.glib import DBusGMainLoop
-            from gi.repository import GLib
-
-            DBusGMainLoop(set_as_default=True)
-            home = os.environ["HOME"]
-            bus = dbus.SessionBus()
-            name = dbus.service.BusName("org.freedesktop.impl.portal.desktop.gtk", bus)
-
-
-            def seen(title):
-                with open(os.path.join(home, ".portal-test-titles"), "a") as f:
-                    f.write(title + "\n")
-
-
-            class Chooser(dbus.service.Object):
-                @dbus.service.method("org.freedesktop.impl.portal.FileChooser", in_signature="osssa{sv}", out_signature="ua{sv}")
-                def OpenFile(self, handle, app_id, parent, title, options):
-                    seen(title)
-                    picked = "/Documents/project" if options.get("directory", False) else "/Documents/report.txt"
-                    return (0, {"uris": dbus.Array(["file://" + home + picked], signature="s")})
-
-                @dbus.service.method("org.freedesktop.impl.portal.FileChooser", in_signature="osssa{sv}", out_signature="ua{sv}")
-                def SaveFile(self, handle, app_id, parent, title, options):
-                    seen(title)
-                    return (0, {"uris": dbus.Array(["file://" + home + "/Documents/saved.txt"], signature="s")})
-
-
-            Chooser(bus, "/org/freedesktop/portal/desktop")
-            GLib.MainLoop().run()
-          '';
+      standIn = pkgs.writers.writePython3 "losos-portal-stand-in" {
+        libraries = [
+          pkgs.python3Packages.dbus-python
+          pkgs.python3Packages.pygobject3
+        ];
+        flakeIgnore = [ "E501" ];
+      } (builtins.readFile ./portal-stand-in.py);
     in
     {
       imports = [
@@ -95,9 +61,11 @@
       losos.machines.portal = {
         idle = 60;
         # Booted under emulation inside a VM.
-        boot = 900;
+        boot = 1800;
       };
       losos.serviceMachines.sys-portal.module = {
+        # What went wrong in there, for diagnose() to show.
+        services.journald.settings.Journal.ForwardToConsole = true;
         systemd.user.services.losos-portal-stand-in = {
           wantedBy = [ "default.target" ];
           before = [ "losos-portal-serve.service" ];
@@ -105,6 +73,9 @@
             Type = "dbus";
             BusName = "org.freedesktop.impl.portal.desktop.gtk";
             ExecStart = standIn;
+            # Python can take minutes to start here. Given up on, it would
+            # leave GTK's own unit, of the same bus name, refused.
+            TimeoutStartSec = "infinity";
           };
         };
       };
@@ -232,10 +203,10 @@
     with step("a host app's request starts the portal machine and is answered there"):
         host.wait_for_unit("user@1000.service")
         out = host.succeed(
-            as_alice + "busctl --user --timeout=1200 call org.freedesktop.impl.portal.desktop.losos "
+            as_alice + "busctl --user --timeout=2400 call org.freedesktop.impl.portal.desktop.losos "
             + "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser "
             + "OpenFile osssa{sv} /org/test/1 org.example.App \"\" Open 0'",
-            timeout=1300,
+            timeout=2500,
         )
         assert "file:///home/alice/Documents/report.txt" in out, out
         host.succeed(f"{virsh} domstate sys-portal | grep -q running")

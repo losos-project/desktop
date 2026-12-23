@@ -271,7 +271,7 @@ in
           wait(lambda ds: any(d["route"] == "audio" and d["attached"] for d in ds), "the sound card")
           dom = f"$({virsh} list --name | grep '^disposable-')"
           machine.succeed(f"{virsh} dumpxml {dom} | grep -q '<pm:service>true</pm:service>'")
-          machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A sound card's disposable machine</title>\"")
+          machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A sound card&apos;s disposable machine</title>\"")
           # The router's socket for it, once its sound server has the card,
           # and the sink alice's PipeWire tunnels to it.
           pactl = "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 pactl list sinks short'"
@@ -297,7 +297,7 @@ in
           machine.succeed("modprobe g_printer iPNPstring='MFG:LosOS;MDL:Test Printer;CMD:POSTSCRIPT;CLS:PRINTER;'")
           wait(lambda ds: any(d["route"] == "printer" and d["attached"] for d in ds), "the printer")
           dom = f"$({virsh} list --name | grep '^disposable-')"
-          machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A printer's disposable machine</title>\"")
+          machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A printer&apos;s disposable machine</title>\"")
           machine.succeed("systemd-run --unit printed sh -c 'cat /dev/g_printer0 > /tmp/printed'")
           try:
               retry(lambda _: machine.execute("lpstat -v | grep -q 'losos-peripherals%2Fprinter'")[0] == 0, 1800)
@@ -323,7 +323,7 @@ in
           machine.succeed("systemd-run --unit camera python3 ${./uvc-camera.py}")
           wait(lambda ds: any(d["route"] == "camera" and d["attached"] for d in ds), "the camera")
           dom = f"$({virsh} list --name | grep '^disposable-')"
-          machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A camera's disposable machine</title>\"")
+          machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A camera&apos;s disposable machine</title>\"")
           # The host's camera, named for the camera, from the machine.
           named = "grep -l 'LosOS Test Camera' /sys/devices/virtual/video4linux/*/name"
           try:
