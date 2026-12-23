@@ -13,6 +13,7 @@
     ./splash.nix
     ./boot-sound.nix
     ./hardware.nix
+    ./udev-rules.nix
     ./nvidia.nix
     ./system-control.nix
     ./admin-call.nix
