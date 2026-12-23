@@ -55,6 +55,6 @@ mod tests {
     fn a_list_reads_back() {
         let ports = [Port::Windows, Port::Sound];
         assert_eq!(Port::listed(&Port::list(&ports)), ports);
-        assert!(Port::listed("").is_empty());
+        assert_eq!(Port::listed(""), []);
     }
 }

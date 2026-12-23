@@ -152,6 +152,6 @@ mod tests {
 
     #[test]
     fn a_launcher_without_files_leaves_no_marks() {
-        assert!(forwarded(&["@@u", "@@"]).is_empty());
+        assert_eq!(forwarded(&["@@u", "@@"]), Vec::<String>::new());
     }
 }

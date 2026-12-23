@@ -39,10 +39,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: Lint
-        run: |
-          cargo fmt -p losos-app-machine --check
-          cargo clippy -p losos-app-machine --all-targets --locked -- -D warnings
       - name: Install Nix
         run: |
           curl -sSfL --proto '=https' \
@@ -70,3 +66,9 @@ jobs:
           path: ${{ runner.temp }}/app-machines/
           if-no-files-found: ignore
           retention-days: 14
+      # After the machines, whose answer takes longest to come by again.
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: |
+          cargo fmt -p losos-app-machine --check
+          cargo clippy -p losos-app-machine --all-targets --locked -- -D warnings

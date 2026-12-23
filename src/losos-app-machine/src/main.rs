@@ -23,6 +23,8 @@ fn main() -> miette::Result<ExitCode> {
     match arguments.nth(1).as_deref() {
         Some("flatpak") => Flatpak::from_environment()?.main(&arguments.collect::<Vec<_>>()),
         Some("guest") => Guest::from_environment()?.main(&arguments.collect::<Vec<_>>()),
-        _ => bail!("usage: losos-app-machine flatpak | guest <arguments>"),
+        _ => {
+            bail!("usage: losos-app-machine flatpak | guest <arguments>");
+        }
     }
 }
