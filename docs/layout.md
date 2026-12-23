@@ -18,7 +18,7 @@ usr-verity B                                         first boot, label _empty
 usr B        where the next update is written        first boot, label _empty
 root         state only                              first boot, FactoryReset=yes
 home         homed's LUKS images                     first boot, FactoryReset=yes
-swap         RAM-sized, a new key each boot          first boot (losos-swap)
+swap         RAM-sized, a new key each boot          first boot (losos-swap), if it fits
 ```
 
 ![The disk from left to right: BIOS boot, ESP, usr-verity A and usr A come from the image; usr-verity B, usr B, root, home and swap are created on the first boot. The UKI's usrhash= names slot A's verity tree, sysupdate writes whichever slot is not in use, and a factory reset empties root and home](images/layout.svg)
@@ -38,6 +38,11 @@ the same disk through the same [boot loader](boot-loaders.md).
 Swap's key is random and nobody keeps it, so it is new every boot and nothing
 swapped out survives a power cut. That is also one reason nothing
 [hibernates](hibernation.md).
+
+The disk has to hold both slots, 8G for root and 4G for `/home`, about 45 GiB
+in all, and the installer refuses a smaller one before it writes anything.
+Swap comes on top of that. A disk with no room for all of it, such as a 64 GB
+one in a PC with 16 GB of RAM, gets no swap partition.
 
 Swap comes from the disk the system started from, as root and `/home` do.
 Every LosOS disk has a partition labelled `losos-swap`, so with two in one PC

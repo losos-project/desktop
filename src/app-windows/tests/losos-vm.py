@@ -257,9 +257,10 @@ def serve(folder):
 
 def boot(args, machine):
     m = machine.path
+    # First boot needs about 45 GiB; with less it ends in emergency mode.
     subprocess.run(
         ["qemu-img", "create", "-q", "-f", "qcow2", "-b", os.path.abspath(args.image),
-         "-F", "raw", m("vm.qcow2"), "48G"],
+         "-F", "raw", m("vm.qcow2"), "64G"],
         check=True,
     )
     with open(m("user.json"), "w") as f:
@@ -308,8 +309,7 @@ def grub(args, machine, run):
     """Stops GRUB's countdown and boots the image's entry by hand, with a
     root shell on the second serial port that the rest is driven from.
 
-    The published nightly this job boots is still GRUB. Limine images take
-    the other path.
+    Only images from before Limine have it.
     """
     if not run.step("GRUB menu", machine.wait_serial("executed automatically", 600)):
         return False
@@ -393,8 +393,7 @@ def limine(args, machine, run):
 
 
 def boot_menu(args, machine, run):
-    """The job boots the newest published nightly, which is still GRUB.
-    A Limine image prints a different countdown. Drive whichever appears."""
+    """Nightlies boot Limine and older images GRUB, whichever appears."""
     end = time.time() + 600
     while time.time() < end:
         serial = machine.serial()

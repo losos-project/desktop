@@ -1,0 +1,141 @@
+//! The smallest disk the OS fits on.
+//!
+//! Read from the same repart definitions that lay the disk out, so it cannot
+//! drift from them. Without this check a small disk took a whole install and
+//! only failed at its first boot, which had no room for root and `/home`.
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use crate::disks::Disk;
+use crate::serve::Config;
+
+/// Room for the partition table at both ends and for aligning partitions.
+const TABLE: u64 = 16 << 20;
+
+/// The least bytes a disk must have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Smallest(u64);
+
+impl Smallest {
+    /// For the disk `config` lays out: the installer's partitions and the
+    /// ones first boot adds. Swap is not among them, as it gives way.
+    pub fn of(config: &Config) -> Self {
+        let root = config.encryption.as_ref().map(|l| l.definitions.as_path());
+        Self::read([Some(config.repart_definitions.as_path()), root])
+    }
+
+    /// The sum over the partitions in `folders`. One that is in both, by its
+    /// file's name, counts once, at its larger size.
+    pub fn read<'a>(folders: impl IntoIterator<Item = Option<&'a Path>>) -> Self {
+        let mut sizes = BTreeMap::new();
+        for entry in folders
+            .into_iter()
+            .flatten()
+            .filter_map(|folder| fs::read_dir(folder).ok())
+            .flatten()
+            .flatten()
+        {
+            // The drop-in folders beside the definitions do not read as files.
+            if let Ok(text) = fs::read_to_string(entry.path()) {
+                let size = sizes.entry(entry.file_name()).or_default();
+                *size = Self::minimum(&text).max(*size);
+            }
+        }
+        Self(sizes.values().sum::<u64>() + TABLE)
+    }
+
+    /// A definition's `SizeMinBytes=`, or 0 without one.
+    fn minimum(definition: &str) -> u64 {
+        definition
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("SizeMinBytes="))
+            .and_then(Self::bytes)
+            .unwrap_or_default()
+    }
+
+    /// A size as repart writes it: a number with an optional K, M, G or T,
+    /// each 1024 of the one before.
+    fn bytes(size: &str) -> Option<u64> {
+        let digits = size.trim_end_matches(['K', 'M', 'G', 'T']);
+        let shift = match &size[digits.len()..] {
+            "" => 0,
+            "K" => 10,
+            "M" => 20,
+            "G" => 30,
+            "T" => 40,
+            _ => return None,
+        };
+        digits.parse::<u64>().ok()?.checked_mul(1 << shift)
+    }
+
+    /// Why the OS does not fit on `disk`, if it does not.
+    pub fn check(self, disk: &Disk) -> Result<(), String> {
+        if disk.size >= self.0 {
+            return Ok(());
+        }
+        // The units disks are sold in, as the disk list shows them. The need
+        // is rounded up, so it never reads as what the disk already has.
+        Err(format!(
+            "{} is too small. This system needs a disk of at least {} GB.",
+            disk.describe(),
+            self.0.div_ceil(1_000_000_000)
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    const GIB: u64 = 1 << 30;
+
+    fn disk(size: u64) -> Disk {
+        Disk {
+            name: "vda".into(),
+            path: PathBuf::from("/dev/vda"),
+            size,
+            model: String::new(),
+            removable: false,
+        }
+    }
+
+    #[test]
+    fn sizes_are_read_as_repart_writes_them() {
+        assert_eq!(Smallest::bytes("256M"), Some(256 << 20));
+        assert_eq!(Smallest::bytes("16G"), Some(16 * GIB));
+        assert_eq!(Smallest::bytes("4096"), Some(4096));
+        assert_eq!(Smallest::bytes("1GM"), None);
+        assert_eq!(Smallest::bytes("G"), None);
+        assert_eq!(Smallest::minimum("[Partition]\nType=esp\n"), 0);
+    }
+
+    #[test]
+    fn a_partition_in_both_folders_counts_once() {
+        let dir = std::env::temp_dir().join(format!("losos-smallest-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let (medium, root) = (dir.join("medium"), dir.join("root"));
+        fs::create_dir_all(&medium).unwrap();
+        fs::create_dir_all(root.join("30-root.conf.d")).unwrap();
+        let write = |path: PathBuf, size: &str| {
+            fs::write(path, format!("[Partition]\nSizeMinBytes={size}\n")).unwrap();
+        };
+        write(medium.join("10-esp.conf"), "512M");
+        write(medium.join("21-usr-a.conf"), "16G");
+        fs::write(root.join("10-esp.conf"), "[Partition]\nType=esp\n").unwrap();
+        write(root.join("21-usr-a.conf"), "16G");
+        write(root.join("30-root.conf"), "8G");
+
+        let smallest = Smallest::read([Some(medium.as_path()), None, Some(root.as_path())]);
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(smallest, Smallest(24 * GIB + GIB / 2 + TABLE));
+
+        assert_eq!(smallest.check(&disk(32 * GIB)), Ok(()));
+        assert_eq!(
+            smallest.check(&disk(20 * GIB)).unwrap_err(),
+            "vda, 21.5 GB is too small. This system needs a disk of at least 27 GB."
+        );
+    }
+}
