@@ -124,6 +124,9 @@ impl Guest {
             format!("--map-group={gid}").into(),
             self.tools.path(Tool::Flatpak),
             "run".into(),
+            // The bus here is the host's proxy, which already keeps the app
+            // to its part, and which refuses a second proxy's messages.
+            "--socket=session-bus".into(),
         ];
         let mut command;
         if ports.contains(&Port::Windows) {
