@@ -1,5 +1,5 @@
 // The working day at the desk: what is said at each hour, and the light.
-import { clamp, mix, ramp } from '../scroll';
+import { clamp, mix, ramp } from '../ease';
 import { brand, isLight, tone } from '../palette';
 
 const { ground, ink, accent, stripe, sunk, line } = brand;
@@ -45,13 +45,8 @@ export function light(part, minute) {
 /** The colour the words take against the wall. */
 export const wordsAt = (minute) => (isLight(light('wall', minute)) ? ground : ink);
 
-/**
- * Where a scroll position (0 to 1) falls: the hour rested at, how far time
- * has run on from it to the next, and the minute that makes it.
- */
-export function moment(progress, run) {
-  const spot = progress * (hours.length - 1);
-  const hour = Math.min(hours.length - 2, Math.floor(spot));
-  const on = run(spot - hour);
-  return { spot, hour, on, minute: mix(hours[hour].at, hours[hour + 1].at, on) };
+/** The minute of the day `now`: 2.5 is halfway from the third hour to the fourth. */
+export function minuteAt(now) {
+  const i = Math.min(hours.length - 2, Math.floor(now));
+  return mix(hours[i].at, hours[i + 1].at, now - i);
 }

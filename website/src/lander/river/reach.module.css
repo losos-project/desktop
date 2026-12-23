@@ -1,0 +1,78 @@
+/* The water. A reach is a box (its place is in course.js) with the same curve
+   drawn from corner to corner once for each layer of the river; a line keeps
+   its width however the box is stretched. The layers of all reaches are
+   stacked by z-index, so a wide bank never covers the next reach's water. */
+
+.reach {
+  position: absolute;
+  view-timeline-name: --line, var(--name, --unnamed);
+  view-timeline-axis: block;
+  view-timeline-inset: 58% 42%;
+}
+
+.reach svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: scaleX(var(--way, 1));
+}
+
+.run,
+.beside {
+  left: calc(var(--x) - 1px);
+  width: 2px;
+}
+
+.beside { left: calc(100% - 1px); }
+
+.reach path {
+  fill: none;
+  stroke: var(--paint);
+  stroke-width: var(--wide);
+  vector-effect: non-scaling-stroke;
+}
+
+.shade { --wide: calc(var(--river) + 34px); --paint: var(--ground); z-index: 1; opacity: 0.16; }
+.bed { --wide: var(--river); --paint: var(--bed); z-index: 2; }
+.mid { --wide: calc(var(--river) * 0.8); --paint: var(--deep); z-index: 3; }
+.top { --wide: calc(var(--river) * 0.42); --paint: var(--shallow); z-index: 3; }
+
+/* The line behind the salmon, as far as it has come. */
+.wake {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+
+.wake > div {
+  position: absolute;
+  inset: 0;
+}
+
+.wake svg { clip-path: inset(var(--born, 0px) -9px calc(100% - var(--q) * 100%)); }
+.wake path { stroke: #fff; stroke-width: 3px; opacity: 0.55; }
+
+/* At the coast the river fades into the sea it came from. */
+[data-work='sea'] .wake { --born: calc(62vh + 300px); }
+[data-work='shore'] .into > svg { clip-path: inset(calc(33vh - 60px) -400px -60px); }
+
+.back,
+.beside { display: none; }
+
+@media (max-width: 760px) {
+  .back,
+  .beside { display: block; }
+  .into,
+  .beside { grid-area: 1 / 1 / 2 / 2; }
+  .back,
+  .run { grid-area: 2 / 1 / 3 / 2; }
+  .beside { bottom: 20px; }
+  /* Under the mountain it passes the words as well. */
+  [data-work='tunnel'] .run { grid-area: 1 / 1 / 3 / 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wake { display: none; }
+}
