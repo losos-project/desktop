@@ -33,7 +33,7 @@ let
         -addext "keyUsage=critical,digitalSignature,keyCertSign"
       cp $out/box.crt $out/setup/losos-ca.crt
       hex=$(openssl x509 -in $out/box.crt -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
-      printf '{"hostName":"testbox","fqdn":"${boxName}","fingerprint":"sha256:%s"}' "$hex" > $out/setup/state.json
+      printf '{"hostName":"testbox","fqdn":"${boxName}","certificate":{"fingerprint":"sha256:%s"}}' "$hex" > $out/setup/state.json
     '';
 in
 {

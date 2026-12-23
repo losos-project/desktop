@@ -23,7 +23,7 @@
 
 use std::{
     io,
-    net::{IpAddr, SocketAddr, ToSocketAddrs},
+    net::{IpAddr, SocketAddr},
     path::Path,
     process::{Command, Stdio},
     sync::Arc,
@@ -124,17 +124,7 @@ pub fn find(name: &str, hosts_dir: &Path) -> Result<Route, Missing> {
             })
             .ok_or(Missing::NotRouted);
     }
-    match (name.as_str(), 443).to_socket_addrs() {
-        Ok(mut addrs) => addrs
-            .next()
-            .map(|a| Route {
-                name: name.clone(),
-                address: a.ip(),
-                machine: None,
-            })
-            .ok_or_else(|| Missing::NotFound(format!("{name} has no address"))),
-        Err(e) => Err(Missing::NotFound(format!("{name}: {e}"))),
-    }
+    Route::direct(name)
 }
 
 /// The boxes to offer on the Backups page: the ones the LosOS boxes
@@ -411,7 +401,7 @@ pub fn fetch_certificate(route: &Route) -> Result<String, Error> {
         .call()?
         .into_json()?;
     let stated = state
-        .get("fingerprint")
+        .pointer("/certificate/fingerprint")
         .and_then(|f| f.as_str())
         .and_then(|f| f.strip_prefix("sha256:"))
         .map(|hex| hex.replace(':', "").to_ascii_uppercase());
