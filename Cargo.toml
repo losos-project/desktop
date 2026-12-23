@@ -15,6 +15,7 @@ members = [
     "src/losos-boxes",
     "src/losos-edge-chain",
     "src/losos-filesd",
+    "src/losos-flatpak",
     "src/losos-focus",
     "src/losos-gaming",
     "src/losos-hardware",

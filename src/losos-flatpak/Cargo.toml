@@ -1,0 +1,52 @@
+[package]
+name = "losos-flatpak"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[lib]
+name = "losos_flatpak"
+path = "src/lib.rs"
+
+# What a person types on the host.
+[[bin]]
+name = "flatpak"
+path = "src/main.rs"
+
+# What it runs in the Flatpak machine, linked statically: the machine has
+# store paths of its own, and none of the host's.
+[[bin]]
+name = "losos-flatpak-guest"
+path = "src/guest.rs"
+
+[dependencies]
+# The frames a command's arguments, input, output and status travel in.
+losos-vm-call = { path = "../losos-vm-call" }
+# libvirt's own protocol, as in losos-machine.
+losos-libvirt = { git = "https://github.com/losos-project/common", rev = "7c03dbd" }
+# Failures are reported by miette, as in every LosOS program.
+miette = { version = "7.6.0", features = ["fancy"] }
+# The guest agent speaks JSON with base64 in it.
+base64 = "0.23"
+serde_json = "1"
+# The machine's address, in libvirt's description of it.
+roxmltree = "0.21"
+# The guest half's name in the machine, by its digest.
+sha2 = "0.11"
+# The terminal on both sides: raw mode, its size, and a pty in the machine.
+rustix = { version = "1.1", features = ["event", "fs", "pty", "termios"] }
+# Hears that the terminal's window changed size.
+signal-hook = "0.4"
+vsock = "0.5.4"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
