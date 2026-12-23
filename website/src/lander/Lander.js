@@ -7,29 +7,40 @@ import Link from '@docusaurus/Link';
 
 import Desk from './desk/Desk';
 import { light } from './desk/hours';
+import { deskMoves } from './desk/scene';
 import Evening from './evening/Evening';
+import { logMoves } from './evening/scene';
 import Guide from './Guide';
 import Plain from './Plain';
+import { useDrive } from './drive';
 import { brand, land, water, tone } from './palette';
 import River, { Stretch } from './river/River';
-import { riverScene } from './river/swim';
+import { weirMoves } from './river/Landmarks';
+import { courseRules } from './river/course';
 import styles from './lander.module.css';
 
 const colours = {
   ...brand,
   ...land,
+  bed: water.bed,
   deep: water.mid,
+  shallow: water.top,
   soft: tone(brand.ink, brand.muted, 0.5),
 };
 const properties = Object.fromEntries(Object.entries(colours).map(([name, value]) => [`--${name}`, value]));
 
-const morning = riverScene({ under: light('wall', 545) });
-const night = riverScene({ over: brand.accent });
+// How everything moves, which bake.js works out from the scenes.
+const moves = [
+  courseRules({ morning: ['sea', 'shore', 'weir'], night: ['tunnel', 'fork', 'spring'] }),
+  weirMoves,
+  deskMoves,
+  logMoves,
+].join('\n');
 
 function Morning() {
   return (
-    <River scene={morning}>
-      <Stretch land="sea" work="sea" wide title="LosOS Desktop">
+    <River name="morning" land="sea" under={light('wall', 545)}>
+      <Stretch land="sea" work="sea" curve={1} wide title="LosOS Desktop">
         <p>
           Losos is Slovak for salmon. This is a desktop operating system that treats everything
           outside your home as hostile water, and swims upstream anyway.
@@ -39,13 +50,13 @@ function Morning() {
           <Link to="/overview">Read the docs</Link>
         </div>
       </Stretch>
-      <Stretch land="shore" work="shore" title="It arrives in one piece">
+      <Stretch land="shore" work="shore" curve={2} title="It arrives in one piece">
         <p>
           You install an image, not a pile of packages. The whole system sits on a read-only
           partition, and your settings and files live somewhere else.
         </p>
       </Stretch>
-      <Stretch land="meadow" work="weir" right title="Nothing altered gets past the weir">
+      <Stretch land="meadow" work="weir" curve={4} right title="Nothing altered gets past the weir">
         <p>
           Every block of the system is checked against a hash tree as it is read. The root of that
           tree is fixed at boot, so a changed block fails instead of running.
@@ -58,8 +69,8 @@ function Morning() {
 
 function Night() {
   return (
-    <River scene={night}>
-      <Stretch land="rock" work="tunnel" right title="Schizo mode goes underground">
+    <River name="night" land="rock" over={brand.accent}>
+      <Stretch land="rock" work="tunnel" curve={1} right title="Schizo mode goes underground">
         <p>
           The gateway to Tor is a machine of its own. If it stops, nothing goes out at all.
         </p>
@@ -69,14 +80,14 @@ function Night() {
         </p>
         <p><Link to="/schizo-mode">What schizo mode covers</Link></p>
       </Stretch>
-      <Stretch land="wood" work="fork" title="An update takes the other channel">
+      <Stretch land="wood" work="fork" curve={2} title="An update takes the other channel">
         <p>
           While you sleep, the next version is written beside the one you use. Restart when it
           suits you. It gets three tries to start, and if it can’t, the one before it
           carries on.
         </p>
       </Stretch>
-      <Stretch land="dawn" work="spring" right title="Home is encrypted">
+      <Stretch land="dawn" work="spring" curve={4} right title="Home is encrypted">
         <p>
           Each person’s home is its own encrypted volume. A password or a security key opens
           it, and nobody else’s does.
@@ -94,8 +105,10 @@ function Night() {
 }
 
 export default function Lander() {
+  useDrive();
   return (
     <main className={styles.lander} style={properties}>
+      <style dangerouslySetInnerHTML={{ __html: moves }} />
       <Plain />
       <Morning />
       <Desk />

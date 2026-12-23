@@ -1,108 +1,109 @@
-/* The river and the text beside it. Each stretch also has its land's colour
-   as its own background, which is what shows without JavaScript. */
+/* The river and the text beside it: how tall each stretch is, where its words
+   are, and the land it is made of. */
 
 .river {
+  --river: clamp(118px, 18.5vw, 250px);
   position: relative;
   overflow: clip;
   isolation: isolate;
   background: var(--sea);
-}
-
-.below,
-.above {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.below { z-index: 0; }
-.above { z-index: 3; pointer-events: none; }
-
-.below text { font-size: 16px; font-weight: 600; }
-
-.fish {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 2;
-  width: clamp(210px, 27vw, 400px);
-  aspect-ratio: 501 / 227;
-  will-change: transform;
-  pointer-events: none;
-}
-
-.fish i {
-  position: absolute;
-  inset: 0;
-  background-size: 100% 1200%;
-  transform: scaleY(var(--roll, 1));
-  transition: transform 0.35s;
-}
-
-.fish .shade {
-  translate: 14px 18px;
-  filter: brightness(0);
-  opacity: 0.3;
+  timeline-scope: --curve-1, --curve-2, --curve-3, --curve-4, --curve-5;
+  view-timeline-name: --river, --page;
+  view-timeline-axis: block;
+  view-timeline-inset: 58% 42%, 0px;
 }
 
 .stretch {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   align-items: center;
-  min-height: 130vh;
+  min-height: round(130vh, 1px);
   color: var(--ground);
 }
 
 .right { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-.right .words { order: 2; }
+.right .words { grid-column: 2; }
 
 .words {
   position: relative;
-  z-index: 4;
+  z-index: 10;
   padding: 0 var(--gutter);
 }
-
-.scene { height: 100%; }
 
 .sea,
 .tunnel,
 .fork { color: var(--ink); }
 
-.stretch[data-land='shore'] { background: var(--shore); }
-.stretch[data-land='meadow'] { background: var(--meadow); }
-.stretch[data-land='wood'] { background: var(--wood); }
-.stretch[data-land='rock'] { background: var(--rock); }
-.stretch[data-land='dawn'] { background: var(--dawn); }
-
 .sea {
-  position: relative;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  min-height: 118vh;
+  min-height: round(118vh, 1px);
 }
 
 .sea .words { padding-top: clamp(56px, 11vh, 130px); }
 .sea p { font-size: clamp(18px, 1.6vw, 22px); }
-.sea .scene { position: absolute; left: 50%; right: 0; bottom: 0; height: 44vh; }
 
-.tunnel { min-height: 165vh; }
+.tunnel { min-height: round(165vh, 1px); }
 .tunnel .words { padding-top: 34vh; }
+
+/* A stretch's ground, a little longer than the stretch, so the next one's
+   coast has something to be cut from. */
+.ground {
+  position: absolute;
+  inset: calc(var(--from, 0px) + 70px) 0 -70px;
+  z-index: 0;
+  background: var(--land);
+}
+
+/* A coast, 70 pixels to each side of its line. */
+.coast {
+  position: absolute;
+  left: 0;
+  width: max(100%, 2600px);
+  height: 140px;
+  fill: var(--land);
+}
+
+.ground .coast { bottom: calc(100% - 1px); }
+
+/* The scenes before and after lap over the river's ends. */
+.edge { z-index: 9; bottom: -40px; pointer-events: none; }
+.first { top: -36px; bottom: auto; }
+
+.woods {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sea .woods { z-index: 0; }
+
+/* Which set of woods is planned for this width (woods.js). */
+.woods > g { display: none; }
+
+@media (max-width: 760px) { .woods > .phone { display: inline; } }
+@media (min-width: 761px) and (max-width: 1100px) { .woods > .small { display: inline; } }
+@media (min-width: 1101px) and (max-width: 1500px) { .woods > .wide { display: inline; } }
+@media (min-width: 1501px) { .woods > .widest { display: inline; } }
 
 @media (max-width: 760px) {
   .stretch,
   .right {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template: auto round(74vh, 1px) / minmax(0, 1fr);
     align-content: start;
     min-height: 0;
   }
-  .right .words { order: 0; }
-  .words { padding: 11vh 78px 0 20px; }
-  .scene { height: 74vh; }
-  .sea { min-height: 112vh; }
+  .right .words { grid-column: 1; }
+  .words { grid-row: 1; padding: 11vh 78px 0 20px; }
+  .sea { grid-template-rows: auto; min-height: round(112vh, 1px); }
   .sea .words { padding-right: 20px; }
-  .sea .scene { left: 0; }
   .tunnel .words { padding: calc(32vh + 150px) 20px 0; }
   .spring .words { padding-top: 18vh; }
-  .below text { font-size: 14px; }
+  .woods { grid-area: 2 / 1 / 3 / 2; }
+  .sea .woods { grid-area: 1 / 1 / 2 / 2; }
 }

@@ -5,12 +5,14 @@ import Link from '@docusaurus/Link';
 
 import Secret from '../Secret';
 import { apps, desktop, salmon, search } from '../pictures';
-import { useScene } from '../scroll';
-import { deskScene } from './scene';
+import motion from '../motion.module.css';
 import { hours } from './hours';
+import { far, near } from './room';
+import { coverAt } from './scene';
 import styles from './desk.module.css';
 import monitor from './monitor.module.css';
 import slab from './sheets.module.css';
+import swim from '../swim.module.css';
 
 // The sheets, from the hardware up. A label is one of the eight colours the
 // desktop draws a machine's windows in.
@@ -47,64 +49,82 @@ function Tile({ title, text, label }) {
 function Sheets() {
   const [{ hardware }, { host }, { guards }, { machines }] = sheets;
   return (
-    <div className={slab.sheets} data-scene>
-      <div className={slab.hardware}>{hardware.map((name) => <div key={name}>{name}</div>)}</div>
-      <div className={slab.host}><Tile {...host} /></div>
-      <div className={slab.guards}>{guards.map((g) => <Tile key={g.title} {...g} />)}</div>
-      <div className={slab.apps}>{machines.map((a) => <Tile key={a.title} {...a} />)}</div>
-      <div className={slab.desktop} style={desktop} />
+    <div className={slab.sheets} data-draw="sheets">
+      <div className={slab.hardware} data-draw="sheet-0">{hardware.map((name) => <div key={name}>{name}</div>)}</div>
+      <div className={slab.host} data-draw="sheet-1"><Tile {...host} /></div>
+      <div className={slab.guards} data-draw="sheet-2">{guards.map((g) => <Tile key={g.title} {...g} />)}</div>
+      <div className={slab.apps} data-draw="sheet-3">{machines.map((a) => <Tile key={a.title} {...a} />)}</div>
+      <div className={slab.desktop} data-draw="sheet-4" style={desktop} />
     </div>
   );
 }
+
+// What is on the screen that gets shared: a line's words, and its secret.
+const terminal = [
+  ['$', 'cat notes.txt'],
+  ['', 'Call the bank before Friday.'],
+  ['', 'Card: ', '4000 0012 3456 7899'],
+  ['', 'IBAN: ', 'SK89 7500 0000 1234 5671'],
+  ['', 'Mail Anna: ', 'anna@post.example'],
+  ['$', "grep -E 'TOKEN|PASS' .env"],
+  ['', 'TOKEN=', 'ghp_x7Qm2VbT9sLk4RwZ1nYe'],
+  ['', 'PASSWORD=', 'correct-horse-battery'],
+  ['$', 'git log --oneline -1'],
+];
+const secrets = (lines) => lines.flatMap(([, , secret]) => (secret ? secret.split(' ') : [])).length;
+const covered = coverAt(secrets(terminal));
 
 function Terminal() {
   return (
-    <div className={monitor.shot} data-screen="shot">
-      <div><em>$</em> cat notes.txt</div>
-      <div>Call the bank before Friday.</div>
-      <div>Card: <Secret>4000 0012 3456 7899</Secret></div>
-      <div>IBAN: <Secret>SK89 7500 0000 1234 5671</Secret></div>
-      <div>Mail Anna: <Secret>anna@post.example</Secret></div>
-      <div><em>$</em> grep -E &apos;TOKEN|PASS&apos; .env</div>
-      <div>TOKEN=<Secret>ghp_x7Qm2VbT9sLk4RwZ1nYe</Secret></div>
-      <div>PASSWORD=<Secret>correct-horse-battery</Secret></div>
-      <div><em>$</em> git log --oneline -1</div>
+    <div className={monitor.shot} data-draw="screen-shot">
+      {terminal.map(([prompt, text, secret], n) => (
+        <div key={text}>
+          {prompt && <><em>{prompt}</em> </>}{text}
+          {secret && <Secret when={(i) => covered(secrets(terminal.slice(0, n)) + i)}>{secret}</Secret>}
+        </div>
+      ))}
     </div>
   );
 }
 
+const Drawing = ({ svg }) => <svg viewBox="0 0 900 760" dangerouslySetInnerHTML={{ __html: svg }} />;
+
 function Room() {
   return (
-    <div className={monitor.room} data-room>
-      <svg viewBox="0 0 900 760" />
+    <div className={monitor.room} data-draw="room">
+      <Drawing svg={far} />
       <div className={monitor.monitor}>
-        <div className={monitor.tiled} data-screen="tiled" style={desktop} />
-        <div className={monitor.palette} data-screen="palette" style={search} />
-        <div className={monitor.store} data-screen="store" style={apps} />
+        <div className={monitor.tiled} data-draw="screen-tiled" style={desktop} />
+        <div className={monitor.palette} data-draw="screen-palette" style={search} />
+        <div className={monitor.store} data-draw="screen-store" style={apps} />
         <Terminal />
-        <div className={monitor.game} data-screen="game"><u data-sea /><i data-fish style={salmon} /><b>1 280 m</b></div>
+        <div className={monitor.game} data-draw="screen-game"><u data-draw="game-sea" /><i className={swim.stroke} data-draw="game-fish" style={salmon} /><b>1 280 m</b></div>
       </div>
-      <svg viewBox="0 0 900 760" />
+      <Drawing svg={near} />
     </div>
   );
 }
 
 export default function Desk() {
   return (
-    <section className={styles.track} ref={useScene(deskScene)}>
-      <div className={styles.pin} data-pin>
-        <div className={styles.stage} aria-hidden="true">
-          <Room />
-          <Sheets />
-        </div>
-        <div className={styles.words} data-words>
-          {hours.filter((h) => h.title).map((h) => (
-            <div key={h.title} className={styles.hour} data-hour>
-              <h2>{h.title}</h2>
-              <p>{h.text}</p>
-              {h.to && <p><Link to={h.to}>{h.link}</Link></p>}
+    <section className={`${styles.track} ${motion.track}`}>
+      <div className={`${styles.pin} ${motion.pin}`}>
+        <div className={motion.late}>
+          <div className={styles.view} data-draw="view">
+            <div className={styles.stage} data-draw="wall" aria-hidden="true">
+              <Room />
+              <Sheets />
             </div>
-          ))}
+            <div className={styles.words} data-draw="words">
+              {hours.filter((h) => h.title).map((h, i) => (
+                <div key={h.title} className={styles.hour} style={{ '--i': i }}>
+                  <h2>{h.title}</h2>
+                  <p>{h.text}</p>
+                  {h.to && <p><Link to={h.to}>{h.link}</Link></p>}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </section>
