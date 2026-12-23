@@ -136,6 +136,14 @@
         launch()
         machine.wait_until_succeeds("[ $(grep -cx show /tmp/puredarwin) = 2 ]", timeout=120)
         machine.fail("test -e /tmp/composed")
+        # What derisk's macOS app draws: PureDarwin, still to be downloaded.
+        status = json.loads(
+            machine.succeed(
+                "runuser -u alice -- env HOME=/home/alice XDG_RUNTIME_DIR=/run/user/1000"
+                " macos-app-support status"
+            )
+        )
+        assert (status["system"], status["state"]) == ("puredarwin", "new"), status
 
     with subtest("macOS is set up once chosen instead"):
         launch("choose")
