@@ -53,6 +53,7 @@ module.exports = {
         'assistant',
         'skydive',
         'store',
+        'app-machines',
         'agent',
         'choice-screens',
         'losos-boxes',
