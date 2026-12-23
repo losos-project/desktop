@@ -51,6 +51,7 @@ module.exports = {
         'adblock',
         'terminal',
         'assistant',
+        'skydive',
         'store',
         'agent',
         'choice-screens',
