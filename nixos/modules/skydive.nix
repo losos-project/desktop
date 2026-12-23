@@ -1,8 +1,11 @@
-# Real-time Skydive desktop overlay and local vision/voice defaults.
+# Skydive (docs/skydive.md): the overlay on Super+Shift+Space whose agent
+# looks at the screen and does or shows what it is asked.
 #
-# Exposes local-only inference settings for derisk-agent (preferring a
-# configured LosOS Box and falling back to on-device loopback, never a
-# cloud API) plus optional PipeWire + local Whisper STT configuration.
+# derisk starts the agent with Skydive and ends it with Stop. Its model runs
+# in Ollama (assistant.nix), which downloads it the first time it is asked
+# something. Speech goes to whisper.cpp on this computer, started by the
+# first thing said to it. A LosOS box can do the model's part instead, and
+# nothing goes to a cloud API.
 {
   config,
   lib,
@@ -11,13 +14,49 @@
 }:
 let
   cfg = config.losos.skydive;
+
+  # Only its server is used, which reads the WAV the agent sends by itself.
+  whisper = pkgs.whisper-cpp.override {
+    withSDL = false;
+    withFFmpegSupport = false;
+  };
+
+  # Whisper's base.en in 8 bits, pinned (docs/trust.md): it wrote down six
+  # spoken requests exactly as the full one does, in 82 MB instead of 148,
+  # where the 5-bit one got "good morning" wrong.
+  whisperModel = pkgs.fetchurl {
+    url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q8_0.bin";
+    hash = "sha256-pNSgdoB14Tz9fhnfOuLbxKaNN9Nqfa1F6EEMmjT4yH4=";
+  };
+
+  # The server and what passes connections on to it, which share a loopback
+  # of their own and see no other network. Only the socket systemd listens
+  # on leads in.
+  whisperSandbox = {
+    DynamicUser = true;
+    PrivateNetwork = true;
+    PrivateDevices = true;
+    ProtectHome = true;
+    ProtectKernelTunables = true;
+    ProtectKernelModules = true;
+    ProtectControlGroups = true;
+    RestrictNamespaces = true;
+    RestrictAddressFamilies = [
+      "AF_UNIX"
+      "AF_INET"
+    ];
+    LockPersonality = true;
+    MemoryDenyWriteExecute = true;
+    CapabilityBoundingSet = "";
+    SystemCallFilter = [ "@system-service" ];
+  };
 in
 {
   options.losos.skydive = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Enable Skydive local desktop overlay and inference defaults.";
+      description = "Ship what Skydive needs: its agent, and where its models are.";
     };
 
     inference = {
@@ -36,8 +75,12 @@ in
 
       model = lib.mkOption {
         type = lib.types.str;
-        default = "qwen2.5vl:7b";
-        description = "Local vision-language model identifier.";
+        default = "qwen3-vl:4b-instruct";
+        description = ''
+          The vision-language model, by its name in Ollama. It has to take
+          pictures, answer to a JSON schema, and place things on a scale of 0
+          to 1000, as the Qwen3-VL models do.
+        '';
       };
     };
 
@@ -45,25 +88,28 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Enable on-demand PipeWire + local Whisper STT defaults.";
+        description = "Run Whisper on this computer for the pill's Mic button.";
       };
 
       sttUrl = lib.mkOption {
         type = lib.types.str;
         default = "http://127.0.0.1:8178/inference";
-        description = "Local Whisper STT HTTP endpoint URL.";
+        description = "Where speech is sent. The default is the service set up here.";
       };
 
       model = lib.mkOption {
         type = lib.types.str;
         default = "whisper-base.en";
-        description = "Local Whisper STT model identifier.";
+        description = "The model's name, for a server at sttUrl that has several.";
       };
     };
   };
 
   config = lib.mkIf cfg.enable {
     environment.sessionVariables = {
+      # The Agent's window is in a machine of its own (agent.nix); on the
+      # host the same program is only Skydive's agent, which derisk starts.
+      DERISK_SKYDIVE_AGENT = lib.getExe pkgs.derisk.agent;
       DERISK_SKYDIVE_LOCAL_URL = cfg.inference.localUrl;
       DERISK_SKYDIVE_MODEL = cfg.inference.model;
     }
@@ -75,6 +121,39 @@ in
       DERISK_SKYDIVE_STT_MODEL = cfg.voice.model;
     };
 
+    # The agent records with pw-record.
     environment.systemPackages = lib.mkIf cfg.voice.enable [ pkgs.pipewire ];
+
+    # systemd listens for the first thing said, then starts the server, which
+    # takes 100 MB with its model, and stops it once nobody has spoken for a
+    # while.
+    systemd.sockets.skydive-whisper = lib.mkIf cfg.voice.enable {
+      description = "Speech recognition for Skydive";
+      wantedBy = [ "sockets.target" ];
+      listenStreams = [ "127.0.0.1:8178" ];
+    };
+    systemd.services.skydive-whisper = lib.mkIf cfg.voice.enable {
+      description = "Speech recognition for Skydive, on demand";
+      requires = [ "skydive-whisper-server.service" ];
+      after = [ "skydive-whisper-server.service" ];
+      unitConfig.JoinsNamespaceOf = "skydive-whisper-server.service";
+      serviceConfig = whisperSandbox // {
+        ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:8178";
+      };
+    };
+    systemd.services.skydive-whisper-server = lib.mkIf cfg.voice.enable {
+      description = "whisper.cpp for Skydive";
+      unitConfig.StopWhenUnneeded = true;
+      serviceConfig = whisperSandbox // {
+        ExecStart = "${lib.getExe' whisper "whisper-server"} --no-gpu --model ${whisperModel} --port 8178";
+        # It listens once the model is loaded.
+        ExecStartPost = pkgs.writeShellScript "skydive-whisper-ready" ''
+          until (: </dev/tcp/127.0.0.1/8178) 2>/dev/null; do
+            ${lib.getExe' pkgs.coreutils "sleep"} 0.1
+          done
+        '';
+        TimeoutStartSec = 300;
+      };
+    };
   };
 }

@@ -43,10 +43,10 @@
     "derisk": {
       "flake": false,
       "locked": {
-        "lastModified": 1797969669,
-        "narHash": "sha256-r9SfztbP1rITw54tduGPwE947zSLKpzBqN+muUqS2R8=",
+        "lastModified": 1798015678,
+        "narHash": "sha256-aHVVUKN36LdmBGC/uaK92xBZYJv+Si4wHzUHViI/U+M=",
         "ref": "refs/heads/main",
-        "rev": "fbad54f555dd06bd3e762629d4ec450590c9fa3e",
+        "rev": "380d594600820e87efcdb042902f7bc6f0d344fb",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/derisk"
