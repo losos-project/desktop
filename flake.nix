@@ -284,14 +284,12 @@
           # (eid-signin.nix).
           eid-signin = pkgs.testers.runNixOSTest ./nixos/tests/eid-signin.nix;
           # USB devices plugged into sys-usb's controller wake it and reach
-          # their machines, over and over, and it sleeps again once they are
-          # gone (peripherals.nix).
+          # their machines, and it sleeps again after (peripherals.nix).
           peripherals = pkgs.testers.runNixOSTest ./nixos/tests/peripherals.nix;
-          # The network and files machines under load: connections, downloads
-          # and DNS through the network machine, nmcli through losos-vm-call,
-          # schizo mode cutting the host off, the machine destroyed and
-          # started again; drives copied to and ejected from the files
-          # machine, which powers off when idle (service-machines.nix).
+          # The network and files machines under load: downloads, DNS and
+          # nmcli through the network machine, schizo mode cutting the host
+          # off, the machine destroyed and started again; drives copied to
+          # and ejected from the files machine (service-machines.nix).
           service-machines = pkgs.testers.runNixOSTest ./nixos/tests/service-machines.nix;
           # The portal machine: a host app's request starts it, an app in
           # another machine gets a copy of the file picked for it and saves
@@ -325,6 +323,8 @@
           # (windows-apps.nix). macOS app support's question on a PC.
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
+          # An idle PC locks, but suspends only after such a setup.
+          stay-awake = pkgs.testers.runNixOSTest ./nixos/tests/stay-awake.nix;
           # The games machine's template lists both launchers, so the
           # palette offers them before the machine has ever run
           # (games-machine.nix).
