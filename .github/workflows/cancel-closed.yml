@@ -7,8 +7,10 @@
 # built at all, so there is nothing a late result could be needed for.
 #
 # Only ci and docs are stopped: they are the long ones, and a run of any
-# other workflow has finished or is about to. The pull request's own branch
-# name reaches the shell only through the environment.
+# other workflow has finished or is about to. And only those of the commit it
+# closed with: this can wait for a runner long enough for the branch to be
+# the next pull request's. The branch's name reaches the shell only through
+# the environment.
 name: cancel closed
 
 on:
@@ -30,8 +32,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
-          gh run list --branch "$BRANCH" --event pull_request --limit 50 \
+          gh run list --branch "$BRANCH" --commit "$COMMIT" --event pull_request --limit 50 \
             --json databaseId,status,workflowName \
             --jq '.[] | select(.status != "completed" and (.workflowName == "ci" or .workflowName == "docs")) | .databaseId' \
             | while read -r id; do
