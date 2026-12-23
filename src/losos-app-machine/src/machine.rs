@@ -156,16 +156,18 @@ impl Machine<'_> {
     ) -> Result<Vec<(PathBuf, PathBuf, &'static str)>> {
         let person = self.person;
         let data = person.data(self.app);
-        let home = data.join("home");
-        std::fs::create_dir_all(&home)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("making {}", home.display()))?;
+        let home = person.home_for(self.app);
+        for folder in [&data, &home] {
+            std::fs::create_dir_all(folder)
+                .into_diagnostic()
+                .wrap_err_with(|| format!("making {}", folder.display()))?;
+        }
         let same = |path: PathBuf, mode| (path.clone(), path, mode);
         let mut folders = vec![
             same("/nix/store".into(), "ro"),
             (home, person.home.clone(), "rw"),
             same(data, "rw"),
-            (instance.sockets(), Place::Sockets.path().into(), "rw"),
+            (instance.sockets(), Place::Sockets.path().into(), "ro"),
         ];
         for installation in ["/var/lib/flatpak".into(), person.installation()] {
             if installation.exists() {
@@ -177,7 +179,7 @@ impl Machine<'_> {
             folders.push((documents, Place::Documents.path().into(), "rw"));
         }
         if ports.contains(&Port::Sound) {
-            folders.push((sound.into(), Place::Sound.path().into(), "rw"));
+            folders.push((sound.into(), Place::Sound.path().into(), "ro"));
         }
         Ok(folders)
     }

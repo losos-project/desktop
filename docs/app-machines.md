@@ -53,8 +53,8 @@ notification works as it does for an app on the host.
 ## What differs from Flatpak on the host
 
 - **Your home.** An app that Flatpak lets into your home folder finds an
-  empty one there, kept in `~/.var/app/<app>/home`. Your own files reach it
-  through a file dialog or by opening them with it.
+  empty one there, kept in `~/.local/share/losos-app-machine/<app>`. Your own
+  files reach it through a file dialog or by opening them with it.
 - **The session bus.** Of the services an app's permissions name, it gets
   notifications, the tray, and keeping the screen on. The others stay out of
   reach, because some of them start programs on the host for whoever asks.

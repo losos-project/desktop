@@ -43,6 +43,14 @@ impl Person {
         self.home.join(".var/app").join(app.as_str())
     }
 
+    /// What `app` finds as their home folder. It is apart from the app's
+    /// data, which the app can change: a link left in this folder's place
+    /// would have the next machine open what it leads to.
+    pub fn home_for(&self, app: &crate::names::AppId) -> PathBuf {
+        let homes = self.home.join(".local/share/losos-app-machine");
+        homes.join(app.as_str())
+    }
+
     /// Their own Flatpak installation.
     pub fn installation(&self) -> PathBuf {
         self.home.join(".local/share/flatpak")
