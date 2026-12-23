@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Boot the flake's VM tests (vm-tests.txt, made by ci.yml's "Check the flake"
-# step), one at a time, in the time the job has left. A test that fails is a
-# warning and a line in the job summary; ci.yml says why it is no more.
+# Boot the VM tests listed in vm-tests.txt (tools/ci-list-checks), one at a
+# time, in the time the job has left. A test that fails is a warning and a line
+# in the job summary; ci.yml says why it is no more.
 #
 # Each test's driver is built first and kept by an out-link, then the disk is
 # cleared of what only building it took (tools/ci-reclaim), and then the test
