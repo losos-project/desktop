@@ -46,6 +46,13 @@ in `~/.config/app-windows/windows/token`, which is the secret `app-windows`
 and the server share. A notification says when Windows is ready, which takes
 most of an hour. The setup carries on whether or not anything is open.
 
+dockur's own image, about 200 MB, comes first, from `ghcr.io`, through
+`losos-container-pull`. When the network goes away in the middle of it, the
+setup waits up to half an hour for the network and then goes on. If it has to give up, the
+notification says why ("There is no internet connection."), and the same
+sentence is in `~/.local/state/windows-app-support/problem`. Opening Windows
+app support again starts over.
+
 At Windows' first sign-in `install.bat` copies the server and token into
 `%ProgramData%\LosOS App Server`, lets the server's port through Windows'
 firewall, and makes a scheduled task that starts the server at every

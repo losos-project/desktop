@@ -32,6 +32,7 @@
   gawk,
   jq,
   libnotify,
+  losos-container-pull,
   podman-compose,
   puredarwin,
   systemd,
@@ -134,6 +135,7 @@ let
       gawk
       jq
       libnotify
+      losos-container-pull
       xdg-utils
       # Podman is the person's own, from the image's PATH, beside the
       # setuid newuidmap it needs.
@@ -150,7 +152,9 @@ let
       notify() {
         notify-send --app-name="macOS app support" --icon=computer "$1" "$2" || true
       }
-      trap 'notify "macOS could not be set up" "See journalctl --user -u macos-app-support-setup."' ERR
+      mkdir -p "$state"
+      rm -f "$state/problem"
+      trap 'notify "macOS could not be set up" "$(cat "$state/problem" 2> /dev/null || echo "See journalctl --user -u macos-app-support-setup.")"' ERR
 
       exists() {
         podman ps --all --format '{{.Names}}' | grep -x macOS > /dev/null
@@ -217,7 +221,7 @@ let
         mv "$compose.new" "$compose"
 
         notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in the browser for its Setup Assistant."
-        # Podman pulls dockur's image the first time.
+        losos-container-pull ${image} "$state"
         podman-compose --file "$compose" up --detach
         fresh=1
       fi
