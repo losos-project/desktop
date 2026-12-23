@@ -2,19 +2,16 @@
 # (docs/macos-apps.md). macOS runs in dockur/macos, a container whose QEMU
 # downloads macOS's recovery from Apple's own servers and installs it, with
 # Reims vGPU drawing its Metal on this PC's GPU through Vulkan. Inside it,
-# macos-app-server sends each window to app-windows here
-# (docs/app-windows.md), as windows-app-server does for Windows
-# (windows-app-support.nix).
+# macos-app-server sends each window to app-windows here, as for Windows
+# (docs/app-windows.md, windows-app-support.nix).
 #
 # Nothing of macOS is in the image or this repository: dockur fetches it
-# from Apple when a person first opens the app. Apple's licence lets macOS
-# run only on Apple hardware, in a virtual machine or not. A computer whose
-# firmware does not say Apple made it is asked first: PureDarwin
-# (puredarwin.nix), which may run anywhere, or macOS all the same.
+# from Apple when a person first opens the app. Apple's licence lets macOS run
+# only on Apple hardware, virtual machine or not. On any other computer it asks
+# first: PureDarwin (puredarwin.nix), which may run anywhere, or macOS anyway.
 #
-# - `macos-app-support` is what the app grid opens, and what each macOS
-#   app's entry runs (`macos-app-support open ID`): macOS's container,
-#   made the first time, then app-windows against it.
+# - `macos-app-support` is what the app grid opens and each macOS app's entry
+#   runs (`open ID`): macOS's container, made once, then app-windows against it.
 # - `macos-app-support-choose` is that question (macos-app-support-choose.sh).
 # - `macos-app-support-setup` makes the container and the folder macOS
 #   shares with it, and waits for macOS's app server to answer.
