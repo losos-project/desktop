@@ -143,6 +143,9 @@ in
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
   windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
+  # The download of an app support's container image, which outlasts a
+  # network that goes away.
+  losos-container-pull = final.callPackage ./container-pull.nix { };
   # Windows app support (windows-apps.nix): Windows in dockur/windows, set up
   # without asking anything, and its windows through app-windows.
   windows-app-support = final.callPackage ./windows-app-support.nix { };
