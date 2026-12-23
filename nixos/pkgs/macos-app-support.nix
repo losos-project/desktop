@@ -8,9 +8,9 @@
 #
 # Nothing of macOS is in the image or this repository: dockur fetches it
 # from Apple when a person first opens the app. Apple's licence lets macOS
-# run only on Apple hardware, in a virtual machine or not, so the app runs
-# only on a PC whose firmware says Apple made it, such as an Intel Mac
-# running LosOS.
+# run only on Apple hardware, in a virtual machine or not. On a computer
+# whose firmware does not say Apple made it, the setup says so and fetches
+# nothing until the person chooses to go on.
 #
 # - `macos-app-support` is what the app grid opens, and what each macOS
 #   app's entry runs (`macos-app-support open ID`): macOS's container,
@@ -149,16 +149,27 @@ let
       }
       trap 'notify "macOS could not be set up" "See journalctl --user -u macos-app-support-setup."' ERR
 
-      # Apple's licence: macOS on Apple hardware only.
-      vendor=$(cat /sys/class/dmi/id/sys_vendor 2> /dev/null || true)
-      if [ "$vendor" != "Apple Inc." ]; then
-        notify "macOS needs a Mac" "Apple lets macOS run only on Apple hardware, and this PC is not a Mac."
-        exit 1
-      fi
-
       exists() {
         podman ps --all --format '{{.Names}}' | grep -x macOS > /dev/null
       }
+
+      if ! exists && ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
+        notify "macOS could not be set up" "This PC has no hardware virtualisation (KVM) for macOS to run on. It may be off in the firmware, or, in a virtual machine, on the host."
+        exit 1
+      fi
+
+      # Apple's licence: macOS on Apple hardware only. Elsewhere the person
+      # decides, once, on a card that waits for them; closing it is a no.
+      accepted=$state/not-a-mac-accepted
+      vendor=$(cat /sys/class/dmi/id/sys_vendor 2> /dev/null || true)
+      if [ "$vendor" != "Apple Inc." ] && ! [ -e "$accepted" ]; then
+        answer=$(notify-send --app-name="macOS app support" --icon=computer \
+          --expire-time=0 --action=go-on="Set up anyway" --action=stop="Cancel" \
+          "This PC is not a Mac" "Apple's licence allows macOS only on Apple hardware, so running it here breaks that licence." || true)
+        [ "$answer" = go-on ] || exit 1
+        mkdir -p "$state"
+        touch "$accepted"
+      fi
 
       # The token app-windows here and the server in macOS share.
       if ! [ -s "$token" ]; then
@@ -184,19 +195,15 @@ let
       fi
 
       if ! exists; then
-        if ! [ -r /dev/kvm ] || ! [ -w /dev/kvm ]; then
-          notify "macOS could not be set up" "This Mac has no hardware virtualisation (KVM) for macOS to run on."
-          exit 1
-        fi
         mkdir -p "$storage"
 
-        # Half the Mac's memory and processors, within what macOS needs.
+        # Half the PC's memory and processors, within what macOS needs.
         memory=$(awk '/^MemTotal:/ { print int($2 / 1048576 / 2) }' /proc/meminfo)
         memory=$(( memory < 4 ? 4 : memory > 16 ? 16 : memory ))
         cores=$(( $(nproc) / 2 ))
         cores=$(( cores < 2 ? 2 : cores > 8 ? 8 : cores ))
 
-        # Reims vGPU where this Mac has a render node for it: Metal inside
+        # Reims vGPU where this PC has a render node for it: Metal inside
         # macOS drawn by this GPU through Vulkan. Without one, QEMU's
         # VMware adapter, drawn in software.
         gpu=N
