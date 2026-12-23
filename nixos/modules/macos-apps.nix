@@ -1,5 +1,5 @@
 # macOS app support (docs/macos-apps.md): macOS apps as windows of their
-# own on the desktop. Each person who opens it on a Mac gets a macOS of
+# own on the desktop. Each person who opens it gets a macOS of
 # their own, in a rootless Podman container of theirs (dockur/macos, a QEMU
 # with KVM and Reims vGPU), and app-windows shows its windows here
 # (nixos/pkgs/macos-app-support.nix). Podman and its subordinate IDs are
