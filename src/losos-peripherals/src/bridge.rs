@@ -143,14 +143,14 @@ impl Drop for Bridged {
 }
 
 impl Bridge {
-    /// Makes `path` once machine `cid` answers on the port, a NixOS machine
-    /// taking a while to boot, so whatever watches for the socket finds one
-    /// it can use; then joins every connection to it to a connection to the
-    /// port, until the machine goes.
+    /// Makes `path` once machine `cid` answers on the port, however long that
+    /// takes, and joins its connections to the port until the machine goes.
     fn serve(&self, cid: u32, path: &Path, closed: &Mutex<bool>) {
         let port = self.port;
-        if let Err(e) = connect_when_up(cid, port, Duration::from_secs(300)) {
-            return warn!(cid, port, error = %e, "the machine never answered; no socket for it");
+        while connect_when_up(cid, port, Duration::from_secs(5)).is_err() {
+            if *closed.lock().expect("not poisoned") {
+                return;
+            }
         }
         let listener = {
             let closed = closed.lock().expect("not poisoned");
