@@ -183,6 +183,7 @@ in
     { pkgs, ... }:
     {
       imports = [
+        ./dhcp-only.nix
         ../modules/network.nix
         ../modules/adblock.nix
         ../modules/libvirt.nix
@@ -191,12 +192,10 @@ in
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
-      # The LAN's address and resolver from its DHCP, and no user-mode NIC
-      # beside it (machines.nix has the same).
-      networking.interfaces.eth1.ipv4.addresses = lib.mkForce [ ];
-      virtualisation.qemu.networkingOptions = lib.mkForce [ ];
       losos.adblock.lists = lib.mkForce [ "/etc/losos-adblock/test-list" ];
       environment.etc."losos-adblock/test-list".text = "||ads.example^\n";
+      # The router's resolver is the only one, and speaks plain DNS.
+      losos.adblock.encryptedDns.mode = "off";
 
       # The gateway's Tor knows the test network's authority instead of
       # the real ones.

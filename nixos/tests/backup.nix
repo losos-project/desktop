@@ -12,8 +12,7 @@
 # box as a PC with a LosOS boxes machine does, through the address the
 # relay's hosts file names, and skips the run once no machine names it.
 #
-# Not the whole image, only what the backups need, so it boots the test
-# driver's kernel quickly and runs without KVM too.
+# Only what the backups need, not the whole image, so it runs without KVM.
 { lib, ... }:
 
 let
@@ -34,7 +33,7 @@ let
         -addext "keyUsage=critical,digitalSignature,keyCertSign"
       cp $out/box.crt $out/setup/losos-ca.crt
       hex=$(openssl x509 -in $out/box.crt -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
-      printf '{"hostName":"testbox","fqdn":"${boxName}","fingerprint":"sha256:%s"}' "$hex" > $out/setup/state.json
+      printf '{"hostName":"testbox","fqdn":"${boxName}","certificate":{"fingerprint":"sha256:%s"}}' "$hex" > $out/setup/state.json
     '';
 in
 {
@@ -118,6 +117,7 @@ in
       imports = [ ../modules/backup.nix ];
       environment.systemPackages = [
         pkgs.curl
+        pkgs.git
         pkgs.openssl
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
@@ -159,7 +159,7 @@ in
       files = "/var/lib/nextcloud/data/alice/files/Backups/desktop"
 
       start_all()
-      box.wait_for_unit("nextcloud-setup.service")
+      box.wait_for_unit("phpfpm-nextcloud.service")
       box.wait_for_unit("forgejo.service")
       box.wait_for_unit("nginx.service")
       box.wait_for_open_port(3000)

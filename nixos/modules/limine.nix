@@ -345,7 +345,7 @@ let
 
       [ -e "$record" ] || created EFI/losos/installed
       printf '%s\n' "$stamp" > "$record.new"
-      sync --data "$record.new"
+      sync --data "$record.new" "$disk" # with the boot code it speaks of
       mv -f "$record.new" "$record"
     '';
   };

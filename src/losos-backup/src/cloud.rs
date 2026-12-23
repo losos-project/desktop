@@ -14,7 +14,7 @@ use std::{fs, io::Read, path::Path};
 use base64::Engine;
 use serde_json::Value;
 
-use crate::{encode_path, encode_segment, Error};
+use crate::{config::Account, encode_path, encode_segment, Error};
 
 /// Files larger than this are uploaded in chunks.
 pub const CHUNKED_ABOVE: u64 = 128 << 20;
@@ -41,44 +41,39 @@ pub fn base(box_name: &str) -> String {
 /// Trades the person's password for an app password of its own, which
 /// LosOS cloud lists under the account's security settings and which can
 /// be revoked there without changing the password. Returns it with the
-/// account's user ID.
+/// account under its user ID, the only name a box takes it with.
 pub fn sign_in(
     agent: &ureq::Agent,
     base: &str,
     login: &str,
     password: &str,
-) -> Result<(String, String), Error> {
-    let reply: Value = agent
-        .get(&format!("{base}/ocs/v2.php/core/getapppassword"))
-        .set("Authorization", &basic(login, password))
-        .set("OCS-APIRequest", "true")
-        .set("Accept", "application/json")
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::Status(401, _) => {
-                Error::new("LosOS cloud did not accept that name and password.")
-            }
-            e => Error::from(e),
-        })?
-        .into_json()?;
-    let app_password = reply
-        .pointer("/ocs/data/apppassword")
-        .and_then(Value::as_str)
-        .ok_or_else(|| Error::new("LosOS cloud gave no app password."))?
-        .to_owned();
-    let user: Value = agent
-        .get(&format!("{base}/ocs/v2.php/cloud/user"))
-        .set("Authorization", &basic(login, &app_password))
-        .set("OCS-APIRequest", "true")
-        .set("Accept", "application/json")
-        .call()?
-        .into_json()?;
-    let id = user
+) -> Result<(String, Account), Error> {
+    let ask = |path: &str| -> Result<Value, Error> {
+        let reply = agent
+            .get(&format!("{base}/ocs/v2.php/{path}"))
+            .set("Authorization", &basic(login, password))
+            .set("OCS-APIRequest", "true")
+            .set("Accept", "application/json")
+            .call();
+        match reply {
+            Err(ureq::Error::Status(401, _)) => Err(Error::new(
+                "LosOS cloud did not accept that name and password.",
+            )),
+            reply => Ok(reply?.into_json()?),
+        }
+    };
+    let user = ask("cloud/user")?
         .pointer("/ocs/data/id")
         .and_then(Value::as_str)
         .unwrap_or(login)
         .to_owned();
-    Ok((app_password, id))
+    let app_password = ask("core/getapppassword")?
+        .pointer("/ocs/data/apppassword")
+        .and_then(Value::as_str)
+        .ok_or_else(|| Error::new("LosOS cloud gave no app password."))?
+        .to_owned();
+    let login = user.clone();
+    Ok((app_password, Account { login, user }))
 }
 
 /// Revokes the app password being used.

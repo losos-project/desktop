@@ -262,23 +262,6 @@ pub fn port_macs(listing: &str) -> Vec<(String, String)> {
     owners
 }
 
-/// DHCP leases for live IPv4 clients, keyed by their MAC address.
-pub fn leases(listing: &str) -> Vec<(String, std::net::Ipv4Addr)> {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_secs());
-    listing
-        .lines()
-        .filter_map(|line| {
-            let mut fields = line.split_whitespace();
-            let expires = fields.next()?.parse::<u64>().ok()?;
-            let mac = fields.next()?.to_ascii_lowercase();
-            let address = fields.next()?.parse::<std::net::Ipv4Addr>().ok()?;
-            (is_mac(&mac) && (expires == 0 || expires > now)).then_some((mac, address))
-        })
-        .collect()
-}
-
 /// Replaces the port-to-IPv4 bindings from current DHCP leases.
 pub fn arp_owners(ports: &[(String, String)], leases: &[(String, std::net::Ipv4Addr)]) -> String {
     let leases: std::collections::HashMap<_, _> = leases.iter().cloned().collect();
@@ -654,10 +637,10 @@ mod tests {
             "map macs {\n type ifname . ether_addr : verdict\n elements = { \"vnet0\" . 52:54:00:00:00:01 : accept }\n}",
         );
         assert_eq!(ports, [("vnet0".into(), "52:54:00:00:00:01".into())]);
-        let leases = leases(
-            "0 52:54:00:00:00:01 192.168.122.11 red *\n\
-             1 52:54:00:00:00:02 192.168.122.12 expired *",
-        );
+        let leases = [
+            ("52:54:00:00:00:01".into(), [192, 168, 122, 11].into()),
+            ("52:54:00:00:00:02".into(), [192, 168, 122, 12].into()),
+        ];
         let script = arp_owners(&ports, &leases);
         assert!(script.contains("flush map bridge losos-machine-labels arp4"));
         assert!(script.contains("\"vnet0\" . 52:54:00:00:00:01 . 192.168.122.11 : accept"));
