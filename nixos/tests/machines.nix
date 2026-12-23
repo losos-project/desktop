@@ -104,6 +104,7 @@
     { pkgs, ... }:
     {
       imports = [
+        ./dhcp-only.nix
         # The image's own network: NetworkManager with resolved, the
         # firewall, and the ad blocker's forwarder every name goes through.
         ../modules/network.nix
@@ -116,14 +117,9 @@
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
-      # The LAN's address and resolver come from its DHCP, as on a real
-      # network, rather than the address the test driver would set, and
-      # the driver's own user-mode NIC is left out so the router is the
-      # only network there is. libvirt's dnsmasq passes the machines'
-      # queries to the host's resolved through /etc/resolv.conf, as on the
-      # image, and resolved sends them on through the ad blocker.
-      networking.interfaces.eth1.ipv4.addresses = lib.mkForce [ ];
-      virtualisation.qemu.networkingOptions = lib.mkForce [ ];
+      # libvirt's dnsmasq passes the machines' queries to the host's
+      # resolved through /etc/resolv.conf, as on the image, and resolved
+      # sends them on through the ad blocker.
       # One name the ad blocker blocks; the daily lists are out of reach.
       losos.adblock.lists = lib.mkForce [ "/etc/losos-adblock/test-list" ];
       environment.etc."losos-adblock/test-list".text = "||ads.example^\n";
