@@ -1,0 +1,60 @@
+--- a/src/libcrun/handlers/krun.c
++++ b/src/libcrun/handlers/krun.c
+@@ -402,6 +402,38 @@
+         return crun_make_error (err, -ret, "could not set krun net configuration");
+     }
+ 
++  /* krun.vsock_ports=PORT:PATH,... gives the guest some of the host's
++   * sockets: what it sends to vsock port PORT of address 2 reaches the Unix
++   * socket PATH, as the container sees it.
++   */
++  const char *vsock_ports = find_annotation (container, "krun.vsock_ports");
++  if (vsock_ports != NULL)
++    {
++      int32_t (*krun_add_vsock_port) (uint32_t ctx_id, uint32_t port, const char *c_filepath);
++      cleanup_free char *ports = xstrdup (vsock_ports);
++      char *saveptr = NULL;
++      char *entry;
++
++      krun_add_vsock_port = dlsym (handle, "krun_add_vsock_port");
++      if (krun_add_vsock_port == NULL)
++        return crun_make_error (err, 0, "could not find symbol `krun_add_vsock_port` in the krun library");
++
++      for (entry = strtok_r (ports, ",", &saveptr); entry != NULL; entry = strtok_r (NULL, ",", &saveptr))
++        {
++          char *path = NULL;
++          unsigned long port;
++
++          errno = 0;
++          port = strtoul (entry, &path, 10);
++          if (errno != 0 || port == 0 || port > UINT32_MAX || path[0] != ':' || path[1] != '/')
++            return crun_make_error (err, 0, "krun.vsock_ports is not PORT:/PATH,...");
++
++          ret = krun_add_vsock_port (ctx_id, port, path + 1);
++          if (UNLIKELY (ret < 0))
++            return crun_make_error (err, -ret, "could not add krun vsock port");
++        }
++    }
++
+   if (kconf->gpu_flags > 0)
+     {
+       krun_set_gpu_options = dlsym (kconf->handle, "krun_set_gpu_options");
+@@ -787,13 +819,16 @@
+ 
+   argv_idx = 0;
+   passt_argv[argv_idx++] = (char *) "passt";
++  /* An app is not a server: nothing reaches it from outside. Listening on
++   * every port also needs more open files than a person may have.
++   */
+   passt_argv[argv_idx++] = (char *) "-t";
+-  passt_argv[argv_idx++] = (char *) "all";
++  passt_argv[argv_idx++] = (char *) "none";
+ 
+   if (! kconf->has_awsnitro)
+     {
+       passt_argv[argv_idx++] = (char *) "-u";
+-      passt_argv[argv_idx++] = (char *) "all";
++      passt_argv[argv_idx++] = (char *) "none";
+       passt_argv[argv_idx++] = (char *) "--no-dhcp-dns";
+     }
+ 

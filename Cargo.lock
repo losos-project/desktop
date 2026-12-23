@@ -2349,6 +2349,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-app-machine"
+version = "0.1.0"
+dependencies = [
+ "miette",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "vsock",
+]
+
+[[package]]
 name = "losos-backup"
 version = "0.1.0"
 dependencies = [

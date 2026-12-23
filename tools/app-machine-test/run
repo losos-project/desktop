@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Flatpak apps in machines of their own (docs/app-machines.md), end to end
+# on a CI runner with KVM: an app from Flathub is installed on the host and
+# opened by the launcher Flatpak wrote, and its window, the clipboard, file
+# dialogs, sound, the network and what it may not reach are each tried.
+#
+#   tools/app-machine-test/run OUT
+#
+# OUT gets the pictures and the logs. Needs Nix, /dev/kvm, unprivileged user
+# namespaces, newuidmap, and an account with subordinate IDs. The desktop is
+# a headless sway and GTK's portal; the image's own is nixos/tests'.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+export OUT=${1:?usage: app-machine-test/run OUT}
+mkdir -p "$OUT"
+OUT=$(realpath "$OUT")
+cd "$here/../.."
+
+nixpkgs() { nix build --no-link --print-out-paths --inputs-from . "nixpkgs#$1"; }
+package=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.losos-app-machine^flatpak')
+path=$package/bin
+for tool in sway-unwrapped grim wtype wl-clipboard jq pipewire wireplumber pulseaudio dbus glib; do
+  path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool" | head -n 1)/bin
+done
+XDG_DATA_DIRS=$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk)
+XDG_DATA_DIRS=${XDG_DATA_DIRS//:/\/share:}/share
+export XDG_DATA_DIRS PATH=$path:$PATH
+
+# A person signed in: a runtime folder, a session bus and a sound server.
+XDG_RUNTIME_DIR=$(mktemp -d)
+export XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP=sway XDG_CONFIG_HOME=$XDG_RUNTIME_DIR/config
+mkdir -p "$XDG_CONFIG_HOME/xdg-desktop-portal"
+printf '[preferred]\ndefault=gtk\n' > "$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf"
+exec dbus-run-session --config-file="$(nixpkgs dbus^out)/share/dbus-1/session.conf" -- "$here/session"

@@ -1,0 +1,95 @@
+"""What the test has an app do, by its first argument, in an app's machine."""
+
+import socket
+import sys
+
+import gi
+
+gi.require_version("Gst", "1.0")
+from gi.repository import Gio, GLib, Gst  # noqa: E402
+
+PORTAL = "org.freedesktop.portal.Desktop"
+OBJECT = "/org/freedesktop/portal/desktop"
+
+
+def names():
+    """The names on the session bus the app sees."""
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    reply = bus.call_sync(
+        "org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+        "ListNames",
+        None,
+        None,
+        Gio.DBusCallFlags.NONE,
+        -1,
+    )
+    print("\n".join(n for n in reply.unpack()[0] if not n.startswith(":")))
+
+
+def network():
+    """Looks a name up and connects to it."""
+    socket.create_connection(("dl.flathub.org", 443), timeout=10).close()
+    print("connected")
+
+
+def play():
+    """Two seconds of a tone."""
+    Gst.init()
+    line = "audiotestsrc num-buffers=90 ! audioconvert ! pulsesink"
+    pipeline = Gst.parse_launch(line)
+    pipeline.set_state(Gst.State.PLAYING)
+    ended = Gst.MessageType.EOS | Gst.MessageType.ERROR
+    message = pipeline.get_bus().timed_pop_filtered(30 * Gst.SECOND, ended)
+    pipeline.set_state(Gst.State.NULL)
+    if message is None or message.type != Gst.MessageType.EOS:
+        sys.exit(f"no sound: {message and message.parse_error()}")
+    print("played")
+
+
+def choose():
+    """Asks for a file, reads it and writes a line to it."""
+    loop = GLib.MainLoop()
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    status = []
+
+    def response(_bus, _sender, _path, _interface, _signal, parameters):
+        code, results = parameters.unpack()
+        if code != 0:
+            print(f"cancelled: {code}")
+            status.append(1)
+        else:
+            path = Gio.File.new_for_uri(results["uris"][0]).get_path()
+            print(f"path={path}")
+            with open(path, encoding="utf-8") as file:
+                print(f"read={file.read().strip()}")
+            with open(path, "a", encoding="utf-8") as file:
+                file.write("from the app\n")
+        loop.quit()
+
+    bus.signal_subscribe(
+        PORTAL,
+        "org.freedesktop.portal.Request",
+        "Response",
+        None,
+        None,
+        Gio.DBusSignalFlags.NONE,
+        response,
+    )
+    bus.call_sync(
+        PORTAL,
+        OBJECT,
+        "org.freedesktop.portal.FileChooser",
+        "OpenFile",
+        GLib.Variant("(ssa{sv})", ("", "Pick a file for the test", {})),
+        None,
+        Gio.DBusCallFlags.NONE,
+        -1,
+    )
+    GLib.timeout_add_seconds(60, lambda: sys.exit("nothing was picked"))
+    loop.run()
+    sys.exit(status[0] if status else 0)
+
+
+{"names": names, "network": network, "play": play, "choose": choose}[sys.argv[1]]()
