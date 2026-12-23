@@ -38,6 +38,9 @@ wait_window() {
     if window "$1"; then return 0; fi
     sleep 0.1
   done
+  echo "the windows there are:"
+  swaymsg -t get_tree | jq -c '.. | objects | select(.app_id? // "" | length > 0) | {app_id, name}'
+  grim "$OUT/no-window-$1.png"
   return 1
 }
 
@@ -45,6 +48,10 @@ flatpak --user remote-add --if-not-exists flathub "$here/../../nixos/modules/fla
 flatpak --user install -y --noninteractive flathub "$app" | tail -n 2
 mkdir -p "$data"
 cp "$here/in-app.py" "$data/"
+
+# Everything is in place. Each check from here on says itself what is wrong,
+# and the ones after it still run.
+set +e
 
 [ "$(flatpak run --command=id "$app" -u)" = "$(id -u)" ] && ok "the app is the person" || wrong "the app is someone else"
 code=0
