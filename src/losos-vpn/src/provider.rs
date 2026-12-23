@@ -10,6 +10,7 @@
 //! a source on the provider's own site is the provider's own word.
 
 use std::fmt;
+use std::io::{self, IsTerminal};
 use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -94,6 +95,18 @@ impl Provider {
             Provider::Windscribe => "https://windscribe.com/getconfig/wireguard",
             Provider::AirVpn => "https://airvpn.org/generator/",
         }
+    }
+
+    /// Tells whoever typed `losos-vpn set` without a file what it waits for.
+    ///
+    /// # Errors
+    /// When there is no provider of that name.
+    pub fn ask_for_file(name: &str) -> Result<(), String> {
+        let page = name.parse::<Self>()?.config_page();
+        if io::stdin().is_terminal() {
+            eprintln!("Paste the WireGuard file from {page}, then press Ctrl+D.");
+        }
+        Ok(())
     }
 
     /// Where the ownership above comes from.

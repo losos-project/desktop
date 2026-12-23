@@ -146,8 +146,8 @@ store, the Machines app does not show it, and it has no network card. `nixos/mod
 
 The image carries no part of the eID klient. `losos-eid-signin` turns
 eID sign-in on for the person who runs it, with the card in a reader. The
-first time, it starts `losos-eid-fetch.service`, and polkit asks an
-administrator to allow it. That service downloads and unpacks the eID
+first time, it has `losos-system` start `losos-eid-fetch.service`, and polkit
+asks an administrator to allow it. That service downloads and unpacks the eID
 klient as nobody in particular, the way `losos-eid` does in a machine, and
 shares the copy with the eID machine read-only. A path unit starts the eID
 machine from then on, at every boot, and a timer looks for a new eID klient

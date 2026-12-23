@@ -7,8 +7,8 @@
 //!   losos-vpn set <provider>    the provider's WireGuard file on stdin
 //!   losos-vpn off               back to the network's own way out
 //!
-//! `set` and `off` run as root through systemd-run, so polkit asks an
-//! administrator, as for schizo mode and the edge.
+//! `set` and `off` run as root through losos-admin-call, which has polkit
+//! ask an administrator first (docs/privileges.md).
 //!
 //! In sys-vpn, `losos-vpn up <file>` makes the tunnel and keeps it up.
 
@@ -55,8 +55,11 @@ fn main() -> ExitCode {
             Ok(())
         }
         [] | ["status"] => status(),
-        ["set", provider] => as_root(&args).and_then(|()| set(provider)),
-        ["off"] => as_root(&args).and_then(|()| off()),
+        ["set", provider] => Provider::ask_for_file(provider)
+            .map_err(|e| miette!(e))
+            .and_then(|()| as_root(&args, Stdio::inherit()))
+            .and_then(|()| set(provider)),
+        ["off"] => as_root(&args, Stdio::null()).and_then(|()| off()),
         ["check", provider] => check(provider),
         ["up", file] => up(Path::new(file)),
         _ => Err(miette!(
@@ -107,31 +110,22 @@ fn status() -> Result<()> {
     Ok(())
 }
 
-/// Runs this command again as root through systemd-run when it is not
-/// root already, and exits with its status.
-fn as_root(args: &[&str]) -> Result<()> {
+/// Has losos-admin-call run this command again as root when it is not root
+/// already, with `input` to read, and exits with its status.
+fn as_root(args: &[&str], input: Stdio) -> Result<()> {
     let uid = std::fs::metadata("/proc/self")
         .map(|m| m.uid())
         .into_diagnostic()?;
     if uid == 0 {
         return Ok(());
     }
-    let me = std::env::current_exe().into_diagnostic()?;
-    let status = Command::new("systemd-run")
-        .args([
-            "--quiet",
-            "--pipe",
-            "--wait",
-            "--collect",
-            "--service-type=exec",
-            "-p",
-            "ProtectHome=yes",
-        ])
-        .arg(me)
+    let status = Command::new("losos-admin-call")
+        .args(["call", "losos-vpn"])
         .args(args)
+        .stdin(input)
         .status()
         .into_diagnostic()
-        .wrap_err("cannot run systemd-run")?;
+        .wrap_err("cannot run losos-admin-call")?;
     std::process::exit(status.code().unwrap_or(1));
 }
 

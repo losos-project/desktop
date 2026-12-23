@@ -115,9 +115,9 @@ mode or an edge forces the servers. From a terminal,
 `losos.adblock.encryptedDns.mode` sets the OS default, and
 `/var/lib/losos-adblock/encrypted-dns` records your choice: the mode on the
 first line, then optionally your own servers, one per line, which replace the
-OS's. An administrator can change the mode without a root shell by starting
-`losos-adblock-encrypted-dns@on.service`, `@strict` or `@off`, with polkit
-asking for the password. The running forwarder notices within a second.
+OS's. An administrator can change the mode without a root shell with
+`losos-system start losos-adblock-encrypted-dns@on`, `@strict` or `@off`, which
+asks for the password. The running forwarder notices within a second.
 
 ## Lists
 

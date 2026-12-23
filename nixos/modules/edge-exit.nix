@@ -34,8 +34,7 @@ let
   schizoFlag = "/var/lib/losos/schizo";
   chainFile = "${edge.hostDir}/${edge.file}";
 
-  # Root's half of `losos-edge set|off`, run through systemd so that polkit
-  # asks an administrator, as for schizo mode.
+  # Root's half of `losos-edge set|off`, run by losos-admin-call (admin-call.nix).
   store = pkgs.writeShellApplication {
     name = "losos-edge-store";
     runtimeInputs = [ pkgs.coreutils ];
@@ -81,23 +80,17 @@ let
     name = "losos-edge";
     runtimeInputs = [
       pkgs.losos-vm-call
-      pkgs.systemd
+      pkgs.losos-admin-call
     ];
     text = ''
-      root() {
-        if [ "$(id -u)" = 0 ]; then
-          exec ${lib.getExe store} "$@"
-        fi
-        exec systemd-run --quiet --pipe --wait --collect --service-type=exec \
-          -p ProtectHome=yes ${lib.getExe store} "$@"
-      }
       case ''${1:-status} in
         status) exec losos-vm-call call edge-status ;;
         set)
-          [ $# -ge 2 ] && [ $# -le 3 ] || { echo "usage: losos-edge set <id> [<url>] (token on stdin)" >&2; exit 2; }
-          root "$@"
+          [ $# = 2 ] || [ $# = 3 ] || { echo "usage: losos-edge set <id> [<url>] (token on stdin)" >&2; exit 2; }
+          [ ! -t 0 ] || echo "Paste the token, then press Enter and Ctrl+D." >&2
+          exec losos-admin-call call losos-edge "$@"
           ;;
-        off) root off ;;
+        off) exec losos-admin-call call losos-edge off </dev/null ;;
         *)
           echo "usage: losos-edge [status|set <id> [<url>]|off]" >&2
           exit 2
@@ -153,8 +146,15 @@ let
   };
 in
 {
+  imports = [ ./admin-call.nix ];
+
   config = lib.mkIf config.losos.machines.network.enable {
     environment.systemPackages = [ command ];
+
+    losos.adminCalls.losos-edge = {
+      command = lib.getExe store;
+      purpose = "change the edge this computer's connections leave through";
+    };
 
     systemd.tmpfiles.rules = [ "d ${stateDir} 0700 root root -" ];
 
