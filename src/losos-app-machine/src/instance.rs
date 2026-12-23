@@ -1,0 +1,98 @@
+//! One running app, as the host knows it.
+
+use std::path::{Path, PathBuf};
+
+use miette::{Context, IntoDiagnostic, Result};
+
+use crate::names::AppId;
+use crate::permissions::Permissions;
+use crate::person::Person;
+use crate::port::Port;
+
+/// The folders of one running app: the machine's own, and the one Flatpak
+/// keeps for each instance, where the portals look an app up. Both are in
+/// the person's runtime folder and go when this is dropped.
+#[derive(Debug)]
+pub struct Instance {
+    pub id: String,
+    machine: PathBuf,
+    flatpak: PathBuf,
+}
+
+impl Instance {
+    pub fn create(person: &Person, app: &AppId, permissions: &Permissions) -> Result<Self> {
+        // The launcher's process number: no two run with the same one, and a
+        // folder left by one that was killed is an earlier one's.
+        let id = std::process::id().to_string();
+        let instance = Self {
+            machine: person.runtime.join("losos-app-machine").join(&id),
+            flatpak: person.runtime.join(".flatpak").join(&id),
+            id,
+        };
+        instance.remove();
+        for folder in [
+            instance.root(),
+            instance.sockets(),
+            instance.flatpak.clone(),
+        ] {
+            std::fs::create_dir_all(&folder)
+                .into_diagnostic()
+                .wrap_err_with(|| format!("making {}", folder.display()))?;
+        }
+        // The lock `flatpak` takes to see whether an instance still runs.
+        std::fs::write(instance.lock(), "").into_diagnostic()?;
+        let info = format!(
+            "[Application]\nname={app}\n\n[Instance]\ninstance-id={}\nsession-bus-proxy=true\n\n{}",
+            instance.id, permissions.text
+        );
+        std::fs::write(instance.info(), info).into_diagnostic()?;
+        Ok(instance)
+    }
+
+    /// What the machine sees as `/`, before anything is mounted on it.
+    pub fn root(&self) -> PathBuf {
+        self.machine.join("root")
+    }
+
+    /// The folder of the sockets the machine's ports lead to.
+    pub fn sockets(&self) -> PathBuf {
+        self.machine.join("sockets")
+    }
+
+    pub fn socket(&self, port: Port) -> PathBuf {
+        self.sockets().join(port.socket())
+    }
+
+    pub fn lock(&self) -> PathBuf {
+        self.flatpak.join(".ref")
+    }
+
+    pub fn info(&self) -> PathBuf {
+        self.flatpak.join("info")
+    }
+
+    /// Where bubblewrap writes which process holds the app's name.
+    pub fn sandbox(&self) -> PathBuf {
+        self.flatpak.join("bwrapinfo.json")
+    }
+
+    fn remove(&self) {
+        for folder in [&self.machine, &self.flatpak] {
+            Self::remove_folder(folder);
+        }
+    }
+
+    fn remove_folder(folder: &Path) {
+        if let Err(error) = std::fs::remove_dir_all(folder)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(folder = %folder.display(), %error, "cannot remove an app's folder");
+        }
+    }
+}
+
+impl Drop for Instance {
+    fn drop(&mut self) {
+        self.remove();
+    }
+}
