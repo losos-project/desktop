@@ -21,10 +21,11 @@
   # The setup, as each person's own unit, which the app starts when macOS
   # is not up and which carries on while nothing is open: macOS downloads
   # from Apple and installs itself for most of an hour the first time.
-  # Podman and newuidmap come from the PATH the user manager gives every
-  # unit.
+  # Podman and newuidmap come from the user manager's PATH, which NixOS's
+  # default one for a unit would hide.
   systemd.user.services.macos-app-support-setup = {
     description = "Set up macOS for macOS app support";
+    enableDefaultPath = false;
     serviceConfig = {
       Type = "exec";
       ExecStart = lib.getExe pkgs.macos-app-support.setup;

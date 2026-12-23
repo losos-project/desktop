@@ -7,7 +7,8 @@
 # puredarwin are stand-ins that write down what they were asked, so the test
 # ends where a download would start.
 #
-# cage stands in for a seat and a login, as in skydive.nix.
+# cage stands in for a seat and a login, as in skydive.nix. Only a session
+# with --execute shows notifications, which the card is.
 { lib, ... }:
 
 {
@@ -22,6 +23,7 @@
       '';
       # No container is there, before or after.
       podman = pkgs.writeShellScriptBin "podman" ''
+        echo "$@" >> /tmp/podman
         [ "$1" != port ] || echo "8006/tcp -> 127.0.0.1:8006"
       '';
       puredarwin = pkgs.writeShellScriptBin "puredarwin" ''
@@ -60,7 +62,7 @@
       services.cage = {
         enable = true;
         user = "alice";
-        program = "${lib.getExe pkgs.derisk} session";
+        program = "${lib.getExe pkgs.derisk} session --execute";
         environment.WLR_RENDERER = "pixman";
       };
       environment.systemPackages = [
@@ -118,6 +120,9 @@
         "runuser -u alice -- ask-derisk '{\"method\": \"tree\"}' | grep -q '\"ok\":true'", timeout=900
     )
 
+    # The tour of a first login covers the card and takes its clicks.
+    press("Skip tour")
+
     with subtest("Cancel leaves everything as it was"):
         launch()
         press("Cancel")
@@ -137,6 +142,7 @@
         press("Set up macOS anyway")
         machine.wait_until_succeeds("grep -q 'up --detach' /tmp/composed", timeout=120)
         machine.succeed(f"test -e {STATE}/not-a-mac-accepted")
+        machine.wait_until_succeeds("grep -q '^port ' /tmp/podman", timeout=120)
         machine.succeed("[ $(grep -cx show /tmp/puredarwin) = 2 ]")
   '';
 }
