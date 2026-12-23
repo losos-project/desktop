@@ -37,7 +37,7 @@ Each socket is a vsock port, which libkrun connects to one Unix socket.
 | Programs and installed apps | the Nix store and Flatpak's folders, read-only |
 | Its own data | `~/.var/app/<app>`, and nothing else of your home |
 | Files you open with it or pick in a dialog | the document portal's folder for the app |
-| Windows and the clipboard | waypipe, on port 7350. The compositor knows the windows as a sandboxed app's |
+| Windows and the clipboard | waypipe, on port 7350. The compositor knows the windows as a sandboxed app's. An app that only knows X11 gets xwayland-satellite, in its own machine |
 | Portals, notifications and its own D-Bus names | `xdg-dbus-proxy` on the host, on port 7351 |
 | Sound | the person's sound server, on port 7352, if the app has the permission |
 | The network | a network card through passt, if the app has the permission |
@@ -77,6 +77,7 @@ virtualisation or the firmware has it off, an app does not open.
 ## Testing
 
 `tools/app-machine-test/run` installs GNOME Calculator from Flathub and
-opens it from its launcher. It tries the window, the clipboard, a file
-dialog, sound and the network, and checks what the app may not reach.
+opens it from its launcher. It tries the window, over Wayland and over X11,
+the clipboard, a file dialog, sound and the network, and checks what the app
+may not reach.
 `.github/workflows/app-machines.yml` runs it on a runner with KVM.

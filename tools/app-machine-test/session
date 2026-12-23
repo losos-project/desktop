@@ -74,6 +74,18 @@ for run in 1 2; do
   wait $! && ok "the machine ended with its window" || wrong "the app ended badly: $?"
 done
 
+flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
+if wait_window "$app"; then
+  sleep 2
+  grim "$OUT/x11.png"
+  ok "an app that only knows X11 has a window"
+  swaymsg "[app_id=\"$app\"] kill" > /dev/null
+  wait $! || wrong "the X11 app ended badly: $?"
+else
+  wrong "no window for X11 in a minute"
+  tail -n 30 "$OUT/x11.log"
+fi
+
 app_does network | grep -qx connected && ok "an online app is online" || wrong "an online app is offline"
 options=(--socket=session-bus)
 names=$(app_does names)

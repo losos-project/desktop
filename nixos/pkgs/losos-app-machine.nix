@@ -15,6 +15,7 @@
   util-linux,
   waypipe,
   xdg-dbus-proxy,
+  xwayland-satellite,
 }:
 
 let
@@ -31,6 +32,7 @@ let
       util-linux
       waypipe
       xdg-dbus-proxy
+      xwayland-satellite
     ];
   };
 in

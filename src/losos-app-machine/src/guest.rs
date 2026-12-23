@@ -128,8 +128,11 @@ impl Guest {
         let mut command;
         if ports.contains(&Port::Windows) {
             command = self.tools.command(Tool::Waypipe);
+            // It starts xwayland-satellite, which it looks for on PATH, once
+            // an app that only knows X11 connects.
             command
-                .args(["--no-gpu", "--vsock", "--socket"])
+                .env("PATH", self.tools.folder())
+                .args(["--no-gpu", "--xwls", "--vsock", "--socket"])
                 .arg(format!(
                     "{}:{}",
                     vsock::VMADDR_CID_HOST,
