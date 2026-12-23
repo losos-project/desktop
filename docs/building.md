@@ -39,7 +39,7 @@ inside the sandbox, with no loop device, root or KVM. Only the VM tests need KVM
 A clone of Zed, which GPUI comes from, is most of a gigabyte, so nothing here
 fetches a dependency's history:
 
-- The `derisk`, `mcsapi` and `flatkvm` inputs in `flake.nix` are `shallow=1`, and
+- The `derisk` and `mcsapi` inputs in `flake.nix` are `shallow=1`, and
   `nixos/pkgs/sources.nix` fetches them shallow too, so both resolve to the
   same store path.
 - Danube's vendored crates (`nixos/modules/danube-machine.nix`) take Zed

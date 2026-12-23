@@ -8,6 +8,7 @@ on:
   pull_request:
     paths: &paths
       - src/losos-app-machine/**
+      - nixos/modules/flatpak-apps.nix
       - nixos/pkgs/losos-app-machine.nix
       - nixos/pkgs/crun-app-machines.nix
       - nixos/patches/crun-app-machines.patch

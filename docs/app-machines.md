@@ -1,19 +1,17 @@
 # App machines
 
-An app from Flathub is someone else's code. On a PC with KVM it can run in a
+An app from Flathub is someone else's code. So on a PC each one runs in a
 machine of its own: a [libkrun](https://github.com/containers/libkrun)
 machine that starts when the app is opened and ends when the app does. It
 has no disk image, no firmware and no login, and libvirt has no part in it.
 
-`losos-app-machine` (`src/losos-app-machine`) makes these machines. The
-image does not use it yet. Flatpak apps still run in
-[the Flatpak machine](hypervisor.md#the-flatpak-machine) until everything
-that one does works here too.
+`losos-app-machine` (`src/losos-app-machine`) makes these machines, and
+`nixos/modules/flatpak-apps.nix` puts it in the image.
 
 ## How an app opens
 
 Flatpak and its apps are installed on the host, but no app's code runs
-there. The package brings its own `flatpak`. Flatpak writes that command
+there. The image's `flatpak` command is `losos-app-machine`'s. Flatpak writes that command
 into every launcher it makes, so the app grid, the terminal, D-Bus and other
 programs all open an app the same way:
 
@@ -26,6 +24,10 @@ programs all open an app the same way:
 4. In the machine, `flatpak run` opens the app, under Flatpak's own sandbox.
 
 Every other `flatpak` command, such as `install` or `list`, is Flatpak's own.
+
+In a terminal, `flatpak run` is the app's: it gets a terminal of the same
+size, or pipes when its input and output are pipes, and its exit status comes
+back. Ctrl-C reaches it, and interrupting `flatpak` ends the machine.
 
 ## What the app reaches
 
@@ -74,6 +76,25 @@ machine first touches it.
 libkrun has no emulation. Without `/dev/kvm`, because the processor has no
 virtualisation or the firmware has it off, an app does not open.
 
+## From the Flatpak machine
+
+Before, every Flatpak app ran in one shared libvirt machine, `flatpak`. A PC
+that updates from such an image still has it. At an administrator's next
+sign-in, `losos-flatpak-leave-machine` starts it once more and brings its
+contents to the host:
+
+- The apps are installed again from Flathub. They are not copied, because
+  their launchers would run on the host, and nothing in a machine is trusted
+  with that. Any that Flathub no longer has are listed in
+  `~/.local/state/losos/flatpak-not-installed`.
+- Each app's data goes to `~/.var/app`, along with the permissions you
+  changed. Data the host already had for the app moves to `~/.var/app.before`.
+- Files in the machine's home folder go to `~/From the Flatpak machine`.
+
+The machine then leaves the Machines app, but its disk stays in libvirt's
+`default` pool until you delete it. If the machine is running at sign-in, all
+of this waits for the next one.
+
 ## Testing
 
 `tools/app-machine-test/run` installs GNOME Calculator from Flathub and
@@ -81,3 +102,6 @@ opens it from its launcher. It tries the window, over Wayland and over X11,
 the clipboard, a file dialog, sound and the network, and checks what the app
 may not reach.
 `.github/workflows/app-machines.yml` runs it on a runner with KVM.
+`nixos/tests/flatpak-apps.nix` opens an app the way the image does, and
+`nixos/tests/flatpak-leave-machine.nix` moves apps out of a stand-in for the
+Flatpak machine.

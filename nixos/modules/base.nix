@@ -23,8 +23,8 @@
     ./skydive.nix
     ./danube.nix
     ./adblock.nix
-    # flatpak.nix is not here: Flatpak runs in a machine of its own
-    # (flatpak-machine.nix).
+    # flatpak.nix is not here: its apps take KVM, which only a PC's image
+    # brings with the rest of its machines (flatpak-apps.nix).
     ./services.nix
     ./kernel-hardening.nix
     ./ping.nix
