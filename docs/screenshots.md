@@ -7,6 +7,22 @@ blacks out the secrets in it, so they never reach a file, an app or a
 language model. This is on by default. Settings, Privacy, Screenshots turns
 it off.
 
+## Looking at one
+
+The notification for a Print screenshot has an Open button, which shows the
+picture in the Image Viewer. Clicking the notification does the same. Later,
+open the file from Files, or open the Image Viewer from the command palette:
+without a file it shows the newest screenshot.
+
+Previous and Next, or the arrow keys, go through the folder. Zoom with the
+buttons, with `+` and `-`, or with Ctrl and the wheel. `1` is the actual size
+and `0` fits the picture in the window. Drag a picture that is larger than the
+window to move around in it.
+
+The Image Viewer is the default app for PNG, JPEG, WebP, GIF, SVG, BMP, TIFF,
+ICO, Netpbm and QOI files. It only shows them. To change a picture, install an
+editor from the Store.
+
 ## What is blacked out
 
 | Kind | How it is found |
