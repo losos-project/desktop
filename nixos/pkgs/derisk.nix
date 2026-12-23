@@ -82,7 +82,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-qSLjjpRMZKY0Fxd/iDKS+6NXuHehBZmoHQv7kN3rh8A=";
+  cargoHash = "sha256-JY837iYBmciDK0mcEjzY2Iw4A9PBV2la0CBGcVUDDtg=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -464,11 +464,11 @@ rustPlatform.buildRustPackage {
     # The OCR models screenshots are redacted with, where derisk looks.
     install -Dm644 -t $out/share/derisk/ocr ${ocrModels}/*
 
-    # The Text Editor's and Files' desktop entries, which otherwise live
+    # The desktop entries of the apps that open files, which otherwise live
     # only inside the binary: on disk, their MimeType= lines are what lets
-    # xdg-open hand them a text file or a folder (desktop.nix's defaults).
+    # xdg-open hand them a file or a folder (desktop.nix's defaults).
     # derisk lists core apps itself and skips these copies.
-    for app in editor files store; do
+    for app in editor files store viewer; do
       install -Dm644 -t $out/share/applications crates/derisk-apps/data/org.derisk.$app.desktop
       substituteInPlace $out/share/applications/org.derisk.$app.desktop \
         --replace-fail "Exec=derisk " "Exec=$out/bin/derisk "
