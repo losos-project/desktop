@@ -154,7 +154,8 @@ in
   # gateway, each connection over Tor to the edge's onion exit.
   losos-edge-chain = callWithMold ./losos-edge-chain.nix { };
   # macOS app support (macos-apps.nix): macOS in dockur/macos, and
-  # its windows through app-windows.
+  # its windows through app-windows, or PureDarwin in QEMU.
+  puredarwin = final.callPackage ./puredarwin.nix { };
   macos-app-support = final.callPackage ./macos-app-support.nix { };
   # This repository's documentation, for reading offline; built by Node, so
   # nothing to link.
