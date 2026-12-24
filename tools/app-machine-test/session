@@ -156,4 +156,7 @@ app_does network && wrong "an offline app is online" || ok "an app kept offline 
 
 left=$(ls "$XDG_RUNTIME_DIR/losos-app-machine" "$XDG_RUNTIME_DIR/.flatpak" 2> /dev/null | grep -c '^[0-9]' || true)
 [ "$left" = 0 ] && ok "nothing is left behind" || wrong "$left folders are left behind"
+
+# Last, because the launcher it kills has no time to clear its folder away.
+"$here/probe" || status=1
 exit "$status"
