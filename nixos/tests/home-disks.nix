@@ -52,7 +52,14 @@ in
           machine.succeed("findmnt --kernel --types btrfs /home")
           machine.fail("test -e /home/before")
           assert "vdb1" in devices(), devices()
-          machine.fail("systemctl is-failed systemd-growfs@home.service")
+          # Asked for at this boot, and skipped: a unit nobody started reads
+          # "no" as well, with a time of 0.
+          growing = machine.succeed(
+              "systemctl show --property ConditionResult,ConditionTimestampMonotonic"
+              " systemd-growfs@home.service"
+          ).split()
+          assert "ConditionResult=no" in growing, growing
+          assert "ConditionTimestampMonotonic=0" not in growing, growing
           machine.succeed("touch /home/after")
 
       with subtest("the next boot waits for both and adds neither again"):

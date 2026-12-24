@@ -111,7 +111,7 @@ fn repart_is_told_only_when_there_are_more_disks() {
     let read = |file: &str| fs::read_to_string(out.join(file)).unwrap();
     assert_eq!(
         read("40-home.conf.d/losos-home-disks.conf"),
-        "[Partition]\nLabel=losos-home+2\nFormat=btrfs\nGrowFileSystem=no\nWeight=750\n"
+        "[Partition]\nLabel=losos-home+2\nFormat=btrfs\nWeight=750\n"
     );
     assert_eq!(
         read("30-root.conf.d/losos-home-disks.conf"),

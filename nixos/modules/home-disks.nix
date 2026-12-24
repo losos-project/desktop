@@ -34,6 +34,15 @@ lib.mkIf (!config.losos.storage.stateless) {
     ];
   };
 
+  # systemd-growfs fails on a file system over several disks, and such a /home
+  # fills its partitions already. repart marks every /home to be grown,
+  # whatever GrowFileSystem= says, so the unit has to skip it: the label with
+  # a number after it is the one of a /home over several disks.
+  systemd.services."systemd-growfs@home" = {
+    overrideStrategy = "asDropin";
+    unitConfig.ConditionPathExistsGlob = "!/dev/disk/by-partlabel/losos-home+*";
+  };
+
   systemd.services.losos-home-disks = {
     description = "Add this system's other disks to /home";
     wantedBy = [ "multi-user.target" ];
