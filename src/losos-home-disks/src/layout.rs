@@ -25,12 +25,9 @@ impl Layout<'_> {
     /// Root never takes more than this, so `/home` keeps some of the disk.
     const ROOT_MOST: u64 = 1000;
 
-    /// Writes the drop-ins into `definitions`, beside whatever is there, and
-    /// says how many disks belong to this one. For none it writes nothing.
-    ///
-    /// # Errors
-    /// When a file cannot be written.
-    pub fn write(self, definitions: &Path) -> io::Result<usize> {
+    /// The disks that belong to this one, by the kernel's names.
+    #[must_use]
+    pub fn others(self) -> Vec<String> {
         let mut disks: Vec<String> = self
             .blocks
             .joined(self.disk)
@@ -38,20 +35,28 @@ impl Layout<'_> {
             .map(|p| p.disk)
             .collect();
         disks.dedup();
-        if disks.is_empty() {
-            return Ok(0);
+        disks
+    }
+
+    /// Writes the drop-ins for a `/home` over `others` as well into
+    /// `definitions`, beside whatever is there. For none it writes nothing.
+    ///
+    /// # Errors
+    /// When a file cannot be written.
+    pub fn write(self, others: &[String], definitions: &Path) -> io::Result<()> {
+        if others.is_empty() {
+            return Ok(());
         }
-        let others = disks.iter().map(|d| self.blocks.size(d)).sum();
-        let root = Self::root_weight(self.blocks.size(self.disk), others);
+        let size = others.iter().map(|d| self.blocks.size(d)).sum();
+        let root = Self::root_weight(self.blocks.size(self.disk), size);
         let home = Self::BOTH - root;
-        let label = format!("{}{}", Self::HOME, disks.len());
+        let label = format!("{}{}", Self::HOME, others.len());
         Self::drop_in(definitions, "30-root", &format!("Weight={root}\n"))?;
         Self::drop_in(
             definitions,
             "40-home",
             &format!("Label={label}\nFormat=btrfs\nWeight={home}\n"),
-        )?;
-        Ok(disks.len())
+        )
     }
 
     /// Waits up to `patience` for as many disks as `/home`'s label names. A

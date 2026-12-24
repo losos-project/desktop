@@ -99,10 +99,15 @@ fn repart_is_told_only_when_there_are_more_disks() {
         blocks: &blocks,
         disk,
     };
-    assert_eq!(layout("sdc").write(&out).unwrap(), 0);
+    let write = |disk| {
+        let others = layout(disk).others();
+        layout(disk).write(&others, &out).unwrap();
+        others
+    };
+    assert!(write("sdc").is_empty());
     assert!(!out.exists());
 
-    assert_eq!(layout("nvme0n1").write(&out).unwrap(), 2);
+    assert_eq!(write("nvme0n1"), ["sda", "sdb"]);
     let read = |file: &str| fs::read_to_string(out.join(file)).unwrap();
     assert_eq!(
         read("40-home.conf.d/losos-home-disks.conf"),

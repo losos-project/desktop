@@ -8,14 +8,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
-use std::time::Duration;
 
-use losos_home_disks::{Blocks, Home, Layout as Spanning};
+use losos_home_disks::Blocks;
 
 use crate::busy::forget_partitions;
 use crate::choice::Choice;
 use crate::encrypt::Layout;
-use crate::install::{Event, command, wait_for};
+use crate::install::{Event, command};
 use crate::serve::Config;
 
 /// The disks beside the system's.
@@ -27,33 +26,16 @@ pub struct Spread {
 }
 
 impl Spread {
-    /// The kernel's own view of the disks.
-    const SYS: &'static str = "/sys";
+    /// The GPT type of `/home`.
+    const HOME: &'static str = "933ac7e1-2eb4-4f13-b844-0e14e2aef915";
+    /// And of its part on each other disk, repart's `linux-generic`.
+    const PART: &'static str = "0fc63daf-8483-4772-8e79-3d69d8477de4";
 
     /// The spread `choice` asks for, `None` for a single disk.
     pub fn over(config: &Config, choice: &Choice) -> Option<Self> {
-        let layout = config.encryption.clone()?;
+        let layout = choice.layout(config.encryption.as_ref()?);
         let more: Vec<PathBuf> = choice.more.iter().map(|d| d.path.clone()).collect();
         (!more.is_empty()).then_some(Self { layout, more })
-    }
-
-    /// The kernel's name for the disk at `node`.
-    fn name(node: &str) -> &str {
-        node.rsplit('/').next().unwrap_or(node)
-    }
-
-    /// Writes into `definitions` what repart does differently on `disk`
-    /// because of the disks that belong to it, if any do.
-    pub(crate) fn definitions(disk: &str, definitions: &Path) -> Result<(), String> {
-        let blocks = Blocks::new(Path::new(Self::SYS));
-        let layout = Spanning {
-            blocks: &blocks,
-            disk: Self::name(disk),
-        };
-        layout
-            .write(definitions)
-            .map(|_| ())
-            .map_err(|e| format!("{}: {e}", definitions.display()))
     }
 
     /// The label that ties a disk to the system disk repart just wrote
@@ -112,39 +94,40 @@ impl Spread {
             self.layout.make(disk, work, true, events)?;
         }
         command("udevadm", &["settle"], false, events)?;
-        let home = Self::home(disk)?;
-        wait_for(&home, Duration::from_secs(10))?;
+        let home = Self::partition(disk, Self::HOME, events)?;
+        let mut args = vec!["device".to_owned(), "add".into(), "--force".into()];
+        for disk in &self.more {
+            args.push(Self::partition(
+                &disk.to_string_lossy(),
+                Self::PART,
+                events,
+            )?);
+        }
         let mount = work.join("home");
         fs::create_dir_all(&mount).map_err(|e| format!("{}: {e}", mount.display()))?;
-        let (home, mount) = (home.to_string_lossy(), mount.to_string_lossy());
+        let mount = mount.to_string_lossy().into_owned();
+        args.push(mount.clone());
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
         command("mount", &["-t", "btrfs", &home, &mount], false, events)?;
-        let added = Self::add(disk, &mount, events);
+        let added = command("btrfs", &args, false, events).map(|_| ());
         let unmounted = command("umount", &[&mount], false, events).map(|_| ());
         added.and(unmounted)
     }
 
-    /// `/home`'s partition on `disk`, by the label losos-home-disks gave it.
-    fn home(disk: &str) -> Result<PathBuf, String> {
-        Blocks::new(Path::new(Self::SYS))
-            .partitions()
-            .into_iter()
-            .find(|p| p.disk == Self::name(disk) && p.label.starts_with(Spanning::HOME))
-            .map(|p| Path::new("/dev").join(p.name))
-            .ok_or_else(|| format!("systemd-repart made no /home on {disk}"))
+    /// The node of the partition of `kind` on `disk`, from udev by way of
+    /// lsblk: the kernel does not say what repart has just added.
+    fn partition(disk: &str, kind: &str, events: &Sender<Event>) -> Result<String, String> {
+        let columns = "PATH,PARTTYPE";
+        let args = ["--raw", "--noheadings", "--output", columns, disk];
+        let listing = command("lsblk", &args, true, events)?;
+        Self::of_kind(&listing, kind).ok_or_else(|| format!("{disk} has no partition for /home"))
     }
 
-    fn add(disk: &str, mount: &str, events: &Sender<Event>) -> Result<(), String> {
-        let sys = Path::new(Self::SYS);
-        let blocks = Blocks::new(sys);
-        let missing: Vec<String> = Home::new(&blocks, sys)
-            .missing(Self::name(disk))?
-            .iter()
-            .map(|node| node.to_string_lossy().into_owned())
-            .collect();
-        let mut args = vec!["device", "add", "--force"];
-        args.extend(missing.iter().map(String::as_str));
-        args.push(mount);
-        command("btrfs", &args, false, events).map(|_| ())
+    fn of_kind(listing: &str, kind: &str) -> Option<String> {
+        listing.lines().find_map(|line| {
+            let (node, found) = line.split_once(' ')?;
+            (found == kind).then(|| node.to_owned())
+        })
     }
 }
 
@@ -160,6 +143,18 @@ mod tests {
             "losos-home-f4535585-242a-489b-b85a"
         );
         assert!(Spread::label("[]").is_err());
-        assert_eq!(Spread::name("/dev/nvme0n1"), "nvme0n1");
+        assert_eq!(Layout::name("/dev/nvme0n1"), "nvme0n1");
+    }
+
+    #[test]
+    fn homes_partitions_are_found_by_type() {
+        let listing = "/dev/vda \n\
+            /dev/vda2 c12a7328-f81f-11d2-ba4b-00a0c93ec93b\n\
+            /dev/vda9 933ac7e1-2eb4-4f13-b844-0e14e2aef915\n";
+        assert_eq!(
+            Spread::of_kind(listing, Spread::HOME).as_deref(),
+            Some("/dev/vda9")
+        );
+        assert_eq!(Spread::of_kind(listing, Spread::PART), None);
     }
 }

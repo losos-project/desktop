@@ -147,9 +147,9 @@ again.
 
 The Disk page has a box to tick on every row, and an install onto several
 disks makes one system across them: the system on one, and
-[`/home` over all of them](layout.md#more-than-one-disk). The page says how
-much they hold together, and that everyone's files are lost if one of them
-fails.
+[`/home` over all of them](layout.md#more-than-one-disk). The page says
+that the system needs all of them to start, and that everyone's files are
+lost if one of them fails.
 
 derisk names the disks in the order they are listed, and the backend decides
 which holds the system. That one needs the room the layout asks for, 49 GB.
