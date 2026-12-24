@@ -65,6 +65,12 @@ notification works as it does for an app on the host.
   other an open file over D-Bus, and nothing carries one out of a machine.
   The app is told so when it connects. Portals that need it, such as screen
   sharing, the camera and the secret portal, do not work.
+- **Sandboxes within the app.** Chromium's tabs and what reads pictures for
+  GNOME's apps run in sandboxes of their own, which Flatpak's portal starts.
+  The host's would start them on the host, so apps cannot reach it, and each
+  machine has one of its own behind the runtime's `flatpak-spawn`. A program
+  that calls the portal without `flatpak-spawn`, as Steam does, gets no
+  answer.
 - **The graphics card.** The machine has none, and apps draw on the
   processor.
 

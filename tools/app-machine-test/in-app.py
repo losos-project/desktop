@@ -5,8 +5,9 @@ import sys
 
 import gi
 
+gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Gst", "1.0")
-from gi.repository import Gio, GLib, Gst  # noqa: E402
+from gi.repository import GdkPixbuf, Gio, GLib, Gst  # noqa: E402
 
 PORTAL = "org.freedesktop.portal.Desktop"
 OBJECT = "/org/freedesktop/portal/desktop"
@@ -32,6 +33,12 @@ def network():
     """Looks a name up and connects to it."""
     socket.create_connection(("dl.flathub.org", 443), timeout=10).close()
     print("connected")
+
+
+def picture(path):
+    """Reads a picture and says its size."""
+    read = GdkPixbuf.Pixbuf.new_from_file(path)
+    print(read.get_width(), "by", read.get_height())
 
 
 def play():
@@ -93,4 +100,10 @@ def choose(folder):
     sys.exit(status[0] if status else 0)
 
 
-{"names": names, "network": network, "play": play, "choose": choose}[sys.argv[1]](*sys.argv[2:])
+{
+    "names": names,
+    "network": network,
+    "picture": picture,
+    "play": play,
+    "choose": choose,
+}[sys.argv[1]](*sys.argv[2:])

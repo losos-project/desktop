@@ -27,6 +27,8 @@ done
 XDG_DATA_DIRS=$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk)
 XDG_DATA_DIRS=${XDG_DATA_DIRS//:/\/share:}/share
 export XDG_DATA_DIRS PATH=$path:$PATH
+FLATPAK_PORTAL=$(nixpkgs flatpak^out)/libexec/flatpak-portal
+export FLATPAK_PORTAL
 
 # A person signed in: a runtime folder, a session bus and a sound server. The
 # folder is where every desktop has it: the portals tell an app the path of a
