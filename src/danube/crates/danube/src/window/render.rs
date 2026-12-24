@@ -4,7 +4,7 @@ use gpui::{
     div, px, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
     KeyUpEvent, ModifiersChangedEvent, ParentElement, Render, Styled, Window,
 };
-use mcsapi_components_gpui::{Alert, Button, Progress, Toaster, Tokens};
+use mcsapi_components_gpui::{Alert, Button, Progress, ScrollArea, Toaster, Tokens};
 
 use super::page::Draw;
 use super::BrowserWindow;
@@ -86,14 +86,9 @@ impl BrowserWindow {
 
     fn crashed(tab: &Tab, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let id = tab.id;
-        div()
-            .absolute()
-            .size_full()
+        let notice = ScrollArea::down("crashed")
             .p(px(32.0))
-            .flex()
-            .flex_col()
             .gap(px(8.0))
-            .bg(t.background)
             .child(Alert::new("This page stopped working").description(
                 "Its web process ended, so nothing on it runs. Reload to start it again.",
             ))
@@ -103,7 +98,13 @@ impl BrowserWindow {
                     .child(Button::new("Reload").id("reload").on_click(cx.listener(
                         move |this, _: &ClickEvent, _, _| this.send(Command::Reload(id)),
                     ))),
-            )
+            );
+        div()
+            .absolute()
+            .size_full()
+            .flex()
+            .bg(t.background)
+            .child(notice)
     }
 }
 

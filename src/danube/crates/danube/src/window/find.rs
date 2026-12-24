@@ -6,7 +6,9 @@ use gpui::{
     div, px, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement, Styled,
     Subscription, Window,
 };
-use mcsapi_components_gpui::{Button, ButtonSize, ButtonVariant, Input, TextInput, Tokens};
+use mcsapi_components_gpui::{
+    Button, ButtonSize, ButtonVariant, Input, ScrollArea, TextInput, Tokens,
+};
 
 use super::BrowserWindow;
 use crate::shared::{Command, Tab, TabId};
@@ -121,9 +123,8 @@ impl BrowserWindow {
                 .size(ButtonSize::Sm)
         };
         let id = tab.id;
-        div()
-            .flex()
-            .flex_none()
+        ScrollArea::across("find-bar")
+            .bar_outside(4.0)
             .items_center()
             .gap(px(8.0))
             .px(px(8.0))
