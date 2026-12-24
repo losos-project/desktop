@@ -187,24 +187,23 @@ on two disks and resets it to factory settings.
 
 ## Installing without a network
 
-A machine that cannot reach the channel installs from a release disk
-instead. That is any filesystem labelled `LOSOS-RELEASE` that holds a
-release's `SHA256SUMS`, `SHA256SUMS.gpg` and the `/usr`, verity and UKI files
-they list, and its `SHA256SUMS.sig` when the ISO carries the
-[release key](provisioning/release-key/README.md). udev mounts it at
-`/run/losos/release` whenever it appears, and
-the installer then serves its files to sysupdate from 127.0.0.1. sysupdate
-verifies only what it downloads, so this makes it check the signature and
-every hash itself, on the bytes it writes. The installer also checks the disk
-first, to say plainly what is wrong with it: `SHA256SUMS` against the signing
-key with `gpg`, as `systemd-pull` does, then every file against its line
-there, refusing any file not listed. The release key's signature, which
-sysupdate cannot check, is checked on every install, whichever source the
-files came from. The release disk is for a VM on a
-network that re-signs TLS with its own authority, where the channel's
-certificate never verifies. With the disk attached, the installer does not
-need the network at all. The backend's `hello` names the disk as `release`,
-and derisk then skips its Network page.
+A machine that cannot reach the channel installs from a release disk instead.
+That is any filesystem labelled `LOSOS-RELEASE` that holds a release's
+`SHA256SUMS`, `SHA256SUMS.gpg` and the `/usr`, verity and UKI files they list,
+and its `SHA256SUMS.sig` when the ISO carries the [release
+key](provisioning/release-key/README.md). udev mounts it at
+`/run/losos/release` whenever it appears, and the installer then serves its
+files to sysupdate from 127.0.0.1. sysupdate verifies only what it downloads,
+so this makes it check the signature and every hash itself, on the bytes it
+writes. The installer also checks the disk first, to say plainly what is wrong
+with it: `SHA256SUMS` against the signing key with `gpg`, as `systemd-pull`
+does, then every file against its line there, refusing any file not listed. An
+ISO that carries the release key also checks that key's signature, which
+sysupdate cannot: before it erases anything, and again on the files it hands
+sysupdate. The release disk is for a VM on a network that re-signs TLS with
+its own authority, where the channel's certificate never verifies. With the
+disk attached, the installer does not need the network at all. The backend's
+`hello` names the disk as `release`, and derisk then skips its Network page.
 
 ## Installing LosOS's layout
 

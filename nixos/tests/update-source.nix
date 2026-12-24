@@ -101,6 +101,14 @@ pkgs.runCommand "update-source-check"
     release ""
     refused ${signed} SHA256SUMS "not signed"
 
+    # A line of the index may name a second URL, whose body is a whole answer.
+    printf 'HTTP/1.1 200 OK\r\nContent-Length: 22\r\n\r\n4567  os_1_x86_64.efi\n' > www/answer
+    for name in SHA256SUMS SHA256SUMS.sig; do
+      release ${keys}/release.key
+      sed -i "/^$name /s|$| https://localhost:8443/answer|" www/nightly/index
+      refused ${signed} SHA256SUMS "with a second URL for $name"
+    done
+
     # An image without a release key leaves it to sysupdate's GPG check.
     served ${serve [ ]} SHA256SUMS "to an image without a key"
     touch $out
