@@ -31,8 +31,9 @@ impl Agent {
     pub const MACHINE: &'static str = "flatpak";
     /// How long it may take to start: a slow disk, or no KVM.
     const START: Duration = Duration::from_mins(5);
-    /// How long the agent may take to answer, in seconds.
-    const ANSWER: i32 = 10;
+    /// How long the agent may take to answer, in seconds. It is slow to read
+    /// this program while the machine is still starting, more so without KVM.
+    const ANSWER: i32 = 60;
 
     /// Finds the machine.
     ///

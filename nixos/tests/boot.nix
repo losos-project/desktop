@@ -186,7 +186,8 @@ in
           machine.succeed("ls --version | grep -q uutils")
           # uutils' find names only its number, so by the package it is from.
           machine.succeed("realpath \"$(command -v find)\" | grep -q uutils-findutils")
-          machine.succeed("gpg --version | grep -q 'Sequoia Chameleon'")
+          # Its name has a no-break space on either side.
+          machine.succeed("gpg --version | grep -q Chameleon")
           machine.succeed("command -v sq")
           # A key, a signature and its check, through GnuPG's agent, as git
           # signs and verifies a commit; loopback because the test has no one

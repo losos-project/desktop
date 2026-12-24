@@ -291,7 +291,8 @@
         for line in in_guest(guest_run, "--list").splitlines():
             app, _, name = line.partition("\t")
             apps[app] = name
-        for app in ["org.derisk.terminal", "org.losos.Danube", "org.derisk.calculator"]:
+        # The browser is not one of them: it has a machine of its own.
+        for app in ["org.derisk.terminal", "org.derisk.calculator"]:
             assert app in apps, f"{app} is not in {sorted(apps)}"
 
     with subtest("an app's window reaches the host from the machine's own address"):

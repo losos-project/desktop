@@ -357,8 +357,8 @@ in
         return json.loads(desktop.succeed(f"userdbctl user {user} --json=short"))
 
     def box_people(version):
-        box.succeed(f"install -m 0644 /etc/people/{version}.yml /var/lib/losos-identity/users.yml")
-        # Authelia watches the file and reads it again on its own.
+        # Moved in: Authelia watches, and can read a copy before its mode lets it.
+        box.succeed(f"cd /var/lib/losos-identity && install -m 0644 /etc/people/{version}.yml new && mv new users.yml")
         box.sleep(3)
 
     # One after the other: two machines booting at once without KVM can
