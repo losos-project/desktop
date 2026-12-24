@@ -107,7 +107,9 @@ architecture-specific OCI artifact from GHCR with
 each version as `images:<channel>-<version>-<arch>` and moves
 `images:<channel>-<arch>` to the latest complete artifact. The installer
 prefers the ISO's exact version and falls back to the current channel artifact
-when that version is not published (as with branch builds). The OCI artifact
+when that version is not published (as with branch builds). It checks the
+[release key's](provisioning/release-key/README.md) signature on the artifact
+once it is pulled, which is after the disk is partitioned. The OCI artifact
 contains both the individual release layers used by the update proxy and an
 `initial-update.tar.xz` layer for a fresh installation.
 
