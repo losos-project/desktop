@@ -57,10 +57,10 @@ name: tinycode autofix
 #     never causes a second one.
 #
 # Trust: this workflow gives an agent write over branches on the strength
-# of a CI log — which is itself made of build output and code. That is fine
-# for the single-developer flow of this repository, but on a repo where
-# strangers open pull requests, add an author allowlist in the gate before
-# this matters. The prompt text and the logs reach the agent as data through
+# of a CI log — which is itself made of build output and code. So ci-fix only
+# takes a pull request opened by someone who can push here, or by this
+# repository's own workflows: the check is in its triage step. Dependabot's
+# are left alone. The prompt text and the logs reach the agent as data through
 # files and stdin, never through a shell.
 #
 # The two jobs use separate concurrency groups, so a CI fix and a merge
@@ -130,9 +130,21 @@ jobs:
           [ "$HEAD_REPO" = "$GH_REPO" ] || skip "the failed run is on a fork"
           default_branch=$(gh api "repos/$GH_REPO" --jq .default_branch)
           # A pull request whose head is this commit, if there is one.
-          pr=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/pulls" \
-            --jq '[.[] | select(.state == "open")][0].number // empty' || true)
+          read -r pr opener < <(gh api "repos/$GH_REPO/commits/$HEAD_SHA/pulls" \
+            --jq '[.[] | select(.state == "open")][0] | select(.) | "\(.number) \(.user.login)"') || true
           if [ -n "$pr" ]; then
+            # Who may have the agent work on what they opened: people who can
+            # push here, and this repository's own workflows. Other bots,
+            # Dependabot among them, bring in code nobody here wrote.
+            case "$opener" in
+              "github-actions[bot]") access=write ;;
+              *"[bot]") access=none ;;
+              *) access=$(gh api "repos/$GH_REPO/collaborators/$opener/permission" --jq .permission || true) ;;
+            esac
+            case "$access" in
+              admin|write) ;;
+              *) skip "pull request #$pr is $opener's, who cannot push here" ;;
+            esac
             mode=pr
             branch=$(gh pr view "$pr" --repo "$GH_REPO" --json headRefName --jq .headRefName)
           elif [ "$HEAD_BRANCH" = "$default_branch" ]; then
