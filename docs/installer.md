@@ -316,6 +316,46 @@ key reaches the log, root holds exactly one TPM slot and it needs the PIN,
 the right PIN unlocks root through the TPM, a wrong one or none does not,
 and the recovery key opens it as well.
 
+## Updating the installer itself
+
+An ISO keeps the installer it was built with. Each release also publishes the
+installer alone to GHCR, as `installer-live:<channel>-<version>-<arch>`, so
+that an older stick can run the newest one. The bundle has three files:
+
+- `manifest.json`: the version, channel and architecture, the programs to
+  start, and the SHA-256 of the archive;
+- `manifest.json.gpg`: CI's signature on the manifest, made with the
+  [update key](binary-cache.md#replacing-the-update-key) that signs
+  releases;
+- `export.nar.zst`: the installer's Nix store paths.
+
+`losos-installer-livepatch check` runs once as the live system starts. If the
+channel has a newer installer, it writes the version to
+`/run/losos-installer/livepatch-offer.json`, and the backend passes that on in
+its `hello` as `livepatch`. derisk shows no page for it yet, so nothing is
+updated by itself. As root on tty2, this does it:
+
+```sh
+systemctl start losos-installer-livepatch-apply
+systemctl restart derisk-installer
+```
+
+Nix imports whatever root gives it, so the script does the checking. `check`
+and `apply` both ask `gpg` first whether a key in
+`/etc/systemd/import-pubring.pgp` signed the manifest, as the installer does
+for a release, and then whether the manifest is for this ISO's channel and
+architecture and is newer than the ISO. `apply` downloads the archive only
+after that, and imports it only if it has the hash in the manifest. A bundle
+without a good signature, which includes those published before manifests were
+signed, counts as no update.
+
+The update lives in memory and is gone after a restart. `apply` run by hand in
+a checkout of this repository builds the bundle there when the channel has
+none, and uses it unsigned. `losos.installer.livepatch=0` on the kernel command
+line, which Limine's menu can only change on a legacy BIOS, turns both off.
+`nixos/tests/installer-live.nix` checks what the script takes and what it
+refuses.
+
 ## Reporting a failed install
 
 When an install fails, the button on the failed page is "Report the
