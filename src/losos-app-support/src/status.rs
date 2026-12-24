@@ -119,6 +119,13 @@ impl Observed {
                      virtualisation (KVM) is off or missing."
                 ),
             ),
+            (Container::Full, _) => Status::new(
+                State::Failed,
+                format!(
+                    "The disk is full and {name} waits where it was; free up some space, \
+                     then try again."
+                ),
+            ),
             (Container::Missing, Unit::Active) => self.pulling(guest),
             (Container::Missing, Unit::Idle) => Status::new(State::New, ""),
             (Container::Says(message), _) if self.set_up => {
