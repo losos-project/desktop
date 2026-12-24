@@ -16,15 +16,16 @@ a window of its own here, beside the desktop's own. It does for macOS what
 
 ## What happens the first time
 
-Opening **macOS app support** from the app grid runs
-`macos-app-support`. On a computer that is not a Mac, a card says what
-Apple's licence allows and waits for **Use PureDarwin**, **Set up macOS
-anyway** or **Cancel**. Closing the card cancels. The answer is kept in
-`~/.local/state/macos-app-support`, so it asks once. **Choose PureDarwin or
-macOS**, in the app's own menu in the app grid, asks again. Without KVM the
-card offers PureDarwin only.
+The app grid's **macOS** is a derisk core app, `org.derisk.macos`, laid out
+as [Android's](android-apps.md) is. **Set up** there starts the person's own
+`macos-app-support-setup` unit through `macos-app-support`. On a computer
+that is not a Mac, a card says what Apple's licence allows and waits for
+**Use PureDarwin**, **Set up macOS anyway** or **Cancel**. Closing the card
+cancels. The answer is kept in `~/.local/state/macos-app-support`, so it asks
+once. **Choose another system**, on the app's Home page while nothing runs,
+asks again. Without KVM the card offers PureDarwin only.
 
-For macOS, it then starts the person's own `macos-app-support-setup` unit:
+For macOS, the unit then goes on:
 
 1. It checks that the computer has KVM. In a virtual machine, that needs
    nested virtualisation turned on in the host.
@@ -38,6 +39,10 @@ For macOS, it then starts the person's own `macos-app-support-setup` unit:
 4. dockur downloads macOS 15's recovery from Apple's servers and installs
    it. That takes most of an hour.
 5. macOS's own screen opens in the browser, for its Setup Assistant.
+
+The app's Home page shows how far this is, with a percentage while something
+downloads, and **Show screen** opens macOS's screen again
+([how it knows](windows-apps.md#its-progress)).
 
 When the Setup Assistant is done, one command in macOS's Terminal
 installs the app server:
@@ -66,7 +71,7 @@ A `.dmg` or `.pkg` downloaded here or opened in Files opens in macOS
 ## A new server
 
 `app-windows` talks only to a server of its own protocol version. When the
-image brings another server, opening macOS app support fills the shared folder
+image brings another server, opening a macOS app or pressing Start fills the shared folder
 again and a notification asks for the same command in macOS's Terminal as the
 first time, which builds and starts the new one:
 
@@ -113,6 +118,10 @@ screen in one window:
    emulated and slow.
 3. PureDarwin asks for a password for its account, `user`, on its own login
    screen.
+
+The macOS app's Home page shows how much of the download is there and
+whether PureDarwin is starting, running or off, with Start, Stop and Show
+screen for it.
 
 Closing the window leaves PureDarwin running. Shut it down from its own
 menu, with `puredarwin stop`, or by logging out. It reaches the network
