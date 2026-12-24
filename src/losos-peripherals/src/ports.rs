@@ -96,16 +96,15 @@ pub fn parent_port(busid: &str) -> Option<(String, u32)> {
 }
 
 /// Configures a device on a claimed port, as the kernel would have:
-/// interfaces appear and their drivers bind.
+/// interfaces appear and their drivers bind. The value is written as the
+/// device gives it, 0 too, which the kernel takes for a configuration
+/// numbered 0: any other would be another configuration's.
 pub fn configure(dir: &Path, configuration: u8) -> io::Result<()> {
     let current = fs::read_to_string(dir.join("bConfigurationValue")).unwrap_or_default();
     if current.trim().parse::<u8>().unwrap_or(0) != 0 {
         return Ok(());
     }
-    fs::write(
-        dir.join("bConfigurationValue"),
-        configuration.max(1).to_string(),
-    )
+    fs::write(dir.join("bConfigurationValue"), configuration.to_string())
 }
 
 #[cfg(test)]
@@ -117,5 +116,21 @@ mod tests {
         assert_eq!(parent_port("1-2"), Some(("usb1".into(), 2)));
         assert_eq!(parent_port("3-1.4.2"), Some(("3-1.4".into(), 2)));
         assert_eq!(parent_port("usb1"), None);
+    }
+
+    #[test]
+    fn configures_by_the_value_the_device_gives() {
+        let dir = std::env::temp_dir().join(format!("losos-ports-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let value = dir.join("bConfigurationValue");
+        for wanted in [0, 1, 7] {
+            fs::write(&value, "").unwrap();
+            configure(&dir, wanted).unwrap();
+            assert_eq!(fs::read_to_string(&value).unwrap(), wanted.to_string());
+        }
+        // Configured already: left as it is.
+        configure(&dir, 1).unwrap();
+        assert_eq!(fs::read_to_string(&value).unwrap(), "7");
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
