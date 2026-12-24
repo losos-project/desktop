@@ -49,10 +49,10 @@ use app_windows_protocol::{
 use crossbeam_channel::{bounded, Receiver};
 use serde::Serialize;
 
-use crate::decode::Picture;
 use crate::files;
+use crate::frames::{Frames, Picture};
 use crate::link::{self, Link, Target};
-use crate::stream::{self, Event, Frames, Stats};
+use crate::stream::{self, Event, Stats};
 
 /// How long a step waits when its line does not say.
 const DEFAULT_WAIT: f64 = 10.0;
