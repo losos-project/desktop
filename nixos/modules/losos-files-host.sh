@@ -39,8 +39,9 @@ mount_one() {
   uid=$(id -u "$user")
   gid=$(id -g "$user")
   dir=/run/media/$user/$name
-  install -d -m 0700 -o "$uid" -g "$gid" "/run/media/$user"
-  # Never follow a link someone left where the mount point goes.
+  # Root's, for the person to go through and not to change: sshfs mounts by
+  # path as root, so nobody else may put another folder or a link there.
+  install -d -m 0750 -o root -g "$gid" "/run/media/$user"
   if [ -L "$dir" ] || { [ ! -d "$dir" ] && ! mkdir "$dir"; }; then
     echo "$name: cannot make $dir, skipped" >&2
     return 0
@@ -48,7 +49,7 @@ mount_one() {
   # The files are the person's: sshfs shows them as theirs and lets the
   # kernel check access as it would for their own.
   LOSOS_FILES_NAME=$name setsid sshfs -f \
-    -o ssh_command=@sftp@,allow_other,default_permissions \
+    -o ssh_command=@sftp@,allow_other,default_permissions,noexec \
     -o "uid=$uid,gid=$gid,fsname=@machine@,subtype=losos-files" \
     "files:/media/$name" "$dir" &
   printf '%s\n%s\n' "$!" "$dir" > "$state/mounts/$name"
