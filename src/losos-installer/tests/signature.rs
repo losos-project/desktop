@@ -1,8 +1,8 @@
-//! The release key's check, with a stand-in for the program the ISO carries:
-//! it takes a manifest whose signature file holds the same text.
+//! The release key's check, with `cmp` for the program the ISO carries: it
+//! takes a manifest whose signature file holds the same text.
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
 use losos_installer::signature::{ReleaseKey, SIGNATURE};
@@ -19,9 +19,10 @@ impl Fixture {
             std::env::temp_dir().join(format!("losos-signature-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("work")).unwrap();
-        let program = dir.join("release-signed");
-        fs::write(&program, "#!/bin/sh\nexec cmp -s \"$1\" \"$2\"\n").unwrap();
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let cmp = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|dir| dir.join("cmp"))
+            .find(|path| path.exists());
+        symlink(cmp.unwrap(), dir.join("release-signed")).unwrap();
         Fixture { dir }
     }
 
@@ -80,6 +81,28 @@ fn an_iso_without_a_key_leaves_the_check_to_gpg() {
     let release = Fixture::new("no-key");
     let mut unsigned = release.files(&[("SHA256SUMS", "sums")]);
     release.check("no-such-program", &mut unsigned).unwrap();
+}
+
+#[test]
+fn a_program_that_cannot_be_run_refuses_every_release() {
+    let release = Fixture::new("dangling");
+    symlink("/no/such/program", release.dir.join("dangling")).unwrap();
+    let mut files = release.files(&[("SHA256SUMS", "sums"), (SIGNATURE, "sums")]);
+    assert!(release.check("dangling", &mut files).is_err());
+}
+
+#[test]
+fn a_release_listed_without_a_signature_is_refused_before_anything_is_fetched() {
+    let release = Fixture::new("listed");
+    let files = stage::index_files("SHA256SUMS 1 https://g.example/SHA256SUMS-x86_64\n");
+    let (events, log) = std::sync::mpsc::channel();
+    let program = release.dir.join("release-signed");
+    let refusal = ReleaseKey { program: &program }
+        .check_listed(&files, &release.dir.join("work"), &events)
+        .unwrap_err();
+    assert!(refusal.contains(SIGNATURE), "{refusal}");
+    drop(events);
+    assert_eq!(log.iter().count(), 0);
 }
 
 #[test]

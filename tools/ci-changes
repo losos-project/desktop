@@ -77,7 +77,8 @@ else
         ;;
     esac
     case $path in
-      *.nix) format=true ;;
+      # It checks the keys too, which are not all *.nix.
+      *.nix | nixos/keys/*) format=true ;;
     esac
   done
 fi

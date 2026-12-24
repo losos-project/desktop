@@ -56,7 +56,7 @@ impl ReleaseKeys {
 }
 
 /// Checks a detached signature over `sums` against a binary keyring holding
-/// the release key, as systemd-pull does with gpg: any valid key or subkey
+/// the GPG update key, as systemd-pull does with gpg: any valid key or subkey
 /// in the keyring is trusted, since being in it is what trust means here.
 pub fn verify_signature(sums: &[u8], signature: &[u8], keyring: &[u8]) -> Result<()> {
     let signature = DetachedSignature::from_bytes(signature)
@@ -82,12 +82,13 @@ pub fn verify_signature(sums: &[u8], signature: &[u8], keyring: &[u8]) -> Result
     if !any {
         bail!("the release keyring holds no key");
     }
-    bail!("SHA256SUMS is not signed by the release key")
+    bail!("SHA256SUMS is not signed by the GPG update key")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::release::Source;
 
     // nightly 20261007.102859's manifest and the signature CI made over it,
     // and nixos/keys/update-signing.asc dearmored, as options.nix does.
@@ -140,6 +141,24 @@ MCowBQYDK2VwAyEAkHgNZLDV4cWaUSMIVtOGxXPmY4BfJjg9j9m+uJzH02Y=
         assert!(keys.verify(MANIFEST, b"").is_err());
         let other = ReleaseKeys::parse(OTHER_KEY).unwrap();
         assert!(other.verify(MANIFEST, RELEASE_SIGNATURE).is_err());
+    }
+
+    #[test]
+    fn no_manifest_is_read_without_the_release_keys_signature() {
+        let keys = ReleaseKeys::parse(RELEASE_KEY).unwrap();
+        let dir = std::env::temp_dir().join(format!("losos-manifest-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("SHA256SUMS"), MANIFEST).unwrap();
+        std::fs::write(dir.join("SHA256SUMS.gpg"), SIGNATURE).unwrap();
+        let release = Source::Directory(dir.clone());
+        let read = |keys| release.manifest(&dir, keys);
+        assert!(read(None).is_ok());
+        assert!(read(Some(&keys)).is_err());
+        std::fs::write(dir.join(NAME), RELEASE_SIGNATURE).unwrap();
+        assert_eq!(read(Some(&keys)).unwrap().0, MANIFEST);
+        let other = ReleaseKeys::parse(OTHER_KEY).unwrap();
+        assert!(read(Some(&other)).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

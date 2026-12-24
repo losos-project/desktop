@@ -12,7 +12,7 @@ Until there is a key, `nixos/keys/release-signing.pem` does not exist and
 releases are checked against the GPG key alone.
 
 The private key is made on your own computer, never in CI. It leaves that
-computer once, into the secret CI signs with.
+computer only for your two backups and for the secret CI signs with.
 
 ## Make the key, once
 
@@ -31,10 +31,11 @@ Needs OpenSSL 3 and `gh`.
    such as a password manager and a USB stick in a drawer. Do this before the
    next step.
 
-3. Give CI the private half, as a secret of the `secure-boot` environment
-   that holds the Secure Boot key.
-   [That key's guide](../secure-boot/README.md#setting-up-the-secure-boot-github-environment)
-   limits the environment to `main` and release tags:
+3. Check in **Settings → Environments → `secure-boot`** that **Deployment
+   branches and tags** admits only `main` and `nightly-*`, the tags the
+   slower cadences are built from. Without that
+   [limit](../secure-boot/README.md#setting-up-the-secure-boot-github-environment)
+   any branch's workflow could read the key. Then give CI the private half:
 
    ```sh
    gh secret set LOSOS_RELEASE_KEY --env secure-boot --repo losos-project/desktop < losos-desktop-release.key
@@ -65,31 +66,81 @@ openssl pkeyutl -verify -pubin -inkey nixos/keys/release-signing.pem -rawin \
 sha256sum --check --ignore-missing SHA256SUMS-x86_64
 ```
 
-A [release disk](../../installer.md#installing-without-a-network) needs the
-file too, as `SHA256SUMS.sig`.
+A file split into parts is joined first: `cat <file>.part-* > <file>`.
 
-An image built with `LOSOS_PROXY_URL` reads the proxy without
-`losos-update-source` in between, so its updates are checked against the GPG
-key alone.
+A [release disk](../../installer.md#installing-without-a-network) needs the
+file too, as `SHA256SUMS.sig`. Leave it off for an installer from before the
+key, which refuses a file it does not know.
+
+## What it does not cover
+
+- An image built with `LOSOS_PROXY_URL` reads the proxy without
+  `losos-update-source` in between, so its updates are checked against the
+  GPG key alone. So is an install from its ISO, unless the files come from
+  GHCR or a release disk.
+- CI holds both keys in the same job. The second one helps when one key leaks
+  by itself, not when that job is taken over.
+- A signature does not expire. Whoever controls the index can go on offering
+  an old release that was signed properly. An installed system never goes back
+  to an older version by itself, but a new install takes what it is offered.
 
 ## Replacing the key
 
-As with the [update key](../../binary-cache.md#replacing-the-update-key), a
-new key reaches machines inside a release the old one signed:
+A machine checks an update with the keys of the version it is running, so a
+new key reaches it inside a release the old one signed:
 
-1. Make the new key and commit its public half as
-   `nixos/keys/release-signing-next.pem`. Every release from then on trusts
-   both, and the old key still signs.
-2. Wait until the machines have installed one of those releases.
-3. Move `release-signing-next.pem` over `release-signing.pem`, and once that
-   merges, put the new private half in `LOSOS_RELEASE_KEY`.
+1. Make the new key in a folder of its own,
+   `~/losos-desktop-release-key-2`. The commands above would write over the
+   old one in the old folder. Copy it to two places as before, and leave
+   `LOSOS_RELEASE_KEY` alone. Commit the public half as
+   `nixos/keys/release-signing-next.pem`. Every nightly from then on trusts
+   both keys, and the old one still signs.
+2. Once such a nightly is published, release it for the slower cadences too.
+   Otherwise a yearly machine gets it on 1 January:
 
-## If the key is lost or leaked
+   ```sh
+   for cadence in weekly monthly yearly; do
+     gh workflow run ci.yml --repo losos-project/desktop --ref nightly-<version> -f cadence=$cadence
+   done
+   ```
 
-A lost key cannot sign the release that would bring its successor. Every
-machine that carries it then refuses updates until it is reinstalled from a
-new installer, which is why the key is copied to two places when it is made.
+   Wait until the machines have installed one of these releases and restarted
+   into it. One that misses them all refuses every release the new key signs.
+3. Move `release-signing-next.pem` over `release-signing.pem`. As soon as
+   that merges, put the new private half in `LOSOS_RELEASE_KEY`. A nightly in
+   between fails and publishes nothing, and the next one goes out.
+4. Keep the old private key until every cadence has published a release the
+   new one signed.
 
-After a leak, replace the key as above. The GPG signature still protects
-updates in the meantime. Look through the releases for files that CI did not
+To replace the [update key](../../binary-cache.md#replacing-the-update-key)
+as well, do both at once: both `-next` files in one pull request, both moves
+in another, then both secrets. Two replacements in a row lose the machines
+that miss either one.
+
+A machine that missed the replacement can catch up while some cadence's newest
+release is still one from step 2: pick that cadence in Settings, System,
+update, restart and switch back. After that only a new installer helps.
+
+## If the key is lost
+
+- **Only the secret:** set it again from a copy.
+- **Only the copies:** CI can still sign. Replace the key now, as above.
+- **Both:** nothing can sign the release that would bring a successor. Make a
+  new key, set the secret and commit the public half over
+  `release-signing.pem`. Every machine that carries the old key then refuses
+  updates until it is reinstalled from a new installer.
+
+Never delete `release-signing.pem`. CI would publish without the signature and
+stay green, and every machine that carries the key would refuse the release.
+
+## If the key leaks
+
+Replace it as above, but wait days in step 2, not months. Do not delete
+`LOSOS_RELEASE_KEY` first: the old key has to sign the releases that carry the
+new one. After step 3, start the slower cadences by hand again, on the first
+nightly the new key signed. A machine trusts the leaked key until it runs a
+release without it, and until then the GPG signature protects it.
+
+If the key may have leaked from CI, replace the update key with it, since the
+same job reads both. Look through the releases for files that CI did not
 attach.

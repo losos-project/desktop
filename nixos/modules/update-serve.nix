@@ -15,10 +15,12 @@ let
   # there; the reason goes to the journal.
   manifest = ''
     if [ "$name" = SHA256SUMS ]; then
-      # shellcheck disable=SC2086 # one URL, a word of the index line
+      # One URL, whatever the index says: curl gives --output to the first
+      # alone, and the body of a second would go to sysupdate unchecked.
       fetch() {
-        curl --silent --show-error --fail --location --proto '=https' \
-          --retry 3 --max-time 60 --output "$1" $urls || answer "502 Bad Gateway"
+        curl --silent --show-error --fail --location --proto '=https' --globoff \
+          --retry 3 --max-time 60 --max-filesize 1048576 \
+          --output "$1" --url "$urls" >/dev/null || answer "502 Bad Gateway"
       }
       fetch /tmp/manifest
       look_up SHA256SUMS.sig
@@ -96,7 +98,7 @@ pkgs.writeShellApplication {
     # multi-GiB asset. If any part is unavailable, answer before streaming.
     for url in $urls; do
       curl --silent --show-error --fail --head --location --proto '=https' \
-        --retry 3 --max-time 60 "$url" >/dev/null || answer "502 Bad Gateway"
+        --retry 3 --max-time 60 --url "$url" >/dev/null || answer "502 Bad Gateway"
     done
 
     printf 'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$size"
@@ -115,7 +117,7 @@ pkgs.writeShellApplication {
         rc=0
         curl --silent --show-error --fail --location --proto '=https' \
           --retry 3 --continue-at "$sent" \
-          --write-out '%output{/tmp/received}%{size_download}' "$url" || rc=$?
+          --write-out '%output{/tmp/received}%{size_download}' --url "$url" || rc=$?
         [ "$rc" = 0 ]
       do
         tries=$((tries + 1))
