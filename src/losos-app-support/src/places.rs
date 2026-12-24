@@ -72,6 +72,12 @@ impl Places {
         let _ = fs::remove_file(self.state.join("unfinished"));
     }
 
+    /// Leaves why the setup gives up.
+    pub fn give_up(&self, why: &str) {
+        // A disk that is full to the last byte takes no note either.
+        let _ = fs::write(self.state.join("problem"), format!("{why}\n"));
+    }
+
     /// Whether the person's answer `name` is kept there.
     pub fn noted(&self, name: &str) -> bool {
         self.state.join(name).exists()
@@ -90,9 +96,14 @@ impl Places {
     }
 
     /// What the guest's disk takes up here, its files `data.img` or
-    /// `data.qcow2`, which start empty and grow as the guest writes.
+    /// `data.qcow2`, which start empty and grow as the guest writes. dockur
+    /// keeps macOS's in a folder named after its version.
     pub fn disk(&self) -> u64 {
         Self::files(&self.data())
+            .flat_map(|(path, metadata)| {
+                let inside = Self::files(&path);
+                std::iter::once((path, metadata)).chain(inside)
+            })
             .filter(|(path, _)| path.file_stem().is_some_and(|stem| stem == "data"))
             .map(|(_, metadata)| metadata.blocks() * 512)
             .sum()
@@ -127,5 +138,31 @@ impl Places {
                 }
             })
             .sum()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_disk_where_dockur_puts_it() {
+        let data = std::env::temp_dir().join(format!("losos-app-support-{}", std::process::id()));
+        let places = Places {
+            data: data.clone(),
+            ..Places::of(Guest::Macos)
+        };
+        let version = places.data().join("15");
+        fs::create_dir_all(&version).unwrap();
+        fs::write(version.join("base.dmg"), [1; 5000]).unwrap();
+        // Made, but nothing is in it yet.
+        let disk = fs::File::create(version.join("data.img")).unwrap();
+        disk.set_len(1 << 30).unwrap();
+        assert_eq!(places.disk(), 0);
+
+        fs::write(version.join("data.img"), [1; 5000]).unwrap();
+        disk.sync_all().unwrap();
+        assert!((5000..100_000).contains(&places.disk()));
+        fs::remove_dir_all(data).unwrap();
     }
 }

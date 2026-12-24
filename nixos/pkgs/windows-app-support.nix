@@ -151,6 +151,8 @@ let
           exit 1
         fi
         mkdir -p "$storage"
+        # Nothing is downloaded for a Windows that would fill the disk.
+        losos-app-support windows room
 
         # The Windows account. Its name is the person's, as far as Windows
         # takes one (letters and digits, at most 20); its password is random
