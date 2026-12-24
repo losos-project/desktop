@@ -84,6 +84,7 @@ in
   # for a unit would hide.
   systemd.user.services.windows-app-support-setup = {
     description = "Set up Windows for Windows app support";
+    wants = [ "losos-stay-awake@windows-app-support-setup.service" ];
     enableDefaultPath = false;
     serviceConfig = {
       Type = "exec";

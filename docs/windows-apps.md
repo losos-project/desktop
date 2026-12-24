@@ -54,6 +54,12 @@ notification says why ("There is no internet connection."), and the same
 sentence is in `~/.local/state/windows-app-support/problem`. Opening Windows
 app support again starts over.
 
+An idle PC does not suspend in the middle of it. The setup's unit wants
+`losos-stay-awake@.service` (`nixos/modules/stay-awake.nix`), which holds
+logind's lock against sleeping until the setup ends, for six hours at most.
+The screen still dims and locks, and the person's own Suspend and the lid
+still work. The setups of macOS, PureDarwin and Android hold the same lock.
+
 At Windows' first sign-in `install.bat` copies the server and token into
 `%ProgramData%\LosOS App Server`, lets the server's port through Windows'
 firewall, and makes a scheduled task that starts the server at every
