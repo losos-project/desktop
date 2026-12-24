@@ -57,6 +57,11 @@ being asked for a password: the error is "Access denied". The exceptions are
 the factory reset and focus mode. [System control](system-control.md) says why,
 and what to use instead.
 
+`pkexec` and `machinectl shell` on the computer itself are refused the same
+way, because either would be a root shell. `pkexec` is in the image for
+GameMode, which sets the processor's governor through it, and it runs nothing
+but GameMode's own helpers.
+
 `systemctl --user` works as anywhere else, because your own units run as you.
 
 ## What runs as root
@@ -85,11 +90,6 @@ These programs carry root or one of its capabilities whoever starts them:
 `mount`, `umount`, `fusermount3`, `newgrp`, `sg`, `unix_chkpwd`, `pkexec` and
 `qemu-bridge-helper` run as root, and `newuidmap`, `newgidmap`, `gamemoded` and
 `gnome-keyring-daemon` have a capability each.
-
-> [!WARNING]
-> `pkexec` runs any program as root once an administrator has authenticated,
-> which `losos-system` was made not to do. It is in the image for GameMode,
-> which sets the processor's governor through it.
 
 ## Adding something that needs root
 

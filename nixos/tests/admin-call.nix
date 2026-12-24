@@ -4,7 +4,8 @@
 # `losos-system` asks for her password and then starts the unit, and
 # `losos-vpn`, which hands over a WireGuard file, changes the VPN through
 # losos-admin-call once polkit allows it. bob, whom polkit does not allow,
-# changes nothing.
+# changes nothing. pkexec and `machinectl shell` give alice no root shell,
+# and pkexec still runs GameMode's helpers (focus.nix).
 { common }:
 
 { ... }:
@@ -12,8 +13,8 @@
 {
   name = "losos-desktop-admin-call";
 
-  # losos-admin-call and losos-vpn from the OS's overlay: the derivations
-  # the image builds.
+  # losos-admin-call, losos-focus and losos-vpn from the OS's overlay: the
+  # derivations the image builds.
   node.pkgsReadOnly = false;
 
   nodes.machine =
@@ -23,6 +24,7 @@
         common.nixosModules.system-control
         ../modules/system-control.nix
         ../modules/admin-call.nix
+        ../modules/focus.nix
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
@@ -74,7 +76,7 @@
       '';
     };
 
-  testScript = ''
+  testScript = { nodes, ... }: ''
     machine.wait_for_unit("multi-user.target")
     machine.wait_until_succeeds("pgrep -u alice -t tty1 bash")
 
@@ -83,6 +85,26 @@
         assert "Access denied" in output, output
         machine.fail("runuser -u alice -- systemd-run true")
         machine.fail("test -e /run/switch")
+
+    with subtest("pkexec and machinectl refuse an administrator without asking"):
+        shell = machine.succeed("pgrep -u alice -t tty1 bash").split()[0]
+        for action in ["policykit.exec", "machine1.host-shell", "machine1.host-open-pty"]:
+            # 1 is refused; 2 would ask for a password and then allow it.
+            status, _ = machine.execute(
+                f"pkcheck --action-id org.freedesktop.{action} --process {shell}"
+            )
+            assert status == 1, (action, status)
+        output = machine.fail("runuser -u alice -- pkexec id 2>&1")
+        assert "Not authorized" in output, output
+        output = machine.fail("runuser -u alice -- machinectl shell root@.host 2>&1")
+        assert "Access denied" in output, output
+
+    with subtest("pkexec runs GameMode's helper as root"):
+        mitigate = "/proc/sys/kernel/split_lock_mitigate"
+        after = "0" if machine.succeed(f"cat {mitigate}").strip() == "1" else "1"
+        helper = "${nodes.machine.programs.gamemode.package}/libexec/procsysctl"
+        machine.send_chars(f"clear; pkexec {helper} split_lock_mitigate {after}\n")
+        machine.wait_until_succeeds(f"grep -qx {after} {mitigate}")
 
     with subtest("losos-system asks for the password and starts the unit"):
         machine.succeed("dmesg -n 1")
