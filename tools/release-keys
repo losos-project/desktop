@@ -16,10 +16,17 @@ fail() {
 
 [ $# = 1 ] && [ -d "$1" ] || fail "usage: tools/release-keys FOLDER"
 for key in "$1"/*.pem; do
+  # The names nixos/modules/release-key.nix reads. CI would trust another one
+  # and the image would not.
+  case ${key##*/} in
+  release-signing.pem | release-signing-next.pem) ;;
+  *) fail "$key is not a name an image reads" ;;
+  esac
   # As openssl writes one, so a comment or a second key in the file fails too.
-  public=$(openssl pkey -pubin -in "$key" -pubout 2> /dev/null) ||
+  openssl pkey -pubin -in "$key" -noout 2> /dev/null ||
     fail "$key is not a public key"
-  [ "$public" = "$(cat "$key")" ] || fail "$key holds more than a public key"
+  openssl pkey -pubin -in "$key" -pubout | cmp -s - "$key" ||
+    fail "$key holds more than a public key"
   openssl pkey -pubin -in "$key" -noout -text | grep '^ED25519 Public-Key:' > /dev/null ||
     fail "$key is not an Ed25519 key"
 done

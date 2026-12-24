@@ -132,7 +132,7 @@ fn settings(o: &Options) -> Result<Settings> {
 /// The newest release the source offers, with its manifest's signature
 /// checked as sysupdate checks it.
 fn choose_release(s: &Settings, cache: &std::path::Path) -> Result<Release> {
-    let (sums, signature) = s.source.manifest(cache, signature::ReleaseKeys::built_in()?.as_ref())?;
+    let (sums, signature) = s.source.manifest(cache)?;
     match &s.keyring {
         Some(keyring) => signature::verify_signature(&sums, &signature, keyring)?,
         // What is written to the disk and the boot chain is not taken on

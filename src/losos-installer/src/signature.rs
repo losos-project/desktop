@@ -22,7 +22,7 @@ pub const SIGNATURE: &str = "SHA256SUMS.sig";
 /// (nixos/installer/release-key.nix).
 pub const PROGRAM: &str = "/etc/losos/release-signed";
 
-/// What to do about a release the key did not sign.
+/// What to do about a release whose signature is wrong.
 const ADVICE: &str = "Download the newest LosOS Desktop installer and start again from that. \
                       If it refuses the release too, do not install that release by other means.";
 
@@ -87,7 +87,11 @@ impl ReleaseKey<'_> {
         let dir = work.join("offered");
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        self.check(&mut stage::fetch(&signed, &dir, work, events)?, work, events)
+        self.check(
+            &mut stage::fetch(&signed, &dir, work, events)?,
+            work,
+            events,
+        )
     }
 
     /// Whether this ISO carries a key. A program that is there and cannot be
@@ -98,7 +102,9 @@ impl ReleaseKey<'_> {
 
     fn unsigned(missing: &str) -> String {
         format!(
-            "This release is not signed with the LosOS Desktop release key: it carries no {missing}. {ADVICE}"
+            "This release carries no {missing}, so the LosOS Desktop release key cannot vouch for it. \
+             On a release disk, add the release's own {missing}. \
+             Otherwise download the newest LosOS Desktop installer and start again from that."
         )
     }
 
