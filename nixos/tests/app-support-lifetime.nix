@@ -75,7 +75,8 @@
       systemd.sysusers.enable = true;
       users.mutableUsers = false;
       virtualisation.memorySize = 2048;
-      virtualisation.diskSize = 4096;
+      # The setup asks for 30 GB; the disk takes up what is written to it.
+      virtualisation.diskSize = 40960;
     };
 
   testScript = ''
