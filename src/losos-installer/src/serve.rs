@@ -226,6 +226,8 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
     });
     let mut said = hello(config);
     let _ = events.send(said.clone());
+    // The disks as the page last saw them.
+    let mut listed: Vec<Disk> = Vec::new();
 
     let mut installing: Option<thread::JoinHandle<()>> = None;
     // What the last install that failed left, for a report.
@@ -254,19 +256,21 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                     let _ = events.send(now.clone());
                     said = now;
                 }
-                let _ = events.send(disks_event(&current_disks(config).collect::<Vec<_>>()));
+                listed = current_disks(config).collect();
+                let _ = events.send(disks_event(&listed));
             }
             Request::Install(..) if busy => {
                 let _ = events.send(failed("An install is already running."));
             }
             Request::Install(disks, pin) => {
-                let choice = match Choice::of(&disks, current_disks(config).collect(), config) {
-                    Ok(choice) => choice,
-                    Err(e) => {
-                        let _ = events.send(failed(e));
-                        continue;
-                    }
-                };
+                let choice =
+                    match Choice::of(&disks, &listed, current_disks(config).collect(), config) {
+                        Ok(choice) => choice,
+                        Err(e) => {
+                            let _ = events.send(failed(e));
+                            continue;
+                        }
+                    };
                 let described = choice.describe();
                 // LosOS's layout, when the medium carries it (stateless/).
                 if let Some(medium) = Medium::read(Path::new(MANIFEST)) {

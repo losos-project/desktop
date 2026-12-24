@@ -28,11 +28,17 @@ impl Choice {
     }
 
     /// The disks at `picked`, which have to be among those `offered`: never
-    /// the medium, never a partition.
+    /// the medium, never a partition. One that is not what was `listed` under
+    /// its name is refused: `/dev/sdb` can be another disk by now.
     ///
     /// # Errors
     /// Says, for the page, what is wrong with the pick.
-    pub fn of(picked: &[PathBuf], offered: Vec<Disk>, config: &Config) -> Result<Self, String> {
+    pub fn of(
+        picked: &[PathBuf],
+        listed: &[Disk],
+        offered: Vec<Disk>,
+        config: &Config,
+    ) -> Result<Self, String> {
         if let Some(unknown) = picked
             .iter()
             .find(|path| !offered.iter().any(|d| d.path == **path))
@@ -46,6 +52,12 @@ impl Choice {
             .into_iter()
             .filter(|d| picked.contains(&d.path))
             .collect();
+        if let Some(other) = disks.iter().find(|d| d.replaces_one_of(listed)) {
+            return Err(format!(
+                "{} is not the disk it was in the list. Go back and pick again.",
+                other.path.display()
+            ));
+        }
         if disks.len() > 1 && !Self::several(config) {
             return Err("This installer puts the system on one disk only.".into());
         }
@@ -63,8 +75,12 @@ impl Choice {
     /// spinning, and then the largest.
     ///
     /// # Errors
-    /// When the system fits on none of them.
+    /// When the system fits on none of them, or one is too small for a share
+    /// of `/home`.
     pub fn fit(mut disks: Vec<Disk>, smallest: Smallest) -> Result<Self, String> {
+        if disks.len() > 1 {
+            disks.iter().try_for_each(Smallest::beside)?;
+        }
         let best = (0..disks.len())
             .rev()
             .filter(|i| smallest.check(&disks[*i]).is_ok())
@@ -126,6 +142,7 @@ mod tests {
             model: String::new(),
             removable: false,
             rotational: name.starts_with("sd"),
+            seq: 0,
         }
     }
 

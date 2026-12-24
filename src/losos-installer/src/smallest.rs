@@ -83,6 +83,18 @@ impl Smallest {
         )
     }
 
+    /// Why `disk` cannot take a share of `/home`, if it cannot: a card
+    /// reader's or a board's few megabytes, on which repart fits no partition.
+    pub fn beside(disk: &Disk) -> Result<(), String> {
+        if disk.size >= TABLE {
+            return Ok(());
+        }
+        Err(format!(
+            "{} is too small to be of use. Leave it out.",
+            disk.describe()
+        ))
+    }
+
     /// Why the OS does not fit on `disk`, if it does not.
     pub fn check(self, disk: &Disk) -> Result<(), String> {
         if disk.size >= self.0 {
@@ -120,6 +132,7 @@ mod tests {
             model: String::new(),
             removable: false,
             rotational: false,
+            seq: 0,
         }
     }
 

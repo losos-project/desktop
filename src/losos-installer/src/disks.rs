@@ -15,9 +15,19 @@ pub struct Disk {
     pub removable: bool,
     /// Whether it spins.
     pub rotational: bool,
+    /// The kernel's number for this disk, which no other gets until the PC
+    /// restarts. Its name goes to the next one plugged in.
+    pub seq: u64,
 }
 
 impl Disk {
+    /// Whether it took the name of another disk that was `listed`.
+    pub fn replaces_one_of(&self, listed: &[Self]) -> bool {
+        listed
+            .iter()
+            .any(|disk| disk.path == self.path && disk.seq != self.seq)
+    }
+
     /// How the disk list names it.
     pub fn describe(&self) -> String {
         let size = self.size as f64 / 1e9;
@@ -39,6 +49,18 @@ fn is_candidate(name: &str) -> bool {
         return false;
     }
     !(name.starts_with("mmcblk") && (name.contains("boot") || name.contains("rpmb")))
+}
+
+/// Whether the disk at `dir` in sysfs can be unplugged. `removable` there is
+/// only about the medium: a disk in a USB case and an SD card say 0.
+fn unplugs(dir: &Path) -> bool {
+    let usb = |path: PathBuf| {
+        path.iter()
+            .any(|part| part.as_encoded_bytes().starts_with(b"usb"))
+    };
+    read_trimmed(&dir.join("removable")).as_deref() == Some("1")
+        || read_trimmed(&dir.join("device/type")).as_deref() == Some("SD")
+        || fs::canonicalize(dir).is_ok_and(usb)
 }
 
 fn read_trimmed(path: &Path) -> Option<String> {
@@ -73,8 +95,11 @@ pub fn list(sys: &Path, exclude: Option<&str>) -> Vec<Disk> {
                 .unwrap_or_default();
             Some(Disk {
                 path: PathBuf::from("/dev").join(&name),
-                removable: flag("removable"),
+                removable: unplugs(&dir),
                 rotational: flag("queue/rotational"),
+                seq: read_trimmed(&dir.join("diskseq"))
+                    .and_then(|seq| seq.parse().ok())
+                    .unwrap_or_default(),
                 name,
                 size,
                 model,
