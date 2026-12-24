@@ -42,6 +42,8 @@ in
       def stays(process):
           # What draws a screen is started again, or replaced by the console's
           # wizard, when it dies. So the same one has to be there for a while.
+          # It is derisk-gpui, which derisk starts once it has the display:
+          # derisk alone can wait for a card, or stay with nothing to show.
           machine.wait_until_succeeds(process, timeout=300)
           first = machine.succeed(process)
           machine.sleep(20)
@@ -50,7 +52,7 @@ in
       with subtest("The first start lays out the disk and shows the setup"):
           # graphical.target waits for the setup, so it is not there yet. The
           # brackets keep pgrep from finding the shell that runs it.
-          stays("pgrep --oldest --uid root --full '[d]erisk.* setup'")
+          stays("pgrep --oldest --uid root --full '[d]erisk-gpui setup'")
           machine.${if bios then "fail" else "succeed"}("test -d /sys/firmware/efi")
 
       with subtest("With a user, the next start shows the login screen"):
@@ -62,6 +64,6 @@ in
           machine.start()
           machine.wait_for_unit("graphical.target")
           machine.wait_for_unit("display-manager.service")
-          stays("pgrep --oldest --uid derisk-greeter --full 'derisk.* greeter'")
+          stays("pgrep --oldest --uid derisk-greeter --full 'derisk-gpui greeter'")
     '';
 }
