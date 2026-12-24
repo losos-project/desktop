@@ -1,7 +1,8 @@
-# The image starts, twice, and shows its login screen: under UEFI, or with
-# `bios` on a legacy BIOS. CI publishes no release this fails on (ci.yml's
-# `start`), so it checks nothing else: a fault in one feature is no reason to
-# hold every release back, and boot.nix and boot-bios.nix look for those.
+# The image starts, twice: to the first-boot setup, and once there is a user to
+# its login screen. Under UEFI, or with `bios` on a legacy BIOS. CI publishes
+# no release this fails on (ci.yml's `start`), so it checks nothing else: a
+# fault in one feature is no reason to hold every release back, and boot.nix
+# and boot-bios.nix look for those.
 {
   self,
   bios ? false,
@@ -19,11 +20,18 @@ in
   # read-only package set would refuse.
   node.pkgsReadOnly = false;
 
-  # Beside the shared node, as in boot-bios.nix, so every boot test starts
-  # the same disk image.
+  # The shared node, with what it changes about a first start put back to what
+  # a release does: the setup asks for a user, and the initrd's repart finds
+  # the disk by itself. `start` and `start-bios` share this image.
   nodes.machine = lib.mkMerge [
     image.node
-    { virtualisation.useEFIBoot = !bios; }
+    {
+      virtualisation.useEFIBoot = !bios;
+      services.homed.promptOnFirstBoot = lib.mkOverride 40 true;
+      systemd.services.derisk-setup.enable = lib.mkForce true;
+      boot.initrd.systemd.repart.device = lib.mkForce null;
+      boot.initrd.systemd.services.systemd-repart.after = lib.mkOverride 40 [ ];
+    }
   ];
 
   testScript =
@@ -31,25 +39,29 @@ in
     image.disk nodes.machine
     + ''
 
-      def login_screen():
-          machine.wait_for_unit("graphical.target")
-          machine.wait_for_unit("display-manager.service")
-          # The display manager is up before the login screen it runs, and
-          # starts another when that one dies. So the same one has to be
-          # there for a while.
-          greeter = "pgrep --oldest --uid derisk-greeter --full 'derisk.* greeter'"
-          machine.wait_until_succeeds(greeter, timeout=300)
-          first = machine.succeed(greeter)
+      def stays(process):
+          # What draws a screen is started again, or replaced by the console's
+          # wizard, when it dies. So the same one has to be there for a while.
+          machine.wait_until_succeeds(process, timeout=300)
+          first = machine.succeed(process)
           machine.sleep(20)
-          assert machine.succeed(greeter) == first, "the login screen started again"
+          assert machine.succeed(process) == first, f"not the same process: {process}"
 
-      with subtest("The first start lays out the disk and shows the login screen"):
-          login_screen()
+      with subtest("The first start lays out the disk and shows the setup"):
+          # graphical.target waits for the setup, so it is not there yet. The
+          # brackets keep pgrep from finding the shell that runs it.
+          stays("pgrep --oldest --uid root --full '[d]erisk.* setup'")
           machine.${if bios then "fail" else "succeed"}("test -d /sys/firmware/efi")
 
-      with subtest("The next start shows it too"):
+      with subtest("With a user, the next start shows the login screen"):
+          machine.succeed(
+              "NEWPASSWORD=correct-horse homectl create alice --storage=luks "
+              "--disk-size=256M --member-of=wheel --enforce-password-policy=no"
+          )
           machine.shutdown()
           machine.start()
-          login_screen()
+          machine.wait_for_unit("graphical.target")
+          machine.wait_for_unit("display-manager.service")
+          stays("pgrep --oldest --uid derisk-greeter --full 'derisk.* greeter'")
     '';
 }
