@@ -116,6 +116,13 @@
         exec_line = machine.succeed(f"grep ^Exec= {launcher}")
         assert exec_line.startswith("Exec=flatpak run "), exec_line
 
+    with subtest("an app's own --help does not open it on the host"):
+        _, out = machine.execute(
+            typed("flatpak run --command=sh org.losos.Probe -c 'cat /proc/sys/kernel/osrelease' sh --help"),
+            timeout=900,
+        )
+        assert machine.succeed("uname -r").strip() not in out, out
+
     if machine.execute("test -e /dev/kvm")[0] == 0:
         with subtest("the app runs in a machine of its own"):
             out = alice("/var/lib/flatpak/exports/bin/org.losos.Probe")
