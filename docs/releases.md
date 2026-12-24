@@ -105,9 +105,11 @@ prerelease. A weekly or monthly is a full release and is not marked as
 GitHub's latest release. Only a yearly is.
 
 A run of `ci` started by hand, from Actions, ci, Run workflow, takes a
-cadence and an optional title, such as `LosOS 2027`. It releases
-the commit it ran on for that cadence and moves that cadence's tag in GHCR,
-`images:<cadence>-<arch>`, to it. A title passed in is used as given. The
+cadence and an optional title, such as `LosOS 2027`. Started on main or on a
+nightly's tag, it releases the commit it ran on for that cadence and moves that
+cadence's tag in GHCR, `images:<cadence>-<arch>`, to it. Started on any other
+branch or tag, it builds and tests and releases nothing. A title passed in is
+used as given. The
 notes still say when a weekly, monthly or yearly release is a nightly
 promoted.
 
