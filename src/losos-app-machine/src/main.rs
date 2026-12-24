@@ -3,10 +3,11 @@
 //!
 //!     losos-app-machine flatpak <arguments>   what `flatpak` is on the host
 //!     losos-app-machine guest <arguments>     the first program in a machine
+//!     losos-app-machine app <arguments>       `flatpak run` in the machine
 
 use std::process::ExitCode;
 
-use losos_app_machine::{Flatpak, Guest};
+use losos_app_machine::{Flatpak, Guest, Spawner};
 use miette::bail;
 use tracing_subscriber::EnvFilter;
 
@@ -23,8 +24,9 @@ fn main() -> miette::Result<ExitCode> {
     match arguments.nth(1).as_deref() {
         Some("flatpak") => Flatpak::from_environment()?.main(&arguments.collect::<Vec<_>>()),
         Some("guest") => Guest::from_environment()?.main(&arguments.collect::<Vec<_>>()),
+        Some("app") => Spawner::from_environment()?.main(&arguments.collect::<Vec<_>>()),
         _ => {
-            bail!("usage: losos-app-machine flatpak | guest <arguments>");
+            bail!("usage: losos-app-machine flatpak | guest | app <arguments>");
         }
     }
 }

@@ -7,7 +7,8 @@
 #   tools/app-machine-test/run OUT
 #
 # OUT gets the pictures and the logs. Needs Nix, /dev/kvm, unprivileged user
-# namespaces, newuidmap, and an account with subordinate IDs. The desktop is
+# namespaces, newuidmap, and an account with subordinate IDs and a folder in
+# /run/user, but nobody signed in to a desktop with it. The desktop is
 # a headless sway and GTK's portal; the image's own is nixos/tests'.
 set -euo pipefail
 
@@ -21,14 +22,18 @@ nixpkgs() { nix build --no-link --print-out-paths --inputs-from . "nixpkgs#$1"; 
 package=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.losos-app-machine^flatpak')
 path=$package/bin
 for tool in sway-unwrapped grim wtype wl-clipboard jq pipewire wireplumber pulseaudio dbus glib; do
-  path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool" | head -n 1)/bin
+  path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool^out")/bin
 done
 XDG_DATA_DIRS=$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk)
 XDG_DATA_DIRS=${XDG_DATA_DIRS//:/\/share:}/share
 export XDG_DATA_DIRS PATH=$path:$PATH
+FLATPAK_PORTAL=$(nixpkgs flatpak^out)/libexec/flatpak-portal
+export FLATPAK_PORTAL
 
-# A person signed in: a runtime folder, a session bus and a sound server.
-XDG_RUNTIME_DIR=$(mktemp -d)
+# A person signed in: a runtime folder, a session bus and a sound server. The
+# folder is where every desktop has it: the portals tell an app the path of a
+# file by it, and Flatpak gives the app its documents there and nowhere else.
+XDG_RUNTIME_DIR=/run/user/$(id -u)
 export XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP=sway XDG_CONFIG_HOME=$XDG_RUNTIME_DIR/config
 mkdir -p "$XDG_CONFIG_HOME/xdg-desktop-portal"
 printf '[preferred]\ndefault=gtk\n' > "$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf"

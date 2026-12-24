@@ -92,7 +92,7 @@ impl Machine<'_> {
 
     fn podman(&self, permissions: &Permissions, ports: &[Port]) -> Command {
         let Size { cpus, mebibytes } = Size::for_an_app();
-        let mut podman = self.tools.command(Tool::Podman);
+        let mut podman = self.tools.companion(Tool::Podman);
         podman
             .arg("--runtime")
             .arg(self.tools.path(Tool::Krun))

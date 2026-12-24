@@ -222,9 +222,9 @@ jobs:
           sudo systemctl restart nix-daemon
           echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
 
-      # derisk, mcsapi and flatkvm are flake inputs (flake.nix) the flake fetches
+      # derisk and mcsapi are flake inputs (flake.nix) the flake fetches
       # from the revisions flake.lock pins, so a plain checkout carries
-      # everything the build reads. All of them are public, so
+      # everything the build reads. Both are public, so
       # the checkout needs no token for them.
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

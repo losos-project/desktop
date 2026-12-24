@@ -8,6 +8,9 @@ on:
   pull_request:
     paths: &paths
       - src/losos-app-machine/**
+      - nixos/modules/flatpak-apps.nix
+      - nixos/modules/flatpak-leave-machine.sh
+      - nixos/tests/flatpak-*.nix
       - nixos/pkgs/losos-app-machine.nix
       - nixos/pkgs/crun-app-machines.nix
       - nixos/patches/crun-app-machines.patch
@@ -33,13 +36,15 @@ jobs:
   app-machines:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env:
+    env: &env
       NIX_VERSION: "2.34.8"
       NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: Install Nix
+      - &install-nix
+        name: Install Nix
         run: |
           curl -sSfL --proto '=https' \
             "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o "$RUNNER_TEMP/install-nix"
@@ -56,6 +61,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends uidmap fuse3
           sudo chmod 0666 /dev/kvm
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" "/run/user/$(id -u)"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Open an app in its own machine
         run: tools/app-machine-test/run "$RUNNER_TEMP/app-machines"
@@ -72,3 +78,20 @@ jobs:
         run: |
           cargo fmt -p losos-app-machine --check
           cargo clippy -p losos-app-machine --all-targets --locked -- -D warnings
+
+  # ci.yml boots these too, but a VM test that fails there only warns, and
+  # one of them moves people's apps and files off the machine they are on.
+  vm-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env: *env
+    steps:
+      - *checkout
+      - *install-nix
+      - name: Open KVM to the build users
+        run: sudo chmod 0666 /dev/kvm
+      - name: Move out of the machine Flatpak had
+        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-leave-machine
+      - name: Boot the image's Flatpak
+        if: ${{ !cancelled() }}
+        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-apps
