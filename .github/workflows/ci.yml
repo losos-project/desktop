@@ -699,6 +699,7 @@ jobs:
       - *import-prebuilt
       - *note-prebuilt
       - name: Pick this runner's half of the tests
+        id: half
         env:
           HALF: ${{ matrix.half }}
           SYSTEM: x86_64-linux
@@ -709,13 +710,67 @@ jobs:
           split -n l/2 -d vm-tests.txt half.
           mv "half.0$HALF" vm-tests.txt
           cat vm-tests.txt
-      # The step ends with 20 minutes to spare, so that it can still say which
-      # tests had no turn before the job runs out of time.
-      - name: Boot the VM tests
-        env:
+          split -n l/8 -d vm-tests.txt vm-tests.txt.
+      # In slices, a step apiece, with the results so far uploaded after each.
+      # On 24 December 2026 GitHub lost the runner of the first half inside one
+      # long step. No log was kept, so nothing said which test was on or
+      # whether memory or disk was short. GitHub does keep the time each step
+      # started and what was uploaded. A slice with a test that was not tried
+      # fails the job, and the next slices still run.
+      #
+      # The tests end with 20 minutes to spare, so that the last slices can
+      # still say which had no turn before the job runs out of time.
+      - name: Boot the VM tests (1 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: &vm-env
           JOB_MINUTES: *vm-minutes
           SYSTEM: x86_64-linux
-        run: tools/ci-vm-tests
+        run: tools/ci-vm-tests 00
+      - &save-vm-results
+        name: Save the VM test results so far
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vm-results-${{ matrix.half }}
+          path: ${{ runner.temp }}/vm-results/
+          overwrite: true
+          retention-days: 7
+      - name: Boot the VM tests (2 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: *vm-env
+        run: tools/ci-vm-tests 01
+      - *save-vm-results
+      - name: Boot the VM tests (3 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: *vm-env
+        run: tools/ci-vm-tests 02
+      - *save-vm-results
+      - name: Boot the VM tests (4 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: *vm-env
+        run: tools/ci-vm-tests 03
+      - *save-vm-results
+      - name: Boot the VM tests (5 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: *vm-env
+        run: tools/ci-vm-tests 04
+      - *save-vm-results
+      - name: Boot the VM tests (6 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: *vm-env
+        run: tools/ci-vm-tests 05
+      - *save-vm-results
+      - name: Boot the VM tests (7 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: *vm-env
+        run: tools/ci-vm-tests 06
+      - *save-vm-results
+      - name: Boot the VM tests (8 of 8)
+        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        env: *vm-env
+        run: tools/ci-vm-tests 07
+      - *save-vm-results
 
   # The image starts to its login screen, twice, under UEFI and on a legacy
   # BIOS (nixos/tests/start.nix). `push` waits for this one, so a system that
