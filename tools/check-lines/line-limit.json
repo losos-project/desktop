@@ -46,7 +46,7 @@
   "nixos/tests/schizo.nix": 331,
   "nixos/tests/service-machines.nix": 233,
   "nixos/tests/tokens.nix": 248,
-  "proxy/lib/handler.ts": 326,
+  "proxy/lib/handler.ts": 305,
   "proxy/src/lib.rs": 821,
   "proxy/test/handler.test.ts": 253,
   "src/app-windows/client/src/decode.rs": 210,
