@@ -72,9 +72,14 @@ impl Bus {
             "--filter".to_owned(),
             format!("--own={app}.*"),
             format!("--own=org.mpris.MediaPlayer2.{app}.*"),
-            "--call=org.freedesktop.portal.*=*".to_owned(),
-            "--broadcast=org.freedesktop.portal.*=@/org/freedesktop/portal/*".to_owned(),
         ];
+        // By name, not `org.freedesktop.portal.*`: Flatpak's own portal is
+        // under that too, and runs the app's programs on the host.
+        for portal in ["Desktop", "Documents", "Fcitx", "IBus"] {
+            let name = format!("org.freedesktop.portal.{portal}");
+            filter.push(format!("--call={name}=*"));
+            filter.push(format!("--broadcast={name}=@/org/freedesktop/portal/*"));
+        }
         filter.extend(permissions.services().map(|name| format!("--talk={name}")));
         filter
     }
@@ -102,6 +107,8 @@ mod tests {
             filter.last().unwrap(),
             "--talk=org.freedesktop.Notifications"
         );
-        assert!(!filter.iter().any(|f| f.contains("Flatpak")));
+        // Nor does a pattern let it reach Flatpak's portal.
+        let reaches = |f: &String| f.contains("Flatpak") || f.contains("portal.*");
+        assert!(!filter.iter().any(reaches));
     }
 }
