@@ -6,8 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
+use losos_home_disks::{Blocks, Layout as Spanning};
+
 use crate::install::{Event, command};
-use crate::spread::Spread;
 
 /// What the installer makes root, /home and swap from, when it does so in
 /// place of the first boot: the installed system's own repart definitions,
@@ -16,13 +17,19 @@ use crate::spread::Spread;
 pub struct Layout {
     pub definitions: PathBuf,
     pub swap: PathBuf,
+    /// The other disks `/home` is to span, by the kernel's names.
+    pub beside: Vec<String>,
 }
 
 impl Layout {
-    /// Makes root, /home and swap on `disk` as first boot would, spread as
-    /// the disks that belong to it ask (losos-home-disks), and returns
-    /// repart's summary of the table. Root is locked to the TPM unless
-    /// `plain`.
+    /// The kernel's name for the disk at `node`.
+    pub(crate) fn name(node: &str) -> &str {
+        node.rsplit('/').next().unwrap_or(node)
+    }
+
+    /// Makes root, /home and swap on `disk` as first boot would, `/home` so
+    /// that it can span the disks `beside` it, and returns repart's summary
+    /// of the table. Root is locked to the TPM unless `plain`.
     pub(crate) fn make(
         &self,
         disk: &str,
@@ -38,7 +45,11 @@ impl Layout {
         fs::create_dir_all(&more).map_err(failed)?;
         let more_text = more.to_string_lossy().into_owned();
         command(&self.swap.to_string_lossy(), &[&more_text], false, events)?;
-        Spread::definitions(disk, &more)?;
+        let spanning = Spanning {
+            blocks: &Blocks::new(Path::new("/sys")),
+            disk: Self::name(disk),
+        };
+        spanning.write(&self.beside, &more).map_err(failed)?;
         if plain {
             // Read after the definitions' own encrypt.conf, by its name.
             let root = more.join("30-root.conf.d");

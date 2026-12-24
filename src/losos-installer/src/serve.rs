@@ -293,7 +293,7 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                             let _ = events.send(failed(e));
                             continue;
                         }
-                        Some((layout.clone(), pin))
+                        Some((choice.layout(layout), pin))
                     }
                 };
                 *failure.lock().expect("never poisoned") = None;

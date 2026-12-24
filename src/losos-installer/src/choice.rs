@@ -2,6 +2,7 @@
 use std::path::PathBuf;
 
 use crate::disks::Disk;
+use crate::layout::Layout;
 use crate::serve::Config;
 use crate::smallest::Smallest;
 use crate::stateless::medium::{MANIFEST, Medium};
@@ -78,6 +79,16 @@ impl Choice {
             }),
             (None, [only]) => Err(smallest.check(only).err().unwrap_or_default()),
             (None, _) => Err(smallest.none_fits()),
+        }
+    }
+
+    /// `layout` for these disks.
+    #[must_use]
+    pub fn layout(&self, layout: &Layout) -> Layout {
+        let names = self.more.iter().map(|d| d.path.to_string_lossy());
+        Layout {
+            beside: names.map(|n| Layout::name(&n).to_owned()).collect(),
+            ..layout.clone()
         }
     }
 

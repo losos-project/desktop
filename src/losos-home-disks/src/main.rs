@@ -36,13 +36,13 @@ fn run(args: &[&str]) -> Result<(), String> {
                 disk: &disk,
             };
             layout.wait(Duration::from_secs(30));
-            let others = layout
-                .write(Path::new(target))
-                .map_err(|e| format!("{target}: {e}"))?;
-            if others > 0 {
-                eprintln!("/home spans {disk} and {others} more");
+            let others = layout.others();
+            if !others.is_empty() {
+                eprintln!("/home spans {disk} and {}", others.join(", "));
             }
-            Ok(())
+            layout
+                .write(&others, Path::new(target))
+                .map_err(|e| format!("{target}: {e}"))
         }
         "join" => {
             let missing = Home::new(&blocks, sys).missing(&disk)?;

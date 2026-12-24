@@ -1,5 +1,7 @@
 //! Disks and partitions, as the kernel lists them in sysfs. That needs no
-//! udev, so it is as true in the initrd as it is later.
+//! udev, so it is as true in the initrd as it is later. The kernel knows the
+//! labels and UUIDs of partitions it read off the disk itself, not of those
+//! repart has added since the PC started.
 use std::fs;
 use std::path::{Path, PathBuf};
 
