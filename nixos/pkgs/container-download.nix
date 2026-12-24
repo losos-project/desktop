@@ -34,8 +34,11 @@ writeTextFile {
     host=''${*: -1}
     host=''${host#*://}
     host=''${host%%[/:]*}
+    # The host is an argument, never part of the shell's text: a mirror's or a
+    # catalogue's address may hold anything.
     reachable() {
-      timeout 10 bash -c ": < /dev/tcp/$1/443" 2> /dev/null
+      # shellcheck disable=SC2016 # the inner shell reads it
+      timeout 10 bash -c ': < "/dev/tcp/$1/443"' _ "$1" 2> /dev/null
     }
 
     # dockur stops a download by a signal to this process. 7 is what aria2c
