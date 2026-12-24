@@ -23,8 +23,10 @@ pub struct Helper {
 }
 
 impl Helper {
-    /// As much of it as goes in one call. libvirt takes 4 MiB of text.
-    const PIECE: usize = 1 << 20;
+    /// As much of it as goes in one call. libvirt hands the agent's socket
+    /// what fits its buffer, about 200 KiB of text here, and a longer call
+    /// stops there for good, along with the agent.
+    const PIECE: usize = 64 * 1024;
 
     /// Reads it from beside this program, `../libexec/losos-flatpak-guest`.
     ///
