@@ -64,4 +64,15 @@ impl Guest {
             Self::Macos => 161_090_304,
         }
     }
+
+    /// The free space a setup needs from its start to its end. Windows: the
+    /// container 1 GB, Microsoft's ISO 8.5 GB, kept beside the disk, and 20
+    /// GB on the disk. macOS: the container and Apple's recovery 2 GB, its
+    /// installer and what that installs 28 GB, the app server's tools 5 GB.
+    pub const fn gigabytes(self) -> u64 {
+        match self {
+            Self::Windows => 30,
+            Self::Macos => 35,
+        }
+    }
 }

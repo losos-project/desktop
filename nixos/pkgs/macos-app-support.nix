@@ -174,7 +174,7 @@ let
 
       if ! exists; then
         mkdir -p "$storage"
-
+        losos-app-support macos room # Or nothing is downloaded.
         # Half the PC's memory and processors, within what macOS needs.
         memory=$(awk '/^MemTotal:/ { print int($2 / 1048576 / 2) }' /proc/meminfo)
         memory=$(( memory < 4 ? 4 : memory > 16 ? 16 : memory ))

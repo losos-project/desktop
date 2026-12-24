@@ -64,6 +64,20 @@ reached, and the download goes on where it was. A download that fails with the
 network there is run three times and then left to dockur, mirrors included.
 A Windows that was set up before has no such mount and needs none.
 
+All of it needs 30 GB of free space in the person's home: about 1 GB for the
+container, 8.5 GB for Microsoft's ISO, which dockur keeps beside the disk, and
+an estimated 20 GB for Windows itself. The 64 GiB disk is a sparse file that
+grows as Windows writes. With less free, the setup stops before it downloads
+anything and says how much there is, in the notification and in `problem`. It
+does not ask this again of a person who has the container or a Windows disk.
+Free space in the home is what counts, not on `/home`: homed allocates a home's
+whole image when it opens it, so `/home` cannot run out underneath.
+
+If something else fills the disk later, QEMU pauses Windows in the middle of the
+write that did not fit, and nothing on Windows' disk is lost. The app's page
+says that the disk is full. After some space is freed, **Try again** has Windows
+go on from there.
+
 The container runs in a systemd scope of its own, so it carries on when the
 setup's unit ends, whether the setup is through or not. Podman starts
 Windows again when it fails, five times at most, and the setup takes it for
@@ -119,6 +133,8 @@ keeps no record of its own, so it is right after a restart too:
 - the installation, from how much is on Windows' disk, because Windows'
   installer reports no percentage outside Windows. **Show screen** opens
   its screen;
+- a full disk, from QEMU's monitor, which says that the guest is paused, or
+  from Podman, which can run nothing in the container by then, and `df`;
 - running, only once `windows-app-server` answers `app-windows`' handshake.
   Podman accepts connections on the server's port as soon as the container
   starts, long before there is a Windows behind it.

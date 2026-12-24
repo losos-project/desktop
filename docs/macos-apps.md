@@ -39,6 +39,11 @@ For macOS, the unit then goes on:
 4. dockur downloads macOS 15's recovery from Apple's servers and installs
    it. That takes most of an hour. A network that goes away in the middle of
    the download is waited for, [as Windows' is](windows-apps.md#the-first-time).
+   The setup first checks that 35 GB are free in the person's home and
+   otherwise says so before it downloads anything: an estimate for the
+   container, Apple's recovery and installer, macOS, and the tools the app
+   server is built with. A disk that fills later pauses macOS, [as it does
+   Windows](windows-apps.md#the-first-time).
 5. macOS's own screen opens in the browser, for its Setup Assistant.
 
 A setup that a restart or signing out cuts off goes on at the next sign-in,
