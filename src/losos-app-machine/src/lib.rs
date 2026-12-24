@@ -26,6 +26,7 @@ mod root;
 mod size;
 mod spawner;
 mod tool;
+mod walls;
 mod windows;
 
 pub use flatpak::Flatpak;

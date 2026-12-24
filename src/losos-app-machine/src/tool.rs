@@ -62,6 +62,13 @@ impl Tools {
         self.0.join(tool.name())
     }
 
+    /// The seccomp profile of a machine, beside the programs
+    /// (nixos/pkgs/app-machine-system-calls.nix).
+    pub fn system_calls(&self) -> PathBuf {
+        self.0
+            .with_file_name("share/losos-app-machine/system-calls.json")
+    }
+
     pub fn command(&self, tool: Tool) -> Command {
         Command::new(self.path(tool))
     }

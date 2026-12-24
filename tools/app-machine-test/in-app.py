@@ -35,6 +35,16 @@ def network():
     print("connected")
 
 
+def reach(port, *addresses):
+    """Which of the addresses something listens at."""
+    for address in addresses:
+        try:
+            socket.create_connection((address, int(port)), timeout=5).close()
+            print(address)
+        except OSError:
+            pass
+
+
 def picture(path):
     """Reads a picture and says its size."""
     read = GdkPixbuf.Pixbuf.new_from_file(path)
@@ -104,6 +114,7 @@ def choose(folder):
     "names": names,
     "network": network,
     "picture": picture,
+    "reach": reach,
     "play": play,
     "choose": choose,
 }[sys.argv[1]](*sys.argv[2:])
