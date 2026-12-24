@@ -21,6 +21,27 @@
 
 let
   cfg = config.losos.desktop;
+
+  # derisk with the card losos-kms picked. derisk starts the greeter and each
+  # session through PAM, whose environment is built from pam's own list, not
+  # from the display manager's, so both exec this. The file only assigns, so
+  # the card has to be exported for derisk to see it. It was picked at boot:
+  # a card that has since lost its display, or gone to a VM, is left out and
+  # mcsapi selects, as it does when the file is absent.
+  deriskCommand = pkgs.writeShellScript "derisk-with-kms" ''
+    if [ -r /run/losos/kms/device.env ]; then
+      . /run/losos/kms/device.env
+      card=$(${pkgs.coreutils}/bin/readlink -f "$MCSAPI_DRM_DEVICE")
+      if ${pkgs.gnugrep}/bin/grep -qsx connected "/sys/class/drm/''${card##*/}"-*/status; then
+        export MCSAPI_DRM_DEVICE
+      else
+        unset MCSAPI_DRM_DEVICE
+      fi
+    fi
+    # Present only when losos.desktop.gpuRendering asks for the card.
+    [ ! -r /etc/losos/renderer.env ] || . /etc/losos/renderer.env
+    exec "${lib.getExe pkgs.derisk}" "$@"
+  '';
 in
 {
   options.losos.desktop.drmDevice = lib.mkOption {
@@ -48,17 +69,28 @@ in
     '';
   };
 
+  options.losos.desktop.deriskCommand = lib.mkOption {
+    type = lib.types.path;
+    internal = true;
+    readOnly = true;
+    default = deriskCommand;
+    description = "derisk, told which card to scan out on.";
+  };
+
   config = {
     # The wrapper that starts the greeter and each session sources this
     # (desktop.nix), as it does the card losos-kms picked.
     environment.etc."losos/renderer.env" = lib.mkIf cfg.gpuRendering {
-      text = "MCSAPI_RENDERER=gpu\n";
+      text = "export MCSAPI_RENDERER=gpu\n";
     };
 
     systemd.services.losos-kms = {
       description = "Choose the DRM/KMS device for derisk's compositor";
       wantedBy = [ "graphical.target" ];
-      before = [ "derisk-display-manager.service" ];
+      before = [
+        "derisk-setup.service"
+        "derisk-display-manager.service"
+      ];
       after = [
         "systemd-udev-trigger.service"
         "losos-hardware-fallback.service"
@@ -72,7 +104,7 @@ in
             (lib.getExe pkgs.losos-kms)
             "select"
           ]
-          ++ lib.optional (cfg.drmDevice != null) [
+          ++ lib.optionals (cfg.drmDevice != null) [
             "--device"
             cfg.drmDevice
           ]
