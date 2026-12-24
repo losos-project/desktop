@@ -9,14 +9,16 @@
 # setup (Microsoft refused the runner's address, the disk filled up) is red
 # too, since it proves nothing, but it ends in a step that says so.
 #
-# By hand only. It installs what a person gets, which is Windows 11 Pro with
-# no product key (VERSION in nixos/pkgs/windows-app-support.nix). Microsoft's
-# edition for testing is the 90-day evaluation, dockur's 11e. Which of them a
-# schedule may install is the owner's to say before there is one.
+# It installs Microsoft's 90-day evaluation, the edition meant for testing,
+# and not the Windows 11 Pro with no product key that a person gets. The
+# step "Take the evaluation edition" is the only difference.
 name: windows-install
 
 on:
   workflow_dispatch:
+  schedule:
+    # Wednesday 04:23 UTC.
+    - cron: "23 4 * * 3"
 
 # Nothing here publishes, and Microsoft's licence does not let it: Windows'
 # installer and its disk go into no cache and no artifact. Only pictures and
@@ -102,6 +104,10 @@ jobs:
           done
           echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+      - name: Take the evaluation edition
+        run: |
+          sed -i 's/VERSION = "11";/VERSION = "11e";/' nixos/pkgs/windows-app-support.nix
+          grep 'VERSION = "11e";' nixos/pkgs/windows-app-support.nix
       - name: Set Windows up
         id: setup
         run: |
