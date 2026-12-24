@@ -111,6 +111,20 @@ window opens as a window of its own. Windows is not activated. It runs as
 Windows does before a product key is entered, and a key can be entered in
 Windows' own Settings.
 
+## An interrupted Windows
+
+dockur keeps a Windows across starts only once `windows.boot` is beside its
+disk, and writes that file when its container stops in an orderly way.
+Without it, the next start deletes the disk and installs Windows again. So
+the setup runs `windows-app-support-keep` as soon as the server answers: it
+writes the file and removes the ISO and `setup.img`, as dockur does. The
+launcher does the same before starting a Windows that has answered before.
+
+A Windows interrupted while it copies its files starts its installation
+over. One stopped in an orderly way after that, but before it is ready, is
+kept half-installed, and Windows' own setup goes on from there if it can.
+Nothing here removes that disk, because it may hold the person's files.
+
 ## Its progress
 
 The app's Home page shows the setup's four steps, what the one under way is
