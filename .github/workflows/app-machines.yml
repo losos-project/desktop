@@ -16,6 +16,7 @@ on:
       - nixos/pkgs/app-machine-system-calls.nix
       - nixos/pkgs/crun-app-machines.nix
       - nixos/patches/crun-app-machines.patch
+      - nixos/patches/libkrun-app-machines.patch
       - tools/app-machine-test/**
       - flake.lock
       - .github/workflows/app-machines.yml

@@ -100,6 +100,9 @@ for run in 1 2; do
   wait $! && ok "the machine ended with its window" || wrong "the app ended badly: $?"
 done
 
+echo "one start, step by step:"
+"$here/steps" "$app" 2> "$OUT/steps.log" | tee "$OUT/steps.txt" || wrong "the steps of a start are not known"
+
 flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
 if wait_window "$app"; then
   sleep 2
