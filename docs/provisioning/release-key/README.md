@@ -8,8 +8,8 @@ and refuse a release it did not sign. So whoever gets hold of one of the two
 keys still cannot make a machine install what they put on GitHub. LosOS signs
 its own releases the same way, with a key of its own.
 
-Until there is a key, `nixos/keys/release-signing.pem` does not exist and
-releases are checked against the GPG key alone.
+The public half is `nixos/keys/release-signing.pem`. An image built without
+that file checks releases against the GPG key alone.
 
 The private key is made on your own computer, never in CI. It leaves that
 computer only for your two backups and for the secret CI signs with.
