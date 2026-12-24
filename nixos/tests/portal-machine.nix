@@ -40,6 +40,7 @@
     in
     {
       imports = [
+        ./emulated-guests.nix
         ../modules/libvirt.nix
         ../modules/service-machines.nix
         ../modules/busybox-guests.nix
@@ -161,10 +162,6 @@
       };
       services.getty.autologinUser = "alice";
 
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
-      ];
       virtualisation = {
         cores = 4;
         memorySize = 3072;

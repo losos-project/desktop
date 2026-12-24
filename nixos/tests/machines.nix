@@ -105,6 +105,7 @@
     {
       imports = [
         ./dhcp-only.nix
+        ./emulated-guests.nix
         # The image's own network: NetworkManager with resolved, the
         # firewall, and the ad blocker's forwarder every name goes through.
         ../modules/network.nix
@@ -123,11 +124,6 @@
       # One name the ad blocker blocks; the daily lists are out of reach.
       losos.adblock.lists = lib.mkForce [ "/etc/losos-adblock/test-list" ];
       environment.etc."losos-adblock/test-list".text = "||ads.example^\n";
-
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
-      ];
 
       virtualisation = {
         cores = 4;

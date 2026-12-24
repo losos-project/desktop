@@ -377,16 +377,13 @@ jobs:
   # hours, so the build has a time budget. Whatever finished goes to the cache
   # whether or not the rest did, and the next run starts from there. A run
   # that ran out of time with nothing failed passes with a warning; a failed
-  # derivation turns it red. Once a build completes, the job checks the flake,
-  # boots the VM tests, and hands the release to `push` as an artifact. A VM
-  # test that fails to boot only warns: the image is already built, and a
-  # flaky boot under the runner's KVM is no reason to hold the nightly back.
-  # It starts after
+  # derivation turns it red. Once a build completes, the job checks the flake
+  # and hands the release to `push` as an artifact. It starts after
   # `prebuild`, from what that compiled, so it is left with assembling the
   # image. A failed `prebuild` does not stop it: the same derivation fails
   # here too, and everything else it builds is kept. Not `always()`: a job
   # with it ignores the run being cancelled, so a pull request's newer push
-  # waited hours for the older run's flake check and VM tests to finish.
+  # waited hours for the older run's flake check to finish.
   flake:
     concurrency:
       group: ci-build-flake-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
@@ -397,7 +394,7 @@ jobs:
     # itself for three hours until the disk was full.
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: &flake-minutes 355
+    timeout-minutes: 355
     # packages: write is for the cache push, which has to run here because the
     # store it reads is on this runner. The token reaches only that step, and
     # oras logs out at the end of it. Everything the build compiles runs inside
@@ -410,10 +407,6 @@ jobs:
       packages: write
     env: *nix-env
     steps:
-      # The VM tests get whatever is left of the job's time, and GitHub does
-      # not say when a job started, so the job notes it itself.
-      - name: Note the start time
-        run: date +%s > "$RUNNER_TEMP/job-started"
       - *free-disk
       - *install-nix
       - *checkout
@@ -428,18 +421,21 @@ jobs:
       # an eval-time fetch) to the store. prebuild's references include them,
       # and no substituter has them, so realising them before this evaluation
       # failed with "there is no substituter that can build it".
-      - name: Fetch fixed-output inputs
+      - &fetch-sources
+        name: Fetch fixed-output inputs
         run: tools/nix-fetch-sources .#release
 
       # What `prebuild` compiled. The paths it refers to and did not build are stock ones, and come from the substituters
       # first, because an import refuses a path whose references are not in
       # the store. Importing needs a trusted user, which root is.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - &download-prebuilt
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: prebuilt
           path: prebuilt
-      - name: Import what prebuild compiled
+      - &import-prebuilt
+        name: Import what prebuild compiled
         run: |
           if [ ! -f prebuilt/paths.txt ]; then
             echo "::warning::prebuild handed nothing over, so this build compiles whatever the cache lacks."
@@ -538,28 +534,15 @@ jobs:
       #
       # `nix flake check` would build the VM tests with everything else, and
       # their failure would fail the job. So it only evaluates here, and the
-      # checks are built in two halves. A check with a `driver` is a NixOS VM
-      # test (runNixOSTest); every other check, and each VM test's driver with
-      # the disks and images it boots, is a build, and fails the job like one.
+      # checks are built in two halves: the plain ones below, whose failure
+      # fails the job, and the VM tests in `vm-tests`.
       - name: Check the flake
         id: check
         if: steps.build.outputs.complete == 'true'
         run: |
           system=$(nix eval --impure --raw --expr builtins.currentSystem)
-          # One nix process per check, not one over all of them: evaluating
-          # every check (every NixOS test among them) in one process lost the
-          # runner inside this step, 46 minutes in, before any check was built.
-          # Each process ends and gives its memory back; the log says how much
-          # is left.
-          nix eval --impure --json ".#checks.$system" --apply builtins.attrNames | jq -r '.[]' > names.txt
-          : > builds.txt
-          : > vm-tests.txt
-          while read -r name; do
-            kind=$(nix eval --impure --raw ".#checks.$system.$name" \
-              --apply 'c: if c ? driver then "vm" else "build"')
-            echo "$name: $kind ($(free -m | awk '/^Mem:/ {print $7}') MB memory free)"
-            if [ "$kind" = vm ]; then echo "$name" >> vm-tests.txt; else echo "$name" >> builds.txt; fi
-          done < names.txt
+          export SYSTEM=$system
+          tools/ci-list-checks
           echo "system=$system" >> "$GITHUB_OUTPUT"
 
           # The plain checks are built in slices below, a step apiece, one
@@ -569,8 +552,7 @@ jobs:
           # read) and then the runner was lost after 2 h 24 min inside one
           # long step: a step that dies loses its log, so each slice is its
           # own step and the earlier slices' logs survive. A VM test's driver is
-          # only evaluated here; the next step builds it when it runs the test,
-          # and drops it after.
+          # only evaluated here; `vm-tests` builds it and runs the test.
           split -n l/8 -d builds.txt builds.txt.
           failed=0
           while read -r name; do
@@ -638,7 +620,7 @@ jobs:
           fi
 
       # The release goes to `push` as an artifact, with its version beside it. Only a completed build whose flake check passed
-      # gets this far; the VM tests above do not decide it.
+      # gets this far. `push` takes it once `start` has passed too.
       - name: Collect the release
         id: collect
         if: github.event_name != 'pull_request' && steps.build.outputs.complete == 'true'
@@ -677,75 +659,100 @@ jobs:
       - *setup-oras
       - *cache-push
 
-      - name: Make room for the VM tests
-        if: steps.check.outputs.system != ''
+  # The VM tests boot the image under QEMU with KVM. A test that fails, or does
+  # not finish in the time the job has left, is a warning and a line in the job
+  # summary, not a red job: a fault in one feature is no reason to hold the
+  # nightly back, and `push` does not wait for this job. Whether the image
+  # starts at all is `start`'s to say, and that does hold it back.
+  #
+  # They were `flake`'s last step and got what it left of its time and disk:
+  # over half of them never ran, and the release waited for the rest. Two
+  # runners take half the list each, in alphabetical order, so the boot tests,
+  # and the installer tests, share the images they start from.
+  vm-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [0, 1]
+    concurrency:
+      group: ci-build-vm-tests-${{ matrix.half }}-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+    needs: [changes, prebuild]
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: &vm-minutes 355
+    permissions:
+      contents: read
+    env: *nix-env
+    steps:
+      # GitHub does not say when a job started, so the job notes it itself.
+      - name: Note the start time
+        run: date +%s > "$RUNNER_TEMP/job-started"
+      - *free-disk
+      - *install-nix
+      - *checkout
+      - *serve-cache
+      - *serve-cache-start
+      - *fetch-sources
+      - *download-prebuilt
+      - *import-prebuilt
+      - *note-prebuilt
+      - name: Pick this runner's half of the tests
+        env:
+          HALF: ${{ matrix.half }}
+          SYSTEM: x86_64-linux
         run: |
-          rm -f release
-          tools/ci-reclaim
-          df -h / | tail -n 1
-
-      # The VM tests boot the image under QEMU with KVM. A test that fails, or does not finish in the time the job has
-      # left, is a warning and a line in the job summary, not a red job: the
-      # image passed every other check, and `push` and `publish` still get it.
-      # The step ends with 20 minutes to spare, because the job running out
-      # of time would fail it after all, and a mistake in the script itself
-      # only marks the step.
-      #
-      # It is the job's last step, after the release is uploaded and the
-      # cache is pushed: with the release's files still on the disk, the
-      # gaming test's build filled the runner ("No space left on device" in
-      # the runner's own log, 12-15) and killed the job before any of this was
-      # uploaded.
+          tools/ci-list-checks
+          # `start` runs these two.
+          sed -i -E '/^start(-bios)?$/d' vm-tests.txt
+          split -n l/2 -d vm-tests.txt half.
+          mv "half.0$HALF" vm-tests.txt
+          cat vm-tests.txt
+      # The step ends with 20 minutes to spare, because the job running out of
+      # time would fail it after all, and a mistake in the script itself only
+      # marks the step.
       - name: Boot the VM tests
-        if: steps.check.outputs.system != ''
         continue-on-error: true
         env:
-          SYSTEM: ${{ steps.check.outputs.system }}
-          JOB_MINUTES: *flake-minutes
-        run: |
-          if [ ! -s vm-tests.txt ]; then
-            echo "$SYSTEM has no VM tests."
-            exit 0
-          fi
-          failed=0
-          {
-            echo "### VM tests ($SYSTEM)"
-            echo
-            echo "| Test | Result |"
-            echo "| --- | --- |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          # One test at a time: its driver brings the disks and images it
-          # boots, which are over 10 GB apiece, and tools/ci-reclaim drops
-          # them before the next test.
-          while read -r name; do
-            left=$(( JOB_MINUTES * 60 - ($(date +%s) - $(cat "$RUNNER_TEMP/job-started")) - 20 * 60 ))
-            if [ "$left" -le 0 ]; then
-              result="did not start in the time the job had left"
-            else
-              set +e
-              timeout --signal=INT --kill-after=2m "$left" nix build --impure -L --keep-going --max-jobs 1 --no-link ".#checks.$SYSTEM.$name"
-              status=$?
-              set -e
-              if [ "$status" = 0 ]; then
-                result=passed
-              elif [ "$status" = 124 ]; then
-                result="did not finish in the time the job had left"
-              else
-                result=failed
-              fi
-              tools/ci-reclaim
-            fi
-            if [ "$result" != passed ]; then
-              failed=$((failed + 1))
-              echo "::warning title=VM test $name::checks.$SYSTEM.$name $result. This does not fail the job; its log is above."
-            fi
-            echo "| \`checks.$SYSTEM.$name\` | $result |" >> "$GITHUB_STEP_SUMMARY"
-          done < vm-tests.txt
-          echo "$failed of $(wc -l < vm-tests.txt) VM test(s) did not pass."
+          JOB_MINUTES: *vm-minutes
+          SYSTEM: x86_64-linux
+        run: tools/ci-vm-tests
+
+  # The image starts to its login screen, twice, under UEFI and on a legacy
+  # BIOS (nixos/tests/start.nix). `push` waits for this one, so a system that
+  # cannot start is never released. It runs beside `flake`, which takes longer,
+  # and under the same condition: a release `flake` can build after a failed
+  # `prebuild` needs its answer too.
+  start:
+    concurrency:
+      group: ci-build-start-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+    needs: [changes, prebuild]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    env: *nix-env
+    steps:
+      - *free-disk
+      - *install-nix
+      - *checkout
+      - *serve-cache
+      - *serve-cache-start
+      - *fetch-sources
+      - *download-prebuilt
+      - *import-prebuilt
+      - name: Start the image under UEFI
+        run: nix build --impure -L --max-jobs 1 --no-link .#checks.x86_64-linux.start
+      - name: Start the image on a legacy BIOS
+        if: ${{ !cancelled() }}
+        run: nix build --impure -L --max-jobs 1 --no-link .#checks.x86_64-linux.start-bios
 
   # Pushes the release to GHCR. This is the only job that
   # holds packages: write next to release files, and it checks out and builds
   # nothing, so no code from the branch runs beside the token.
+  # An image `start` could not start stops here, and is not released.
   # A push to main that left the image alone (tools/ci-changes) skips `flake`,
   # and so this and `publish`: there is no new image to release.
   push:
@@ -757,8 +764,8 @@ jobs:
       # each other: both may be publishing the same commit.
       group: ci-publish-${{ github.ref }}-${{ inputs.cadence || 'nightly' }}
       cancel-in-progress: false
-    needs: [flake]
-    if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped'
+    needs: [flake, start]
+    if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped' && needs.start.result == 'success'
     runs-on: ubuntu-24.04
     # Signing the disk image compresses it again, about 25 minutes, and the
     # download and the uploads take as long.
@@ -1239,7 +1246,7 @@ jobs:
     concurrency:
       group: ci-build-ci-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
-    needs: [changes, prebuild, flake, format, proxy, android, android-desktop, docs]
+    needs: [changes, prebuild, flake, vm-tests, start, format, proxy, android, android-desktop, docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1272,6 +1279,8 @@ jobs:
           }
           need "$IMAGE" prebuild
           need "$IMAGE" flake
+          need "$IMAGE" vm-tests
+          need "$IMAGE" start
           need "$FORMAT" format
           need "$PROXY" proxy
           need "$ANDROID" android
@@ -1292,8 +1301,9 @@ jobs:
   # yearly is marked GitHub's latest release.
   # sysupdate keeps reading the channel tag through proxy/; the release is the
   # same artifacts for a person to download, pinned to the commit. Only a
-  # build that finished and passed its flake check reached GHCR, so that is
-  # the gate. A failed VM test is not part of it (`flake`).
+  # build that finished, passed its flake check and started (`start`) reached
+  # GHCR, so that is the gate. The other VM tests are not part of it
+  # (`vm-tests`).
   #
   # Each release is created once and never edited afterwards, which is what
   # lets the repository make releases immutable. That is also why there is no

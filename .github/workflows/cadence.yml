@@ -17,8 +17,8 @@
 # title names the nightly it promotes and the day it is published
 # (ci.yml, publish). The tag stays <cadence>-<stamp> of that nightly.
 #
-# Every nightly published is one whose build finished, so the newest nightly
-# is the newest build to release. A cadence whose run failed has no release
+# Every nightly published is one whose build finished and started (ci.yml,
+# start), so the newest nightly is the newest build to release. A cadence whose run failed has no release
 # this period yet, so the next day starts it again.
 #
 # Without new nightlies the slower cadences have nothing to release. This

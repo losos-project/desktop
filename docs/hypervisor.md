@@ -113,6 +113,19 @@ With **Show virtual machines** off, which is the default:
   its last window closes, or ten minutes after the app was opened if it never
   drew one. Machines started any other way, such as with `losos-machine start` or
   virt-manager, are left alone.
+- While a machine starts, the bar names the app you opened, as in "Maps is
+  starting", and the Store says it is starting while its machine does. If the
+  machine can't start, a notification names the app and says why.
+
+## Starting, running or failed
+
+libvirt calls a machine running as soon as it is switched on, long before
+anything in it answers. derisk calls it **starting** until its guest agent
+connects, which it reads in the machine's libvirt XML (the agent's channel has
+`state='connected'`), and **running** from then on. A machine without that
+channel counts as running at once. A machine that didn't start says **failed**,
+with libvirt's reason. The Machines app says so for each machine, those LosOS
+runs for itself included, and the bar's dot is a ring until the machine runs.
 
 ## Names on the network
 
