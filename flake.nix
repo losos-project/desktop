@@ -267,6 +267,8 @@
           # nothing else, and the others only their own label's machines and
           # the LosOS boxes machine (machine-labels.nix).
           machine-labels = pkgs.testers.runNixOSTest ./nixos/tests/machine-labels.nix;
+          # LosOS inside virt-manager, on libvirt's own addresses (libvirt.nix).
+          nested-network = pkgs.testers.runNixOSTest ./nixos/tests/nested-network.nix;
           # Encrypted DNS: names over HTTPS and no plain query leaving while
           # it is on, failing closed when the server is gone (adblock.nix).
           encrypted-dns = pkgs.testers.runNixOSTest ./nixos/tests/encrypted-dns.nix;
