@@ -63,7 +63,7 @@
         return f"su -l alice -c {shlex.quote(session + command)}"
 
     def alice(command):
-        return machine.succeed(typed(command), timeout=300)
+        return machine.succeed(typed(command), timeout=600)
 
     def terminal(command):
         """The same, typed in a terminal of 33 rows and 101 columns."""
@@ -72,6 +72,20 @@
 
     def shell(script):
         return f"flatpak run --command=sh org.losos.Probe -c {shlex.quote(script)}"
+
+    up = "/home/alice/.var/app/org.losos.Probe/data/up"
+
+    def waiting(seconds):
+        """An app that says when it runs: a machine takes 5 s to start, or a
+        minute and more on a runner that nests it slowly."""
+        return shell(f'echo waiting; touch "$XDG_DATA_HOME/up"; sleep {seconds}; echo missed')
+
+    def unit(name, seconds, *options):
+        """The app as a unit of alice's, once it runs."""
+        command = shlex.quote(session + "exec " + waiting(seconds))
+        machine.succeed(shlex.join(["systemd-run", f"--unit={name}", "--uid=alice", *options]) + f" -- bash -lc {command}")
+        machine.wait_for_file(up, timeout=600)
+        machine.succeed(f"rm {up}", f"systemctl is-active {name}.service")
 
     def gone():
         """No machine runs, nor anything that ran beside one."""
@@ -123,35 +137,29 @@
         with subtest("pipes and the exit status come back to a script"):
             out = alice("echo typed | " + shell("read x; echo got $x"))
             assert out == "got typed\n", out
-            status, _ = machine.execute(typed(shell("exit 5")), timeout=300)
+            status, _ = machine.execute(typed(shell("exit 5")), timeout=600)
             assert status == 5, status
 
         with subtest("the terminal, its size and Ctrl-C"):
-            out = machine.succeed(terminal(shell("test -t 0 && test -t 1 && stty size")), timeout=300)
+            out = machine.succeed(terminal(shell("test -t 0 && test -t 1 && stty size")), timeout=600)
             assert "33 101" in out, out
-            # Typed a while after the app has started to wait.
             _, out = machine.execute(
-                "(sleep 30; printf '\\003') | " + terminal(shell("echo waiting; sleep 600; echo missed")),
-                timeout=300,
+                f"(until test -e {up}; do sleep 1; done; printf '\\003') | " + terminal(waiting(600)),
+                timeout=600,
             )
             assert "waiting" in out and "missed" not in out, out
+            machine.succeed(f"rm {up}")
 
         with subtest("interrupted, it takes the machine with it"):
-            machine.succeed(
-                "systemd-run --unit=long --uid=alice -- bash -lc "
-                + shlex.quote(session + "exec " + shell("exec sleep 601"))
-            )
-            machine.sleep(20)
-            machine.succeed("systemctl is-active long.service")
+            unit("long", 601)
             # Well before systemd would kill what is left, after 90 seconds.
             machine.succeed("systemctl stop long.service", timeout=30)
             gone()
 
         with subtest("killed, it does too"):
-            # In the foreground, timeout kills the launcher alone.
-            killed = "timeout --foreground --signal=KILL 25 " + shell("echo up; exec sleep 602")
-            status, out = machine.execute(typed(killed), timeout=300)
-            assert status == 137 and "up" in out, f"{status}: {out}"
+            # The launcher alone, which leaves the rest for it to have ended.
+            unit("killed", 602, "--property=KillMode=process")
+            machine.succeed("systemctl kill --kill-whom=main --signal=KILL killed.service")
             gone()
     else:
         print("no nested KVM here: the app was not opened")
