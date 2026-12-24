@@ -658,10 +658,10 @@ fn aria2_saves_every_part_under_its_own_name() {
 }
 
 #[test]
-fn volume_groups_on_the_chosen_disk_are_found_from_pvs() {
-    let listing = "  datavg   /dev/sda2\n  rootvg   /dev/nvme0n1p3\n  oldvg    /dev/sda1\n";
-    assert_eq!(busy::vgs_on_disk(listing, "/dev/sda"), ["datavg", "oldvg"]);
-    assert_eq!(busy::vgs_on_disk(listing, "/dev/nvme0n1"), ["rootvg"]);
+fn volume_groups_on_the_disk_are_found_from_pvs() {
+    let pvs = "  b /dev/sda2\n  a /dev/mapper/luks\n  c /dev/sdaa1\n    /dev/sda3\n";
+    let nodes = ["/dev/sda", "/dev/sda2", "/dev/sda3", "/dev/mapper/luks"];
+    assert_eq!(busy::vgs_on(pvs, &nodes), ["a", "b"]);
 }
 
 #[test]
@@ -1046,11 +1046,4 @@ fn a_release_without_its_signature_is_refused_when_a_key_is_installed() {
     dir.write("import-pubring.pgp", "a keyring");
     let pubring = dir.0.join("import-pubring.pgp");
     assert!(install::verify_release(&dir.0.join("release"), &pubring, &dir.0, &tx).is_err());
-}
-
-#[test]
-fn volume_groups_are_found_on_the_disk_and_its_partitions_only() {
-    let pvs = "vg0 /dev/nvme0n1p2\nvg1 /dev/nvme0n10p1\nvg2 /dev/sda1\nvg3 /dev/sdaa1\n";
-    assert_eq!(busy::vgs_on_disk(pvs, "/dev/nvme0n1"), ["vg0"]);
-    assert_eq!(busy::vgs_on_disk(pvs, "/dev/sda"), ["vg2"]);
 }

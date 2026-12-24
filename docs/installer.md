@@ -58,7 +58,8 @@ failure page says so without naming the tools. Then:
    mounts, active volume groups and open LUKS devices on it), wipes the
    disk's old partition table and tells the kernel to forget its partitions.
    The kernel still refuses while something on the disk stays busy, and
-   that stops the install before anything is written. This step matters
+   that stops the install before anything is written, on this disk and on
+   any other picked with it. This step matters
    because repart adds the new ESP to the kernel itself to format it, and it
    could not do that while the kernel still knew an old partition with the
    same number.

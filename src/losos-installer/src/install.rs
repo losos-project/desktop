@@ -300,6 +300,10 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
 
     step(Step::Partition);
     let disk = plan.disk.to_string_lossy().into_owned();
+    // Before this one is erased, so another that is in use leaves it as it was.
+    if let Some(spread) = &plan.spread {
+        spread.let_go(events)?;
+    }
     forget_partitions(&disk, events)?;
     let definitions = format!("--definitions={}", plan.repart_definitions.display());
     // --empty=force writes a fresh partition table whatever was there; the
