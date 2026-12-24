@@ -2371,6 +2371,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-app-support"
+version = "0.1.0"
+dependencies = [
+ "app-windows-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-backup"
 version = "0.1.0"
 dependencies = [

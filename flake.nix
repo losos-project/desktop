@@ -314,8 +314,7 @@
           # refusals, the offline fallback to homed and a password changed
           # at the box (company.nix).
           company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
-          # Windows app support's containers: a person's rootless Podman
-          # (windows-apps.nix). macOS app support's question on a PC.
+          # Windows app support's containers and macOS app support's question.
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
           # A Flatpak app opened by its launcher runs in a libkrun machine of

@@ -32,7 +32,7 @@ if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
 else
   why="macOS can't run here: Apple's licence allows it only on Apple hardware, and hardware virtualisation (KVM) is off. PureDarwin opens some Mac apps, but will be slow."
 fi
-answer=$(notify-send --app-name="macOS app support" --icon=computer --expire-time=0 \
+answer=$(notify-send --app-name=macOS --icon=computer --expire-time=0 \
   "${actions[@]}" --action=cancel="Cancel" "This PC is not a Mac" "$why" || true)
 
 case "$answer" in
