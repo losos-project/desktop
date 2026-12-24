@@ -5,7 +5,7 @@
 # configuration's own channel URL, release key, image id, /usr slot size, and
 # the Limine limine.nix puts on an ESP, so it installs exactly what
 # an update of this OS would fetch, into a slot of the size first boot
-# expects. A release carries it beside the ISO (image.nix).
+# expects. A release carries it beside the ISO (release-artifacts.nix).
 #
 {
   config,

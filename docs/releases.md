@@ -6,6 +6,7 @@
 losos-desktop_<v>_x86_64.efi                        the UKI sysupdate installs
 losos-desktop_<v>_usr-x86-64_<uuid>.raw.xz          /usr for a sysupdate slot
 losos-desktop_<v>_usr-x86-64-verity_<uuid>.raw.xz   its hash tree
+losos-desktop_<v>_limine.efi                        Limine, signed as the UKI is
 losos-desktop_<v>.linux, .initrd, .cmdline        the UKI's kernel, initrd and
                                                     command line, for Limine on
                                                     a BIOS PC

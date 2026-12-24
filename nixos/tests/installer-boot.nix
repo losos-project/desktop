@@ -26,6 +26,11 @@ let
   backend = installerSystem.config.losos.installer.livepatch.backend;
   # Onto three disks under BIOS and one under UEFI, so both are covered.
   several = import ./installer-several-disks.nix;
+  # Encrypting root with a PIN needs a TPM, so only UEFI does it.
+  pin = import ./installer-pin.nix {
+    inherit backend;
+    inherit (installerSystem.config.systemd.services.derisk-installer.serviceConfig) ExecStart;
+  };
   request = builtins.toJSON (
     {
       method = "install";
@@ -37,24 +42,6 @@ let
     printf '%s\n' '${request}' \
       | (set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}; shift; ${backend} "$@") \
       > /tmp/install.log 2>&1
-  '';
-
-  # The install's last step on its own, `losos-installer encrypt`, with the
-  # root definitions and losos-swap the backend was given and the PIN on
-  # stdin: the install above asks for no PIN, so it never gets that far. The
-  # recovery key is what it prints.
-  encrypt = disk: pin: ''
-    set -- ${installerSystem.config.systemd.services.derisk-installer.serviceConfig.ExecStart}
-    while [ $# -gt 0 ]; do
-      case $1 in
-        --root-definitions) definitions=$2 ;;
-        --swap) swap=$2 ;;
-      esac
-      shift
-    done
-    printf '%s\n' '${pin}' \
-      | ${backend} encrypt --root-definitions "$definitions" --swap "$swap" --work /run/losos-encrypt ${disk} \
-      2> /tmp/encrypt.log
   '';
 in
 {
@@ -137,6 +124,13 @@ in
         # only files that are there.
         machine.succeed("ls /mnt/esp/EFI/Linux/*.efi")
         machine.succeed("test -f /mnt/esp/EFI/BOOT/BOOTX64.EFI")
+        # The Limine shim starts is the release's, which is signed, and not
+        # the medium's own copy, which is not.
+        for copy in ["BOOT", "losos"]:
+            machine.succeed(
+                "cmp /mnt/esp/EFI/losos/losos-desktop_*_limine.efi"
+                f" /mnt/esp/EFI/{copy}/grubx64.efi"
+            )
         for conf in ["/mnt/esp/limine.conf", "/mnt/esp/EFI/BOOT/limine.conf"]:
             machine.succeed(f"grep -q '^    protocol: ' {conf}")
         machine.succeed("grep -q '^    protocol: efi' /mnt/esp/EFI/BOOT/limine.conf")
@@ -158,43 +152,5 @@ in
         )
         machine.succeed("umount /mnt/esp")
   ''
-  + (
-    if bios then
-      several.testScript
-    else
-      ''
-        import re
-
-        with subtest("a PC with a TPM is offered a PIN at startup"):
-            machine.succeed("test -e /dev/tpmrm0")
-            machine.succeed("grep -q '\"encryption\":true' /tmp/install.log")
-
-        with subtest("root, /home and swap are made, root encrypted with the PIN"):
-            key = machine.succeed(${builtins.toJSON (encrypt "/dev/vdb" "246813")}).strip()
-            print(machine.succeed("cat /tmp/encrypt.log"))
-            assert re.fullmatch(r"([cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}", key), key
-            # Neither the PIN nor the key in what the installer logs.
-            machine.fail(f"grep -q -e 246813 -e {key} /tmp/encrypt.log")
-            root = machine.succeed("blkid -t TYPE=crypto_LUKS -o device /dev/vdb*").strip()
-            machine.succeed("blkid -t TYPE=swap -o device /dev/vdb* | grep -q .")
-            machine.succeed("lsblk -no PARTTYPENAME /dev/vdb | grep -qi 'linux home'")
-            dump = machine.succeed(f"cryptsetup luksDump {root}")
-            print(dump)
-            assert dump.count("systemd-tpm2") == 1, "repart's slot without a PIN is still there"
-            assert re.search(r"tpm2-pin:\s+true", dump), dump
-            assert "systemd-recovery" in dump, dump
-
-        cryptsetup = "/run/current-system/systemd/lib/systemd/systemd-cryptsetup"
-
-        with subtest("the TPM unlocks root with the PIN and not without it"):
-            machine.fail(f"PIN=000000 {cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
-            machine.fail(f"{cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
-            machine.succeed(f"PIN=246813 {cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
-            machine.succeed("blkid -o value -s TYPE /dev/mapper/probe | grep -qx ext4")
-            machine.succeed(f"{cryptsetup} detach probe")
-
-        with subtest("the recovery key opens root too"):
-            machine.succeed(f"printf %s {key} | cryptsetup open --test-passphrase {root} --key-file=-")
-      ''
-  );
+  + (if bios then several.testScript else pin.testScript);
 }

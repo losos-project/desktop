@@ -15,6 +15,7 @@ name=${LOSOS_NAME:?}
 bios=${LOSOS_BIOS:-0}
 limine=${LOSOS_LIMINE:?}
 wallpaper_src=${LOSOS_WALLPAPER:?}
+loader=${LOSOS_LOADER:-} # the name shim starts Limine by, or empty without shim
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -270,38 +271,3 @@ header() {
 }
 header 1 > "$work/limine-bios.conf"
 header 0 > "$work/limine-uefi.conf"
-
-install_wallpaper() {
-  local dest=$1
-  mkdir -p "$dest/limine" "$dest/EFI/BOOT" "$dest/EFI/losos"
-  cp "$wallpaper_src" "$dest/limine/salmon.png"
-  cp "$work/limine-bios.conf" "$dest/limine.conf"
-  cp "$work/limine-uefi.conf" "$dest/EFI/BOOT/limine.conf"
-  cp "$work/limine-uefi.conf" "$dest/EFI/losos/limine.conf"
-}
-
-if [ "$mode" = --esp ]; then
-  esp=$(cat "$work/esp-mount")
-  install_wallpaper "$esp"
-else
-  offset=$(cat "$work/esp-offset")
-  for dir in ::/limine ::/EFI ::/EFI/BOOT ::/EFI/losos; do
-    mmd -D s -i "$target@@$offset" "$dir" 2>/dev/null || true # -D s: mmd asks on /dev/tty about one that is there
-  done
-  mcopy -o -i "$target@@$offset" "$wallpaper_src" ::/limine/salmon.png
-  mcopy -o -i "$target@@$offset" "$work/limine-bios.conf" ::/limine.conf
-  mcopy -o -i "$target@@$offset" "$work/limine-uefi.conf" ::/EFI/BOOT/limine.conf
-  mcopy -o -i "$target@@$offset" "$work/limine-uefi.conf" ::/EFI/losos/limine.conf
-  if [ "$bios" = 1 ] && [ -f "$limine/share/limine/limine-bios.sys" ]; then
-    mcopy -o -i "$target@@$offset" "$limine/share/limine/limine-bios.sys" ::/limine-bios.sys
-    idx=$(jq -r '
-      .partitiontable.partitions
-      | to_entries[]
-      | select(.value.type | ascii_downcase == "21686148-6449-6e6f-744e-656564454649")
-      | .key + 1
-    ' "$work/table.json" | head -n 1)
-    if [ -n "$idx" ]; then
-      "$limine/bin/limine" bios-install "$target" "$idx"
-    fi
-  fi
-fi

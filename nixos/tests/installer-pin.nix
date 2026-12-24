@@ -1,0 +1,63 @@
+# What installer-boot.nix's UEFI half does differently: with a TPM, the
+# installer offers a PIN at startup, and encrypts root with it.
+{
+  # The installer's backend, and the command line its service starts it with.
+  backend,
+  ExecStart,
+}:
+
+let
+  # The install's last step on its own, `losos-installer encrypt`, with the
+  # root definitions and losos-swap the backend was given and the PIN on
+  # stdin: installer-boot.nix's install asks for no PIN, so it never gets
+  # that far. The recovery key is what it prints.
+  encrypt = disk: pin: ''
+    set -- ${ExecStart}
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --root-definitions) definitions=$2 ;;
+        --swap) swap=$2 ;;
+      esac
+      shift
+    done
+    printf '%s\n' '${pin}' \
+      | ${backend} encrypt --root-definitions "$definitions" --swap "$swap" --work /run/losos-encrypt ${disk} \
+      2> /tmp/encrypt.log
+  '';
+in
+{
+  testScript = ''
+    import re
+
+    with subtest("a PC with a TPM is offered a PIN at startup"):
+        machine.succeed("test -e /dev/tpmrm0")
+        machine.succeed("grep -q '\"encryption\":true' /tmp/install.log")
+
+    with subtest("root, /home and swap are made, root encrypted with the PIN"):
+        key = machine.succeed(${builtins.toJSON (encrypt "/dev/vdb" "246813")}).strip()
+        print(machine.succeed("cat /tmp/encrypt.log"))
+        assert re.fullmatch(r"([cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}", key), key
+        # Neither the PIN nor the key in what the installer logs.
+        machine.fail(f"grep -q -e 246813 -e {key} /tmp/encrypt.log")
+        root = machine.succeed("blkid -t TYPE=crypto_LUKS -o device /dev/vdb*").strip()
+        machine.succeed("blkid -t TYPE=swap -o device /dev/vdb* | grep -q .")
+        machine.succeed("lsblk -no PARTTYPENAME /dev/vdb | grep -qi 'linux home'")
+        dump = machine.succeed(f"cryptsetup luksDump {root}")
+        print(dump)
+        assert dump.count("systemd-tpm2") == 1, "repart's slot without a PIN is still there"
+        assert re.search(r"tpm2-pin:\s+true", dump), dump
+        assert "systemd-recovery" in dump, dump
+
+    cryptsetup = "/run/current-system/systemd/lib/systemd/systemd-cryptsetup"
+
+    with subtest("the TPM unlocks root with the PIN and not without it"):
+        machine.fail(f"PIN=000000 {cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
+        machine.fail(f"{cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
+        machine.succeed(f"PIN=246813 {cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
+        machine.succeed("blkid -o value -s TYPE /dev/mapper/probe | grep -qx ext4")
+        machine.succeed(f"{cryptsetup} detach probe")
+
+    with subtest("the recovery key opens root too"):
+        machine.succeed(f"printf %s {key} | cryptsetup open --test-passphrase {root} --key-file=-")
+  '';
+}
