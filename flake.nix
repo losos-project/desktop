@@ -235,20 +235,15 @@
           # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
           storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
         }
-        # Boots the image under QEMU and checks the systemd pieces are actually
-        # in place. Needs KVM, which the test driver asks for, so a builder
-        # without it refuses rather than running for hours.
+        # The image itself, started under QEMU. This and every VM test below
+        # needs KVM, which the test driver asks for, so a builder without it
+        # refuses rather than running for hours.
+        // import ./nixos/tests/boot-tests.nix { inherit self pkgs; }
         // {
-          boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
           # losos-system asks for a password, and losos-vpn works, without root.
           admin-call = pkgs.testers.runNixOSTest (import ./nixos/tests/admin-call.nix { inherit common; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
           hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
-          # The same image on a legacy BIOS, started by Limine (bios.nix).
-          boot-bios = pkgs.testers.runNixOSTest (import ./nixos/tests/boot-bios.nix { inherit self; });
-          # The same image with Secure Boot on: shim, the signed Limine and UKI,
-          # and the Security page's check passing (secure-boot.nix).
-          secure-boot = pkgs.testers.runNixOSTest (import ./nixos/tests/secure-boot.nix { inherit self; });
           # hibernate is gone with hibernate.nix: the locked-down kernel
           # refuses to hibernate (kernel-hardening.nix).
           # The start-up sound plays, and backwards at shutdown (boot-sound.nix).
@@ -279,14 +274,12 @@
           # (eid-signin.nix).
           eid-signin = pkgs.testers.runNixOSTest ./nixos/tests/eid-signin.nix;
           # USB devices plugged into sys-usb's controller wake it and reach
-          # their machines, over and over, and it sleeps again once they are
-          # gone (peripherals.nix).
+          # their machines, and it sleeps again after (peripherals.nix).
           peripherals = pkgs.testers.runNixOSTest ./nixos/tests/peripherals.nix;
-          # The network and files machines under load: connections, downloads
-          # and DNS through the network machine, nmcli through losos-vm-call,
-          # schizo mode cutting the host off, the machine destroyed and
-          # started again; drives copied to and ejected from the files
-          # machine, which powers off when idle (service-machines.nix).
+          # The network and files machines under load: downloads, DNS and
+          # nmcli through the network machine, schizo mode cutting the host
+          # off, the machine destroyed and started again; drives copied to
+          # and ejected from the files machine (service-machines.nix).
           service-machines = pkgs.testers.runNixOSTest ./nixos/tests/service-machines.nix;
           # The portal machine: a host app's request starts it, an app in
           # another machine gets a copy of the file picked for it and saves
@@ -322,6 +315,8 @@
           # Windows app support's containers and macOS app support's question.
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
+          # An idle PC locks, but suspends only after such a setup.
+          stay-awake = pkgs.testers.runNixOSTest ./nixos/tests/stay-awake.nix;
           # The games machine's template lists both launchers, so the palette
           # offers them before the machine has ever run (games-machine.nix).
           games-machine =
