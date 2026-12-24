@@ -37,28 +37,20 @@ fetches the catalogue again and checks for updates.
 
 ## Where it installs
 
-On a PC, Flatpak apps run in [the Flatpak machine](hypervisor.md#the-flatpak-machine),
-and the Store installs there. It finds the first machine made from the
-`losos-flatpak` template and calls its `losos-guest-flatpak` through the guest
-agent, which runs `flatpak` as the machine's user, who may install for the
-whole machine. Installs, removals and updates run in a unit of that user's
-manager, and the Store polls their output a few times a second for its progress
-bar. It reads Flathub's catalogue and icons from the machine's disk, and starts
-the machine if it is off. Installed apps open on the desktop like any machine's
-apps. `flatpak` in a terminal
-[runs in the same machine](hypervisor.md#in-a-terminal) and sees the same apps.
+On a PC the Store installs apps on the host, into `/var/lib/flatpak`, by
+running the `flatpak` command. An administrator installs, updates and removes
+apps without a password. Anyone else is asked for an administrator's, and
+without it gets the app for themselves alone. No app's code runs on the host,
+though: each app opens in [a machine of its own](app-machines.md).
 
 ## Opening a .flatpakref or .flatpakrepo
 
 The Store is the default app for both file types, so opening one from Files or
 a browser's downloads hands it to the Store. A `.flatpakref` names one app and
 its source, and a `.flatpakrepo` describes a remote. The Store reads the title,
-and for a remote its name, then copies the file to where flatpak runs:
-`losos-guest-flatpak store put` stores it in the machine user's runtime
-directory, because the machine can't see host files. There it runs
-`flatpak install --user --from` the file, or
-`flatpak remote-add --user --if-not-exists --from` it, as a job like the ones
-above, and shows the installed apps. Both are per-user, because a file from a
+and for a remote its name. Then it runs `flatpak install --user --from` the
+file, or `flatpak remote-add --user --if-not-exists --from` it, and shows the
+installed apps. Both are per-user, because a file from a
 web page shouldn't be added for everyone on the computer.
 
 ## How it reads Flathub

@@ -35,6 +35,7 @@ impl Bus {
             .args(["--die-with-parent", "--ro-bind", "/nix/store", "/nix/store"])
             .arg("--bind")
             .args([&person.runtime, &person.runtime])
+            .args(Self::binds(&address))
             .arg("--lock-file")
             .arg(instance.lock())
             // A file rather than a mount, as Flatpak has it: a mount would
@@ -52,14 +53,33 @@ impl Bus {
             .wrap_err("starting the app's session bus")
     }
 
+    /// The person's bus itself, for the proxy to reach. Theirs is in their
+    /// runtime folder, but `dbus-run-session` keeps its own in `/tmp`.
+    fn binds(address: &str) -> Vec<&str> {
+        address
+            .split(';')
+            .filter_map(|bus| {
+                bus.strip_prefix("unix:")?
+                    .split(',')
+                    .find_map(|part| part.strip_prefix("path="))
+            })
+            .flat_map(|path| ["--bind-try", path, path])
+            .collect()
+    }
+
     fn filter(app: &AppId, permissions: &Permissions) -> Vec<String> {
         let mut filter = vec![
             "--filter".to_owned(),
             format!("--own={app}.*"),
             format!("--own=org.mpris.MediaPlayer2.{app}.*"),
-            "--call=org.freedesktop.portal.*=*".to_owned(),
-            "--broadcast=org.freedesktop.portal.*=@/org/freedesktop/portal/*".to_owned(),
         ];
+        // By name, not `org.freedesktop.portal.*`: Flatpak's own portal is
+        // under that too, and runs the app's programs on the host.
+        for portal in ["Desktop", "Documents", "Fcitx", "IBus"] {
+            let name = format!("org.freedesktop.portal.{portal}");
+            filter.push(format!("--call={name}=*"));
+            filter.push(format!("--broadcast={name}=@/org/freedesktop/portal/*"));
+        }
         filter.extend(permissions.services().map(|name| format!("--talk={name}")));
         filter
     }
@@ -68,6 +88,13 @@ impl Bus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_proxy_sees_a_bus_wherever_it_is() {
+        let bus = "/tmp/dbus-M4";
+        let address = format!("unix:abstract=/a;unix:path={bus},guid=09836c");
+        assert_eq!(Bus::binds(&address), ["--bind-try", bus, bus]);
+    }
 
     #[test]
     fn an_app_owns_only_its_own_names() {
@@ -80,6 +107,8 @@ mod tests {
             filter.last().unwrap(),
             "--talk=org.freedesktop.Notifications"
         );
-        assert!(!filter.iter().any(|f| f.contains("Flatpak")));
+        // Nor does a pattern let it reach Flatpak's portal.
+        let reaches = |f: &String| f.contains("Flatpak") || f.contains("portal.*");
+        assert!(!filter.iter().any(reaches));
     }
 }

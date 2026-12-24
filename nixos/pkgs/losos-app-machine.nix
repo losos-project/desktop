@@ -7,9 +7,13 @@
   lib,
   callPackage,
   buildEnv,
+  linkFarm,
   makeWrapper,
+  writeShellScriptBin,
+  writeText,
   losos-workspace,
   bubblewrap,
+  dbus,
   flatpak,
   podman,
   util-linux,
@@ -19,6 +23,34 @@
 }:
 
 let
+  # In a machine, the bus of the one program that asks Flatpak's portal for
+  # sandboxes (src/losos-app-machine/src/spawner.rs). The portal is the only
+  # service on it, and starts once it is asked.
+  portalBus = writeText "flatpak-portal-bus.conf" ''
+    <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+     "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+    <busconfig>
+      <type>session</type>
+      <!-- Required here, though the command line has the real one. -->
+      <listen>unix:tmpdir=/tmp</listen>
+      <auth>EXTERNAL</auth>
+      <servicedir>${
+        linkFarm "flatpak-portal-services" {
+          "org.freedesktop.portal.Flatpak.service" = writeText "org.freedesktop.portal.Flatpak.service" ''
+            [D-BUS Service]
+            Name=org.freedesktop.portal.Flatpak
+            Exec=${flatpak}/libexec/flatpak-portal
+          '';
+        }
+      }</servicedir>
+      <policy context="default">
+        <allow send_destination="*" eavesdrop="true"/>
+        <allow eavesdrop="true"/>
+        <allow own="*"/>
+      </policy>
+    </busconfig>
+  '';
+
   # Every program it runs, on the host and in the machine, which sees the
   # same store.
   tools = buildEnv {
@@ -33,6 +65,9 @@ let
       waypipe
       xdg-dbus-proxy
       xwayland-satellite
+      (writeShellScriptBin "flatpak-portal-bus" ''
+        exec ${lib.getExe' dbus "dbus-daemon"} --config-file=${portalBus} --nofork --nopidfile "$@"
+      '')
     ];
   };
 in

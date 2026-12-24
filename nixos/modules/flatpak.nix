@@ -5,8 +5,8 @@
 # partition, so a sysupdate of /usr leaves them alone and a factory reset
 # removes them with the rest of the state.
 #
-# This runs in the Flatpak machine (nixos/guest/flatpak.nix,
-# modules/flatpak-machine.nix), not on the host.
+# The apps are installed on the host and run in machines of their own
+# (flatpak-apps.nix).
 {
   config,
   ...
@@ -18,7 +18,7 @@ in
 {
   # Installs flatpak's D-Bus system helper, its polkit rules, the `flatpak`
   # system user and the /var/lib/flatpak/exports entries on XDG_DATA_DIRS. It
-  # needs xdg.portal, which the guest's common.nix enables with GTK's backend.
+  # needs xdg.portal, which desktop.nix enables.
   #
   # flatpak's own polkit rule lets an active, local wheel member install,
   # update and remove apps for the whole system without a password. That is
