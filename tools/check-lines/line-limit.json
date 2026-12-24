@@ -63,7 +63,7 @@
   "src/app-windows/server/src/capture.rs": 1270,
   "src/app-windows/server/src/input.rs": 268,
   "src/app-windows/server/src/server.rs": 270,
-  "src/app-windows/tests/losos-vm.py": 566,
+  "src/app-windows/tests/losos-vm.py": 570,
   "src/danube/crates/danube-sandbox/src/browser.rs": 586,
   "src/danube/crates/danube-sandbox/src/launch.rs": 460,
   "src/danube/crates/danube-sandbox/src/lib.rs": 358,

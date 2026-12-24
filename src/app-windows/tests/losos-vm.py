@@ -396,9 +396,13 @@ def sign_in(machine, run):
 
 
 def start_client(machine, run, token):
-    # LosOS reaches the network through a machine of its own, which does not
-    # run here, and keeps its card's routes in table 100 for that machine.
-    machine.sh(f"{PATH}; ip rule add priority 99 to 10.0.2.0/24 lookup 100")
+    # LosOS reaches the network and its DNS through a machine of its own,
+    # which does not run here. So it uses the card's routes itself, which are
+    # in table 100 for that machine, and asks QEMU's DNS server.
+    machine.sh(
+        f"{PATH}; ip rule add priority 99 lookup 100; "
+        "resolvectl dns eth0 10.0.2.3; resolvectl domain eth0 '~.'"
+    )
     status, out = machine.sh(
         f"{PATH}; mkdir -p /run/aw && curl -sSf http://10.0.2.2:8000/bundle.tar | tar -x -C /run/aw"
         " && chmod -R a+rX /run/aw", timeout=600)
