@@ -4,6 +4,10 @@
 # image.nix's test key here, is in the MOK list as MokManager leaves it once
 # a person has enrolled it, and Settings' Security page counts Secure Boot
 # as passed.
+#
+# The disk is signed after it is built, by the program CI signs a release with
+# (ci.yml, push), so what is unsigned in a release is unsigned here: the
+# Limine in /usr, which losos-limine-update must not leave on the ESP.
 { self }:
 
 { lib, pkgs, ... }:
@@ -11,6 +15,7 @@
 let
   image = import ./image.nix { inherit self; };
   key = import ./secure-boot-key.nix { inherit pkgs; };
+  sign = self.nixosConfigurations."losos-desktop-x86_64".pkgs.losos-desktop-sign;
 
   # OVMF's variables with Microsoft's KEK and db, Secure Boot on, and the
   # test key in MokList under shim's GUID: what a person's "Enroll key from
@@ -46,9 +51,34 @@ in
 
   testScript =
     { nodes, ... }:
+    let
+      disk = nodes.machine.system.build.disk;
+      inherit (nodes.machine.system.build) limine limineRelease;
+      secondStage = nodes.machine.system.build.secureBoot.secondStage;
+    in
     image.disk nodes.machine
     + ''
       import json
+
+      # Sign the start of the disk, up to the end of the ESP, and lay it over
+      # the image in this VM's own copy: the rest is /usr, which is large and
+      # which CI does not change either.
+      with open("${disk}/repart-output.json") as table:
+          esp_partition = next(p for p in json.load(table) if p["type"] == "esp")
+      end = esp_partition["offset"] + esp_partition["raw_size"]
+      with tempfile.NamedTemporaryFile(suffix=".raw") as head:
+          subprocess.run(
+              ["head", f"--bytes={end}", "${disk}/${nodes.machine.image.filePath}"],
+              stdout=head, check=True,
+          )
+          subprocess.run([
+              "${lib.getExe sign}", "sign-image",
+              "--key", "${key}/key.pem", "--cert", "${key}/cert.pem", head.name,
+          ], check=True)
+          subprocess.run([
+              "${nodes.machine.virtualisation.qemu.package}/bin/qemu-io", "-f", "qcow2",
+              "-c", f"write -s {head.name} 0 {end}", tmp.name,
+          ], check=True)
 
       machine.wait_for_unit("multi-user.target")
 
@@ -78,5 +108,32 @@ in
           # What the page's Secure Boot section reads: nothing left to do.
           status = json.loads(machine.succeed("losos-secure-boot"))
           assert status == {"secure_boot": True, "key": "enrolled", "code": None}, status
+
+      esp = machine.succeed("bootctl --print-esp-path").strip()
+      released = f"{esp}/EFI/losos/${limineRelease.name}"
+      unsigned = "${limine.efi}/limine.efi"
+      started = [f"{esp}/EFI/BOOT/${secondStage}", f"{esp}/EFI/losos/${secondStage}"]
+
+      with subtest("losos-limine-update installs the release's signed Limine, not /usr's"):
+          machine.wait_for_unit("losos-limine-update.service")
+          machine.succeed(f"test -f {esp}/EFI/losos/installed")
+          machine.fail(f"cmp {unsigned} {released}")
+          for file in started:
+              machine.succeed(f"cmp {released} {file}")
+
+      with subtest("a version whose Limine is not signed leaves the signed one"):
+          machine.succeed(f"cp {released} /root/signed.efi")
+          machine.succeed(f"cp {unsigned} {released}")
+          machine.succeed(f"rm {esp}/EFI/losos/installed")
+          machine.succeed("systemctl restart losos-limine-update.service")
+          machine.succeed(f"test -f {esp}/EFI/losos/installed")
+          for file in started:
+              machine.succeed(f"cmp /root/signed.efi {file}")
+
+      with subtest("the next start passes shim too"):
+          machine.shutdown()
+          machine.start()
+          machine.wait_for_unit("multi-user.target")
+          machine.succeed("journalctl -k -b | grep -q 'Secure boot enabled'")
     '';
 }

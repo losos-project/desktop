@@ -824,6 +824,8 @@ jobs:
           set +e
           (
             set -euo pipefail
+            # The UKI, and the Limine an installed ESP starts it from
+            # (<id>_<version>_limine.efi, nixos/modules/limine-release.nix).
             for uki in "$dir"/*.efi; do
               out="$signed/${uki##*/}"
               "${sign_cmd[@]}" sign-uki --key "$key" --cert "$cert" --out "$out" "$uki"
@@ -911,7 +913,7 @@ jobs:
           update_count=0
           while read -r _ name; do
             case "$name" in
-              losos-desktop_*_x86_64.efi|losos-desktop_*_usr-*.raw.xz|losos-desktop_*.linux|losos-desktop_*.initrd|losos-desktop_*.cmdline)
+              losos-desktop_*_x86_64.efi|losos-desktop_*_limine.efi|losos-desktop_*_usr-*.raw.xz|losos-desktop_*.linux|losos-desktop_*.initrd|losos-desktop_*.cmdline)
                 if [[ "$name" == *.raw.xz ]]; then
                   # These files are already multi-gigabyte XZ images.
                   # Hard-link them into the bundle when possible so the

@@ -9,6 +9,7 @@ pkgs.runCommand "limine-menu-check"
     nativeBuildInputs = with pkgs; [
       bash
       coreutils
+      diffutils
       dosfstools
       gawk
       gnugrep
@@ -29,9 +30,12 @@ pkgs.runCommand "limine-menu-check"
     export LOSOS_BIOS=0
     export LOSOS_LIMINE=/nonexistent
     export LOSOS_WALLPAPER=$PWD/salmon.png
+    export LOSOS_LOADER=grubx64.efi
     export MTOOLS_SKIP_CHECK=1
 
-    menu=${../modules/limine-menu.sh}
+    # The script's two halves in one, as limine.nix joins them.
+    menu=$PWD/limine-menu.sh
+    cat ${../modules/limine-menu.sh} ${../modules/limine-menu-write.sh} > "$menu"
     scratch=$(mktemp -d)
 
     # A small dummy file for LOSOS_WALLPAPER; its contents do not matter.
@@ -106,6 +110,24 @@ pkgs.runCommand "limine-menu-check"
       exit 1
     fi
     grep -qF 'interface_branding: LosOS Desktop' "$scratch/c-boot.conf"
+
+    # Case d: the newest release's Limine in EFI/losos, the one CI signed,
+    # replaces what the disk was laid out with everywhere shim starts it from.
+    disk_d=$scratch/disk-d.img
+    off_d=$(make_disk "$disk_d" losos-desktop_20261126.000000.efi)
+    mmd -i "$disk_d@@$off_d" ::/EFI/losos
+    printf 'unsigned\n' > "$scratch/unsigned.efi"
+    printf 'older\n' > "$scratch/older.efi"
+    printf 'signed\n' > "$scratch/signed.efi"
+    for dir in BOOT losos; do
+      mcopy -i "$disk_d@@$off_d" "$scratch/unsigned.efi" "::/EFI/$dir/grubx64.efi"
+    done
+    mcopy -i "$disk_d@@$off_d" "$scratch/older.efi" ::/EFI/losos/losos-desktop_20261125.000000_limine.efi
+    mcopy -i "$disk_d@@$off_d" "$scratch/signed.efi" ::/EFI/losos/losos-desktop_20261126.000000_limine.efi
+    bash "$menu" --disk "$disk_d"
+    for dir in BOOT losos; do
+      mtype -i "$disk_d@@$off_d" "::/EFI/$dir/grubx64.efi" | cmp - "$scratch/signed.efi"
+    done
 
     mkdir -p "$out"
     printf 'ok' > "$out/ok"

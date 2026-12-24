@@ -111,6 +111,7 @@ ESP
   EFI/BOOT/limine.conf              the menu UEFI reads, without serial
   EFI/losos/grubx64.efi             Limine, where a boot entry can name it
   EFI/losos/limine.conf             the same UEFI menu
+  EFI/losos/losos-desktop_<v>_limine.efi  Limine as version <v>'s release signed it
   EFI/losos/installed               what losos-limine-update installed last
   EFI/Linux/losos-desktop_<v>.efi     the UKI, version <v>
   EFI/Linux/losos-desktop_<v>.linux   its kernel
@@ -162,7 +163,7 @@ The Limine on a disk is the one the image or the installer put there, and
 `/usr` carries the Limine its version was built with. After an update,
 `losos-limine-update.service` copies the new one over the old, the way
 `systemd-boot-update.service` does for systemd-boot. It is defined in
-`limine.nix`. It runs after `losos-limine-bless`, so a version's boot loader
+`limine-update.nix`. It runs after `losos-limine-bless`, so a version's boot loader
 reaches the disk only after that version has started cleanly. It never goes
 backwards: a rollback to an older version keeps the newer boot loader. It
 writes each file beside the old one and renames it into place.
@@ -193,10 +194,11 @@ While systemd-boot is what started the machine, `losos-limine-bless` and
 
 ## The menu
 
-`losos-limine-menu` (`nixos/modules/limine-menu.sh`) writes the menu. It
-runs on the disk when the image and the installer write it, at every boot
-and shutdown through `losos-limine-menu.service`, after a trial or a bless
-renames a UKI, and after `losos-limine-update`. It looks for
+`losos-limine-menu` (`nixos/modules/limine-menu.sh` and
+`limine-menu-write.sh`) writes the menu. It runs on the disk when the image
+and the installer write it, at every boot and shutdown through
+`losos-limine-menu.service`, after a trial or a bless renames a UKI, and
+after `losos-limine-update`. It looks for
 `EFI/Linux/losos-desktop_*.efi` on the ESP
 and, where there is one, the XBOOTLDR partition, and writes one entry for
 each UKI:
