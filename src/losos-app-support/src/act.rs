@@ -5,7 +5,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{choice::Choice, guest::Guest, puredarwin::PureDarwin, server::Server, tool::Tool};
+use crate::{
+    choice::Choice, guest::Guest, places::Places, puredarwin::PureDarwin, server::Server,
+    tool::Tool,
+};
 
 /// An order to a guest.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -15,9 +18,15 @@ pub enum Act {
     Stop,
     Screen,
     Ready,
+    Wait,
+    Resume,
 }
 
 impl Act {
+    /// How long a container may be down before it is over, and not just
+    /// about to be started again by Podman after a failure.
+    const DOWN: Duration = Duration::from_secs(30);
+
     pub fn named(verb: &str) -> Option<Self> {
         match verb {
             "setup" => Some(Self::SetUp),
@@ -25,6 +34,8 @@ impl Act {
             "stop" => Some(Self::Stop),
             "screen" => Some(Self::Screen),
             "ready" => Some(Self::Ready),
+            "wait" => Some(Self::Wait),
+            "resume" => Some(Self::Resume),
             _ => None,
         }
     }
@@ -33,26 +44,36 @@ impl Act {
     pub fn obey(self, guest: Guest) -> Result<(), String> {
         match Choice::on(guest) {
             Choice::PureDarwin => PureDarwin::act(self),
+            // Only the person opens the question, never their signing in.
+            Choice::Open if self == Self::Resume => Ok(()),
             _ => self.run(guest),
         }
     }
 
     fn run(self, guest: Guest) -> Result<(), String> {
         match self {
-            Self::SetUp => Self::set_up(guest),
+            Self::SetUp | Self::Resume => Self::set_up(guest),
             Self::Start => Self::start(guest),
             Self::Stop => Self::stop(guest),
             Self::Screen => Self::screen(guest),
             Self::Ready if Server(guest).answers() => Ok(()),
             Self::Ready => Err(format!("{} is not ready", guest.name())),
+            Self::Wait => Self::wait(guest, Duration::from_secs(10), Duration::MAX),
         }
     }
 
     /// Starts the person's setup unit, which carries on by itself, and a
-    /// container that an earlier setup left stopped.
+    /// container that an earlier setup left stopped. The first setup is
+    /// noted, for `resume` to go on with if a restart cuts it off.
     fn set_up(guest: Guest) -> Result<(), String> {
-        if Self::is_stopped(guest) {
-            Self::container(guest, "start")?;
+        let container = Self::inspect(guest, "{{.State.Status}}");
+        if matches!(container.as_deref(), Some("exited" | "stopped" | "created")) {
+            Self::switch_on(guest)?;
+        }
+        let places = Places::of(guest);
+        // The apps of one that is gone may still be listed.
+        if container.is_none() || !places.has_apps() {
+            places.begin().map_err(|error| error.to_string())?;
         }
         let unit = guest.unit();
         // Only a unit that failed has something to reset.
@@ -63,25 +84,41 @@ impl Act {
     /// Starts the container and waits for the guest to answer. The setup
     /// unit runs too: it hands the guest what a newer image brought.
     fn start(guest: Guest) -> Result<(), String> {
-        const PATIENCE: Duration = Duration::from_mins(5);
         Self::set_up(guest)?;
-        let started = Instant::now();
+        Self::wait(guest, Duration::from_secs(1), Duration::from_mins(5))
+    }
+
+    /// Waits until the guest answers, looking every `pause`. One that fails
+    /// at once may never be seen running, only started once more.
+    fn wait(guest: Guest, pause: Duration, patience: Duration) -> Result<(), String> {
+        let began = Instant::now();
+        let (mut up, mut last) = (began, None);
         while !Server(guest).answers() {
-            if Self::is_stopped(guest) {
+            let now = Self::inspect(guest, "{{.State.Status}} {{.RestartCount}}");
+            let running = now.as_ref().is_some_and(|now| now.starts_with("running"));
+            if running || now != last {
+                (up, last) = (Instant::now(), now);
+            } else if up.elapsed() >= Self::DOWN {
                 return Err(format!("{} stopped while starting", guest.name()));
             }
-            if started.elapsed() > PATIENCE {
+            if began.elapsed() > patience {
                 return Err(format!("{} has not answered in five minutes", guest.name()));
             }
-            thread::sleep(Duration::from_secs(1));
+            thread::sleep(pause);
         }
         Ok(())
     }
 
     /// A shutdown as from the guest's own power button; the compose file
-    /// gives it two minutes.
+    /// gives it two minutes. A setup is over with it, not cut off.
     fn stop(guest: Guest) -> Result<(), String> {
-        Self::container(guest, "stop")
+        Places::of(guest).end();
+        // Or it would wait for the container and call this a failure.
+        let _ = Tool::new("systemctl", ["--user", "stop", guest.unit()]).run();
+        if Self::inspect(guest, "{{.State.Status}}").is_none() {
+            return Ok(());
+        }
+        Tool::new("podman", ["container", "stop", "--", guest.name()]).run()
     }
 
     /// The guest's own screen, from dockur's web viewer, whose port here
@@ -95,22 +132,24 @@ impl Act {
         Tool::new("xdg-open", [format!("http://{viewer}/")]).run()
     }
 
-    fn container(guest: Guest, verb: &str) -> Result<(), String> {
-        Tool::new("podman", ["container", verb, "--", guest.name()]).run()
+    /// Starts the container in a scope of its own: Podman leaves what
+    /// watches it, and forwards its ports, with the unit that runs this,
+    /// and all of a unit's processes end with it.
+    fn switch_on(guest: Guest) -> Result<(), String> {
+        let name = guest.name();
+        let scope = ["--user", "--scope", "--collect", "--quiet"];
+        let start = ["podman", "container", "start", "--", name];
+        Tool::new("systemd-run", scope.into_iter().chain(start))
+            .run()
+            .map_err(|why| format!("{why}\nThe virtual machine could not be started."))
     }
 
-    fn is_stopped(guest: Guest) -> bool {
-        Tool::new(
+    /// What Podman says of the container, if there is one.
+    fn inspect(guest: Guest, format: &str) -> Option<String> {
+        let said = Tool::new(
             "podman",
-            [
-                "inspect",
-                "--format",
-                "{{.State.Status}}",
-                "--",
-                guest.name(),
-            ],
-        )
-        .read()
-        .is_some_and(|state| matches!(state.trim(), "exited" | "stopped" | "created"))
+            ["inspect", "--format", format, "--", guest.name()],
+        );
+        Some(said.read()?.trim().to_owned())
     }
 }

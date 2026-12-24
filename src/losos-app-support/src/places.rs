@@ -58,6 +58,20 @@ impl Places {
         (!text.is_empty()).then(|| text.to_owned())
     }
 
+    /// Notes that a first setup is under way, until `end` or until the
+    /// setup's unit ends by itself, whether it is through or gives up
+    /// (windows-apps.nix).
+    pub fn begin(&self) -> std::io::Result<()> {
+        fs::create_dir_all(&self.state)?;
+        fs::write(self.state.join("unfinished"), "")
+    }
+
+    /// Forgets a setup that `begin` noted.
+    pub fn end(&self) {
+        // Most of the time there is none.
+        let _ = fs::remove_file(self.state.join("unfinished"));
+    }
+
     /// Whether the person's answer `name` is kept there.
     pub fn noted(&self, name: &str) -> bool {
         self.state.join(name).exists()

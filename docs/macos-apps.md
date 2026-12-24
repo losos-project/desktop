@@ -41,6 +41,11 @@ For macOS, the unit then goes on:
    the download is waited for, [as Windows' is](windows-apps.md#the-first-time).
 5. macOS's own screen opens in the browser, for its Setup Assistant.
 
+A setup that a restart or signing out cuts off goes on at the next sign-in,
+[as Windows' does](windows-apps.md#the-first-time), and opens macOS's screen
+again. If the recovery was still downloading, that starts over. macOS's disk
+is kept as it was.
+
 The app's Home page shows how far this is, with a percentage while something
 downloads, and **Show screen** opens macOS's screen again
 ([how it knows](windows-apps.md#its-progress)).

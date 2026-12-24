@@ -26,7 +26,8 @@ builtins.toFile "macos-compose.json" (
         "127.0.0.1:${port}:${port}"
       ];
       stop_grace_period = "120s";
-      restart = "on-failure";
+      # A few times only, as Windows' (windows-app-support.nix).
+      restart = "on-failure:5";
       devices = [
         "/dev/kvm"
         "/dev/net/tun"

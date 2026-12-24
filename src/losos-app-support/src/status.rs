@@ -130,6 +130,10 @@ impl Observed {
             (Container::Says(message), _) => Self::preparing(guest, message),
             (Container::Up, _) => self.installing(guest),
             (Container::Stopped, _) if self.set_up => Status::new(State::Off, ""),
+            // Podman is about to start it, or start it again.
+            (Container::Stopped, Unit::Active) => {
+                Self::preparing(guest, &Message::parse("Starting the virtual machine"))
+            }
             (Container::Stopped, _) => self.failed(format!("{name} stopped before it was set up.")),
             (Container::Missing, Unit::Failed) => {
                 self.failed("The setup was stopped. Set up starts it again.".to_owned())

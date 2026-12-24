@@ -90,5 +90,27 @@ in
       Type = "exec";
       ExecStart = lib.getExe pkgs.windows-app-support.setup;
     };
+    # A setup that ends by itself is through or gave up, and said so. One
+    # that is killed was cut off by a restart or by signing out, and its
+    # note stays for the resume unit (losos-app-support, places.rs).
+    postStop = ''
+      [ "$EXIT_CODE" = killed ] ||
+        ${pkgs.coreutils}/bin/rm -f "''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support/unfinished"
+    '';
+  };
+
+  # Goes on with a first setup that was cut off, at the next sign-in. Podman
+  # restarts a container that failed, but starts none again after the PC, and
+  # nobody lingers here: homed takes the home away as they sign out.
+  systemd.user.services.windows-app-support-resume = {
+    description = "Go on setting up Windows";
+    wantedBy = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    unitConfig.ConditionPathExists = "%S/windows-app-support/unfinished";
+    enableDefaultPath = false;
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${lib.getExe pkgs.losos-app-support} windows resume";
+    };
   };
 }
