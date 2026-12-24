@@ -7,6 +7,8 @@
 //!     losos-app-support GUEST stop     shut it down
 //!     losos-app-support GUEST screen   show its own screen in the browser
 //!     losos-app-support GUEST ready    whether its app server answers
+//!     losos-app-support GUEST wait     wait until it does
+//!     losos-app-support GUEST resume   go on with a setup a restart cut off
 //!
 //! `windows-app-support` and `macos-app-support` pass these on, and derisk's
 //! Windows and macOS apps draw what `status` says.
@@ -53,6 +55,8 @@ fn main() -> ExitCode {
 }
 
 fn usage() -> ExitCode {
-    eprintln!("usage: losos-app-support windows|macos status|setup|start|stop|screen|ready");
+    eprintln!(
+        "usage: losos-app-support windows|macos status|setup|start|stop|screen|ready|wait|resume"
+    );
     ExitCode::from(2)
 }

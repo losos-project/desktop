@@ -80,6 +80,10 @@ fn a_setup_that_gave_up_says_why() {
     seen.container = Container::Stopped;
     seen.problem = None;
     assert!(windows(&seen).detail.contains("stopped before"));
+
+    // Down for as long as Podman takes to start it again.
+    seen.unit = Unit::Active;
+    assert_eq!(windows(&seen).state, State::SettingUp);
 }
 
 #[test]
