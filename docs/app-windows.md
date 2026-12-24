@@ -108,9 +108,21 @@ Each guest window becomes an xdg toplevel whose app id is the same
 `<prefix>.<app id>`, so the desktop files it under that app's entry and
 icon. Its pictures are decoded with FFmpeg, on the GPU through VA-API where
 the host has it and on the processor otherwise. Each window decodes on a
-thread of its own and keeps only its newest picture, so a slow window never
-holds up another. Pictures are shown at the guest window's size in this
+thread of its own and keeps only its newest picture, so a slow window does
+not hold up another. Pictures are shown at the guest window's size in this
 desktop's logical pixels, whatever the guest's scale.
+
+The guest decides how many windows it has and how big they are, so what they
+may take here is limited. All of a guest's pictures together get 3 GiB of
+memory: video waiting to be decoded, what the decoders keep, and the pictures
+and buffers on screen. About ten 4K windows or three 8K ones can be drawn at
+once in that, and more when they stand still. A picture that does not fit is
+skipped, so its window keeps the one before until something is closed and it
+is drawn again. At most 512 windows get pictures, at most 64 decode at a time,
+and at most eight pictures are decoded at the same moment. The picture being
+decoded is not in the 3 GiB, because its size is known only afterwards, and
+neither is what a GPU's driver keeps for itself. A picture for a window that
+has closed or never opened is dropped.
 
 The guest draws its own title bar, so the windows have none here.
 Dragging the guest's title bar moves the window on this desktop. A size the
@@ -201,8 +213,8 @@ which a guest maps to its own, and menus already have derisk's shape.
 ## How it is tested
 
 `cargo test` covers the protocol, the desktop entries, the key tables,
-recordings played back and the menus handed to a stand-in derisk. The Nix
-build runs the same tests.
+the limits on a guest's pictures, recordings played back and the menus handed
+to a stand-in derisk. The Nix build runs the same tests.
 
 `.github/workflows/app-windows.yml` runs the whole path on GitHub's macOS
 runners, which are Apple hardware, on Apple silicon and on Intel. There
