@@ -1,8 +1,10 @@
 //! The bars over the page: a site's permission request, and a security
 //! key's touch or PIN.
 
-use gpui::{div, px, ClickEvent, Context, IntoElement, ParentElement, Styled};
-use mcsapi_components_gpui::{Alert, Button, ButtonSize, ButtonVariant, Checkbox, Input, Tokens};
+use gpui::{px, ClickEvent, Context, IntoElement, ParentElement, Styled};
+use mcsapi_components_gpui::{
+    Alert, Button, ButtonSize, ButtonVariant, Checkbox, Input, ScrollArea, Tokens,
+};
 
 use super::BrowserWindow;
 use crate::shared::{Command, KeyAsk, PermissionAsk, Pin};
@@ -11,23 +13,24 @@ use crate::webauthn::Status;
 /// A button's click handler.
 type Click = Box<dyn Fn(&ClickEvent, &mut gpui::Window, &mut gpui::App)>;
 
-/// The bar a request's bar sits in.
+/// The parts of a request's bar. What the window is too small for scrolls.
 struct Bar;
 
 impl Bar {
-    fn frame(t: &Tokens) -> gpui::Div {
-        div()
-            .flex()
-            .flex_col()
-            .flex_none()
+    fn frame(id: &'static str, t: &Tokens) -> ScrollArea {
+        ScrollArea::down(id)
+            .hug()
             .gap(px(8.0))
             .px(px(8.0))
             .py(px(6.0))
             .bg(t.background)
     }
 
-    fn row() -> gpui::Div {
-        div().flex().items_center().gap(px(8.0))
+    fn row(id: &'static str) -> ScrollArea {
+        ScrollArea::across(id)
+            .bar_outside(10.0)
+            .items_center()
+            .gap(px(8.0))
     }
 
     /// The asking host, or "This page" for one that has none.
@@ -54,8 +57,8 @@ impl BrowserWindow {
         );
         let id = ask.id;
         let remember = cx.entity().downgrade();
-        Bar::frame(t).child(alert).child(
-            Bar::row()
+        Bar::frame("permission", t).child(alert).child(
+            Bar::row("permission-answers")
                 .child(
                     Button::new("Allow")
                         .id("allow")
@@ -128,7 +131,7 @@ impl BrowserWindow {
             }
         };
         let id = ask.id;
-        let mut row = Bar::row();
+        let mut row = Bar::row("security-key-answers");
         if pin {
             row = row.child(Input::new(&self.key_pin).width(160.0)).child(
                 Button::new("Unlock")
@@ -145,7 +148,9 @@ impl BrowserWindow {
                 this.key_pin.update(cx, |pin, cx| pin.set_text("", cx));
                 this.send(Command::KeyCancel(id));
             }));
-        Bar::frame(t).child(alert).child(row.child(cancel))
+        Bar::frame("security-key", t)
+            .child(alert)
+            .child(row.child(cancel))
     }
 
     /// Sends the PIN typed so far to the key asking, and forgets it.
