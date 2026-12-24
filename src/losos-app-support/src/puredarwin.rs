@@ -103,7 +103,7 @@ impl PureDarwin {
             Act::Stop => Tool::new("puredarwin", ["stop"]).run(),
             Act::Screen => Tool::new("puredarwin", ["show"]).run(),
             // Its own unit goes on with a download when the person opens it.
-            Act::Resume => Ok(()),
+            Act::Resume | Act::Room => Ok(()),
             Act::Ready | Act::Wait => Err("PureDarwin has no app server".to_owned()),
         }
     }

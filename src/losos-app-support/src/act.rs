@@ -6,8 +6,8 @@ use std::{
 };
 
 use crate::{
-    choice::Choice, guest::Guest, places::Places, puredarwin::PureDarwin, server::Server,
-    tool::Tool,
+    choice::Choice, guest::Guest, monitor::Monitor, places::Places, puredarwin::PureDarwin,
+    room::Room, server::Server, tool::Tool,
 };
 
 /// An order to a guest.
@@ -20,6 +20,7 @@ pub enum Act {
     Ready,
     Wait,
     Resume,
+    Room,
 }
 
 impl Act {
@@ -36,6 +37,7 @@ impl Act {
             "ready" => Some(Self::Ready),
             "wait" => Some(Self::Wait),
             "resume" => Some(Self::Resume),
+            "room" => Some(Self::Room),
             _ => None,
         }
     }
@@ -59,16 +61,20 @@ impl Act {
             Self::Ready if Server(guest).answers() => Ok(()),
             Self::Ready => Err(format!("{} is not ready", guest.name())),
             Self::Wait => Self::wait(guest, Duration::from_secs(10), Duration::MAX),
+            Self::Room => Room::check(guest),
         }
     }
 
     /// Starts the person's setup unit, which carries on by itself, and a
-    /// container that an earlier setup left stopped. The first setup is
-    /// noted, for `resume` to go on with if a restart cuts it off.
+    /// container that an earlier setup left stopped, or its guest that a
+    /// full disk paused. The first setup is noted, for `resume` to go on
+    /// with if a restart cuts it off.
     fn set_up(guest: Guest) -> Result<(), String> {
         let container = Self::inspect(guest, "{{.State.Status}}");
         if matches!(container.as_deref(), Some("exited" | "stopped" | "created")) {
             Self::switch_on(guest)?;
+        } else if Monitor(guest).is_out_of_room() {
+            Monitor(guest).resume();
         }
         let places = Places::of(guest);
         // The apps of one that is gone may still be listed.
