@@ -5,6 +5,9 @@
 //!                                       when it is off (the desktop entry)
 //!     losos-agent-machine serve-open    start a person's machine and hand it
 //!                                       the link (root, one connection)
+//!     losos-agent-machine deliver       hand a machine's request to the
+//!                                       session of whose machine it is (root,
+//!                                       one connection)
 //!     losos-agent-machine tools         the person's end of the tools channel
 //!                                       (their session)
 //!
@@ -17,28 +20,28 @@
 //!     losos-agent-machine open-uri URI  open a web link on the desktop (the
 //!                                       machine's xdg-open)
 //!
-//! nixos/modules/agent.nix wires the host's half, nixos/guest/agent.nix the
+//! nixos/modules/agent.nix and agent-tools.nix wire the host's half, nixos/guest/agent.nix the
 //! machine's.
+
+mod delivery;
+mod tools;
 
 use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::net::Shutdown;
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
-use std::process::{Command, ExitCode, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
 use std::time::{Duration, Instant};
 
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 use serde_json::{json, Value};
 use tracing::{debug, info, warn};
 use tracing_subscriber::EnvFilter;
-use vsock::{VsockAddr, VsockListener, VsockStream, VMADDR_CID_ANY, VMADDR_CID_HOST};
+use vsock::{VsockAddr, VsockStream, VMADDR_CID_ANY, VMADDR_CID_HOST};
 
-use losos_agent_machine::{
-    agent_link, classify, machine_cid, reply, tools_port, unit, Call, LAUNCH_PORT, MAX_LINE,
-    OPEN_SOCKET,
-};
+use losos_agent_machine::{agent_link, reply, Person, Port, MAX_LINE, OPEN_SOCKET};
 
 /// How long `serve-open` waits for a machine it started to listen. It boots
 /// in seconds with KVM; under emulation, with no KVM, it takes minutes.
@@ -59,12 +62,14 @@ fn main() -> ExitCode {
     let result = match (args.first().map(String::as_str), args.get(1)) {
         (Some("open"), link) if args.len() <= 2 => open(link.map_or("", String::as_str)),
         (Some("serve-open"), None) => serve_open(),
-        (Some("tools"), None) => tools(),
+        (Some("deliver"), None) => delivery::Delivery::from_stdin().and_then(|d| d.start()),
+        (Some("carry"), None) => delivery::Delivery::from_stdin().and_then(delivery::Delivery::carry),
+        (Some("tools"), None) => tools::Session::from_environment().and_then(|s| s.serve()),
         (Some("launch"), None) => launch(),
         (Some("relay"), None) => relay(),
         (Some("open-uri"), Some(uri)) if args.len() == 2 => open_uri(uri),
         _ => Err(miette!(
-            "usage: losos-agent-machine open [LINK] | serve-open | tools | launch | relay | open-uri URI"
+            "usage: losos-agent-machine open [LINK] | serve-open | deliver | tools | launch | relay | open-uri URI"
         )),
     };
     match result {
@@ -113,6 +118,18 @@ fn runtime_dir() -> Result<PathBuf> {
         .filter(|d| !d.is_empty())
         .map(PathBuf::from)
         .ok_or_else(|| miette!("XDG_RUNTIME_DIR is not set"))
+}
+
+/// A socket at `path`, in a folder of the person's, for them alone. One
+/// left there from before is taken away first.
+fn listen(path: &Path) -> Result<UnixListener> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e).into_diagnostic(),
+        _ => {}
+    }
+    let listener = UnixListener::bind(path).into_diagnostic()?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).into_diagnostic()?;
+    Ok(listener)
 }
 
 /// What the desktop entry runs: asks the host's root end to open the Agent
@@ -200,19 +217,20 @@ fn serve_open() -> Result<()> {
     let mut person = unsafe { UnixStream::from_raw_fd(0) };
     let result = (|| -> Result<()> {
         let uid = peer_uid(person.as_raw_fd()).into_diagnostic()?;
-        let cid = machine_cid(uid).ok_or_else(|| miette!("uid {uid} has no Agent machine"))?;
+        let whose = Person::new(uid).ok_or_else(|| miette!("uid {uid} has no Agent machine"))?;
+        let cid = whose.cid();
         let line = read_line(&mut person)?;
         let link = agent_link(&line).ok_or_else(|| miette!("not a link the Agent opens"))?;
         let status = Command::new("systemctl")
-            .args(["start", &unit(uid)])
+            .args(["start", &whose.unit()])
             .status()
             .into_diagnostic()?;
         if !status.success() {
-            bail!("could not start {}", unit(uid));
+            bail!("could not start {}", whose.unit());
         }
         let deadline = Instant::now() + BOOT_WAIT;
         let mut machine = loop {
-            match connect_reserved(cid, LAUNCH_PORT) {
+            match connect_reserved(cid, Port::Launch as u32) {
                 Ok(machine) => break machine,
                 Err(error) if Instant::now() < deadline => {
                     debug!(%error, cid, "not listening yet");
@@ -241,103 +259,21 @@ fn serve_open() -> Result<()> {
     writeln!(person, "{line}").into_diagnostic()
 }
 
-/// The person's end of their machine's tools channel, for as long as their
-/// session runs: listens on [`tools_port`] and takes connections from their
-/// own machine's address alone, which the kernel stamps and the machine
-/// cannot choose. Each connection is one request, as on derisk's socket.
-fn tools() -> Result<()> {
-    // SAFETY: getuid cannot fail.
-    let uid = unsafe { libc::getuid() };
-    let cid = machine_cid(uid).ok_or_else(|| miette!("uid {uid} has no Agent machine"))?;
-    let listener = VsockListener::bind(&VsockAddr::new(VMADDR_CID_ANY, tools_port(cid)))
+/// The host's end of the tools channel, from the machine.
+fn connect_tools() -> Result<VsockStream> {
+    VsockStream::connect(&VsockAddr::new(VMADDR_CID_HOST, Port::Tools as u32))
         .into_diagnostic()
-        .wrap_err_with(|| format!("cannot listen on vsock port {}", tools_port(cid)))?;
-    let session = runtime_dir()?.join("derisk");
-    info!(cid, "serving the Agent's machine its tools");
-    std::thread::scope(|scope| {
-        for stream in listener.incoming() {
-            match stream {
-                Ok(stream) => {
-                    let session = &session;
-                    scope.spawn(move || {
-                        if let Err(e) = serve_tools(stream, cid, session) {
-                            warn!("{e:?}");
-                        }
-                    });
-                }
-                Err(e) => warn!(error = %e, "cannot accept"),
-            }
-        }
-    });
-    Ok(())
-}
-
-fn serve_tools(mut machine: VsockStream, cid: u32, session: &std::path::Path) -> Result<()> {
-    let peer = machine.peer_addr().into_diagnostic()?.cid();
-    if peer != cid {
-        info!(peer, "refused: not this person's Agent machine");
-        return Ok(());
-    }
-    machine
-        .set_read_timeout(Some(Duration::from_secs(30)))
-        .into_diagnostic()?;
-    let line = read_line(&mut machine)?;
-    let call = classify(&line);
-    // Every request the machine makes of the desktop is in the person's
-    // journal, refused or not.
-    if let Call::Desktop(request) = &call {
-        let method: Value = serde_json::from_str(request).into_diagnostic()?;
-        info!(
-            method = method["method"].as_str(),
-            "the Agent's machine used the desktop"
-        );
-    }
-    let answer = match call {
-        Call::Desktop(request) => {
-            let socket = session.join("agent.sock");
-            let mut desktop = UnixStream::connect(&socket)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("no derisk session on {}", socket.display()))?;
-            writeln!(desktop, "{request}").into_diagnostic()?;
-            read_line(&mut desktop)?
-        }
-        Call::OpenUri(uri) => {
-            info!(uri, "opening a link from the Agent's machine");
-            let opened = Command::new("xdg-open")
-                .arg(&uri)
-                .stdin(Stdio::null())
-                .spawn()
-                .map(drop)
-                .map_err(|e| format!("could not run xdg-open: {e}"));
-            reply(opened.map(|()| Value::Null))
-        }
-        Call::Theme => {
-            info!("the Agent's machine read the desktop's theme");
-            reply(
-                std::fs::read(session.join("theme.json"))
-                    .map_err(|e| e.to_string())
-                    .and_then(|theme| serde_json::from_slice(&theme).map_err(|e| e.to_string())),
-            )
-        }
-        Call::Refused(why) => {
-            info!(why, "refused a request from the Agent's machine");
-            reply(Err(why))
-        }
-    };
-    writeln!(machine, "{answer}").into_diagnostic()
+        .wrap_err("cannot reach the desktop's tools channel")
 }
 
 /// One request on the tools channel, from the machine.
 fn call_host(request: &Value) -> Result<Value> {
-    let cid = vsock::get_local_cid().into_diagnostic()?;
-    let mut host = VsockStream::connect(&VsockAddr::new(VMADDR_CID_HOST, tools_port(cid)))
-        .into_diagnostic()
-        .wrap_err("cannot reach the desktop's tools channel")?;
+    let mut host = connect_tools()?;
     writeln!(host, "{request}").into_diagnostic()?;
     answer(&read_line(&mut host)?)
 }
 
-/// One connection on [`LAUNCH_PORT`], on stdin: from the host's root, or
+/// One connection on [`Port::Launch`], on stdin: from the host's root, or
 /// refused. Draws in the desktop's theme, then opens the Agent's window
 /// with the link, or hands the link to the window already open. The window
 /// runs in a unit of its own, not this connection's, which ends here.
@@ -399,21 +335,14 @@ fn relay() -> Result<()> {
         .mode(0o700)
         .create(&dir)
         .into_diagnostic()?;
-    let path = dir.join("agent.sock");
-    match std::fs::remove_file(&path) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e).into_diagnostic(),
-        _ => {}
-    }
-    let listener = UnixListener::bind(&path).into_diagnostic()?;
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).into_diagnostic()?;
-    let port = tools_port(vsock::get_local_cid().into_diagnostic()?);
-    info!(port, "carrying derisk's agent socket to the desktop");
+    let listener = listen(&dir.join("agent.sock"))?;
+    info!("carrying derisk's agent socket to the desktop");
     std::thread::scope(|scope| {
         for stream in listener.incoming() {
             match stream {
                 Ok(local) => {
                     scope.spawn(move || {
-                        if let Err(e) = splice(local, port) {
+                        if let Err(e) = splice(local) {
                             warn!("{e:?}");
                         }
                     });
@@ -425,10 +354,8 @@ fn relay() -> Result<()> {
     Ok(())
 }
 
-fn splice(local: UnixStream, port: u32) -> Result<()> {
-    let host = VsockStream::connect(&VsockAddr::new(VMADDR_CID_HOST, port))
-        .into_diagnostic()
-        .wrap_err("cannot reach the desktop's tools channel")?;
+fn splice(local: UnixStream) -> Result<()> {
+    let host = connect_tools()?;
     let (mut from_local, mut to_local) = (
         local.try_clone().into_diagnostic()?,
         local.try_clone().into_diagnostic()?,
