@@ -63,7 +63,7 @@
         return f"su -l alice -c {shlex.quote(session + command)}"
 
     def alice(command):
-        return machine.succeed(typed(command), timeout=600)
+        return machine.succeed(typed(command), timeout=900)
 
     def terminal(command):
         """The same, typed in a terminal of 33 rows and 101 columns."""
@@ -76,15 +76,15 @@
     up = "/home/alice/.var/app/org.losos.Probe/data/up"
 
     def waiting(seconds):
-        """An app that says when it runs: a machine takes 5 s to start, or a
-        minute and more on a runner that nests it slowly."""
-        return shell(f'echo waiting; touch "$XDG_DATA_HOME/up"; sleep {seconds}; echo missed')
+        """A script that says when it runs: a machine takes 5 s to start, or
+        some minutes on a runner that nests it slowly."""
+        return f"echo waiting; : > /var/data/up; sleep {seconds}; echo missed"
 
     def unit(name, seconds, *options):
         """The app as a unit of alice's, once it runs."""
-        command = shlex.quote(session + "exec " + waiting(seconds))
+        command = shlex.quote(session + "exec " + shell(waiting(seconds)))
         machine.succeed(shlex.join(["systemd-run", f"--unit={name}", "--uid=alice", *options]) + f" -- bash -lc {command}")
-        machine.wait_for_file(up, timeout=600)
+        machine.wait_for_file(up, timeout=900)
         machine.succeed(f"rm {up}", f"systemctl is-active {name}.service")
 
     def gone():
@@ -135,19 +135,18 @@
             assert alice("podman ps --all --quiet").strip() == ""
 
         with subtest("pipes and the exit status come back to a script"):
-            out = alice("echo typed | " + shell("read x; echo got $x"))
-            assert out == "got typed\n", out
-            status, _ = machine.execute(typed(shell("exit 5")), timeout=600)
-            assert status == 5, status
+            status, out = machine.execute(
+                typed("echo typed | " + shell("read x; echo got $x; exit 5")), timeout=900
+            )
+            assert (status, out) == (5, "got typed\n"), f"{status}: {out}"
 
         with subtest("the terminal, its size and Ctrl-C"):
-            out = machine.succeed(terminal(shell("test -t 0 && test -t 1 && stty size")), timeout=600)
-            assert "33 101" in out, out
             _, out = machine.execute(
-                f"(until test -e {up}; do sleep 1; done; printf '\\003') | " + terminal(waiting(600)),
-                timeout=600,
+                f"(until test -e {up}; do sleep 1; done; printf '\\003') | "
+                + terminal(shell("test -t 0 && test -t 1 && stty size; " + waiting(600))),
+                timeout=900,
             )
-            assert "waiting" in out and "missed" not in out, out
+            assert "33 101" in out and "waiting" in out and "missed" not in out, out
             machine.succeed(f"rm {up}")
 
         with subtest("interrupted, it takes the machine with it"):
