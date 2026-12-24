@@ -11,14 +11,19 @@
 //! A medium built from an OS with LosOS's layout on (`losos.storage.stateless`)
 //! installs that instead, as LosOS's `losos-ctl install` does: disko, a TPM2
 //! token and `nixos-install` of a closure the medium carries ([`stateless`]).
+pub mod busy;
+pub mod choice;
 pub mod disks;
 pub mod encrypt;
 pub mod events;
 pub mod github;
 pub mod held;
 pub mod install;
+pub mod layout;
 pub mod report;
+pub mod request;
 pub mod serve;
 pub mod smallest;
+pub mod spread;
 pub mod stage;
 pub mod stateless;

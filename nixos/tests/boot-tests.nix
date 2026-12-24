@@ -17,4 +17,6 @@ in
   # The same image with Secure Boot on: shim, the signed Limine and UKI, and
   # the Security page's check passing (secure-boot.nix).
   secure-boot = run ./secure-boot.nix { };
+  # /home over two disks through a factory reset (home-disks.nix).
+  home-disks = run ./home-disks.nix { };
 }

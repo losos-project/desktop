@@ -22,6 +22,7 @@ members = [
     "src/losos-focus",
     "src/losos-gaming",
     "src/losos-hardware",
+    "src/losos-home-disks",
     "src/losos-installer",
     "src/losos-login-bridge",
     "src/losos-machine",
