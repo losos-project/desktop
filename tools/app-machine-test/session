@@ -12,8 +12,7 @@ wrong() {
   status=1
 }
 # What an app's machine has to say of itself goes to a log of its own.
-app_does() { flatpak run "${options[@]}" --command=python3 "$app" "$data/in-app.py" "$1" 2>> "$OUT/$1.log"; }
-options=()
+app_does() { flatpak run --command=python3 "$app" "$data/in-app.py" "$@" 2>> "$OUT/$1.log"; }
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
 
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
@@ -32,12 +31,17 @@ for server in pipewire wireplumber pipewire-pulse; do
   sleep 1
 done
 
-window() { swaymsg -t get_tree | jq -e --arg id "$1" '[.. | objects | select(.app_id? // "" | startswith($id))] | length > 0' > /dev/null; }
+# A window by the app the desktop knows it as, or by its own name: one of an
+# X11 app says its class there.
+window() { swaymsg -t get_tree | jq -e --arg id "$1" '[.. | objects | select($id == (.sandbox_app_id?, .app_id?))] | length > 0' > /dev/null; }
 wait_window() {
   for _ in $(seq 600); do
     if window "$1"; then return 0; fi
     sleep 0.1
   done
+  echo "the windows there are:"
+  swaymsg -t get_tree | jq -c '.. | objects | select(.app_id? // "" | length > 0) | {app_id, sandbox_app_id, name}'
+  grim "$OUT/no-window-$1.png"
   return 1
 }
 
@@ -45,6 +49,10 @@ flatpak --user remote-add --if-not-exists flathub "$here/../../nixos/modules/fla
 flatpak --user install -y --noninteractive flathub "$app" | tail -n 2
 mkdir -p "$data"
 cp "$here/in-app.py" "$data/"
+
+# Everything is in place. Each check from here on says itself what is wrong,
+# and the ones after it still run.
+set +e
 
 [ "$(flatpak run --command=id "$app" -u)" = "$(id -u)" ] && ok "the app is the person" || wrong "the app is someone else"
 code=0
@@ -63,14 +71,15 @@ for run in 1 2; do
   fi
   ok "window $run opened in $((($(date +%s%N) - started) / 1000000)) ms"
   sleep 3
-  swaymsg "[app_id=\"$app\"] focus" > /dev/null
+  swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
   wl-copy 345
-  wtype -M ctrl v -m ctrl && sleep 1 && wtype '*2' -k Return && sleep 1
+  # Each wtype is a new keyboard, which a program takes a moment to notice.
+  wtype -s 500 -M ctrl v -m ctrl && sleep 1 && wtype -s 500 '*2' -k Return && sleep 1
   grim "$OUT/window.$run.png"
-  wtype -M ctrl c -m ctrl && sleep 1
+  wtype -s 500 -M ctrl c -m ctrl && sleep 1
   pasted=$(timeout 5 wl-paste --no-newline || true)
   [ "$pasted" = 690 ] && ok "the clipboard goes both ways" || wrong "345*2 was copied back as '$pasted'"
-  swaymsg "[app_id=\"$app\"] kill" > /dev/null
+  swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null
   wait $! && ok "the machine ended with its window" || wrong "the app ended badly: $?"
 done
 
@@ -79,7 +88,7 @@ if wait_window "$app"; then
   sleep 2
   grim "$OUT/x11.png"
   ok "an app that only knows X11 has a window"
-  swaymsg "[app_id=\"$app\"] kill" > /dev/null
+  swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null
   wait $! || wrong "the X11 app ended badly: $?"
 else
   wrong "no window for X11 in a minute"
@@ -87,34 +96,48 @@ else
 fi
 
 app_does network | grep -qx connected && ok "an online app is online" || wrong "an online app is offline"
-options=(--socket=session-bus)
 names=$(app_does names)
 if grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -q 'org.freedesktop.impl' <<< "$names"; then
   ok "it sees the portals on the bus and not what is behind them"
 else
   wrong "the bus it sees has: $names"
 fi
-options=()
+
+# Flatpak's own portal starts what an app asks for wherever the portal runs.
+"$FLATPAK_PORTAL" > "$OUT/flatpak-portal.log" 2>&1 &
+ask=(call --session --dest org.freedesktop.portal.Flatpak --object-path /org/freedesktop/portal/Flatpak
+  --method org.freedesktop.DBus.Properties.Get org.freedesktop.portal.Flatpak version)
+sleep 1
+gdbus "${ask[@]}" > /dev/null || wrong "the host has no Flatpak portal to keep the app from"
+flatpak run --command=gdbus "$app" "${ask[@]}" 2>> "$OUT/spawn.log" && wrong "the app reaches the host's Flatpak portal" ||
+  ok "the host's Flatpak portal is out of reach"
+where=$(flatpak run --command=flatpak-spawn "$app" --sandbox uname -r 2>> "$OUT/spawn.log")
+[ "$where" = "$kernel" ] && ok "its sandboxed programs run in its machine" || wrong "a sandboxed program ran on '$where'"
+cp "$OUT/window.1.png" "$data/picture.png"
+app_does picture "$data/picture.png" | grep -qx '1280 by 800' && ok "it reads a picture, which GNOME does in a sandbox" ||
+  wrong "it cannot read a picture"
 
 echo "from the person" > "$XDG_RUNTIME_DIR/given.txt"
 flatpak run --file-forwarding --command=cat "$app" @@ "$XDG_RUNTIME_DIR/given.txt" @@ | grep -qx "from the person" &&
   ok "a file it is opened with is its own" || wrong "it cannot read the file it was opened with"
 
-echo "to pick" > "$HOME/picked.txt"
-app_does choose > "$OUT/chosen.txt" &
+mkdir -p "$HOME/pick"
+echo "to pick" > "$HOME/pick/picked.txt"
+app_does choose "$HOME/pick" > "$OUT/chosen.txt" &
 if wait_window xdg-desktop-portal-gtk; then
   sleep 2
-  wtype "$HOME/picked.txt" && sleep 1
+  # The first file of the list, the only one there.
+  wtype -s 500 -k Down -s 1000
   grim "$OUT/dialog.png"
-  wtype -k Return
+  wtype -s 500 -k Return -s 1000
 else
   wrong "no file dialog in a minute"
 fi
 wait $! || wrong "the app got no file"
-if grep -qx "read=to pick" "$OUT/chosen.txt" && grep -qx "from the app" "$HOME/picked.txt"; then
+if grep -qx "read=to pick" "$OUT/chosen.txt" && grep -qx "from the app" "$HOME/pick/picked.txt"; then
   ok "a picked file can be read and written: $(head -n 1 "$OUT/chosen.txt")"
 else
-  wrong "the picked file: $(cat "$OUT/chosen.txt" "$HOME/picked.txt")"
+  wrong "the picked file: $(cat "$OUT/chosen.txt" "$HOME/pick/picked.txt")"
 fi
 
 app_does play && wrong "an app without the permission played sound"

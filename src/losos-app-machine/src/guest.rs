@@ -8,6 +8,7 @@ use miette::{Context, IntoDiagnostic, Result, bail};
 use crate::bridge::Bridge;
 use crate::machine::Place;
 use crate::port::Port;
+use crate::spawner::Spawner;
 use crate::tool::{Reason, Tool, Tools};
 
 /// Prepares the machine for one app, runs it under Flatpak, and ends with
@@ -43,8 +44,11 @@ impl Guest {
         let ports = Port::listed(ports);
         self.mount()?;
         self.bridge(&ports)?;
+        if let Err(error) = Spawner::from_environment()?.install() {
+            tracing::warn!(%error, "the app cannot start sandboxed programs of its own");
+        }
         let status = self
-            .app(&ports, uid, gid)
+            .app(&ports, uid, gid)?
             .args(run)
             .status()
             .into_diagnostic()
@@ -65,27 +69,15 @@ impl Guest {
             (&self.runtime, "mode=0700"),
         ] {
             Self::make_folder(folder)?;
-            self.mount_one(&["-t", "tmpfs", "-o", mode, "tmpfs"], folder)?;
+            let tmpfs = ["-t", "tmpfs", "-o", mode, "tmpfs"].map(Path::new);
+            self.tools.mount(&tmpfs, folder)?;
         }
         let documents = Path::new(Place::Documents.path());
         if let Some(app) = std::env::var_os("LOSOS_APP_MACHINE_APP").filter(|_| documents.exists())
         {
             let folder = self.runtime.join("doc/by-app").join(app);
             Self::make_folder(&folder)?;
-            self.mount_one(&["--bind", Place::Documents.path()], &folder)?;
-        }
-        Ok(())
-    }
-
-    fn mount_one(&self, arguments: &[&str], folder: &Path) -> Result<()> {
-        let mount = self
-            .tools
-            .command(Tool::Mount)
-            .args(arguments)
-            .arg(folder)
-            .status();
-        if !mount.into_diagnostic()?.success() {
-            bail!("cannot mount {}", folder.display());
+            self.tools.mount(&["--bind".as_ref(), documents], &folder)?;
         }
         Ok(())
     }
@@ -113,17 +105,17 @@ impl Guest {
         Ok(())
     }
 
-    /// `flatpak run` as the person. A user namespace maps their number onto
+    /// `flatpak run` as the person, by [`Spawner::main`]. A user namespace maps their number onto
     /// root's, whom every file here belongs to: outside the machine, both
     /// are the person.
-    fn app(&self, ports: &[Port], uid: &str, gid: &str) -> Command {
+    fn app(&self, ports: &[Port], uid: &str, gid: &str) -> Result<Command> {
         let person = [
             self.tools.path(Tool::Unshare),
             "--user".into(),
             format!("--map-user={uid}").into(),
             format!("--map-group={gid}").into(),
-            self.tools.path(Tool::Flatpak),
-            "run".into(),
+            std::env::current_exe().into_diagnostic()?,
+            "app".into(),
         ];
         let mut command;
         if ports.contains(&Port::Windows) {
@@ -149,6 +141,6 @@ impl Guest {
             "DBUS_SESSION_BUS_ADDRESS",
             format!("unix:path={}/bus", self.runtime.display()),
         );
-        command
+        Ok(command)
     }
 }
