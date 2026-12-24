@@ -11,18 +11,13 @@ rec {
 
       losos.version = "1";
 
-      # The layout a release signed with LosOS's key has, shim and
-      # MokManager in front of Limine, signed with a key made for the tests.
-      # The firmware here has Secure Boot off, so shim starts Limine without
-      # checking it; secure-boot.nix boots the same image with it on.
-      losos.secureBoot =
-        let
-          key = import ./secure-boot-key.nix { inherit pkgs; };
-        in
-        {
-          certificate = "${key}/cert.pem";
-          privateKey = "${key}/key.pem";
-        };
+      # The layout a release has, shim and MokManager in front of Limine, with
+      # the certificate of a key made for the tests. Unsigned, as a release's
+      # build is: signing inside the build hid that the Limine in /usr has no
+      # signature. The firmware here has Secure Boot off, so shim starts
+      # Limine without checking it; secure-boot.nix signs a copy of the disk
+      # as CI does and boots it with Secure Boot on.
+      losos.secureBoot.certificate = "${import ./secure-boot-key.nix { inherit pkgs; }}/cert.pem";
 
       # The boot tests build three disks from the image, and the guest
       # template in each was what ran CI's runner out of space; booting the
