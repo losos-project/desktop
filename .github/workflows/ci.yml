@@ -620,7 +620,7 @@ jobs:
           fi
 
       # The release goes to `push` as an artifact, with its version beside it. Only a completed build whose flake check passed
-      # gets this far; the VM tests do not decide it.
+      # gets this far. `push` takes it once `start` has passed too.
       - name: Collect the release
         id: collect
         if: github.event_name != 'pull_request' && steps.build.outputs.complete == 'true'
@@ -663,6 +663,8 @@ jobs:
   # warning and a line in the job summary, not a red job, because a boot under
   # the runner's KVM can be flaky. A test that was not tried does turn the job
   # red. Neither holds the nightly back: `push` does not wait for this job.
+  # Whether the image starts at all is `start`'s to say, and that does hold it
+  # back.
   #
   # They were `flake`'s last step and got what it left of its time and disk:
   # over half of them never ran, and the release waited for the rest. Two
@@ -702,6 +704,8 @@ jobs:
           SYSTEM: x86_64-linux
         run: |
           tools/ci-list-checks
+          # `start` runs these two.
+          sed -i -E '/^start(-bios)?$/d' vm-tests.txt
           split -n l/2 -d vm-tests.txt half.
           mv "half.0$HALF" vm-tests.txt
           cat vm-tests.txt
@@ -713,9 +717,41 @@ jobs:
           SYSTEM: x86_64-linux
         run: tools/ci-vm-tests
 
+  # The image starts to its login screen, twice, under UEFI and on a legacy
+  # BIOS (nixos/tests/start.nix). `push` waits for this one, so a system that
+  # cannot start is never released. It runs beside `flake`, which takes longer,
+  # and under the same condition: a release `flake` can build after a failed
+  # `prebuild` needs its answer too.
+  start:
+    concurrency:
+      group: ci-build-start-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+    needs: [changes, prebuild]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    env: *nix-env
+    steps:
+      - *free-disk
+      - *install-nix
+      - *checkout
+      - *serve-cache
+      - *serve-cache-start
+      - *fetch-sources
+      - *download-prebuilt
+      - *import-prebuilt
+      - name: Start the image under UEFI
+        run: nix build --impure -L --max-jobs 1 --no-link .#checks.x86_64-linux.start
+      - name: Start the image on a legacy BIOS
+        if: ${{ !cancelled() }}
+        run: nix build --impure -L --max-jobs 1 --no-link .#checks.x86_64-linux.start-bios
+
   # Pushes the release to GHCR. This is the only job that
   # holds packages: write next to release files, and it checks out and builds
   # nothing, so no code from the branch runs beside the token.
+  # An image `start` could not start stops here, and is not released.
   # A push to main that left the image alone (tools/ci-changes) skips `flake`,
   # and so this and `publish`: there is no new image to release.
   push:
@@ -727,8 +763,8 @@ jobs:
       # each other: both may be publishing the same commit.
       group: ci-publish-${{ github.ref }}-${{ inputs.cadence || 'nightly' }}
       cancel-in-progress: false
-    needs: [flake]
-    if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped'
+    needs: [flake, start]
+    if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped' && needs.start.result == 'success'
     runs-on: ubuntu-24.04
     # Signing the disk image compresses it again, about 25 minutes, and the
     # download and the uploads take as long.
@@ -1209,7 +1245,7 @@ jobs:
     concurrency:
       group: ci-build-ci-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
-    needs: [changes, prebuild, flake, vm-tests, format, proxy, android, android-desktop, docs]
+    needs: [changes, prebuild, flake, vm-tests, start, format, proxy, android, android-desktop, docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1243,6 +1279,7 @@ jobs:
           need "$IMAGE" prebuild
           need "$IMAGE" flake
           need "$IMAGE" vm-tests
+          need "$IMAGE" start
           need "$FORMAT" format
           need "$PROXY" proxy
           need "$ANDROID" android
@@ -1263,8 +1300,9 @@ jobs:
   # yearly is marked GitHub's latest release.
   # sysupdate keeps reading the channel tag through proxy/; the release is the
   # same artifacts for a person to download, pinned to the commit. Only a
-  # build that finished and passed its flake check reached GHCR, so that is
-  # the gate. A failed VM test is not part of it (`vm-tests`).
+  # build that finished, passed its flake check and started (`start`) reached
+  # GHCR, so that is the gate. The other VM tests are not part of it
+  # (`vm-tests`).
   #
   # Each release is created once and never edited afterwards, which is what
   # lets the repository make releases immutable. That is also why there is no
