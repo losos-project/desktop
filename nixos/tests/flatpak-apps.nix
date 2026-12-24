@@ -22,7 +22,16 @@
         ../modules/libvirt.nix
         ../modules/windows-apps.nix
       ];
-      nixpkgs.overlays = [ (import ../pkgs) ];
+      nixpkgs.overlays = [
+        (import ../pkgs)
+        # Podman's setup is what this takes from windows-apps.nix. The app
+        # beside it would be most of an hour's building.
+        (_: prev: {
+          windows-app-support = prev.hello // {
+            setup = prev.hello;
+          };
+        })
+      ];
 
       xdg.portal = {
         enable = true;
@@ -96,7 +105,8 @@
             assert said["app"] == "1", out
             assert said["uid"] == "60001", out
             assert said["kernel"] != machine.succeed("uname -r").strip(), out
-            assert said["interfaces"].split() == ["lo"], out
+            # libkrun's kernel has a dummy0, which leads nowhere.
+            assert set(said["interfaces"].split()) <= {"lo", "dummy0"}, out
             assert said["earlier-runs"] == "0", out
 
         with subtest("its data outlives the machine, and nothing else does"):
