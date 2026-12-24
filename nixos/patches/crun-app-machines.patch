@@ -1,6 +1,14 @@
 --- a/src/libcrun/handlers/krun.c
 +++ b/src/libcrun/handlers/krun.c
-@@ -402,6 +402,38 @@
+@@ -22,6 +22,7 @@
+ #include "../container.h"
+ #include "../utils.h"
+ #include "../linux.h"
++#include <signal.h>
+ #include <unistd.h>
+ #include <sys/stat.h>
+ #include <sys/socket.h>
+@@ -402,6 +403,38 @@
          return crun_make_error (err, -ret, "could not set krun net configuration");
      }
  
@@ -39,7 +47,36 @@
    if (kconf->gpu_flags > 0)
      {
        krun_set_gpu_options = dlsym (kconf->handle, "krun_set_gpu_options");
-@@ -787,13 +819,16 @@
+@@ -508,6 +541,13 @@
+   return 0;
+ }
+ 
++/* Ends the machine as a shell reports a program a signal ended.  */
++static void
++libkrun_stop (int signal_number)
++{
++  _exit (128 + signal_number);
++}
++
+ static int
+ libkrun_exec (void *cookie, libcrun_container_t *container, const char *pathname, char *const argv[])
+ {
+@@ -635,6 +675,14 @@
+ 
+   json_object_put (kconf->config_doc);
+ 
++  /* The machine is the first process of its PID namespace, which Linux keeps
++   * from every signal that it has no handler for. With these, stopping the
++   * container stops the machine.
++   */
++  if (signal (SIGTERM, libkrun_stop) == SIG_ERR || signal (SIGINT, libkrun_stop) == SIG_ERR
++      || signal (SIGHUP, libkrun_stop) == SIG_ERR)
++    error (EXIT_FAILURE, errno, "could not handle the signals that stop the machine");
++
+   ret = krun_start_enter (ctx_id);
+   if (UNLIKELY (ret < 0))
+     error (EXIT_FAILURE, -ret, "could not start krun");
+@@ -787,13 +835,16 @@
  
    argv_idx = 0;
    passt_argv[argv_idx++] = (char *) "passt";
