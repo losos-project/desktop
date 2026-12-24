@@ -5,8 +5,9 @@
 # which is how the desktop frames it as the machine's. Nothing of the
 # host's is shared with it: its home is a disk of its own, encrypted with
 # a key the person holds, and the key leaves libvirt once the machine has
-# it. Its tools channel answers it in the person's session. Root and the
-# system's accounts have no machine, and the machine stops with its unit.
+# it. Its tools channel answers it in the person's session, whatever
+# another account listens on. Root and the system's accounts have no
+# machine, and the machine stops with its unit.
 #
 # The desktop's half, derisk's gate and the compositor, is derisk's and is
 # tested there; here a listener on the gate's port stands in for it and
@@ -47,11 +48,16 @@
         uid = 1000;
         linger = true;
       };
+      # Someone else on the same computer.
+      users.users.sam = {
+        isNormalUser = true;
+        uid = 1001;
+      };
 
       environment.etc."vsock-listen.py".text = ''
         import socket, sys
         listener = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
-        listener.bind((socket.VMADDR_CID_ANY, 7350))
+        listener.bind((socket.VMADDR_CID_ANY, int(sys.argv[2])))
         listener.listen()
         connection, (cid, port) = listener.accept()
         with open(sys.argv[1], "w") as peer:
@@ -81,6 +87,18 @@
         out = machine.fail("losos-agent-machine open 2>&1")
         assert "uid 0 has no Agent machine" in out, out
 
+    with subtest("another account cannot listen where the machines ask"):
+        machine.wait_for_unit("losos-agent-machine-tools.socket")
+        machine.succeed("ss -l --vsock | grep -q ':365 '")
+        out = machine.fail("runuser -u sam -- python3 /etc/vsock-listen.py /tmp/sam 365 2>&1")
+        assert "PermissionError" in out or "Address already in use" in out, out
+        # A port numbered after the machine's address is anyone's to take,
+        # and nothing asks there.
+        machine.succeed(
+            f"systemd-run --unit=sam-listens --uid=sam python3 /etc/vsock-listen.py /tmp/sam {cid}"
+        )
+        machine.wait_until_succeeds(f"ss -l --vsock | grep -q {cid}")
+
     with subtest("the person's session answers their machine's tools"):
         machine.succeed(
             "mkdir -p /run/user/1000/derisk",
@@ -88,10 +106,11 @@
             "chown -R alex /run/user/1000/derisk",
         )
         machine.succeed(f"{user} start losos-agent-tools.service")
-        machine.wait_until_succeeds(f"ss -l --vsock | grep -q {cid}")
+        tools = "/run/user/1000/losos-agent-tools.sock"
+        machine.wait_until_succeeds(f"test \"$(stat -c %U:%a {tools})\" = alex:600")
 
     with subtest("opening the Agent starts the person's machine and its window reaches the desktop"):
-        machine.succeed("systemd-run --unit=vsock-listen python3 /etc/vsock-listen.py /tmp/peer")
+        machine.succeed("systemd-run --unit=vsock-listen python3 /etc/vsock-listen.py /tmp/peer 7350")
         machine.wait_until_succeeds("ss -l --vsock | grep -q 7350")
         machine.succeed(
             "systemd-run --unit=open-agent --uid=alex -p StandardOutput=file:/tmp/open.log"
@@ -118,6 +137,7 @@
             "journalctl --no-pager _SYSTEMD_USER_UNIT=losos-agent-tools.service"
             " | grep -q \"read the desktop's theme\""
         )
+        machine.succeed("systemctl is-active sam-listens.service")
 
     with subtest("the machine has nothing of the host's but the store, and its own disk is the person's to open"):
         shares = re.findall(r"<source dir='([^']*)'", xml)
