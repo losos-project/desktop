@@ -21,10 +21,9 @@
 let
   # The first node's address on the test's network, which is the internet's.
   internetIp = "192.168.1.1";
-  # The web server, past the router rather than on the host's own LAN: in
-  # schizo mode the LAN is out of reach, and Tor's exits cannot reach it
-  # either. Not in 10.192.0.0/10 either, which the gateway's Tor keeps for
-  # the addresses it makes up for onions (tor-gateway.nix) and refuses.
+  # The web server, past the router: in schizo mode the LAN is out of reach,
+  # also for Tor's exits. The gateway's Tor keeps 10.192.0.0/10 (tor-gateway.nix)
+  # for the addresses it makes up for onions, and refuses it.
   webIp = "203.0.113.2";
   authOrPort = 5000;
   dirPort = 7000;
@@ -206,7 +205,6 @@ in
       # the real ones.
       losos.serviceMachines.losos-tor-gateway.module = {
         services.tor.settings."%include" = "${network}/network.conf";
-        # What Tor said in there, for the console log the failure below shows.
         services.journald.settings.Journal.ForwardToConsole = true;
       };
 
