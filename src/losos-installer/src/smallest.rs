@@ -14,7 +14,7 @@ use crate::serve::Config;
 const TABLE: u64 = 16 << 20;
 
 /// The least bytes a disk must have.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Smallest(u64);
 
 impl Smallest {
@@ -69,18 +69,38 @@ impl Smallest {
         digits.parse::<u64>().ok()?.checked_mul(1 << shift)
     }
 
+    /// The need in the units disks are sold in, as the disk list shows them,
+    /// rounded up, so it never reads as what a disk already has.
+    fn gigabytes(self) -> u64 {
+        self.0.div_ceil(1_000_000_000)
+    }
+
+    /// What to say when several disks were picked and none has the room.
+    pub fn none_fits(self) -> String {
+        format!(
+            "One of the disks has to be at least {} GB, because the system itself has to fit on one. The others can be any size.",
+            self.gigabytes()
+        )
+    }
+
     /// Why the OS does not fit on `disk`, if it does not.
     pub fn check(self, disk: &Disk) -> Result<(), String> {
         if disk.size >= self.0 {
             return Ok(());
         }
-        // The units disks are sold in, as the disk list shows them. The need
-        // is rounded up, so it never reads as what the disk already has.
         Err(format!(
             "{} is too small. This system needs a disk of at least {} GB.",
             disk.describe(),
-            self.0.div_ceil(1_000_000_000)
+            self.gigabytes()
         ))
+    }
+}
+
+#[cfg(test)]
+impl Smallest {
+    /// A need of `bytes`.
+    pub(crate) fn bytes_of(bytes: u64) -> Self {
+        Self(bytes)
     }
 }
 
@@ -99,6 +119,7 @@ mod tests {
             size,
             model: String::new(),
             removable: false,
+            rotational: false,
         }
     }
 

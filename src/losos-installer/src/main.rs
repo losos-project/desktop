@@ -108,7 +108,11 @@ fn parse(mut args: impl Iterator<Item = String>) -> miette::Result<Config> {
 /// Both of encryption's paths, or neither.
 fn layout(definitions: Option<PathBuf>, swap: Option<PathBuf>) -> miette::Result<Option<Layout>> {
     match (definitions, swap) {
-        (Some(definitions), Some(swap)) => Ok(Some(Layout { definitions, swap })),
+        (Some(definitions), Some(swap)) => Ok(Some(Layout {
+            definitions,
+            swap,
+            beside: Vec::new(),
+        })),
         (None, None) => Ok(None),
         _ => Err(miette!(
             help = USAGE,

@@ -57,6 +57,7 @@ nixpkgs provides the packages. This repository adds:
 - `nixos/`, the modules that assemble the OS.
 - `src/losos-security`, the OS half of the [security report](security-report.md), on the system bus.
 - `src/losos-swap`, which sizes a swap partition to the machine's RAM for `systemd-repart`.
+- `src/losos-home-disks`, which keeps `/home` over [several disks](layout.md#more-than-one-disk) through a factory reset.
 - `src/losos-installer`, the backend behind `derisk installer` on the
   [installer](installer.md) ISO.
 - `proxy/`, the GHCR binary cache and update proxy, which CI also uses.

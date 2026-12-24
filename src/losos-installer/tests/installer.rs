@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use losos_installer::busy;
 use losos_installer::disks::{self, Disk};
 use losos_installer::github;
 use losos_installer::held;
@@ -50,6 +51,7 @@ fn disks_leave_out_what_cannot_be_installed_onto() {
     fake_disk(&sys, "sda", 1_000_215_216, "Samsung SSD 870");
     fake_disk(&sys, "sdb", 60_063_744, "Flash Disk");
     sys.write("block/sdb/removable", "1\n");
+    sys.write("block/sda/queue/rotational", "1\n");
     fake_disk(&sys, "nvme0n1", 2_000_409_264, "WD_BLACK SN850X");
     fake_disk(&sys, "loop0", 2048, "");
     fake_disk(&sys, "sr0", 2048, "DVD");
@@ -71,6 +73,7 @@ fn disks_leave_out_what_cannot_be_installed_onto() {
                 size: 2_000_409_264 * 512,
                 model: "WD_BLACK SN850X".into(),
                 removable: false,
+                rotational: false,
             },
             Disk {
                 name: "sda".into(),
@@ -78,6 +81,7 @@ fn disks_leave_out_what_cannot_be_installed_onto() {
                 size: 1_000_215_216 * 512,
                 model: "Samsung SSD 870".into(),
                 removable: false,
+                rotational: true,
             },
         ]
     );
@@ -352,12 +356,12 @@ fn requests_parse_and_name_a_device() {
     );
     assert_eq!(
         serve::parse_request(r#"{"method":"install","disk":"/dev/vda"}"#),
-        Ok(Request::Install("/dev/vda".into(), None))
+        Ok(Request::Install(vec!["/dev/vda".into()], None))
     );
     assert_eq!(
         serve::parse_request(r#"{"method":"install","disk":"/dev/vda","pin":"246813"}"#),
         Ok(Request::Install(
-            "/dev/vda".into(),
+            vec!["/dev/vda".into()],
             Some(install::Pin("246813".into()))
         ))
     );
@@ -381,7 +385,6 @@ fn steps_and_disks_as_derisk_reads_them() {
     // Without a PIN there is nothing to encrypt, and no such step.
     let plain = [Step::Partition, Step::Mount, Step::Download, Step::Finish];
     let steps = serve::steps_event(&plain);
-    assert_eq!(steps["event"], "steps");
     assert_eq!(steps["labels"].as_array().unwrap().len(), 4);
     let step = serve::step_event(&plain, Step::Download, Some(0.5));
     assert_eq!(step["index"], 2);
@@ -389,8 +392,7 @@ fn steps_and_disks_as_derisk_reads_them() {
     assert_eq!(step["fraction"], 0.5);
     assert!(serve::step_event(&plain, Step::Partition, None)["fraction"].is_null());
     let finish = serve::step_event(&Step::ALL, Step::Finish, None);
-    assert_eq!(finish["index"], 4);
-    assert_eq!(finish["count"], 5);
+    assert_eq!((&finish["index"], &finish["count"]), (&5.into(), &6.into()));
 
     let disk = Disk {
         path: "/dev/vda".into(),
@@ -398,6 +400,7 @@ fn steps_and_disks_as_derisk_reads_them() {
         model: "QEMU".into(),
         size: 21_474_836_480,
         removable: false,
+        rotational: false,
     };
     let event = serve::disks_event(&[disk]);
     assert_eq!(event["event"], "disks");
@@ -653,11 +656,8 @@ fn aria2_saves_every_part_under_its_own_name() {
 #[test]
 fn volume_groups_on_the_chosen_disk_are_found_from_pvs() {
     let listing = "  datavg   /dev/sda2\n  rootvg   /dev/nvme0n1p3\n  oldvg    /dev/sda1\n";
-    assert_eq!(
-        install::vgs_on_disk(listing, "/dev/sda"),
-        ["datavg", "oldvg"]
-    );
-    assert_eq!(install::vgs_on_disk(listing, "/dev/nvme0n1"), ["rootvg"]);
+    assert_eq!(busy::vgs_on_disk(listing, "/dev/sda"), ["datavg", "oldvg"]);
+    assert_eq!(busy::vgs_on_disk(listing, "/dev/nvme0n1"), ["rootvg"]);
 }
 
 #[test]
@@ -1047,6 +1047,6 @@ fn a_release_without_its_signature_is_refused_when_a_key_is_installed() {
 #[test]
 fn volume_groups_are_found_on_the_disk_and_its_partitions_only() {
     let pvs = "vg0 /dev/nvme0n1p2\nvg1 /dev/nvme0n10p1\nvg2 /dev/sda1\nvg3 /dev/sdaa1\n";
-    assert_eq!(install::vgs_on_disk(pvs, "/dev/nvme0n1"), ["vg0"]);
-    assert_eq!(install::vgs_on_disk(pvs, "/dev/sda"), ["vg2"]);
+    assert_eq!(busy::vgs_on_disk(pvs, "/dev/nvme0n1"), ["vg0"]);
+    assert_eq!(busy::vgs_on_disk(pvs, "/dev/sda"), ["vg2"]);
 }

@@ -64,6 +64,8 @@ let
         pkgs.gnutar
         pkgs.bash
         pkgs.e2fsprogs
+        # /home over several disks (spread.rs).
+        pkgs.btrfs-progs
         # Tear down LVM and LUKS on the install target before repart (install.rs).
         pkgs.lvm2
         pkgs.cryptsetup
