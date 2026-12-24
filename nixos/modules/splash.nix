@@ -117,5 +117,9 @@ in
       ""
       "-${plymouth}/bin/plymouth quit --retain-splash"
     ];
+    # The quit returns before plymouthd is gone. Until then the kernel hands it
+    # the login screen's VT switch, it exits without answering, and the switch
+    # never happens: no login screen. So this unit ends when the process has.
+    ExecStartPost = "-${pkgs.coreutils}/bin/timeout 60 ${pkgs.procps}/bin/pidwait --exact plymouthd";
   };
 }

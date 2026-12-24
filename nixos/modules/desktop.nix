@@ -71,14 +71,13 @@ in
     # display manager holds one open while it starts a login screen there, so
     # logind's autovt getty never starts on it.
     conflicts = [ "getty@tty1.service" ];
-    # After Plymouth left its last frame for the greeter (splash.nix) and exited:
-    # on its way out it never answers a VT switch, which then waits for good.
+    # After Plymouth has let go of the display (splash.nix), which leaves
+    # its last frame there for the greeter to draw over.
     after = [
       "systemd-user-sessions.service"
       "getty@tty1.service"
       "systemd-logind.service"
       "plymouth-quit.service"
-      "plymouth-quit-wait.service"
     ];
     wants = [
       "systemd-user-sessions.service"
