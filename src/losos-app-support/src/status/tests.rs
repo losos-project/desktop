@@ -1,0 +1,131 @@
+//! Statuses from observations, without Podman or systemd.
+
+use super::*;
+
+fn fresh() -> Observed {
+    Observed {
+        kvm: true,
+        container: Container::Missing,
+        unit: Unit::Idle,
+        set_up: false,
+        choice: Choice::Unasked,
+        pulled: None,
+        disk: 0,
+        problem: None,
+    }
+}
+
+fn windows(observed: &Observed) -> Status {
+    observed.status(Guest::Windows)
+}
+
+#[test]
+fn a_setup_goes_through_its_steps() {
+    let mut seen = fresh();
+    assert_eq!(windows(&seen).state, State::New);
+
+    seen.unit = Unit::Active;
+    seen.pulled = Some(99_485_072);
+    let status = windows(&seen);
+    assert_eq!((status.step, status.percent), (Some(0), Some(49.9)));
+    assert_eq!(
+        status.detail,
+        "Downloading the virtual machine: 99 MB of 198 MB"
+    );
+
+    let says = |html| Container::Says(Message::parse(html));
+    seen.container = says("<p class=\"loading\">Downloading Windows 11 (45.5%)</p>");
+    let status = windows(&seen);
+    assert_eq!((status.step, status.percent), (Some(1), Some(45.5)));
+    assert_eq!(status.detail, "Downloading Windows 11");
+
+    seen.container = says("<p class=\"loading\">Writing overlay image</p>");
+    assert_eq!(
+        (windows(&seen).step, windows(&seen).percent),
+        (Some(2), None)
+    );
+
+    seen.container = Container::Up;
+    seen.disk = 8_100_000_000;
+    let status = windows(&seen);
+    assert_eq!((status.state, status.step), (State::SettingUp, Some(3)));
+    assert!(status.detail.contains("8.1 GB"), "{}", status.detail);
+
+    seen.container = Container::Ready;
+    assert_eq!(windows(&seen).state, State::Running);
+}
+
+#[test]
+fn a_windows_that_is_set_up_starts_and_stops() {
+    let mut seen = Observed {
+        set_up: true,
+        ..fresh()
+    };
+    seen.container = Container::Stopped;
+    assert_eq!(windows(&seen).state, State::Off);
+    seen.container = Container::Up;
+    assert_eq!(windows(&seen).state, State::Starting);
+    assert_eq!(windows(&seen).step, None);
+}
+
+#[test]
+fn a_setup_that_gave_up_says_why() {
+    let mut seen = fresh();
+    seen.unit = Unit::Failed;
+    seen.problem = Some("There is no internet connection.".into());
+    let status = windows(&seen);
+    assert_eq!(status.state, State::Failed);
+    assert_eq!(status.detail, "There is no internet connection.");
+
+    seen.container = Container::Stopped;
+    seen.problem = None;
+    assert!(windows(&seen).detail.contains("stopped before"));
+}
+
+#[test]
+fn needs_kvm_and_an_answer_for_macos() {
+    let mut seen = Observed {
+        choice: Choice::Open,
+        unit: Unit::Active,
+        ..fresh()
+    };
+    let status = seen.status(Guest::Macos);
+    assert_eq!((status.state, status.step), (State::SettingUp, None));
+    assert!(status.detail.starts_with("Waiting for your answer"));
+
+    // PureDarwin, the card's other button, runs without KVM.
+    seen.kvm = false;
+    seen.unit = Unit::Failed;
+    assert_eq!(seen.status(Guest::Macos).state, State::New);
+
+    seen.choice = Choice::MacOs;
+    let status = seen.status(Guest::Macos).choosing(seen.choice);
+    assert_eq!((status.state, status.choice), (State::Unsupported, true));
+}
+
+#[test]
+fn offers_the_other_system_only_while_nothing_runs() {
+    let offers = |state, choice| Status::new(state, "").choosing(choice).choice;
+    assert!(offers(State::Off, Choice::PureDarwin));
+    assert!(!offers(State::Running, Choice::PureDarwin));
+    assert!(!offers(State::New, Choice::Open));
+    assert!(!offers(State::Off, Choice::Unasked));
+}
+
+#[test]
+fn prints_what_derisk_reads() {
+    let status = Status::at(
+        Guest::Windows,
+        Stage::Download,
+        "Downloading Windows 11",
+        Some(45.5),
+    );
+    assert_eq!(
+        status.json(),
+        r#"{"state":"setting-up","detail":"Downloading Windows 11","percent":45.5,"step":1,"steps":["Get the virtual machine","Download Windows","Prepare the installer","Install Windows"]}"#
+    );
+    assert_eq!(
+        Status::new(State::Off, "").json(),
+        r#"{"state":"off","detail":""}"#
+    );
+}

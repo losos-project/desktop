@@ -143,8 +143,9 @@ in
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
   windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
-  # The download of an app support's container image, which outlasts a
-  # network that goes away.
+  # What the app supports share: their state, Start and Stop, and a download
+  # of their container image that outlasts a network that goes away.
+  losos-app-support = callWithMold ./losos-app-support.nix { };
   losos-container-pull = final.callPackage ./container-pull.nix { };
   # Windows app support (windows-apps.nix): Windows in dockur/windows, set up
   # without asking anything, and its windows through app-windows.
@@ -159,8 +160,7 @@ in
   # its windows through app-windows, or PureDarwin in QEMU.
   puredarwin = final.callPackage ./puredarwin.nix { };
   macos-app-support = final.callPackage ./macos-app-support.nix { };
-  # This repository's documentation, for reading offline; built by Node, so
-  # nothing to link.
+  # This repository's documentation, offline; built by Node, nothing to link.
   losos-docs = final.callPackage ./losos-docs.nix { };
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
   # Secure Boot on (secure-boot.nix). Unpacked, not built.

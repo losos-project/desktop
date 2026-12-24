@@ -26,10 +26,11 @@ drive.
 
 ## The first time
 
-The app grid's **Windows app support** runs `windows-app-support`, from
-`nixos/pkgs/windows-app-support.nix`. For a person with no Windows yet, it
-starts their user unit `windows-app-support-setup` and waits for it. The
-unit supplies the answers dockur asks for:
+The app grid's **Windows** is a derisk core app, `org.derisk.windows`, laid
+out as [Android's](android-apps.md) is. For a person with no Windows yet, it
+starts their user unit `windows-app-support-setup` through
+`windows-app-support`, from `nixos/pkgs/windows-app-support.nix`. The unit
+supplies the answers dockur asks for:
 
 - the Windows account is the person's user name, cut down to what Windows
   accepts, letters and digits up to 20 characters. Its password is random
@@ -67,10 +68,39 @@ window opens as a window of its own. Windows is not activated. It runs as
 Windows does before a product key is entered, and a key can be entered in
 Windows' own Settings.
 
+## Its progress
+
+The app's Home page shows the setup's four steps, what the one under way is
+doing, and a percentage with a bar while something downloads. It asks
+`windows-app-support status`, which prints a line of JSON:
+
+```json
+{"state":"setting-up","detail":"Downloading Windows 11","percent":45.5,"step":1,
+ "steps":["Get the virtual machine","Download Windows","Prepare the installer","Install Windows"]}
+```
+
+The state is `unsupported`, `new`, `setting-up`, `failed`, `off`, `starting`
+or `running`. `src/losos-app-support` works it out from what is there and
+keeps no record of its own, so it is right after a restart too:
+
+- the container image's download, from the size of the folder Podman pulls
+  it through, against the size of the image this OS pins;
+- Windows' own download and the installer's preparation, from the message
+  dockur writes for its web page;
+- the installation, from how much is on Windows' disk, because Windows'
+  installer reports no percentage outside Windows. **Show screen** opens
+  its screen;
+- running, only once `windows-app-server` answers `app-windows`' handshake.
+  Podman accepts connections on the server's port as soon as the container
+  starts, long before there is a Windows behind it.
+
+`windows-app-support setup`, `start`, `stop` and `screen` are the page's
+buttons. [macOS app support](macos-apps.md) has the same commands.
+
 ## A new server
 
 `app-windows` talks only to a server of its own protocol version. When the
-image brings another server, opening Windows app support fills the `oem` folder
+image brings another server, opening a Windows app or pressing Start fills the `oem` folder
 again and a notification asks for one thing in Windows. On its screen, in the
 browser at the address the notification gives, run this as administrator:
 
