@@ -305,55 +305,6 @@ def boot(args, machine):
     return qemu
 
 
-def grub(args, machine, run):
-    """Stops GRUB's countdown and boots the image's entry by hand, with a
-    root shell on the second serial port that the rest is driven from.
-
-    Only images from before Limine have it.
-    """
-    if not run.step("GRUB menu", machine.wait_serial("executed automatically", 600)):
-        return False
-    machine.key("up", every=0.5)
-    machine.key("c", every=1)
-    v = f"losos-desktop_{args.version}"
-    prompts = 1
-    for line in [
-        "set root=(hd0,gpt1)",
-        "probe --set=losos_esp --part-uuid (hd0,gpt1)",
-        f"source /EFI/Linux/{v}.grub",
-        f"linux /EFI/Linux/{v}.linux $losos_cmdline console=ttyS0 systemd.debug_shell=ttyS1",
-        f"initrd /EFI/Linux/{v}.initrd",
-        "boot",
-    ]:
-        # Keys typed while GRUB is still loading the previous line's file go
-        # missing (an Intel runner lost the u of "Linux" in the initrd's
-        # path, and the kernel panicked without it), so each line waits for
-        # GRUB's next prompt, and is checked against GRUB's echo on the
-        # serial port before Enter and typed again when it does not match.
-        # GRUB wraps a long line at 80 columns, hence the line breaks taken
-        # out of the echo.
-        end = time.time() + 300
-        while machine.serial().count("grub>") < prompts and time.time() < end:
-            time.sleep(0.2)
-        for attempt in range(4):
-            if attempt:
-                log(f"GRUB echoed {echo!r} for {line!r}, typing it again")
-                machine.key("ctrl+a", "ctrl+k", every=0.5)
-            since = len(machine.serial())
-            machine.type(line, every=0.1)
-            end = time.time() + 5
-            while True:
-                echo = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|[\r\n]", "", machine.serial()[since:])
-                if echo.endswith(line) or time.time() > end:
-                    break
-                time.sleep(0.2)
-            if echo.endswith(line):
-                break
-        prompts = machine.serial().count("grub>") + 1
-        machine.key("ret", every=1)
-    return True
-
-
 def limine(args, machine, run):
     """Stops Limine's countdown and boots the image's entry with a root
     shell on the second serial port that the rest is driven from.
@@ -371,7 +322,9 @@ def limine(args, machine, run):
     if not run.step("Limine editor", machine.wait_serial("Discard and Exit", 120)):
         return False
     machine.key("down", "down", "down", "down", "end", every=0.4)
-    extra = " console=ttyS0 systemd.debug_shell=ttyS1"
+    # No libvirt, so none of the image's own machines. The image finds KVM
+    # on the emulated CPU, and starting one there crashed its kernel.
+    extra = " systemd.mask=libvirtd.service console=ttyS0 systemd.debug_shell=ttyS1"
     for attempt in range(3):
         since = len(machine.serial())
         machine.type(extra, every=0.08)
@@ -392,19 +345,6 @@ def limine(args, machine, run):
     return True
 
 
-def boot_menu(args, machine, run):
-    """Nightlies boot Limine and older images GRUB, whichever appears."""
-    end = time.time() + 600
-    while time.time() < end:
-        serial = machine.serial()
-        if "Booting automatically" in serial:
-            return limine(args, machine, run)
-        if "executed automatically" in serial:
-            return grub(args, machine, run)
-        time.sleep(0.2)
-    return run.step("boot menu", False)
-
-
 def sign_in(machine, run):
     if not run.step("booted to a login prompt", machine.wait_serial(r"login:", 3600)):
         return None
@@ -422,14 +362,19 @@ def sign_in(machine, run):
     # The greeter draws a while after its service starts.
     time.sleep(90)
     run.picture("01-greeter")
-    # The password field has the focus, under the only user.
-    machine.type(PASSWORD + "\n", every=0.8)
     uid = machine.sh(f"{PATH}; id -u {USER}")[1].strip().splitlines()[-1]
     end = time.time() + 1200
+    type_at = 0
     while time.time() < end:
         status, _ = machine.sh(f"test -S /run/user/{uid}/wayland-1")
         if status == 0:
             break
+        # The password field has the focus, under the only user. Keys typed
+        # before a slow greeter has drawn it are lost, so they are typed
+        # again until the person's session starts.
+        if time.time() > type_at and machine.sh(f"test -d /run/user/{uid}")[0] != 0:
+            machine.type(PASSWORD + "\n", every=0.8)
+            type_at = time.time() + 120
         time.sleep(10)
     else:
         run.picture("02-no-session")
@@ -451,6 +396,9 @@ def sign_in(machine, run):
 
 
 def start_client(machine, run, token):
+    # LosOS reaches the network through a machine of its own, which does not
+    # run here, and keeps its card's routes in table 100 for that machine.
+    machine.sh(f"{PATH}; ip rule add priority 99 to 10.0.2.0/24 lookup 100")
     status, out = machine.sh(
         f"{PATH}; mkdir -p /run/aw && curl -sSf http://10.0.2.2:8000/bundle.tar | tar -x -C /run/aw"
         " && chmod -R a+rX /run/aw", timeout=600)
@@ -597,7 +545,7 @@ def main():
     qemu = boot(args, machine)
     ok = False
     try:
-        if boot_menu(args, machine, run) and sign_in(machine, run):
+        if limine(args, machine, run) and sign_in(machine, run):
             if args.only_boot:
                 ok = True
             elif start_client(machine, run, args.token):
