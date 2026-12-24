@@ -48,6 +48,12 @@ working part.
   Microsoft-signed shim, because LosOS's shim has not been through
   shim-review. Each PC enrolls LosOS's key in MokManager once. Releases are signed only once the `SECURE_BOOT_KEY` secret and
   `nixos/keys/secure-boot.crt` are both in place.
+- The installer's own programs under Secure Boot. The signature on the ISO
+  covers its kernel and initrd, not the squashfs its programs are in, which is
+  found by volume label and mounted without a hash. An altered stick can run
+  altered programs under the signed kernel
+  ([Secure Boot](secure-boot.md)). The fix is a dm-verity hash of the squashfs
+  on the UKI's command line, as `/usr` has.
 - Hibernation. No machine hibernates: the locked-down kernel refuses, and
   mainline Linux can't authenticate a hibernation image well enough
   ([Hibernation](hibernation.md)).
@@ -84,6 +90,9 @@ working part.
   - Some firmware and Windows updates put Windows Boot Manager first again.
     LosOS moves its entry back each time it starts. Until then Windows boots by
     default, and LosOS is in the firmware boot menu.
+- [Updating the installer itself](installer.md#updating-the-installer-itself).
+  The ISO looks for a newer installer and derisk shows no page to take it, so
+  it needs a command in the root shell. No real PC has been updated this way.
 - [Installer reports](installer.md#reporting-a-failed-install) cover only a
   failed install. The backend writes them, so nothing is reported when the
   backend itself stops or derisk crashes. A report needs a GitHub account and a
