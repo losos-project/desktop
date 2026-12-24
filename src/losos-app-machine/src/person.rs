@@ -51,8 +51,37 @@ impl Person {
         homes.join(app.as_str())
     }
 
+    /// The sound server for apps' machines (nixos/modules/flatpak-apps.nix).
+    /// Not `pulse/native`, their own: it loads modules for its clients, which
+    /// write files and open ports here. Where this is missing, an app is
+    /// silent.
+    pub fn sound(&self) -> PathBuf {
+        self.runtime.join("losos-app-machine/sound")
+    }
+
     /// Their own Flatpak installation.
     pub fn installation(&self) -> PathBuf {
         self.home.join(".local/share/flatpak")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_never_gets_the_persons_own_sound_server() {
+        let person = Person {
+            uid: 1000,
+            gid: 1000,
+            home: "/home/alice".into(),
+            runtime: "/run/user/1000".into(),
+        };
+        let sound = person.sound();
+        assert_eq!(
+            sound.to_str(),
+            Some("/run/user/1000/losos-app-machine/sound")
+        );
+        assert!(!sound.starts_with(person.runtime.join("pulse")));
     }
 }

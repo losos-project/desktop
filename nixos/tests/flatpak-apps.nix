@@ -8,7 +8,8 @@
 # launcher. A nested machine takes 18 s to start on an Intel runner and up to
 # eleven minutes on an AMD one, so the test starts only two. What does not
 # depend on the image is tools/app-machine-test's, where one takes seconds:
-# windows, sound and the portals, and an app in a script or a terminal.
+# windows, the portals, what an app does with sound, and an app in a script or
+# a terminal. The sound server for apps is tried here.
 { ... }:
 
 {
@@ -46,7 +47,14 @@
       systemd.sysusers.enable = true;
       users.mutableUsers = false;
 
-      environment.systemPackages = [ pkgs.util-linux ];
+      services.pipewire = {
+        enable = true;
+        pulse.enable = true;
+      };
+      environment.systemPackages = [
+        pkgs.pulseaudio
+        pkgs.util-linux
+      ];
       environment.etc."flatpak-probe".source = pkgs.callPackage ./flatpak-probe.nix { };
       virtualisation = {
         cores = 2;
@@ -100,6 +108,16 @@
         launcher = "/var/lib/flatpak/exports/share/applications/org.losos.Probe.desktop"
         exec_line = machine.succeed(f"grep ^Exec= {launcher}")
         assert exec_line.startswith("Exec=flatpak run "), exec_line
+
+    with subtest("apps' sound server plays, and does nothing else for them"):
+        # A computer without a card has the null sink of the person's server.
+        alice("pactl info")
+        server = f"PULSE_SERVER=unix:{runtime}/losos-app-machine/sound timeout 60 "
+        written = "/home/alice/written"
+        alice(f"head -c 200000 /dev/zero | {server} pacat --raw --property=debug.wav-path={written}")
+        machine.fail(f"test -e {written}")
+        assert "denied" in alice(server + "pactl load-module module-null-sink 2>&1 || true")
+        assert alice(server + "pactl list clients short | wc -l").strip() == "1"
 
     if machine.execute("test -e /dev/kvm")[0] == 0:
         with subtest("the app runs in a machine of its own"):

@@ -26,10 +26,21 @@ done
 SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*)
 export WAYLAND_DISPLAY SWAYSOCK
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_DIRS PATH
-for server in pipewire wireplumber pipewire-pulse; do
-  "$server" > "$OUT/$server.log" 2>&1 &
-  sleep 1
-done
+# The apps' own sound server is beside the person's, as nixos/modules/flatpak-apps.nix sets it up.
+modules=$here/../../nixos/modules
+sound=$XDG_RUNTIME_DIR/sound
+own=$(dirname "$(realpath "$(command -v pipewire-pulse)")")/../share/pipewire/pipewire-pulse.conf
+install -Dm644 "$own" "$sound/pipewire-pulse.conf"
+install -Dm644 "$modules/flatpak-sound.conf" "$sound/pipewire-pulse.conf.d/losos.conf"
+install -Dm644 -t "$sound/wireplumber/wireplumber.conf.d" "$modules/flatpak-sound-access.conf"
+install -Dm644 -t "$sound/wireplumber/scripts/client" "$modules/flatpak-sound-access.lua"
+pipewire > "$OUT/pipewire.log" 2>&1 &
+sleep 1
+XDG_DATA_DIRS=$sound:$XDG_DATA_DIRS wireplumber > "$OUT/wireplumber.log" 2>&1 &
+sleep 1
+pipewire-pulse > "$OUT/pipewire-pulse.log" 2>&1 &
+PIPEWIRE_CONFIG_DIR=$sound PULSE_RUNTIME_PATH=$XDG_RUNTIME_DIR/losos-app-machine pipewire-pulse > "$OUT/app-sound.log" 2>&1 &
+sleep 1
 
 # A window by the app the desktop knows it as, or by its own name: one of an
 # X11 app says its class there.
