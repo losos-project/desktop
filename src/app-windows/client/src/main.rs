@@ -28,6 +28,7 @@ mod decode;
 mod derisk;
 mod entries;
 mod files;
+mod frames;
 mod link;
 mod record;
 mod stream;
