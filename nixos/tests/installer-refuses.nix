@@ -11,7 +11,7 @@
       before = machine.succeed("sfdisk --dump /dev/vdb")
       machine.execute(${builtins.toJSON install}, timeout=300)
       print(machine.succeed("cat /tmp/install.log"))
-      machine.succeed("grep '\"event\":\"failed\"' /tmp/install.log | grep -q 'not signed with the LosOS Desktop release key'")
+      machine.succeed("grep '\"event\":\"failed\"' /tmp/install.log | grep -q 'carries no SHA256SUMS.sig'")
       assert machine.succeed("sfdisk --dump /dev/vdb") == before, "the disk was changed"
       machine.succeed("umount /run/losos/release")
 ''

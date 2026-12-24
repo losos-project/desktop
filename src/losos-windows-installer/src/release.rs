@@ -24,7 +24,7 @@ use sha2::{Digest, Sha256};
 use uuid::uuid;
 
 use crate::guid::Guid;
-use crate::signature::{self, ReleaseKeys};
+use crate::signature::{self, MISSING, Manifest, ReleaseKeys};
 
 /// The per-architecture names update.nix matches, from options.nix's table.
 #[derive(Debug, Clone, Copy)]
@@ -347,10 +347,14 @@ impl Source {
         }
     }
 
-    /// SHA256SUMS, signed by one of `keys` when this build carries any, and
-    /// its GPG signature. Always fetched afresh: an old manifest would name a
-    /// release the channel may no longer serve.
-    pub fn manifest(&self, cache: &Path, keys: Option<&ReleaseKeys>) -> Result<(Vec<u8>, Vec<u8>)> {
+    /// SHA256SUMS and its GPG signature. Always fetched afresh: an old
+    /// manifest would name a release the channel may no longer serve.
+    pub fn manifest(&self, cache: &Path) -> Result<Manifest> {
+        self.manifest_signed_by(cache, ReleaseKeys::built_in()?.as_ref())
+    }
+
+    /// The same, refusing a manifest none of `keys` signed.
+    pub fn manifest_signed_by(&self, cache: &Path, keys: Option<&ReleaseKeys>) -> Result<Manifest> {
         let read = |path: PathBuf| {
             fs::read(&path)
                 .into_diagnostic()
@@ -363,10 +367,10 @@ impl Source {
         }
         let sums = read(self.fetch("SHA256SUMS", cache)?)?;
         if let Some(keys) = keys {
-            let signature = self
-                .fetch(signature::NAME, cache)
-                .wrap_err("the release carries no signature by the LosOS Desktop release key")?;
-            keys.verify(&sums, &read(signature)?)?;
+            keys.verify(
+                &sums,
+                &read(self.fetch(signature::NAME, cache).wrap_err(MISSING)?)?,
+            )?;
         }
         Ok((sums, read(self.fetch("SHA256SUMS.gpg", cache)?)?))
     }

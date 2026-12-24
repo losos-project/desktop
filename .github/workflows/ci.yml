@@ -855,9 +855,10 @@ jobs:
       # (docs/provisioning/release-key/): over SHA256SUMS, once nothing
       # changes it any more. Once a public key is in the tree a release is
       # never pushed without it, because every client that carries the key
-      # would refuse it. Any key of this commit's will do, as its image
-      # trusts them all: an older commit released for a slower cadence may
-      # have the key that signs today as release-signing-next.pem.
+      # would refuse it. A nightly has to be signed by release-signing.pem:
+      # while the key is replaced, installed systems may not know the next
+      # one yet. An older commit released for a slower cadence may have the
+      # key that signs today as release-signing-next.pem.
       - name: Sign the manifest with the release key
         env:
           LOSOS_RELEASE_KEY: ${{ secrets.LOSOS_RELEASE_KEY }}
@@ -868,6 +869,9 @@ jobs:
           if [ "${#keys[@]}" = 0 ]; then
             echo "::notice::nixos/keys/release-signing.pem is not committed yet: the release goes out with its GPG signature only."
             exit 0
+          fi
+          if [ "$LOSOS_CHANNEL" = nightly ]; then
+            keys=(nixos/keys/release-signing.pem)
           fi
           if [ -z "$LOSOS_RELEASE_KEY" ]; then
             echo "::error::A release key is committed and LOSOS_RELEASE_KEY is not set in the secure-boot environment, so this release cannot be signed."
@@ -885,7 +889,7 @@ jobs:
               exit 0
             fi
           done
-          echo "::error::LOSOS_RELEASE_KEY is not the private half of a key in this commit's nixos/keys/, so its images would refuse this release."
+          echo "::error::LOSOS_RELEASE_KEY is not the private half of ${keys[*]}, so machines would refuse this release."
           exit 1
       # SHA256SUMS is signed here, beside nothing but the
       # downloaded release, so the key never shares a runner with build code.
@@ -1552,7 +1556,7 @@ jobs:
           key_check=""
           if [ -f pulled/SHA256SUMS.sig ]; then
             mv pulled/SHA256SUMS.sig assets/SHA256SUMS-x86_64.sig
-            key_check=" \`SHA256SUMS-x86_64.sig\` signs it with the [release key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/nixos/keys/release-signing.pem) as well: \`openssl pkeyutl -verify -pubin -inkey release-signing.pem -rawin -in SHA256SUMS-x86_64 -sigfile SHA256SUMS-x86_64.sig\`."
+            key_check=" \`SHA256SUMS-x86_64.sig\` signs it with the [release key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/nixos/keys) as well: \`openssl pkeyutl -verify -pubin -inkey release-signing.pem -rawin -in SHA256SUMS-x86_64 -sigfile SHA256SUMS-x86_64.sig\`."
           fi
           mv -t assets pulled/*
           limit=$((2 * 1024 * 1024 * 1024))
