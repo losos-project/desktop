@@ -23,6 +23,10 @@ lib.mkIf (!config.losos.storage.stateless) {
   # btrfs-progs, for whoever has to look at such a /home.
   boot.supportedFilesystems.btrfs = true;
 
+  # repart mounts what it formats, so the initrd needs the module as well as
+  # mkfs. The kernel loads it on that mount: a PC with one disk never does.
+  boot.initrd.availableKernelModules = [ "btrfs" ];
+
   boot.initrd.systemd = {
     # repart formats by running mkfs.<type> from the initrd's PATH.
     extraBin."mkfs.btrfs" = "${pkgs.btrfs-progs}/bin/mkfs.btrfs";
