@@ -98,9 +98,9 @@ in
     ./livepatch.nix
     # LosOS's layout, when the OS has the switch on.
     ./stateless.nix
-    # update-source.nix was imported here for an install from the channel; its
-    # socket streams over one connection, and the backend now reads the
-    # channel's index (`--index` below) and fetches with aria2 over many.
+    ./release-key.nix
+    # Not update-source.nix: its socket streams over one connection, and the
+    # backend reads the channel's index (`--index` below) and uses aria2.
   ];
 
   system.stateVersion = "26.05";

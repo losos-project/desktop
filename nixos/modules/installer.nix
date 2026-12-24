@@ -153,7 +153,7 @@ let
     specialArgs.losos = {
       inherit (cfg) version channel;
       releaseRepository = cfg.release.repository;
-      inherit (cfg.update) baseUrl pubring;
+      inherit (cfg.update) baseUrl pubring releaseSigned;
       # Where the backend reads which assets make up the channel's files,
       # when baseUrl is losos-update-source's address (update-source.nix).
       updateIndex = config.services.losos-update-source.defaultIndex;

@@ -11,8 +11,8 @@
 // assets (ci.yml, publish). So the image runs
 // losos-update-source on 127.0.0.1 (nixos/modules/update-source.nix), which
 // reads this index and streams the assets to sysupdate as the files it asked
-// for. Nothing here is trusted: sysupdate checks SHA256SUMS's signature and
-// every file's hash as it always does.
+// for. Nothing here is trusted: SHA256SUMS's signatures and every file's hash
+// are checked as they always are.
 //
 // The index is written when the site is built, from GitHub's API: by docs.yml
 // on a change to the docs, and by ci.yml's publish job, which starts docs.yml
@@ -52,6 +52,8 @@ function index(release) {
     let name = asset.name;
     if (name === manifest) name = 'SHA256SUMS';
     else if (name === `${manifest}.gpg`) name = 'SHA256SUMS.gpg';
+    // The release key's signature, which releases from before it lack.
+    else if (name === `${manifest}.sig`) name = 'SHA256SUMS.sig';
     // aarch64's manifest, in an older release.
     else if (name.startsWith('SHA256SUMS')) continue;
     else {

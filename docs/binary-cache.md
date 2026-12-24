@@ -117,6 +117,9 @@ Five things are set up once, outside the repository:
 > the pm image's update source, so leave it unset while the registry is
 > inaccessible. Vercel deployment protection must allow anonymous clients.
 
+A second key signs the same manifest beside this one, the
+[release key](provisioning/release-key/README.md).
+
 ## Replacing the update key
 
 A machine checks an update against the keys of the version it is running,
