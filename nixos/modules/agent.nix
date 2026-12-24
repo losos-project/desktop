@@ -58,18 +58,17 @@ let
 
   # One person's machine, filled in by its unit: @NAME@ agent-<user> and
   # @PERSON@ <user>, whom the portal's relay serves it for alone, @CID@
-  # its address, @DISK@ and @SECRET@ its disk and that disk's key, and
-  # @TYPE@ and @CPU@ KVM's when the host has it and emulation's otherwise,
-  # as for a service machine. Hidden from Machines by its pm metadata, its
-  # windows framed in black. Its one disk is its home, encrypted with a key
-  # kept in the person's home, which homed encrypts in turn: what the Agent
-  # keeps, Claude Code's sign-in among it, is as locked as the rest of
-  # theirs whenever they are signed out. The balloon hands what the machine
-  # frees back to the host. Without ACPI it finds its PCI devices switched
-  # off, the store's share among them, and never starts.
+  # its address, @DISK@ and @SECRET@ its disk and that disk's key, @UUID@
+  # the one it has once defined, and @TYPE@ and @CPU@ KVM's or emulation's.
+  # Hidden from Machines by its pm metadata, its windows framed in black.
+  # Its one disk is its home, encrypted with a key in the person's home,
+  # which homed encrypts in turn: what the Agent keeps, Claude Code's
+  # sign-in among it, is locked whenever they are signed out. The balloon
+  # hands freed memory back to the host. Without ACPI it finds its PCI
+  # devices, the store's share among them, switched off, and never starts.
   domain = pkgs.writeText "agent.xml" ''
     <domain type='@TYPE@'>
-      <name>@NAME@</name>
+      <name>@NAME@</name>@UUID@
       <title>The Agent's machine</title>
       <metadata>
         <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
@@ -193,8 +192,8 @@ in
       # The instance, for every script below: only ExecStart gets arguments.
       uid = "%i";
     };
-    # Defined again at every start, as a service machine is, so an update's
-    # machine is the one that starts.
+    # Defined again at every start, so an update's machine is the one that
+    # starts, with the UUID it has: libvirt refuses a name it knows without.
     preStart = ''
       IFS=: read -r user _ _ gid _ home _ < <(getent passwd "$uid")
       name=agent-$user
@@ -238,8 +237,9 @@ in
       else
         type=qemu cpu="<cpu mode='maximum'/>"
       fi
+      uuid=$(virsh -q domuuid "$name" 2>/dev/null) || uuid=
       sed -e "s|@TYPE@|$type|" -e "s|@CPU@|$cpu|" -e "s|@NAME@|$name|" \
-        -e "s|@PERSON@|$user|" \
+        -e "s|@PERSON@|$user|" -e "s|@UUID@|''${uuid:+<uuid>$uuid</uuid>}|" \
         -e "s|@CID@|$((${toString cidBase} + uid))|" -e "s|@DISK@|$disk|" \
         -e "s|@SECRET@|$secret|" ${domain} > "$run/domain.xml"
       virsh -q define "$run/domain.xml" >/dev/null

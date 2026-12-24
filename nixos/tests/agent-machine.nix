@@ -143,6 +143,16 @@
         machine.succeed("systemctl start losos-agent-machine@1000.service")
         machine.succeed(f"{virsh} domstate agent-alex | grep -q running")
         assert machine.succeed(f"stat -c %i {disk}") == before, "the disk was made again"
+
+    with subtest("the machine starts again after a power cut, its unit never stopped"):
+        machine.succeed("sync")
+        machine.crash()
+        machine.start()
+        machine.wait_for_unit("libvirtd.service")
+        machine.wait_for_unit("user@1000.service")
+        machine.succeed(f"{virsh} domstate agent-alex | grep -q 'shut off'")
+        machine.succeed("systemctl start losos-agent-machine@1000.service")
+        machine.succeed(f"{virsh} domstate agent-alex | grep -q running")
         machine.succeed("systemctl stop losos-agent-machine@1000.service")
   '';
 }
