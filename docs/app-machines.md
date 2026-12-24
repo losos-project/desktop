@@ -53,6 +53,25 @@ The portals see the app as the Flatpak app it is, because the proxy has the
 same `/.flatpak-info` Flatpak gives its own. So a file dialog, the theme or a
 notification works as it does for an app on the host.
 
+## If an app breaks out
+
+An app that finds a hole in libkrun is then the program that ran its
+machine, on the host. So that program has little: it runs as you in a
+container of its own, whose files are the folders above and nothing else. It
+has no capabilities, cannot gain any, and may not make the system calls that
+start containers, mount folders or look into other programs
+(`nixos/pkgs/app-machine-system-calls.nix`, on top of what Podman refuses).
+passt, which carries the app's network, is under the same rules.
+
+libkrun shares its whole container with the machine, and a container has
+`/proc`, where a program's memory is a file. A machine whose kernel an app
+has taken over could write itself into libkrun there, without any hole in it.
+So that memory is hidden in the container, and so are the computer's devices
+in `/sys` (`src/losos-app-machine/src/walls.rs`).
+
+An app with the network cannot reach what listens on the host for the host's
+own programs. pasta has an address for that, which is off here.
+
 ## Sound
 
 The permission is to play and to use the microphone. The person's own sound
