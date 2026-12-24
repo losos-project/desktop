@@ -97,9 +97,12 @@ in
     description = "First-boot setup";
     wantedBy = [ "graphical.target" ];
     # The login screen waits for it, so the two never fight over the seat,
-    # and it waits for homed, so it can tell whether a user exists.
+    # and it waits for homed, so it can tell whether a user exists. Plymouth
+    # has to be gone first, as for the login screen (desktop.nix): while it
+    # holds the card, logind answers "busy" and only the console wizard is left.
     before = [ "derisk-display-manager.service" ];
     after = [
+      "plymouth-quit.service"
       "systemd-user-sessions.service"
       "systemd-logind.service"
       "systemd-homed.service"
