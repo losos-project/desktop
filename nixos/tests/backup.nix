@@ -289,9 +289,8 @@ in
 
       with subtest("the timer's run waits for a day to pass, or as long as set"):
           desktop.succeed("echo '${boxAddress} ${boxName}' > /run/losos-boxes/hosts/boxes")
-          before = last()
           desktop.succeed("systemctl --user -M alice@ start losos-backup.service")
-          assert last() == before
+          assert last() == report, last()
           desktop.fail("su - alice -c 'losos-backup every 0'")
           alice("losos-backup every 1")
           assert json.loads(alice("losos-backup status"))["every_hours"] == 1
@@ -300,6 +299,7 @@ in
           history["last_done"] -= 7200
           alice(f"printf %s {shlex.quote(json.dumps(history))} > ~/.local/state/losos-backup/last.json")
           desktop.succeed("systemctl --user -M alice@ start losos-backup.service")
-          assert last()["started"] > before["started"], last()
+          # Not by its time: in whole seconds, it can be the skipped run's too.
+          assert last()["outcome"] == "done", last()
     '';
 }
