@@ -48,6 +48,7 @@ use crate::busy::forget_partitions;
 use crate::encrypt;
 use crate::github;
 use crate::held::Held;
+use crate::signature::{self, ReleaseKey, SIGNATURE};
 use crate::spread::Spread;
 use crate::stage::{self, Scratch, Staged};
 
@@ -56,6 +57,9 @@ pub const TARGET: &str = "@TARGET@";
 
 /// The OCI layer used to install an ISO's initial version in one download.
 const INITIAL_UPDATE_ARCHIVE: &str = "initial-update.tar.xz";
+
+/// The manifest and its signatures, which it does not list itself.
+const MANIFEST: [&str; 3] = ["SHA256SUMS", "SHA256SUMS.gpg", SIGNATURE];
 
 #[derive(Debug, Clone)]
 pub struct Plan {
@@ -476,15 +480,20 @@ fn sysupdate(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
 }
 
 /// Runs sysupdate against `files` served from [`github::Mirror`] in place of
-/// the channel at `url`: a download, so sysupdate checks the signature and
-/// every hash on the bytes it writes.
+/// the channel at `url`: a download, so sysupdate checks the GPG signature
+/// and every hash on the bytes it writes. The release key's signature is
+/// checked here first, which sysupdate cannot do.
 fn from_mirror(
     plan: &Plan,
     disk: &str,
     url: &str,
-    files: BTreeMap<String, Staged>,
+    mut files: BTreeMap<String, Staged>,
     events: &Sender<Event>,
 ) -> Result<(), String> {
+    ReleaseKey {
+        program: Path::new(signature::PROGRAM),
+    }
+    .check(&mut files, &plan.work, events)?;
     let mirror =
         github::Mirror::new(files).map_err(|e| format!("serving the release to sysupdate: {e}"))?;
     let local = mirror.url().map_err(|e| format!("{e}"))?;
@@ -532,6 +541,8 @@ fn oci_files(
             "SHA256SUMS"
         } else if name == format!("SHA256SUMS-{arch}.gpg") {
             "SHA256SUMS.gpg"
+        } else if name == format!("SHA256SUMS-{arch}.sig") {
+            SIGNATURE
         } else {
             name
         };
@@ -688,7 +699,7 @@ fn online_oci_archive(
         }
         let mut expected_members = vec!["SHA256SUMS".to_owned(), "SHA256SUMS.gpg".to_owned()];
         for name in wanted.keys() {
-            if name == "SHA256SUMS" || name == "SHA256SUMS.gpg" {
+            if MANIFEST.contains(&name.as_str()) {
                 continue;
             }
             expected_members.push(if name.ends_with(".raw.xz") {
@@ -729,7 +740,7 @@ fn online_oci_archive(
         // are already named *.raw.xz, so they retain the XZ data sysupdate
         // expects. All files remain on the scratch partition, not tmpfs.
         for (name, file) in wanted {
-            if name == "SHA256SUMS" || name == "SHA256SUMS.gpg" {
+            if MANIFEST.contains(&name.as_str()) {
                 continue;
             }
             if !name.ends_with(".raw.xz") {
@@ -747,6 +758,19 @@ fn online_oci_archive(
                     file.size
                 ));
             }
+        }
+
+        // Not a member of the archive: an ISO from before the release key
+        // refuses one with a member it does not expect.
+        if let Some(digest) = wanted.get(SIGNATURE).and_then(|file| file.urls.first()) {
+            let output = scratch.mount.join(SIGNATURE).to_string_lossy().into_owned();
+            let blob = format!("{repository}@{digest}");
+            command(
+                "oras",
+                &["blob", "fetch", "--output", &output, &blob],
+                false,
+                events,
+            )?;
         }
 
         // The original signed manifest hashes the restored payload names.
@@ -976,7 +1000,7 @@ pub fn verify_release(
         .flatten()
         .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
         .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| name != "SHA256SUMS" && name != "SHA256SUMS.gpg")
+        .filter(|name| !MANIFEST.contains(&name.as_str()))
         .collect();
     names.sort();
     for name in names {

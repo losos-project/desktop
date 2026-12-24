@@ -782,7 +782,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            nixos/keys/secure-boot.crt
+            nixos/keys
             tools/secure-boot
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -855,6 +855,32 @@ jobs:
           if [ "$status" -ne 0 ]; then
             echo "::warning::Secure Boot post-build signing failed (exit ${status}); continuing with unsigned artifacts."
           fi
+      # The release key's signature, as LosOS signs its own releases
+      # (docs/provisioning/release-key/): over SHA256SUMS, once nothing
+      # changes it any more. Once the public half is in the tree a release is
+      # never pushed without it, because every client that carries the key
+      # would refuse it.
+      - name: Sign the manifest with the release key
+        env:
+          LOSOS_RELEASE_KEY: ${{ secrets.LOSOS_RELEASE_KEY }}
+        run: |
+          public=nixos/keys/release-signing.pem
+          if [ ! -f "$public" ]; then
+            echo "::notice::$public is not committed yet: the release goes out with its GPG signature only."
+            exit 0
+          fi
+          if [ -z "$LOSOS_RELEASE_KEY" ]; then
+            echo "::error::$public is committed and LOSOS_RELEASE_KEY is not set in the secure-boot environment, so this release cannot be signed."
+            exit 1
+          fi
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$LOSOS_RELEASE_KEY" > "$key"
+          sums=built/release/SHA256SUMS
+          openssl pkeyutl -sign -inkey "$key" -rawin -in "$sums" -out "$sums.sig"
+          chmod 0644 "$sums.sig"
+          openssl pkeyutl -verify -pubin -inkey "$public" -rawin -in "$sums" -sigfile "$sums.sig"
       # SHA256SUMS is signed here, beside nothing but the
       # downloaded release, so the key never shares a runner with build code.
       # sysupdate on an installed system fetches SHA256SUMS.gpg next to it and
@@ -1034,6 +1060,20 @@ jobs:
               | awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }')
             echo "::notice::Replacing the update key: releases carry $next beside $fpr, which still signs them."
           fi
+
+      # What nixos/keys/ holds for the release key goes into every image, and
+      # push signs with the private half: anything but an Ed25519 public key
+      # there, such as that private half, fails here.
+      - name: Check the release key
+        run: |
+          shopt -s nullglob
+          for key in nixos/keys/*.pem; do
+            if ! openssl pkey -pubin -in "$key" -noout -text | grep -q '^ED25519 Public-Key:' \
+              || grep -q 'PRIVATE KEY' "$key"; then
+              echo "::error::$key is not an Ed25519 public key (docs/provisioning/release-key/README.md)."
+              exit 1
+            fi
+          done
 
   # The GHCR proxy: its decisions in Rust, then the handler against a fake
   # registry. Nothing is deployed from here.
@@ -1514,6 +1554,11 @@ jobs:
           mkdir assets
           mv pulled/SHA256SUMS assets/SHA256SUMS-x86_64
           mv pulled/SHA256SUMS.gpg assets/SHA256SUMS-x86_64.gpg
+          key_check=""
+          if [ -f pulled/SHA256SUMS.sig ]; then
+            mv pulled/SHA256SUMS.sig assets/SHA256SUMS-x86_64.sig
+            key_check=" \`SHA256SUMS-x86_64.sig\` signs it with the [release key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/nixos/keys/release-signing.pem) as well: \`openssl pkeyutl -verify -pubin -inkey release-signing.pem -rawin -in SHA256SUMS-x86_64 -sigfile SHA256SUMS-x86_64.sig\`."
+          fi
           mv -t assets pulled/*
           limit=$((2 * 1024 * 1024 * 1024))
           for file in assets/*; do
@@ -1566,7 +1611,7 @@ jobs:
           - **Update images:** the UKI (\`.efi\`) and the two halves of \`/usr\` (\`_usr-*.raw.xz\`) are what systemd-sysupdate installs. Systems installed from this release follow the $LOSOS_CHANNEL releases, until another cadence is picked in Settings, System, and $fetched; these are the same files, pinned to this version.
           - **Disk image:** \`*_x86_64.raw.xz\`. Unpack it and write it to a disk, or convert it for a VM with \`qemu-img convert -O qcow2\`.
           - **Files of 2 GiB or more** are split into \`.part-00\`, \`.part-01\` and on, because GitHub rejects larger assets. \`cat <file>.part-* > <file>\` joins one.
-          - **Checking:** \`SHA256SUMS-x86_64\` lists the files and \`SHA256SUMS-x86_64.gpg\` signs it with the [update signing key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/nixos/keys/update-signing.asc). \`gpg --verify SHA256SUMS-x86_64.gpg SHA256SUMS-x86_64\`, then \`sha256sum --check --ignore-missing SHA256SUMS-x86_64\`.
+          - **Checking:** \`SHA256SUMS-x86_64\` lists the files and \`SHA256SUMS-x86_64.gpg\` signs it with the [update signing key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/nixos/keys/update-signing.asc). \`gpg --verify SHA256SUMS-x86_64.gpg SHA256SUMS-x86_64\`, then \`sha256sum --check --ignore-missing SHA256SUMS-x86_64\`.$key_check
           NOTES
           } > notes.md
           # gh creates the release as a draft, uploads every asset and only

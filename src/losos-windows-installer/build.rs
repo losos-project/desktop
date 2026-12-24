@@ -2,7 +2,7 @@
 //!
 //! nixos/modules/windows-installer.nix builds this program from the image's
 //! own settings, as installer.nix builds the ISO's: the channel's URL, the
-//! release key, the image's id and architecture, the /usr slot size, and the
+//! release keys, the image's id and architecture, the /usr slot size, and the
 //! Limine limine.nix puts on an ESP. Each comes in as an environment
 //! variable naming a value or a file. Unset, as in a plain `cargo test`, the
 //! program has no channel and no key, and says so when run rather than when
@@ -51,6 +51,12 @@ fn main() {
         out,
         "pub const PUBRING: Option<&[u8]> = {};",
         file("LOSOS_PUBRING")
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "pub const RELEASE_KEYS: Option<&[u8]> = {};",
+        file("LOSOS_RELEASE_KEYS")
     )
     .unwrap();
     writeln!(

@@ -23,6 +23,7 @@ pub mod layout;
 pub mod report;
 pub mod request;
 pub mod serve;
+pub mod signature;
 pub mod smallest;
 pub mod spread;
 pub mod stage;
