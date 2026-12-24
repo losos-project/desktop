@@ -23,7 +23,7 @@ impl Windows {
             return Ok(None);
         }
         tools
-            .command(Tool::Waypipe)
+            .companion(Tool::Waypipe)
             .args(["--no-gpu", "--secctx", app.as_str(), "--socket"])
             .arg(instance.socket(Port::Windows))
             .arg("client")
