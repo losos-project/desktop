@@ -16,7 +16,7 @@ disk=$data/disk.img
 download=$data/download.img.zst
 
 notify() {
-  notify-send --app-name="macOS app support" --icon=computer "$1" "$2" || true
+  notify-send --app-name=macOS --icon=computer "$1" "$2" || true
 }
 
 verified() {

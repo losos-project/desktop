@@ -102,6 +102,8 @@
     };
 
   testScript = ''
+    import json
+
     def alice(command):
         return machine.succeed(
             f"su -l alice -c 'XDG_RUNTIME_DIR=/run/user/60001 {command}'"
@@ -166,5 +168,25 @@
         assert alice(state).strip() == "exited"
         alice(f"{compose} down")
         assert alice(names).split() == []
+
+    with subtest("the Windows app hears how the setup is going"):
+        # A file in place of /dev/kvm, whose node is there without KVM and
+        # then can't be opened. Nothing here starts a virtual machine.
+        machine.succeed("rm -f /dev/kvm && install -m 0666 /dev/null /dev/kvm")
+        def status():
+            return json.loads(alice("windows-app-support status"))
+        assert status()["state"] == "new", status()
+        # dockur's page of its progress, in a container of its name.
+        page = '<p class="loading">Downloading Windows 11 (45.5%)</p>'
+        machine.succeed(f"mkdir /srv/shm && echo '{page}' > /srv/shm/msg.html")
+        alice(
+            "podman run --detach --name Windows --network none"
+            f" --volume /srv/shm:/run/shm:ro {image}"
+        )
+        seen = status()
+        assert (seen["state"], seen["percent"]) == ("setting-up", 45.5), seen
+        assert seen["steps"][seen["step"]] == "Download Windows", seen
+        alice("podman container stop --time 1 -- Windows")
+        assert status()["state"] == "failed", status()
   '';
 }
