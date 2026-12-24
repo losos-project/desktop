@@ -32,8 +32,10 @@ inside the sandbox, with no loop device, root or KVM. Only the VM tests need KVM
 > [!WARNING]
 > Two VM tests hold a release back in CI: `start` and `start-bios`, which start
 > the image twice under UEFI and on a legacy BIOS and wait for the login screen.
-> Every other VM test's failure is only a warning in the run summary. Run
-> `nix flake check` locally to see it as a real failure.
+> Every other VM test's failure is only a warning in the run summary. A job turns
+> red when a test in it was never tried, such as when its disk filled up, but that
+> does not hold a release back. Run `nix flake check` locally to see a real
+> failure.
 
 ## Dependencies are fetched shallow
 
