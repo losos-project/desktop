@@ -20,10 +20,11 @@ on:
   # stops being one.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # A run started by hand publishes like a main run, as a release of the
-  # cadence it names (`publish`). cadence.yml starts one on main for the
-  # day's nightly, and one on the newest nightly's tag for each weekly,
-  # monthly or yearly release that is due.
+  # A run started by hand on main or a nightly's tag publishes like a main
+  # run, as a release of the cadence it names (`push`, `publish`).
+  # cadence.yml starts one on main for the day's nightly, and one on the
+  # newest nightly's tag for each weekly, monthly or yearly release that is
+  # due.
   workflow_dispatch:
     inputs:
       cadence:
