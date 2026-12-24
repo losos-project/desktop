@@ -193,11 +193,11 @@ let
 
         jq \
           --arg memory "''${memory}G" --arg cores "$cores" --arg gpu "$gpu" \
-          --argjson gpu_devices "$devices" --arg download "$state/download:/usr/local/bin/wget:ro" \
+          --argjson gpu_devices "$devices" --arg download "$state/download:/usr/local/bin/" \
           --arg storage "$storage:/storage" --arg shared "$shared:/shared" \
           '.services.macos.environment += { RAM_SIZE: $memory, CPU_CORES: $cores, GPU: $gpu }
            | .services.macos.devices += $gpu_devices
-           | .services.macos.volumes = [$storage, $shared, $download]' \
+           | .services.macos.volumes = [$storage, $shared, ($download + ("aria2c", "wget") + ":ro")]' \
           ${compose} > "$compose.new"
         mv "$compose.new" "$compose"
 
