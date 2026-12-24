@@ -88,7 +88,12 @@
 
     with subtest("pkexec and machinectl refuse an administrator without asking"):
         shell = machine.succeed("pgrep -u alice -t tty1 bash").split()[0]
-        for action in ["policykit.exec", "machine1.host-shell", "machine1.host-open-pty"]:
+        for action in [
+            "policykit.exec",
+            "systemd1.reply-password",
+            "machine1.host-shell",
+            "machine1.host-open-pty",
+        ]:
             # 1 is refused; 2 would ask for a password and then allow it.
             status, _ = machine.execute(
                 f"pkcheck --action-id org.freedesktop.{action} --process {shell}"

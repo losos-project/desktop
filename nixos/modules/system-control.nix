@@ -32,15 +32,17 @@
   # password: pkexec, which is in the image for GameMode's helpers
   # (focus.nix), and machined's `machinectl shell root@.host`. The helpers
   # have polkit actions of their own, so refusing pkexec's general one
-  # leaves them alone.
+  # leaves them alone. reply-password is the one other program in the image
+  # with such an action, systemd's, which nothing here runs.
   security.polkit.extraConfig = ''
     polkit.addRule(function (action, subject) {
-      var rootShells = [
+      var refused = [
         "org.freedesktop.policykit.exec",
+        "org.freedesktop.systemd1.reply-password",
         "org.freedesktop.machine1.host-shell",
         "org.freedesktop.machine1.host-open-pty",
       ];
-      if (rootShells.indexOf(action.id) >= 0) {
+      if (refused.indexOf(action.id) >= 0) {
         return polkit.Result.NO;
       }
       return polkit.Result.NOT_HANDLED;

@@ -34,17 +34,16 @@
           f" --detail verb restart --detail unit sshd.service --process {alice}"
       )
       assert status == 2, status
-      # pkexec and `machinectl shell` would be ways around all of it. pkexec
-      # runs only the programs with an action of their own: GameMode's.
-      for action in ["policykit.exec", "machine1.host-shell"]:
-          status, _ = machine.execute(
-              f"pkcheck --action-id org.freedesktop.{action} --process {alice}"
-          )
+      # pkexec and `machinectl shell` would be ways around all of it. The
+      # programs with a pkexec action of their own are refused as well, but
+      # for GameMode's.
+      actions = machine.succeed("pkaction --verbose").split("\n\n")
+      own = [a.split(":")[0].strip() for a in actions if "policykit.exec.path" in a]
+      assert "com.feralinteractive.GameMode.governor-helper" in own, own
+      others = [a for a in own if not a.startswith("com.feralinteractive.GameMode.")]
+      for action in ["org.freedesktop.policykit.exec", "org.freedesktop.machine1.host-shell", *others]:
+          status, _ = machine.execute(f"pkcheck --action-id {action} --process {alice}")
           assert status == 1, (action, status)
-      own = machine.succeed(
-          "grep -Rl policykit.exec.path /run/current-system/sw/share/polkit-1/actions/"
-      ).split()
-      assert [name.rsplit("/", 1)[1] for name in own] == ["com.feralinteractive.GameMode.policy"], own
       # Without an agent nobody is there to authenticate, so it is refused.
       machine.fail("runuser -u alice -- losos-system restart systemd-hostnamed")
 
