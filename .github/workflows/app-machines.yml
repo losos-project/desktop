@@ -10,6 +10,7 @@ on:
       - src/losos-app-machine/**
       - nixos/modules/flatpak-apps.nix
       - nixos/modules/flatpak-leave-machine.sh
+      - nixos/modules/flatpak-sound*
       - nixos/tests/flatpak-*.nix
       - nixos/pkgs/losos-app-machine.nix
       - nixos/pkgs/crun-app-machines.nix
