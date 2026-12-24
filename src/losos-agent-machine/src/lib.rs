@@ -10,17 +10,25 @@
 //! picks, as for every machine; and the tools channel here, which carries
 //! the requests [`classify`] lets through.
 
+mod person;
+
 use serde_json::{json, Value};
 
-/// A person's machine is at vsock address `CID_BASE + uid`. Unique for
-/// every account, fixed, so neither end has to ask libvirt, and far above
-/// the addresses libvirt hands out from 3 and the service machines' 41xx.
-pub const CID_BASE: u32 = 1_000_000;
+pub use person::{Person, CID_BASE};
 
-/// The port the machine's `launch` listens on, for the host's root end
-/// (`serve-open`) alone: it refuses any connection that is not from the
-/// host and from a port under 1024, which only root can bind.
-pub const LAUNCH_PORT: u32 = 7365;
+/// The vsock ports of the machine's channels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Port {
+    /// The tools channel on the host, for every person's machine. Under
+    /// 1024, where only root can listen, so no account can answer another's
+    /// machine, and under 512, where the host's root ends start calling from.
+    Tools = 365,
+    /// Where the machine's `launch` listens, for the host's root end
+    /// (`serve-open`) alone: it refuses any connection that is not from the
+    /// host and from a port under 1024, which only root can bind.
+    Launch = 7365,
+}
 
 /// The socket a person's session opens the Agent through, served by
 /// `serve-open` as root.
@@ -28,28 +36,6 @@ pub const OPEN_SOCKET: &str = "/run/losos-agent-machine/open.sock";
 
 /// The longest line either end reads: derisk's own limit for one request.
 pub const MAX_LINE: u64 = 1 << 20;
-
-/// The machine's unit for the person with `uid`, which `serve-open` starts.
-pub fn unit(uid: u32) -> String {
-    format!("losos-agent-machine@{uid}.service")
-}
-
-/// The vsock address of the machine of the person with `uid`. Accounts
-/// that run nothing, root and the system's, have none.
-pub fn machine_cid(uid: u32) -> Option<u32> {
-    if uid < 1000 {
-        return None;
-    }
-    CID_BASE.checked_add(uid)
-}
-
-/// The port of the tools channel on the host for the machine at `cid`: its
-/// own address, which the machine reads from its vsock device and the
-/// person's session works out from its uid. One port per person, so two
-/// people signed in at once each have their own.
-pub fn tools_port(cid: u32) -> u32 {
-    cid
-}
 
 /// The requests the machine may send derisk's agent socket: the ones
 /// `derisk mcp` offers as tools. Looking at the desktop and its
@@ -133,17 +119,6 @@ pub fn reply(result: Result<Value, String>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn each_person_has_an_address_of_their_own() {
-        assert_eq!(machine_cid(60001), Some(1_060_001));
-        assert_eq!(machine_cid(1000), Some(1_001_000));
-        assert_eq!(machine_cid(0), None);
-        assert_eq!(machine_cid(999), None);
-        assert_eq!(machine_cid(u32::MAX), None);
-        assert_eq!(tools_port(1_060_001), 1_060_001);
-        assert_eq!(unit(60001), "losos-agent-machine@60001.service");
-    }
 
     #[test]
     fn desktop_tools_go_through() {
