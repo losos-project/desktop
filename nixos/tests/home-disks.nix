@@ -52,6 +52,7 @@ in
           machine.succeed("findmnt --kernel --types btrfs /home")
           machine.fail("test -e /home/before")
           assert "vdb1" in devices(), devices()
+          machine.fail("systemctl is-failed systemd-growfs@home.service")
           machine.succeed("touch /home/after")
 
       with subtest("the next boot waits for both and adds neither again"):

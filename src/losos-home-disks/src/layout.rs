@@ -52,11 +52,10 @@ impl Layout<'_> {
         let home = Self::BOTH - root;
         let label = format!("{}{}", Self::HOME, others.len());
         Self::drop_in(definitions, "30-root", &format!("Weight={root}\n"))?;
-        Self::drop_in(
-            definitions,
-            "40-home",
-            &format!("Label={label}\nFormat=btrfs\nWeight={home}\n"),
-        )
+        // systemd-growfs fails on a file system over several disks, and this
+        // one fills its partitions already.
+        let settings = format!("Label={label}\nFormat=btrfs\nGrowFileSystem=no\nWeight={home}\n");
+        Self::drop_in(definitions, "40-home", &settings)
     }
 
     /// Waits up to `patience` for as many disks as `/home`'s label names. A
