@@ -7,6 +7,7 @@
     ./base.nix
     ./boot.nix
     ./limine.nix
+    ./limine-release.nix
     ./uki-files.nix
     ./secure-boot.nix
     ./bios.nix
@@ -49,6 +50,7 @@
     ./eid-signin.nix
     ./allocator.nix
     ./image.nix
+    ./release-artifacts.nix
     ./uki-files.nix
     ./disk.nix
     ./home-disks.nix

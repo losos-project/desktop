@@ -87,8 +87,13 @@ Secure Boot"` shows the kernel loading LosOS's certificate from the MOK list.
 | `EFI/losos/shimx64.efi`, `grubx64.efi`, `mmx64.efi` | the same three, for a firmware entry of LosOS's own |
 | `ENROLL_THIS_KEY_IN_MOKMANAGER.cer` | LosOS's certificate, in the DER form MokManager reads |
 
-`losos-limine-update` writes them at the first boot of each version, as it
-writes Limine. It also puts shim in front of the Limine, GRUB or systemd-boot
+CI signs a release once it is built, when `/usr` is already sealed, so the
+Limine in `/usr` is unsigned. The signed one is a file of the release,
+`losos-desktop_<v>_limine.efi`, which sysupdate puts in `EFI/losos` with the
+UKI. The installer and `losos-limine-update` start the PC from that one, and
+`losos-limine-update` never replaces a signed Limine with an unsigned one.
+
+`losos-limine-update` writes these files at the first boot of each version. It also puts shim in front of the Limine, GRUB or systemd-boot
 an older install left at the removable-media path. A disk installed before signed
 releases gets shim and the certificate with its first signed update, and
 keeps starting with Secure Boot off until someone turns it on and enrolls
@@ -216,12 +221,13 @@ nix run .#losos-desktop-sign -- verify --cert nixos/keys/secure-boot.crt ./losos
 
 ## Tested
 
-`checks.x86_64-linux.secure-boot` boots the image with OVMF's Microsoft
-keys, Secure Boot on and a test key in the MOK list. It checks that the
+`checks.x86_64-linux.secure-boot` signs the built image with a test key, as
+CI signs a release, and boots it twice with OVMF's Microsoft keys, Secure
+Boot on and that key in the MOK list. It checks that the
 firmware reports Secure Boot on, that the kernel loaded the test
 certificate from the MOK list, that `LoaderInfo` names Limine, that `/usr`
 is under dm-verity, and that the security report passes its Secure Boot
-check. The other boot tests use the same signed layout with Secure Boot off,
+check. The other boot tests use the same layout, unsigned, with Secure Boot off,
 so `boot` also checks that an update puts shim, Limine and MokManager in
 place of an older boot loader.
 

@@ -8,10 +8,11 @@
 #     -> the UKI (LosOS's key), which Limine loads through shim's LoadImage
 #
 # Release artifacts leave `nix build` UNSIGNED on purpose: Nix builds stay
-# pure and sandboxed, and CI signs the UKIs, installer ISO, and disk image
-# after the build with `losos-desktop-sign` inside the `secure-boot` GitHub
-# Environment. Only VM tests pass an in-store throwaway `privateKey` to sign
-# inside the build sandbox.
+# pure and sandboxed, and CI signs the UKIs, the release's own copy of Limine
+# (limine-release.nix), the installer ISO, and the disk image after the build with
+# `losos-desktop-sign` inside the `secure-boot` GitHub Environment. Only VM
+# tests pass an in-store throwaway `privateKey` to sign inside the build
+# sandbox.
 #
 # The second stage's file name is grub<arch>.efi (Fedora shim's DEFAULT_LOADER).
 # The file is Limine, patched with an SBAT section (limine-efi.nix).

@@ -215,10 +215,11 @@ in
           # losos-limine-update runs once the bless has, and records what it
           # installed. A Limine that is not this version's, and the
           # systemd-boot older installs started with, are both replaced,
-          # each by shim with the signed Limine beside it. The file beside
-          # shim is named grubx64.efi because that is the name shim loads
-          # (shim.nix). image.nix gives the node a Secure Boot key, and the
-          # reboot below starts the result.
+          # each by shim with Limine beside it. The file beside shim is named
+          # grubx64.efi because that is the name shim loads (shim.nix).
+          # image.nix gives the node a Secure Boot certificate and signs
+          # nothing, so this is /usr's Limine, and the reboot below starts
+          # the result. secure-boot.nix has the signed one.
           machine.wait_for_unit("losos-limine-update.service")
           machine.succeed(f"test -f {esp}/EFI/losos/installed")
           limine = "${nodes.machine.system.build.limine.efi}/limine.efi"
