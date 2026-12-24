@@ -23,8 +23,9 @@ let
   internetIp = "192.168.1.1";
   # The web server, past the router rather than on the host's own LAN: in
   # schizo mode the LAN is out of reach, and Tor's exits cannot reach it
-  # either.
-  webIp = "10.200.0.2";
+  # either. Not in 10.192.0.0/10 either, which the gateway's Tor keeps for
+  # the addresses it makes up for onions (tor-gateway.nix) and refuses.
+  webIp = "203.0.113.2";
   authOrPort = 5000;
   dirPort = 7000;
 
@@ -117,7 +118,10 @@ in
         enable = true;
         resolveLocalQueries = false;
         settings = {
-          address = "/web.test/${webIp}";
+          address = [
+            "/web.test/${webIp}"
+            "/torproject.org/${webIp}"
+          ];
           interface = [
             "eth1"
             "lo"
