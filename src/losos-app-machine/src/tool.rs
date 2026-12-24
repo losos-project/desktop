@@ -14,6 +14,7 @@ pub enum Tool {
     Krun,
     Mount,
     Podman,
+    Setpriv,
     Unshare,
     Waypipe,
 }
@@ -27,6 +28,7 @@ impl Tool {
             Self::Krun => "krun",
             Self::Mount => "mount",
             Self::Podman => "podman",
+            Self::Setpriv => "setpriv",
             Self::Unshare => "unshare",
             Self::Waypipe => "waypipe",
         }
@@ -55,6 +57,14 @@ impl Tools {
 
     pub fn command(&self, tool: Tool) -> Command {
         Command::new(self.path(tool))
+    }
+
+    /// The same, asked to end when this program does, whatever ends it: a
+    /// signal, even one that leaves no time to stop what it started.
+    pub fn companion(&self, tool: Tool) -> Command {
+        let mut command = self.command(Tool::Setpriv);
+        command.args(["--pdeathsig", "TERM"]).arg(self.path(tool));
+        command
     }
 
     /// Runs `tool` with `arguments` to its end, giving what it printed.
