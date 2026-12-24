@@ -22,7 +22,8 @@ let
 
   # homed's console wizard, kept as the fallback for a machine derisk cannot
   # draw on (no GPU driver, no KMS). It skips itself when the setup made a
-  # user, so it only ever asks after a failure.
+  # user, so it only ever asks after a failure. It runs whatever derisk says:
+  # derisk also ends well when the program that draws the setup crashed.
   consoleWizard = lib.escapeShellArgs [
     "${systemd}/bin/homectl"
     "firstboot"
@@ -32,7 +33,8 @@ let
   ];
 
   setup = pkgs.writeShellScript "derisk-setup" ''
-    ${config.losos.desktop.deriskCommand} setup || exec ${consoleWizard}
+    ${config.losos.desktop.deriskCommand} setup
+    exec ${consoleWizard}
   '';
 in
 {
