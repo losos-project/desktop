@@ -205,13 +205,17 @@ let
         losos-container-pull ${image} "$state"
         # A copy, as the container outlives this image's store.
         install -m 0755 ${losos-container-download} "$state/download"
-        podman-compose --file "$compose" up --detach
-        fresh=1
+        # In a scope and without a pod, as Windows' is (windows-app-support.nix).
+        systemd-run --user --scope --collect --quiet \
+          podman-compose --in-pod=false --file "$compose" up --detach || {
+          echo "The virtual machine could not be started." > "$state/problem"
+          false
+        }
       fi
 
-      # The first time, macOS's own screen, for its Setup Assistant and the
-      # one command that installs the app server.
-      if [ -n "''${fresh:-}" ]; then
+      # Until it is set up, macOS's own screen, for its Setup Assistant and
+      # the one command that installs the app server.
+      if [ -e "$state/unfinished" ]; then
         until viewer=$(podman port -- macOS 2> /dev/null | awk '$1 == "8006/tcp" { print $3 }') && [ -n "$viewer" ]; do
           sleep 2
         done
@@ -221,16 +225,13 @@ let
 
       # macOS is ready when its app server answers. Podman opens the
       # server's port with the container, long before that.
-      until losos-app-support macos ready 2> /dev/null; do
-        if [ "$(podman inspect --format '{{.State.Status}}' -- macOS 2> /dev/null)" != running ]; then
-          notify "macOS stopped" "Open macOS from the app grid to start it again."
-          exit 1
-        fi
-        sleep 10
-      done
+      if ! losos-app-support macos wait; then
+        notify "macOS stopped" "Open macOS from the app grid to start it again."
+        exit 1
+      fi
       # Its apps in the app grid, before anyone opens one.
       app-windows --exec macos-app-support apps > /dev/null || true
-      if [ -n "''${fresh:-}" ]; then
+      if [ -e "$state/unfinished" ]; then
         notify "macOS is ready" "Its apps are in the app grid."
       fi
     '';
@@ -271,12 +272,7 @@ let
       from=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support/shared/from
       if [ "$(cat "$from" 2> /dev/null)" != ${app-windows.src} ] ||
         ! losos-app-support macos ready 2> /dev/null; then
-        # Podman's own word for its state: "exited" once it has stopped.
-        status=$(podman inspect --format '{{.State.Status}}' -- macOS 2> /dev/null || true)
-        if [ -n "$status" ] && [ "$status" != running ]; then
-          podman container start -- macOS
-        fi
-        systemctl --user reset-failed macos-app-support-setup.service 2> /dev/null || true
+        losos-app-support macos setup
         systemctl --user start --wait macos-app-support-setup.service
       fi
       [ $# -gt 0 ] || set -- show

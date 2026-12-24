@@ -64,6 +64,19 @@ reached, and the download goes on where it was. A download that fails with the
 network there is run three times and then left to dockur, mirrors included.
 A Windows that was set up before has no such mount and needs none.
 
+The container runs in a systemd scope of its own, so it carries on when the
+setup's unit ends, whether the setup is through or not. Podman starts
+Windows again when it fails, five times at most, and the setup takes it for
+over only once it has been down for half a minute.
+
+A restart of the PC, or signing out, cuts a first setup off. It goes on by
+itself at the next sign-in, through the `windows-app-support-resume` unit. A
+download of the virtual machine or of Windows then starts from the beginning,
+because dockur empties its folder for them at every start. If Windows' own
+installer was running, the download is kept, but the installer may start over
+with an empty disk. A setup that was stopped with **Stop**, or that gave
+up with a message, waits for the person instead.
+
 An idle PC does not suspend in the middle of it. The setup's unit wants
 `losos-stay-awake@.service` (`nixos/modules/stay-awake.nix`), which holds
 logind's lock against sleeping until the setup ends, for six hours at most.

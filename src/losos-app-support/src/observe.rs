@@ -10,6 +10,7 @@ use crate::{
 #[derive(Clone, Debug, PartialEq)]
 pub enum Container {
     Missing,
+    /// Also one that was made but never started.
     Stopped,
     /// Running, before the guest's screen is up, saying what it does.
     Says(Message),
@@ -95,7 +96,7 @@ impl Container {
                     None => Self::Says(Message::parse("Starting the virtual machine")),
                 }
             }
-            Some("exited" | "stopped") => Self::Stopped,
+            Some("exited" | "stopped" | "created") => Self::Stopped,
             Some(_) => Self::Says(Message::parse("Starting the virtual machine")),
         }
     }
