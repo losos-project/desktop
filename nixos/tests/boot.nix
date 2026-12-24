@@ -40,10 +40,14 @@ in
           # labelled losos-swap, as first boot would have made there.
           # by-partlabel would now name either disk; disk.nix's link names
           # only the one root was mounted from.
-          machine.succeed(
-              "printf 'label: gpt\\nsize=32M, type=0657FD6D-A4AB-43C4-84E5-0933C84B4F4F, name=losos-swap\\n'"
-              " | sfdisk --quiet /dev/vdb"
+          # Its /usr is of the same version, so the UUIDs are the same too.
+          usr = machine.succeed(
+              "lsblk --raw --noheadings --output PARTUUID,PARTTYPE,PARTLABEL /dev/vda"
+              " | awk '$3 == \"losos-desktop_1\" { print \"size=8M, uuid=\" $1 \", type=\" $2 \", name=\" $3 }'"
           )
+          assert usr.count("uuid=") == 2, usr
+          swap = "size=32M, type=0657FD6D-A4AB-43C4-84E5-0933C84B4F4F, name=losos-swap"
+          machine.succeed(f"printf 'label: gpt\\n{swap}\\n{usr}' | sfdisk --quiet /dev/vdb")
           machine.succeed("udevadm settle")
           machine.succeed("test -e /dev/vdb1")
           machine.succeed('test "$(lsblk --noheadings --nodeps --output PKNAME "$(readlink -f /dev/disk/by-loader/swap)")" = vda')
@@ -299,10 +303,11 @@ in
           machine.fail(f"ls {esp}/EFI/Linux/ | grep -q '+'")
           machine.fail(f"test -e {esp}/EFI/losos/grubenv")
 
-      with subtest("a boot with a second LosOS disk takes swap from its own"):
+      with subtest("a boot with a second LosOS disk takes swap and /usr from its own"):
           # vdb's losos-swap partition was there for the whole of the boot
           # above, so by-partlabel could have named it.
           machine.succeed("swapon --show=NAME --noheadings | grep -q dm-")
           machine.succeed("dmsetup deps -o devname swap | grep -q '(vda[0-9]*)'")
+          machine.succeed("dmsetup deps -o devname usr | grep -q '(vda[0-9]*) (vda[0-9]*)'")
     '';
 }
