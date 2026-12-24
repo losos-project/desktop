@@ -32,6 +32,13 @@ working part.
   because that needs a release to install. Settings can't change the PIN.
   Use `systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-with-pin=yes --tpm2-pcrs=`
   with the recovery key.
+- [Several disks](layout.md#more-than-one-disk). They are joined, not
+  mirrored, and only when installing: Settings cannot add a disk, take one out
+  or replace one that failed. With one missing, `/home` is not mounted and the
+  system stops in emergency mode without saying which disk it wants. The
+  [Windows installer](windows-installer.md) and
+  [LosOS's layout](installer.md#installing-lososs-layout) take one disk. No
+  real PC has been installed this way yet.
 - Signing keys. There is no key rotation. A new key needs an update signed by
   the old key that carries both. As in the pm tree, a key belongs to whoever
   owns the machine.

@@ -50,7 +50,7 @@
 }:
 
 let
-  version = "0.1.0-unstable-2026-12-23";
+  version = "0.1.0-unstable-2026-12-24";
 
   # cleanSourceWith gives the source its name, for the build tree's layout.
   # The fetched source is already clean — a fetchGit tree has no .git and no

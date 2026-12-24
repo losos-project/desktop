@@ -213,6 +213,7 @@
           "losos-installer"
           "losos-report"
           "losos-hardware"
+          "losos-home-disks"
           "losos-peripherals"
           "losos-gaming"
           "losos-focus"
