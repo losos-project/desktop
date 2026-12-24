@@ -185,13 +185,15 @@ VA-API where it has it. Windows should run at 100% scaling.
 `tools/ci-windows-install` runs the whole first time on a machine with KVM,
 from the container to the server's first answer, with the image's own package
 and user unit. `.github/workflows/windows-install.yml` runs it on a GitHub
-runner when someone starts it by hand. It keeps the logs and pictures of
-Windows' screen, and nothing of Windows itself.
+runner every week, with Microsoft's 90-day evaluation of Windows 11 Enterprise
+in place of Pro. It keeps the logs and pictures of Windows' screen, and nothing
+of Windows itself.
 
 A run ends in one of three ways: Windows is set up, the setup is broken, or it
 could not be tested. The last means that Microsoft refused the runner's
 address, the network was gone or too slow, or the disk filled up. When dockur
-turns to a mirror that is not Microsoft's, the run stops there.
+turns to a mirror that is not Microsoft's, or from the evaluation to another
+edition, the run stops there.
 
 ## What was here before
 
