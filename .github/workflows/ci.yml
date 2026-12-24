@@ -137,8 +137,8 @@ jobs:
   # tools/nix-prebuild-plan finds them by evaluating the release twice with
   # different versions and keeping what did not change, so a package a
   # later overlay or module adds is prebuilt without editing this file.
-  # Whatever a substituter has is skipped. Outside a pull request whatever it builds goes
-  # to the project cache, so later runs, and any build host that reads the
+  # Whatever a substituter has is skipped. On main and a nightly's tag,
+  # whatever it builds goes to the project cache, so later runs, and any build host that reads the
   # proxy, substitute it instead of compiling it again. In every run it also
   # hands what it compiled to `flake` as an artifact, because a pull request
   # writes nothing to the cache and the proxy may not be configured yet.
@@ -303,15 +303,17 @@ jobs:
       # Every path the build added goes to the cache, not only the release's
       # closure. After a run that ran out of time the closure is not complete,
       # but what was built is on disk, and the next run would otherwise
-      # build it again. A pull request reads the cache and writes nothing.
+      # build it again. A pull request, or a run started by hand on another
+      # branch, reads the cache and writes nothing: whoever trusts the cache's
+      # key trusts what was merged.
       # Uploading is independent of NIX_CACHE_URL: the GHCR paths can be served
       # by the proxy later, even when CI is not configured to fetch through it.
       - &setup-oras
         uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
       - &cache-push
         name: Push what was built to the cache
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NIX_CACHE_SIGNING_KEY: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
@@ -624,7 +626,7 @@ jobs:
       # gets this far. `push` takes it once `start` has passed too.
       - name: Collect the release
         id: collect
-        if: github.event_name != 'pull_request' && steps.build.outputs.complete == 'true'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-')) && steps.build.outputs.complete == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/release"
           cp -L release/* "$RUNNER_TEMP/release/"
@@ -750,8 +752,10 @@ jobs:
         run: nix build --impure -L --max-jobs 1 --no-link .#checks.x86_64-linux.start-bios
 
   # Pushes the release to GHCR. This is the only job that
-  # holds packages: write next to release files, and it checks out and builds
-  # nothing, so no code from the branch runs beside the token.
+  # holds packages: write next to release files. It builds nothing, and all it
+  # checks out and runs is what signs it for Secure Boot
+  # (tools/secure-boot/losos-desktop-sign.ts). That code runs beside the
+  # keys, so this job is only for main and a nightly's tag.
   # An image `start` could not start stops here, and is not released.
   # A push to main that left the image alone (tools/ci-changes) skips `flake`,
   # and so this and `publish`: there is no new image to release.
@@ -907,8 +911,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           # The primary fingerprint of nixos/keys/update-signing.asc. This job
-          # checks out no code, so it cannot read that file; change both
-          # together.
+          # does not check that file out; change both together.
           UPDATE_SIGNING_FPR: "7FD984194AB8DDFF17DA0B0CDCDCF53B64988CBD"
         run: |
           dir=built/release
@@ -1063,7 +1066,7 @@ jobs:
             exit 1
           fi
       # push signs with the key UPDATE_SIGNING_FPR names, and the images
-      # trust nixos/keys/update-signing.asc. push checks out no code, so the
+      # trust nixos/keys/update-signing.asc. push does not check it out, so the
       # two are compared here, where a pull request that changes one without
       # the other fails before a release is signed with a key nothing
       # trusts. While a replacement is under way (docs/binary-cache.md), the
