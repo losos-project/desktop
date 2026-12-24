@@ -16,6 +16,7 @@ use crate::port::Port;
 use crate::root::Root;
 use crate::size::Size;
 use crate::tool::{Tool, Tools};
+use crate::walls::Walls;
 use crate::windows::Windows;
 
 /// A libkrun machine for one run of one app: a container of rootless
@@ -92,12 +93,17 @@ impl Machine<'_> {
 
     fn podman(&self, permissions: &Permissions, ports: &[Port]) -> Command {
         let Size { cpus, mebibytes } = Size::for_an_app();
+        let walls = Walls {
+            tools: self.tools,
+            network: permissions.network(),
+        };
         let mut podman = self.tools.companion(Tool::Podman);
         podman
             .arg("--runtime")
             .arg(self.tools.path(Tool::Krun))
             .args(["run", "--rm", "--interactive", "--cgroups=disabled"])
-            .args(["--log-driver", "none", "--security-opt", "label=disable"])
+            .args(["--log-driver", "none"])
+            .args(walls.options())
             .args(["--annotation", &format!("krun.cpus={cpus}")])
             .args(["--annotation", &format!("krun.ram_mib={mebibytes}")])
             .args([
@@ -113,13 +119,6 @@ impl Machine<'_> {
             .args(["--env", &format!("HOME={}", self.person.home.display())])
             .arg("--env")
             .arg(format!("XDG_RUNTIME_DIR={}", self.person.runtime.display()));
-        // Through a network card, so that an app Flatpak keeps offline is:
-        // libkrun's own way hands every program in the machine the network.
-        if permissions.network() {
-            podman.args(["--network", "pasta", "--annotation", "krun.use_passt=1"]);
-        } else {
-            podman.args(["--network", "none"]);
-        }
         if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
             podman.arg("--tty");
         }

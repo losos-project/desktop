@@ -82,6 +82,12 @@ for run in 1 2; do
   fi
   ok "window $run opened in $((($(date +%s%N) - started) / 1000000)) ms"
   sleep 3
+  libkrun=/proc/$(pgrep -n -u "$(id -u)" VM:)
+  held=$(awk '/^(CapEff|NoNewPrivs|Seccomp):/ { printf "%s ", $2 }' "$libkrun/status")
+  [ "$held" = "0000000000000000 1 2 " ] && ok "libkrun has no privileges on the host" ||
+    wrong "libkrun has '$held' for its capabilities, no new privileges and seccomp"
+  [ "$(grep -cE ' /proc/1/(mem|task) ro' "$libkrun/mountinfo")" = 2 ] && ok "its memory is no file of the machine's" ||
+    wrong "the machine finds libkrun's memory: $(cat "$libkrun/mountinfo")"
   swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
   wl-copy 345
   # Each wtype is a new keyboard, which a program takes a moment to notice.
@@ -107,6 +113,13 @@ else
 fi
 
 app_does network | grep -qx connected && ok "an online app is online" || wrong "an online app is offline"
+# What a computer has open to its network, and pasta has these for.
+python3 -m http.server 18080 --directory "$OUT" > "$OUT/listener.log" 2>&1 &
+listener=$!
+sleep 1
+near=$(app_does reach 18080 169.254.1.1 169.254.1.2) && [ -z "$near" ] && ok "what listens on the host is out of reach" ||
+  wrong "the app reaches the host at '$near'"
+kill "$listener"
 names=$(app_does names)
 if grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -q 'org.freedesktop.impl' <<< "$names"; then
   ok "it sees the portals on the bus and not what is behind them"

@@ -1,0 +1,85 @@
+//! What libkrun itself may do on the host.
+
+use crate::tool::Tools;
+
+/// What the container has and the machine must not. libkrun shares all of
+/// the container with its machine, which is trusted no more than the app.
+#[derive(Clone, Copy)]
+enum Hidden {
+    /// The computer's devices.
+    Devices,
+    /// libkrun's memory, as files: writing to one is running on the host.
+    Memory,
+    /// The same, by its threads.
+    Threads,
+}
+
+impl Hidden {
+    const fn path(self) -> &'static str {
+        match self {
+            Self::Devices => "/sys",
+            Self::Memory => "/proc/1/mem",
+            Self::Threads => "/proc/1/task",
+        }
+    }
+
+    fn list() -> String {
+        [Self::Devices, Self::Memory, Self::Threads]
+            .map(Self::path)
+            .join(":")
+    }
+}
+
+/// The container around a machine. libkrun and passt are its programs, and
+/// an app that breaks out of its machine is one of them. They run as the
+/// person, and have the folders and sockets the machine has and no more.
+#[derive(Clone, Copy, Debug)]
+pub struct Walls<'a> {
+    pub tools: &'a Tools,
+    /// Whether the app may use the network.
+    pub network: bool,
+}
+
+impl Walls<'_> {
+    /// The options of `podman run` that make them.
+    pub fn options(self) -> Vec<String> {
+        let calls = self.tools.system_calls();
+        let mut options = vec![
+            "--cap-drop=all".into(),
+            "--security-opt=no-new-privileges".into(),
+            "--security-opt=label=disable".into(),
+            format!("--security-opt=mask={}", Hidden::list()),
+            format!("--security-opt=seccomp={}", calls.display()),
+        ];
+        // Through a network card, so that an app Flatpak keeps offline is:
+        // libkrun's own way hands every program in the machine the network.
+        // pasta gives containers an address for what listens on the host for
+        // its own programs. An app has no business there.
+        options.extend(if self.network {
+            vec![
+                "--network=pasta:--map-guest-addr,none".into(),
+                "--annotation=krun.use_passt=1".into(),
+            ]
+        } else {
+            vec!["--network=none".into()]
+        });
+        options
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_app_with_the_permission_has_a_network_card() {
+        let tools = &Tools::at("/nix/store/tools/bin");
+        let options = |network| Walls { tools, network }.options();
+        assert!(options(false).contains(&"--network=none".into()));
+        assert!(options(true).contains(&"--annotation=krun.use_passt=1".into()));
+        let calls = "/nix/store/tools/share/losos-app-machine/system-calls.json";
+        for network in [false, true] {
+            assert!(options(network).contains(&format!("--security-opt=seccomp={calls}")));
+        }
+    }
+}
