@@ -1,0 +1,101 @@
+# Work that needs the PC and not the person (stay-awake.nix): a session
+# nobody uses locks while the work goes on, and suspends once it is done.
+#
+# derisk suspends after a minute here, and the suspend itself is written down
+# instead: a machine in a test has nobody to wake it. cage stands in for a
+# seat and a login, as in skydive.nix.
+{ lib, ... }:
+
+{
+  name = "losos-desktop-stay-awake";
+  node.pkgsReadOnly = false;
+
+  nodes.machine =
+    { pkgs, ... }:
+    {
+      imports = [ ../modules/stay-awake.nix ];
+      nixpkgs.overlays = [ (import ../pkgs) ];
+
+      users.users.alice = {
+        isNormalUser = true;
+        uid = 1000;
+      };
+      services.cage = {
+        enable = true;
+        user = "alice";
+        program = "${lib.getExe pkgs.derisk} session --execute";
+        environment.WLR_RENDERER = "pixman";
+      };
+      # derisk runs it to learn when nobody uses the session (desktop.nix).
+      environment.systemPackages = [ pkgs.swayidle ];
+      systemd.tmpfiles.settings.derisk = {
+        "/home/alice/.config".d.user = "alice";
+        "/home/alice/.config/derisk".d.user = "alice";
+        "/home/alice/.config/derisk/settings.conf".C = {
+          user = "alice";
+          mode = "0644";
+          argument = "${pkgs.writeText "settings.conf" ''
+            power.dim_after_min = 0
+            power.lock_after_min = 1
+            power.suspend_after_min = 1
+          ''}";
+        };
+      };
+
+      # Something the person waits for, as Windows' setup is.
+      systemd.user.services.work = {
+        wants = [ "losos-stay-awake@work.service" ];
+        serviceConfig = {
+          Type = "exec";
+          ExecStart = "${lib.getExe' pkgs.coreutils "sleep"} infinity";
+        };
+      };
+      systemd.services.systemd-suspend.serviceConfig.ExecStart = [
+        ""
+        "${lib.getExe' pkgs.coreutils "touch"} /run/suspended"
+      ];
+
+      virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+      hardware.graphics.enable = true;
+      virtualisation.memorySize = 3072;
+      virtualisation.cores = 2;
+    };
+
+  testScript = ''
+    def alice(command):
+        return machine.succeed(f"systemctl --user --machine=alice@ {command}")
+
+
+    LOCKS = "systemd-inhibit --list --no-legend --no-pager"
+    LOCKED = "loginctl list-sessions --no-legend | awk '$3 == \"alice\" { print $1 }' | xargs -n1 loginctl show-session -P LockedHint | grep -qx yes"
+
+    # Without KVM everything takes minutes, and cage can start before udev has
+    # given the display to the seat, so it is started again after that.
+    machine.wait_for_unit("multi-user.target")
+    machine.succeed("udevadm settle")
+    machine.succeed("systemctl restart cage-tty1.service")
+    machine.wait_for_unit("user@1000.service", timeout=600)
+    alice("start work.service")
+    machine.wait_until_succeeds(f"{LOCKS} | grep block-weak | grep -q 'work is at work'", timeout=120)
+
+    with subtest("the session locks, and does not suspend, while the work goes on"):
+        machine.wait_until_succeeds(LOCKED, timeout=1200)
+        # Due at the same minute as the lock, and looked at again after one.
+        machine.sleep(150)
+        machine.screenshot("locked")
+        machine.fail("test -e /run/suspended")
+
+    with subtest("it suspends once the work is done"):
+        alice("stop work.service")
+        machine.wait_until_fails(f"{LOCKS} | grep -q block-weak", timeout=60)
+        machine.fail("systemctl --user --machine=alice@ is-failed losos-stay-awake@work.service")
+        machine.wait_until_succeeds("test -e /run/suspended", timeout=300)
+
+    with subtest("the person's own Suspend works during the work"):
+        machine.succeed("rm /run/suspended")
+        alice("start work.service")
+        machine.wait_until_succeeds(f"{LOCKS} | grep -q block-weak", timeout=60)
+        machine.succeed("systemd-run --machine=alice@ --user --wait systemctl suspend")
+        machine.wait_until_succeeds("test -e /run/suspended", timeout=120)
+  '';
+}
