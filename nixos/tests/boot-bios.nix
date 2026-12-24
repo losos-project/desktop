@@ -32,7 +32,8 @@ in
 
   testScript =
     { nodes, ... }:
-    image.disk nodes.machine
+    # Room for everything first boot makes except swap, which is the VM's 3G.
+    image.diskOfSize "46G" nodes.machine
     + ''
 
       machine.wait_for_unit("multi-user.target")
@@ -48,6 +49,10 @@ in
           machine.succeed("findmnt --kernel --types ext4 /")
           machine.succeed("findmnt --kernel /home")
           assert "ACTIVE" in machine.succeed("dmsetup info --target verity usr")
+
+      with subtest("A disk with no room for swap starts without it"):
+          machine.fail("lsblk --noheadings --output PARTLABEL /dev/vda | grep losos-swap")
+          machine.succeed('test -z "$(swapon --show --noheadings)"')
 
       with subtest("The ESP is mounted without EFI to name it"):
           esp = machine.succeed("bootctl --print-esp-path").strip()
@@ -88,7 +93,14 @@ in
           )
           machine.succeed("udevadm settle")
           machine.succeed("mkfs.ext4 -q /dev/vdb1")
-          machine.succeed("mount /dev/vdb1 /mnt && touch /mnt/other-disk && umount /mnt")
+          # mount asks udev for the type first, which until it has looked
+          # again knows this partition only as an empty one.
+          machine.succeed("udevadm settle")
+          machine.succeed(
+              "mount --mkdir /dev/vdb1 /run/other",
+              "touch /run/other/other-disk",
+              "umount /run/other",
+          )
 
       with subtest("A counted UKI is blessed once it boots"):
           # The name sysupdate gives a new UKI (update.nix).
