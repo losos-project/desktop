@@ -469,7 +469,7 @@ impl Router {
             self.give_back(&name);
         }
         if route == Route::Hub {
-            if let Err(e) = ports::configure(dir, device.configuration) {
+            if let Err(e) = ports::configure(dir, &device) {
                 warn!(busid = %name, error = %e, "cannot configure a hub");
                 return;
             }
@@ -502,7 +502,7 @@ impl Router {
             return;
         }
         if route == Route::Host {
-            if let Err(e) = ports::configure(dir, device.configuration) {
+            if let Err(e) = ports::configure(dir, &device) {
                 warn!(busid = %name, error = %e, "cannot configure a device for the host");
             }
             info!(busid = %name, name = %device.name, "kept on the host");

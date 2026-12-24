@@ -15,9 +15,9 @@ pub struct Descriptors {
     pub class: u8,
     pub subclass: u8,
     pub protocol: u8,
-    /// The first configuration's bConfigurationValue.
+    /// The bConfigurationValue of the configuration read.
     pub configuration: u8,
-    /// The first configuration's interfaces, in order.
+    /// That configuration's interfaces, in order.
     pub interfaces: Vec<Interface>,
 }
 
@@ -36,43 +36,50 @@ impl Kind {
 }
 
 impl Descriptors {
-    /// Parses the device descriptor and the first configuration's
-    /// interfaces out of sysfs's `descriptors`.
+    /// Parses the device descriptor out of sysfs's `descriptors`, and the
+    /// interfaces of the configuration numbered `active`, or of the first
+    /// for a device that is in none.
     #[must_use]
-    pub fn parse(raw: &[u8]) -> Option<Self> {
+    pub fn parse(raw: &[u8], active: Option<u8>) -> Option<Self> {
         // Always 18 bytes in sysfs, whatever length it claims.
         let (device, rest) = raw.split_at_checked(18)?;
         if device[0] < 18 || !Kind::Device.is(device) {
             return None;
         }
+        let first = rest.get(5).copied().unwrap_or_default();
         Some(Self {
             class: device[4],
             subclass: device[5],
             protocol: device[6],
-            configuration: rest.get(5).copied().unwrap_or_default(),
-            interfaces: Self::interfaces(&Self::first_configuration(rest, device[17])),
+            configuration: active.unwrap_or(first),
+            interfaces: Self::configuration(rest, device[17], active),
         })
     }
 
-    /// The descriptors of the first of `count` configurations. The kernel
-    /// passes over a configuration descriptor inside another, so with more
-    /// of them than configurations, the second begins at the last one that
-    /// leaves enough for the rest. wTotalLength says nothing: the kernel
-    /// goes by the one it was given when it first asked.
-    fn first_configuration(rest: &[u8], count: u8) -> Vec<&[u8]> {
-        let mut all: Vec<&[u8]> = Self::split(rest).collect();
+    /// The interfaces of one of `count` configurations. The kernel passes
+    /// over a configuration descriptor inside another, so with more of them
+    /// than configurations, one goes on for as many more as may be inside.
+    /// wTotalLength says nothing: the kernel goes by the one it was given
+    /// when it first asked.
+    fn configuration(rest: &[u8], count: u8, active: Option<u8>) -> Vec<Interface> {
+        let all: Vec<&[u8]> = Self::split(rest).collect();
         let starts: Vec<usize> = (0..all.len())
             .filter(|&i| Kind::Configuration.is(all[i]))
             .collect();
-        let others = usize::from(count.max(1)) - 1;
         if starts.first() != Some(&0) {
             return Vec::new();
         }
-        if others > 0 {
-            let second = starts.len().saturating_sub(others).max(1);
-            all.truncate(starts.get(second).copied().unwrap_or(all.len()));
-        }
-        all
+        let inside = starts.len().saturating_sub(count.max(1).into());
+        let wanted = |&(nth, &start): &(usize, &usize)| match active {
+            Some(number) => all[start].get(5) == Some(&number),
+            None => nth == 0,
+        };
+        (starts.iter().enumerate().filter(wanted))
+            .flat_map(|(nth, &start)| {
+                let end = starts.get(nth + inside + 1);
+                Self::interfaces(&all[start..end.copied().unwrap_or(all.len())])
+            })
+            .collect()
     }
 
     /// The descriptors in `rest`. One longer than what is left, or shorter

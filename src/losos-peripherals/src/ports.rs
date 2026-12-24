@@ -20,6 +20,8 @@ use std::io;
 use std::os::fd::AsRawFd;
 use std::path::Path;
 
+use crate::usb::Device;
+
 /// _IOR('U', 24, unsigned int) and _IOR('U', 25, unsigned int), from
 /// linux/usbdevice_fs.h.
 const USBDEVFS_CLAIM_PORT: libc::c_ulong = 0x8004_5518;
@@ -95,16 +97,20 @@ pub fn parent_port(busid: &str) -> Option<(String, u32)> {
     }
 }
 
-/// Configures a device on a claimed port, as the kernel would have:
-/// interfaces appear and their drivers bind. The value is written as the
-/// device gives it, 0 too, which the kernel takes for a configuration
-/// numbered 0: any other would be another configuration's.
-pub fn configure(dir: &Path, configuration: u8) -> io::Result<()> {
-    let current = fs::read_to_string(dir.join("bConfigurationValue")).unwrap_or_default();
-    if current.trim().parse::<u8>().unwrap_or(0) != 0 {
+/// Configures the device at sysfs `dir` as `device` was judged, as the
+/// kernel would have: interfaces appear and their drivers bind.
+pub fn configure(dir: &Path, device: &Device) -> io::Result<()> {
+    let attr = |name: &str| fs::read_to_string(dir.join(name)).map(|s| s.trim().to_owned());
+    // One pulled out meanwhile leaves its place to whatever comes next.
+    if attr("devnum")? != device.devnum.to_string() {
+        return Err(io::Error::other("another device has taken its place"));
+    }
+    // Empty while it is in none. 0 is one a few devices number so.
+    let wanted = device.configuration.to_string();
+    if attr("bConfigurationValue")? == wanted {
         return Ok(());
     }
-    fs::write(dir.join("bConfigurationValue"), configuration.to_string())
+    fs::write(dir.join("bConfigurationValue"), wanted)
 }
 
 #[cfg(test)]
@@ -119,18 +125,30 @@ mod tests {
     }
 
     #[test]
-    fn configures_by_the_value_the_device_gives() {
-        let dir = std::env::temp_dir().join(format!("losos-ports-{}", std::process::id()));
+    fn a_device_is_configured_as_it_was_judged() {
+        let dir = std::env::temp_dir().join(format!("losos-configure-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let value = dir.join("bConfigurationValue");
-        for wanted in [0, 1, 7] {
-            fs::write(&value, "").unwrap();
-            configure(&dir, wanted).unwrap();
-            assert_eq!(fs::read_to_string(&value).unwrap(), wanted.to_string());
+        let device = |devnum, configuration| Device {
+            devnum,
+            configuration,
+            ..Device::default()
+        };
+        fs::write(dir.join("devnum"), "7\n").unwrap();
+        for (active, judged, then) in [
+            ("", 1, "1"),
+            ("", 0, "0"),
+            ("2\n", 1, "1"),
+            ("1\n", 1, "1\n"),
+        ] {
+            fs::write(&value, active).unwrap();
+            configure(&dir, &device(7, judged)).unwrap();
+            assert_eq!(fs::read_to_string(&value).unwrap(), then);
         }
-        // Configured already: left as it is.
-        configure(&dir, 1).unwrap();
-        assert_eq!(fs::read_to_string(&value).unwrap(), "7");
+        // Another device, at the same port since.
+        fs::write(&value, "").unwrap();
+        assert!(configure(&dir, &device(6, 1)).is_err());
+        assert_eq!(fs::read_to_string(&value).unwrap(), "");
         fs::remove_dir_all(&dir).unwrap();
     }
 }

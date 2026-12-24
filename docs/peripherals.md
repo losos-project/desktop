@@ -48,8 +48,9 @@ before udev acts on them, and moves each device one of two ways:
   router parses the descriptors itself, and counts every interface the kernel
   would bind a driver to, including one that has no alternate setting 0. Then
   it either gives the port back to the kernel, for a device the host keeps, or
-  has libvirt pass the device to its machine. It judges a device by its first
-  configuration, which is the one it configures on the host.
+  has libvirt pass the device to its machine. It judges a device by the
+  configuration the device is in, or else by its first, which is then the one it
+  configures on the host.
 - A device in sys-usb reaches its machine over USB/IP on vsock. The kernel's
   `usbip-host` in sys-usb and `vhci-hcd` in the receiving machine each only
   need a stream socket, which vsock is. The router connects to both and copies
