@@ -206,6 +206,8 @@ in
       # the real ones.
       losos.serviceMachines.losos-tor-gateway.module = {
         services.tor.settings."%include" = "${network}/network.conf";
+        # What Tor said in there, for the console log the failure below shows.
+        services.journald.settings.Journal.ForwardToConsole = true;
       };
 
       virtualisation = {
