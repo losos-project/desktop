@@ -25,11 +25,14 @@ such as swap or an encrypted volume.
 ## In Files
 
 On the host, `losos-files-host` mounts each volume for the person whose
-session is in front, under `/run/media/<user>/<name>`. It uses sshfs, with
+session is in front, under `/run/media/<user>/<name>`. The folder
+`/run/media/<user>` is root's: the person can open it but not change what
+is in it, because root mounts there. It uses sshfs, with
 OpenSSH's `sftp-server` in the machine at the other end of a
 `losos-vm-call` connection. The name is the volume's label. The files show
 as the person's own, and the kernel checks access as it would for their
-own files.
+own files. No program on a volume can be started from there; copy it to the
+home first.
 
 `losos-files eject <name>` unmounts a volume and tells the kernel the drive
 is going, so it can be pulled out. `losos-files list` lists what is

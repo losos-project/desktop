@@ -209,6 +209,9 @@
         host.succeed(f"{virsh} domstate sys-portal | grep -q running")
         # The person picked it on the host: the title is the app's own.
         host.succeed("grep -qx Open /home/alice/.portal-test-titles")
+        # Their drives' folder is root's; that alice reads it in there is the stand-in's part.
+        host.succeed("test \"$(stat -c '%U %a' /run/media/alice)\" = 'root 750'")
+        host.fail("su alice -c 'mkdir /run/media/alice/mine'")
 
     with step("an app in a machine gets a copy, and its save reaches the host"):
         host.succeed("systemctl start losos-service-machine-app.service")

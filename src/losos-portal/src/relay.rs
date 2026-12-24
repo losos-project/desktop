@@ -495,11 +495,12 @@ impl Relay {
         std::fs::create_dir_all(PERSON_DIR)?;
         std::fs::write(Path::new(PERSON_DIR).join("person"), person_line(person))?;
         let media = Path::new("/run/media").join(&person.name);
-        if !media.exists() {
-            std::fs::create_dir_all(&media)?;
-            std::os::unix::fs::chown(&media, Some(person.uid), Some(person.gid))?;
-            std::fs::set_permissions(&media, std::fs::Permissions::from_mode(0o750))?;
-        }
+        // Root's, for the person to go through and not to change, as root
+        // mounts drives in it by their path. Set each time: udisks may have
+        // made it, readable by an ACL that the portal machine does not see.
+        std::fs::create_dir_all(&media)?;
+        std::os::unix::fs::chown(&media, Some(0), Some(person.gid))?;
+        std::fs::set_permissions(&media, std::fs::Permissions::from_mode(0o750))?;
         let devices = Path::new("/run/losos-service-machines")
             .join(&self.config.machine)
             .join("devices");

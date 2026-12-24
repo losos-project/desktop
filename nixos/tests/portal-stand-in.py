@@ -18,6 +18,8 @@ def seen(title):
 class Chooser(dbus.service.Object):
     @dbus.service.method("org.freedesktop.impl.portal.FileChooser", in_signature="osssa{sv}", out_signature="ua{sv}")
     def OpenFile(self, handle, app_id, parent, title, options):
+        # The person's drives, which the dialog shows; not readable, no answer.
+        os.listdir("/run/media/" + os.path.basename(home))
         seen(title)
         picked = "/Documents/project" if options.get("directory", False) else "/Documents/report.txt"
         return (0, {"uris": dbus.Array(["file://" + home + picked], signature="s")})
