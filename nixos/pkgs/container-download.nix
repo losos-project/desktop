@@ -34,8 +34,9 @@ writeTextFile {
     host=''${*: -1}
     host=''${host#*://}
     host=''${host%%[/:]*}
+    # A minute, as in container-pull.nix: the name alone can take 20 seconds.
     reachable() {
-      timeout 10 bash -c ": < /dev/tcp/$1/443" 2> /dev/null
+      timeout 60 bash -c ": < /dev/tcp/$1/443" 2> /dev/null
     }
 
     # dockur stops a download by a signal to this process. 7 is what aria2c
