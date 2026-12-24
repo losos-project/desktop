@@ -14,11 +14,11 @@ use std::process::ExitCode;
 use miette::{IntoDiagnostic, Result, bail, miette};
 use tracing_subscriber::EnvFilter;
 
-use losos_windows_installer::config;
 use losos_windows_installer::guid::Guid;
 use losos_windows_installer::install::{self, Boot, Console};
 use losos_windows_installer::layout::{self, GIB};
 use losos_windows_installer::release::{self, Arch, Release, Source};
+use losos_windows_installer::{config, signature};
 
 const USAGE: &str = "\
 usage: losos-windows-installer [--size GB] [--release DIR] [--channel URL] [--dry-run] [--yes] [--insecure-no-verify]
@@ -134,7 +134,7 @@ fn settings(o: &Options) -> Result<Settings> {
 fn choose_release(s: &Settings, cache: &std::path::Path) -> Result<Release> {
     let (sums, signature) = s.source.manifest(cache)?;
     match &s.keyring {
-        Some(keyring) => release::verify_signature(&sums, &signature, keyring)?,
+        Some(keyring) => signature::verify_signature(&sums, &signature, keyring)?,
         // What is written to the disk and the boot chain is not taken on
         // the word of an unsigned manifest unless the person says so, and
         // says it again here.

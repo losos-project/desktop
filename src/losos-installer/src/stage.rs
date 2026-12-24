@@ -15,10 +15,8 @@
 //! boot creates root, `/home` and swap, everything after the /usr slots is
 //! free, and those need 12 GiB of it, much more than a release takes. So the
 //! files go into a scratch partition there ([`Scratch`]), which
-//! [`crate::github::Mirror`] serves to sysupdate from 127.0.0.1. sysupdate
-//! checks the signature and every hash exactly as before, and the scratch
-//! partition is removed afterwards, leaving the free space first boot
-//! expects.
+//! [`crate::github::Mirror`] serves to sysupdate from 127.0.0.1, and it is
+//! removed afterwards, leaving the free space first boot expects.
 //!
 //! Only what the transfers will read is fetched: a release also carries the
 //! installer ISO, the disk image and the other architecture's files.
@@ -30,13 +28,13 @@ use std::thread;
 
 use crate::github::File;
 use crate::install::{Event, command};
+use crate::signature::SIGNATURE;
 
 /// aria2 refuses more connections to one server than this
 /// (`max-connection-per-server`).
 pub const MAX_CONNECTIONS: usize = 16;
 
-/// The partition label of the scratch partition, so a person who finds one
-/// left by an install that was cut off can tell what it is.
+/// The scratch partition's label, which says what one left behind is.
 pub const SCRATCH_LABEL: &str = "losos-download";
 
 /// How many connections aria2 opens per file: one per hardware thread, as
@@ -119,7 +117,7 @@ pub fn version_of(pattern: &str, name: &str) -> Option<String> {
     walk(pattern.as_bytes(), name.as_bytes(), &mut version).then(|| version.unwrap_or_default())
 }
 
-/// The files of `files` sysupdate will read: the manifest and its signature,
+/// The files of `files` an install reads: the manifest and its signatures,
 /// and each transfer's file of `version`, or of the newest version every
 /// transfer has a file of when `version` is `None`.
 pub fn wanted(
@@ -165,6 +163,8 @@ pub fn wanted(
             .ok_or_else(|| format!("the release has no {name}"))?;
         picked.insert(name.to_owned(), file.clone());
     }
+    let signature = files.get_key_value(SIGNATURE);
+    picked.extend(signature.map(|(name, file)| (name.clone(), file.clone())));
     for (v, name) in per_pattern.iter().flatten() {
         if *v == chosen {
             picked.insert((*name).clone(), files[*name].clone());
