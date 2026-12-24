@@ -240,20 +240,15 @@
           # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
           storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
         }
-        # Boots the image under QEMU and checks the systemd pieces are actually
-        # in place. Needs KVM, which the test driver asks for, so a builder
-        # without it refuses rather than running for hours.
+        # The image itself, started under QEMU. This and every VM test below
+        # needs KVM, which the test driver asks for, so a builder without it
+        # refuses rather than running for hours.
+        // import ./nixos/tests/boot-tests.nix { inherit self pkgs; }
         // {
-          boot = pkgs.testers.runNixOSTest (import ./nixos/tests/boot.nix { inherit self; });
           # losos-system asks for a password, and losos-vpn works, without root.
           admin-call = pkgs.testers.runNixOSTest (import ./nixos/tests/admin-call.nix { inherit common; });
           # Driver choice from facter's report (hardware.nix, nvidia.nix).
           hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
-          # The same image on a legacy BIOS, started by Limine (bios.nix).
-          boot-bios = pkgs.testers.runNixOSTest (import ./nixos/tests/boot-bios.nix { inherit self; });
-          # The same image with Secure Boot on: shim, the signed Limine and UKI,
-          # and the Security page's check passing (secure-boot.nix).
-          secure-boot = pkgs.testers.runNixOSTest (import ./nixos/tests/secure-boot.nix { inherit self; });
           # hibernate is gone with hibernate.nix: the locked-down kernel
           # refuses to hibernate (kernel-hardening.nix).
           # The start-up sound plays, and backwards at shutdown (boot-sound.nix).
