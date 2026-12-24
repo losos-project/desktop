@@ -15,10 +15,8 @@
 # of its tools channel in their session; and the Agent's desktop entry,
 # which opens it there.
 #
-# Sonne was here before it: the project's fork of Zed, with this agent
-# inside it. It took about half a gigabyte of /usr for an editor the Text
-# Editor and the Agent's own code view already cover, so it left the image
-# and its agent moved into derisk; it is not coming back.
+# Sonne, the project's fork of Zed with this agent inside, was here before.
+# It took half a gigabyte of /usr and is not coming back.
 {
   config,
   lib,
@@ -67,7 +65,8 @@ let
   # kept in the person's home, which homed encrypts in turn: what the Agent
   # keeps, Claude Code's sign-in among it, is as locked as the rest of
   # theirs whenever they are signed out. The balloon hands what the machine
-  # frees back to the host.
+  # frees back to the host. Without ACPI it finds its PCI devices switched
+  # off, the store's share among them, and never starts.
   domain = pkgs.writeText "agent.xml" ''
     <domain type='@TYPE@'>
       <name>@NAME@</name>
@@ -92,6 +91,7 @@ let
         <initrd>${guest.system.build.initialRamdisk}/${guest.system.boot.loader.initrdFile}</initrd>
         <cmdline>init=${guest.system.build.toplevel}/init ${toString guest.boot.kernelParams}</cmdline>
       </os>
+      <features><acpi/><apic/></features>
       @CPU@
       <on_poweroff>destroy</on_poweroff>
       <on_reboot>restart</on_reboot>
