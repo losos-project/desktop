@@ -138,7 +138,7 @@
   "src/losos-peripherals/src/guest.rs": 428,
   "src/losos-peripherals/src/host.rs": 1281,
   "src/losos-peripherals/src/route.rs": 308,
-  "src/losos-peripherals/src/usb.rs": 314,
+  "src/losos-peripherals/src/usb.rs": 237,
   "src/losos-portal/src/files.rs": 742,
   "src/losos-portal/src/forward.rs": 440,
   "src/losos-portal/src/lib.rs": 648,
