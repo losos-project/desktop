@@ -315,13 +315,13 @@
           # refusals, the offline fallback to homed and a password changed
           # at the box (company.nix).
           company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
-          # Windows app support's containers and macOS app support's question.
+          # Windows app support and macOS': their containers and questions,
+          # and downloads, setups and a Windows that outlast what cuts them off.
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
-          # How long such a setup lives: past its unit, a restart, a sign-out.
-          app-support-lifetime = pkgs.testers.runNixOSTest ./nixos/tests/app-support-lifetime.nix;
-          # What the guests in them download outlasts a network that is gone.
           container-download = pkgs.testers.runNixOSTest ./nixos/tests/container-download.nix;
+          app-support-lifetime = pkgs.testers.runNixOSTest ./nixos/tests/app-support-lifetime.nix;
+          windows-keep = import ./nixos/tests/windows-keep.nix { inherit pkgs; };
           # An idle PC locks, but suspends only after such a setup.
           stay-awake = pkgs.testers.runNixOSTest ./nixos/tests/stay-awake.nix;
           # The games machine's template lists both launchers, so the palette
