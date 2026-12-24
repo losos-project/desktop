@@ -32,7 +32,7 @@ let
   ];
 
   setup = pkgs.writeShellScript "derisk-setup" ''
-    ${lib.getExe pkgs.derisk} setup || exec ${consoleWizard}
+    ${config.losos.desktop.deriskCommand} setup || exec ${consoleWizard}
   '';
 in
 {
@@ -106,7 +106,10 @@ in
       "systemd-homed-firstboot.service"
       "getty@tty1.service"
     ];
-    wants = [ "systemd-homed.service" ];
+    wants = [
+      "systemd-homed.service"
+      "losos-kms.service"
+    ];
     conflicts = [ "getty@tty1.service" ];
 
     # userdbctl, localectl, timedatectl and homectl; and glibc's `locale`,

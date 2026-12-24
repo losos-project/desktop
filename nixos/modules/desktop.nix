@@ -10,6 +10,7 @@
 # its compositor takes the seat's GPU and input devices from logind and
 # scans out through DRM/KMS, for the login screen and the session alike.
 {
+  config,
   lib,
   pkgs,
   ...
@@ -23,18 +24,8 @@ let
   # there is nothing left for a kiosk compositor to do underneath it.
   derisk = lib.getExe pkgs.derisk;
 
-  # losos-kms writes the card it picked here before the display manager
-  # starts. derisk starts the greeter and each session through PAM, whose
-  # environment is built from pam's own list, not from this service's, so the
-  # file is sourced by the command both of them exec rather than set on the
-  # display manager. Without a choice the file is absent and mcsapi selects.
-  kmsDeviceEnv = "/run/losos/kms/device.env";
-  deriskWithKms = pkgs.writeShellScript "derisk-with-kms" ''
-    [ ! -r "${kmsDeviceEnv}" ] || . "${kmsDeviceEnv}"
-    # Present only when losos.desktop.gpuRendering asks for the card (kms.nix).
-    [ ! -r /etc/losos/renderer.env ] || . /etc/losos/renderer.env
-    exec "${derisk}" "$@"
-  '';
+  # The same, with the card losos-kms picked (kms.nix).
+  deriskWithKms = config.losos.desktop.deriskCommand;
 in
 {
   # derisk is the display manager too: `derisk display-manager` runs as root
