@@ -56,6 +56,13 @@ Add an Upstash Redis database to the Vercel project from the
 Marketplace. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, and
 `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` work too. Without a
 database, the proxy answers pings with both screens off and counts nothing.
+
+Set `PING_KEY` to a long random secret, such as the output of
+`openssl rand -hex 32`. The proxy counts each id keyed with it. Without it, the
+count takes ids as they are given, and someone who picks them carefully can
+make one machine count as very many. Setting or changing the key in the middle
+of a month counts that month's people a second time.
+
 `CHOICE_SCREENS_AT` sets the monthly threshold, 45000000 by default.
 `CHOICE_SCREENS_DAILY_AT` sets a threshold in daily EU pings by distinct
 user, with none by default. `CHOICE_SCREENS=on` or `off` forces both screens
