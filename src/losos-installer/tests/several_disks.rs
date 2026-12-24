@@ -138,4 +138,15 @@ fn no_disk_is_erased_when_another_cannot_be() {
 
     let (installed, log) = install_beside("there");
     assert!(installed, "{log:#?}");
+    // Every partition's and file system's UUID is its own, in the second
+    // install of a session too.
+    let repart: Vec<&String> = log
+        .iter()
+        .filter(|line| line.starts_with("systemd-repart"))
+        .collect();
+    assert_eq!(repart.len(), 3, "{log:#?}");
+    assert!(
+        repart.iter().all(|line| line.contains("--seed=random")),
+        "{repart:#?}"
+    );
 }
