@@ -100,7 +100,7 @@ new key reaches it inside a release the old one signed:
 
    ```sh
    for cadence in weekly monthly yearly; do
-     gh workflow run ci.yml --repo losos-project/desktop --ref nightly-<version> -f cadence=$cadence
+     gh workflow run ci.yml --repo losos-project/desktop --ref nightly-<YYYYMMDD>T<HHMM> -f cadence=$cadence
    done
    ```
 
@@ -138,7 +138,7 @@ stay green, and every machine that carries the key would refuse the release.
 Replace it as above, but wait days in step 2, not months. Do not delete
 `LOSOS_RELEASE_KEY` first: the old key has to sign the releases that carry the
 new one. After step 3, start the slower cadences by hand again, on the first
-nightly the new key signed. A machine trusts the leaked key until it runs a
+nightly built from the commit that merged step 3 or a later one. A machine trusts the leaked key until it runs a
 release without it, and until then the GPG signature protects it.
 
 If the key may have leaked from CI, replace the update key with it, since the

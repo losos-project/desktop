@@ -10,6 +10,10 @@ use crate::config;
 
 /// The file holding the release key's signature, 64 raw bytes.
 pub const NAME: &str = "SHA256SUMS.sig";
+pub const MISSING: &str = "the release carries no signature by the LosOS Desktop release key";
+
+/// `SHA256SUMS` and its GPG signature.
+pub type Manifest = (Vec<u8>, Vec<u8>);
 
 /// The Ed25519 keys a release may be signed with: one, or two while it is
 /// being replaced.
@@ -151,7 +155,7 @@ MCowBQYDK2VwAyEAkHgNZLDV4cWaUSMIVtOGxXPmY4BfJjg9j9m+uJzH02Y=
         std::fs::write(dir.join("SHA256SUMS"), MANIFEST).unwrap();
         std::fs::write(dir.join("SHA256SUMS.gpg"), SIGNATURE).unwrap();
         let release = Source::Directory(dir.clone());
-        let read = |keys| release.manifest(&dir, keys);
+        let read = |keys| release.manifest_signed_by(&dir, keys);
         assert!(read(None).is_ok());
         assert!(read(Some(&keys)).is_err());
         std::fs::write(dir.join(NAME), RELEASE_SIGNATURE).unwrap();

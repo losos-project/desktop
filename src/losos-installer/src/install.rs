@@ -230,8 +230,8 @@ fn ghcr_refs(release: &GitHub) -> (String, String) {
 /// before the disk is erased.
 ///
 /// A missing registry image falls through to the channel index. When every
-/// source refuses, the install stops here and the partition table is left
-/// as it was.
+/// source refuses, the partition table is left as it was. A registry image's
+/// signature is only checked once it is pulled, onto the new partitions.
 fn confirm_source(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
     if let Some(dir) = plan.local.as_deref().filter(|dir| has_release(dir)) {
         let mut files = Held { dir }.files()?;
