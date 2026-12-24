@@ -3,7 +3,8 @@
 # nixpkgs' own crun for every other container.
 #
 # The patch lets a machine have some of the host's sockets, which nixpkgs'
-# crun has no way to say, and has passt listen on nothing: an app's machine
+# crun has no way to say, has the machine end when its container is stopped,
+# which it ignored, and has passt listen on nothing: an app's machine
 # is not a server, and listening on every port, crun's way, takes more open
 # files than a person may have.
 {

@@ -73,6 +73,11 @@
     def shell(script):
         return f"flatpak run --command=sh org.losos.Probe -c {shlex.quote(script)}"
 
+    def gone():
+        """No machine runs, nor anything that ran beside one."""
+        machine.wait_until_fails("pgrep -l -u alice 'VM:|conmon|passt|xdg-dbus-proxy'", timeout=30)
+        machine.wait_until_fails(typed("podman ps --all --quiet | grep ."), timeout=30)
+
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("flatpak-flathub.service")
     machine.succeed(
@@ -137,9 +142,17 @@
                 + shlex.quote(session + "exec " + shell("exec sleep 601"))
             )
             machine.sleep(20)
-            machine.succeed("systemctl is-active long.service", "systemctl stop long.service")
-            machine.wait_until_fails("pgrep -f 'sleep 60[1]'", timeout=60)
-            assert alice("podman ps --quiet").strip() == ""
+            machine.succeed("systemctl is-active long.service")
+            # Well before systemd would kill what is left, after 90 seconds.
+            machine.succeed("systemctl stop long.service", timeout=30)
+            gone()
+
+        with subtest("killed, it does too"):
+            # In the foreground, timeout kills the launcher alone.
+            killed = "timeout --foreground --signal=KILL 25 " + shell("echo up; exec sleep 602")
+            status, out = machine.execute(typed(killed), timeout=300)
+            assert status == 137 and "up" in out, f"{status}: {out}"
+            gone()
     else:
         print("no nested KVM here: the app was not opened")
   '';

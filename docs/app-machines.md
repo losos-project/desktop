@@ -27,7 +27,8 @@ Every other `flatpak` command, such as `install` or `list`, is Flatpak's own.
 
 In a terminal, `flatpak run` is the app's: it gets a terminal of the same
 size, or pipes when its input and output are pipes, and its exit status comes
-back. Ctrl-C reaches it, and interrupting `flatpak` ends the machine.
+back. Ctrl-C reaches it, and the machine ends when `flatpak` does, whatever
+ends that: a signal, or logging out.
 
 ## What the app reaches
 
