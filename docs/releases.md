@@ -63,9 +63,9 @@ release is a full release, and only a yearly one is marked as the
 repository's latest release on GitHub.
 
 No release goes out unless its image starts. CI's `start` job starts it twice
-under UEFI and twice on a legacy BIOS, and waits for the login screen each time
-(`nixos/tests/start.nix`). If that fails, nothing is pushed or published, and
-the run is red.
+under UEFI and twice on a legacy BIOS, and waits for the first-boot setup, then
+for the login screen (`nixos/tests/start.nix`). If that fails, nothing is
+pushed or published, and the run is red.
 
 A push to main publishes a nightly once its build finishes, but the
 next push cancels that build, and a push that leaves the image alone starts
