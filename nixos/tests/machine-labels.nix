@@ -146,7 +146,7 @@ in
               f"ip netns exec {name} dhcp-once",
           )
           # libvirt keeps the leases itself, not in a file of dnsmasq's.
-          lease = f"virsh net-dhcp-leases default --mac {mac} | grep -o '192[.]168[.]122[.][0-9]*'"
+          lease = f"virsh net-dhcp-leases default --mac {mac} | grep -o '10[.]139[.]122[.][0-9]*'"
           machine.wait_until_succeeds(lease, timeout=30)
           address = machine.succeed(lease).strip()
           machine.wait_until_succeeds(
@@ -155,7 +155,7 @@ in
           )
           machine.succeed(
               f"ip -n {name} addr add {address}/24 dev eth0",
-              f"ip -n {name} route add default via 192.168.122.1",
+              f"ip -n {name} route add default via 10.139.122.1",
           )
           return address
 
@@ -176,19 +176,19 @@ in
       # does not depend on a resolver past it.
       machine.succeed(
           "virsh net-update default add dns-host"
-          " \"<host ip='192.168.122.50'><hostname>known.test</hostname></host>\" --live"
+          " \"<host ip='10.139.122.50'><hostname>known.test</hostname></host>\" --live"
       )
 
       with subtest("a red machine gets DHCP, DNS and the internet, and nothing else"):
           hook("red", "started", definition("red", port="lab-red"))
           red_ip = stand_in("red", "lab-red", macs["red"])
           for tcp in ["", "+tcp"]:
-              answer = machine.succeed(f"ip netns exec red dig {tcp} +short +tries=1 +time=3 @192.168.122.1 known.test")
-              assert answer.strip() == "192.168.122.50", answer
+              answer = machine.succeed(f"ip netns exec red dig {tcp} +short +tries=1 +time=3 @10.139.122.1 known.test")
+              assert answer.strip() == "10.139.122.50", answer
           reaches("red", "${internetAddress}")
           not_reaches("red", "${lan}")
-          not_reaches("red", "192.168.122.1")
-          machine.fail("ip netns exec red curl -sf --max-time 3 http://192.168.122.1:8000/")
+          not_reaches("red", "10.139.122.1")
+          machine.fail("ip netns exec red curl -sf --max-time 3 http://10.139.122.1:8000/")
           internet.succeed(
               "python3 -c 'import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); "
               "s.bind((\"${lan}\",67)); s.settimeout(3); open(\"/tmp/udp67.ready\",\"w\").close(); "
@@ -205,10 +205,10 @@ in
       with subtest("a blue machine reaches the host, the LAN and the internet"):
           hook("blue", "started", definition("blue", port="lab-blue"))
           blue_ip = stand_in("blue", "lab-blue", macs["blue"])
-          reaches("blue", "192.168.122.1")
+          reaches("blue", "10.139.122.1")
           reaches("blue", "${lan}")
           reaches("blue", "${internetAddress}")
-          machine.succeed("ip netns exec blue curl -sf --max-time 3 http://192.168.122.1:8000/")
+          machine.succeed("ip netns exec blue curl -sf --max-time 3 http://10.139.122.1:8000/")
 
       hook("blue2", "started", definition("blue", port="lab-blue2", mac=macs["blue2"]))
       blue2_ip = stand_in("blue2", "lab-blue2", macs["blue2"])
@@ -246,7 +246,7 @@ in
               f"src=bytes.fromhex('{macs['red'].replace(':', ''')}'); "
               f"sha=bytes.fromhex('{macs['red'].replace(':', ''')}'); "
               f"spa=socket.inet_aton('{blue_ip}'); "
-              "tha=b'\\x00'*6; tpa=socket.inet_aton('192.168.122.1'); "
+              "tha=b'\\x00'*6; tpa=socket.inet_aton('10.139.122.1'); "
               "s.send(b'\\xff'*6+src+b'\\x08\\x06'+"
               "struct.pack('!HHBBH',1,0x0800,6,4,1)+sha+spa+tha+tpa)"
           )
@@ -263,7 +263,7 @@ in
               f"src=bytes.fromhex('{macs['blue'].replace(':', ''')}'); "
               "dst=b'\\xff'*6; "
               "ip=struct.pack('!BBHHHBBH4s4s',0x45,0,28,0,0,64,17,0,"
-              "socket.inet_aton('192.168.122.20'),socket.inet_aton('203.0.113.1')); "
+              "socket.inet_aton('10.139.122.20'),socket.inet_aton('203.0.113.1')); "
               "udp=struct.pack('!HHHH',12345,9,8,0); "
               "s.send(dst+src+b'\\x08\\x00'+ip+udp)"
           )
@@ -342,9 +342,9 @@ in
           machine.fail(f"ip -6 neigh show to {blue_ip6} dev virbr0 | grep -q .")
 
       with subtest("trusted peer traffic routed through the gateway stays isolated"):
-          machine.succeed(f"ip -n blue route add {green_ip}/32 via 192.168.122.1")
+          machine.succeed(f"ip -n blue route add {green_ip}/32 via 10.139.122.1")
           not_reaches("blue", green_ip)
-          machine.succeed(f"ip -n blue route add {red_ip}/32 via 192.168.122.1")
+          machine.succeed(f"ip -n blue route add {red_ip}/32 via 10.139.122.1")
           not_reaches("blue", red_ip)
           machine.succeed(f"ip -n blue route del {green_ip}/32")
           machine.succeed(f"ip -n blue route del {red_ip}/32")

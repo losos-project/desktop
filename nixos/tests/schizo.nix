@@ -287,9 +287,9 @@ in
             "ip netns add guest",
             "ip link add vnet-test type veth peer name eth0 netns guest",
             "ip link set vnet-test master virbr0 up",
-            "ip -n guest addr add 192.168.122.50/24 dev eth0",
+            "ip -n guest addr add 10.139.122.50/24 dev eth0",
             "ip -n guest link set eth0 up",
-            "ip -n guest route add default via 192.168.122.1",
+            "ip -n guest route add default via 10.139.122.1",
         )
         machine.wait_until_succeeds(
             "ip netns exec guest curl -sf --max-time 60 http://${webIp}/ | grep -qx ${webIp}", timeout=600
