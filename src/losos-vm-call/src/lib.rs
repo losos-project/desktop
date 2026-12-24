@@ -8,6 +8,9 @@
 use std::io::{self, Read, Write};
 use std::path::Path;
 
+mod ports;
+pub use ports::{next_ports, PRIVILEGED_PORTS};
+
 /// The caller's arguments, each ended by a NUL. Always the first frame.
 pub const ARGS: u8 = b'A';
 /// A piece of the caller's standard input.
@@ -28,13 +31,6 @@ pub const EXIT: u8 = b'X';
 /// The most one frame carries. Arguments are a few hundred bytes, and pipe
 /// reads come in pieces of 64 KiB at most.
 pub const MAX_FRAME: u32 = 1 << 20;
-
-/// The highest port the host side calls from. Linux lets only a process with
-/// CAP_NET_BIND_SERVICE bind a vsock port below 1024, so a machine that
-/// sees a call from one knows root on the host made it, and refuses any
-/// other: an unprivileged host process can open a vsock connection to any
-/// machine, but not from such a port.
-pub const PRIVILEGED_PORTS: std::ops::RangeInclusive<u32> = 512..=1023;
 
 /// The vsock address of the host, the only peer a machine takes calls from.
 pub const HOST_CID: u32 = 2;
