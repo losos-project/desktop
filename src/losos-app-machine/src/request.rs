@@ -5,30 +5,6 @@ use miette::Result;
 use crate::names::AppId;
 use crate::tool::Reason;
 
-/// Options of `flatpak run` whose value may be an argument of its own.
-#[derive(Clone, Copy)]
-enum Valued {
-    Arch,
-    Branch,
-    Command,
-    Cwd,
-}
-
-impl Valued {
-    const fn all() -> [Self; 4] {
-        [Self::Arch, Self::Branch, Self::Command, Self::Cwd]
-    }
-
-    const fn option(self) -> &'static str {
-        match self {
-            Self::Arch => "--arch",
-            Self::Branch => "--branch",
-            Self::Command => "--command",
-            Self::Cwd => "--cwd",
-        }
-    }
-}
-
 /// `flatpak run <options> <app> <arguments>`.
 #[derive(Debug, PartialEq)]
 pub struct Request {
@@ -40,16 +16,24 @@ pub struct Request {
 }
 
 impl Request {
+    /// Whether it is Flatpak's help that is asked for. After the app, the
+    /// same words are the app's: were they Flatpak's, it would open the app
+    /// on the host.
+    pub fn asks_for_help(arguments: &[String]) -> bool {
+        let help = |option: &String| matches!(option.as_str(), "-h" | "--help" | "--help-all");
+        arguments[..Self::options(arguments)].iter().any(help)
+    }
+
+    /// How many options come before the app. A value is always part of its
+    /// option, as in `--command=sh`: Flatpak takes no other form.
+    fn options(arguments: &[String]) -> usize {
+        let option = |argument: &&String| argument.starts_with('-');
+        arguments.iter().take_while(option).count()
+    }
+
     /// Reads what follows `flatpak run`.
     pub fn parse(arguments: &[String]) -> Result<Self> {
-        let mut at = 0;
-        while let Some(argument) = arguments.get(at) {
-            if !argument.starts_with('-') {
-                break;
-            }
-            let valued = Valued::all().iter().any(|v| v.option() == argument);
-            at += if valued { 2 } else { 1 };
-        }
+        let at = Self::options(arguments);
         let app = arguments
             .get(at)
             .into_diagnostic_or("flatpak run: no app is named")?;
@@ -105,11 +89,24 @@ mod tests {
     }
 
     #[test]
-    fn a_value_is_not_the_app() {
-        let request = request("--command sh org.gimp.GIMP//stable -c true").unwrap();
+    fn what_follows_the_app_is_the_apps() {
+        let request = request("--command=sh org.gimp.GIMP//stable -c true").unwrap();
         assert_eq!(request.app.as_str(), "org.gimp.GIMP");
         assert_eq!(request.arguments, ["-c", "true"]);
-        assert_eq!(request.in_machine(Vec::new())[2], "org.gimp.GIMP//stable");
+        assert_eq!(request.in_machine(Vec::new())[1], "org.gimp.GIMP//stable");
+    }
+
+    #[test]
+    fn only_help_before_the_app_is_flatpaks() {
+        let asks = |line: &str| {
+            let arguments: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            Request::asks_for_help(&arguments)
+        };
+        assert!(asks("--help"));
+        assert!(asks("--user -h org.gimp.GIMP"));
+        for apps in ["--help", "-h", "--help-all", "-- --help"] {
+            assert!(!asks(&format!("--command=gimp org.gimp.GIMP {apps}")));
+        }
     }
 
     #[test]

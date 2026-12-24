@@ -35,7 +35,7 @@ impl Flatpak {
         // Global options may come before the command, as `flatpak -v run`.
         let command = arguments.iter().position(|a| !a.starts_with('-'));
         match command {
-            Some(at) if arguments[at] == "run" && !arguments.iter().any(|a| a == "--help") => {
+            Some(at) if arguments[at] == "run" && !Request::asks_for_help(&arguments[at + 1..]) => {
                 self.run(&arguments[at + 1..])
             }
             _ => {
