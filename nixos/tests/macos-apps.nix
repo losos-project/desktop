@@ -75,6 +75,8 @@
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
       hardware.graphics.enable = true;
       virtualisation.memorySize = 3072;
+      # The setup asks for 35 GB; the disk takes up what is written to it.
+      virtualisation.diskSize = 40960;
       virtualisation.cores = 2;
     };
 
