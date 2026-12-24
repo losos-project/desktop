@@ -45,9 +45,11 @@ before udev acts on them, and moves each device one of two ways:
 - A device on one of the host's own ports waits unconfigured. The router claims
   every port of every host hub (`USBDEVFS_CLAIM_PORT`), so the kernel
   enumerates the device and reads its descriptors but binds no driver. The
-  router parses the descriptors itself. Then it either gives the port back to
-  the kernel, for a device the host keeps, or has libvirt pass the device to
-  its machine.
+  router parses the descriptors itself, and counts every interface the kernel
+  would bind a driver to, including one that has no alternate setting 0. Then
+  it either gives the port back to the kernel, for a device the host keeps, or
+  has libvirt pass the device to its machine. It judges a device by its first
+  configuration, which is the one it configures on the host.
 - A device in sys-usb reaches its machine over USB/IP on vsock. The kernel's
   `usbip-host` in sys-usb and `vhci-hcd` in the receiving machine each only
   need a stream socket, which vsock is. The router connects to both and copies
