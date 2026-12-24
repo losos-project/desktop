@@ -241,8 +241,8 @@ in
           links = box.succeed(f"cat {files}/.losos-backup-links.tsv")
           assert "\nDocuments/latest\tletter.txt\n" in links, links
           assert ".config/bashrc" not in links, links
-          # The LFS object is on the box, behind the pointer.
-          box.succeed(
+          # The LFS object is there, once Forgejo sees the repository isn't empty.
+          box.wait_until_succeeds(
               f"curl -sf -u alice:${gitPassword} http://127.0.0.1:3000/api/v1/repos/alice/media/media/video.bin"
               f" | sha256sum | grep -q ^{lfs_oid}"
           )
