@@ -13,6 +13,7 @@ on:
       - nixos/modules/flatpak-sound*
       - nixos/tests/flatpak-*.nix
       - nixos/pkgs/losos-app-machine.nix
+      - nixos/pkgs/app-machine-system-calls.nix
       - nixos/pkgs/crun-app-machines.nix
       - nixos/patches/crun-app-machines.patch
       - tools/app-machine-test/**

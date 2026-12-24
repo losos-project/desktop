@@ -43,6 +43,10 @@ impl Root<'_> {
             &format!("root:x:0:0::/:/bin/sh\nuser:x:{uid}:{gid}::{home}:/bin/sh\n"),
         )?;
         self.write("etc/group", &format!("root:x:0:\nuser:x:{gid}:\n"))?;
+        // crun's settings. By default a machine can have half a gigabyte of
+        // the files mapped, which its kernel does not use, and by which it
+        // could only confuse libkrun.
+        self.write(".krun_vm.json", r#"{"virtiofs_shm_size": 0}"#)?;
         for shared in [Shared::System, Shared::TimeZone] {
             self.link(shared)?;
         }
