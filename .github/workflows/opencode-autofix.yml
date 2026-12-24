@@ -140,17 +140,19 @@ jobs:
           git config user.email "losos-ci-bot@users.noreply.github.com"
           echo "pre_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      # The published nightly, checksum-verified — the same install the
-      # tinycode-autofix workflow uses. A glibc build, right for the runner.
+      # The published nightly, checked against a SHA-256 pinned in this file,
+      # as in tinycode-autofix.yml: a hash downloaded from the same release
+      # can be replaced by whoever can replace the binary. Change both files
+      # together. A glibc build, right for the runner.
       - name: install tinycode
+        env:
+          TINYCODE_SHA256: "f25c7b9a1979ed7be4a8729d5ad863e42606c5bbbb436126c3acac3ae542ff6b"
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
           base=https://github.com/dasmatus/tinycode/releases/download/nightly
           curl -fsSL -o "$HOME/.local/bin/tinycode" "$base/tinycode-x86_64-unknown-linux-gnu"
-          curl -fsSL -o /tmp/tinycode.sha256 "$base/tinycode-x86_64-unknown-linux-gnu.sha256"
-          hash=$(awk '{print $1}' /tmp/tinycode.sha256)
-          echo "$hash  $HOME/.local/bin/tinycode" | sha256sum -c - >/dev/null
+          echo "$TINYCODE_SHA256  $HOME/.local/bin/tinycode" | sha256sum -c - >/dev/null
           chmod +x "$HOME/.local/bin/tinycode"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -285,7 +287,7 @@ jobs:
       # below says exactly what that means.
       - name: report in the pull request body
         if: steps.agent.outcome == 'success'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MODEL: ${{ steps.agent.outputs.model }}
           HEAD_SHA: ${{ steps.changes.outputs.pushed_sha }}
