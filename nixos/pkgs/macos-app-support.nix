@@ -34,6 +34,7 @@
   gawk,
   jq,
   libnotify,
+  losos-container-download,
   losos-container-pull,
   podman-compose,
   puredarwin,
@@ -192,16 +193,18 @@ let
 
         jq \
           --arg memory "''${memory}G" --arg cores "$cores" --arg gpu "$gpu" \
-          --argjson gpu_devices "$devices" \
+          --argjson gpu_devices "$devices" --arg download "$state/download:/usr/local/bin/wget:ro" \
           --arg storage "$storage:/storage" --arg shared "$shared:/shared" \
           '.services.macos.environment += { RAM_SIZE: $memory, CPU_CORES: $cores, GPU: $gpu }
            | .services.macos.devices += $gpu_devices
-           | .services.macos.volumes = [$storage, $shared]' \
+           | .services.macos.volumes = [$storage, $shared, $download]' \
           ${compose} > "$compose.new"
         mv "$compose.new" "$compose"
 
         notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in the browser for its Setup Assistant."
         losos-container-pull ${image} "$state"
+        # A copy, as the container outlives this image's store.
+        install -m 0755 ${losos-container-download} "$state/download"
         podman-compose --file "$compose" up --detach
         fresh=1
       fi

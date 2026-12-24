@@ -54,6 +54,16 @@ notification says why ("There is no internet connection."), and the same
 sentence is in `~/.local/state/windows-app-support/problem`. Opening Windows
 app support again starts over.
 
+Windows itself, about 8.5 GB from Microsoft, is dockur's to download, inside
+the container. Left alone, dockur throws away what has arrived when the
+network goes away, turns to mirrors that are not Microsoft's, and stops with
+the setup a few minutes later. So the setup mounts
+`nixos/pkgs/container-download.nix` over dockur's `aria2c` and `wget`. It
+runs a download again for as long as neither its host nor `ghcr.io` can be
+reached, and the download goes on where it was. A download that fails with the
+network there is run three times and then left to dockur, mirrors included.
+A Windows that was set up before has no such mount and needs none.
+
 An idle PC does not suspend in the middle of it. The setup's unit wants
 `losos-stay-awake@.service` (`nixos/modules/stay-awake.nix`), which holds
 logind's lock against sleeping until the setup ends, for six hours at most.

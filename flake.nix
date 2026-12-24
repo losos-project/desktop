@@ -320,6 +320,8 @@
           # Windows app support's containers and macOS app support's question.
           windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
           macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
+          # What the guests in them download outlasts a network that is gone.
+          container-download = pkgs.testers.runNixOSTest ./nixos/tests/container-download.nix;
           # An idle PC locks, but suspends only after such a setup.
           stay-awake = pkgs.testers.runNixOSTest ./nixos/tests/stay-awake.nix;
           # The games machine's template lists both launchers, so the palette
