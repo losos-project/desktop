@@ -9,7 +9,7 @@ pub enum Port {
     Windows = 7350,
     /// The app's part of the person's session bus.
     Bus = 7351,
-    /// The person's sound server.
+    /// The sound server for apps' machines, which is not the person's own.
     Sound = 7352,
 }
 

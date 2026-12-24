@@ -42,7 +42,7 @@ Each socket is a vsock port, which libkrun connects to one Unix socket.
 | Files you open with it or pick in a dialog | the document portal's folder for the app |
 | Windows and the clipboard | waypipe, on port 7350. The compositor knows the windows as a sandboxed app's. An app that only knows X11 gets xwayland-satellite, in its own machine |
 | Portals, notifications and its own D-Bus names | `xdg-dbus-proxy` on the host, on port 7351 |
-| Sound | the person's sound server, on port 7352, if the app has the permission |
+| Sound | a sound server for apps' machines, on port 7352, if the app has the permission |
 | The network | a network card through passt, if the app has the permission |
 
 The host decides all of this from the app's permissions, before the machine
@@ -52,6 +52,31 @@ count on it.
 The portals see the app as the Flatpak app it is, because the proxy has the
 same `/.flatpak-info` Flatpak gives its own. So a file dialog, the theme or a
 notification works as it does for an app on the host.
+
+## Sound
+
+The permission is to play and to use the microphone. The person's own sound
+server gives whoever connects much more: it loads modules, which make files
+and open network ports as the person, writes a stream to any file the
+stream's properties name, and tells of every other program's streams and
+records them. Their own programs need it so, a USB sound card's machine
+among them, so apps' machines have a second one.
+
+`losos-app-machine-sound.service` is another `pipewire-pulse`, listening at
+`losos-app-machine/sound` in the person's runtime folder and playing to the
+same speakers. What it is not:
+
+- It loads no modules, and takes the properties that are for its own program
+  out of what an app sends (`nixos/modules/flatpak-sound.conf`).
+- An app finds the speakers and microphones, and only its own streams. It
+  can neither change the speakers' volume nor see which programs run.
+  WirePlumber decides this (`nixos/modules/flatpak-sound-access.lua`).
+- What the speakers play is every app's sound, so recording it is refused.
+- It sees nothing of the person's files, and of their servers only PipeWire.
+
+All apps share this server, so an app that breaks it silences the others
+until it has started again. If it is not there, an app has no sound. It never
+gets the person's own.
 
 ## What differs from Flatpak on the host
 

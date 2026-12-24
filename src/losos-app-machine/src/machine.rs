@@ -62,7 +62,7 @@ impl Machine<'_> {
             background.add(windows, instance.socket(Port::Windows));
             ports.push(Port::Windows);
         }
-        let sound = self.person.runtime.join("pulse/native");
+        let sound = self.person.sound();
         if permissions.sound() && sound.exists() {
             ports.push(Port::Sound);
         }
