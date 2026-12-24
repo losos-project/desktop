@@ -10,11 +10,13 @@
 # channel, which assets make up which file (website/release-index.js).
 #
 # This socket answers sysupdate for that index. Each connection is one
-# instance of a short script: it reads the request line, looks the name up in
-# the index and streams the asset URLs one after the other with curl, so a
-# split file reaches sysupdate whole and nothing is staged on disk. The index
-# and the assets are not trusted: sysupdate checks SHA256SUMS.gpg against the
-# image's key and every file against SHA256SUMS, as it would from any source.
+# instance of a short script (update-serve.nix): it reads the request line,
+# looks the name up in the index and streams the asset URLs one after the
+# other with curl, so a split file reaches sysupdate whole and nothing but
+# the manifest is staged on disk. The index and the assets are not trusted:
+# the script hands SHA256SUMS on only when the release key signed it
+# (release-key.nix), and sysupdate checks SHA256SUMS.gpg against the image's
+# key and every file against SHA256SUMS, as it would from any source.
 # The installer reads the same index, but fetches the files with aria2 over
 # many connections into a scratch partition on the target disk first
 # (src/losos-installer/src/stage.rs). That is not done here: aria2 writes
@@ -96,92 +98,7 @@ let
     '';
   };
 
-  serve = pkgs.writeShellApplication {
-    name = "losos-update-source";
-    runtimeInputs = [ pkgs.curl ];
-    text = ''
-      answer() {
-        printf 'HTTP/1.1 %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' "$1"
-        exit 0
-      }
-
-      IFS=' ' read -r method target _ || exit 0
-      # The rest of the header says nothing this needs; it is read so the
-      # client is not cut off while still sending it.
-      while IFS= read -r line; do
-        [ -z "''${line%$'\r'}" ] && break
-      done
-      case $method in
-        GET | HEAD) ;;
-        *) answer "405 Method Not Allowed" ;;
-      esac
-      # A file name as a release asset can have one, and nothing else: no
-      # slash, no leading dot, no query.
-      name=''${target#/}
-      case $name in
-        "" | .* | */* | *[!A-Za-z0-9._+-]*) answer "404 Not Found" ;;
-      esac
-
-      ${current}
-      url=${lib.escapeShellArg cfg.index}
-      index=$(curl --silent --show-error --fail --location --proto '=https' \
-        --retry 3 --max-time 60 "''${url//\{channel\}/$channel}") ||
-        answer "502 Bad Gateway"
-      size="" urls=""
-      while read -r file length rest; do
-        if [ "$file" = "$name" ]; then
-          size=$length urls=$rest
-          break
-        fi
-      done <<<"$index"
-      [ -n "$urls" ] || answer "404 Not Found"
-      case $size in
-        "" | *[!0-9]*) answer "502 Bad Gateway" ;;
-      esac
-
-      if [ "$method" = HEAD ]; then
-        printf 'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$size"
-        exit 0
-      fi
-
-      # Do not promise a complete response until every asset is reachable.
-      # Otherwise an unavailable release asset makes curl exit after we've
-      # sent 200, leaving sysupdate with a truncated body (reported as a
-      # connection reset instead of a useful HTTP error).
-      # HEAD follows GitHub's redirect without downloading the potentially
-      # multi-GiB asset. If any part is unavailable, answer before streaming.
-      for url in $urls; do
-        curl --silent --show-error --fail --head --location --proto '=https' \
-          --retry 3 --max-time 60 "$url" >/dev/null || answer "502 Bad Gateway"
-      done
-
-      printf 'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$size"
-
-      # A connection that breaks off is picked up where it stopped, from the
-      # github.com URL again, which redirects to a fresh signed address. A
-      # /usr of 2 GiB is a long download, and one dropped connection made
-      # sysupdate throw it all away and the timer start over hours later.
-      # --continue-at fails, rather than send the file again from its start,
-      # when the server ignores the range. A part that still cannot be had
-      # ends the file there, so it comes up short and sysupdate refuses it.
-      # shellcheck disable=SC2086 # the URLs are words of the index line
-      for url in $urls; do
-        sent=0 tries=0
-        until
-          rc=0
-          curl --silent --show-error --fail --location --proto '=https' \
-            --retry 3 --continue-at "$sent" \
-            --write-out '%output{/tmp/received}%{size_download}' "$url" || rc=$?
-          [ "$rc" = 0 ]
-        do
-          tries=$((tries + 1))
-          # 23: sysupdate hung up, and nothing is reading any more.
-          [ "$rc" != 23 ] && [ "$tries" -lt 10 ] || exit 1
-          sent=$((sent + $(cat /tmp/received)))
-        done
-      done
-    '';
-  };
+  serve = import ./update-serve.nix { inherit lib pkgs current; } cfg;
 in
 {
   options.services.losos-update-source = {
@@ -223,6 +140,16 @@ in
       description = ''
         The index of the image's own channel, for the installers, which
         install from it before any machine has chosen one.
+      '';
+    };
+
+    releaseSigned = mkOption {
+      type = types.nullOr types.package;
+      default = null;
+      description = ''
+        The program that checks SHA256SUMS against its Ed25519 signature,
+        `losos.update.releaseSigned`. `null` leaves it to sysupdate's GPG
+        check alone.
       '';
     };
 

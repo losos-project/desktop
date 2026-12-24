@@ -25,6 +25,7 @@ const NIGHTLY = release("nightly-20261016T1200", {
   files: [
     ["SHA256SUMS-x86_64", 10],
     ["SHA256SUMS-x86_64.gpg", 2],
+    ["SHA256SUMS-x86_64.sig", 64],
     ["SHA256SUMS-aarch64", 11],
     ["SHA256SUMS-aarch64.gpg", 3],
     ["os_1_x86_64.efi", 5],
@@ -44,6 +45,7 @@ test("a channel's index names each file once, its parts in order", () => {
     [
       `SHA256SUMS 10 ${base}/SHA256SUMS-x86_64`,
       `SHA256SUMS.gpg 2 ${base}/SHA256SUMS-x86_64.gpg`,
+      `SHA256SUMS.sig 64 ${base}/SHA256SUMS-x86_64.sig`,
       `os_1_aarch64.efi 6 ${base}/os_1_aarch64.efi`,
       `os_1_usr-x86-64_u.raw.xz 107 ${base}/os_1_usr-x86-64_u.raw.xz.part-00 ${base}/os_1_usr-x86-64_u.raw.xz.part-01`,
       `os_1_x86_64.efi 5 ${base}/os_1_x86_64.efi`,
