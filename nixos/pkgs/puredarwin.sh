@@ -16,7 +16,7 @@ disk=$data/disk.img
 download=$data/download.img.zst
 
 notify() {
-  notify-send --app-name="macOS app support" --icon=computer "$1" "$2" || true
+  notify-send --app-name=macOS --icon=computer "$1" "$2" || true
 }
 
 verified() {
@@ -27,6 +27,10 @@ verified() {
 # half full, so its partition and ext4 are grown to 64 GB. The file is sparse
 # and takes up what is used.
 make_disk() {
+  # Not the machine's whole life, so not something its unit wants: the PC
+  # stays awake for this alone (stay-awake.nix).
+  local awake=losos-stay-awake@puredarwin.service
+  systemctl --user --no-block start "$awake" || true
   mkdir -p "$data"
   notify "Setting up PureDarwin" "It is downloading, about 660 MB. Its screen opens when it is ready."
   if ! verified; then
@@ -57,6 +61,7 @@ make_disk() {
   cp --no-preserve=mode "$firmware/edk2-i386-vars.fd" "$data/firmware.fd"
   mv "$disk.new" "$disk"
   rm -f "$download"
+  systemctl --user --no-block stop "$awake" || true
 }
 
 run() {

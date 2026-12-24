@@ -104,8 +104,11 @@ in
   # boot and at shutdown alike.
   systemd.services.plymouth-quit.serviceConfig = {
     # Only when Plymouth is showing anything, so a boot without the splash
-    # does not wait for a fade nobody sees.
-    ExecStartPre = "-${pkgs.writeShellScript "losos-splash-fade-out" ''
+    # does not wait for a fade nobody sees. The fade gets five seconds and
+    # the unit two minutes: at the unit's own limit systemd skips the quit too,
+    # and Plymouth then keeps the display from the login screen for good.
+    TimeoutStartSec = "2min";
+    ExecStartPre = "-${pkgs.coreutils}/bin/timeout 5 ${pkgs.writeShellScript "losos-splash-fade-out" ''
       ${plymouth}/bin/plymouth --ping || exit 0
       ${plymouth}/bin/plymouth update --status=losos-fade-out
       exec ${pkgs.coreutils}/bin/sleep 0.5
@@ -114,5 +117,9 @@ in
       ""
       "-${plymouth}/bin/plymouth quit --retain-splash"
     ];
+    # The quit returns before plymouthd is gone. Until then the kernel hands it
+    # the login screen's VT switch, it exits without answering, and the switch
+    # never happens: no login screen. So this unit ends when the process has.
+    ExecStartPost = "-${pkgs.coreutils}/bin/timeout 60 ${pkgs.procps}/bin/pidwait --exact plymouthd";
   };
 }

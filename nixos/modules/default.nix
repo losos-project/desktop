@@ -13,6 +13,7 @@
     ./splash.nix
     ./boot-sound.nix
     ./hardware.nix
+    ./udev-rules.nix
     ./nvidia.nix
     ./system-control.nix
     ./admin-call.nix
@@ -35,6 +36,7 @@
     ./peripherals.nix
     ./portal-backend.nix
     ./portal-machine.nix
+    ./stay-awake.nix
     ./windows-apps.nix
     ./macos-apps.nix
     ./android-apps.nix
