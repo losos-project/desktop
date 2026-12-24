@@ -31,8 +31,9 @@ inside the sandbox, with no loop device, root or KVM. Only the VM tests need KVM
 
 > [!WARNING]
 > CI boots the VM tests in jobs of their own, and a VM test failure there is only
-> a warning in the run summary, so it never holds back the nightly. Run `nix flake check`
-> locally to see a real failure.
+> a warning in the run summary. A job turns red when a test in it was never
+> tried, such as when its disk filled up. Neither holds back the nightly. Run
+> `nix flake check` locally to see a real failure.
 
 ## Dependencies are fetched shallow
 
