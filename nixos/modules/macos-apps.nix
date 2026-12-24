@@ -31,6 +31,24 @@
       Type = "exec";
       ExecStart = lib.getExe pkgs.macos-app-support.setup;
     };
+    # As Windows' (windows-apps.nix).
+    postStop = ''
+      [ "$EXIT_CODE" = killed ] ||
+        ${pkgs.coreutils}/bin/rm -f "''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support/unfinished"
+    '';
+  };
+
+  # Goes on with a first setup that was cut off, as Windows' does.
+  systemd.user.services.macos-app-support-resume = {
+    description = "Go on setting up macOS";
+    wantedBy = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    unitConfig.ConditionPathExists = "%S/macos-app-support/unfinished";
+    enableDefaultPath = false;
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${lib.getExe pkgs.losos-app-support} macos resume";
+    };
   };
 
   # PureDarwin, which a PC that is not a Mac can have instead: the person's

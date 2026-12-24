@@ -71,7 +71,8 @@ let
           "127.0.0.1:${port}:${guestPort}"
         ];
         stop_grace_period = "120s";
-        restart = "on-failure";
+        # A few times only: one that always fails is then over, and said to be.
+        restart = "on-failure:5";
         devices = [ "/dev/kvm" ];
       };
     }
@@ -96,6 +97,7 @@ let
       losos-container-pull
       podman
       podman-compose
+      systemd
     ];
     text = ''
       state=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support
@@ -204,23 +206,27 @@ let
         losos-container-pull ${image} "$state"
         # A copy, as the container outlives this image's store.
         install -m 0755 ${losos-container-download} "$state/download"
-        podman-compose --file "$compose" up --detach
-        fresh=1
+        # In a scope of its own: Podman leaves what watches a container, and
+        # forwards its ports, with the unit that started it, and all of a
+        # unit's processes end with it. No pod, which one container has no use
+        # for, and which takes no container after a restart of the PC.
+        systemd-run --user --scope --collect --quiet \
+          podman-compose --in-pod=false --file "$compose" up --detach || {
+          echo "The virtual machine could not be started." > "$state/problem"
+          false
+        }
       fi
 
       # Windows is ready when its app server answers, which it does once
       # Windows has installed itself and run the installer above. Podman
       # opens the server's port with the container, long before that.
-      until losos-app-support windows ready 2> /dev/null; do
-        if [ "$(podman inspect --format '{{.State.Status}}' -- Windows 2> /dev/null)" != running ]; then
-          notify "Windows stopped while setting up" "Open Windows from the app grid to start it again."
-          exit 1
-        fi
-        sleep 10
-      done
+      if ! losos-app-support windows wait; then
+        notify "Windows stopped while setting up" "Open Windows from the app grid to start it again."
+        exit 1
+      fi
       # Its apps in the app grid, before anyone opens one.
       ${client} apps > /dev/null || true
-      if [ -n "''${fresh:-}" ]; then
+      if [ -e "$state/unfinished" ]; then
         notify "Windows is ready" "Its apps are in the app grid."
       fi
     '';
@@ -246,12 +252,7 @@ let
       from=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support/oem/from
       if [ "$(cat "$from" 2> /dev/null)" != ${windows-app-server} ] ||
         ! losos-app-support windows ready 2> /dev/null; then
-        # Podman's own word for its state: "exited" once it has stopped.
-        status=$(podman inspect --format '{{.State.Status}}' -- Windows 2> /dev/null || true)
-        if [ -n "$status" ] && [ "$status" != running ]; then
-          podman container start -- Windows
-        fi
-        systemctl --user reset-failed windows-app-support-setup.service 2> /dev/null || true
+        losos-app-support windows setup
         systemctl --user start --wait windows-app-support-setup.service
       fi
       [ $# -gt 0 ] || set -- show
