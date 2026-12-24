@@ -93,7 +93,8 @@ impl Guest {
     fn bridge(&self, ports: &[Port]) -> Result<()> {
         for &port in ports {
             let path = match port {
-                Port::Windows => continue,
+                // The bridge of the bus asks for it.
+                Port::Windows | Port::Secret => continue,
                 Port::Bus => self.runtime.join("bus"),
                 Port::Sound => self.runtime.join("pulse/native"),
             };

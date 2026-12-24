@@ -52,6 +52,11 @@ in
   # Ahead of Flatpak's own, which services.flatpak installs.
   environment.systemPackages = [ (lib.hiPrio pkgs.losos-app-machine.flatpak) ];
 
+  # An app's own secret, which it locks its passwords with. The keyring says
+  # it is for GNOME alone, so without this no app has the portal. For every
+  # other portal, xdg-desktop-portal reads on to derisk's own file.
+  xdg.portal.config.derisk."org.freedesktop.impl.portal.Secret" = [ "gnome-keyring" ];
+
   services.pipewire.wireplumber.configPackages = [
     (pkgs.linkFarm "losos-app-machine-sound-access" {
       "share/wireplumber/wireplumber.conf.d/flatpak-sound-access.conf" = ./flatpak-sound-access.conf;

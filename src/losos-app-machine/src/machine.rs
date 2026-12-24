@@ -14,6 +14,7 @@ use crate::permissions::Permissions;
 use crate::person::Person;
 use crate::port::Port;
 use crate::root::Root;
+use crate::secrets::Secrets;
 use crate::size::Size;
 use crate::spawner::Spawner;
 use crate::tool::{Tool, Tools};
@@ -64,6 +65,12 @@ impl Machine<'_> {
             background.add(windows, instance.socket(Port::Windows));
             ports.push(Port::Windows);
         }
+        // It asks over the bus above, and only once the machine asks it.
+        let secrets = Secrets {
+            bus: instance.socket(Port::Bus),
+        };
+        secrets.serve(&instance.socket(Port::Secret))?;
+        ports.push(Port::Secret);
         let sound = self.person.sound();
         if permissions.sound() && sound.exists() {
             ports.push(Port::Sound);
