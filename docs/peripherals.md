@@ -35,6 +35,11 @@ dongles, Ethernet adapters and Bluetooth radios describe themselves only as
 device that is several things goes by its purpose: a headset is sound, even
 though its volume buttons are HID.
 
+The host keeps a device only if nothing in it has a driver of another kind: a
+keyboard with a serial port in it goes to a disposable machine, whole. An
+interface that no driver takes changes nothing. Many gaming keyboards and mice
+have one for their maker's own program, and they stay.
+
 ## The router
 
 `losos-peripherals serve` (`src/losos-peripherals`,

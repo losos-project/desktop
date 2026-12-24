@@ -1,6 +1,8 @@
 use super::*;
 use crate::usb::Interface;
 
+mod common;
+
 fn device(interfaces: &[(u8, u8, u8)]) -> Device {
     Device {
         interfaces: interfaces
@@ -144,4 +146,27 @@ fn a_hub_with_something_else_in_it_is_not_the_hosts() {
         ..device(&[])
     };
     assert_eq!(route(&d, []), Route::Other);
+}
+
+#[test]
+fn a_keyboard_with_a_driver_of_another_kind_in_it_is_not_the_hosts() {
+    let hid = "kernel/drivers/hid/usbhid/usbhid.ko.xz";
+    for (interface, driver) in [
+        (
+            (0xff, 0xff, 0xff),
+            "kernel/drivers/usb/serial/ftdi_sio.ko.xz",
+        ),
+        ((0xfe, 3, 1), "kernel/drivers/usb/class/usbtmc.ko.xz"),
+        ((0xff, 0, 0), "kernel/drivers/gpu/drm/udl/udl.ko.xz"),
+        ((0x0b, 0, 0), "kernel/drivers/nfc/pn533/pn533_usb.ko.xz"),
+        ((3, 0, 0), "kernel/drivers/usb/misc/iowarrior.ko.xz"),
+    ] {
+        let d = device(&[(3, 1, 1), interface]);
+        assert_eq!(route(&d, [hid, driver]), Route::Other, "{driver}");
+        assert_eq!(route(&d, [driver, hid]), Route::Other, "{driver}");
+    }
+    // What it is besides still says more than a driver nobody listed.
+    let modem = device(&[(3, 0, 0), (2, 2, 1), (0x0a, 0, 0)]);
+    let acm = "kernel/drivers/usb/class/cdc-acm.ko.xz";
+    assert_eq!(route(&modem, [hid, acm]), Route::Network);
 }

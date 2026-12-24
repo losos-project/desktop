@@ -19,8 +19,9 @@ pub enum Route {
     /// routes those one by one.
     Hub,
     /// Keyboards, mice, game controllers, security keys and smart card
-    /// readers: HID and CCID and nothing else, which the host keeps so
-    /// sign-in, the desktop and eID cards work.
+    /// readers, which the host keeps so sign-in, the desktop and eID cards
+    /// work: nothing in them has a driver but HID's and input's. Many have
+    /// an interface no driver takes, for their maker's own program.
     Host,
     /// Network cards: the network machine.
     Network,
@@ -81,7 +82,7 @@ pub fn route<'a>(device: &Device, modules: impl IntoIterator<Item = &'a str>) ->
     if !device.interfaces.is_empty() && device.interfaces.iter().all(hub) {
         return Route::Hub;
     }
-    let kept = if device.is_hub() {
+    let mut kept = if device.is_hub() {
         Route::Other
     } else {
         Route::Host
@@ -103,6 +104,15 @@ pub fn route<'a>(device: &Device, modules: impl IntoIterator<Item = &'a str>) ->
         } else if path.contains("/drivers/hid/") || path.contains("/drivers/input/") {
             Route::Host
         } else {
+            // A driver of some other kind, which the host does not run for
+            // a keyboard any more than for the device it is meant for. One
+            // built into the kernel has no path. The one that charges
+            // iPhones is named for all that Apple makes, its keyboards too,
+            // and takes only products 12xx.
+            let iphones = path.contains("/apple-mfi-fastcharge.") && device.product >> 8 != 0x12;
+            if path.contains('/') && !iphones {
+                kept = Route::Other;
+            }
             continue;
         };
         by_driver = Some(by_driver.map_or(found, |r: Route| first(r, found)));
