@@ -212,7 +212,9 @@
         machine.succeed(f"{virsh} net-info default | grep -E '^Active: +yes'")
         machine.succeed(f"{virsh} net-info default | grep -E '^Autostart: +yes'")
         machine.succeed("bash -lc 'test \"$LIBVIRT_DEFAULT_URI\" = qemu:///system'")
-        machine.succeed("test -c /dev/vhost-vsock")
+        root_only = "test \"$(stat -c %a:%U /dev/vhost-vsock)\" = 600:root"
+        machine.succeed(root_only, "udevadm trigger --settle /dev/vhost-vsock", root_only)
+        machine.fail("runuser -u nobody -- sh -c ': < /dev/vhost-vsock'")
         machine.succeed("test -f /run/current-system/sw/share/losos/machines/losos-guest.qcow2")
         machine.fail("test -e /dev/kvm")
 

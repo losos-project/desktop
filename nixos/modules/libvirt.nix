@@ -63,6 +63,15 @@ in
   # binds its port when the session starts, before any machine has.
   boot.kernelModules = [ "vhost_vsock" ];
 
+  # Whoever opens that device picks a machine's address, and the address is
+  # how derisk and the Agent's tools channel know which machine is calling.
+  # systemd leaves it open to every account. libvirtd opens it as root and
+  # hands it to QEMU, so nobody else needs it. static_node is for the node
+  # that is there before the module has loaded.
+  services.udev.extraRules = ''
+    KERNEL=="vhost-vsock", GROUP="root", MODE="0600", OPTIONS+="static_node=vhost-vsock"
+  '';
+
   # The other end of the guests' windows: derisk starts `waypipe client` for
   # each running machine, by name from the session's PATH, and it turns what
   # the guest's `waypipe server` sends back into Wayland.
