@@ -5,8 +5,8 @@
 //! it reads is what the kernel's hub driver fetched while enumerating it:
 //! the device descriptor's fields under the device's directory, and
 //! `descriptors`, the raw device descriptor followed by every
-//! configuration's descriptors, from which the interfaces the device would
-//! have are parsed here.
+//! configuration's descriptors, from which descriptors.rs parses the
+//! interfaces the device would have.
 
 use std::fs;
 use std::io;
@@ -14,7 +14,10 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-/// One interface a configuration offers, at its first alternate setting.
+use crate::descriptors::Descriptors;
+
+/// One interface a configuration offers, at the alternate setting its
+/// driver is chosen by.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Interface {
     pub number: u8,
@@ -72,7 +75,7 @@ impl Device {
         };
         let hex16 = |name: &str| u16::from_str_radix(&attr(name), 16).unwrap_or(0);
         let raw = fs::read(dir.join("descriptors"))?;
-        let parsed = parse_descriptors(&raw)
+        let parsed = Descriptors::parse(&raw)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "unreadable descriptors"))?;
         let name = [attr("manufacturer"), attr("product")]
             .into_iter()
@@ -189,94 +192,9 @@ pub fn pci_functions(path: &Path) -> impl Iterator<Item = String> + '_ {
         .map(str::to_owned)
 }
 
-/// What `descriptors` holds that the router needs.
-#[derive(Debug, Default, Eq, PartialEq)]
-pub struct Descriptors {
-    pub class: u8,
-    pub subclass: u8,
-    pub protocol: u8,
-    pub configuration: u8,
-    pub interfaces: Vec<Interface>,
-}
-
-/// Parses the device descriptor and the first configuration's interfaces
-/// out of sysfs's `descriptors`. A descriptor shorter than it says, or one
-/// that claims to be shorter than two bytes, ends the walk: the device
-/// wrote these, and a loop on them must always move forward.
-pub fn parse_descriptors(raw: &[u8]) -> Option<Descriptors> {
-    // The device descriptor: 18 bytes, type 1.
-    if raw.len() < 18 || raw[0] < 18 || raw[1] != 1 {
-        return None;
-    }
-    let mut out = Descriptors {
-        class: raw[4],
-        subclass: raw[5],
-        protocol: raw[6],
-        ..Default::default()
-    };
-    let mut rest = raw.get(raw[0] as usize..)?;
-    // The first configuration: type 2, wTotalLength covering it and every
-    // interface and endpoint descriptor under it.
-    if rest.len() < 9 || rest[1] != 2 {
-        return Some(out);
-    }
-    let total = u16::from_le_bytes([rest[2], rest[3]]) as usize;
-    out.configuration = rest[5];
-    rest = &rest[..total.min(rest.len())];
-    while rest.len() >= 2 {
-        let len = rest[0] as usize;
-        if len < 2 || len > rest.len() {
-            break;
-        }
-        // An interface descriptor, at alternate setting 0.
-        if rest[1] == 4 && len >= 9 && rest[3] == 0 {
-            out.interfaces.push(Interface {
-                number: rest[2],
-                class: rest[5],
-                subclass: rest[6],
-                protocol: rest[7],
-            });
-        }
-        rest = &rest[len..];
-    }
-    Some(out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // A flash drive: one interface, mass storage, SCSI, bulk-only.
-    pub const FLASH_DRIVE: &[u8] = &[
-        18, 1, 0x00, 0x02, 0, 0, 0, 64, 0x81, 0x07, 0x81, 0x55, 0x00, 0x01, 1, 2, 3,
-        1, // device
-        9, 2, 32, 0, 1, 1, 0, 0x80, 50, // configuration 1, 32 bytes
-        9, 4, 0, 0, 2, 0x08, 0x06, 0x50, 0, // interface 0
-        7, 5, 0x81, 2, 0x00, 0x02, 0, // endpoint
-        7, 5, 0x02, 2, 0x00, 0x02, 0, // endpoint
-    ];
-
-    #[test]
-    fn parses_a_flash_drive() {
-        let d = parse_descriptors(FLASH_DRIVE).unwrap();
-        assert_eq!(d.configuration, 1);
-        assert_eq!(
-            d.interfaces,
-            vec![Interface {
-                number: 0,
-                class: 8,
-                subclass: 6,
-                protocol: 0x50
-            }]
-        );
-    }
-
-    #[test]
-    fn a_zero_length_descriptor_ends_the_walk() {
-        let mut raw = FLASH_DRIVE.to_vec();
-        raw[27] = 0;
-        assert!(parse_descriptors(&raw).unwrap().interfaces.is_empty());
-    }
 
     #[test]
     fn busids() {
@@ -303,7 +221,12 @@ mod tests {
             vendor: 0x0781,
             product: 0x5581,
             release: 0x0100,
-            interfaces: parse_descriptors(FLASH_DRIVE).unwrap().interfaces,
+            interfaces: vec![Interface {
+                number: 0,
+                class: 8,
+                subclass: 6,
+                protocol: 0x50,
+            }],
             ..Default::default()
         };
         assert_eq!(
