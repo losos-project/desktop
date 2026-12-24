@@ -184,7 +184,8 @@ in
       # ran uutils; this names which tool answers.
       with subtest("the shell's tools are uutils and Sequoia's gpg"):
           machine.succeed("ls --version | grep -q uutils")
-          machine.succeed("find --version | grep -q Rust")
+          # uutils' find names only its number, so by the package it is from.
+          machine.succeed("realpath \"$(command -v find)\" | grep -q uutils-findutils")
           machine.succeed("gpg --version | grep -q 'Sequoia Chameleon'")
           machine.succeed("command -v sq")
           # A key, a signature and its check, through GnuPG's agent, as git

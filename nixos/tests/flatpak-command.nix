@@ -41,6 +41,7 @@
     in
     {
       imports = [
+        ./emulated-guests.nix
         ../modules/libvirt.nix
         ../modules/machines.nix
         ../modules/flatpak-machine.nix
@@ -49,10 +50,6 @@
       # The one template this needs.
       losos.machines.guests = lib.mkForce { losos-flatpak = ../guest/flatpak.nix; };
 
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
-      ];
       virtualisation = {
         cores = 4;
         memorySize = 4096;

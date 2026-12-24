@@ -49,7 +49,8 @@ For a person with no Pixel yet, the app starts their user unit
 4. It starts the Pixel, waits for Android to finish its first boot, lists
    its apps, and sends a notification that Android is ready.
 
-The Home page shows each step and the download's progress. The setup
+The Home page shows each step, and a percentage and a bar while something
+downloads. The setup
 carries on while the app is closed.
 
 ## The apps

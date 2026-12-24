@@ -81,12 +81,12 @@ serial=emulator-$port
 
 say() { printf '%s\n' "$*" >&2; }
 
-# What the setup is doing, in words, for `status` to show.
-progress() { printf '%s\n' "$*" > "$state/setup.new" && mv "$state/setup.new" "$state/setup"; }
+# What the setup is doing, in words, and its percentage, for `status`.
+progress() { printf '%s\n' "$@" > "$state/setup.new" && mv "$state/setup.new" "$state/setup"; }
 
 json() {
   jq -cn --arg state "$1" --arg detail "${2:-}" --arg serial "$serial" \
-    '{state: $state, detail: $detail, serial: $serial}'
+    '($detail / "\n") as [$words, $percent] | {state: $state, detail: ($words // ""), percent: ($percent // "null" | fromjson), serial: $serial}'
 }
 
 # The Pixel's data partition, where its apps and their data live, in GiB.
@@ -131,7 +131,7 @@ fetch() {
   curl -fsSL --retry 5 -C - -o "$file" "$url" &
   local curl=$!
   while kill -0 "$curl" 2> /dev/null; do
-    progress "Downloading $what: $(numfmt --to=iec "$(size_of "$file")") of $(numfmt --to=iec "$size")"
+    progress "Downloading $what: $(numfmt --to=iec "$(size_of "$file")") of $(numfmt --to=iec "$size")" $(($(size_of "$file") * 100 / size))
     sleep 1
   done
   if ! wait "$curl"; then
@@ -318,8 +318,7 @@ cmd_emulator() {
   fi
   local -a flags
   read -ra flags <<< "${ANDROID_APP_SUPPORT_EMULATOR_FLAGS:-}"
-  # Not from a snapshot after a freeze (restart_frozen, connection.sh).
-  if [ -e "$state/frozen" ]; then flags+=(-no-snapshot-load); fi
+  if [ -e "$state/frozen" ]; then flags+=(-no-snapshot-load); fi # restart_frozen
   rm -f "$state/frozen" "$state/booted"
   echo "android-app-support: drawing with -gpu $gpu"
   echo "$gpu" > "$state/gpu"
@@ -329,6 +328,7 @@ cmd_emulator() {
   mkdir -p "$sdk/platform-tools"
   ln -sfn "$(command -v adb)" "$sdk/platform-tools/adb"
   rm -f "$avd"/pixel.avd/*.lock
+  exec > >(note_boot) 2>&1
   exec @emulatorEnv@ "$sdk/emulator/emulator" -avd pixel -port "$port" \
     -no-window -no-boot-anim -no-metrics -gpu "$gpu" "${flags[@]}" \
     -netdelay none -netspeed full
