@@ -7,6 +7,11 @@
 # which it ignored, and has passt listen on nothing: an app's machine
 # is not a server, and listening on every port, crun's way, takes more open
 # files than a person may have.
+#
+# libkrun's own patch has a machine keep what it read from the folders it
+# may only read, the Nix store and the apps, whose files do not change under
+# it. libkrun has it forget a file whenever a program opens it, so an app's
+# libraries crossed into the machine again for every program that loads them.
 {
   runCommand,
   crun,
@@ -15,9 +20,12 @@
 }:
 
 let
+  # With a network card, so that a machine is offline when its container is.
+  libkrun' = (libkrun.override { withNet = true; }).overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../patches/libkrun-app-machines.patch ];
+  });
   patched =
-    # With a network card, so that a machine is offline when its container is.
-    (crun.override { libkrun = libkrun.override { withNet = true; }; }).overrideAttrs (old: {
+    (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [ ../patches/crun-app-machines.patch ];
       postPatch = (old.postPatch or "") + ''
         substituteInPlace src/libcrun/handlers/krun.c \
