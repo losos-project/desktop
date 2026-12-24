@@ -34,11 +34,11 @@ is marked as a [prerelease](#release-cadences). The release carries the
 update images, the disk image, the installer ISO and the
 [Windows installer](windows-installer.md). The signed manifest goes beside
 them as `SHA256SUMS-x86_64` and `SHA256SUMS-x86_64.gpg`. The architecture
-stays in the names because installed systems ask for them. Once
-`nixos/keys/release-signing.pem` holds the
-[release key](provisioning/release-key/README.md), `SHA256SUMS-x86_64.sig` is
-that key's signature on the same manifest, and a release that cannot be
-signed with it is not published.
+stays in the names because installed systems ask for them.
+`SHA256SUMS-x86_64.sig` is the signature on the same manifest by the
+[release key](provisioning/release-key/README.md), whose public half is
+`nixos/keys/release-signing.pem`. A release that cannot be signed with it is
+not published.
 
 GitHub rejects a release asset of 2 GiB or more, and `/usr` and the disk
 image are larger than that. So such a file is uploaded in 2000 MiB parts,
