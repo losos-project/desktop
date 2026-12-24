@@ -13,9 +13,8 @@
 # Microsoft, the network or this PC, and anything else when this script is.
 #
 # Needs Nix, an open /dev/kvm, 30 GB free, a user manager (loginctl
-# enable-linger), unprivileged user namespaces, newuidmap, and an account
-# with subordinate IDs. By hand, it leaves you the Windows it set up and
-# never touches one you have.
+# enable-linger), user namespaces, newuidmap, and subordinate IDs. By hand,
+# it leaves you the Windows it set up and never touches one you have.
 set -euo pipefail
 
 out=$(realpath -m "${1:?usage: ci-windows-install OUT}")
@@ -26,6 +25,7 @@ storage=${XDG_DATA_HOME:-$HOME/.local/share}/windows-app-support
 # The minutes each step may take, as `windows-app-support status` counts them:
 # the container, Windows' download, its preparation, and its installation.
 step_minutes=(5 35 10 60)
+edition=$(grep -q 'VERSION = "11e"' nixos/pkgs/windows-app-support.nix && echo '|will try a different method now') || true
 needed_gb=30 # Windows' peak.
 floor_gb=2 # A full disk.
 
@@ -158,11 +158,11 @@ while :; do
   log "$(printf '[%3d min] %s: %s; %s GB free' "$minute" "$label" "$detail" "$(free_gb)")"
   read_dockur
 
-  # dockur names where it downloads from only when that is not Microsoft.
-  # Nobody here wants a Windows from anywhere else, so it goes no further.
-  if mirror=$(grep -oE 'Downloading .* from [^ ]+\.\.\.' "$out/dockur.txt" | tail -n 1); then
-    ! refused || cannot "Microsoft refused this address, and dockur turned to a mirror: $mirror"
-    broken "Microsoft gave the download, it did not come through, and dockur turned to a mirror: $mirror"
+  # dockur names where it downloads from only when that is not Microsoft, and
+  # leaves the evaluation (11e) for an edition with no key. Not past either.
+  if other=$(grep -oE "Downloading .* from [^ ]+\.\.\.$edition" "$out/dockur.txt" | tail -n 1); then
+    ! refused || cannot "Microsoft refused this address, and dockur turned to another Windows: $other"
+    broken "Microsoft gave the download, it did not come through, and dockur turned to another Windows: $other"
   fi
   [ "$(free_gb)" -ge "$floor_gb" ] || cannot "The disk filled up. $label: $detail"
   case $doing in
