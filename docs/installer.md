@@ -160,6 +160,12 @@ one that does not spin, then the largest. If none of them is large enough, the
 install stops before anything is erased and says so. Two 32 GB disks do not
 make up for one of 64 GB.
 
+A disk on USB and an SD card count as removable, whatever they say of
+themselves. A disk under 16 MiB, such as a card reader's own, has no room for
+a partition and is refused. So is one that is not the disk the page listed
+under that name, since `/dev/sdb` can be another one by the time the person
+goes on.
+
 The install gets one more step, "Joining the disks", after the download:
 
 1. every other disk is erased with the system disk, at the start, and gets

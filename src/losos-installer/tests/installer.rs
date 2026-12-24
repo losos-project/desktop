@@ -52,6 +52,7 @@ fn disks_leave_out_what_cannot_be_installed_onto() {
     fake_disk(&sys, "sdb", 60_063_744, "Flash Disk");
     sys.write("block/sdb/removable", "1\n");
     sys.write("block/sda/queue/rotational", "1\n");
+    sys.write("block/sda/diskseq", "7\n");
     fake_disk(&sys, "nvme0n1", 2_000_409_264, "WD_BLACK SN850X");
     fake_disk(&sys, "loop0", 2048, "");
     fake_disk(&sys, "sr0", 2048, "DVD");
@@ -74,6 +75,7 @@ fn disks_leave_out_what_cannot_be_installed_onto() {
                 model: "WD_BLACK SN850X".into(),
                 removable: false,
                 rotational: false,
+                seq: 0,
             },
             Disk {
                 name: "sda".into(),
@@ -82,6 +84,7 @@ fn disks_leave_out_what_cannot_be_installed_onto() {
                 model: "Samsung SSD 870".into(),
                 removable: false,
                 rotational: true,
+                seq: 7,
             },
         ]
     );
@@ -401,6 +404,7 @@ fn steps_and_disks_as_derisk_reads_them() {
         size: 21_474_836_480,
         removable: false,
         rotational: false,
+        seq: 0,
     };
     let event = serve::disks_event(&[disk]);
     assert_eq!(event["event"], "disks");
