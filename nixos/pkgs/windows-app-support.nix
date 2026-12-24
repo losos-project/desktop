@@ -27,6 +27,7 @@
   writeShellApplication,
   writeText,
   symlinkJoin,
+  callPackage,
   coreutils,
   gawk,
   jq,
@@ -85,6 +86,8 @@ let
   # app-windows against this Windows, whose apps' entries run the launcher.
   client = "app-windows --prefix windows --name Windows --server 127.0.0.1:${port} --exec windows-app-support";
 
+  keep = callPackage ./windows-app-support-keep.nix { };
+
   setup = writeShellApplication {
     name = "windows-app-support-setup";
     runtimeInputs = [
@@ -92,6 +95,7 @@ let
       coreutils
       gawk
       jq
+      keep
       libnotify
       losos-app-support
       losos-container-pull
@@ -151,8 +155,7 @@ let
           exit 1
         fi
         mkdir -p "$storage"
-        # Nothing is downloaded for a Windows that would fill the disk.
-        losos-app-support windows room
+        losos-app-support windows room # Or nothing is downloaded.
 
         # The Windows account. Its name is the person's, as far as Windows
         # takes one (letters and digits, at most 20); its password is random
@@ -208,10 +211,9 @@ let
         losos-container-pull ${image} "$state"
         # A copy, as the container outlives this image's store.
         install -m 0755 ${losos-container-download} "$state/download"
-        # In a scope of its own: Podman leaves what watches a container, and
-        # forwards its ports, with the unit that started it, and all of a
-        # unit's processes end with it. No pod, which one container has no use
-        # for, and which takes no container after a restart of the PC.
+        # In a scope of its own, as Podman leaves what watches a container and
+        # forwards its ports with the unit that started it, to end with it. No
+        # pod, as one takes no new container after a restart of the PC.
         systemd-run --user --scope --collect --quiet \
           podman-compose --in-pod=false --file "$compose" up --detach || {
           echo "The virtual machine could not be started." > "$state/problem"
@@ -226,6 +228,9 @@ let
         notify "Windows stopped while setting up" "Open Windows from the app grid to start it again."
         exit 1
       fi
+      # Before anything else: until then, a power cut costs the person this
+      # Windows. A failure is in the journal, and the launcher tries again.
+      windows-app-support-keep || true
       # Its apps in the app grid, before anyone opens one.
       ${client} apps > /dev/null || true
       if [ -e "$state/unfinished" ]; then
@@ -239,11 +244,14 @@ let
     runtimeInputs = [
       systemd
       app-windows
+      keep
       losos-app-support
       podman
       podman-compose
     ];
     text = ''
+      # Before anything that may start its container.
+      [[ ''${1:-} =~ ^(status|stop|screen)$ ]] || windows-app-support-keep if-answered
       case ''${1:-} in
         status | setup | start | stop | screen) exec losos-app-support windows "$1" ;;
       esac
@@ -256,7 +264,11 @@ let
         ! losos-app-support windows ready 2> /dev/null; then
         losos-app-support windows setup
         systemctl --user start --wait windows-app-support-setup.service
+        # Stop ends the setup too, and without an error.
+        losos-app-support windows ready
       fi
+      # It answers, whether or not a setup was there to see it.
+      windows-app-support-keep || true
       [ $# -gt 0 ] || set -- show
       exec ${client} "$@"
     '';
@@ -271,7 +283,7 @@ symlinkJoin {
     setup
   ];
   passthru = {
-    inherit setup install;
+    inherit setup install keep;
   };
   meta = {
     description = "Windows apps as windows of their own, from Windows in a container";
