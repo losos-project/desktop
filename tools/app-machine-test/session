@@ -103,6 +103,20 @@ else
   wrong "the bus it sees has: $names"
 fi
 
+# Flatpak's own portal starts what an app asks for wherever the portal runs.
+"$FLATPAK_PORTAL" > "$OUT/flatpak-portal.log" 2>&1 &
+ask=(call --session --dest org.freedesktop.portal.Flatpak --object-path /org/freedesktop/portal/Flatpak
+  --method org.freedesktop.DBus.Properties.Get org.freedesktop.portal.Flatpak version)
+sleep 1
+gdbus "${ask[@]}" > /dev/null || wrong "the host has no Flatpak portal to keep the app from"
+flatpak run --command=gdbus "$app" "${ask[@]}" 2>> "$OUT/spawn.log" && wrong "the app reaches the host's Flatpak portal" ||
+  ok "the host's Flatpak portal is out of reach"
+where=$(flatpak run --command=flatpak-spawn "$app" --sandbox uname -r 2>> "$OUT/spawn.log")
+[ "$where" = "$kernel" ] && ok "its sandboxed programs run in its machine" || wrong "a sandboxed program ran on '$where'"
+cp "$OUT/window.1.png" "$data/picture.png"
+app_does picture "$data/picture.png" | grep -qx '1280 by 800' && ok "it reads a picture, which GNOME does in a sandbox" ||
+  wrong "it cannot read a picture"
+
 echo "from the person" > "$XDG_RUNTIME_DIR/given.txt"
 flatpak run --file-forwarding --command=cat "$app" @@ "$XDG_RUNTIME_DIR/given.txt" @@ | grep -qx "from the person" &&
   ok "a file it is opened with is its own" || wrong "it cannot read the file it was opened with"

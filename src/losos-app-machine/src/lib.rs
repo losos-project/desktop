@@ -24,9 +24,11 @@ mod port;
 mod request;
 mod root;
 mod size;
+mod spawner;
 mod tool;
 mod windows;
 
 pub use flatpak::Flatpak;
 pub use guest::Guest;
 pub use port::Port;
+pub use spawner::Spawner;

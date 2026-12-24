@@ -14,6 +14,7 @@ pub enum Tool {
     Krun,
     Mount,
     Podman,
+    PortalBus,
     Setpriv,
     Unshare,
     Waypipe,
@@ -28,6 +29,7 @@ impl Tool {
             Self::Krun => "krun",
             Self::Mount => "mount",
             Self::Podman => "podman",
+            Self::PortalBus => "flatpak-portal-bus",
             Self::Setpriv => "setpriv",
             Self::Unshare => "unshare",
             Self::Waypipe => "waypipe",
@@ -45,6 +47,11 @@ impl Tools {
         std::env::var_os("LOSOS_APP_MACHINE_TOOLS")
             .map(|folder| Self(folder.into()))
             .into_diagnostic_or("LOSOS_APP_MACHINE_TOOLS does not name the folder of tools")
+    }
+
+    #[cfg(test)]
+    pub fn at(folder: &str) -> Self {
+        Self(folder.into())
     }
 
     pub fn folder(&self) -> &std::path::Path {
@@ -65,6 +72,15 @@ impl Tools {
         let mut command = self.command(Tool::Setpriv);
         command.args(["--pdeathsig", "TERM"]).arg(self.path(tool));
         command
+    }
+
+    /// Mounts on `at`, in the machine.
+    pub fn mount(&self, arguments: &[&std::path::Path], at: &std::path::Path) -> Result<()> {
+        let mount = self.command(Tool::Mount).args(arguments).arg(at).status();
+        if !mount.into_diagnostic()?.success() {
+            miette::bail!("cannot mount {}", at.display());
+        }
+        Ok(())
     }
 
     /// Runs `tool` with `arguments` to its end, giving what it printed.
