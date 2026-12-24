@@ -44,6 +44,7 @@
   systemd.user.services = {
     android-app-support-setup = {
       description = "Set up a Pixel for Android app support";
+      wants = [ "losos-stay-awake@android-app-support-setup.service" ];
       serviceConfig = {
         Type = "exec";
         ExecStart = "${lib.getExe pkgs.android-app-support} setup";

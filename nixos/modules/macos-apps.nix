@@ -25,6 +25,7 @@
   # default one for a unit would hide.
   systemd.user.services.macos-app-support-setup = {
     description = "Set up macOS for macOS app support";
+    wants = [ "losos-stay-awake@macos-app-support-setup.service" ];
     enableDefaultPath = false;
     serviceConfig = {
       Type = "exec";
