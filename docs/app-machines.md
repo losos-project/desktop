@@ -107,7 +107,8 @@ of this waits for the next one.
 `tools/app-machine-test/run` installs GNOME Calculator from Flathub and
 opens it from its launcher. It tries the window, over Wayland and over X11,
 the clipboard, a file dialog, sound and the network, and checks what the app
-may not reach.
+may not reach. A small app then tries pipes, a terminal and a launcher that
+is killed.
 `.github/workflows/app-machines.yml` runs it on a runner with KVM.
 `nixos/tests/flatpak-apps.nix` opens an app the way the image does, and
 `nixos/tests/flatpak-leave-machine.nix` moves apps out of a stand-in for the
