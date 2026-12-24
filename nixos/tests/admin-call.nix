@@ -4,8 +4,9 @@
 # `losos-system` asks for her password and then starts the unit, and
 # `losos-vpn`, which hands over a WireGuard file, changes the VPN through
 # losos-admin-call once polkit allows it. bob, whom polkit does not allow,
-# changes nothing. pkexec and `machinectl shell` give alice no root shell,
-# and pkexec still runs GameMode's helpers (focus.nix).
+# changes nothing. Neither pkexec nor systemd's and udisks' own services do
+# root's work for alice, pkexec still runs GameMode's helpers (focus.nix), and
+# removable drives still mount.
 { common }:
 
 { ... }:
@@ -35,6 +36,8 @@
       };
       users.users.bob.isNormalUser = true;
       services.getty.autologinUser = "alice";
+      # As desktop.nix has it, for removable drives.
+      services.udisks2.enable = true;
 
       # A switch as schizo mode's is: a unit that changes a file.
       systemd.services."switch@" = {
@@ -86,23 +89,42 @@
         machine.fail("runuser -u alice -- systemd-run true")
         machine.fail("test -e /run/switch")
 
-    with subtest("pkexec and machinectl refuse an administrator without asking"):
-        shell = machine.succeed("pgrep -u alice -t tty1 bash").split()[0]
-        for action in [
-            "policykit.exec",
-            "systemd1.reply-password",
-            "machine1.host-shell",
-            "machine1.host-open-pty",
-        ]:
-            # 1 is refused; 2 would ask for a password and then allow it.
-            status, _ = machine.execute(
-                f"pkcheck --action-id org.freedesktop.{action} --process {shell}"
-            )
-            assert status == 1, (action, status)
+    shell = machine.succeed("pgrep -u alice -t tty1 bash").split()[0]
+
+    # 0 is allowed, 1 refused, and 2 would ask for a password and then allow it.
+    def polkit(action):
+        return machine.execute(f"pkcheck --action-id {action} --process {shell}")[0]
+
+    with subtest("nothing that would be root's work for a password is even asked about"):
+        actions = machine.succeed("pkaction").split()
+        refused = [
+            "org.freedesktop.policykit.exec",
+            "org.freedesktop.systemd1.reply-password",
+            "io.systemd.sysext.manage",
+            "io.systemd.confext.manage",
+            "org.freedesktop.udisks2.modify-system-configuration",
+            "org.freedesktop.udisks2.read-system-configuration-secrets",
+            "org.freedesktop.udisks2.open-device-system",
+            "org.freedesktop.udisks2.modify-device-system",
+            "org.freedesktop.udisks2.filesystem-take-ownership",
+            "org.freedesktop.udisks2.manage-swapspace",
+            "org.freedesktop.udisks2.manage-md-raid",
+            "org.freedesktop.udisks2.lvm2.manage-lvm",
+            "org.freedesktop.udisks2.btrfs.manage-btrfs",
+        ]
+        for service in ["machine1", "import1", "portable1"]:
+            own = [a for a in actions if a.startswith(f"org.freedesktop.{service}.")]
+            assert own, (service, actions)
+            refused += own
+        answers = {action: polkit(action) for action in refused}
+        assert set(answers.values()) == {1}, answers
         output = machine.fail("runuser -u alice -- pkexec id 2>&1")
         assert "Not authorized" in output, output
         output = machine.fail("runuser -u alice -- machinectl shell root@.host 2>&1")
         assert "Access denied" in output, output
+
+    with subtest("a removable drive still mounts without asking"):
+        assert polkit("org.freedesktop.udisks2.filesystem-mount") == 0
 
     with subtest("pkexec runs GameMode's helper as root"):
         mitigate = "/proc/sys/kernel/split_lock_mitigate"

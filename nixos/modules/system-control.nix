@@ -28,21 +28,52 @@
     };
   };
 
-  # Two more programs would hand an administrator a root shell for their
-  # password: pkexec, which is in the image for GameMode's helpers
-  # (focus.nix), and machined's `machinectl shell root@.host`. The helpers
-  # have polkit actions of their own, so refusing pkexec's general one
-  # leaves them alone. reply-password is the one other program in the image
-  # with such an action, systemd's, which nothing here runs.
+  # Other services would run an administrator's own code as root, or write
+  # root's files, for the same password, so polkit refuses them too. Root is
+  # never asked, so libvirt still registers its machines with machined, and
+  # sysupdate still installs updates.
+  #
+  # - pkexec, which is in the image for GameMode's helpers (focus.nix). They
+  #   have polkit actions of their own, so refusing pkexec's general one
+  #   leaves them alone. reply-password is the one other program in the image
+  #   with such an action, systemd's, which nothing here runs.
+  # - machined, importd and portabled, which run code and write files as
+  #   root. All of their actions, by prefix, so that one a newer systemd
+  #   adds is refused as well.
+  # - sysext and confext, which merge what is in /var/lib/extensions and
+  #   /var/lib/confexts into /usr and /etc.
+  # - udisks, where it writes fstab, opens or formats the system's own
+  #   disks, turns on swap, builds RAID, LVM or btrfs volumes, or makes
+  #   someone the owner of all of a drive's files. The rest of what
+  #   removable drives need still works.
   security.polkit.extraConfig = ''
     polkit.addRule(function (action, subject) {
+      var services = [
+        "org.freedesktop.machine1.",
+        "org.freedesktop.import1.",
+        "org.freedesktop.portable1.",
+      ];
       var refused = [
         "org.freedesktop.policykit.exec",
         "org.freedesktop.systemd1.reply-password",
-        "org.freedesktop.machine1.host-shell",
-        "org.freedesktop.machine1.host-open-pty",
+        "io.systemd.sysext.manage",
+        "io.systemd.confext.manage",
+        "org.freedesktop.udisks2.modify-system-configuration",
+        "org.freedesktop.udisks2.read-system-configuration-secrets",
+        "org.freedesktop.udisks2.open-device-system",
+        "org.freedesktop.udisks2.modify-device-system",
+        "org.freedesktop.udisks2.filesystem-take-ownership",
+        "org.freedesktop.udisks2.manage-swapspace",
+        "org.freedesktop.udisks2.manage-md-raid",
+        "org.freedesktop.udisks2.lvm2.manage-lvm",
+        "org.freedesktop.udisks2.btrfs.manage-btrfs",
       ];
-      if (refused.indexOf(action.id) >= 0) {
+      if (
+        refused.indexOf(action.id) >= 0 ||
+        services.some(function (prefix) {
+          return action.id.indexOf(prefix) === 0;
+        })
+      ) {
         return polkit.Result.NO;
       }
       return polkit.Result.NOT_HANDLED;

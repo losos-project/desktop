@@ -57,10 +57,19 @@ being asked for a password: the error is "Access denied". The exceptions are
 the factory reset and focus mode. [System control](system-control.md) says why,
 and what to use instead.
 
-`pkexec` and `machinectl shell` on the computer itself are refused the same
-way, because either would be a root shell. `pkexec` is in the image for
-GameMode, which sets the processor's governor through it, and it runs nothing
-but GameMode's own helpers.
+These are refused the same way, because each would run an administrator's own
+code as root or write root's files. Root itself, such as libvirt starting a
+machine, is never asked.
+
+- `pkexec`. It is in the image for GameMode, which sets the processor's
+  governor through it, and it runs nothing but GameMode's own helpers.
+- `machinectl`, `importctl` and `portablectl`, and the services behind them.
+  System extensions and portable services can be added only from the
+  [recovery shell](troubleshooting.md#no-one-can-administer-the-machine).
+- udisks changing the system's own disks. A disks app can't format or partition
+  an internal disk, turn on swap, build RAID, LVM or btrfs volumes, change
+  `fstab`, or take ownership of a drive's files.
+  Removable drives still mount, unlock, format and eject as before.
 
 `systemctl --user` works as anywhere else, because your own units run as you.
 
