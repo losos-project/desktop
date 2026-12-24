@@ -31,6 +31,7 @@
   gawk,
   jq,
   libnotify,
+  losos-container-download,
   losos-container-pull,
   podman,
   podman-compose,
@@ -186,17 +187,23 @@ let
           --arg user "$user" --arg password "$password" \
           --arg memory "''${memory}G" --arg cores "$cores" --arg language "$language" \
           --arg storage "$storage:/storage" --arg oem "$oem:/oem" --arg home "$HOME:/shared" \
+          --arg download "$state/download:/usr/local/bin/" \
           '.services.windows.environment += {
              USERNAME: $user, PASSWORD: $password,
              RAM_SIZE: $memory, CPU_CORES: $cores, LANGUAGE: $language
            }
-           | .services.windows.volumes = [$storage, $oem, $home]' \
+           | .services.windows.volumes = [
+             $storage, $oem, $home,
+             ($download + ("aria2c", "wget") + ":ro")
+           ]' \
           ${compose} > "$compose.new"
         chmod 600 "$compose.new"
         mv "$compose.new" "$compose"
 
         notify "Setting up Windows" "Windows is downloading and installing itself. This takes a while; you will be told when it is ready."
         losos-container-pull ${image} "$state"
+        # A copy, as the container outlives this image's store.
+        install -m 0755 ${losos-container-download} "$state/download"
         podman-compose --file "$compose" up --detach
         fresh=1
       fi

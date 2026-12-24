@@ -147,12 +147,12 @@ in
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
   windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
-  # What the app supports share: their state, Start and Stop, and a download
-  # of their container image that outlasts a network that goes away.
+  # What the app supports share: their state, and downloads (the container's
+  # image, the guest's system) that outlast a network that goes away.
   losos-app-support = callWithMold ./losos-app-support.nix { };
   losos-container-pull = final.callPackage ./container-pull.nix { };
-  # Windows app support (windows-apps.nix): Windows in dockur/windows, set up
-  # without asking anything, and its windows through app-windows.
+  losos-container-download = final.callPackage ./container-download.nix { };
+  # Windows app support (windows-apps.nix), set up without asking anything.
   windows-app-support = final.callPackage ./windows-app-support.nix { };
   # A guest's apps and windows on the desktop, from macOS's app server or
   # any other that speaks its protocol (docs/app-windows.md).

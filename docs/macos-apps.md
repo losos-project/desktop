@@ -37,7 +37,8 @@ For macOS, the unit then goes on:
    `~/.local/share/macos-app-support`. It gets half the computer's memory
    (4 to 16 GB) and half its processors (2 to 8).
 4. dockur downloads macOS 15's recovery from Apple's servers and installs
-   it. That takes most of an hour.
+   it. That takes most of an hour. A network that goes away in the middle of
+   the download is waited for, [as Windows' is](windows-apps.md#the-first-time).
 5. macOS's own screen opens in the browser, for its Setup Assistant.
 
 The app's Home page shows how far this is, with a percentage while something
