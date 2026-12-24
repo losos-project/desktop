@@ -136,7 +136,11 @@ screen for it.
 
 Closing the window leaves PureDarwin running. Shut it down from its own
 menu, with `puredarwin stop`, or by logging out. It reaches the network
-through QEMU's user network, and nothing reaches it.
+through [passt](https://passt.top/), and nothing reaches it. It does not reach
+the services this PC keeps to itself on 127.0.0.1, such as the assistant's
+model; only its DNS questions go to the PC's own resolver. A service that
+listens on all of the PC's addresses is still open to it, as to any program
+here, because the firewall only stops other computers.
 
 Mac apps go in the way they do on a Mac: download one in PureDarwin's
 browser, open the `.dmg` or `.pkg`, and drag it to Applications. Its apps do

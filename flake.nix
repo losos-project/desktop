@@ -324,6 +324,7 @@
           container-download = pkgs.testers.runNixOSTest ./nixos/tests/container-download.nix;
           app-support-lifetime = pkgs.testers.runNixOSTest ./nixos/tests/app-support-lifetime.nix;
           windows-keep = import ./nixos/tests/windows-keep.nix { inherit pkgs; };
+          puredarwin-network = import ./nixos/tests/puredarwin-network.nix { inherit pkgs; };
           # An idle PC locks, but suspends only after such a setup.
           stay-awake = pkgs.testers.runNixOSTest ./nixos/tests/stay-awake.nix;
           # The games machine's template lists both launchers, so the palette

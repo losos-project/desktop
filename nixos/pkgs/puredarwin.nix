@@ -14,6 +14,7 @@
   e2fsprogs,
   gawk,
   libnotify,
+  passt,
   qemu_kvm,
   socat,
   systemd,
@@ -34,6 +35,8 @@ writeShellApplication {
     e2fsprogs
     gawk
     libnotify
+    # Its network, which QEMU starts by name.
+    passt
     # The QEMU libvirt runs, already in the image.
     qemu_kvm
     socat

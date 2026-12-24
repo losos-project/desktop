@@ -81,6 +81,13 @@ run() {
     cpu=(-accel kvm -cpu host)
   fi
 
+  # passt rather than QEMU's `user`, whose guests reach every service on this
+  # PC's 127.0.0.1 at 10.0.2.2. The addresses are `user`'s own. The one thing
+  # let through to this PC is DNS, at 10.0.2.3: the PC's resolver is itself on
+  # loopback, and passt offers the guest no other.
+  local net=address=10.0.2.15,netmask=255.255.255.0,gateway=10.0.2.2,mtu=1500
+  net+=,map-host-loopback=none,dns-forward=10.0.2.3
+
   exec qemu-system-x86_64 -name PureDarwin -machine q35 "${cpu[@]}" \
     -m "$memory" -smp "$cores" -vga std -display none \
     -fw_cfg name=opt/ovmf/X-PciMmio64Mb,string=2048 \
@@ -90,7 +97,7 @@ run() {
     -drive id=root,if=none,format=raw,discard=unmap,file="$disk" \
     -device qemu-xhci,id=xhci -device usb-kbd,bus=xhci.0 -device usb-tablet,bus=xhci.0 \
     -audiodev spice,id=sound -device intel-hda -device hda-duplex,audiodev=sound \
-    -nic user,model=virtio-net-pci \
+    -nic "passt,model=virtio-net-pci,$net" \
     -spice unix=on,addr="$sockets/screen",disable-ticketing=on \
     -qmp unix:"$sockets/control",server=on,wait=off
 }
