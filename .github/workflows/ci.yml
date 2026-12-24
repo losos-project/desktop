@@ -717,11 +717,11 @@ jobs:
           SYSTEM: x86_64-linux
         run: tools/ci-vm-tests
 
-  # The image starts to its login screen, twice, under UEFI and on a legacy
-  # BIOS (nixos/tests/start.nix). `push` waits for this one, so a system that
-  # cannot start is never released. It runs beside `flake`, which takes longer,
-  # and under the same condition: a release `flake` can build after a failed
-  # `prebuild` needs its answer too.
+  # The image starts to its first-boot setup and then to its login screen,
+  # under UEFI and on a legacy BIOS (nixos/tests/start.nix). `push` waits for
+  # this one, so a system that cannot start is never released. It runs beside
+  # `flake`, which takes longer, and under the same condition: a release `flake`
+  # can build after a failed `prebuild` needs its answer too.
   start:
     concurrency:
       group: ci-build-start-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
@@ -754,6 +754,8 @@ jobs:
   # An image `start` could not start stops here, and is not released.
   # A push to main that left the image alone (tools/ci-changes) skips `flake`,
   # and so this and `publish`: there is no new image to release.
+  # Only main and a nightly's tag are released: a run started by hand on any
+  # other branch (rust-autofix.yml starts one) builds and tests, and no more.
   push:
     environment: secure-boot
     concurrency: &publish-concurrency
@@ -764,7 +766,7 @@ jobs:
       group: ci-publish-${{ github.ref }}-${{ inputs.cadence || 'nightly' }}
       cancel-in-progress: false
     needs: [flake, start]
-    if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped' && needs.start.result == 'success'
+    if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped' && needs.start.result == 'success' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
     runs-on: ubuntu-24.04
     # Signing the disk image compresses it again, about 25 minutes, and the
     # download and the uploads take as long.
