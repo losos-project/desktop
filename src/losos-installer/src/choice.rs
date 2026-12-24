@@ -1,0 +1,169 @@
+//! The disks picked for one install, and which of them the system goes on.
+use std::path::PathBuf;
+
+use crate::disks::Disk;
+use crate::layout::Layout;
+use crate::serve::Config;
+use crate::smallest::Smallest;
+use crate::stateless::medium::{MANIFEST, Medium};
+
+/// The disks of one install, all of them to be erased.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    /// The one the PC starts from. It holds everything but the part of
+    /// `/home` that is on the others.
+    pub system: Disk,
+    /// The others.
+    pub more: Vec<Disk>,
+}
+
+impl Choice {
+    /// Whether an install can take several disks: the medium makes `/home`
+    /// itself, or carries LosOS's layout for more than one drive.
+    pub fn several(config: &Config) -> bool {
+        match Medium::read(std::path::Path::new(MANIFEST)) {
+            Some(medium) => medium.is_ok_and(|m| m.disko.iter().any(|s| s.drives > 1)),
+            None => config.encryption.is_some(),
+        }
+    }
+
+    /// The disks at `picked`, which have to be among those `offered`: never
+    /// the medium, never a partition.
+    ///
+    /// # Errors
+    /// Says, for the page, what is wrong with the pick.
+    pub fn of(picked: &[PathBuf], offered: Vec<Disk>, config: &Config) -> Result<Self, String> {
+        if let Some(unknown) = picked
+            .iter()
+            .find(|path| !offered.iter().any(|d| d.path == **path))
+        {
+            return Err(format!(
+                "{} is not a disk that can be installed onto.",
+                unknown.display()
+            ));
+        }
+        let disks: Vec<Disk> = offered
+            .into_iter()
+            .filter(|d| picked.contains(&d.path))
+            .collect();
+        if disks.len() > 1 && !Self::several(config) {
+            return Err("This installer puts the system on one disk only.".into());
+        }
+        // LosOS's layout has its own sizes, which disko checks.
+        let smallest = if std::path::Path::new(MANIFEST).exists() {
+            Smallest::default()
+        } else {
+            Smallest::of(config)
+        };
+        Self::fit(disks, smallest)
+    }
+
+    /// Puts the system on the disk that suits it best, of those with room
+    /// for it: built in rather than on a cable, solid-state rather than
+    /// spinning, and then the largest.
+    ///
+    /// # Errors
+    /// When the system fits on none of them.
+    pub fn fit(mut disks: Vec<Disk>, smallest: Smallest) -> Result<Self, String> {
+        let best = (0..disks.len())
+            .rev()
+            .filter(|i| smallest.check(&disks[*i]).is_ok())
+            .max_by_key(|i| {
+                let disk = &disks[*i];
+                (!disk.removable, !disk.rotational, disk.size)
+            });
+        match (best, disks.as_slice()) {
+            (Some(best), _) => Ok(Self {
+                system: disks.remove(best),
+                more: disks,
+            }),
+            (None, [only]) => Err(smallest.check(only).err().unwrap_or_default()),
+            (None, _) => Err(smallest.none_fits()),
+        }
+    }
+
+    /// `layout` for these disks.
+    #[must_use]
+    pub fn layout(&self, layout: &Layout) -> Layout {
+        let names = self.more.iter().map(|d| d.path.to_string_lossy());
+        Layout {
+            beside: names.map(|n| Layout::name(&n).to_owned()).collect(),
+            ..layout.clone()
+        }
+    }
+
+    /// Every disk's node, the system's first.
+    #[must_use]
+    pub fn nodes(&self) -> Vec<PathBuf> {
+        std::iter::once(&self.system)
+            .chain(&self.more)
+            .map(|d| d.path.clone())
+            .collect()
+    }
+
+    /// How a report names them.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        std::iter::once(&self.system)
+            .chain(&self.more)
+            .map(Disk::describe)
+            .collect::<Vec<_>>()
+            .join(" + ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GB: u64 = 1_000_000_000;
+
+    fn disk(name: &str, gigabytes: u64) -> Disk {
+        Disk {
+            name: name.into(),
+            path: format!("/dev/{name}").into(),
+            size: gigabytes * GB,
+            model: String::new(),
+            removable: false,
+            rotational: name.starts_with("sd"),
+        }
+    }
+
+    fn system(disks: Vec<Disk>) -> Result<String, String> {
+        Choice::fit(disks, Smallest::bytes_of(49 * GB)).map(|c| c.system.name)
+    }
+
+    #[test]
+    fn the_system_goes_on_the_disk_that_suits_it() {
+        let ok = |name: &str| Ok(name.to_owned());
+        assert_eq!(system(vec![disk("sda", 64)]), ok("sda"));
+        assert_eq!(
+            system(vec![disk("sda", 4000), disk("nvme0n1", 256)]),
+            ok("nvme0n1")
+        );
+        // Too small a solid-state disk leaves it to the spinning one.
+        assert_eq!(
+            system(vec![disk("nvme0n1", 16), disk("sda", 4000)]),
+            ok("sda")
+        );
+        let stick = Disk {
+            removable: true,
+            ..disk("nvme1n1", 2000)
+        };
+        assert_eq!(system(vec![stick, disk("sda", 100)]), ok("sda"));
+        // Of two that are the same, the first.
+        assert_eq!(system(vec![disk("sda", 64), disk("sdb", 64)]), ok("sda"));
+    }
+
+    #[test]
+    fn small_disks_do_not_add_up_to_a_system() {
+        assert_eq!(
+            system(vec![disk("sda", 32)]).unwrap_err(),
+            "sda, 32.0 GB is too small. This system needs a disk of at least 49 GB."
+        );
+        assert_eq!(
+            system(vec![disk("sda", 32), disk("sdb", 32)]).unwrap_err(),
+            "One of the disks has to be at least 49 GB, because the system itself has to fit on one. The others can be any size."
+        );
+    }
+}

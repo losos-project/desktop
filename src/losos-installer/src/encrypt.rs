@@ -24,7 +24,6 @@
 //! PCR the installer's own boot measured is not one the installed system's
 //! boot will match, and until the UKIs are signed there is no policy to
 //! bind to instead (docs/not-done.md).
-use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -32,18 +31,11 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use crate::install::{Event, command, wait_for};
+pub use crate::layout::Layout;
 
 /// The shortest PIN the installer takes. The TPM's lockout makes a short
 /// one hard to guess; this keeps it from being a single key.
 pub const MIN_PIN: usize = 6;
-
-/// Where the installer's encrypted root comes from: the installed system's
-/// own repart definitions, with root's drop-in, and losos-swap.
-#[derive(Debug, Clone)]
-pub struct Layout {
-    pub definitions: PathBuf,
-    pub swap: PathBuf,
-}
 
 /// Whether this PC can have its root encrypted with a PIN: it has a TPM
 /// 2.0 and starts from UEFI, where the installed system's boot measures
@@ -73,36 +65,7 @@ pub fn run(
     events: &Sender<Event>,
 ) -> Result<String, String> {
     check_pin(pin)?;
-    // losos-swap's definition, for this PC's RAM, as first boot would write
-    // it into /run/repart.d.
-    let swap_dir = work.join("repart.d");
-    let _ = fs::remove_dir_all(&swap_dir);
-    fs::create_dir_all(&swap_dir).map_err(|e| format!("{}: {e}", swap_dir.display()))?;
-    let swap_dir_text = swap_dir.to_string_lossy().into_owned();
-    command(
-        &layout.swap.to_string_lossy(),
-        &[&swap_dir_text],
-        false,
-        events,
-    )?;
-
-    let definitions = format!("--definitions={}", layout.definitions.display());
-    let swap_definitions = format!("--definitions={swap_dir_text}");
-    // No --empty: the ESP and the /usr slots stay as they are, and repart
-    // adds what is missing in the free space behind them.
-    let table = command(
-        "systemd-repart",
-        &[
-            "--dry-run=no",
-            &definitions,
-            &swap_definitions,
-            "--tpm2-device=auto",
-            "--json=short",
-            disk,
-        ],
-        true,
-        events,
-    )?;
+    let table = layout.make(disk, work, false, events)?;
     let root = root_node(&table)?;
     command("udevadm", &["settle"], false, events)?;
     wait_for(&root, Duration::from_secs(10))?;
@@ -201,6 +164,8 @@ pub fn root_node(json: &str) -> Result<PathBuf, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]

@@ -659,11 +659,12 @@ jobs:
       - *setup-oras
       - *cache-push
 
-  # The VM tests boot the image under QEMU with KVM. A test that fails, or does
-  # not finish in the time the job has left, is a warning and a line in the job
-  # summary, not a red job: a fault in one feature is no reason to hold the
-  # nightly back, and `push` does not wait for this job. Whether the image
-  # starts at all is `start`'s to say, and that does hold it back.
+  # The VM tests boot the image under QEMU with KVM. A test that fails is a
+  # warning and a line in the job summary, not a red job, because a boot under
+  # the runner's KVM can be flaky. A test that was not tried does turn the job
+  # red. Neither holds the nightly back: `push` does not wait for this job.
+  # Whether the image starts at all is `start`'s to say, and that does hold it
+  # back.
   #
   # They were `flake`'s last step and got what it left of its time and disk:
   # over half of them never ran, and the release waited for the rest. Two
@@ -708,11 +709,9 @@ jobs:
           split -n l/2 -d vm-tests.txt half.
           mv "half.0$HALF" vm-tests.txt
           cat vm-tests.txt
-      # The step ends with 20 minutes to spare, because the job running out of
-      # time would fail it after all, and a mistake in the script itself only
-      # marks the step.
+      # The step ends with 20 minutes to spare, so that it can still say which
+      # tests had no turn before the job runs out of time.
       - name: Boot the VM tests
-        continue-on-error: true
         env:
           JOB_MINUTES: *vm-minutes
           SYSTEM: x86_64-linux

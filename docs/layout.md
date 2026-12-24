@@ -50,6 +50,37 @@ the label alone could name the other disk's. A udev rule in `disk.nix` links
 `/dev/disk/by-loader/swap` to the one beside the mounted root, and that link
 is what `crypttab` opens.
 
+## More than one disk
+
+The [installer](installer.md#installing-onto-several-disks) can put one
+system on several disks. One of them, the system disk, holds everything
+above. Each of the others holds a single partition, and `/home` is one btrfs
+across them all. Only `/home` grows this way: the boot loader, the `/usr`
+slots and root have to be on one disk, because `systemd-gpt-auto-generator`
+looks for root and `/home` on the disk the PC started from, and sysupdate
+keeps both slots beside each other. So one disk still needs the 45 GiB, and
+the others can be any size.
+
+```
+system disk   the layout above, with /home as btrfs, labelled losos-home+N
+each other    losos-home-<start of the system ESP's UUID>, the rest of /home
+```
+
+The label ties a disk to its system, so two LosOS systems in one PC never
+take each other's. `N` is how many other disks there are. udev waits for all
+of them before `/home` is mounted, and nothing is mirrored: with one gone the
+system does not start fully, and if one fails, everyone's files are lost. Root
+is on the system disk, so the system itself and its journal are still there.
+
+`src/losos-home-disks` puts this back after a factory reset, which makes
+`/home` again from a definition that knows of one disk. In the initrd,
+`losos-home-disks layout` finds the disks with this system's label and tells
+repart to make a btrfs, and `losos-home-disks join` adds them to it once
+`/home` is mounted (`nixos/modules/home-disks.nix`). On a system with one
+disk, both do nothing and `/home` is as before.
+
+## What this fixes
+
 This layout fixes two things the pm tree listed as limits:
 
 - **`/usr` really is immutable.** The pm tree's boot documentation named

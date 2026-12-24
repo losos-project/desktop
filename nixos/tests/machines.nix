@@ -238,7 +238,7 @@
         )
         size = int(in_guest("/run/current-system/sw/bin/df", "--output=size", "-B1G", "/").split()[-1])
         assert size >= 7, f"the root is {size} GiB, so it did not grow into the 8 GiB disk"
-        machine.wait_until_succeeds(f"{virsh} domifaddr work | grep -q 192.168.122.", timeout=300)
+        machine.wait_until_succeeds(f"{virsh} domifaddr work | grep -q 10.139.122.", timeout=300)
 
     with subtest("the machine pings the host and past it, and is online"):
         # As the machine's user, from the login shell its apps get, the way
@@ -248,7 +248,7 @@
             "--machine=user@.host", "--wait", "--pipe", "--",
             "/run/current-system/sw/bin/bash", "-lc",
         ]
-        in_guest(*as_user, "ping -c1 -W10 192.168.122.1")
+        in_guest(*as_user, "ping -c1 -W10 10.139.122.1")
         in_guest(*as_user, "ping -c1 -W10 nmcheck.gnome.org")
         # NetworkManager's connectivity check, which apps in the machine ask
         # before they go online.
@@ -291,7 +291,8 @@
         for line in in_guest(guest_run, "--list").splitlines():
             app, _, name = line.partition("\t")
             apps[app] = name
-        for app in ["org.derisk.terminal", "org.losos.Danube", "org.derisk.calculator"]:
+        # The browser is not one of them: it has a machine of its own.
+        for app in ["org.derisk.terminal", "org.derisk.calculator"]:
             assert app in apps, f"{app} is not in {sorted(apps)}"
 
     with subtest("an app's window reaches the host from the machine's own address"):
@@ -324,7 +325,7 @@
         machine.wait_until_succeeds(
             f"{virsh} qemu-agent-command boxes '{{\"execute\":\"guest-ping\"}}'", timeout=900
         )
-        machine.wait_until_succeeds(f"{virsh} domifaddr boxes | grep -q 192.168.122.", timeout=300)
+        machine.wait_until_succeeds(f"{virsh} domifaddr boxes | grep -q 10.139.122.", timeout=300)
         found = re.search(r"(192\.168\.122\.\d+)", machine.succeed(f"{virsh} domifaddr boxes"))
         assert found, "the LosOS boxes machine has no address"
         boxes_address = found.group(1)

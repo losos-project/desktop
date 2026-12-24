@@ -95,6 +95,8 @@ in
   # into a disk image; the .exe is windows-installer.nix's.
   losos-windows-installer = callWithMold ./losos-windows-installer.nix { };
   losos-swap = callWithMold ./losos-swap.nix { };
+  # /home over several disks (docs/layout.md).
+  losos-home-disks = callWithMold ./losos-home-disks.nix { };
   # losos, the terminal client for LosOS boxes (docs/losos-boxes.md),
   # written in the LosOS repository.
   losos = callWithMold ./losos.nix { };
@@ -105,8 +107,6 @@ in
   # Company accounts: LosOS Login on a box, as homed records here
   # (docs/company.md).
   losos-login-bridge = callWithMold ./losos-login-bridge.nix { };
-  # The host's security keys and smart card readers, lent to its machines
-  # (docs/tokens.md).
   # Fetches the Slovak eID klient, which no image may carry.
   losos-eid-fetch = final.callPackage ./losos-eid-fetch.nix { };
   # Fetches the Epic Games Launcher, which no image may carry (docs/games-machine.md).

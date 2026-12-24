@@ -27,4 +27,23 @@
       reboot = "systemd-sysupdate-reboot.service";
     };
   };
+
+  # Two more programs would hand an administrator a root shell for their
+  # password: pkexec, which is in the image for GameMode's helpers
+  # (focus.nix), and machined's `machinectl shell root@.host`. The helpers
+  # have polkit actions of their own, so refusing pkexec's general one
+  # leaves them alone.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function (action, subject) {
+      var rootShells = [
+        "org.freedesktop.policykit.exec",
+        "org.freedesktop.machine1.host-shell",
+        "org.freedesktop.machine1.host-open-pty",
+      ];
+      if (rootShells.indexOf(action.id) >= 0) {
+        return polkit.Result.NO;
+      }
+      return polkit.Result.NOT_HANDLED;
+    });
+  '';
 }
