@@ -33,7 +33,11 @@ is marked as a [prerelease](#release-cadences). The release carries the
 update images, the disk image, the installer ISO and the
 [Windows installer](windows-installer.md). The signed manifest goes beside
 them as `SHA256SUMS-x86_64` and `SHA256SUMS-x86_64.gpg`. The architecture
-stays in the names because installed systems ask for them.
+stays in the names because installed systems ask for them. Once
+`nixos/keys/release-signing.pem` holds the
+[release key](provisioning/release-key/README.md), `SHA256SUMS-x86_64.sig` is
+that key's signature on the same manifest, and a release that cannot be
+signed with it is not published.
 
 GitHub rejects a release asset of 2 GiB or more, and `/usr` and the disk
 image are larger than that. So such a file is uploaded in 2000 MiB parts,
@@ -172,8 +176,8 @@ losos-desktop_<v>_usr-x86-64_<uuid>.raw.xz 2621440000 https://...raw.xz.part-00 
 it once a release is up, so the index moves to a release only after the
 release has every file. Pages serves files and nothing else, which is why
 the index lists URLs instead of redirecting to them. Nothing in it is
-trusted. Whatever reads it still checks `SHA256SUMS.gpg` and each file's
-hash.
+trusted. Whatever reads it still checks `SHA256SUMS`'s signatures and each
+file's hash.
 
 ## Updating from GitHub Releases
 
@@ -190,6 +194,13 @@ signature and whole files under one URL, as from any channel. It checks the
 signature against the image's key in `/etc/systemd/import-pubring.pgp`, with
 gpg on the update unit's PATH, and checks every file against its line. No
 service outside GitHub is involved.
+
+sysupdate knows nothing of the
+[release key](provisioning/release-key/README.md), so the script checks that
+signature. On an image that carries the key it downloads `SHA256SUMS` and
+`SHA256SUMS.sig` first, and passes the manifest on only when the key signed
+it. Otherwise sysupdate gets an error, nothing is installed, and
+`journalctl -u 'losos-update-source@*'` says why.
 
 If a download still fails, it leaves its slot marked partial, and sysupdate
 will not install over a partial slot. Every unit that runs sysupdate (the

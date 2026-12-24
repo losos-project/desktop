@@ -8,9 +8,9 @@
 //! here the way update.nix's `MatchPattern=` matches them, so this program
 //! installs exactly what an update would.
 //!
-//! The signature is checked against the release key the OS itself updates
-//! with, compiled in, before any file is trusted; each file is then checked
-//! against its line. Downloads go through Windows' own `curl.exe`, which uses
+//! The signatures are checked against the keys the OS itself updates with,
+//! compiled in ([`crate::signature`]), before any file is trusted; each file
+//! is then checked against its line. Downloads go through Windows' own `curl.exe`, which uses
 //! the system's certificate store and resumes a broken download.
 use std::cmp::Ordering;
 use std::fs;
@@ -19,12 +19,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
-use pgp::composed::{Deserializable, DetachedSignature, SignedPublicKey};
 use sha2::{Digest, Sha256};
 
 use uuid::uuid;
 
 use crate::guid::Guid;
+use crate::signature::{self, ReleaseKeys};
 
 /// The per-architecture names update.nix matches, from options.nix's table.
 #[derive(Debug, Clone, Copy)]
@@ -190,36 +190,6 @@ pub fn version_cmp(a: &str, b: &str) -> Ordering {
     ra.len().cmp(&rb.len())
 }
 
-/// Checks a detached signature over `sums` against a binary keyring holding
-/// the release key, as systemd-pull does with gpg: any valid key or subkey
-/// in the keyring is trusted, since being in it is what trust means here.
-pub fn verify_signature(sums: &[u8], signature: &[u8], keyring: &[u8]) -> Result<()> {
-    let signature = DetachedSignature::from_bytes(signature)
-        .map_err(|e| miette!("SHA256SUMS.gpg is not an OpenPGP signature: {e}"))?;
-    let keys = SignedPublicKey::from_bytes_many(keyring)
-        .map_err(|e| miette!("the release keyring does not parse: {e}"))?;
-    let mut any = false;
-    for key in keys {
-        let key = key.map_err(|e| miette!("the release keyring does not parse: {e}"))?;
-        any = true;
-        if key.verify_bindings().is_err() {
-            continue;
-        }
-        if signature.verify(&key, sums).is_ok() {
-            return Ok(());
-        }
-        for subkey in &key.public_subkeys {
-            if subkey.verify_bindings(&key).is_ok() && signature.verify(subkey, sums).is_ok() {
-                return Ok(());
-            }
-        }
-    }
-    if !any {
-        bail!("the release keyring holds no key");
-    }
-    bail!("SHA256SUMS is not signed by the release key")
-}
-
 pub fn sha256_file(path: &Path, mut progress: impl FnMut(u64)) -> Result<String> {
     let mut file = fs::File::open(path)
         .into_diagnostic()
@@ -377,8 +347,9 @@ impl Source {
         }
     }
 
-    /// SHA256SUMS and its signature, always fetched afresh: an old manifest
-    /// would name a release the channel may no longer serve.
+    /// SHA256SUMS, signed by the release key when this build carries one, and
+    /// its GPG signature. Always fetched afresh: an old manifest would name a
+    /// release the channel may no longer serve.
     pub fn manifest(&self, cache: &Path) -> Result<(Vec<u8>, Vec<u8>)> {
         let read = |path: PathBuf| {
             fs::read(&path)
@@ -386,14 +357,18 @@ impl Source {
                 .wrap_err_with(|| path.display().to_string())
         };
         if self.downloads() {
-            for name in ["SHA256SUMS", "SHA256SUMS.gpg"] {
+            for name in ["SHA256SUMS", "SHA256SUMS.gpg", signature::NAME] {
                 let _ = fs::remove_file(cache.join(name));
             }
         }
-        Ok((
-            read(self.fetch("SHA256SUMS", cache)?)?,
-            read(self.fetch("SHA256SUMS.gpg", cache)?)?,
-        ))
+        let sums = read(self.fetch("SHA256SUMS", cache)?)?;
+        if let Some(keys) = ReleaseKeys::built_in()? {
+            let signature = self
+                .fetch(signature::NAME, cache)
+                .wrap_err("the release carries no signature by the LosOS Desktop release key")?;
+            keys.verify(&sums, &read(signature)?)?;
+        }
+        Ok((sums, read(self.fetch("SHA256SUMS.gpg", cache)?)?))
     }
 }
 
@@ -480,24 +455,6 @@ mod tests {
                 ("f".repeat(64), "c".to_owned())
             ]
         );
-    }
-
-    // nightly 20261007.102859's manifest and the signature CI made over it,
-    // and nixos/keys/update-signing.asc dearmored, as options.nix does.
-    const KEYRING: &[u8] = include_bytes!("../tests/data/import-pubring.gpg");
-    const MANIFEST: &[u8] = include_bytes!("../tests/data/SHA256SUMS");
-    const SIGNATURE: &[u8] = include_bytes!("../tests/data/SHA256SUMS.gpg");
-
-    #[test]
-    fn accepts_the_release_keys_signature() {
-        verify_signature(MANIFEST, SIGNATURE, KEYRING).unwrap();
-    }
-
-    #[test]
-    fn rejects_a_signature_over_other_bytes() {
-        let mut tampered = MANIFEST.to_vec();
-        tampered[0] ^= 1;
-        assert!(verify_signature(&tampered, SIGNATURE, KEYRING).is_err());
     }
 
     #[test]

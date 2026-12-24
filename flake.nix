@@ -233,6 +233,8 @@
           losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
           # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
           limine-menu = import ./nixos/tests/limine-menu.nix { inherit pkgs; };
+          # A release the release key did not sign never reaches sysupdate.
+          update-source = import ./nixos/tests/update-source.nix { inherit pkgs; };
           # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
           storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
         }

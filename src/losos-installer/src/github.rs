@@ -145,17 +145,15 @@ pub struct File {
 }
 
 /// The names sysupdate asks for, mapped onto `release`'s assets for `arch`.
-/// `SHA256SUMS` and `SHA256SUMS.gpg` are the architecture's; a file split
+/// `SHA256SUMS` and its signatures are the architecture's; a file split
 /// into parts answers under its own name, its parts in order.
 pub fn files(release: &Release, arch: &str) -> BTreeMap<String, File> {
     let manifest = format!("SHA256SUMS-{arch}");
-    let signature = format!("{manifest}.gpg");
     let mut parts: BTreeMap<String, Vec<&Asset>> = BTreeMap::new();
     for asset in &release.assets {
-        let name = if asset.name == manifest {
-            "SHA256SUMS".to_owned()
-        } else if asset.name == signature {
-            "SHA256SUMS.gpg".to_owned()
+        let name = if let Some(signature) = asset.name.strip_prefix(&manifest) {
+            // The manifest itself, or with .gpg or .sig one of its signatures.
+            format!("SHA256SUMS{signature}")
         } else if asset.name.starts_with("SHA256SUMS") {
             // The other architecture's.
             continue;

@@ -10,6 +10,7 @@ pub mod image;
 pub mod install;
 pub mod layout;
 pub mod release;
+pub mod signature;
 #[cfg(windows)]
 pub mod windows;
 

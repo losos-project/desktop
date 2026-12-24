@@ -26,7 +26,7 @@
   "nixos/modules/schizo.nix": 494,
   "nixos/modules/service-machines.nix": 415,
   "nixos/modules/shares-machine.nix": 229,
-  "nixos/modules/update-source.nix": 280,
+  "nixos/modules/update-source.nix": 207,
   "nixos/pkgs/android-app-support.nix": 287,
   "nixos/pkgs/android-app-support/android-app-support.sh": 552,
   "nixos/pkgs/derisk.nix": 509,
@@ -161,6 +161,6 @@
   "src/losos-windows-installer/src/install.rs": 223,
   "src/losos-windows-installer/src/layout.rs": 286,
   "src/losos-windows-installer/src/main.rs": 565,
-  "src/losos-windows-installer/src/release.rs": 525,
+  "src/losos-windows-installer/src/release.rs": 482,
   "src/losos-windows-installer/src/windows.rs": 1075
 }

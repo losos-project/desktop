@@ -30,6 +30,12 @@ in
         updateUrl = if local then null else cfg.update.baseUrl;
         updateIndex = if local then config.services.losos-update-source.defaultIndex else null;
         inherit (cfg.update) pubring;
+        # One PEM file holding every key a release may be signed with.
+        releaseKeys =
+          if cfg.update.releaseKeys == [ ] then
+            null
+          else
+            pkgs.concatText "release-keys.pem" cfg.update.releaseKeys;
         imageId = config.system.image.id;
         arch = cfg.arch.name;
         inherit (cfg) usrSize;

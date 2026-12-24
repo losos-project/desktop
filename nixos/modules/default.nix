@@ -66,6 +66,7 @@
     # (docs/hibernation.md).
     ./update.nix
     ./update-source.nix
+    ./release-key.nix
     ./installer.nix
     ./windows-installer.nix
     ./agent.nix
