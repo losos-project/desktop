@@ -93,11 +93,11 @@ in
 
     # A disk that already has a partition table, as any used disk does and
     # as a failed install leaves one. repart's ESP format used to fail here
-    # with "Failed to create new partition '/dev/vdb2': Device or resource
-    # busy", since the kernel still had the old partition 2. The install is
-    # run for real, from the release disk, and read back below.
+    # with "Device or resource busy", as the kernel still had the old partition
+    # 2. The install is run for real, from the release disk, and read back.
     machine.succeed("printf 'label: gpt\\n,1M\\n,512M\\n,128M\\n' | sfdisk /dev/vdb")
     machine.succeed("test -b /dev/vdb2")
+    ${import ./installer-refuses.nix { inherit install; }}
     machine.execute(${builtins.toJSON install}, timeout=900)
     print(machine.succeed("cat /tmp/install.log"))
     machine.succeed("grep -q '\"label\":\"Downloading and writing the system\"' /tmp/install.log")

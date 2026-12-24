@@ -7,7 +7,7 @@ from the OS's own configuration with nixpkgs' mingw-w64 cross toolchain, and
 every [nightly](releases.md) carries it beside the installer ISO. It does the
 job of the [ISO's installer](installer.md) on a machine that keeps Windows. It
 writes what an update would, from the same channel, checked against the same
-key.
+keys.
 
 ## What it does
 
@@ -24,9 +24,10 @@ without it. Then it:
    documentation site, as
    [Releases](releases.md#updating-from-github-releases) explains. From the
    index it downloads split files part by part and joins them. It checks
-   `SHA256SUMS.gpg` against the update keys in `nixos/keys/`, and
-   `SHA256SUMS.sig` against the
-   [release key](provisioning/release-key/README.md) when there is one.
+   `SHA256SUMS.gpg` against the update keys in `nixos/keys/`. An installer
+   built with the [release key](provisioning/release-key/README.md) also
+   refuses a release without that key's `SHA256SUMS.sig`, and no flag turns
+   that off.
    `--release DIR` takes a release from a folder instead, such as a
    `LOSOS-RELEASE` disk.
 3. Asks how much space LosOS gets, 64 GB unless the user types another

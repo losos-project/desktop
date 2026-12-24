@@ -48,7 +48,7 @@ use crate::busy::forget_partitions;
 use crate::encrypt;
 use crate::github;
 use crate::held::Held;
-use crate::signature::{self, ReleaseKey, SIGNATURE};
+use crate::signature::{ReleaseKey, SIGNATURE};
 use crate::spread::Spread;
 use crate::stage::{self, Scratch, Staged};
 
@@ -226,14 +226,16 @@ fn ghcr_refs(release: &GitHub) -> (String, String) {
     )
 }
 
-/// Confirms a release can be read before the disk is erased.
+/// Confirms a release can be read, and that the release key signed it,
+/// before the disk is erased.
 ///
 /// A missing registry image falls through to the channel index. When every
 /// source refuses, the install stops here and the partition table is left
 /// as it was.
 fn confirm_source(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
-    if plan.local.as_ref().is_some_and(|dir| has_release(dir)) {
-        return Ok(());
+    if let Some(dir) = plan.local.as_deref().filter(|dir| has_release(dir)) {
+        let mut files = Held { dir }.files()?;
+        return ReleaseKey::on_this_iso().check(&mut files, &plan.work, events);
     }
     let mut registry_missed = false;
     if let Some(release) = &plan.release {
@@ -253,7 +255,10 @@ fn confirm_source(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
         ));
     }
     if let Some(index) = &plan.index {
-        return probe_https(index, events);
+        let text = fetch_index(index, events).map_err(|e| explain_failure(&e, true))?;
+        return ReleaseKey::on_this_iso()
+            .check_listed(&stage::index_files(&text), &plan.work, events)
+            .map_err(|e| explain_failure(&e, true));
     }
     if let Some(source) = &plan.source {
         let base = source.trim_end_matches('/');
@@ -490,10 +495,7 @@ fn from_mirror(
     mut files: BTreeMap<String, Staged>,
     events: &Sender<Event>,
 ) -> Result<(), String> {
-    ReleaseKey {
-        program: Path::new(signature::PROGRAM),
-    }
-    .check(&mut files, &plan.work, events)?;
+    ReleaseKey::on_this_iso().check(&mut files, &plan.work, events)?;
     let mirror =
         github::Mirror::new(files).map_err(|e| format!("serving the release to sysupdate: {e}"))?;
     let local = mirror.url().map_err(|e| format!("{e}"))?;
@@ -808,9 +810,18 @@ fn channel(plan: &Plan, disk: &str, url: &str, events: &Sender<Event>) -> Result
     let Some(index) = &plan.index else {
         let transfers = plan.work.join("sysupdate.d");
         render_transfers(&plan.sysupdate_templates, &transfers, disk, Source::Channel)?;
+        let _ = events.send(Event::Line(
+            "sysupdate reads this channel itself, so only the GPG signature is checked.".into(),
+        ));
         return sysupdate(plan, events);
     };
-    let text = command(
+    let text = fetch_index(index, events)?;
+    online(plan, disk, url, &stage::index_files(&text), None, events)
+}
+
+/// The channel's index, which says where the files of its release are.
+fn fetch_index(index: &str, events: &Sender<Event>) -> Result<String, String> {
+    command(
         "curl",
         &[
             "--silent",
@@ -825,8 +836,7 @@ fn channel(plan: &Plan, disk: &str, url: &str, events: &Sender<Event>) -> Result
         ],
         true,
         events,
-    )?;
-    online(plan, disk, url, &stage::index_files(&text), None, events)
+    )
 }
 
 /// Installs `files` (the release or the channel's index, by the names

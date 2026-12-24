@@ -106,7 +106,8 @@ Five things are set up once, outside the repository:
    secret half. An image trusts only the keys it shipped with, so if the key
    is lost, every installed machine stops taking updates until it is
    reinstalled. A key that is still at hand can be replaced, as the next
-   section says.
+   section says. The [release key](provisioning/release-key/README.md) signs
+   the same manifest beside this one and is set up separately.
 
 > [!WARNING]
 > Before setting `LOSOS_PROXY_URL`, check the public deployment without a
@@ -116,9 +117,6 @@ Five things are set up once, outside the repository:
 > deployment alone does not prove GHCR access works. The variable also changes
 > the pm image's update source, so leave it unset while the registry is
 > inaccessible. Vercel deployment protection must allow anonymous clients.
-
-A second key signs the same manifest beside this one, the
-[release key](provisioning/release-key/README.md).
 
 ## Replacing the update key
 

@@ -347,10 +347,10 @@ impl Source {
         }
     }
 
-    /// SHA256SUMS, signed by the release key when this build carries one, and
+    /// SHA256SUMS, signed by one of `keys` when this build carries any, and
     /// its GPG signature. Always fetched afresh: an old manifest would name a
     /// release the channel may no longer serve.
-    pub fn manifest(&self, cache: &Path) -> Result<(Vec<u8>, Vec<u8>)> {
+    pub fn manifest(&self, cache: &Path, keys: Option<&ReleaseKeys>) -> Result<(Vec<u8>, Vec<u8>)> {
         let read = |path: PathBuf| {
             fs::read(&path)
                 .into_diagnostic()
@@ -362,7 +362,7 @@ impl Source {
             }
         }
         let sums = read(self.fetch("SHA256SUMS", cache)?)?;
-        if let Some(keys) = ReleaseKeys::built_in()? {
+        if let Some(keys) = keys {
             let signature = self
                 .fetch(signature::NAME, cache)
                 .wrap_err("the release carries no signature by the LosOS Desktop release key")?;

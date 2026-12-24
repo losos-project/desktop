@@ -34,7 +34,7 @@ struct Options {
     yes: bool,
     uninstall: bool,
     /// Installs without checking the release's signature, for a build that
-    /// has no release key.
+    /// has no GPG update key.
     insecure_no_verify: bool,
     image: Option<PathBuf>,
     loader: Option<PathBuf>,
@@ -132,21 +132,21 @@ fn settings(o: &Options) -> Result<Settings> {
 /// The newest release the source offers, with its manifest's signature
 /// checked as sysupdate checks it.
 fn choose_release(s: &Settings, cache: &std::path::Path) -> Result<Release> {
-    let (sums, signature) = s.source.manifest(cache)?;
+    let (sums, signature) = s.source.manifest(cache, signature::ReleaseKeys::built_in()?.as_ref())?;
     match &s.keyring {
         Some(keyring) => signature::verify_signature(&sums, &signature, keyring)?,
         // What is written to the disk and the boot chain is not taken on
         // the word of an unsigned manifest unless the person says so, and
         // says it again here.
         None if s.insecure_no_verify => {
-            eprintln!("warning: this build has no release key, so the release is not verified");
+            eprintln!("warning: this build has no GPG update key, so the release is not verified");
             if ask("Type insecure to install it anyway:")? != "insecure" {
                 bail!("nothing was changed");
             }
         }
         None => bail!(
-            help = "Use an installer built with a release key, or pass --insecure-no-verify to install without checking.",
-            "this build has no release key, so the release cannot be verified"
+            help = "Use an installer built with the GPG update key, or pass --insecure-no-verify to install without checking.",
+            "this build has no GPG update key, so the release cannot be verified"
         ),
     }
     release::newest(&String::from_utf8_lossy(&sums), config::IMAGE_ID, &s.arch)
