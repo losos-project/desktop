@@ -220,6 +220,7 @@ in
           machine.execute("losos-test-show > /dev/tty1 2>&1")
           machine.screenshot(name)
 
+      ${builtins.readFile ./peripherals/port.py}
       machine.wait_for_unit("losos-peripherals.service")
 
       with subtest("pt is sys-usb's, held by the router, and nothing runs yet"):
@@ -373,6 +374,8 @@ in
       unplug(s)
       wait(nothing_plugged, "the last stick to go")
       sys_usb_stopped()
+      with subtest("a port a keyboard left waits for the router, however busy that is"):
+          a_port_waits_for_a_busy_router()
       print(machine.succeed("journalctl -u losos-peripherals.service --no-pager | tail -200"))
     '';
 }
