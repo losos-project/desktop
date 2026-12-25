@@ -1,8 +1,8 @@
 //! Opening the Agent, on the host: the person's end, and root's, which starts
 //! their machine and hands it the link.
 
-use std::io::Write;
-use std::os::fd::{AsRawFd, FromRawFd};
+use std::io::{self, Write};
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -39,10 +39,12 @@ pub(super) fn open(link: &str) -> Result<()> {
 /// link. The machine's unit binds itself to the person's own systemd, so it
 /// only starts while they are signed in, and stops when they sign out.
 pub(super) fn serve_open() -> Result<()> {
-    // SAFETY: systemd hands the accepted connection over as stdin.
-    let mut person = unsafe { UnixStream::from_raw_fd(0) };
+    // systemd hands the accepted connection over as stdin. This is a copy of
+    // it, so the person sees it close when this program ends, just after.
+    let stdin = io::stdin().as_fd().try_clone_to_owned();
+    let mut person = UnixStream::from(stdin.into_diagnostic()?);
     let result = (|| -> Result<()> {
-        let uid = peer_uid(person.as_raw_fd()).into_diagnostic()?;
+        let uid = peer_uid(&person).into_diagnostic()?;
         let whose = Person::new(uid).ok_or_else(|| miette!("uid {uid} has no Agent machine"))?;
         let cid = whose.cid();
         let request = read_line(&mut person)?;
