@@ -33,7 +33,7 @@ impl Desk {
             .find(|sleep| sleep.exists())
             .unwrap();
         // Its name is that of the link it was started by.
-        let link = folder.path().join("pasta");
+        let link = folder.path().join("passt.avx2");
         std::os::unix::fs::symlink(sleep, &link).unwrap();
         let pasta = Command::new(link).arg("60").spawn().unwrap();
         Self {

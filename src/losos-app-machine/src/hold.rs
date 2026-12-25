@@ -106,8 +106,11 @@ impl Pasta {
     fn at(path: &Path) -> Option<Self> {
         let number = std::fs::read_to_string(path).ok()?;
         let pasta = Self(Pid::from_raw(number.trim().parse().ok()?)?);
-        // `12 (pasta.avx2) S ...`. The number may be another's by now.
-        pasta.status()?.0.starts_with("pasta").then_some(pasta)
+        // `12 (passt.avx2) S ...`: it runs the program its own name is a link
+        // to. The number may be another's by now.
+        let (name, _) = pasta.status()?;
+        let own = ["passt", "pasta"].iter().any(|own| name.starts_with(own));
+        own.then_some(pasta)
     }
 
     fn is_stopped(&self) -> bool {
