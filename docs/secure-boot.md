@@ -3,8 +3,9 @@
 A release signed with LosOS's key starts on a PC with Secure Boot on. The
 firmware keeps the keys it came with. Once, at the first boot with Secure
 Boot on, someone at the machine adds LosOS's certificate to the machine's
-list of owner keys, the MOK list. After that, the firmware and shim start
-nothing that key did not sign.
+list of owner keys, the MOK list. After that, every program from the
+firmware to the kernel has to be signed by a key the machine trusts: LosOS's,
+or [one it trusted before](#where-shim-comes-from).
 
 ```
 UEFI  firmware (Microsoft's keys) -> ESP: shim, signed by Microsoft
@@ -142,13 +143,14 @@ sections so it does not cover them:
 ```
 sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md
 limine,1,Limine,limine,<limine version>,https://github.com/limine-bootloader/limine
-limine.losos,1,LosOS Desktop,limine,<limine version>,https://github.com/losos-project/desktop
+limine.losos,2,LosOS Desktop,limine,<limine version>,https://github.com/losos-project/desktop
 ```
 
-`limine.losos` is LosOS's own generation. Shim's revocation list does not
-name `limine`, so generation 1 is not refused. Raising `limine.losos` is
-how a later LosOS build would retire this one without retiring every
-Limine. The signature is over the program with that section in it.
+`limine.losos` is LosOS's own generation. Generation 2 is the
+first that keeps to Secure Boot by itself, see [below](#while-secure-boot-is-on). Shim's
+revocation list does not name `limine`, so neither generation is refused.
+Raising `limine.losos` is how a later LosOS build would retire this one
+without retiring every Limine. The signature is over the program with that section in it.
 
 shim is BSD-licensed, and redistributing it in binary form needs this
 notice:
@@ -224,10 +226,20 @@ nix run .#losos-desktop-sign -- verify --cert nixos/keys/secure-boot.crt ./losos
   [kernel hardening](kernel-hardening.md) describes, on every boot: each one
   carries the command line built into the UKI, or on a BIOS the one cut from
   it beside it.
-- Limine's menu editor stays on (`editor_enabled: yes` in the menu
-  [`losos-limine-menu`](boot-loaders.md#the-menu) writes). Whether Limine
-  refuses an unsigned kernel started from an edited entry while Secure Boot
-  is on has not been checked for LosOS yet.
+- Limine starts EFI programs only, which the firmware and shim check: a UKI,
+  or Windows. It refuses an entry with any other protocol, because a kernel
+  Limine loads by itself is checked by nobody. Its menu has no editor, even
+  though the [menu file](boot-loaders.md#the-menu) asks for one.
+
+Limine by itself does this only once the hash of `limine.conf` is written into
+its program, and takes Secure Boot as off until then. LosOS cannot write that
+hash. `losos-limine-menu` rewrites the menu at every boot and shutdown, a new
+hash would need a new signature, and the key is not on the machine. So
+`nixos/patches/limine-secure-boot.patch` changes Limine to keep to Secure Boot
+without the hash, and to refuse those protocols even where the menu gives a
+kernel's hash, since anyone who can write to the ESP can write that too.
+`limine.conf` itself is still unsigned: it can be changed to start another
+signed program, an earlier release's Limine or UKI among them, or none.
 
 ## Tested
 
@@ -237,7 +249,10 @@ Boot on and that key in the MOK list. It checks that the
 firmware reports Secure Boot on, that the kernel loaded the test
 certificate from the MOK list, that `LoaderInfo` names Limine, that `/usr`
 is under dm-verity, and that the security report passes its Secure Boot
-check. The other boot tests use the same layout, unsigned, with Secure Boot off,
+check. Then it writes a menu whose first entry is the unsigned kernel beside
+the UKI, hash and all, and checks that Limine refuses it, offers no editor
+and still starts the UKI.
+The other boot tests use the same layout, unsigned, with Secure Boot off,
 so `boot` also checks that an update puts shim, Limine and MokManager in
 place of an older boot loader.
 
