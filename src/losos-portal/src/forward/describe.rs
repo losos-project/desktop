@@ -28,7 +28,9 @@ pub(super) fn introspection(path: &str) -> String {
     );
     if path == PATH {
         for (interface, _) in PORTALS {
-            xml.push_str(&format!("  <interface name=\"{interface}\"/>\n"));
+            xml.push_str("  <interface name=\"");
+            xml.push_str(interface);
+            xml.push_str("\"/>\n");
         }
     }
     xml.push_str("</node>\n");

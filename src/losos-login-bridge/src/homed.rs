@@ -29,6 +29,9 @@ pub use record::{lookup, Known, Record};
 pub const ADMIN_GROUP: &str = "wheel";
 
 /// Makes the company account `person`, with `password` as homed's.
+///
+/// # Errors
+/// When homectl cannot be run, refuses or takes too long.
 pub fn create(person: &Person, joined: &Joined, password: &str) -> Result<(), Error> {
     let groups = device_groups(&std::fs::read_to_string("/etc/group").unwrap_or_default());
     homectl(
@@ -37,9 +40,11 @@ pub fn create(person: &Person, joined: &Joined, password: &str) -> Result<(), Er
     )
 }
 
-/// Brings `record` in line with `person`, through homed's own copy of the
-/// record: the home area is not open yet at login, and homed writes the
-/// copy into it when it opens.
+/// Brings `record` in line with `person`, through homed's own copy of it: the
+/// home area opens after the login, and homed then writes the copy into it.
+///
+/// # Errors
+/// When homectl cannot be run, refuses or takes too long.
 pub fn update(record: &Record, person: &Person, joined: &Joined) -> Result<(), Error> {
     let args = update_args(record, person, joined);
     if args.is_empty() {
@@ -49,6 +54,7 @@ pub fn update(record: &Record, person: &Person, joined: &Joined) -> Result<(), E
 }
 
 /// Whether `password` opens `user`'s home.
+#[must_use]
 pub fn authenticate(user: &str, password: &str) -> bool {
     homectl(
         &["authenticate".to_owned(), user.to_owned()],
@@ -58,6 +64,9 @@ pub fn authenticate(user: &str, password: &str) -> bool {
 }
 
 /// Re-keys `user`'s home from `old` to `new`.
+///
+/// # Errors
+/// When homectl cannot be run, refuses or takes too long.
 pub fn passwd(user: &str, old: &str, new: &str) -> Result<(), Error> {
     homectl(
         &["passwd".to_owned(), user.to_owned()],
@@ -67,6 +76,9 @@ pub fn passwd(user: &str, old: &str, new: &str) -> Result<(), Error> {
 
 /// Locks or unlocks `user`'s account for logging in, through homed's copy
 /// of the record, so it holds whether or not their home is open.
+///
+/// # Errors
+/// When homectl cannot be run, refuses or takes too long.
 pub fn set_locked(user: &str, locked: bool) -> Result<(), Error> {
     homectl(
         &[
@@ -80,6 +92,9 @@ pub fn set_locked(user: &str, locked: bool) -> Result<(), Error> {
 }
 
 /// Sets `user`'s groups to `groups`, through homed's copy of the record.
+///
+/// # Errors
+/// When homectl cannot be run, refuses or takes too long.
 pub fn set_groups(user: &str, groups: &[String]) -> Result<(), Error> {
     homectl(
         &[

@@ -33,6 +33,7 @@ fn ten_minutes() -> u64 {
 
 impl DeviceCode {
     /// The link to open: with the code in it, when the box gives one.
+    #[must_use]
     pub fn link(&self) -> &str {
         self.verification_uri_complete
             .as_deref()
@@ -40,6 +41,7 @@ impl DeviceCode {
     }
 
     /// The one line Settings reads to show the step, as JSON.
+    #[must_use]
     pub fn prompt(&self) -> Value {
         json!({
             "link": self.link(),

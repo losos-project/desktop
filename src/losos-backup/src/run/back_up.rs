@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use super::{upload::upload, Report};
+use super::{upload::Upload, Report};
 use crate::{
     boxes::{self, Route},
     config::{self, Config, Paths},
@@ -87,9 +87,16 @@ pub(super) fn back_up(
     // refused sign-in to one says nothing about the other.
     if let Some((account, password)) = cloud {
         if stopped.is_none() {
-            if let Err(e) = upload(
-                paths, &agent, route, account, password, &host, &tree, report,
-            ) {
+            let upload = Upload {
+                paths,
+                agent: &agent,
+                route,
+                account,
+                password,
+                host: &host,
+                tree: &tree,
+            };
+            if let Err(e) = upload.run(report) {
                 stopped = Some(e);
             }
         }

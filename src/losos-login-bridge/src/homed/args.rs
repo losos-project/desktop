@@ -10,6 +10,7 @@ pub const DEVICE_GROUPS: &[&str] = &["networkmanager"];
 
 /// The groups a person's record should have: what it has, `wheel` as the
 /// administrator groups say.
+#[must_use]
 pub fn groups(current: &[String], admin: bool) -> Vec<String> {
     let mut groups: Vec<String> = current
         .iter()
@@ -23,6 +24,7 @@ pub fn groups(current: &[String], admin: bool) -> Vec<String> {
 }
 
 /// The `homectl create` arguments for a new company account.
+#[must_use]
 pub fn create_args(person: &Person, joined: &Joined, device_groups: &[String]) -> Vec<String> {
     let groups = groups(device_groups, joined.is_admin(&person.groups));
     let mut args = vec![
@@ -46,6 +48,7 @@ pub fn create_args(person: &Person, joined: &Joined, device_groups: &[String]) -
 
 /// The `homectl update --offline` arguments that bring `record` in line
 /// with `person`, or none when it already is.
+#[must_use]
 pub fn update_args(record: &Record, person: &Person, joined: &Joined) -> Vec<String> {
     let mut args = Vec::new();
     if record.real_name.as_deref() != Some(person.display_name.as_str()) {
@@ -84,6 +87,7 @@ pub fn update_args(record: &Record, person: &Person, joined: &Joined) -> Vec<Str
 
 /// [`DEVICE_GROUPS`] that `/etc/group` lists: homectl refuses an account
 /// in a group that does not exist.
+#[must_use]
 pub fn device_groups(group_file: &str) -> Vec<String> {
     DEVICE_GROUPS
         .iter()

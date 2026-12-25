@@ -64,6 +64,7 @@ pub enum Way {
 
 impl Way {
     /// The base every LosOS Login call goes under.
+    #[must_use]
     pub fn base(&self) -> String {
         match self {
             Way::Local { host, .. } => format!("https://{host}"),
@@ -71,6 +72,10 @@ impl Way {
         }
     }
 
+    /// An agent that reaches the box this way.
+    ///
+    /// # Errors
+    /// When the box's certificate cannot be pinned.
     pub fn agent(&self) -> Result<ureq::Agent, Error> {
         match self {
             Way::Local { certificate, .. } => tls::pinned(certificate),
@@ -81,6 +86,9 @@ impl Way {
 
 impl Joined {
     /// The joined box, or `None` on a computer nobody joined.
+    ///
+    /// # Errors
+    /// When the file is there but cannot be read or is damaged.
     pub fn load(path: &Path) -> Result<Option<Self>, Error> {
         match std::fs::read(path) {
             Ok(bytes) => serde_json::from_slice(&bytes)
@@ -93,16 +101,21 @@ impl Joined {
 
     /// Writes it beside `path` and renames it in, so a login never reads
     /// half of it.
+    ///
+    /// # Errors
+    /// When the file cannot be written.
     pub fn save(&self, path: &Path) -> Result<(), Error> {
         let partial = path.with_extension("json.partial");
         let mut file = std::fs::File::create(&partial)?;
-        file.write_all(&serde_json::to_vec_pretty(self).expect("a Joined serializes"))?;
+        let json = serde_json::to_vec_pretty(self).map_err(|e| Error::new(e.to_string()))?;
+        file.write_all(&json)?;
         file.sync_all()?;
         std::fs::rename(&partial, path)?;
         Ok(())
     }
 
     /// The company network first, then the public name.
+    #[must_use]
     pub fn ways(&self) -> Vec<Way> {
         let mut ways = Vec::new();
         if let Some(certificate) = tls::pem_to_der(&self.certificate) {
@@ -118,6 +131,7 @@ impl Joined {
     }
 
     /// Whether someone in `groups` administers this computer.
+    #[must_use]
     pub fn is_admin(&self, groups: &[String]) -> bool {
         groups.iter().any(|g| self.admin_groups.contains(g))
     }
@@ -125,6 +139,7 @@ impl Joined {
 
 /// The realm company accounts get: the gateway's cluster, which names the
 /// company's network, or else the box's own name. homed takes a DNS name.
+#[must_use]
 pub fn realm(gateway: &Gateway, host: &str) -> String {
     gateway
         .cluster
@@ -136,6 +151,7 @@ pub fn realm(gateway: &Gateway, host: &str) -> String {
 
 /// A DNS name as homed checks a realm: dot-separated labels of letters,
 /// digits and `-`, none empty, at most 63 bytes each.
+#[must_use]
 pub fn dns_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 253
@@ -151,6 +167,7 @@ pub fn dns_name(name: &str) -> bool {
 }
 
 /// The edge path in a box's `GET /api/edge`, if it has one.
+#[must_use]
 pub fn gateway_from_edge(edge: &serde_json::Value) -> Option<Gateway> {
     let path = edge.get("path")?;
     let field = |k: &str| path.get(k).and_then(|v| v.as_str()).map(str::to_owned);
@@ -163,13 +180,14 @@ pub fn gateway_from_edge(edge: &serde_json::Value) -> Option<Gateway> {
 
 /// Whether the edge path is a gateway on the company's own network
 /// (secondary), rather than an official edge on the internet (tertiary).
+#[must_use]
 pub fn is_local_gateway(edge: &serde_json::Value) -> bool {
     edge.pointer("/path/tier").and_then(|t| t.as_str()) == Some("secondary")
 }
 
+#[must_use]
 pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }

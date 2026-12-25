@@ -12,6 +12,7 @@ pub struct Person {
 
 impl Person {
     /// The account called `name`, through NSS.
+    #[must_use]
     pub fn named(name: &str) -> Option<Person> {
         let name = std::ffi::CString::new(name).ok()?;
         let mut buf = vec![0 as libc::c_char; 16 * 1024];
@@ -22,10 +23,10 @@ impl Person {
         let rc = unsafe {
             libc::getpwnam_r(
                 name.as_ptr(),
-                &mut pwd,
+                &raw mut pwd,
                 buf.as_mut_ptr(),
                 buf.len(),
-                &mut found,
+                &raw mut found,
             )
         };
         if rc != 0 || found.is_null() {
@@ -51,19 +52,23 @@ impl Person {
     }
 
     /// Every group the person is in, for running something as them.
+    #[must_use]
     pub fn groups(&self) -> Vec<libc::gid_t> {
         let Ok(name) = std::ffi::CString::new(self.name.as_str()) else {
             return vec![self.gid];
         };
         let mut count: libc::c_int = 256;
-        let mut gids = vec![0 as libc::gid_t; count as usize];
+        let mut gids: Vec<libc::gid_t> = vec![0; 256];
         // SAFETY: name is NUL-ended; gids holds count entries.
-        let rc =
-            unsafe { libc::getgrouplist(name.as_ptr(), self.gid, gids.as_mut_ptr(), &mut count) };
-        if rc < 0 {
-            return vec![self.gid];
+        let rc = unsafe {
+            libc::getgrouplist(name.as_ptr(), self.gid, gids.as_mut_ptr(), &raw mut count)
+        };
+        match usize::try_from(count) {
+            Ok(count) if rc >= 0 => {
+                gids.truncate(count);
+                gids
+            }
+            _ => vec![self.gid],
         }
-        gids.truncate(count as usize);
-        gids
     }
 }

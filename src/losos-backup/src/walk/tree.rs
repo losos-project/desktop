@@ -63,6 +63,7 @@ impl Tree {
 
     /// The links as LosOS cloud keeps them: a line each, the path and its
     /// target split by a tab, after a header saying how to make them again.
+    #[must_use]
     pub fn links_list(&self) -> String {
         let mut list = String::from(
             "# The symbolic links in this home, which LosOS cloud cannot hold:\n\
@@ -85,6 +86,7 @@ impl Tree {
 /// the home's own dotfiles (`.bashrc`, `.gitconfig`), files whose names
 /// start with a dot directly in the home. A dot directory such as `~/.ssh`
 /// or `~/.local` is not one, and stays with the rest.
+#[must_use]
 pub fn is_config(rel: &str) -> bool {
     in_config(rel) || (rel.starts_with('.') && !rel.contains('/'))
 }

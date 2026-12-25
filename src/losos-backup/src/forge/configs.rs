@@ -9,11 +9,11 @@ use super::{
 use crate::Error;
 
 impl Forge<'_> {
-    /// Commits `files`, paths relative to `home`, as `main` of the
-    /// repository `name`, made first if need be, on top of the box's `main`,
-    /// and pushes it. `git_dir` is this computer's copy, a bare repository
-    /// with an index of its own. Returns whether it pushed a commit: not
-    /// when nothing changed since the box's.
+    /// Commits `files`, relative to `home`, to `main` of `name` and pushes it.
+    /// Returns whether it did: not when nothing changed since the box's.
+    ///
+    /// # Errors
+    /// When git fails, or the box cannot be reached or refuses the push.
     pub fn push_files(
         &self,
         home: &Path,
@@ -25,6 +25,7 @@ impl Forge<'_> {
         if files.is_empty() {
             return Ok(false);
         }
+        // This computer's copy is a bare repository with an index of its own.
         if !git_dir.join("HEAD").is_file() {
             fs::create_dir_all(git_dir)?;
             git(

@@ -22,10 +22,24 @@ pub trait Conversation {
 
 /// What homed does for the module; [`super::System`] is the real one.
 pub trait Homes {
+    /// What userdb knows about the name.
     fn lookup(&self, user: &str) -> Known;
+    /// Makes the company account.
+    ///
+    /// # Errors
+    /// When homed refuses.
     fn create(&self, person: &Person, joined: &Joined, password: &str) -> Result<(), Error>;
+    /// Brings its record up to date with LosOS Login.
+    ///
+    /// # Errors
+    /// When homed refuses.
     fn update(&self, record: &Record, person: &Person, joined: &Joined) -> Result<(), Error>;
+    /// Whether the password opens the home.
     fn authenticate(&self, user: &str, password: &str) -> bool;
+    /// Re-keys the home from the old password to the new one.
+    ///
+    /// # Errors
+    /// When homed refuses.
     fn passwd(&self, user: &str, old: &str, new: &str) -> Result<(), Error>;
 }
 
@@ -34,7 +48,7 @@ pub trait Homes {
 pub enum Decision {
     /// Not the bridge's to decide.
     StepAside,
-    /// The company account is ready for pam_systemd_home.
+    /// The company account is ready for `pam_systemd_home`.
     Ready,
     /// LosOS Login refused.
     Refused,

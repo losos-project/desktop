@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// A Forgejo repository name for `rel`, not among `taken`: the
 /// repository's directory name, or its whole path when that name is taken,
 /// in the characters Forgejo allows.
+#[must_use]
 pub fn repo_name(rel: &str, taken: &BTreeSet<String>) -> String {
     let clean = |s: &str| {
         let s: String = s
@@ -35,7 +36,8 @@ pub fn repo_name(rel: &str, taken: &BTreeSet<String>) -> String {
         }
     }
     let base = candidates.last().cloned().unwrap_or_default();
-    (2..)
+    // One more number than there are names taken, so one of them is free.
+    (2..=taken.len() + 2)
         .map(|n| format!("{base}-{n}"))
         .find(|c| !taken.contains(c))
         .unwrap_or(base)

@@ -11,16 +11,18 @@
 
 use std::{sync::Arc, time::Duration};
 
-use base64::Engine;
 use rustls::{
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
     crypto::CryptoProvider,
     pki_types::{CertificateDer, ServerName, UnixTime},
     DigitallySignedStruct, SignatureScheme,
 };
-use sha2::{Digest, Sha256};
 
 use crate::Error;
+
+mod certificate;
+
+pub use certificate::{fetch_certificate, fingerprint, pem_to_der};
 
 /// How long a login waits to reach the box before it tries the next way,
 /// and then homed's own record: a login screen that hangs on a missing
@@ -43,11 +45,15 @@ fn builder() -> ureq::AgentBuilder {
 
 /// An agent with ureq's own roots: for the box's public name, and for
 /// plain HTTP, which only fetches the box's certificate.
+#[must_use]
 pub fn agent() -> ureq::Agent {
     builder().build()
 }
 
 /// An agent that accepts only `cert` (DER).
+///
+/// # Errors
+/// When rustls refuses the protocol versions, which it does not with *ring*.
 pub fn pinned(cert: &[u8]) -> Result<ureq::Agent, Error> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(provider.clone())
@@ -120,75 +126,5 @@ impl ServerCertVerifier for Pinned {
         self.provider
             .signature_verification_algorithms
             .supported_schemes()
-    }
-}
-
-/// The DER of the first certificate in `pem`.
-pub fn pem_to_der(pem: &str) -> Option<Vec<u8>> {
-    let body = pem
-        .split("-----BEGIN CERTIFICATE-----")
-        .nth(1)?
-        .split("-----END CERTIFICATE-----")
-        .next()?;
-    let b64: String = body.chars().filter(|c| !c.is_whitespace()).collect();
-    base64::engine::general_purpose::STANDARD.decode(b64).ok()
-}
-
-/// A certificate's SHA-256 fingerprint as `openssl x509 -fingerprint
-/// -sha256` and the box's wizard spell it: `AB:CD:…`.
-pub fn fingerprint(der: &[u8]) -> String {
-    Sha256::digest(der)
-        .iter()
-        .map(|b| format!("{b:02X}"))
-        .collect::<Vec<_>>()
-        .join(":")
-}
-
-/// Fetches `host`'s certificate over plain HTTP and checks it against the
-/// fingerprint in the box's `/setup/state.json`. Both come unauthenticated;
-/// matching each other only rules out a truncated or mixed-up answer, which
-/// is why the fingerprint is shown to compare with the box's own pages.
-pub fn fetch_certificate(host: &str) -> Result<String, Error> {
-    let agent = agent();
-    let base = format!("http://{host}");
-    let pem = agent
-        .get(&format!("{base}/setup/losos-ca.crt"))
-        .call()?
-        .into_string()?;
-    let der = pem_to_der(&pem).ok_or_else(|| {
-        Error::new(format!(
-            "{host} answered /setup/losos-ca.crt with no certificate: is it a LosOS box?"
-        ))
-    })?;
-    let state: serde_json::Value = agent
-        .get(&format!("{base}/setup/state.json"))
-        .call()?
-        .into_json()?;
-    let stated = state
-        .pointer("/certificate/fingerprint")
-        .and_then(|f| f.as_str())
-        .and_then(|f| f.strip_prefix("sha256:"))
-        .map(|hex| hex.replace(':', "").to_ascii_uppercase());
-    if stated.as_deref() != Some(fingerprint(&der).replace(':', "").as_str()) {
-        return Err(Error::new(format!(
-            "The certificate {host} sent does not match the fingerprint it states."
-        )));
-    }
-    Ok(pem)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn spells_a_fingerprint_as_openssl_does() {
-        let pem = "-----BEGIN CERTIFICATE-----\nAAEC\nAw==\n-----END CERTIFICATE-----\n";
-        let der = pem_to_der(pem).unwrap();
-        assert_eq!(der, [0, 1, 2, 3]);
-        assert_eq!(
-            fingerprint(&der),
-            "05:4E:DE:C1:D0:21:1F:62:4F:ED:0C:BC:A9:D4:F9:40:0B:0E:49:1C:43:74:2A:F2:C5:B0:AB:EB:F0:C9:90:D8"
-        );
     }
 }

@@ -46,6 +46,10 @@ impl Copy {
 }
 
 impl Staging {
+    /// The person's own, with every copy in its index watched again.
+    ///
+    /// # Errors
+    /// If there is no home to keep files in, or its folder cannot be made or watched.
     pub fn open() -> io::Result<Staging> {
         let data = std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
@@ -121,10 +125,11 @@ impl Staging {
         Ok(dir)
     }
 
-    /// The local copy of `host`, fetched through `connect` when `fetch`
-    /// (a file opened, not one about to be saved), and written back
-    /// whenever it changes: a file whenever it is saved, a folder's files
-    /// whenever one is saved, added or removed.
+    /// The local copy of `host`, written back whenever it changes, and fetched
+    /// through `connect` when `fetch` (a file opened, not one about to be saved).
+    ///
+    /// # Errors
+    /// If the relay refuses or cannot be reached, or the copy cannot be made or watched.
     pub fn place<S: Read + Write>(
         &self,
         host: &Path,
@@ -155,8 +160,10 @@ impl Staging {
                     .args(["--no-same-owner", "-xf", "-"])
                     .stdin(Stdio::piped())
                     .spawn()?;
-                receive_stream(&mut relay, tar.stdin.as_mut().unwrap())?;
-                drop(tar.stdin.take());
+                let input = tar.stdin.take();
+                let mut input = input.ok_or_else(|| io::Error::other("tar takes no input"))?;
+                receive_stream(&mut relay, &mut input)?;
+                drop(input);
                 if !tar.wait()?.success() {
                     return Err(io::Error::other("cannot unpack the folder"));
                 }

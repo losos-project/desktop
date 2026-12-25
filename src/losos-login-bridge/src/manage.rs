@@ -14,6 +14,7 @@
 
 mod actions;
 mod link;
+mod log;
 mod run;
 
 use std::{
@@ -27,6 +28,7 @@ pub use actions::{parse_job, parse_step, Action, ACTIONS};
 pub use link::Work;
 
 use link::{local, BoxLink};
+use log::Log;
 use run::{company_account, run, status, Ended};
 
 /// Runs one job and reports how it ended. Whether to restart afterwards.
@@ -46,11 +48,11 @@ fn job(link: &BoxLink, joined: &Joined, work: &Work) -> bool {
     let timeout = Duration::from_secs(work.timeout_secs.clamp(60, 6 * 3600));
     let deadline = Instant::now() + timeout;
     let mut reboot = false;
-    let mut log = String::new();
+    let mut log = Log::default();
     let mut state = "success";
     for (name, action) in &steps {
-        log.push_str(&format!("▶ {name}\n"));
-        if link.report(&work.id, &std::mem::take(&mut log), None) {
+        log.line(&format!("▶ {name}"));
+        if link.report(&work.id, &log.take(), None) {
             state = "cancelled";
             break;
         }
@@ -79,14 +81,14 @@ fn job(link: &BoxLink, joined: &Joined, work: &Work) -> bool {
                         ])
                         .output()
                     {
-                        log.push_str(&String::from_utf8_lossy(&out.stdout));
+                        log.output(&out.stdout);
                     }
                 }
                 ended
             }
             Action::Reboot => {
                 reboot = true;
-                log.push_str("Restarting a minute after this job ends.\n");
+                log.line("Restarting a minute after this job ends.");
                 Ended::Done
             }
             Action::Channel(channel) => run(
@@ -104,8 +106,8 @@ fn job(link: &BoxLink, joined: &Joined, work: &Work) -> bool {
                     .and_then(|()| homed::set_locked(user, lock).map_err(|e| e.message))
                 {
                     Ok(()) => {
-                        log.push_str(&format!(
-                            "{user} is {}.\n",
+                        log.line(&format!(
+                            "{user} is {}.",
                             if lock { "locked" } else { "unlocked" }
                         ));
                         Ended::Done
@@ -117,7 +119,7 @@ fn job(link: &BoxLink, joined: &Joined, work: &Work) -> bool {
         match ended {
             Ended::Done => {}
             Ended::Failed(why) => {
-                log.push_str(&format!("{why}\n"));
+                log.line(&why);
                 state = "failure";
                 break;
             }
@@ -127,13 +129,15 @@ fn job(link: &BoxLink, joined: &Joined, work: &Work) -> bool {
             }
         }
     }
-    link.report(&work.id, &log, Some(state));
+    link.report(&work.id, &log.take(), Some(state));
     reboot && state == "success"
 }
 
-/// Asks the box for jobs and runs them, while this computer is joined and
-/// has a token. Ends when it no longer is; the service's path unit starts
-/// it again once a join writes a token.
+/// Asks the box for jobs and runs them, until this computer is not joined or
+/// has no token; a path unit starts it again when it is.
+///
+/// # Errors
+/// When the joined box or its token cannot be read.
 pub fn serve() -> Result<(), Error> {
     loop {
         let Some(joined) = Joined::load(std::path::Path::new(JOINED_FILE))? else {

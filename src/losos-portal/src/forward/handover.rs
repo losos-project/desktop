@@ -7,12 +7,12 @@ use std::io::{self, Read, Write};
 use tracing::warn;
 use zvariant::{OwnedValue, Value};
 
-use super::request::fail;
+use super::request::Refused;
 use super::Place;
 use crate::files::Staging;
 use crate::picture::Picture;
 use crate::{
-    path_from_uri, response, response_body, result_uris, uri_from_path, Body, Reply, ACCOUNT,
+    path_from_uri, response, response_body, result_uris, uri_from_path, Body, ACCOUNT,
     FILE_CHOOSER, SCREENSHOT, WALLPAPER,
 };
 
@@ -23,14 +23,14 @@ pub(super) fn outgoing(
     method: &str,
     fields: &mut [Value<'static>],
     place: Place,
-) -> std::result::Result<(), Box<Reply>> {
+) -> std::result::Result<(), Refused> {
     if place == Place::Machine && interface == WALLPAPER && method == "SetWallpaperURI" {
         // (handle, app_id, parent_window, uri, options)
         if let Some(Value::Str(uri)) = fields.get(3) {
-            let local = path_from_uri(uri).ok_or_else(|| fail("not a local file"))?;
+            let local = path_from_uri(uri).ok_or_else(|| Refused::because("not a local file"))?;
             let uploaded = Picture::open(&local)
                 .and_then(|picture| picture.upload(place))
-                .map_err(fail)?;
+                .map_err(Refused::because)?;
             fields[3] = Value::from(uri_from_path(&uploaded));
         }
         return Ok(());
@@ -39,7 +39,8 @@ pub(super) fn outgoing(
         // (handle, app_id, parent_window, title, options)
         if let Some(Value::Dict(options)) = fields.get(4) {
             let options: HashMap<String, OwnedValue> =
-                HashMap::try_from(Value::Dict(options.try_clone().map_err(fail)?)).map_err(fail)?;
+                HashMap::try_from(Value::Dict(options.try_clone().map_err(Refused::because)?))
+                    .map_err(Refused::because)?;
             let kept: HashMap<String, Value> = options
                 .into_iter()
                 .filter(|(key, _)| !matches!(key.as_str(), "current_folder" | "current_file"))
@@ -59,7 +60,7 @@ pub(super) fn incoming<S: Read + Write>(
     body: Body,
     staging: &Staging,
     connect: impl Fn() -> io::Result<S>,
-) -> std::result::Result<Body, Box<Reply>> {
+) -> std::result::Result<Body, Refused> {
     if ![FILE_CHOOSER, SCREENSHOT, ACCOUNT].contains(&interface) {
         return Ok(body);
     }
@@ -70,7 +71,7 @@ pub(super) fn incoming<S: Read + Write>(
     let fetch = !(interface == FILE_CHOOSER && method != "OpenFile");
     let mut local = Vec::new();
     for uri in result_uris(&results) {
-        let host = path_from_uri(&uri).ok_or_else(|| fail("not a local file"))?;
+        let host = path_from_uri(&uri).ok_or_else(|| Refused::because("not a local file"))?;
         match staging.place(&host, fetch, &connect) {
             Ok(copy) => local.push(uri_from_path(&copy)),
             // The person's names are an answer without their picture too.
@@ -79,12 +80,15 @@ pub(super) fn incoming<S: Read + Write>(
                 local.push(String::new());
             }
             Err(e) => {
-                return Err(fail(format!("cannot copy {} here: {e}", host.display())));
+                return Err(Refused::because(format!(
+                    "cannot copy {} here: {e}",
+                    host.display()
+                )));
             }
         }
     }
     if results.contains_key("uris") {
-        let uris = OwnedValue::try_from(Value::from(local.clone())).map_err(fail)?;
+        let uris = OwnedValue::try_from(Value::from(local.clone())).map_err(Refused::because)?;
         results.insert("uris".to_owned(), uris);
     } else if let Some(uri) = local.first() {
         let key = if interface == ACCOUNT { "image" } else { "uri" };
@@ -93,7 +97,7 @@ pub(super) fn incoming<S: Read + Write>(
             OwnedValue::from(zvariant::Str::from(uri.clone())),
         );
     }
-    response_body(0, results).map_err(fail)
+    response_body(0, results).map_err(Refused::because)
 }
 
 #[cfg(test)]

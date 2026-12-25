@@ -42,10 +42,13 @@ pub use request::{JoinRequest, Joining, Request};
 use caller::allowed;
 
 /// Serves the one connection systemd handed over as stdin.
-pub fn serve(stream: UnixStream) -> Result<(), Error> {
+///
+/// # Errors
+/// When polkit cannot be asked, or the connection breaks.
+pub fn serve(stream: &UnixStream) -> Result<(), Error> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream.try_clone()?;
-    let answer = if allowed(&stream)? {
+    let answer = if allowed(stream)? {
         let mut line = String::new();
         reader.read_line(&mut line)?;
         match serde_json::from_str::<Request>(&line) {
@@ -70,14 +73,14 @@ pub fn serve(stream: UnixStream) -> Result<(), Error> {
 }
 
 /// Sends `request` to the service and returns its answer.
+///
+/// # Errors
+/// When the service is not there, hangs up or answers no JSON.
 pub fn call(request: &Request) -> Result<Value, Error> {
     let stream = UnixStream::connect(SOCKET).map_err(|e| Error::new(format!("{SOCKET}: {e}")))?;
     let mut writer = stream.try_clone()?;
-    writeln!(
-        writer,
-        "{}",
-        serde_json::to_string(request).expect("a request serializes")
-    )?;
+    let request = serde_json::to_string(request).map_err(|e| Error::new(e.to_string()))?;
+    writeln!(writer, "{request}")?;
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line)?;
     serde_json::from_str(&line)

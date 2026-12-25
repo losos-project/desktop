@@ -17,7 +17,8 @@ fn peer(stream: &UnixStream) -> Result<(libc::pid_t, libc::uid_t), Error> {
         uid: 0,
         gid: 0,
     };
-    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    let mut len = libc::socklen_t::try_from(std::mem::size_of::<libc::ucred>())
+        .map_err(|e| Error::new(e.to_string()))?;
     // SAFETY: a ucred-sized buffer for SO_PEERCRED on a socket we hold.
     let rc = unsafe {
         libc::getsockopt(

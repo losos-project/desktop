@@ -29,18 +29,22 @@ fn builder(route: &Route) -> ureq::AgentBuilder {
         .timeout_connect(Duration::from_secs(15))
         // A chunk of a large file, or Nextcloud assembling one, can take a
         // while on a small box.
-        .timeout_read(Duration::from_secs(300))
-        .timeout_write(Duration::from_secs(300))
+        .timeout_read(Duration::from_mins(5))
+        .timeout_write(Duration::from_mins(5))
         .redirects(0)
         .user_agent(concat!("losos-backup/", env!("CARGO_PKG_VERSION")))
 }
 
 /// An agent for plain HTTP, which only fetches the box's certificate.
+#[must_use]
 pub fn plain(route: &Route) -> ureq::Agent {
     builder(route).build()
 }
 
 /// An agent that talks to the box over TLS, accepting only `cert`.
+///
+/// # Errors
+/// When rustls refuses the protocol versions, which it does not with *ring*.
 pub fn pinned(route: &Route, cert: &[u8]) -> Result<ureq::Agent, Error> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(provider.clone())

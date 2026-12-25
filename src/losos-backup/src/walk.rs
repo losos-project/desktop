@@ -54,15 +54,12 @@ pub fn walk(home: &Path, options: &Options) -> Tree {
     let mut tree = Tree::default();
     let mut stack = vec![(home.to_path_buf(), String::new())];
     while let Some((dir, rel)) = stack.pop() {
-        let entries = match fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(_) => {
-                tree.unreadable.push(rel);
-                continue;
-            }
+        let Ok(entries) = fs::read_dir(&dir) else {
+            tree.unreadable.push(rel);
+            continue;
         };
         let mut names: Vec<_> = entries.flatten().collect();
-        names.sort_by_key(|e| e.file_name());
+        names.sort_by_key(std::fs::DirEntry::file_name);
         let mut subdirs = Vec::new();
         for entry in names {
             let Some(name) = entry.file_name().to_str().map(str::to_owned) else {

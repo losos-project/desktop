@@ -50,6 +50,15 @@ members = [
     "src/losos-windows-installer",
 ]
 
+# Clippy's rules for every crate, which takes them with `[lints] workspace =
+# true`. A crate that also forbids unsafe code repeats them, because Cargo does
+# not add a crate's own lints to these.
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
+
 # What every program was built with before they shared a profile: small
 # binaries, thin LTO, one codegen unit, symbols stripped.
 [profile.release]

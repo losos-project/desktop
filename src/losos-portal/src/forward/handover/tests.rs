@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::thread;
 
 use super::*;
-use crate::{read_json, send_stream, write_json, Request};
+use crate::{read_json, send_stream, write_json, Reply, Request};
 
 /// A folder for a test's copies, removed when this is dropped.
 struct Copies(PathBuf);

@@ -12,6 +12,8 @@ fn main() {
         .allowlist_function("pam_get_user|pam_get_authtok|pam_prompt")
         .allowlist_type("pam_handle_t")
         .allowlist_var("PAM_.*")
+        // The functions take and return them as C's int.
+        .default_macro_constant_type(bindgen::MacroTypeVariation::Signed)
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
         .generate()
         .expect(

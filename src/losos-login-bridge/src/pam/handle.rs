@@ -11,7 +11,7 @@ use super::{sys, Conversation};
 pub(super) struct Handle(pub(super) *mut sys::pam_handle_t);
 
 impl Handle {
-    fn prompt(&self, style: u32, text: &str) -> Option<String> {
+    fn prompt(&self, style: c_int, text: &str) -> Option<String> {
         let text = CString::new(text.replace('\0', "")).ok()?;
         let mut response: *mut c_char = ptr::null_mut();
         // SAFETY: the handle is the one PAM passed this call; "%s" makes
@@ -20,13 +20,13 @@ impl Handle {
         let rc = unsafe {
             sys::pam_prompt(
                 self.0,
-                style as c_int,
-                &mut response,
+                style,
+                &raw mut response,
                 c"%s".as_ptr(),
                 text.as_ptr(),
             )
         };
-        if rc != sys::PAM_SUCCESS as c_int || response.is_null() {
+        if rc != sys::PAM_SUCCESS || response.is_null() {
             return None;
         }
         // SAFETY: as above, a NUL-terminated string PAM allocated.
@@ -43,8 +43,8 @@ impl Conversation for Handle {
     fn user(&mut self) -> Option<String> {
         let mut user: *const c_char = ptr::null();
         // SAFETY: PAM owns the string it points `user` at, for the call.
-        let rc = unsafe { sys::pam_get_user(self.0, &mut user, ptr::null()) };
-        if rc != sys::PAM_SUCCESS as c_int || user.is_null() {
+        let rc = unsafe { sys::pam_get_user(self.0, &raw mut user, ptr::null()) };
+        if rc != sys::PAM_SUCCESS || user.is_null() {
             return None;
         }
         // SAFETY: as above.
@@ -59,10 +59,9 @@ impl Conversation for Handle {
         let mut token: *const c_char = ptr::null();
         // SAFETY: as for the user; PAM keeps the token as PAM_AUTHTOK,
         // where pam_systemd_home finds it.
-        let rc = unsafe {
-            sys::pam_get_authtok(self.0, sys::PAM_AUTHTOK as c_int, &mut token, ptr::null())
-        };
-        if rc != sys::PAM_SUCCESS as c_int || token.is_null() {
+        let rc =
+            unsafe { sys::pam_get_authtok(self.0, sys::PAM_AUTHTOK, &raw mut token, ptr::null()) };
+        if rc != sys::PAM_SUCCESS || token.is_null() {
             return None;
         }
         // SAFETY: as above.
