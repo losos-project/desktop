@@ -58,7 +58,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   doCheck = false;
 
   # It keeps keys and tokens in the Secret Service through libsecret's
-  # secret-tool (gnome-keyring answers it, desktop.nix), and `losos key
+  # secret-tool (gnome-keyring answers it, desktop-services.nix), and `losos key
   # import --gpg` exports the key from gpg. Suffixed, so a gpg the user
   # installed with pm comes first.
   postInstall = ''
