@@ -2,8 +2,10 @@
 //! of it, and the names it gives its boxes.
 
 use std::collections::BTreeSet;
+use std::fs::Permissions;
 use std::io::{self, BufRead, BufReader};
 use std::net::Shutdown;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 
@@ -109,6 +111,9 @@ fn name_boxes(stream: vsock::VsockStream) -> Result<()> {
                 &partial,
                 hosts_file(address, list.iter().map(String::as_str)),
             )
+            // dnsmasq reads it as a user of its own, and the relay's umask,
+            // there for the keyring passwords, keeps every other user out.
+            .and_then(|()| std::fs::set_permissions(&partial, Permissions::from_mode(0o644)))
             .and_then(|()| std::fs::rename(&partial, &file))
             .into_diagnostic()
             .wrap_err_with(|| format!("cannot write {}", file.display()))?;
