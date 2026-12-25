@@ -32,9 +32,6 @@ export default function Try() {
     <Layout title="Try derisk" description="derisk's own apps, running in this page">
       <main className={styles.page}>
         <h1>Try derisk</h1>
-        <p className={styles.about}>
-          The desktop's own apps, built to run in a browser.
-        </p>
         <div className={styles.screen}>
           {running ? (
             <iframe src={demo} title="derisk, running in this page" allow="clipboard-read; clipboard-write" />

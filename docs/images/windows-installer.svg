@@ -5,9 +5,9 @@
 text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px; fill: #e2e8f0; }
 .b { font-weight: 600; }
 .t { font-weight: 600; font-size: 17px; }
-.s { fill: #949ba4; font-size: 13px; }
+.s { fill: #e2e8f0; font-size: 13px; }
 .m { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; font-size: 13px; }
-.ms { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; font-size: 12.5px; fill: #949ba4; }
+.ms { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; font-size: 12.5px; fill: #e2e8f0; }
 </style>
 <defs></defs>
 <rect width="900" height="330" rx="12" fill="#0a0e12"/>

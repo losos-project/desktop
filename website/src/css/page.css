@@ -40,7 +40,6 @@
 .markdown a.hash-link { text-decoration: none; }
 .markdown code { border: 0; border-radius: 4px; padding: 0.15em 0.4em; }
 .markdown a > code { color: inherit; }
-.markdown li::marker { color: var(--muted-foreground); }
 
 /* Cards. A table is Docusaurus's display: block, so it scrolls in its own. */
 .markdown .theme-code-block,
@@ -66,7 +65,7 @@
   display: block;
 }
 
-.markdown blockquote { border-left: 4px solid var(--border); color: var(--muted-foreground); }
+.markdown blockquote { border-left: 4px solid var(--border); color: var(--foreground); }
 
 .markdown kbd {
   background: var(--field);
@@ -77,4 +76,4 @@
   font: 12px var(--ifm-font-family-base);
 }
 
-.theme-edit-this-page { color: var(--muted-foreground); font-size: 13px; }
+.theme-edit-this-page { color: var(--foreground); font-size: 13px; }

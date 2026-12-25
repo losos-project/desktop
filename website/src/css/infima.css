@@ -29,9 +29,9 @@
   --ifm-background-color: var(--background);
   --ifm-background-surface-color: var(--card);
   --ifm-font-color-base: var(--foreground);
-  --ifm-font-color-secondary: var(--muted-foreground);
+  --ifm-font-color-secondary: var(--foreground);
   --ifm-color-content: var(--foreground);
-  --ifm-color-content-secondary: var(--muted-foreground);
+  --ifm-color-content-secondary: var(--foreground);
   --ifm-heading-color: var(--foreground);
   --ifm-link-color: var(--link);
   --ifm-link-hover-color: var(--link-hover);
@@ -77,7 +77,7 @@
   --ifm-table-cell-padding: 8px 14px;
 
   --ifm-footer-background-color: var(--card);
-  --ifm-footer-color: var(--muted-foreground);
+  --ifm-footer-color: var(--foreground);
   --ifm-footer-padding-vertical: 14px;
   --ifm-footer-padding-horizontal: 16px;
 
