@@ -64,3 +64,11 @@ the Store streams it and keeps only what it shows. All of Flathub, over 3000
 apps, loads in about half a second, and category and search pages lay out only
 the rows on screen. A system that has never fetched the catalogue, such as one
 that first booted offline, fetches it the first time the Store opens.
+
+Otherwise `flatpak-flathub-catalogue.timer` keeps it fresh
+(`nixos/modules/flathub-catalogue.nix`), two minutes after a start and once a
+day. Without a network it tries again, after half a minute at first and at
+most a quarter of an hour, until it gets through. It fetches nothing
+while you have Flathub disabled. When nothing changed, a fetch is about 40 kB.
+Like the ad blocker's lists, it goes over whatever network there is, a metered
+one too, and through Tor in [schizo mode](schizo-mode.md).

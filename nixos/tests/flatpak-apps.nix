@@ -1,7 +1,8 @@
 # Flatpak as the image has it (flatpak-apps.nix, docs/app-machines.md): an
 # app is installed for the whole system, its launcher opens it in a libkrun
 # machine as the person, a homed one with the image's rootless Podman, and
-# nothing of the machine is left once it ends.
+# nothing of the machine is left once it ends. Flathub's catalogue is fetched
+# once there is a network (flathub-catalogue.nix).
 #
 # An app's machine takes KVM and has no emulation, so opening one needs
 # nested KVM, which GitHub's runners give; without it the test stops at the
@@ -99,6 +100,31 @@
         assert "losos-app-machine" in alice("readlink -f $(command -v flatpak)")
         assert "flathub" in alice("flatpak remotes --system")
         assert "error:" in alice("flatpak install --user nothing.such 2>&1 >/dev/null; test $? = 1")
+
+    with subtest("Flathub's catalogue waits for a network, and is no failed unit meanwhile"):
+        # There is no Flathub here, so a folder takes its place later.
+        catalogue = "flatpak-flathub-catalogue.service"
+        machine.succeed("systemctl is-active flatpak-flathub-catalogue.timer", f"systemctl start {catalogue}")
+        machine.wait_until_succeeds(f"journalctl -u {catalogue} | grep 'error: '", timeout=120)
+        machine.succeed(f"systemctl is-active {catalogue}")
+        machine.succeed(
+            "cp -rL /etc/flatpak-probe /var/lib/stand-in && chmod -R u+w /var/lib/stand-in",
+            "flatpak build-update-repo /var/lib/stand-in",
+            "flatpak remote-modify --system --no-gpg-verify --url=file:///var/lib/stand-in flathub",
+        )
+        # What a download the Store could not finish leaves, a day later.
+        broken = "/var/lib/flatpak/repo/tmp/flatpak-cache-BROKEN"
+        machine.succeed(
+            f"install -d -m 700 -o flatpak {broken} && install -m 600 -o flatpak /dev/null {broken}/part",
+            f"touch -d '2 days ago' {broken}",
+        )
+        machine.wait_until_succeeds("test -e /var/lib/flatpak/appstream/flathub/x86_64/active", timeout=300)
+        machine.fail(f"test -e {broken}")
+        machine.wait_until_fails(f"systemctl is-active {catalogue}", timeout=60)
+
+    with subtest("a disabled Flathub is not waited for"):
+        machine.succeed("flatpak remote-modify --system --disable flathub", f"systemctl start {catalogue}")
+        machine.wait_until_fails(f"systemctl is-active {catalogue}", timeout=60)
 
     with subtest("an installed app's launcher runs that command"):
         machine.succeed(

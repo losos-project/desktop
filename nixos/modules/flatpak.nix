@@ -16,6 +16,8 @@ let
   flatpak = config.services.flatpak.package;
 in
 {
+  imports = [ ./flathub-catalogue.nix ];
+
   # Installs flatpak's D-Bus system helper, its polkit rules, the `flatpak`
   # system user and the /var/lib/flatpak/exports entries on XDG_DATA_DIRS. It
   # needs xdg.portal, which desktop.nix enables.
