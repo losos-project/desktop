@@ -26,6 +26,10 @@ pub struct Disk {
 }
 
 impl Disk {
+    /// Opens `\\.\PhysicalDrive<number>` for reading and writing.
+    ///
+    /// # Errors
+    /// When there is no such disk, or its geometry cannot be read.
     pub fn open(number: u32) -> Result<Disk> {
         let path = format!(r"\\.\PhysicalDrive{number}");
         let file = OpenOptions::new()
@@ -45,12 +49,12 @@ impl Disk {
         .into_diagnostic()
         .wrap_err("reading the disk's geometry")?;
         // SAFETY: the call filled a DISK_GEOMETRY_EX at the buffer's start.
-        let geometry = unsafe { &*(out.as_ptr() as *const DISK_GEOMETRY_EX) };
+        let geometry = unsafe { &*out.as_ptr().cast::<DISK_GEOMETRY_EX>() };
         Ok(Disk {
             number,
             file,
             sector: u64::from(geometry.Geometry.BytesPerSector),
-            size: geometry.DiskSize as u64,
+            size: geometry.DiskSize.cast_unsigned(),
         })
     }
 
@@ -58,6 +62,10 @@ impl Disk {
         self.file.as_raw_handle() as HANDLE
     }
 
+    /// The partition table as it is now.
+    ///
+    /// # Errors
+    /// When the table cannot be read or is not GPT.
     pub fn read_layout(&self) -> Result<Layout> {
         let entry = size_of::<PARTITION_INFORMATION_EX>();
         let head = offset_of!(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry);
@@ -71,7 +79,7 @@ impl Disk {
                 bytes_of(&mut out),
             ) {
                 Ok(_) => {}
-                Err(e) if e.raw_os_error() == Some(ERROR_INSUFFICIENT_BUFFER as i32) => {
+                Err(e) if e.raw_os_error() == Some(ERROR_INSUFFICIENT_BUFFER.cast_signed()) => {
                     count *= 2;
                     continue;
                 }
@@ -83,21 +91,20 @@ impl Disk {
             }
             // SAFETY: the call wrote a DRIVE_LAYOUT_INFORMATION_EX with
             // PartitionCount entries into the buffer, which is aligned for it.
-            let header =
-                unsafe { std::ptr::read(out.as_ptr() as *const DRIVE_LAYOUT_INFORMATION_EX) };
+            let header = unsafe { out.as_ptr().cast::<DRIVE_LAYOUT_INFORMATION_EX>().read() };
             if header.PartitionStyle != PARTITION_STYLE_GPT as u32 {
                 bail!(
                     "the disk Windows is on has an MBR partition table; LosOS needs GPT, as UEFI machines use"
                 );
             }
-            let base = out.as_ptr() as *const u8;
+            let base = out.as_ptr().cast::<u8>();
             let entries = (0..header.PartitionCount as usize)
                 .map(|i| {
                     // SAFETY: entry i lies within the bytes the call wrote.
                     unsafe {
-                        std::ptr::read_unaligned(
-                            base.add(head + i * entry) as *const PARTITION_INFORMATION_EX
-                        )
+                        base.add(head + i * entry)
+                            .cast::<PARTITION_INFORMATION_EX>()
+                            .read_unaligned()
                     }
                 })
                 // Unused GPT slots come back as zero-length entries.
@@ -107,32 +114,34 @@ impl Disk {
         }
     }
 
+    /// Replaces the partition table with `layout`.
+    ///
+    /// # Errors
+    /// When Windows does not take the table.
     pub fn write_layout(&self, layout: &Layout) -> Result<()> {
         let entry = size_of::<PARTITION_INFORMATION_EX>();
         let head = offset_of!(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry);
         let mut header = layout.header;
-        header.PartitionCount = layout.entries.len() as u32;
+        header.PartitionCount = u32::try_from(layout.entries.len()).into_diagnostic()?;
         let mut input = buffer(head + layout.entries.len().max(1) * entry);
-        let bytes = bytes_of(&mut input);
+        let start = input.as_mut_ptr();
         // SAFETY: both writes stay inside the buffer, which is sized for
         // the header and every entry.
         unsafe {
-            std::ptr::write(
-                bytes.as_mut_ptr() as *mut DRIVE_LAYOUT_INFORMATION_EX,
-                header,
-            );
+            start.cast::<DRIVE_LAYOUT_INFORMATION_EX>().write(header);
             for (i, e) in layout.entries.iter().enumerate() {
-                std::ptr::write_unaligned(
-                    bytes.as_mut_ptr().add(head + i * entry) as *mut PARTITION_INFORMATION_EX,
-                    *e,
-                );
+                start
+                    .cast::<u8>()
+                    .add(head + i * entry)
+                    .cast::<PARTITION_INFORMATION_EX>()
+                    .write_unaligned(*e);
             }
         }
         let len = head + layout.entries.len() * entry;
         ioctl(
             self.handle(),
             IOCTL_DISK_SET_DRIVE_LAYOUT_EX,
-            &bytes[..len],
+            &bytes_of(&mut input)[..len],
             &mut [],
         )
         .into_diagnostic()
@@ -143,6 +152,10 @@ impl Disk {
         Ok(())
     }
 
+    /// The disk to read and write whole sectors of.
+    ///
+    /// # Errors
+    /// When Windows gives no second handle.
     pub fn device(&self) -> Result<Device> {
         Ok(Device::new(
             self.file.try_clone().into_diagnostic()?,

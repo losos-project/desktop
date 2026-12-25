@@ -54,6 +54,7 @@ impl std::fmt::Debug for Pin {
 
 impl Plan {
     /// The steps this install takes, in order.
+    #[must_use]
     pub fn steps(&self) -> Vec<Step> {
         Step::ALL
             .into_iter()

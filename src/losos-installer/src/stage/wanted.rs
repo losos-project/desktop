@@ -9,6 +9,9 @@ use crate::signature::SIGNATURE;
 
 /// The `MatchPattern=` of every transfer's `[Source]` in `templates`, the
 /// names sysupdate will ask the mirror for.
+///
+/// # Errors
+/// When a transfer cannot be read, or none names a source.
 pub fn source_patterns(templates: &Path) -> Result<Vec<String>, String> {
     let fail = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
     let mut paths: Vec<PathBuf> = fs::read_dir(templates)
@@ -44,6 +47,7 @@ pub fn source_patterns(templates: &Path) -> Result<Vec<String>, String> {
 /// `None` when it does not match. `@v` is a version, `@@` a literal `@`,
 /// and any other `@` field matches anything; a pattern without `@v`
 /// matches with an empty version.
+#[must_use]
 pub fn version_of(pattern: &str, name: &str) -> Option<String> {
     fn walk(pattern: &[u8], name: &[u8], version: &mut Option<String>) -> bool {
         match pattern {
@@ -79,9 +83,11 @@ pub fn version_of(pattern: &str, name: &str) -> Option<String> {
     walk(pattern.as_bytes(), name.as_bytes(), &mut version).then(|| version.unwrap_or_default())
 }
 
-/// The files of `files` an install reads: the manifest and its signatures,
-/// and each transfer's file of `version`, or of the newest version every
-/// transfer has a file of when `version` is `None`.
+/// The files of `files` an install reads: the manifest, its signatures and
+/// each transfer's file of `version`, or of the newest one with them all.
+///
+/// # Errors
+/// When the manifest, its signature or a transfer's file is missing.
 pub fn wanted(
     files: &BTreeMap<String, File>,
     patterns: &[String],

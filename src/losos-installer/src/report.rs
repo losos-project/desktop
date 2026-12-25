@@ -36,6 +36,7 @@ pub struct Failure {
 
 /// The report for `failure` on `system`, with `journal` (the boot's
 /// warnings and errors) at the end.
+#[must_use]
 pub fn build(failure: &Failure, system: &System, journal: &[String]) -> Report {
     let failed = losos_report::Failure {
         step: failure.step.clone(),
@@ -47,6 +48,7 @@ pub fn build(failure: &Failure, system: &System, journal: &[String]) -> Report {
 }
 
 /// The boot's warnings and errors, oldest first.
+#[must_use]
 pub fn journal() -> Vec<String> {
     losos_report::journal(&["--boot", "--priority=warning", "--lines=200"])
 }

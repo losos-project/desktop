@@ -33,6 +33,7 @@ pub struct ReleaseKey<'a> {
 }
 
 impl ReleaseKey<'_> {
+    #[must_use]
     pub fn on_this_iso() -> Self {
         ReleaseKey {
             program: Path::new(PROGRAM),
@@ -40,17 +41,21 @@ impl ReleaseKey<'_> {
     }
 
     /// Refuses `files` unless the key signed their manifest, and leaves them
-    /// naming the copy in `work` that was checked: a release disk is another
-    /// machine's to write. An ISO without a key checks nothing here.
+    /// naming the copy in `work` that was checked.
+    ///
+    /// # Errors
+    /// When the key did not sign it, or a file is missing or cannot be copied.
     pub fn check(
         &self,
         files: &mut BTreeMap<String, Staged>,
         work: &Path,
         events: &Sender<Event>,
     ) -> Result<(), String> {
+        // An ISO without a key checks nothing here.
         if !self.carried() {
             return Ok(());
         }
+        // Copied first: a release disk is another machine's to write.
         fs::create_dir_all(work).map_err(|e| format!("{}: {e}", work.display()))?;
         let sums = Self::copy(files, MANIFEST, work)?;
         let signature = Self::copy(files, SIGNATURE, work)?;
@@ -66,9 +71,11 @@ impl ReleaseKey<'_> {
         Ok(())
     }
 
-    /// The same check on the release an index lists, of which only the
-    /// manifest and the signature are fetched. It says before the disk is
-    /// erased what [`Self::check`] would after it.
+    /// The same check on the release an index lists, before the disk is erased:
+    /// only the manifest and the signature are fetched.
+    ///
+    /// # Errors
+    /// As [`Self::check`] fails, or when either file cannot be fetched.
     pub fn check_listed(
         &self,
         files: &BTreeMap<String, File>,

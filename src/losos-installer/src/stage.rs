@@ -41,14 +41,16 @@ pub const MAX_CONNECTIONS: usize = 16;
 
 /// How many connections aria2 opens per file: one per hardware thread, as
 /// `-x $(nproc)` would, within what aria2 accepts.
+#[must_use]
 pub fn connections() -> usize {
     thread::available_parallelism()
-        .map_or(1, |n| n.get())
+        .map_or(1, std::num::NonZero::get)
         .clamp(1, MAX_CONNECTIONS)
 }
 
 /// The channel's index on the documentation site as files: one line each,
 /// the name, its size and the URLs of its parts (website/release-index.js).
+#[must_use]
 pub fn index_files(text: &str) -> BTreeMap<String, File> {
     text.lines()
         .filter_map(|line| {
@@ -63,18 +65,21 @@ pub fn index_files(text: &str) -> BTreeMap<String, File> {
 
 /// The name an asset at `url` is saved under: the last part of its path,
 /// which is the asset's own name on GitHub.
+#[must_use]
 pub fn local_name(url: &str) -> &str {
     let path = url.split(['?', '#']).next().unwrap_or(url);
     path.rsplit('/').next().unwrap_or(path)
 }
 
 /// aria2's input file for `files`, every part saved under its own name.
+#[must_use]
 pub fn aria2_input(files: &BTreeMap<String, File>) -> String {
     files
         .values()
         .flat_map(|file| &file.urls)
         .map(|url| format!("{url}\n  out={}\n", local_name(url)))
-        .collect()
+        .collect::<Vec<_>>()
+        .concat()
 }
 
 /// A file fetched into the scratch partition: its parts, in order, and how
@@ -87,6 +92,9 @@ pub struct Staged {
 
 /// Fetches `files` into `dir` with aria2, and returns where each one is.
 /// `work` holds aria2's input file, which is not one of the files.
+///
+/// # Errors
+/// When aria2 fails, or a file does not have the size it should.
 pub fn fetch(
     files: &BTreeMap<String, File>,
     dir: &Path,
@@ -141,7 +149,7 @@ pub fn fetch(
         let paths: Vec<PathBuf> = file.urls.iter().map(|u| dir.join(local_name(u))).collect();
         let got: u64 = paths
             .iter()
-            .map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+            .map(|p| fs::metadata(p).map_or(0, |m| m.len()))
             .sum();
         if got != file.size {
             return Err(format!(

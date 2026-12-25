@@ -44,8 +44,7 @@ pub(super) fn online_oci_archive(
             .ok_or_else(|| "GHCR initial update archive has no digest".to_owned())?;
         let repository = reference
             .rsplit_once(':')
-            .map(|(name, _)| name)
-            .unwrap_or(reference);
+            .map_or(reference, |(name, _)| name);
         let blob = format!("{repository}@{digest}");
         let archive_path = scratch.mount.join(INITIAL_UPDATE_ARCHIVE);
         let archive_text = archive_path.to_string_lossy().into_owned();

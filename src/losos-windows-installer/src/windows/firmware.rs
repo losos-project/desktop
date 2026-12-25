@@ -22,7 +22,7 @@ pub(super) fn enable_firmware_access() -> Result<()> {
         OpenProcessToken(
             GetCurrentProcess(),
             TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
-            &mut token,
+            &raw mut token,
         )
     } == 0
     {
@@ -33,8 +33,9 @@ pub(super) fn enable_firmware_access() -> Result<()> {
         HighPart: 0,
     };
     // SAFETY: the name is a static wide string; luid is valid.
-    let found =
-        unsafe { LookupPrivilegeValueW(std::ptr::null(), SE_SYSTEM_ENVIRONMENT_NAME, &mut luid) };
+    let found = unsafe {
+        LookupPrivilegeValueW(std::ptr::null(), SE_SYSTEM_ENVIRONMENT_NAME, &raw mut luid)
+    };
     let privileges = TOKEN_PRIVILEGES {
         PrivilegeCount: 1,
         Privileges: [LUID_AND_ATTRIBUTES {
@@ -48,7 +49,7 @@ pub(super) fn enable_firmware_access() -> Result<()> {
             AdjustTokenPrivileges(
                 token,
                 0,
-                &privileges,
+                &raw const privileges,
                 0,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -69,13 +70,14 @@ pub(super) fn enable_firmware_access() -> Result<()> {
 pub(super) fn get_variable(name: &str) -> Result<Option<Vec<u8>>> {
     let (name_w, guid) = (wide(name), wide(efi::GLOBAL_VARIABLE));
     let mut buf = vec![0u8; 4096];
+    let len = u32::try_from(buf.len()).into_diagnostic()?;
     // SAFETY: buf is valid for its length.
     let n = unsafe {
         GetFirmwareEnvironmentVariableW(
             name_w.as_ptr(),
             guid.as_ptr(),
             buf.as_mut_ptr().cast(),
-            buf.len() as u32,
+            len,
         )
     };
     if n == 0 {
@@ -94,13 +96,14 @@ pub(super) fn get_variable(name: &str) -> Result<Option<Vec<u8>>> {
 /// Sets `name`, or deletes it when `data` is empty.
 pub(super) fn set_variable(name: &str, data: &[u8]) -> Result<()> {
     let (name_w, guid) = (wide(name), wide(efi::GLOBAL_VARIABLE));
+    let len = u32::try_from(data.len()).into_diagnostic()?;
     // SAFETY: data is valid for its length.
     let ok = unsafe {
         SetFirmwareEnvironmentVariableExW(
             name_w.as_ptr(),
             guid.as_ptr(),
             data.as_ptr().cast(),
-            data.len() as u32,
+            len,
             efi::ATTRIBUTES,
         )
     };

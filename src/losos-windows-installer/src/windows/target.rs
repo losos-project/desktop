@@ -25,19 +25,39 @@ pub struct WindowsTarget {
 }
 
 impl WindowsTarget {
+    /// The disk with `layout` as the target.
+    ///
+    /// # Errors
+    /// When the disk has no ESP or cannot be opened again.
     pub fn new(disk: Disk, layout: &Layout) -> Result<WindowsTarget> {
         let esp = layout
             .esp()
             .ok_or_else(|| miette!("the disk Windows is on has no EFI system partition"))?;
         Ok(WindowsTarget {
             device: disk.device()?,
-            esp_offset: esp.StartingOffset as u64,
+            esp_offset: esp.StartingOffset.cast_unsigned(),
             esp_uuid: Layout::uuid_of(esp),
             disk,
             before: None,
             esp_created: Vec::new(),
             boot_entry: None,
         })
+    }
+
+    /// The load option of `loader`, made from what the table says of the ESP.
+    fn option_from_table(&self, description: &str, loader: &str) -> Result<Vec<u8>> {
+        let layout = self.disk.read_layout()?;
+        let esp = layout
+            .esp()
+            .ok_or_else(|| miette!("the ESP is gone from the partition table"))?;
+        let partition = efi::Partition {
+            number: esp.PartitionNumber,
+            start_lba: esp.StartingOffset.cast_unsigned() / self.disk.sector,
+            size_lba: esp.PartitionLength.cast_unsigned() / self.disk.sector,
+            uuid: self.esp_uuid,
+        };
+        efi::load_option(description, &partition, loader)
+            .ok_or_else(|| miette!("{loader} is too long for a boot entry"))
     }
 }
 
@@ -63,7 +83,7 @@ impl Target for WindowsTarget {
         let written = self.disk.read_layout()?;
         for p in plan.partitions() {
             let found = written.at(p.start).is_some_and(|e| {
-                e.PartitionLength as u64 == p.size
+                e.PartitionLength.cast_unsigned() == p.size
                     && Layout::type_of(e) == p.type_guid
                     && Layout::uuid_of(e) == p.uuid
             });
@@ -112,25 +132,12 @@ impl Target for WindowsTarget {
             efi::file_path(data)
                 .is_some_and(|p| p.eq_ignore_ascii_case(r"\EFI\Microsoft\Boot\bootmgfw.efi"))
         });
-        let option = windows
-            .and_then(|(_, data)| efi::beside(data, self.esp_uuid, description, loader))
-            .map(Ok)
-            .unwrap_or_else(|| -> Result<Vec<u8>> {
-                let layout = self.disk.read_layout()?;
-                let esp = layout
-                    .esp()
-                    .ok_or_else(|| miette!("the ESP is gone from the partition table"))?;
-                Ok(efi::load_option(
-                    description,
-                    &efi::Partition {
-                        number: esp.PartitionNumber,
-                        start_lba: esp.StartingOffset as u64 / self.disk.sector,
-                        size_lba: esp.PartitionLength as u64 / self.disk.sector,
-                        uuid: self.esp_uuid,
-                    },
-                    loader,
-                ))
-            })?;
+        let copied =
+            windows.and_then(|(_, data)| efi::beside(data, self.esp_uuid, description, loader));
+        let option = match copied {
+            Some(option) => option,
+            None => self.option_from_table(description, loader)?,
+        };
         // A reinstall reuses LosOS's entry rather than adding another.
         let number = match entries.iter().find(|(_, d)| is_ours(d, loader)) {
             Some((n, _)) => *n,

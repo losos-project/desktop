@@ -23,6 +23,9 @@ fn letter(drive: &str) -> char {
 
 /// How far C: can be shrunk, as Disk Management's "Shrink Volume" computes
 /// it: (smallest size, current maximum).
+///
+/// # Errors
+/// When `PowerShell` fails or gives no sizes.
 pub fn supported_size(drive: &str) -> Result<(u64, u64)> {
     let v = powershell(&format!(
         "Get-PartitionSupportedSize -DriveLetter {} | Select-Object SizeMin, SizeMax",
@@ -36,6 +39,10 @@ pub fn supported_size(drive: &str) -> Result<(u64, u64)> {
     Ok((field("SizeMin")?, field("SizeMax")?))
 }
 
+/// Makes the partition of `drive` `size` bytes long.
+///
+/// # Errors
+/// When Windows does not resize it.
 pub fn resize(drive: &str, size: u64) -> Result<()> {
     powershell(&format!(
         "Resize-Partition -DriveLetter {} -Size {size}",
@@ -46,6 +53,9 @@ pub fn resize(drive: &str, size: u64) -> Result<()> {
 }
 
 /// Free space on the drive holding `path`.
+///
+/// # Errors
+/// When Windows does not say.
 pub fn free_space(path: &Path) -> Result<u64> {
     let path = wide(path);
     let mut free = 0u64;
@@ -53,7 +63,7 @@ pub fn free_space(path: &Path) -> Result<u64> {
     if unsafe {
         GetDiskFreeSpaceExW(
             path.as_ptr(),
-            &mut free,
+            &raw mut free,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
         )
@@ -65,6 +75,9 @@ pub fn free_space(path: &Path) -> Result<u64> {
 }
 
 /// Which disk a drive letter's volume is on, and where.
+///
+/// # Errors
+/// When Windows does not say, or the volume spans several disks.
 pub fn volume_extent(drive: &str) -> Result<DISK_EXTENT> {
     let file = OpenOptions::new()
         .access_mode(0)
@@ -82,7 +95,7 @@ pub fn volume_extent(drive: &str) -> Result<DISK_EXTENT> {
     .into_diagnostic()
     .wrap_err_with(|| format!("finding {drive}'s disk"))?;
     // SAFETY: the call filled a VOLUME_DISK_EXTENTS at the buffer's start.
-    let extents = unsafe { &*(out.as_ptr() as *const VOLUME_DISK_EXTENTS) };
+    let extents = unsafe { &*out.as_ptr().cast::<VOLUME_DISK_EXTENTS>() };
     if extents.NumberOfDiskExtents != 1 {
         bail!(
             "{drive} spans {} disks (a dynamic or Storage Spaces volume), which LosOS cannot share",

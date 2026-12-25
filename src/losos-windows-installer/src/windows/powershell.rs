@@ -1,5 +1,5 @@
-//! Running Windows' own programs, and PowerShell for the Storage and
-//! BitLocker calls.
+//! Running Windows' own programs, and `PowerShell` for the Storage and
+//! `BitLocker` calls.
 use std::path::PathBuf;
 use std::process::Command;
 
