@@ -12,7 +12,9 @@
 //! installs that instead, as LosOS's `losos-ctl install` does: disko, a TPM2
 //! token and `nixos-install` of a closure the medium carries ([`stateless`]).
 pub mod busy;
+pub mod catalogue;
 pub mod choice;
+mod confined;
 pub mod disks;
 pub mod encrypt;
 pub mod events;

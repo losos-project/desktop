@@ -395,7 +395,7 @@ fn steps_and_disks_as_derisk_reads_them() {
     assert_eq!(step["fraction"], 0.5);
     assert!(serve::step_event(&plain, Step::Partition, None)["fraction"].is_null());
     let finish = serve::step_event(&Step::ALL, Step::Finish, None);
-    assert_eq!((&finish["index"], &finish["count"]), (&5.into(), &6.into()));
+    assert_eq!((&finish["index"], &finish["count"]), (&6.into(), &7.into()));
 
     let disk = Disk {
         path: "/dev/vda".into(),
