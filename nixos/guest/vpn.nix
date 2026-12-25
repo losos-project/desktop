@@ -21,7 +21,7 @@ let
   network = import ../modules/network-addresses.nix;
   inherit (addresses) inside uplink share;
   mount = "/run/losos-vpn";
-  # losos-vpn's fwmark and table (src/losos-vpn/src/main.rs).
+  # losos-vpn's fwmark and table (src/losos-vpn/src/tunnel.rs).
   mark = "51820";
 in
 {
