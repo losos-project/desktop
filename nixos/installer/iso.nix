@@ -45,18 +45,18 @@ let
 
   # The salmon Limine centres on the dark ground (losos-project/common).
   salmon = config.losos.common.branding.art.framed "640x420";
-  # UEFI Limine reads this from the FAT, where the UKI is copied so boot():
-  # reaches it. BIOS Limine reads the other file from the ISO.
+  # The command line of a BIOS start; UEFI starts the UKI, which has it inside.
   cmdline = config.boot.uki.settings.UKI.Cmdline;
 
   # UEFI must not ask for serial: Limine then skips its graphical terminal on
-  # every machine with a serial port, including QEMU's OVMF. BIOS reads its
-  # own file from the ISO and does want the serial console.
+  # every machine with a serial port, QEMU's OVMF too. BIOS does want it. Under
+  # Secure Boot, Limine shows no picture without its hash after a `#`.
   conf =
     firmware:
     let
       name = if firmware == "efi" then "limine.conf" else "limine-bios.conf";
       wallpaper = if firmware == "efi" then "boot():/limine/salmon.png" else "boot():/boot/salmon.png";
+      pictureHash = lib.optionalString (firmware == "efi") "#$(b2sum < ${salmon} | cut -c-128)";
       serial = if firmware == "efi" then "" else "serial: yes\nserial_baudrate: 115200\n";
       installEntry =
         if firmware == "efi" then
@@ -73,7 +73,7 @@ let
           '';
       header = ''
         timeout: 3
-        ${serial}wallpaper: ${wallpaper}
+        ${serial}wallpaper: ${wallpaper}${pictureHash}
         wallpaper_style: centered
         backdrop: 0a0e12
         term_background: 800a0e12
