@@ -11,7 +11,7 @@
 //! derisk not running, there is no socket and menus stay in the guest.
 //!
 //! The same socket floats a new guest window and tiles it again once the
-//! guest has resized it to its tile (`Place`, wayland.rs).
+//! guest has resized it to its tile (`Place`, wayland/configure.rs).
 
 mod answers;
 mod jobs;
