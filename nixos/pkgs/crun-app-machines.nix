@@ -50,6 +50,7 @@ let
         patches = (old.patches or [ ]) ++ [
           ../patches/libkrun-app-machines.patch
           ../patches/libkrun-no-channels.patch
+          ../patches/libkrun-huge-pages.patch
         ];
       });
   patched = (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {
