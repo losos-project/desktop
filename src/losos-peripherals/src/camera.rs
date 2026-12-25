@@ -20,7 +20,6 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::FileTypeExt;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -28,6 +27,10 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use tracing::{info, warn};
+
+mod stream;
+
+use stream::{ask, Stream};
 
 /// What every camera machine sends: 1280x720 YUYV at 30 frames a second,
 /// a size every app takes and every camera can be scaled to.
@@ -257,15 +260,6 @@ fn used(video: &File, wait: Duration) -> io::Result<Option<bool>> {
     Ok(last)
 }
 
-/// One request to a camera machine through its socket.
-fn ask(socket: &Path, request: &str) -> io::Result<UnixStream> {
-    let mut conn = UnixStream::connect(socket)?;
-    conn.write_all(format!("{request}\n").as_bytes())?;
-    // A machine that stops sending is gone, or its camera is.
-    conn.set_read_timeout(Some(Duration::from_secs(5)))?;
-    Ok(conn)
-}
-
 /// One camera: its device for as long as its machine's socket is there,
 /// streaming while an app uses it.
 fn camera(socket: &Path, stop: &AtomicBool) -> io::Result<()> {
@@ -286,7 +280,7 @@ fn camera(socket: &Path, stop: &AtomicBool) -> io::Result<()> {
     info!(socket = %socket.display(), device = %device.path().display(), label, "a camera");
 
     let mut wanted = false;
-    let mut stream: Option<UnixStream> = None;
+    let mut stream: Option<Stream> = None;
     let mut frame = vec![0u8; FRAME];
     while !stop.load(Ordering::Relaxed) {
         // While streaming, only a look at the events between frames.
@@ -299,10 +293,10 @@ fn camera(socket: &Path, stop: &AtomicBool) -> io::Result<()> {
             wanted = now;
         }
         match (&mut stream, wanted) {
-            (None, true) => match ask(socket, STREAM) {
-                Ok(conn) => {
+            (None, true) => match Stream::start(socket) {
+                Ok(started) => {
                     info!(label, "the camera is on");
-                    stream = Some(conn);
+                    stream = Some(started);
                 }
                 Err(e) => {
                     warn!(label, error = %e, "cannot reach the camera");
@@ -315,8 +309,9 @@ fn camera(socket: &Path, stop: &AtomicBool) -> io::Result<()> {
                 show(&video, &black)?;
                 info!(label, "the camera is off");
             }
-            (Some(conn), true) => match conn.read_exact(&mut frame) {
-                Ok(()) => show(&video, &frame)?,
+            (Some(from), true) => match from.next(&mut frame) {
+                Ok(true) => show(&video, &frame)?,
+                Ok(false) => {}
                 Err(e) => {
                     warn!(label, error = %e, "the camera's stream ended");
                     stream = None;

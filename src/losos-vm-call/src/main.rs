@@ -37,8 +37,8 @@ use tracing::{debug, info, warn};
 use tracing_subscriber::EnvFilter;
 
 use losos_vm_call::{
-    allowed, decode_args, encode_args, exit_code, parse_calls, read_frame, write_frame, Call,
-    ARGS, EXIT, HOST_CID, PRIVILEGED_PORTS, SOCKET_DIR, STDERR, STDIN, STDIN_END, STDOUT,
+    allowed, decode_args, encode_args, exit_code, next_ports, parse_calls, read_frame, write_frame,
+    Call, ARGS, EXIT, HOST_CID, PRIVILEGED_PORTS, SOCKET_DIR, STDERR, STDIN, STDIN_END, STDOUT,
 };
 
 /// Where logind keeps a record of each signed-in user, by uid.
@@ -451,7 +451,7 @@ fn group_names(uid: u32, gid: u32) -> Vec<String> {
 /// the machine root made it. Tries each such port until one is free.
 fn connect_privileged(cid: u32, port: u32) -> io::Result<vsock::VsockStream> {
     let mut last = io::Error::from(io::ErrorKind::AddrInUse);
-    for local in PRIVILEGED_PORTS.rev() {
+    for local in next_ports() {
         // SAFETY: a plain socket call; the fd is owned at once.
         let fd = unsafe { libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
         if fd < 0 {

@@ -224,5 +224,10 @@
     with step("the files machine powers off once nothing is plugged in"):
         host.wait_until_fails("systemctl is-active losos-service-machine-sys-files.service", timeout=300)
         host.succeed(f"{virsh} domstate sys-files | grep -q 'shut off'")
+
+    with step("the next start has the network machine from its unit alone"):
+        host.shutdown()
+        host.wait_for_unit("losos-service-machine-sys-net-watch.service", timeout=900)
+        host.fail("journalctl -b -u libvirt-guests | grep sys-net")
   '';
 }

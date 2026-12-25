@@ -50,6 +50,8 @@ in
     services.dbus.packages = [ backend ];
     systemd.user.services.losos-portal = {
       description = "Portal dialogs from the portal machine";
+      # A folder picked for an app comes into a machine as a tar stream.
+      path = lib.optional cfg.inMachine pkgs.gnutar;
       serviceConfig = {
         Type = "dbus";
         BusName = busName;

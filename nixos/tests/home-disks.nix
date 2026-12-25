@@ -89,10 +89,12 @@ in
           machine.fail("journalctl --boot --unit losos-home-disks.service | grep -q 'btrfs device'")
 
       with subtest("a person's encrypted home works on it"):
-          machine.succeed(
+          # As in boot.nix: homectl may give up before homed is done.
+          machine.execute(
               "NEWPASSWORD=correct-horse homectl create alice --storage=luks "
               "--disk-size=256M --member-of=wheel --enforce-password-policy=no"
           )
+          machine.wait_until_succeeds("homectl inspect alice | grep -q 'State: inactive'")
           machine.succeed("PASSWORD=correct-horse homectl activate alice")
           machine.succeed("touch /home/alice/file && homectl deactivate alice")
     '';

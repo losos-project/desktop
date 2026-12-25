@@ -21,10 +21,10 @@
 let
   # The first node's address on the test's network, which is the internet's.
   internetIp = "192.168.1.1";
-  # The web server, past the router rather than on the host's own LAN: in
-  # schizo mode the LAN is out of reach, and Tor's exits cannot reach it
-  # either.
-  webIp = "10.200.0.2";
+  # The web server, past the router: in schizo mode the LAN is out of reach,
+  # also for Tor's exits. The gateway's Tor keeps 10.192.0.0/10 (tor-gateway.nix)
+  # for the addresses it makes up for onions, and refuses it.
+  webIp = "203.0.113.2";
   authOrPort = 5000;
   dirPort = 7000;
 
@@ -117,7 +117,10 @@ in
         enable = true;
         resolveLocalQueries = false;
         settings = {
-          address = "/web.test/${webIp}";
+          address = [
+            "/web.test/${webIp}"
+            "/torproject.org/${webIp}"
+          ];
           interface = [
             "eth1"
             "lo"
@@ -202,6 +205,7 @@ in
       # the real ones.
       losos.serviceMachines.losos-tor-gateway.module = {
         services.tor.settings."%include" = "${network}/network.conf";
+        services.journald.settings.Journal.ForwardToConsole = true;
       };
 
       virtualisation = {
@@ -278,7 +282,7 @@ in
     with subtest("names resolve through Tor, through the ad blocker"):
         machine.succeed("grep -qx 'nameserver 10.152.152.10' /run/losos-adblock/upstreams")
         machine.wait_until_succeeds("curl -sf --max-time 60 http://web.test/ | grep -qx ${webIp}", timeout=600)
-        machine.succeed("getent ahostsv4 ads.example | grep -q '^0.0.0.0'")
+        machine.wait_until_succeeds("systemctl start losos-adblock-update && getent ahostsv4 ads.example | grep -q '^0.0.0.0'", timeout=60)
         machine.succeed("losos-schizo status | grep -qx tor=connected")
 
     with subtest("a machine on libvirt's network goes through Tor too"):

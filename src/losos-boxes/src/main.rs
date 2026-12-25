@@ -278,7 +278,7 @@ fn probe(host: &str, addresses: &[(IpAddr, u32)]) -> bool {
 }
 
 /// Browses both types and hands every change in the boxes present to
-/// `apply`, until resolved stops browsing or `until` passes. Two threads
+/// `apply`, until it fails, resolved stops browsing or `until` passes. Two threads
 /// read the browsers; this one resolves and probes, one instance at a time,
 /// so the order of a removal after its addition is kept.
 fn run(until: Option<Instant>, mut apply: impl FnMut(&Change) -> Result<()>) -> Result<Boxes> {
@@ -333,11 +333,7 @@ fn run(until: Option<Instant>, mut apply: impl FnMut(&Change) -> Result<()>) -> 
                     Seen::Removed(instance) => boxes.remove(&instance).into_iter().collect(),
                 };
                 for change in &changes {
-                    // One box's entry that cannot be written is not the end
-                    // of watching the others.
-                    if let Err(e) = apply(change) {
-                        warn!(error = ?e, "cannot update a box's entry");
-                    }
+                    apply(change)?;
                 }
             }
         })();
@@ -374,7 +370,7 @@ fn watch(dir: &Path, opens: Opens) -> Result<()> {
         scope.spawn(|| remembered(dir, &present, &stop));
         let watched = run(None, |change| {
             let mut present = present.lock().unwrap_or_else(PoisonError::into_inner);
-            match change {
+            let written = match change {
                 Change::Write(found) => {
                     info!(host = %found.host, version = ?found.version, "box present");
                     present.insert(found.host.clone());
@@ -391,7 +387,13 @@ fn watch(dir: &Path, opens: Opens) -> Result<()> {
                     }
                     remove(&dir.join(file))
                 }
+            };
+            // One box's entry that cannot be written is not the end of
+            // watching the others.
+            if let Err(e) = written {
+                warn!(error = ?e, "cannot update a box's entry");
             }
+            Ok(())
         });
         drop(stop_tx);
         watched

@@ -23,6 +23,9 @@
         enable = true;
         resolveLocalQueries = false;
         settings.address = [ "/lan.test/${config.networking.primaryIPAddress}" ];
+        # No IPv6 addresses, said at once: dnsmasq otherwise asks a resolver
+        # that never answers in a build, and each lookup takes 20 seconds.
+        settings.local = [ "/lan.test/" ];
       };
       services.nginx = {
         enable = true;
