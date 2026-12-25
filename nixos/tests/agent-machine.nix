@@ -158,8 +158,9 @@
     with subtest("a key without an end does not fill /run"):
         machine.succeed(f"runuser -u alex -- ln -sf /dev/zero {key}")
         machine.fail("systemctl start losos-agent-machine@1000.service")
-        log = machine.succeed("journalctl --no-pager -u losos-agent-machine@1000.service")
-        assert "No space left on device" not in log, log
+        # Not `log`, which is the test driver's own.
+        journal = machine.succeed("journalctl --no-pager -u losos-agent-machine@1000.service")
+        assert "No space left on device" not in journal, journal
         machine.fail("test -e /run/losos-agent-machine/1000/key")
   '';
 }
