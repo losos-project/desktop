@@ -1,9 +1,10 @@
 //! A connection to a machine that only root on the host could have made.
 
 use std::io;
-use std::os::fd::{FromRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
 use losos_vm_call::next_ports;
+use vsock::{SockaddrLike, VsockAddr};
 
 /// A vsock connection to `cid`:`port` from a port below 1024, which tells
 /// the machine root made it. Tries each such port until one is free.
@@ -17,32 +18,18 @@ pub(super) fn connect_privileged(cid: u32, port: u32) -> io::Result<vsock::Vsock
         }
         // SAFETY: fd is a fresh socket nothing else owns.
         let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        let addr = |cid: u32, port: u32| {
-            let mut addr: libc::sockaddr_vm = unsafe { std::mem::zeroed() };
-            addr.svm_family = libc::AF_VSOCK as libc::sa_family_t;
-            addr.svm_cid = cid;
-            addr.svm_port = port;
-            addr
-        };
-        use std::os::fd::AsRawFd;
-        let len = std::mem::size_of::<libc::sockaddr_vm>() as libc::socklen_t;
-        let mine = addr(libc::VMADDR_CID_ANY, local);
-        // SAFETY: mine is a valid sockaddr_vm of len bytes.
-        if unsafe { libc::bind(fd.as_raw_fd(), (&mine as *const libc::sockaddr_vm).cast(), len) }
-            != 0
-        {
+        let mine = VsockAddr::new(libc::VMADDR_CID_ANY, local);
+        // SAFETY: mine is a valid address of the length it gives.
+        if unsafe { libc::bind(fd.as_raw_fd(), mine.as_ptr(), mine.len()) } != 0 {
             last = io::Error::last_os_error();
             if last.kind() == io::ErrorKind::AddrInUse {
                 continue;
             }
             return Err(last);
         }
-        let theirs = addr(cid, port);
+        let theirs = VsockAddr::new(cid, port);
         // SAFETY: as above.
-        if unsafe {
-            libc::connect(fd.as_raw_fd(), (&theirs as *const libc::sockaddr_vm).cast(), len)
-        } != 0
-        {
+        if unsafe { libc::connect(fd.as_raw_fd(), theirs.as_ptr(), theirs.len()) } != 0 {
             return Err(io::Error::last_os_error());
         }
         // SAFETY: a connected vsock stream socket, handed over whole.

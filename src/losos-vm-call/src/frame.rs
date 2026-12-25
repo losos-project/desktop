@@ -24,6 +24,9 @@ pub const EXIT: u8 = b'X';
 pub const MAX_FRAME: u32 = 1 << 20;
 
 /// Writes one frame.
+///
+/// # Errors
+/// If the payload is over [`MAX_FRAME`], or `out` cannot be written.
 pub fn write_frame(out: &mut impl Write, tag: u8, payload: &[u8]) -> io::Result<()> {
     let len = u32::try_from(payload.len())
         .ok()
@@ -38,6 +41,9 @@ pub fn write_frame(out: &mut impl Write, tag: u8, payload: &[u8]) -> io::Result<
 }
 
 /// Reads one frame, or `None` where the stream ended between frames.
+///
+/// # Errors
+/// If the stream fails or ends inside a frame, or the frame is over [`MAX_FRAME`].
 pub fn read_frame(input: &mut impl Read) -> io::Result<Option<(u8, Vec<u8>)>> {
     let mut head = [0u8; 5];
     match input.read_exact(&mut head[..1]) {
@@ -68,8 +74,10 @@ pub fn encode_args<S: AsRef<str>>(args: &[S]) -> Vec<u8> {
     out
 }
 
-/// The arguments in an [`ARGS`] frame. An argument cannot hold a NUL, so
-/// none is lost; one that is not UTF-8 is refused, since a command line
+/// The arguments in an [`ARGS`] frame. An argument cannot hold a NUL, so none is lost.
+///
+/// # Errors
+/// If the last argument has no NUL, or one is not UTF-8, since a command line
 /// built from it would not be the one the caller wrote.
 pub fn decode_args(payload: &[u8]) -> io::Result<Vec<String>> {
     if payload.is_empty() {

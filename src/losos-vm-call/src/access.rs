@@ -24,9 +24,10 @@ pub struct Call {
     pub allow: Vec<Allow>,
 }
 
-/// Reads the relay's configuration. Blank lines and `#` comments are
-/// skipped; any other line that is not a call is an error, so a typo does
-/// not quietly drop a call.
+/// Reads the relay's configuration, skipping blank lines and `#` comments.
+///
+/// # Errors
+/// Any other line that is not a call, so a typo does not quietly drop one.
 pub fn parse_calls(text: &str) -> Result<Vec<Call>, String> {
     let mut calls = Vec::new();
     for (number, line) in text.lines().enumerate() {
@@ -72,6 +73,7 @@ pub fn parse_calls(text: &str) -> Result<Vec<Call>, String> {
 
 /// Whether logind's record of a user, `/run/systemd/users/<uid>`, says they
 /// have a session in the foreground.
+#[must_use]
 pub fn user_state_active(record: &str) -> bool {
     record.lines().any(|line| line.trim() == "STATE=active")
 }
@@ -79,6 +81,7 @@ pub fn user_state_active(record: &str) -> bool {
 /// Whether the caller may make `call`: root, or a user one of its allows
 /// covers. `groups` are the caller's group names, `logind` the directory of
 /// logind's user records.
+#[must_use]
 pub fn allowed(call: &Call, uid: u32, groups: &[String], logind: &Path) -> bool {
     uid == 0
         || call.allow.iter().any(|allow| match allow {

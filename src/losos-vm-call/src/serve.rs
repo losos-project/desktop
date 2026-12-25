@@ -135,7 +135,7 @@ fn run_one(stream: vsock::VsockStream, command: &str, fixed: &[String]) -> Resul
             let _ = output.join();
         }
         let status = child.lock().unwrap().wait();
-        let code = status.map(exit_code).unwrap_or(1);
+        let code = status.map_or(1, exit_code);
         let _ = frames.send((EXIT, code.to_be_bytes().to_vec()));
         drop(frames);
         let _ = writer.join();
