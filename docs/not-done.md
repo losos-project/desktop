@@ -225,8 +225,8 @@ working part.
     in the machine.
   - Changes on the host to a picked folder after the copy don't reach the
     machine.
-  - An app's request to keep the screen on through the Inhibit portal does
-    nothing, and some portals have no backend. [Portal backends](portal-backends.md#gaps)
+  - A machine's app that asks to keep the screen on through the Inhibit
+    portal is not heard, and some portals have no backend. [Portal backends](portal-backends.md#gaps)
     lists each gap.
 - The LosOS boxes machine routes other machines' connections to a box only on
   ports 80 and 443, by name. An app's own port on a box is reached directly,
