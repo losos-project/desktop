@@ -1,8 +1,8 @@
 diff --git a/crates/derisk-machines/src/model.rs b/crates/derisk-machines/src/model.rs
-index 46a20aa..dc48713 100644
+index 61676aa..9b8a13c 100644
 --- a/crates/derisk-machines/src/model.rs
 +++ b/crates/derisk-machines/src/model.rs
-@@ -65,6 +65,9 @@ pub struct MachinesModel {
+@@ -70,6 +70,9 @@ pub struct MachinesModel {
      pub open_apps_in: String,
      #[cfg(not(target_arch = "wasm32"))]
      pub(crate) asked: std::collections::HashMap<String, (Instant, Option<crate::orders::AppList>)>,
@@ -12,7 +12,7 @@ index 46a20aa..dc48713 100644
  }
  
  impl std::fmt::Debug for MachinesModel {
-@@ -109,6 +112,8 @@ impl MachinesModel {
+@@ -116,6 +119,8 @@ impl MachinesModel {
              open_apps_in: String::new(),
              #[cfg(not(target_arch = "wasm32"))]
              asked: std::collections::HashMap::new(),
@@ -22,11 +22,11 @@ index 46a20aa..dc48713 100644
          model.look();
          model
 diff --git a/crates/derisk-machines/src/orders.rs b/crates/derisk-machines/src/orders.rs
-index 832ed30..fad4976 100644
+index 6865c40..9afab05 100644
 --- a/crates/derisk-machines/src/orders.rs
 +++ b/crates/derisk-machines/src/orders.rs
-@@ -55,8 +55,14 @@ impl MachinesModel {
-                     self.busy = None;
+@@ -62,8 +62,14 @@ impl MachinesModel {
+                     self.note_started(done.is_err());
                      self.status = Some(done);
                      self.look();
 +                    self.wait_for_apps();
@@ -40,7 +40,7 @@ index 832ed30..fad4976 100644
                      if let Some(entry) = self.asked.get_mut(&machine) {
                          entry.1 = Some(apps);
                      }
-@@ -73,6 +79,27 @@ impl MachinesModel {
+@@ -80,6 +86,28 @@ impl MachinesModel {
          });
      }
  
@@ -57,8 +57,9 @@ index 832ed30..fad4976 100644
 +        else {
 +            return;
 +        };
-+        if self.worker.send(Order::Apps(name.clone())) {
-+            self.asked.insert(name.clone(), (Instant::now(), None));
++        self.asked.remove(&name);
++        self.ask_apps(&name, false);
++        if self.asked.contains_key(&name) {
 +            self.busy = Some(format!("Waiting for {name}'s apps"));
 +            self.status = None;
 +            self.pending_start = Some(name);
@@ -68,17 +69,18 @@ index 832ed30..fad4976 100644
      fn order(&mut self, doing: String, order: Order) {
          if self.worker.send(order) {
              self.busy = Some(doing);
-@@ -156,6 +183,17 @@ impl MachinesModel {
+@@ -181,6 +209,18 @@ impl MachinesModel {
      }
  }
  
-+/// What the bar says once a machine that just started has listed its apps.
++/// What the bar says once a machine that just started has been asked for its
++/// apps. Where that takes a password, the page asks for it, not the start.
 +#[cfg(not(target_arch = "wasm32"))]
 +pub(crate) fn started_after_apps(name: &str, apps: &AppList) -> Result<String, String> {
 +    match apps {
-+        Ok(_) => Ok(format!("Started {name}")),
-+        Err(error) => Err(format!(
-+            "{name} is running, but its apps could not be listed: {error}"
++        Ok(_) | Err(Unlisted::Password) => Ok(format!("Started {name}")),
++        Err(Unlisted::Unanswered) => Err(format!(
++            "{name} is running, but its apps could not be listed"
 +        )),
 +    }
 +}
@@ -86,24 +88,22 @@ index 832ed30..fad4976 100644
  #[cfg(target_arch = "wasm32")]
  impl MachinesModel {
      /// Takes in what the thread has said: nothing in a browser.
-@@ -171,3 +209,19 @@ impl MachinesModel {
+@@ -196,3 +236,17 @@ impl MachinesModel {
          self.form = None;
      }
  }
 +
 +#[cfg(all(test, not(target_arch = "wasm32")))]
 +mod tests {
-+    use super::started_after_apps;
++    use super::{Unlisted, started_after_apps};
 +
 +    #[test]
 +    fn started_waits_until_the_app_list_arrives() {
-+        assert_eq!(
-+            started_after_apps("flatpak", &Ok(Vec::new())).unwrap(),
-+            "Started flatpak"
-+        );
-+        let error = started_after_apps("flatpak", &Err("guest agent is down".into())).unwrap_err();
++        let says = |apps| started_after_apps("flatpak", &apps);
++        assert_eq!(says(Ok(Vec::new())).unwrap(), "Started flatpak");
++        assert_eq!(says(Err(Unlisted::Password)).unwrap(), "Started flatpak");
++        let error = says(Err(Unlisted::Unanswered)).unwrap_err();
 +        assert!(error.contains("could not be listed"), "{error}");
-+        assert!(error.contains("guest agent is down"), "{error}");
 +    }
 +}
 diff --git a/crates/derisk/src/palette.rs b/crates/derisk/src/palette.rs
