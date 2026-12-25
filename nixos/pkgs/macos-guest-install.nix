@@ -24,7 +24,7 @@ writeText "install" ''
   rm -rf "$dir/src"
   cp -R "$here/app-windows" "$dir/src"
   chmod -R u+w "$dir/src"
-  (cd "$dir/src" && "$HOME/.cargo/bin/cargo" build --release --locked -p macos-app-server)
+  (cd "$dir/src" && "$HOME/.cargo/bin/cargo" build --release -p macos-app-server)
   install -m 0755 "$dir/src/target/release/macos-app-server" "$dir/macos-app-server"
   install -m 0600 "$here/token" "$dir/token"
   agent="$HOME/Library/LaunchAgents/os.losos.app-server.plist"
