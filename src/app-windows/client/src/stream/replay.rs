@@ -43,7 +43,9 @@ impl Read for Replay {
                     "not a recording",
                 ));
             }
-            let due = Duration::from_micros((micros as f64 / self.speed) as u64);
+            // A time past what a duration holds never comes.
+            let seconds = Duration::from_micros(micros).as_secs_f64() / self.speed;
+            let due = Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX);
             if let Some(wait) = due.checked_sub(self.started.elapsed()) {
                 thread::sleep(wait);
             }

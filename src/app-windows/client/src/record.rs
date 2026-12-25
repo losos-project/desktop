@@ -110,17 +110,11 @@ pub fn main(target: &Target, script: &Path, out: &Path, hardware: bool) -> Resul
             recording: Some(recording),
             every_picture: false,
         };
+        let sink: stream::Sink = Arc::new(move |e| drop(tx.send(e)));
         thread::Builder::new()
             .name("read".into())
             .spawn(move || {
-                stream::run(
-                    reader,
-                    link,
-                    options,
-                    frames,
-                    stats,
-                    Arc::new(move |e| drop(tx.send(e))),
-                )
+                stream::run(reader, link, options, &frames, stats, &sink);
             })
             .map_err(|e| e.to_string())?;
     }
@@ -147,16 +141,16 @@ pub fn main(target: &Target, script: &Path, out: &Path, hardware: bool) -> Resul
     if !passed {
         eprintln!("not running the script: the guest cannot see or drive its windows yet");
     }
-    for (number, line) in script.lines().enumerate() {
-        let line = line.split(" #").next().unwrap_or_default().trim();
-        if line.is_empty() || line.starts_with('#') || !passed {
+    for (number, written) in script.lines().enumerate() {
+        let step = written.split(" #").next().unwrap_or_default().trim();
+        if step.is_empty() || step.starts_with('#') || !passed {
             continue;
         }
         let started = Instant::now();
-        let result = run.step(line);
+        let result = run.step(step);
         let millis = started.elapsed().as_millis();
         eprintln!(
-            "{:>5} ms  {}  {line}",
+            "{:>5} ms  {}  {step}",
             millis,
             if result.is_ok() { "ok  " } else { "FAIL" }
         );
@@ -166,7 +160,7 @@ pub fn main(target: &Target, script: &Path, out: &Path, hardware: bool) -> Resul
         }
         steps.push(StepReport {
             line: number + 1,
-            step: line.to_owned(),
+            step: step.to_owned(),
             ok: result.is_ok(),
             millis,
             error: result.err(),

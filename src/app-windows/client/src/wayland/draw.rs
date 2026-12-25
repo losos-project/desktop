@@ -8,6 +8,7 @@ use smithay_client_toolkit::{
     },
 };
 
+use super::shown::{offset, pixels, wayland_size, Turn};
 use super::App;
 
 impl App {
@@ -17,7 +18,7 @@ impl App {
             self.frames.take(window);
             return;
         };
-        if !shown.configured || shown.drawing {
+        if shown.turn != Turn::Ready {
             // The picture waits in its mailbox for the frame callback.
             return;
         }
@@ -29,9 +30,9 @@ impl App {
         shown.resized = false;
         // With bars beside the picture, the buffer is the surface's shape
         // in the picture's pixels, black but for the picture in its middle.
-        let (pw, ph) = (picture.width as usize, picture.height as usize);
+        let (pw, ph) = (picture.width, picture.height);
         let (scale, ox, oy) = shown.fit();
-        let per_point = pw as f64 / (shown.info.width.max(1.0) * scale);
+        let per_point = f64::from(pw) / (shown.info.width.max(1.0) * scale);
         let barred_size = (
             (f64::from(shown.size.0) * per_point).round(),
             (f64::from(shown.size.1) * per_point).round(),
@@ -41,32 +42,36 @@ impl App {
         let sane = barred_size.0.is_finite()
             && barred_size.1.is_finite()
             && barred_size.0 * barred_size.1 <= f64::from(1u32 << 26);
-        let (bw, bh, bx, by) = if sane && shown.viewport.is_some() && (ox >= 1.0 || oy >= 1.0) {
-            let bw = (barred_size.0 as usize).max(pw);
-            let bh = (barred_size.1 as usize).max(ph);
-            (bw, bh, (bw - pw) / 2, (bh - ph) / 2)
+        let (bw, bh) = if sane && shown.viewport.is_some() && (ox >= 1.0 || oy >= 1.0) {
+            (pixels(barred_size.0).max(pw), pixels(barred_size.1).max(ph))
         } else {
-            (pw, ph, 0, 0)
+            (pw, ph)
         };
         let barred = (bw, bh) != (pw, ph);
-        let (width, height) = (bw as i32, bh as i32);
         let stride = if barred {
-            (bw * 4) as i32
+            bw as usize * 4
         } else {
-            picture.stride as i32
+            picture.stride
+        };
+        let (Ok(width), Ok(height), Ok(row_bytes)) =
+            (i32::try_from(bw), i32::try_from(bh), i32::try_from(stride))
+        else {
+            return eprintln!("app-windows: a picture of {bw}x{bh} is too large");
         };
         let surface = shown.surface().clone();
         let (pool, memory) = (&mut self.pool, &self.frames.memory);
-        let (buffer, canvas) = match shown.buffers.free(pool, memory, width, height, stride) {
+        let (buffer, canvas) = match shown.buffers.free(pool, memory, width, height, row_bytes) {
             Ok(free) => free,
             Err(e) => return eprintln!("app-windows: no memory for a picture: {e}"),
         };
         if barred {
             canvas.fill(0);
-            let row = pw * 4;
-            for (y, line) in picture.pixels.chunks(picture.stride).take(ph).enumerate() {
-                let at = (by + y) * bw * 4 + bx * 4;
-                canvas[at..at + row].copy_from_slice(&line[..row]);
+            let row = pw as usize * 4;
+            let left = (bw - pw) as usize / 2 * 4;
+            let above = (bh - ph) as usize / 2;
+            let lines = picture.pixels.chunks(picture.stride).take(ph as usize);
+            for (canvas, line) in canvas.chunks_mut(stride).skip(above).zip(lines) {
+                canvas[left..left + row].copy_from_slice(&line[..row]);
             }
         } else {
             let n = canvas.len().min(picture.pixels.len());
@@ -80,14 +85,15 @@ impl App {
         match &shown.viewport {
             Some(viewport) => {
                 viewport.set_source(0.0, 0.0, f64::from(width), f64::from(height));
-                viewport.set_destination(shown.size.0 as i32, shown.size.1 as i32);
+                let (width, height) = wayland_size(shown.size);
+                viewport.set_destination(width, height);
             }
             // Without a viewport, the nearest whole scale.
-            None => surface.set_buffer_scale(shown.info.scale.round().max(1.0) as i32),
+            None => surface.set_buffer_scale(offset(shown.info.scale.max(1.0))),
         }
         surface.frame(&self.qh, FrameCallbackData(surface.clone()));
         surface.commit();
-        shown.drawing = true;
+        shown.turn = Turn::Drawing;
         shown.last = Some(picture);
     }
 }
@@ -114,7 +120,9 @@ impl CompositorHandler for App {
             return;
         };
         if let Some(shown) = self.windows.get_mut(&window) {
-            shown.drawing = false;
+            if shown.turn == Turn::Drawing {
+                shown.turn = Turn::Ready;
+            }
         }
         self.draw(window);
     }

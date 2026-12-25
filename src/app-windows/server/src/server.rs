@@ -67,7 +67,7 @@ impl Guest for Mac {
 
     fn clipboard(&self) -> (u64, Option<String>) {
         let (count, text) = apps::clipboard();
-        (count as u64, text)
+        (count.cast_unsigned() as u64, text)
     }
 
     fn set_clipboard(&self, text: &str) {

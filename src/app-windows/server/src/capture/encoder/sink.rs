@@ -42,7 +42,7 @@ pub(super) unsafe extern "C-unwind" fn encoded(
     let Some((data, keyframe)) = annex_b(sample) else {
         return;
     };
-    let micros = unsafe { sample.presentation_time_stamp() }.value.max(0) as u64;
+    let time = unsafe { sample.presentation_time_stamp() };
     if !sink.sent.swap(true, Ordering::Relaxed) {
         eprintln!(
             "window {}: first picture sent, {} bytes{}",
@@ -57,7 +57,7 @@ pub(super) unsafe extern "C-unwind" fn encoded(
             width: sink.width,
             height: sink.height,
             keyframe,
-            micros,
+            micros: u64::try_from(time.value).unwrap_or(0),
             data,
         },
         &sink.keyframe,

@@ -5,18 +5,26 @@ use std::io::{self, Read, Write};
 use crate::{Message, MAX_MESSAGE};
 
 /// Writes one message.
+///
+/// # Errors
+/// If `w` cannot be written.
 pub fn write(w: &mut impl Write, message: &Message) -> io::Result<()> {
     w.write_all(&message.encode())
 }
 
-/// Reads one message, or fails at the end of the stream.
+/// Reads one message.
+///
+/// # Errors
+/// At the end of the stream, and as [`read_up_to`] of [`MAX_MESSAGE`].
 pub fn read(r: &mut impl Read) -> io::Result<Message> {
     read_up_to(r, MAX_MESSAGE)
 }
 
-/// Reads one message of at most `limit` bytes; a longer one is refused
-/// before anything is allocated for it. Whoever has not proved who they are
-/// is read with a small limit, not the 64 MiB a video frame may take.
+/// Reads one message of at most `limit` bytes: a small limit for whoever has
+/// not proved who they are, not the 64 MiB a video frame may take.
+///
+/// # Errors
+/// If it is longer, before anything is allocated for it, or is no message.
 pub fn read_up_to(r: &mut impl Read, limit: usize) -> io::Result<Message> {
     let mut length = [0; 4];
     r.read_exact(&mut length)?;

@@ -8,7 +8,7 @@ use crate::derisk::Place;
 use crate::entries;
 
 impl App {
-    pub(super) fn changed(&mut self, info: WindowInfo) {
+    pub(super) fn changed(&mut self, info: &WindowInfo) {
         let Some(shown) = self.windows.get_mut(&info.window) else {
             return;
         };
@@ -63,7 +63,7 @@ impl App {
             };
             let (sx, sy) = parent.stretch();
             let size = rounded(info.width * sx, info.height * sy);
-            let positioner = self.positioner(&info, parent).ok();
+            let positioner = self.positioner(info, parent).ok();
             let Some(shown) = self.windows.get_mut(&info.window) else {
                 return;
             };

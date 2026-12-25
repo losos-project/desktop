@@ -53,7 +53,7 @@ fn entries(menu: &AXUIElement, path: &str, depth: usize) -> Vec<MenuEntry> {
                 };
             }
             let enabled = attribute(item, "AXEnabled")
-                .and_then(|v| v.downcast_ref::<CFBoolean>().map(|b| b.as_bool()))
+                .and_then(|v| v.downcast_ref::<CFBoolean>().map(CFBoolean::as_bool))
                 .unwrap_or(true);
             MenuEntry::Item {
                 id: path,
@@ -71,7 +71,7 @@ fn shortcut(item: &AXUIElement) -> Option<String> {
     // kAXMenuItemModifier*: Shift 1, Option 2, Control 4, and 8 for "no
     // Command", Command being there unless said otherwise.
     let modifiers = attribute(item, "AXMenuItemCmdModifiers")
-        .and_then(|v| v.downcast_ref::<CFNumber>().and_then(|n| n.as_i64()))
+        .and_then(|v| v.downcast_ref::<CFNumber>().and_then(CFNumber::as_i64))
         .unwrap_or(0);
     let mut out = String::new();
     if modifiers & 4 != 0 {

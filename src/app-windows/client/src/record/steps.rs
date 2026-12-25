@@ -24,7 +24,10 @@ impl Run {
         let (verb, rest) = line.split_once(' ').unwrap_or((line, ""));
         let args: Vec<&str> = rest.split_whitespace().collect();
         match verb {
-            "launch" => self.launch(rest),
+            "launch" => {
+                self.launch(rest);
+                Ok(())
+            }
             "window" => self.choose(&args),
             "keys" => self.type_keys(rest),
             "text" => self.type_text(rest),
@@ -40,30 +43,31 @@ impl Run {
             "expect-title" => self.expect_title(rest),
             "expect-menus" => self.expect_menus(rest),
             "menu" => self.pick(rest),
-            "clipboard" => self.set_clipboard(rest),
+            "clipboard" => {
+                self.set_clipboard(rest);
+                Ok(())
+            }
             "expect-clipboard" => self.expect_clipboard(rest),
             "latency" => self.time_keys(&args),
             "close" => self.close(),
             "expect-closed" => self.expect_closed(&args),
-            "run" => self.command(rest),
+            "run" => Self::command(rest),
             "send" => self.send(rest),
             "wait" => self.wait(&args),
             other => Err(format!("unknown step {other}")),
         }
     }
 
-    fn launch(&self, rest: &str) -> Result<(), String> {
+    fn launch(&self, rest: &str) {
         self.link.send(Message::Launch(Launch {
             id: rest.trim().to_owned(),
         }));
-        Ok(())
     }
 
-    fn set_clipboard(&self, rest: &str) -> Result<(), String> {
+    fn set_clipboard(&self, rest: &str) {
         self.link.send(Message::Clipboard(Clipboard {
             text: rest.to_owned(),
         }));
-        Ok(())
     }
 
     fn expect_clipboard(&mut self, rest: &str) -> Result<(), String> {
@@ -82,7 +86,7 @@ impl Run {
         Ok(())
     }
 
-    fn command(&self, rest: &str) -> Result<(), String> {
+    fn command(rest: &str) -> Result<(), String> {
         let output = std::process::Command::new("/bin/sh")
             .arg("-c")
             .arg(rest)
@@ -118,10 +122,8 @@ impl Run {
     }
 
     fn wait(&mut self, args: &[&str]) -> Result<(), String> {
-        self.pump(
-            Duration::from_millis(number(args.first().copied())? as u64),
-            |_| false,
-        );
+        let length = Duration::from_millis(number(args.first().copied())?);
+        self.pump(length, |_| false);
         Ok(())
     }
 }

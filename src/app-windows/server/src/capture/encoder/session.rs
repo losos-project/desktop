@@ -42,6 +42,7 @@ impl Encoder {
         callback: objc2_video_toolbox::VTCompressionOutputCallback,
         refcon: *mut c_void,
     ) -> Option<(CFRetained<VTCompressionSession>, bool)> {
+        let (width, height) = (i32::try_from(width).ok()?, i32::try_from(height).ok()?);
         let yes = CFBoolean::new(true);
         // Low-latency rate control first, which Apple's hardware encoders
         // have; then any hardware encoder; then whatever encodes at all,
@@ -67,10 +68,10 @@ impl Encoder {
             let status = unsafe {
                 VTCompressionSession::create(
                     None,
-                    width as i32,
-                    height as i32,
+                    width,
+                    height,
                     kCMVideoCodecType_H264,
-                    spec.as_deref().map(|d| d.as_opaque()),
+                    spec.as_deref().map(CFDictionary::as_opaque),
                     None,
                     None,
                     callback,
@@ -91,21 +92,30 @@ impl Encoder {
                     &session,
                     kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder,
                     None,
-                    (&mut value as *mut *const CFType).cast(),
+                    (&raw mut value).cast(),
                 ) == 0
                     && !value.is_null()
                     && {
-                        let value =
-                            CFRetained::from_raw(NonNull::new_unchecked(value as *mut CFType));
+                        let value = CFRetained::from_raw(NonNull::new_unchecked(value.cast_mut()));
                         value
                             .downcast_ref::<CFBoolean>()
-                            .is_some_and(|b| b.as_bool())
+                            .is_some_and(CFBoolean::as_bool)
                     }
             };
             return Some((session, hardware));
         }
         None
     }
+}
+
+/// A tenth of a bit per pixel at the frame rate, the rate text stays sharp
+/// at, within what a gigabit link carries easily.
+fn bit_rate(width: usize, height: usize) -> i32 {
+    let pixels = i64::try_from(width * height).unwrap_or(i64::MAX);
+    let rate = pixels.saturating_mul(i64::from(FPS)) / 10;
+    i32::try_from(rate)
+        .unwrap_or(i32::MAX)
+        .clamp(2_000_000, 80_000_000)
 }
 
 /// Sets a session up for a window's pictures: real time, sharp text.
@@ -142,12 +152,9 @@ pub(super) fn configure(session: &VTCompressionSession, width: usize, height: us
             kVTCompressionPropertyKey_MaxKeyFrameInterval,
             &CFNumber::new_i32(i32::MAX),
         );
-        // A tenth of a bit per pixel at the frame rate, the rate text
-        // stays sharp at, within what a gigabit link carries easily.
-        let rate = ((width * height) as f64 * FPS as f64 * 0.1).clamp(2e6, 80e6);
         set(
             kVTCompressionPropertyKey_AverageBitRate,
-            &CFNumber::new_i32(rate as i32),
+            &CFNumber::new_i32(bit_rate(width, height)),
         );
         // Said in the stream itself so the host's decoder converts the
         // colours the way they were captured.

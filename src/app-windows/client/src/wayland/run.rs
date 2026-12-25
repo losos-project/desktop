@@ -34,7 +34,7 @@ use crate::stream::Event;
 /// How often the guest is asked for its apps again, for ones installed
 /// since: often enough that a new app shows up soon, rarely enough that
 /// reading every app's icon on the guest costs nothing to speak of.
-const APPS_EVERY: Duration = Duration::from_secs(300);
+const APPS_EVERY: Duration = Duration::from_mins(5);
 
 /// Shows the guest's windows until it goes away.
 ///
@@ -63,7 +63,7 @@ pub fn show(
 
     let (tx, rx) = channel::channel::<Event>();
     handle
-        .insert_source(rx, |event, _, app: &mut App| {
+        .insert_source(rx, |event, (), app: &mut App| {
             if let channel::Event::Msg(event) = event {
                 app.event(event);
             }
@@ -111,7 +111,7 @@ pub fn show(
     };
     app.link.send(Message::Watch);
     app.handle
-        .insert_source(Timer::immediate(), |_, _, app: &mut App| {
+        .insert_source(Timer::immediate(), |_, (), app: &mut App| {
             app.link.send(Message::ListApps);
             TimeoutAction::ToDuration(APPS_EVERY)
         })

@@ -68,7 +68,7 @@ impl DataDeviceHandler for App {
         let Some(mime) = offer.with_mime_types(|types| {
             TEXT.iter()
                 .find(|t| types.iter().any(|m| m == *t))
-                .map(|t| t.to_string())
+                .map(ToString::to_string)
         }) else {
             return;
         };

@@ -13,7 +13,8 @@ mod open;
     non_snake_case,
     non_upper_case_globals,
     dead_code,
-    clippy::all
+    clippy::all,
+    clippy::pedantic
 )]
 mod ffi {
     include!(concat!(env!("OUT_DIR"), "/ffmpeg.rs"));
@@ -82,8 +83,8 @@ impl Decoder {
         // Beside each FFmpeg keeps its motion, half a byte for each pixel.
         // Nothing is kept before the stream has said a size and format.
         let motion = i64::from(width) * i64::from(height) / 2;
-        let bytes = i64::from(size.max(0)) + motion;
-        let bytes = usize::try_from(bytes).unwrap_or(0) * pictures as usize;
+        let bytes = (i64::from(size.max(0)) + motion).saturating_mul(i64::from(pictures));
+        let bytes = usize::try_from(bytes).unwrap_or(0);
         self.kept = None;
         self.kept = self.memory.reserve(bytes);
         if self.kept.is_none() {
@@ -94,10 +95,12 @@ impl Decoder {
     }
 
     fn take_in(&mut self, data: &[u8]) -> Result<Option<Picture>, String> {
+        let size = c_int::try_from(data.len())
+            .map_err(|_| format!("decoding: {} bytes are too many", data.len()))?;
         unsafe {
             // Not reference-counted, so FFmpeg copies what it keeps.
             (*self.packet).data = data.as_ptr().cast_mut();
-            (*self.packet).size = data.len() as c_int;
+            (*self.packet).size = size;
             let status = ffi::avcodec_send_packet(self.context, self.packet);
             (*self.packet).data = ptr::null_mut();
             (*self.packet).size = 0;
@@ -124,10 +127,10 @@ impl Drop for Decoder {
     fn drop(&mut self) {
         unsafe {
             ffi::sws_freeContext(self.scaler);
-            ffi::av_frame_free(&mut self.frame);
-            ffi::av_frame_free(&mut self.transferred);
-            ffi::av_packet_free(&mut self.packet);
-            ffi::avcodec_free_context(&mut self.context);
+            ffi::av_frame_free(&raw mut self.frame);
+            ffi::av_frame_free(&raw mut self.transferred);
+            ffi::av_packet_free(&raw mut self.packet);
+            ffi::avcodec_free_context(&raw mut self.context);
         }
     }
 }
