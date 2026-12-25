@@ -21,8 +21,8 @@ that asks for an administrator, by having one type their password in
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
 | Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |
-| Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call` |
-| Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call` |
+| Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call`, which asks every time |
+| Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call`, which asks every time |
 | Reset the computer | Settings › System | `systemctl start factory-reset.target`, which asks every time |
 | [Join a company](company.md), or leave it | `losos-login-bridge join\|leave` | its own service, which asks every time |
 | Add, remove or change [someone else's account](users.md) | Settings › Users | `homectl` |
@@ -31,8 +31,9 @@ that asks for an administrator, by having one type their password in
 | Change the computer's name, time zone or language | Terminal | `hostnamectl`, `timedatectl`, `localectl` |
 | Manage the system's machines as a standard user | Machines, `virsh` | libvirt |
 
-An answer counts for a few minutes, except where the table says it asks every
-time.
+Settings asks for each change. In a terminal window, an answer counts for a few
+minutes for the same action in that window, except where the table says it asks
+every time.
 
 ## What an administrator isn't asked for
 
