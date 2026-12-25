@@ -8,7 +8,7 @@
 //!
 //! The library is the part without I/O: the Varlink framing, what resolved's
 //! replies mean, which boxes are present, and the `.desktop` file each one
-//! gets. main.rs does the talking.
+//! gets. The program, main.rs and its modules, does the talking.
 
 mod entry;
 mod lan;
