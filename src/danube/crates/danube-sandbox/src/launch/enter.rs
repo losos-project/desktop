@@ -5,7 +5,10 @@ use std::io::IoSliceMut;
 use std::os::fd::RawFd;
 
 use libc::sock_filter;
+use nix::fcntl::{fcntl, FcntlArg};
+use nix::sys::prctl::set_no_new_privs;
 use nix::sys::socket::{recvmsg, ControlMessageOwned, MsgFlags};
+use nix::unistd::{close, dup2, execv};
 
 use super::MAX_FDS;
 
@@ -43,29 +46,28 @@ pub(super) fn enter(
         .chunks(4)
         .map(|b| RawFd::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
-    // SAFETY (all below): plain descriptor-table calls on descriptors this
-    // process now owns. First every received descriptor moves out of the
-    // way, above any target, so placing one cannot close another. Just
-    // above the highest target, not at a fixed number: the open-file soft
-    // limit a systemd unit starts with is 1024, and a number past it fails.
+    // First every received descriptor moves out of the way, above any
+    // target, so placing one cannot close another. Just above the highest
+    // target, not at a fixed number: the open-file soft limit a systemd unit
+    // starts with is 1024, and a number past it fails.
     let above = targets.iter().max().map_or(0, |t| t + 1);
     let mut high = Vec::with_capacity(fds.len());
     for fd in &fds {
-        let moved = unsafe { libc::fcntl(*fd, libc::F_DUPFD_CLOEXEC, above) };
-        unsafe { libc::close(*fd) };
-        if moved < 0 {
+        let moved = fcntl(*fd, FcntlArg::F_DUPFD_CLOEXEC(above));
+        let _ = close(*fd);
+        let Ok(moved) = moved else {
             return 126;
-        }
+        };
         high.push(moved);
     }
     // The socket the descriptors came on is done with; its number may be
     // a target too (0 is: the real stdin).
     for (target, fd) in targets.iter().zip(&high) {
         // dup2 clears close-on-exec on the copy, so it survives exec.
-        if unsafe { libc::dup2(*fd, *target) } < 0 {
+        if dup2(*fd, *target).is_err() {
             return 126;
         }
-        unsafe { libc::close(*fd) };
+        let _ = close(*fd);
     }
 
     if let Some(bpf) = seccomp {
@@ -78,22 +80,20 @@ pub(super) fn enter(
             len,
             filter: bpf.as_ptr().cast_mut(),
         };
-        unsafe {
-            if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0
-                || libc::prctl(
-                    libc::PR_SET_SECCOMP,
-                    libc::SECCOMP_MODE_FILTER,
-                    &raw const prog,
-                ) != 0
-            {
-                return 126;
-            }
+        if set_no_new_privs().is_err() {
+            return 126;
+        }
+        let mode = libc::SECCOMP_MODE_FILTER;
+        // SAFETY: `prog` points at `len` instructions in `bpf`, and the kernel
+        // copies them before it returns.
+        if unsafe { libc::prctl(libc::PR_SET_SECCOMP, mode, &raw const prog) } != 0 {
+            return 126;
         }
     }
 
-    let mut argv: Vec<*const libc::c_char> = program.iter().map(|a| a.as_ptr()).collect();
-    argv.push(std::ptr::null());
     // execv keeps the environment Hakoniwa set up for this process.
-    unsafe { libc::execv(argv[0], argv.as_ptr()) };
+    if let Some(path) = program.first() {
+        let _ = execv(path, program);
+    }
     127
 }
