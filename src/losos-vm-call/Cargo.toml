@@ -23,7 +23,13 @@ crossbeam-channel = "0.5"
 vsock = "0.5.4"
 # What std does not have yet: a socket's peer credentials, a user's groups,
 # and a vsock socket bound to a chosen port before it connects.
-libc = "0.2"
+nix = { version = "0.31", default-features = false, features = ["socket", "user"] }
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
