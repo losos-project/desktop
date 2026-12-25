@@ -9,6 +9,7 @@ pub(crate) const ASPM: &str = "sys/module/pcie_aspm/parameters/policy";
 
 /// The policy the kernel lists in brackets, `default` in
 /// `[default] performance powersave powersupersave`.
+#[must_use]
 pub fn selected_policy(text: &str) -> Option<&str> {
     let start = text.find('[')? + 1;
     let end = text[start..].find(']')? + start;
@@ -19,6 +20,7 @@ pub fn selected_policy(text: &str) -> Option<&str> {
 /// it back from, which is how it is put back on AC power: the unit files
 /// of devices' runtime power management, SATA links' policy, the sound
 /// codec's idle timeout and two kernel timers.
+#[must_use]
 pub fn tunables(root: &Path) -> Vec<PathBuf> {
     let mut files = vec![];
     for bus in list(&root.join("sys/bus")) {
@@ -48,6 +50,7 @@ pub fn tunables(root: &Path) -> Vec<PathBuf> {
 /// or drops its first keystroke when it has been suspended, and that is
 /// worse than the milliwatt it saves. Returns each device's own
 /// `power/control` file, found from its interface (`1-2:1.0` is on `1-2`).
+#[must_use]
 pub fn input_devices(root: &Path) -> Vec<PathBuf> {
     let usb = root.join("sys/bus/usb/devices");
     let mut found: Vec<PathBuf> = list(&usb)

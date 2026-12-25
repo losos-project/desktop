@@ -29,9 +29,7 @@ fn main() -> miette::Result<()> {
         .init();
 
     // The tests of the OS run the program on a tree of its own.
-    let root = std::env::var_os("LOSOS_POWER_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/"));
+    let root = std::env::var_os("LOSOS_POWER_ROOT").map_or_else(|| PathBuf::from("/"), PathBuf::from);
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
