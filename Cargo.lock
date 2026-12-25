@@ -4822,9 +4822,9 @@ name = "losos-portal"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
- "libc",
  "losos-machines",
  "miette",
+ "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
