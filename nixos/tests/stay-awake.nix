@@ -67,7 +67,12 @@
         "${lib.getExe' pkgs.coreutils "touch"} /run/suspended"
       ];
 
-      virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+      # A small screen: without KVM a large one takes derisk 6 s to draw, and
+      # after 5 s without a frame it takes the person to have just come back.
+      virtualisation.qemu.options = [
+        "-vga none -device virtio-gpu-pci"
+        "-global virtio-gpu-device.xres=640 -global virtio-gpu-device.yres=400"
+      ];
       hardware.graphics.enable = true;
       virtualisation.memorySize = 3072;
       virtualisation.cores = 2;
@@ -87,6 +92,8 @@
     machine.succeed("udevadm settle")
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_for_unit("user@1000.service", timeout=600)
+    # Before that the session has no lock for the film to put off.
+    machine.wait_until_succeeds("journalctl -b | grep -q 'derisk session on WAYLAND_DISPLAY'", timeout=600)
 
     with subtest("the screen stays on while an app asks for it"):
         alice("start film.service")
