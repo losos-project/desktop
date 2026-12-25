@@ -221,6 +221,7 @@ in
           machine.screenshot(name)
 
       ${builtins.readFile ./peripherals/port.py}
+      ${builtins.readFile ./peripherals/sockets.py}
       machine.wait_for_unit("losos-peripherals.service")
 
       with subtest("pt is sys-usb's, held by the router, and nothing runs yet"):
@@ -267,32 +268,13 @@ in
               wait(lambda ds: not routed("sys-files", 2)(ds), "six sticks to go")
 
       with subtest("a sound card gets a Kicksecure machine, which alice plays to, gone when it is pulled"):
-          card = plug("usb-audio", audiodev="snd")
-          wait(lambda ds: any(d["route"] == "audio" and d["attached"] for d in ds), "the sound card")
-          dom = f"$({virsh} list --name | grep '^disposable-')"
-          machine.succeed(f"{virsh} dumpxml {dom} | grep -q '<pm:service>true</pm:service>'")
-          machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A sound card&apos;s disposable machine</title>\"")
-          # The router's socket for it, once its sound server has the card,
-          # and the sink alice's PipeWire tunnels to it.
-          pactl = "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 pactl list sinks short'"
-          try:
-              retry(lambda _: machine.execute(f"{pactl} | grep -q losos-disposable-")[0] == 0, 1800)
-          except Exception:
-              diagnose()
-              print(machine.execute(f"ls -l /run/losos-peripherals/sound; {pactl}; journalctl -b --no-pager -n 40 _UID=1000")[1])
-              raise
-          # And a stream plays to it.
-          machine.succeed("su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 timeout 3 pacat -d $(XDG_RUNTIME_DIR=/run/user/1000 pactl list sinks short | grep -o \"losos-disposable-[0-9]*\") /dev/urandom' || [ $? = 124 ]")
-          show("sound-card-in-disposable")
-          unplug(card)
-          retry(lambda _: machine.execute(f"{virsh} list --name | grep -q '^disposable-'")[0] != 0, 300)
-          retry(lambda _: machine.execute(f"{pactl} | grep -q losos-disposable-")[0] != 0, 120)
-          machine.fail("ls /run/losos-peripherals/sound/disposable-*")
+          a_sound_card_gets_a_machine()
 
       with subtest("a printer gets a Kicksecure machine with CUPS, which alice prints to"):
           # The kernel's own printer gadget on its dummy controller, a port
           # of the host's, saying it takes PostScript; what it is sent comes
           # out of /dev/g_printer0.
+          silent("printer")
           machine.succeed("modprobe dummy_hcd")
           machine.succeed("modprobe g_printer iPNPstring='MFG:LosOS;MDL:Test Printer;CMD:POSTSCRIPT;CLS:PRINTER;'")
           wait(lambda ds: any(d["route"] == "printer" and d["attached"] for d in ds), "the printer")
@@ -313,6 +295,7 @@ in
           machine.succeed(f"lpstat -l -p {queue} | grep -q 'Description: LosOS Test Printer'")
           show("printer-in-disposable")
           machine.succeed("rmmod g_printer")
+          machine.succeed("systemctl stop silent-printer")
           retry(lambda _: machine.execute(f"{virsh} list --name | grep -q '^disposable-'")[0] != 0, 300)
           retry(lambda _: machine.execute("lpstat -v | grep -q 'losos-peripherals%2Fprinter'")[0] != 0, 120)
           machine.succeed("rmmod dummy_hcd")

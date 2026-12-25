@@ -251,39 +251,10 @@ let
     memory = 512;
     os = nixosOs "camera" ../guest/camera.nix;
   };
-
-  # The host's side of a sound card's machine: for each socket the router
-  # has made, a sink tunnelled to the machine's sound server, and a source
-  # when the card records, in the signed-in person's PipeWire; for each
-  # socket gone, its tunnels unloaded. The card's name comes from the
-  # machine, which is the device's, so only plain characters of it show.
-  soundTunnels = pkgs.writeShellScript "losos-peripherals-sound" ''
-    dir=/run/losos-peripherals/sound
-    pactl=${pkgs.pulseaudio}/bin/pactl
-    loaded=$($pactl list modules short)
-    for sock in "$dir"/*; do
-      [ -S "$sock" ] || continue
-      grep -qF "server=unix:$sock " <<<"$loaded" && continue
-      name=''${sock##*/}
-      remote() { $pactl --server="unix:$sock" "$@"; }
-      desc=$(remote list sinks | sed -n 's/^\tDescription: //p' | head -n 1 | tr -cd '[:alnum:] ._()-' | cut -c 1-60)
-      desc=''${desc:-USB sound card}
-      $pactl load-module module-tunnel-sink "server=unix:$sock" "sink_name=losos-$name" \
-        "sink_properties=\"device.description='$desc'\""
-      if remote list sources short | grep -q alsa_input; then
-        $pactl load-module module-tunnel-source "server=unix:$sock" "source_name=losos-$name-in" \
-          "source_properties=\"device.description='$desc'\""
-      fi
-    done
-    $pactl list modules short | while read -r id module args; do
-      case $module in module-tunnel-sink | module-tunnel-source) ;; *) continue ;; esac
-      sock=''${args#server=unix:}
-      sock=''${sock%% *}
-      case $sock in "$dir"/*) [ -S "$sock" ] || $pactl unload-module "$id" ;; esac
-    done
-  '';
 in
 {
+  imports = [ ./peripherals-sound.nix ];
+
   losos.busyboxGuests = {
     # Host controllers' drivers and usbip-host, and no class driver: what
     # is plugged in is enumerated here and goes on as it is.
@@ -459,39 +430,28 @@ in
     # characters of it show.
     script = ''
       dir=/run/losos-peripherals/printer
+      seen=$(ls -i "$dir")
       for sock in "$dir"/*; do
         [ -S "$sock" ] || continue
         name=''${sock##*/}
         lpstat -p "$name" >/dev/null 2>&1 && continue
-        desc=$(lpoptions -h "$sock" -p printer 2>/dev/null |
+        # A machine that never answers must not keep the others' printers away.
+        options=$(timeout 30 lpoptions -h "$sock" -p printer 2>/dev/null) ||
+          [ $? != 124 ] || continue
+        desc=$(printf %s "$options" |
           grep -o "printer-info='[^']*'" | cut -d "'" -f 2 |
           tr -cd '[:alnum:] ._()-' | cut -c 1-60)
-        lpadmin -p "$name" -D "''${desc:-USB printer}" -E \
-          -v "ipp://$(printf %s "$sock" | sed 's|/|%2F|g')/printers/printer" -m everywhere
+        timeout 120 lpadmin -p "$name" -D "''${desc:-USB printer}" -E \
+          -v "ipp://$(printf %s "$sock" | sed 's|/|%2F|g')/printers/printer" -m everywhere ||
+          echo "$name's printer cannot be added" >&2
       done
       lpstat -v 2>/dev/null | sed -n 's|^device for \([^:]*\): ipp://%2Frun%2Flosos-peripherals%2Fprinter%2F\([^/]*\)/.*|\1 \2|p' |
         while read -r queue machine; do
           [ -S "$dir/$machine" ] || lpadmin -x "$queue"
         done
+      # The path unit does not watch while this runs.
+      [ "$(ls -i "$dir")" = "$seen" ] || exec "$0"
     '';
-  };
-
-  # Sound cards' machines in the PipeWire of whoever is signed in, as the
-  # router makes and removes their sockets.
-  systemd.user.paths.losos-peripherals-sound = lib.mkIf config.services.pipewire.pulse.enable {
-    wantedBy = [ "default.target" ];
-    pathConfig.PathChanged = "/run/losos-peripherals/sound";
-  };
-  systemd.user.services.losos-peripherals-sound = lib.mkIf config.services.pipewire.pulse.enable {
-    description = "Play to sound cards in machines of their own";
-    # Once at sign-in too, for cards plugged in before.
-    wantedBy = [ "default.target" ];
-    after = [ "pipewire-pulse.service" ];
-    wants = [ "pipewire-pulse.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = soundTunnels;
-    };
   };
 
   # Cameras in machines of their own: a v4l2loopback device for each
