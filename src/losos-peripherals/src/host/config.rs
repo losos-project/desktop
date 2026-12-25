@@ -28,7 +28,7 @@ pub struct UsbMachine {
     pub devices: PathBuf,
 }
 
-/// What the NixOS configuration tells the router (nixos/modules/peripherals.nix).
+/// What the NixOS configuration tells the router (nixos/modules/peripherals-router.nix).
 #[derive(Clone, Debug, Deserialize)]
 pub struct Config {
     /// The USB machine, when this computer has one.
