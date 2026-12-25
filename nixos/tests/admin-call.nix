@@ -26,12 +26,16 @@
         ../modules/system-control.nix
         ../modules/admin-call.nix
         ../modules/focus.nix
+        ../modules/network.nix
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
       users.users.alice = {
         isNormalUser = true;
-        extraGroups = [ "wheel" ];
+        extraGroups = [
+          "wheel"
+          "networkmanager"
+        ];
         password = "correct-horse";
       };
       users.users.bob.isNormalUser = true;
@@ -125,6 +129,12 @@
 
     with subtest("a removable drive still mounts without asking"):
         assert polkit("org.freedesktop.udisks2.filesystem-mount") == 0
+
+    with subtest("networkmanager's members change networks, not the computer's name or DNS"):
+        for action in ["network-control", "settings.modify.system"]:
+            assert polkit(f"org.freedesktop.NetworkManager.{action}") == 0, action
+        for action in ["settings.modify.hostname", "settings.modify.global-dns", "reload", "checkpoint-rollback"]:
+            assert polkit(f"org.freedesktop.NetworkManager.{action}") == 2, action
 
     with subtest("pkexec runs GameMode's helper as root"):
         mitigate = "/proc/sys/kernel/split_lock_mitigate"
