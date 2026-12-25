@@ -13,7 +13,7 @@ fn drain(staging: &Staging) -> Vec<Change> {
             revents: 0,
         };
         // SAFETY: one valid pollfd.
-        if unsafe { libc::poll(&mut poll, 1, 200) } <= 0 {
+        if unsafe { libc::poll(&raw mut poll, 1, 200) } <= 0 {
             return out;
         }
         // SAFETY: buf is valid for writes of its length.
@@ -24,7 +24,7 @@ fn drain(staging: &Staging) -> Vec<Change> {
                 buf.len(),
             )
         };
-        for (wd, mask, name) in events(&buf[..n.max(0) as usize]) {
+        for (wd, mask, name) in events(&buf[..usize::try_from(n).unwrap_or(0)]) {
             out.extend(staging.changes(wd, mask, &name));
         }
     }

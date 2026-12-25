@@ -1,6 +1,7 @@
 //! A D-Bus message's body as it travels, and what a portal's reply holds.
 
 use std::collections::HashMap;
+use std::hash::BuildHasher;
 
 use zvariant::{OwnedValue, Structure, Value};
 
@@ -19,6 +20,9 @@ fn context() -> zvariant::serialized::Context {
 
 impl Body {
     /// A message's body, in whatever byte order it came.
+    ///
+    /// # Errors
+    /// If it does not read as its signature says.
     pub fn of(message: &zbus::Message) -> zbus::Result<Body> {
         let body = message.body();
         if body.is_empty() {
@@ -28,6 +32,7 @@ impl Body {
         Body::from_fields(fields.into_fields())
     }
 
+    #[must_use]
     pub fn empty() -> Body {
         Body {
             signature: String::new(),
@@ -36,6 +41,9 @@ impl Body {
     }
 
     /// The body holding `fields`, in order.
+    ///
+    /// # Errors
+    /// If they cannot be written as one D-Bus structure.
     pub fn from_fields(fields: Vec<Value<'_>>) -> zbus::Result<Body> {
         if fields.is_empty() {
             return Ok(Body::empty());
@@ -51,6 +59,9 @@ impl Body {
     }
 
     /// Its fields, in order.
+    ///
+    /// # Errors
+    /// If its bytes do not read as its signature says.
     pub fn fields(&self) -> zbus::Result<Vec<OwnedValue>> {
         if self.signature.is_empty() {
             return Ok(Vec::new());
@@ -67,6 +78,9 @@ impl Body {
 
     /// Its fields as one structure, to send as a message's body; not for
     /// an empty body, which is `()`.
+    ///
+    /// # Errors
+    /// If the body is empty, or its fields do not read.
     pub fn structure(&self) -> zbus::Result<Structure<'static>> {
         let mut structure = zvariant::StructureBuilder::new();
         for field in self.fields()? {
@@ -77,6 +91,7 @@ impl Body {
 }
 
 /// A portal reply's `(u response, a{sv} results)`.
+#[must_use]
 pub fn response(body: &Body) -> Option<(u32, HashMap<String, OwnedValue>)> {
     let fields = body.fields().ok()?;
     let [code, results] = <[OwnedValue; 2]>::try_from(fields).ok()?;
@@ -86,7 +101,10 @@ pub fn response(body: &Body) -> Option<(u32, HashMap<String, OwnedValue>)> {
 }
 
 /// The body of a portal reply.
-pub fn response_body(code: u32, results: HashMap<String, OwnedValue>) -> zbus::Result<Body> {
+///
+/// # Errors
+/// If the results cannot be written as D-Bus values.
+pub fn response_body<S>(code: u32, results: HashMap<String, OwnedValue, S>) -> zbus::Result<Body> {
     let results: HashMap<String, Value> = results
         .into_iter()
         .map(|(k, v)| (k, Value::from(v)))
@@ -97,7 +115,8 @@ pub fn response_body(code: u32, results: HashMap<String, OwnedValue>) -> zbus::R
 /// The files a portal reply hands the app: `uris` from the file chooser,
 /// `uri` from a screenshot, `image` from the account, empty without a
 /// picture.
-pub fn result_uris(results: &HashMap<String, OwnedValue>) -> Vec<String> {
+#[must_use]
+pub fn result_uris<S: BuildHasher>(results: &HashMap<String, OwnedValue, S>) -> Vec<String> {
     let owned = |key: &str| results.get(key).and_then(|v| v.try_clone().ok());
     let mut uris: Vec<String> = owned("uris")
         .and_then(|v| Vec::<String>::try_from(v).ok())

@@ -22,6 +22,10 @@ use crate::{read_json, receive_stream, write_json, Reply, Request, HOST_CID, REL
 /// The last few screenshots, as the session keeps them.
 const KEEP: u64 = 4;
 
+/// Answers derisk's portal for as long as the program runs.
+///
+/// # Errors
+/// If the socket cannot be made in the person's runtime folder.
 pub fn run() -> Result<()> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)

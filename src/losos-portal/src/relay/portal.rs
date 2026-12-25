@@ -51,7 +51,7 @@ impl Relay {
                 systemctl(&["stop", &unit, "losos-portal-*@*.socket"]);
             }
             if !running || !ours {
-                self.prepare(person)?;
+                Self::prepare(person)?;
                 info!(person = %person.name, "starting the portal machine");
                 for unit in Self::shares(person)?.iter().chain([&unit]) {
                     if !systemctl(&["start", unit]) {
@@ -93,7 +93,7 @@ impl Relay {
 
     /// What the machine needs for `person`: who they are, and the folder
     /// their drives are mounted in.
-    fn prepare(&self, person: &Person) -> io::Result<()> {
+    fn prepare(person: &Person) -> io::Result<()> {
         std::fs::create_dir_all(PERSON_DIR)?;
         std::fs::write(Path::new(PERSON_DIR).join("person"), person_line(person))?;
         let media = Path::new("/run/media").join(&person.name);

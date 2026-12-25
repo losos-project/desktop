@@ -13,6 +13,10 @@ pub enum Relay {
 }
 
 impl Relay {
+    /// A new connection from `place`.
+    ///
+    /// # Errors
+    /// If the relay is not listening there.
     pub fn connect(place: Place) -> io::Result<Relay> {
         Ok(match place {
             Place::Host => Relay::Unix(UnixStream::connect(RELAY_SOCKET)?),

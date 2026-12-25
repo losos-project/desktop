@@ -34,7 +34,7 @@ impl Staging {
                     revents: 0,
                 };
                 // SAFETY: one valid pollfd.
-                let ready = unsafe { libc::poll(&mut poll, 1, wait) };
+                let ready = unsafe { libc::poll(&raw mut poll, 1, wait) };
                 if ready <= 0 {
                     break;
                 }
@@ -42,10 +42,10 @@ impl Staging {
                 let n = unsafe {
                     libc::read(self.inotify.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len())
                 };
-                if n <= 0 {
+                let Ok(read @ 1..) = usize::try_from(n) else {
                     break;
-                }
-                for (wd, mask, name) in events(&buf[..n as usize]) {
+                };
+                for (wd, mask, name) in events(&buf[..read]) {
                     for change in self.changes(wd, mask, &name) {
                         let host = match &change {
                             Change::Store(copy) => copy.host.clone(),
@@ -71,7 +71,7 @@ impl Staging {
                     Change::Store(copy) => match store(&copy, &connect) {
                         Ok(()) => info!(host = %copy.host.display(), "written back"),
                         Err(e) => {
-                            warn!(host = %copy.host.display(), error = %e, "not written back")
+                            warn!(host = %copy.host.display(), error = %e, "not written back");
                         }
                     },
                     Change::Remove(host) => match remove_on_host(&host, &connect) {

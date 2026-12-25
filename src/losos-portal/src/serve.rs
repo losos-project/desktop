@@ -19,6 +19,10 @@ use vsock::{VsockListener, VMADDR_CID_ANY};
 use self::backends::Backends;
 use crate::{HOST_CID, PRIVILEGED_PORTS, SERVE_PORT};
 
+/// Serves the relay for as long as the program runs.
+///
+/// # Errors
+/// If the session bus, the frontend's name or the vsock port cannot be had.
 pub fn run() -> Result<()> {
     let bus = zbus::blocking::Connection::session()
         .into_diagnostic()
