@@ -62,8 +62,6 @@ Evaluate the image. This runs every module and assertion without building it:
 nix eval --raw .#nixosConfigurations.losos-desktop-x86_64.config.system.build.toplevel.drvPath
 ```
 
-`nix fmt` formats the Nix files. CI runs `nix fmt -- --ci`.
-
 CI also runs `cargo clippy --workspace --all-targets --locked` with the rules in
 the root `Cargo.toml`. Danube's crates need WPE WebKit's headers for it; on a
 system without them, name the crates you changed with `-p`. A newer Clippy can

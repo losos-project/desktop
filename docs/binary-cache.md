@@ -103,7 +103,7 @@ Five things are set up once, outside the repository:
    nixos/keys/update-signing.asc`, in `UPDATE_SIGNING_FPR` in `ci.yml`. The
    `push` job fails without the secret, or with a secret for a different key,
    instead of publishing a release the images would refuse, and the
-   `format` job fails a pull request whose `UPDATE_SIGNING_FPR` is not the
+   `keys` job fails a pull request whose `UPDATE_SIGNING_FPR` is not the
    key in `nixos/keys/update-signing.asc`. Keep an offline copy of the
    secret half. An image trusts only the keys it shipped with, so if the key
    is lost, every installed machine stops taking updates until it is
