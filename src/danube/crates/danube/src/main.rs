@@ -11,34 +11,18 @@
 //! Started outside its sandbox, Danube builds it (danube-sandbox's
 //! `browser` plan) and runs itself again inside; `--no-sandbox` skips that
 //! for debugging. Inside, WebKit runs on this thread under GLib's main
-//! loop (engine.rs) and the window on a second thread under winit's
-//! (ui.rs), with the threads that feed WebKit commands (derisk's menus,
+//! loop (danube-engine) and the window on a second thread under winit's
+//! (danube-window), with the threads that feed WebKit commands (derisk's menus,
 //! later `danube` runs, the captive portal's recheck) beside them in one
 //! scope, so that all of them have ended when `run` returns.
 
 mod args;
 mod background;
 mod captive;
-mod config;
-mod derisk;
-mod downloads;
-mod engine;
-mod extensions;
-mod ffi;
-mod frame;
-mod input;
+mod extension;
 mod instance;
-mod library;
-mod notify;
-mod permissions;
-mod portal;
 mod sandbox;
-mod shared;
 mod start;
-mod waker;
-mod webauthn;
-mod webkit;
-mod window;
 
 use std::convert::Infallible;
 use std::io::IsTerminal;
@@ -134,7 +118,7 @@ fn run(args: Args) -> Result<ExitCode, Error> {
         return sandbox::sandboxed(&exe, &home, shown);
     }
 
-    let settings = config::Settings::load(&home);
+    let settings = danube_shared::config::Settings::load(&home);
     // SAFETY: no other thread has started yet.
     unsafe {
         // JavaScriptCore reads its options from JSC_ variables in every

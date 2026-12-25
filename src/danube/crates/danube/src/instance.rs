@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use tracing::warn;
 
-use crate::shared::{Command, Commands, ExtCommand};
 use crate::{stopped, Stop};
+use danube_shared::{Command, Commands, ExtCommand};
 
 /// Hands `uris` to a Danube already running on this profile; `false` when
 /// there is none.

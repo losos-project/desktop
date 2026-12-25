@@ -1,0 +1,15 @@
+[package]
+name = "danube-engine"
+description = "Danube's WebKit thread: tabs, downloads, notifications and the extension runtime"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+crossbeam-channel = "0.5"
+danube-extensions = { path = "../danube-extensions" }
+danube-shared = { path = "../danube-shared" }
+danube-webauthn = { path = "../danube-webauthn" }
+danube-webkit = { path = "../danube-webkit" }
+serde_json = "1"
+tracing = "0.1.44"
