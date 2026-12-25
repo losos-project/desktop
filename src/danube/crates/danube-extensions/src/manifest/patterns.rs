@@ -1,6 +1,7 @@
 //! Match patterns and globs: which addresses and paths one names.
 
 /// A match pattern, as opposed to a named permission such as `tabs`.
+#[must_use]
 pub fn is_pattern(permission: &str) -> bool {
     permission == "<all_urls>" || permission.contains("://")
 }
@@ -21,6 +22,7 @@ pub(crate) fn split_pattern(pattern: &str) -> Option<(&str, &str, &str)> {
 
 /// Match patterns as WebKit's user content lists take them: the same
 /// shape, less what WebKit refuses (`<all_urls>` spelt out, ports cut).
+#[must_use]
 pub fn webkit_patterns(patterns: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for pattern in patterns {
@@ -45,6 +47,7 @@ pub fn webkit_patterns(patterns: &[String]) -> Vec<String> {
 }
 
 /// `*` in `glob` standing for any run of characters.
+#[must_use]
 pub fn glob_matches(glob: &str, text: &str) -> bool {
     let mut parts = glob.split('*');
     let first = parts.next().unwrap_or_default();
@@ -69,6 +72,7 @@ pub fn glob_matches(glob: &str, text: &str) -> bool {
 
 /// Whether `url` is in `pattern` (`<all_urls>`, `*://*.example.com/*`,
 /// `https://example.com/path*`), as Chrome decides it.
+#[must_use]
 pub fn pattern_matches(pattern: &str, url: &str) -> bool {
     let Some((p_scheme, p_host, p_path)) = split_pattern(pattern) else {
         return false;

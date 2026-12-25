@@ -57,7 +57,7 @@ impl Runtime {
         else {
             return;
         };
-        let url = self.absolute(ext, &page);
+        let url = Self::absolute(ext, &page);
         if let Some(entry) = e.tabs.iter().find(|t| t.page.uri() == url) {
             let id = entry.id;
             e.activate(id);
@@ -90,8 +90,7 @@ impl Runtime {
             let tab = e
                 .active
                 .and_then(|id| e.tabs.iter().find(|t| t.id == id))
-                .map(|t| self.tab_json(ext, t, true))
-                .unwrap_or(Value::Null);
+                .map_or(Value::Null, |t| self.tab_json(ext, t, true));
             let item = json!({"t": "command", "name": "_execute_action", "tab": tab});
             self.tell_pages(ext, &item);
         }
@@ -108,8 +107,7 @@ impl Runtime {
         let tab = e
             .active
             .and_then(|id| e.tabs.iter().find(|t| t.id == id))
-            .map(|t| self.tab_json(ext, t, true))
-            .unwrap_or(Value::Null);
+            .map_or(Value::Null, |t| self.tab_json(ext, t, true));
         let item = json!({"t": "command", "name": command, "tab": tab});
         self.tell_pages(ext, &item);
     }

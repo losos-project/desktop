@@ -44,7 +44,7 @@ fn network_state() -> String {
 /// file was polled here before, and went with networkd (network.nix).
 pub fn watch(danube: &std::path::Path) -> ! {
     loop {
-        let (changes, changed) = mpsc::channel();
+        let (sender, changes) = mpsc::channel();
         let monitor = Command::new("nmcli")
             .arg("monitor")
             .stdout(Stdio::piped())
@@ -61,7 +61,7 @@ pub fn watch(danube: &std::path::Path) -> ! {
         if let Some(stdout) = monitor.stdout.take() {
             std::thread::spawn(move || {
                 for line in BufReader::new(stdout).lines() {
-                    if line.is_err() || changes.send(()).is_err() {
+                    if line.is_err() || sender.send(()).is_err() {
                         return;
                     }
                 }
@@ -73,7 +73,7 @@ pub fn watch(danube: &std::path::Path) -> ! {
             // A just-joined network may take a moment to hand out DNS, and
             // the rest of the burst comes meanwhile.
             std::thread::sleep(Duration::from_secs(2));
-            while changed.try_recv().is_ok() {}
+            while changes.try_recv().is_ok() {}
             if connected(&network_state()) && check() == Verdict::Portal {
                 tracing::info!("a captive portal is in the way; opening the sign-in window");
                 match Command::new(danube).arg("--captive-portal").status() {
@@ -82,7 +82,7 @@ pub fn watch(danube: &std::path::Path) -> ! {
                 }
             }
             // nmcli ended: NetworkManager restarted, or went away.
-            if changed.recv().is_err() {
+            if changes.recv().is_err() {
                 break;
             }
         }

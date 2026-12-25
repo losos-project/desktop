@@ -33,14 +33,12 @@ pub(super) fn registered(request: &Request, made: authenticator::RegisterResult)
     let id = credential
         .map(|c| encode(&c.credential_id))
         .unwrap_or_default();
-    let (public_key, algorithm) = credential
-        .map(|c| {
-            (
-                c.credential_public_key.der_spki().ok().map(|k| encode(&k)),
-                c.credential_public_key.alg as i64,
-            )
-        })
-        .unwrap_or((None, 0));
+    let (public_key, algorithm) = credential.map_or((None, 0), |c| {
+        (
+            c.credential_public_key.der_spki().ok().map(|k| encode(&k)),
+            c.credential_public_key.alg as i64,
+        )
+    });
     let attestation_object = attestation_cbor(&att_obj);
     let mut extensions = Map::new();
     if *cred_props {

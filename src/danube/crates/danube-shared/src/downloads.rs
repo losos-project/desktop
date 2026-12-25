@@ -90,6 +90,7 @@ pub enum Update {
 /// How many connections a download is split over: one per hardware
 /// thread, unless the settings say otherwise, as split and as connections
 /// to one server (which aria2 caps).
+#[must_use]
 pub fn connections(setting: Option<usize>) -> (usize, usize) {
     let threads = setting.unwrap_or_else(|| {
         std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)

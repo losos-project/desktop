@@ -1,18 +1,17 @@
-//! What an extension shows and is woken by: alarms, notifications, its
-//! commands and its toolbar button.
+//! What an extension shows: notifications, its commands and its toolbar
+//! button.
 
 use serde_json::{json, Value};
 
-use super::{unavailable, value, Answer};
+use super::{done, unavailable, value, Answer};
 use crate::{
     emit,
-    runtime::alarms::alarm_json,
-    runtime::{now_ms, Context, Engine, Reply, Runtime},
+    runtime::{Context, Engine, Reply, Runtime},
 };
 use danube_shared::Event;
 
 impl Runtime {
-    /// chrome.alarms, notifications, commands and action.
+    /// chrome.notifications, commands and action.
     pub(super) fn interface_call(
         &mut self,
         e: &mut Engine,
@@ -24,58 +23,6 @@ impl Runtime {
         let a = |n: usize| &args[n];
         let ext = ctx.ext.clone();
         match method {
-            "alarms.create" => {
-                let name = a(0).as_str().unwrap_or_default().to_owned();
-                let info = a(1);
-                let now = now_ms();
-                let when = info["when"].as_f64().unwrap_or_else(|| {
-                    now + info["delayInMinutes"]
-                        .as_f64()
-                        .unwrap_or_else(|| info["periodInMinutes"].as_f64().unwrap_or(0.0))
-                        * 60_000.0
-                });
-                let period = info["periodInMinutes"].as_f64();
-                self.create_alarm(&ext, name, when, period);
-                Ok(Some(reply))
-            }
-            "alarms.get" => {
-                let name = a(0).as_str().unwrap_or_default();
-                value(
-                    reply,
-                    self.alarms
-                        .get(&(ext.clone(), name.to_owned()))
-                        .map_or(Value::Null, |al| alarm_json(name, al)),
-                )
-            }
-            "alarms.getAll" => {
-                let list: Vec<Value> = self
-                    .alarms
-                    .iter()
-                    .filter(|(k, _)| k.0 == ext)
-                    .map(|(k, al)| alarm_json(&k.1, al))
-                    .collect();
-                value(reply, json!(list))
-            }
-            "alarms.clear" => {
-                let name = a(0).as_str().unwrap_or_default().to_owned();
-                let had = self
-                    .alarms
-                    .remove(&(ext.clone(), name))
-                    .map(|al| danube_webkit::source_remove(al.source))
-                    .is_some();
-                value(reply, json!(had))
-            }
-            "alarms.clearAll" => {
-                let keys: Vec<(String, String)> =
-                    self.alarms.keys().filter(|k| k.0 == ext).cloned().collect();
-                let had = !keys.is_empty();
-                for key in keys {
-                    if let Some(al) = self.alarms.remove(&key) {
-                        danube_webkit::source_remove(al.source);
-                    }
-                }
-                value(reply, json!(had))
-            }
             "notifications.create" => {
                 let options = a(1);
                 let id = match a(0).as_str() {
@@ -107,10 +54,11 @@ impl Runtime {
             }
             "action.setBadgeText" => {
                 if let Some(loaded) = self.loaded_mut(&ext) {
-                    loaded.badge = a(0)["text"].as_str().unwrap_or_default().to_owned();
+                    let text = a(0)["text"].as_str().unwrap_or_default();
+                    text.clone_into(&mut loaded.badge);
                 }
                 self.announce();
-                Ok(Some(reply))
+                done(reply)
             }
             "action.getBadgeText" => value(
                 reply,
@@ -124,7 +72,7 @@ impl Runtime {
                     loaded.title = a(0)["title"].as_str().map(str::to_owned);
                 }
                 self.announce();
-                Ok(Some(reply))
+                done(reply)
             }
             "action.getTitle" => value(
                 reply,
@@ -138,12 +86,12 @@ impl Runtime {
                 if let Some(loaded) = self.loaded_mut(&ext) {
                     loaded.popup = a(0)["popup"].as_str().map(str::to_owned);
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             "action.getPopup" => value(reply, json!(self.popup_path(&ext).unwrap_or_default())),
             "action.openPopup" => {
                 self.open_popup(e, &ext);
-                Ok(Some(reply))
+                done(reply)
             }
             _ => unavailable(reply, method),
         }

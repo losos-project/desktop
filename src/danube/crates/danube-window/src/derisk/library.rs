@@ -54,8 +54,7 @@ pub fn library_command(item: &str, active: Option<TabId>) -> Option<Command> {
         },
     };
     Some(match rest.split_once('.') {
-        Some(("bookmarks", uri)) if !uri.is_empty() => load(uri),
-        Some(("history", uri)) if !uri.is_empty() => load(uri),
+        Some(("bookmarks" | "history", uri)) if !uri.is_empty() => load(uri),
         None if rest == "bookmark" => Command::Bookmark(active?),
         None if rest == "clearhistory" => Command::ClearHistory,
         _ => return None,

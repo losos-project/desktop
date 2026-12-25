@@ -46,8 +46,10 @@ impl Engine {
     /// What aria2's thread said about one of its downloads.
     fn aria2_update(&mut self, update: Update) {
         let id = match &update {
-            Update::Progress { id, .. } | Update::Done(id) | Update::Cancelled(id) => *id,
-            Update::Failed { id, .. } => *id,
+            Update::Progress { id, .. }
+            | Update::Done(id)
+            | Update::Cancelled(id)
+            | Update::Failed { id, .. } => *id,
         };
         let Some(Held::Aria2 { origin, path, tab }) = self.downloads.held.get(&id) else {
             return;

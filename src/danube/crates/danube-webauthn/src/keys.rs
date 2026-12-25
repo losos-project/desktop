@@ -19,7 +19,7 @@ use start::{start, Done};
 /// the refusal's. `status` hears how it is going, `pins` brings what the
 /// person typed, and anything on `cancel` ends it.
 pub(super) fn run(
-    request: Request,
+    request: &Request,
     status: impl Fn(Status),
     pins: &Receiver<String>,
     cancel: &Receiver<()>,
@@ -31,7 +31,7 @@ pub(super) fn run(
 }
 
 fn ask(
-    request: Request,
+    request: &Request,
     status: impl Fn(Status),
     pins: &Receiver<String>,
     cancel: &Receiver<()>,
@@ -40,10 +40,10 @@ fn ask(
         .map_err(|e| Refusal::not_allowed(format!("Cannot look for security keys: {e:?}")))?;
     service.add_u2f_usb_hid_platform_transports();
 
-    let (updates, updated) = mpsc::channel::<StatusUpdate>();
+    let (updates, incoming) = mpsc::channel::<StatusUpdate>();
     let (done_tx, done) = crossbeam_channel::bounded(1);
 
-    start(&mut service, &request, updates, done_tx)?;
+    start(&mut service, request, updates, done_tx)?;
     info!(op = ?request.op, rp = %request.rp_id, "asking the security keys");
     status(Status::Touch);
 
@@ -52,7 +52,7 @@ fn ask(
     let (relay, reports) = crossbeam_channel::bounded::<StatusUpdate>(8);
     std::thread::scope(|scope| {
         scope.spawn(move || {
-            for update in updated {
+            for update in incoming {
                 if relay.send(update).is_err() {
                     return;
                 }
@@ -84,19 +84,17 @@ fn ask(
                     // The crate is done reporting; its answer is on its way.
                     Err(_) => {}
                 },
-                recv(pins) -> pin => match pin {
-                    Ok(pin) => {
-                        if let Some(sender) = waiting.take() {
-                            status(Status::Touch);
-                            let _ = sender.send(Pin::new(&pin));
-                        }
-                    }
-                    // Nobody is left to type a PIN or press Cancel.
-                    Err(_) => {
+                recv(pins) -> pin => {
+                    let Ok(pin) = pin else {
+                        // Nobody is left to type a PIN or press Cancel.
                         let _ = service.cancel();
                         break None;
+                    };
+                    if let Some(sender) = waiting.take() {
+                        status(Status::Touch);
+                        let _ = sender.send(Pin::new(&pin));
                     }
-                },
+                }
                 recv(cancel) -> _ => {
                     let _ = service.cancel();
                     break None;
@@ -106,19 +104,19 @@ fn ask(
         // Dropping the service ends its reports, and with them the relay.
         drop(service);
         match result {
-            Some(Done::Registered(Ok(made))) => Ok(registered(&request, made)),
-            Some(Done::Signed(Ok(signed))) => Ok(signed_in(&request, signed)),
-            Some(Done::Registered(Err(e)) | Done::Signed(Err(e))) => Err(refusal(e)),
+            Some(Done::Registered(Ok(made))) => Ok(registered(request, made)),
+            Some(Done::Signed(Ok(signed))) => Ok(signed_in(request, signed)),
+            Some(Done::Registered(Err(e)) | Done::Signed(Err(e))) => Err(refusal(&e)),
             None => Err(Refusal::cancelled()),
         }
     })
 }
 
 /// What a page is told when the keys said no. The specification hides
-/// almost every reason behind NotAllowedError, so a site cannot probe which
+/// almost every reason behind `NotAllowedError`, so a site cannot probe which
 /// credentials a key holds; only one already registered on the key gets
 /// its own name, which is what `excludeCredentials` asks to find out.
-fn refusal(error: AuthenticatorError) -> Refusal {
+fn refusal(error: &AuthenticatorError) -> Refusal {
     warn!(?error, "the security key said no");
     match error {
         AuthenticatorError::CredentialExcluded => Refusal::new(

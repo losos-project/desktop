@@ -4,7 +4,7 @@
 use tracing::{trace, warn};
 
 use super::{emit, Engine};
-use danube_shared::{frame::Frame, library::Library, Event, Tab, TabId};
+use danube_shared::{frame::Frame, library::Library, CanGo, Event, Tab, TabId};
 use danube_webkit::{Buffer, WebView};
 
 impl Engine {
@@ -22,8 +22,10 @@ pub(super) fn refresh(page: &WebView, id: TabId) -> Tab {
         uri: page.uri(),
         progress: page.estimated_load_progress(),
         loading: page.is_loading(),
-        can_go_back: page.can_go_back(),
-        can_go_forward: page.can_go_forward(),
+        can_go: CanGo {
+            back: page.can_go_back(),
+            forward: page.can_go_forward(),
+        },
         secure: page.is_secure(),
         crashed: false,
     }

@@ -4,14 +4,19 @@ use std::ffi::CString;
 use std::io::IoSliceMut;
 use std::os::fd::RawFd;
 
+use libc::sock_filter;
 use nix::sys::socket::{recvmsg, ControlMessageOwned, MsgFlags};
 
 use super::MAX_FDS;
 
 /// Inside the container: takes back the descriptors, then becomes the
 /// program. Only returns on failure, with the exit status to use.
-pub(super) fn enter(targets_hint: usize, seccomp: Option<&[u8]>, program: &[CString]) -> i32 {
-    // The message: the target numbers as little-endian u32s, the last one
+pub(super) fn enter(
+    targets_hint: usize,
+    seccomp: Option<&[sock_filter]>,
+    program: &[CString],
+) -> i32 {
+    // The message: the target numbers as little-endian integers, the last one
     // being the real stdin (0), and the descriptors in the same order.
     let mut numbers = vec![0u8; 4 * (targets_hint + 1)];
     let mut cmsg = nix::cmsg_space!([RawFd; MAX_FDS + 1]);
@@ -36,7 +41,7 @@ pub(super) fn enter(targets_hint: usize, seccomp: Option<&[u8]>, program: &[CStr
     }
     let targets: Vec<RawFd> = numbers[..count * 4]
         .chunks(4)
-        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as RawFd)
+        .map(|b| RawFd::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
     // SAFETY (all below): plain descriptor-table calls on descriptors this
     // process now owns. First every received descriptor moves out of the
@@ -65,16 +70,20 @@ pub(super) fn enter(targets_hint: usize, seccomp: Option<&[u8]>, program: &[CStr
 
     if let Some(bpf) = seccomp {
         // A `struct sock_fprog` over WebKit's program, as bwrap loads it.
+        // One too long for it is refused rather than loaded in part.
+        let Ok(len) = u16::try_from(bpf.len()) else {
+            return 126;
+        };
         let prog = libc::sock_fprog {
-            len: (bpf.len() / std::mem::size_of::<libc::sock_filter>()) as u16,
-            filter: bpf.as_ptr() as *mut libc::sock_filter,
+            len,
+            filter: bpf.as_ptr().cast_mut(),
         };
         unsafe {
             if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0
                 || libc::prctl(
                     libc::PR_SET_SECCOMP,
                     libc::SECCOMP_MODE_FILTER,
-                    &prog as *const libc::sock_fprog,
+                    &raw const prog,
                 ) != 0
             {
                 return 126;

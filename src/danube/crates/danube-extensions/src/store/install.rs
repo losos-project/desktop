@@ -15,6 +15,10 @@ impl Store {
     /// Installs `source`, replacing an earlier copy of the same extension
     /// when its signature proves it is one or `replace` allows it anyway,
     /// and returns what landed.
+    ///
+    /// # Errors
+    /// When `source` is no extension, may not replace the one installed, or
+    /// cannot be unpacked or moved into place.
     pub fn install(&self, source: &Path, replace: Replace, lang: &str) -> Result<Installed, Error> {
         fs::create_dir_all(&self.root)?;
         // Unpack beside the final place so the rename at the end stays on

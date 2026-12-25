@@ -129,11 +129,8 @@ impl Render for BrowserWindow {
         // A loading page's only sign, a line along the top edge: the window
         // has no toolbar to put a spinner in.
         if let Some(loading) = tab.as_ref().filter(|t| t.loading) {
-            root = root.child(
-                div()
-                    .flex_none()
-                    .child(Progress::new(loading.progress as f32)),
-            );
+            let progress = gpui::Pixels::from(loading.progress).as_f32();
+            root = root.child(div().flex_none().child(Progress::new(progress)));
         }
         if let Some(ask) = self.state.permissions.front() {
             root = root.child(self.permission_bar(ask, &t, cx));
@@ -142,8 +139,8 @@ impl Render for BrowserWindow {
             root = root.child(self.security_key_bar(ask, &t, cx));
         }
         root = root.child(self.page_area(tab.as_ref(), &t, cx));
-        if let (Some(tab), true) = (&tab, self.find.is_some()) {
-            root = root.child(self.find_bar(tab, &t, cx));
+        if let (Some(tab), Some(bar)) = (&tab, &self.find) {
+            root = root.child(self.find_bar(bar, tab, &t, cx));
         }
         root.child(Toaster)
     }

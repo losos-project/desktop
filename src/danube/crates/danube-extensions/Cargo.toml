@@ -21,3 +21,6 @@ tracing = "0.1.44"
 # An extension's zip only deflates: this through the zlib-rs flate2 backend
 # the lock already has, with no zopfli encoder, bzip2, zstd or AES.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[lints]
+workspace = true

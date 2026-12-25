@@ -44,7 +44,7 @@ impl Runtime {
     }
 
     /// The page a background's scripts (or service worker) run in.
-    pub(super) fn background_page(&self, loaded: &Loaded) -> String {
+    pub(super) fn background_page(loaded: &Loaded) -> String {
         let mut html = format!(
             "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>{}</title></head><body>\n",
             escape_html(&loaded.manifest.name)
@@ -52,18 +52,14 @@ impl Runtime {
         match &loaded.manifest.background {
             Some(Background::Scripts(scripts)) => {
                 for script in scripts {
-                    html.push_str(&format!(
-                        "<script src=\"/{}\"></script>\n",
-                        escape_html(script.trim_start_matches('/'))
-                    ));
+                    let path = escape_html(script.trim_start_matches('/'));
+                    html.extend(["<script src=\"/", &path, "\"></script>\n"]);
                 }
             }
             Some(Background::ServiceWorker { path, module }) => {
                 let kind = if *module { " type=\"module\"" } else { "" };
-                html.push_str(&format!(
-                    "<script{kind} src=\"/{}\"></script>\n",
-                    escape_html(path.trim_start_matches('/'))
-                ));
+                let path = escape_html(path.trim_start_matches('/'));
+                html.extend(["<script", kind, " src=\"/", &path, "\"></script>\n"]);
                 html.push_str("<script src=\"/_danube_started.js\"></script>\n");
             }
             _ => {}
@@ -103,10 +99,10 @@ impl Runtime {
                         pending.outstanding = targets.iter().map(|c| c.token.clone()).collect();
                         pending.targets = pending.outstanding.clone();
                     }
-                    self.dispatch_message(id, message, sender, targets.clone());
+                    self.dispatch_message(id, &message, &sender, targets.clone());
                 }
                 Queued::Connect { port, name, sender } => {
-                    self.offer_port(port, name, sender, targets.clone());
+                    self.offer_port(port, &name, &sender, targets.clone());
                 }
             }
         }

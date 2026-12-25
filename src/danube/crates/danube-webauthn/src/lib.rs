@@ -81,6 +81,7 @@ impl Op {
     }
 
     /// What the bar says the site wants.
+    #[must_use]
     pub fn describe(self) -> &'static str {
         match self {
             Op::Create => "register your security key",
@@ -107,6 +108,7 @@ impl Refusal {
 
     /// The bridge's form of it: name and message, which the page turns
     /// into a `DOMException`.
+    #[must_use]
     pub fn to_json(&self) -> String {
         json!({ "error": { "name": self.name, "message": self.message } }).to_string()
     }
@@ -124,6 +126,7 @@ impl Refusal {
     }
 
     /// The person pressed Cancel, or the page aborted.
+    #[must_use]
     pub fn cancelled() -> Self {
         Self::not_allowed("The request was cancelled.")
     }

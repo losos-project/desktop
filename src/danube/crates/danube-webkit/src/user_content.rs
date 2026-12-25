@@ -1,10 +1,22 @@
 //! What is put into pages from outside them: scripts and style sheets, and
 //! the manager that holds them with the content filters.
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_object_ref, g_object_unref, webkit_user_content_manager_add_filter,
+    webkit_user_content_manager_add_script, webkit_user_content_manager_add_style_sheet,
+    webkit_user_content_manager_new, webkit_user_content_manager_remove_all_filters,
+    webkit_user_content_manager_remove_script, webkit_user_content_manager_remove_style_sheet,
+    webkit_user_script_new, webkit_user_script_new_for_world, webkit_user_script_ref,
+    webkit_user_script_unref, webkit_user_style_sheet_new, webkit_user_style_sheet_new_for_world,
+    webkit_user_style_sheet_ref, webkit_user_style_sheet_unref, WebKitUserContentInjectedFrames,
+    WebKitUserContentManager, WebKitUserScript, WebKitUserStyleSheet,
+    WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+    WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START,
+    WEBKIT_USER_STYLE_LEVEL_AUTHOR,
+};
 
 use super::cstrings::{world, StringList};
-use super::object::*;
+use super::object::{connect, counted, never_null, object, ManuallyDrop, NonNull, PhantomData};
 use super::{cstring, Filter};
 
 object!(
@@ -20,9 +32,9 @@ impl Default for UserContentManager {
 }
 
 impl UserContentManager {
+    #[must_use]
     pub fn new() -> Self {
-        unsafe { Self::owned(webkit_user_content_manager_new()) }
-            .expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(webkit_user_content_manager_new()) })
     }
 
     pub fn add_filter(&self, filter: &Filter) {
@@ -75,6 +87,7 @@ impl UserScript {
     /// `source` run in `world` (the page's own when `None`) at document
     /// start or end, in the frames `frames` says, on the pages `allow`
     /// matches and `block` does not.
+    #[must_use]
     pub fn new(
         source: &str,
         frames: Frames,
@@ -113,7 +126,7 @@ impl UserScript {
                 )
             },
         };
-        unsafe { Self::owned(script) }.expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(script) })
     }
 }
 
@@ -127,6 +140,7 @@ counted!(
 );
 
 impl UserStyleSheet {
+    #[must_use]
     pub fn new(
         source: &str,
         frames: Frames,
@@ -160,6 +174,6 @@ impl UserStyleSheet {
                 )
             },
         };
-        unsafe { Self::owned(sheet) }.expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(sheet) })
     }
 }

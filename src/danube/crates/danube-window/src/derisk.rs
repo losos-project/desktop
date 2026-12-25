@@ -70,11 +70,11 @@ fn socket() -> Option<PathBuf> {
 }
 
 /// Keeps derisk's menus in step with the tabs until the window is gone.
-pub fn run(commands: &Commands, updates: Receiver<Update>) {
+pub fn run(commands: &Commands, updates: &Receiver<Update>) {
     let mut current = Update::default();
     loop {
         if let Some(stream) = socket().and_then(|path| UnixStream::connect(path).ok()) {
-            if session(commands, &updates, &mut current, stream).is_err() {
+            if session(commands, updates, &mut current, stream).is_err() {
                 return;
             }
         }

@@ -45,9 +45,10 @@ fn letters_go_as_text_and_shortcuts_as_keys() {
             }
         ]
     );
-    assert!(keys
-        .released(&stroke("a", Some("a"), Modifiers::default()))
-        .is_empty());
+    assert_eq!(
+        keys.released(&stroke("a", Some("a"), Modifiers::default())),
+        []
+    );
     let shortcut = keys.pressed(&stroke("a", None, ctrl()));
     assert_eq!(
         shortcut.last(),
@@ -71,7 +72,8 @@ fn a_release_goes_to_the_key_that_was_sent_down() {
             pressed: false
         })
     );
-    assert!(keys
-        .released(&stroke("a", Some("a"), Modifiers::default()))
-        .is_empty());
+    assert_eq!(
+        keys.released(&stroke("a", Some("a"), Modifiers::default())),
+        []
+    );
 }

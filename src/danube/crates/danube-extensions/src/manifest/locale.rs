@@ -14,6 +14,7 @@ pub struct Locale {
 }
 
 impl Locale {
+    #[must_use]
     pub fn load(dir: &Path, lang: &str, default_locale: Option<&str>) -> Self {
         let mut messages = HashMap::new();
         // The default locale first, then the person's language over it:
@@ -53,25 +54,23 @@ impl Locale {
     }
 
     /// `__MSG_name__` in `text` replaced by the name's message.
+    #[must_use]
     pub fn substitute(&self, text: &str) -> String {
         let mut out = String::new();
         let mut rest = text;
         while let Some(start) = rest.find("__MSG_") {
             out.push_str(&rest[..start]);
             let after = &rest[start + 6..];
-            match after.find("__") {
-                Some(end) => {
-                    let name = &after[..end];
-                    match self.message(name) {
-                        Some(message) => out.push_str(&message),
-                        None => out.push_str(&rest[start..start + 6 + end + 2]),
-                    }
-                    rest = &after[end + 2..];
+            if let Some(end) = after.find("__") {
+                let name = &after[..end];
+                match self.message(name) {
+                    Some(message) => out.push_str(&message),
+                    None => out.push_str(&rest[start..start + 6 + end + 2]),
                 }
-                None => {
-                    out.push_str(&rest[start..]);
-                    rest = "";
-                }
+                rest = &after[end + 2..];
+            } else {
+                out.push_str(&rest[start..]);
+                rest = "";
             }
         }
         out.push_str(rest);
@@ -80,6 +79,7 @@ impl Locale {
 
     /// The message named `name`, with its placeholders' content in it
     /// (no substitutions given, as a manifest string has none).
+    #[must_use]
     pub fn message(&self, name: &str) -> Option<String> {
         let entry = self.messages.get(&name.to_lowercase())?;
         let message = entry["message"].as_str()?;
@@ -87,6 +87,7 @@ impl Locale {
     }
 
     /// The messages as JSON, for `chrome.i18n` in the extension's pages.
+    #[must_use]
     pub fn json(&self) -> String {
         serde_json::to_string(&self.messages).unwrap_or_else(|_| "{}".into())
     }
@@ -116,25 +117,22 @@ fn expand_placeholders(message: &str, placeholders: &Value, substitutions: &[Str
             rest = &after[1..];
             continue;
         }
-        match after.find('$') {
-            Some(end) => {
-                let name = &after[..end];
-                let content = placeholders
-                    .as_object()
-                    .and_then(|o| o.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)))
-                    .and_then(|(_, p)| p["content"].as_str());
-                match content {
-                    Some(content) => {
-                        out.push_str(&expand_placeholders(content, &Value::Null, substitutions))
-                    }
-                    None => out.push_str(&rest[start..start + 1 + end + 1]),
+        if let Some(end) = after.find('$') {
+            let name = &after[..end];
+            let content = placeholders
+                .as_object()
+                .and_then(|o| o.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)))
+                .and_then(|(_, p)| p["content"].as_str());
+            match content {
+                Some(content) => {
+                    out.push_str(&expand_placeholders(content, &Value::Null, substitutions));
                 }
-                rest = &after[end + 1..];
+                None => out.push_str(&rest[start..=(start + 1 + end)]),
             }
-            None => {
-                out.push('$');
-                rest = after;
-            }
+            rest = &after[end + 1..];
+        } else {
+            out.push('$');
+            rest = after;
         }
     }
     out.push_str(rest);

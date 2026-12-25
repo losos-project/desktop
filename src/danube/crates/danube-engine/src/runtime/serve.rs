@@ -20,7 +20,7 @@ impl Runtime {
     /// WebKit refuses a page's no-cors load into a custom scheme (a
     /// content script's `<script src>` or `<img>` of such a file) from any
     /// origin not allowed to reach it, and these patterns are that
-    /// allowance; serve() still refuses what is not meant for the page
+    /// allowance; `serve()` still refuses what is not meant for the page
     /// asking. Other files stay out of a web page's reach, as in Chrome.
     pub(super) fn allow_accessible(&self) {
         let patterns: Vec<String> = (self.loaded.iter())
@@ -81,7 +81,7 @@ impl Runtime {
                 200,
                 "text/html",
                 &headers,
-                self.background_page(loaded).as_bytes(),
+                Self::background_page(loaded).as_bytes(),
             );
             return;
         }
@@ -102,35 +102,28 @@ impl Runtime {
             request.finish(404, "text/plain", &[], b"Not found");
             return;
         };
-        match std::fs::read(&file) {
-            Ok(body) => {
-                let mut body = body;
-                if html {
-                    let mut csp = if loaded.manifest.is_sandboxed(path) {
-                        loaded.manifest.sandbox_csp.clone()
-                    } else {
-                        loaded.manifest.csp.clone()
-                    };
-                    // A sandboxed page in a web page could not load its own
-                    // files (inline.rs says why), so they come in it.
-                    if loaded.manifest.is_sandboxed(path) && !top.starts_with(&prefix) {
-                        let (page, hashes) = inline::inline(
-                            &String::from_utf8_lossy(&body),
-                            &loaded.dir,
-                            &prefix,
-                            path,
-                        );
-                        csp = inline::allow_scripts(&csp, &hashes);
-                        body = page.into_bytes();
-                    }
-                    headers.push(("Content-Security-Policy".into(), csp));
+        if let Ok(body) = std::fs::read(&file) {
+            let mut body = body;
+            if html {
+                let mut csp = if loaded.manifest.is_sandboxed(path) {
+                    loaded.manifest.sandbox_csp.clone()
+                } else {
+                    loaded.manifest.csp.clone()
+                };
+                // A sandboxed page in a web page could not load its own
+                // files (inline.rs says why), so they come in it.
+                if loaded.manifest.is_sandboxed(path) && !top.starts_with(&prefix) {
+                    let (page, hashes) =
+                        inline::inline(&String::from_utf8_lossy(&body), &loaded.dir, &prefix, path);
+                    csp = inline::allow_scripts(&csp, &hashes);
+                    body = page.into_bytes();
                 }
-                request.finish(200, content_type(path), &headers, &body);
+                headers.push(("Content-Security-Policy".into(), csp));
             }
-            Err(_) => {
-                debug!(%uri, "an extension asked for a file it does not have");
-                request.finish(404, "text/plain", &[], b"Not found");
-            }
+            request.finish(200, content_type(path), &headers, &body);
+        } else {
+            debug!(%uri, "an extension asked for a file it does not have");
+            request.finish(404, "text/plain", &[], b"Not found");
         }
     }
 }

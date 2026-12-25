@@ -72,14 +72,14 @@ impl Runtime {
                 handled: false,
             },
         );
-        self.dispatch_message(id, message, sender, targets);
+        self.dispatch_message(id, &message, &sender, targets);
     }
 
     pub(super) fn dispatch_message(
         &mut self,
         id: u64,
-        message: Value,
-        sender: Value,
+        message: &Value,
+        sender: &Value,
         targets: Vec<Context>,
     ) {
         for context in targets {

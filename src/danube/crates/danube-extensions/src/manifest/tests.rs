@@ -78,3 +78,19 @@ fn ids_are_chromes() {
     assert_eq!(n.id().len(), 32);
     assert!(n.id().chars().all(|c| ('a'..='p').contains(&c)));
 }
+
+#[test]
+fn policies_are_the_manifests_or_chromes() {
+    let v2 = parse(json!({
+        "manifest_version": 2, "name": "T",
+        "content_security_policy": "script-src 'self' https://a.example",
+    }));
+    assert_eq!(v2.csp, "script-src 'self' https://a.example");
+    assert!(v2.sandbox_csp.starts_with("sandbox allow-scripts"));
+    let v3 = parse(json!({
+        "manifest_version": 3, "name": "T",
+        "content_security_policy": {"sandbox": "sandbox"},
+    }));
+    assert_eq!(v3.csp, "script-src 'self'; object-src 'self'");
+    assert_eq!(v3.sandbox_csp, "sandbox");
+}

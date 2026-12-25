@@ -140,10 +140,11 @@ pub struct Runtime {
     first_views_before: bool,
 }
 
+/// JavaScript's `Date.now()`: whole milliseconds since 1970.
 fn now_ms() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0.0, |d| d.as_millis() as f64)
+        .map_or(0.0, |d| (d.as_secs_f64() * 1000.0).floor())
 }
 
 impl Runtime {
