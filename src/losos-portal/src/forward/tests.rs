@@ -75,7 +75,10 @@ fn a_request_object_says_that_it_announces_itself() {
 
 #[test]
 fn the_frontend_reads_properties_without_the_machine() {
-    assert_eq!(properties(PATH, SCREENSHOT).len(), 1);
+    let screenshot = properties(PATH, SCREENSHOT);
+    assert_eq!(screenshot["version"], OwnedValue::from(3_u32));
+    // The screen and an area of it.
+    assert_eq!(screenshot["AvailableTargets"], OwnedValue::from(5_u32));
     assert!(properties(PATH, FILE_CHOOSER).is_empty());
     assert!(introspection(PATH).contains(FILE_CHOOSER));
 }

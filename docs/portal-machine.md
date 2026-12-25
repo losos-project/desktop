@@ -29,12 +29,13 @@ derisk's own, and they show on the desktop as windows like any machine's.
    derisk's backend. When a machine asks, every dialog says which one,
    before the app's name or in its title, as in `work: org.example.App`.
 
-An app in a machine gets a screenshot only when the person frames it, and
-changes the wallpaper only when they agree, each time. The machine's own
-frontend may have asked already, and may remember a yes for the app, but
-the host cannot take a machine's word for that. So the first screenshot of
-such an app can ask twice. A machine can make only a picture it sent the
-wallpaper, not one of the person's.
+An app in a machine gets a screenshot only when the person frames it,
+or agrees to one of the whole screen, and changes the wallpaper only
+when they agree, each time. The machine's own frontend may have asked
+already, and may remember a yes for the app, but the host cannot take a
+machine's word for that. So the first screenshot of such an app can ask
+twice. A machine can make only a picture it sent the wallpaper, not one
+of the person's.
 
 The portals without a dialog stay where they were: the theme, which apps
 run in the background, and screen sharing's chooser, which needs the
