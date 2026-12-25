@@ -9,6 +9,7 @@
 // as in `npm start`, it serves at the root of localhost.
 
 const path = require('node:path');
+const demo = require('./demo.js');
 const prismTheme = require('./prism-theme.js');
 
 const repository =
@@ -78,6 +79,8 @@ module.exports = {
     // Each channel's newest release, as the index losos-update-source reads
     // (release-index.js says why it is here).
     require('./release-index.js'),
+    // derisk's own apps, to try in the page.
+    demo,
     ...(process.env.DOCS_OFFLINE ? [require('./offline-sections.js')] : []),
   ],
 
@@ -117,6 +120,7 @@ module.exports = {
         title: 'LosOS Desktop',
         logo: { alt: '', src: 'img/logo.png', width: 24, height: 24 },
         items: [
+          ...(demo.built ? [{ to: '/try', label: 'Try it', position: 'right' }] : []),
           ...(repository
             ? [
               { href: `${repository}/wiki`, label: 'Wiki', position: 'right' },
