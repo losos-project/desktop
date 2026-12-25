@@ -23,8 +23,16 @@ zvariant = "5.15.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 vsock = "0.5.4"
-libc = "0.2"
+# What std does not have yet: a person's groups and becoming them, a socket's
+# peer credentials, inotify, and a vsock socket bound to a chosen port.
+nix = { version = "0.31", default-features = false, features = ["fs", "inotify", "poll", "socket", "user"] }
 crossbeam-channel = "0.5"
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

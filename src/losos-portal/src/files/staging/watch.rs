@@ -1,12 +1,12 @@
 //! What inotify says of the copies, and what of it goes back to the host.
 
-use std::ffi::CString;
 use std::fs;
 use std::io;
-use std::os::fd::AsRawFd;
-use std::os::unix::ffi::OsStrExt;
+use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 
+use nix::poll::{poll, PollFd, PollFlags, PollTimeout};
+use nix::sys::inotify::{AddWatchFlags, InotifyEvent};
 use tracing::warn;
 
 use super::{Copy, Staging};
@@ -20,6 +20,26 @@ pub(super) enum Watch {
     Tree(Copy),
 }
 
+impl Watch {
+    /// A file was written, or moved in.
+    fn stored() -> AddWatchFlags {
+        AddWatchFlags::IN_CLOSE_WRITE | AddWatchFlags::IN_MOVED_TO
+    }
+
+    /// Anything was removed, or moved out.
+    fn removed() -> AddWatchFlags {
+        AddWatchFlags::IN_DELETE | AddWatchFlags::IN_MOVED_FROM
+    }
+
+    /// What the folder is watched for.
+    fn events(&self) -> AddWatchFlags {
+        match self {
+            Watch::File(_) => Watch::stored(),
+            Watch::Tree(_) => Watch::stored() | Watch::removed() | AddWatchFlags::IN_CREATE,
+        }
+    }
+}
+
 /// What goes back to the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Change {
@@ -27,24 +47,22 @@ pub(super) enum Change {
     Remove(PathBuf),
 }
 
-/// What a tree's folders are watched for: a file written or moved in, a
-/// folder made, anything removed or moved out.
-const TREE_EVENTS: u32 = libc::IN_CLOSE_WRITE
-    | libc::IN_MOVED_TO
-    | libc::IN_MOVED_FROM
-    | libc::IN_CREATE
-    | libc::IN_DELETE;
-
 impl Staging {
-    fn add_watch(&self, dir: &Path, mask: u32) -> io::Result<i32> {
-        let dir = CString::new(dir.as_os_str().as_bytes())?;
-        // SAFETY: dir is NUL-ended; the fd is ours.
-        let wd = unsafe { libc::inotify_add_watch(self.inotify.as_raw_fd(), dir.as_ptr(), mask) };
-        if wd < 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(wd)
+    /// What the events that come within `wait` ask to go back to the host,
+    /// or `None` when none came or they cannot be read.
+    pub(super) fn next_changes(&self, wait: PollTimeout) -> Option<Vec<Change>> {
+        let mut inotify = [PollFd::new(self.inotify.as_fd(), PollFlags::POLLIN)];
+        if poll(&mut inotify, wait).ok()? == 0 {
+            return None;
         }
+        let events = self.inotify.read_events().ok()?;
+        Some(events.iter().flat_map(|e| self.changes(e)).collect())
+    }
+
+    fn add_watch(&self, dir: &Path, watch: Watch) -> io::Result<()> {
+        let wd = self.inotify.add_watch(dir, watch.events())?;
+        self.watches.lock().unwrap().insert(wd, watch);
+        Ok(())
     }
 
     /// Watches the folder `dir` and every folder in it, and returns the
@@ -54,11 +72,7 @@ impl Staging {
         let mut files = Vec::new();
         let mut pending = vec![dir.clone()];
         while let Some(dir) = pending.pop() {
-            let wd = self.add_watch(&dir.local, TREE_EVENTS)?;
-            self.watches
-                .lock()
-                .unwrap()
-                .insert(wd, Watch::Tree(dir.clone()));
+            self.add_watch(&dir.local, Watch::Tree(dir.clone()))?;
             for entry in fs::read_dir(&dir.local)?.flatten() {
                 let child = dir.child(&entry.file_name());
                 match entry.file_type() {
@@ -73,18 +87,19 @@ impl Staging {
     }
 
     /// What one event asks to go back to the host.
-    pub(super) fn changes(&self, wd: i32, mask: u32, name: &[u8]) -> Vec<Change> {
-        if mask & libc::IN_IGNORED != 0 {
+    fn changes(&self, event: &InotifyEvent) -> Vec<Change> {
+        let (wd, mask) = (event.wd, event.mask);
+        if mask.contains(AddWatchFlags::IN_IGNORED) {
             self.watches.lock().unwrap().remove(&wd);
             return Vec::new();
         }
         let Some(watch) = self.watches.lock().unwrap().get(&wd).cloned() else {
             return Vec::new();
         };
-        let name = std::ffi::OsStr::from_bytes(name);
+        let name = event.name.as_deref().unwrap_or_default();
         match watch {
             Watch::File(copy) => {
-                let written = mask & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0;
+                let written = mask.intersects(Watch::stored());
                 if written && copy.local.file_name() == Some(name) {
                     vec![Change::Store(copy)]
                 } else {
@@ -96,12 +111,11 @@ impl Staging {
                     return Vec::new();
                 }
                 let child = dir.child(name);
-                let removed = mask & (libc::IN_DELETE | libc::IN_MOVED_FROM) != 0;
-                if removed {
+                if mask.intersects(Watch::removed()) {
                     return vec![Change::Remove(child.host)];
                 }
-                if mask & libc::IN_ISDIR != 0 {
-                    if mask & (libc::IN_CREATE | libc::IN_MOVED_TO) == 0 {
+                if mask.contains(AddWatchFlags::IN_ISDIR) {
+                    if !mask.intersects(AddWatchFlags::IN_CREATE | AddWatchFlags::IN_MOVED_TO) {
                         return Vec::new();
                     }
                     // A folder made or moved in: watch it, and send what
@@ -113,7 +127,7 @@ impl Staging {
                             Vec::new()
                         }
                     }
-                } else if mask & (libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO) != 0 {
+                } else if mask.intersects(Watch::stored()) {
                     vec![Change::Store(child)]
                 } else {
                     Vec::new()
@@ -123,30 +137,9 @@ impl Staging {
     }
 
     pub(super) fn watch(&self, copy: Copy) -> io::Result<()> {
-        let dir = copy.local.parent().unwrap_or(Path::new("/"));
-        let wd = self.add_watch(dir, libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO)?;
-        self.watches.lock().unwrap().insert(wd, Watch::File(copy));
-        Ok(())
+        let dir = copy.local.parent().unwrap_or(Path::new("/")).to_owned();
+        self.add_watch(&dir, Watch::File(copy))
     }
-}
-
-/// The watch, mask and file name of each inotify event in `buf`.
-pub(super) fn events(buf: &[u8]) -> Vec<(i32, u32, Vec<u8>)> {
-    let head = std::mem::size_of::<libc::inotify_event>();
-    let mut out = Vec::new();
-    let mut at = 0;
-    while at + head <= buf.len() {
-        // SAFETY: at least `head` bytes remain; read_unaligned copes with
-        // the buffer's alignment.
-        let event: libc::inotify_event =
-            unsafe { std::ptr::read_unaligned(buf[at..].as_ptr().cast()) };
-        let name_end = (at + head + event.len as usize).min(buf.len());
-        let name = &buf[at + head..name_end];
-        let name = name.split(|b| *b == 0).next().unwrap_or(&[]).to_vec();
-        out.push((event.wd, event.mask, name));
-        at = name_end;
-    }
-    out
 }
 
 #[cfg(test)]

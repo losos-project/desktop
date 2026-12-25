@@ -6,13 +6,14 @@ mod write_back;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::os::fd::{FromRawFd, OwnedFd};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use nix::sys::inotify::{InitFlags, Inotify, WatchDescriptor};
 
 use self::watch::Watch;
 use crate::{read_json, receive_stream, safe_name, write_json, Reply, Request};
@@ -24,8 +25,8 @@ use crate::{read_json, receive_stream, safe_name, write_json, Reply, Request};
 /// is, so saving keeps working after `forward` starts again.
 pub struct Staging {
     root: PathBuf,
-    inotify: OwnedFd,
-    watches: Mutex<HashMap<i32, Watch>>,
+    inotify: Inotify,
+    watches: Mutex<HashMap<WatchDescriptor, Watch>>,
     next: AtomicU64,
 }
 
@@ -93,15 +94,9 @@ impl Staging {
             .recursive(true)
             .mode(0o700)
             .create(&root)?;
-        // SAFETY: a plain syscall; the fd is owned at once.
-        let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
         Ok(Staging {
             root,
-            // SAFETY: fd is fresh and nothing else owns it.
-            inotify: unsafe { OwnedFd::from_raw_fd(fd) },
+            inotify: Inotify::init(InitFlags::IN_CLOEXEC)?,
             watches: Mutex::new(HashMap::new()),
             next: AtomicU64::new(0),
         })

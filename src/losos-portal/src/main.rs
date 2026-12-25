@@ -7,6 +7,8 @@
 //!     losos-portal agent                 in the portal machine, for derisk's portal
 //!     losos-portal read|write|remove PATH
 //!                                        the relay's helpers, as the person
+//!     losos-portal become UID GID GROUPS ARGS...
+//!                                        how root starts those: ARGS, as them
 //!     losos-portal upload MACHINE NAME
 //!     losos-portal screenshot
 //!     losos-portal windows               one connection with a machine's windows, as root
@@ -26,7 +28,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let helper = matches!(
         args.first().map(String::as_str),
-        Some("read" | "write" | "remove" | "upload" | "screenshot")
+        Some("become" | "read" | "write" | "remove" | "upload" | "screenshot")
     );
     if !helper {
         tracing_subscriber::fmt()
@@ -54,6 +56,11 @@ fn run(args: &[String]) -> Result<()> {
         ["relay", rest @ ..] => relay::run(relay_config(rest)?),
         ["serve"] => serve::run(),
         ["agent"] => agent::run(),
+        ["become", uid, gid, groups, args @ ..] => {
+            let person = relay::Identity::from_args(uid, gid, groups)
+                .ok_or_else(|| miette!("not a uid, a gid and groups"))?;
+            Err(person.carry_on(args)).into_diagnostic()
+        }
         ["read", path] => files::read(Path::new(path)).into_diagnostic(),
         ["write", path] => files::write(Path::new(path)).into_diagnostic(),
         ["remove", path] => files::remove(Path::new(path)).into_diagnostic(),
