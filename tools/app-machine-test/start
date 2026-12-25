@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Trial only: where a start's time goes, and what shortens it.
+app=$1
+here=$(dirname "$(realpath "$0")")
+now() { date +%s%N; }
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+until_true() { for _ in $(seq 3000); do if "$@"; then return 0; fi; sleep 0.01; done; return 1; }
+no_window() { ! window; }
+guest_sh=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#bash^out)/bin/bash
+cores=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#coreutils^out)/bin
+strace=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#strace^out)/bin/strace
+export guest_sh cores TOOLS
+other=$(mktemp -d)
+cp -s "$TOOLS"/* "$other/"
+mkdir -p "$other/../share"; ln -sfn "$(dirname "$TOOLS")/share/losos-app-machine" "$other/../share/losos-app-machine"
+rm "$other/podman"
+cat > "$other/podman" <<'P'
+#!/usr/bin/env bash
+new=(); skip=0
+for a in "$@"; do
+  case $a in
+    krun.ram_mib=*) a=krun.ram_mib=${RAM:-${a#*=}} ;;
+    krun.cpus=*) a=krun.cpus=${CPUS:-${a#*=}} ;;
+    LOSOS_APP_MACHINE_TOOLS=*) a=LOSOS_APP_MACHINE_TOOLS=$TOOLS ;;
+  esac
+  if [ -n "${IN_GUEST:-}" ] && [ "$last" = --rootfs ]; then
+    new+=("$a" "$guest_sh" -c "read u _ < /proc/uptime; echo up \$u; $IN_GUEST"); break
+  fi
+  new+=("$a"); last=$a
+done
+exec "$TOOLS/podman" "${new[@]}"
+P
+chmod +x "$other/podman"
+inner=$(dirname "$(sed -n 's/^exec "\?\([^" ]*\)"\?.*/\1/p' "$(command -v flatpak)" | tail -n 1)")
+echo "launcher in $inner"; ls -A "$inner"
+wrapped=$(ls "$inner"/.losos-app-machine-wrapped)
+app_with() { LOSOS_APP_MACHINE_TOOLS=$other "$wrapped" flatpak run "$app"; }
+opens() {
+  echo "== $1"
+  for _ in 1 2 3; do
+    until_true no_window; sleep 1
+    t=$(now); app_with > "$OUT/start.log" 2>&1 &
+    until_true window && echo "   window after $((($(now) - t) / 1000000)) ms" || tail -n 5 "$OUT/start.log"
+    sleep 1
+    pid=$(pgrep -n -u "$(id -u)" VM:); awk '/^(Rss|AnonHugePages|Shared_Clean):/ { printf "   %s %d MiB", $1, $2 / 1024 }' "/proc/$pid/smaps_rollup" 2> /dev/null; echo
+    swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null; wait $!
+  done
+}
+thp=/sys/kernel/mm/transparent_hugepage
+grep . $thp/enabled $thp/defrag
+kernel() { echo "== kernel, $1"; IN_GUEST="$TOOLS/dmesg; $cores/cat /proc/cmdline" app_with > "$OUT/dmesg.$1.txt" 2>&1; cat "$OUT/dmesg.$1.txt"; }
+short() { echo "== kernel, $1"; IN_GUEST="$TOOLS/dmesg | $TOOLS/../bin/false; $TOOLS/dmesg" app_with 2>&1 | grep -iE '^up|Memory:|init process|smpboot|virtiofs|tsc' ; }
+kernel base
+RAM=2048 short ram2048
+CPUS=1 short cpus1
+opens base
+RAM=2048 opens ram2048
+RAM=4096 opens ram4096
+CPUS=2 opens cpus2
+echo always | sudo tee $thp/enabled; echo always | sudo tee $thp/defrag
+kernel huge
+opens huge
+RAM=4096 opens huge-ram4096
+echo "== what the app does"
+IN_GUEST= ; unset IN_GUEST
+"$here/steps" "$app"
+echo madvise | sudo tee $thp/enabled; echo madvise | sudo tee $thp/defrag
+echo "== the first programs in the machine"
+IN_GUEST="t() { $cores/date +%s.%N; }; t; $TOOLS/flatpak --version; t; $TOOLS/flatpak --version; t; $TOOLS/waypipe --version; t; $cores/true; t; $cores/true; t" app_with
