@@ -75,11 +75,12 @@
       for command in ["losos-schizo on", "losos-system start losos-schizo@on"]:
           status, output = machine.execute(f"runuser -u alice -- {command} 2>&1")
           assert status != 0 and "needs an administrator to authenticate" in output, output
-      for action in ["losos-vpn", "losos-edge"]:
+      for action in ["losos-vpn", "losos-edge", "losos-adblock"]:
           status, _ = machine.execute(
               f"pkcheck --action-id org.losos.admin-call.{action} --process {alice}"
           )
           assert status == 2, (action, status)
       machine.fail("runuser -u alice -- losos-vpn off")
       machine.fail("runuser -u alice -- losos-edge off")
+      machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")
 ''

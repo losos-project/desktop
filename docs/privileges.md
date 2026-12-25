@@ -22,6 +22,7 @@ that asks for an administrator, by having one type their password in
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
 | Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |
+| Add or remove a [block list, an exception or a DNS server](adblock.md#lists) of your own | `losos-adblock list\|allow\|server` | `losos-admin-call`, which asks every time |
 | Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call`, which asks every time |
 | Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call`, which asks every time |
 | Reset the computer | Settings › System | `systemctl start factory-reset.target`, which asks every time |
@@ -98,7 +99,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-focus@` | freezes the system's background work |
 | `ollama-way-out` | carries the model server's downloads out of the network it is alone in |
 | `losos-security` | reads the firmware's and kernel's settings, with no capabilities |
-| `losos-admin-call-*` | run `losos-vpn` and `losos-edge` for an administrator |
+| `losos-admin-call-*` | run `losos-vpn`, `losos-edge` and `losos-adblock` for an administrator |
 
 These programs carry root or one of its capabilities whoever starts them:
 `mount`, `umount`, `fusermount3`, `newgrp`, `sg`, `unix_chkpwd`, `pkexec` and

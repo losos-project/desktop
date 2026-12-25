@@ -7,6 +7,7 @@ use std::time::Duration;
 use tracing::{info, warn};
 
 use super::{compile, entries, slug, write_atomic, Paths};
+use crate::own::Own;
 use crate::Error;
 
 /// A list is never trusted to be larger than this; EasyList is about 2 MB.
@@ -23,7 +24,7 @@ pub fn update(paths: &Paths) -> Result<usize, Error> {
         .build()
         .into();
     let mut failed = 0;
-    for source in entries(paths, "lists") {
+    for source in entries(paths, "lists", Own::List) {
         if let Err(error) = fetch(&agent, paths, &source) {
             warn!(%source, %error, "keeping the last copy of this list");
             failed += 1;

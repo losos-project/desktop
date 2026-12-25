@@ -79,8 +79,8 @@ in
       description = ''
         Filter lists, by https URL or absolute path: Adblock Plus syntax
         (EasyList, EasyPrivacy, AdGuard's), hosts files, or one domain per
-        line. URLs are fetched daily. A user adds more, one per line, in
-        /var/lib/losos-adblock/lists.
+        line. URLs are fetched daily. An administrator adds more with
+        `losos-adblock list add` (adblock-own.nix).
       '';
     };
 
@@ -121,8 +121,8 @@ in
           order, each as its URL, `https://` for DNS over HTTPS or
           `tls://` for DNS over TLS, followed by the addresses to reach it
           at: the addresses are never looked up, since that lookup would
-          be a plain query of its own. Servers listed after the first line
-          of /var/lib/losos-adblock/encrypted-dns replace these.
+          be a plain query of its own. Those that `losos-adblock server
+          add` adds replace these.
         '';
       };
     };
@@ -134,7 +134,7 @@ in
       description = ''
         Domains never blocked, with their subdomains, whatever the lists
         say; in the browser, nothing is blocked on their pages either.
-        /var/lib/losos-adblock/allow adds more.
+        `losos-adblock allow add` adds more.
       '';
     };
   };

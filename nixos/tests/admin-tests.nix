@@ -5,4 +5,6 @@
 {
   # losos-shares starts the shares machine and keeps a share's password.
   shares-add = pkgs.testers.runNixOSTest (import ./shares-add.nix { inherit common; });
+  # losos-adblock takes lists, exceptions and DNS servers of one's own.
+  adblock-own = pkgs.testers.runNixOSTest ./adblock-own.nix;
 }
