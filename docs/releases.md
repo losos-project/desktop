@@ -77,10 +77,11 @@ under UEFI and twice on a legacy BIOS, and waits for the first-boot setup, then
 for the login screen (`nixos/tests/start.nix`). If that fails, nothing is
 pushed or published, and the run is red.
 
-A push to main publishes a nightly once its build finishes, but the
-next push cancels that build, and a push that leaves the image alone starts
+A push to main publishes a nightly once its build finishes. The next push
+does not stop a job that has started: it waits, and if more pushes follow,
+only the newest one stays waiting. A push that leaves the image alone builds
 none. So once a day `.github/workflows/cadence.yml`
-starts `ci` on main for a nightly that no push cancels, unless main's newest
+starts `ci` on main for a nightly that waits for no push, unless main's newest
 commit is released already. It then lists the repository's releases and checks
 each slower cadence. If that cadence's newest release came out in an earlier
 ISO week, month or year than today, or there is none yet, it starts `ci` on
