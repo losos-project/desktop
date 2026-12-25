@@ -14,7 +14,9 @@ use crate::permissions::Permissions;
 use crate::person::Person;
 use crate::port::Port;
 use crate::root::Root;
+use crate::secrets::Secrets;
 use crate::size::Size;
+use crate::spawner::Spawner;
 use crate::tool::{Tool, Tools};
 use crate::walls::Walls;
 use crate::windows::Windows;
@@ -63,6 +65,12 @@ impl Machine<'_> {
             background.add(windows, instance.socket(Port::Windows));
             ports.push(Port::Windows);
         }
+        // It asks over the bus above, and only once the machine asks it.
+        let secrets = Secrets {
+            bus: instance.socket(Port::Bus),
+        };
+        secrets.serve(&instance.socket(Port::Secret))?;
+        ports.push(Port::Secret);
         let sound = self.person.sound();
         if permissions.sound() && sound.exists() {
             ports.push(Port::Sound);
@@ -78,6 +86,13 @@ impl Machine<'_> {
         for (host, inside, mode) in self.folders(&instance, &sound, &ports)? {
             let volume = format!("{}:{}:{mode}", host.display(), inside.display());
             podman.args(["--volume", &volume]);
+        }
+        match Spawner::of_runtime(self.tools, self.app) {
+            Ok(spawn) => {
+                let spawn = format!("LOSOS_APP_MACHINE_SPAWN={}", spawn.display());
+                podman.args(["--env", &spawn]);
+            }
+            Err(error) => tracing::warn!(%error, "the app's runtime is not found"),
         }
         let program = std::env::current_exe().into_diagnostic()?;
         podman

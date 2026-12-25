@@ -2364,10 +2364,12 @@ name = "losos-app-machine"
 version = "0.1.0"
 dependencies = [
  "miette",
+ "rustix",
  "tempfile",
  "tracing",
  "tracing-subscriber",
  "vsock",
+ "zbus",
 ]
 
 [[package]]

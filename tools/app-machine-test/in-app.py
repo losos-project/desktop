@@ -1,5 +1,6 @@
 """What the test has an app do, by its first argument, in an app's machine."""
 
+import os
 import socket
 import sys
 
@@ -65,6 +66,41 @@ def play():
     print("played")
 
 
+def secret():
+    """The app's secret from the portal, as libsecret asks for it."""
+    loop = GLib.MainLoop()
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    ours, theirs = os.pipe()
+    files = Gio.UnixFDList.new()
+    files.append(theirs)
+    os.close(theirs)
+    ended = []
+
+    def response(_bus, _sender, _path, _interface, _signal, parameters):
+        ended.append(parameters.unpack()[0])
+        loop.quit()
+
+    request = f"{PORTAL.removesuffix('.Desktop')}.Request"
+    bus.signal_subscribe(PORTAL, request, "Response", None, None, 0, response)
+    bus.call_with_unix_fd_list_sync(
+        PORTAL,
+        OBJECT,
+        "org.freedesktop.portal.Secret",
+        "RetrieveSecret",
+        GLib.Variant("(ha{sv})", (0, {})),
+        None,
+        Gio.DBusCallFlags.NONE,
+        -1,
+        files,
+        None,
+    )
+    del files
+    GLib.timeout_add_seconds(60, lambda: sys.exit("no secret came"))
+    loop.run()
+    with open(ours, "rb") as pipe:
+        print(ended[0], pipe.read().hex())
+
+
 def choose(folder):
     """Asks for a file from `folder`, reads it and writes a line to it."""
     loop = GLib.MainLoop()
@@ -115,6 +151,7 @@ def choose(folder):
     "network": network,
     "picture": picture,
     "reach": reach,
+    "secret": secret,
     "play": play,
     "choose": choose,
 }[sys.argv[1]](*sys.argv[2:])

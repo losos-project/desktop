@@ -42,6 +42,7 @@ Each socket is a vsock port, which libkrun connects to one Unix socket.
 | Files you open with it or pick in a dialog | the document portal's folder for the app |
 | Windows and the clipboard | waypipe, on port 7350. The compositor knows the windows as a sandboxed app's. An app that only knows X11 gets xwayland-satellite, in its own machine |
 | Portals, notifications and its own D-Bus names | `xdg-dbus-proxy` on the host, on port 7351 |
+| Its secret, to lock the passwords it stores | the host asks the secret portal for the app, and hands it over on port 7353 |
 | Sound | a sound server for apps' machines, on port 7352, if the app has the permission |
 | The network | a network card through passt, if the app has the permission |
 
@@ -107,8 +108,8 @@ gets the person's own.
   reach, because some of them start programs on the host for whoever asks.
 - **Open files over the bus.** Two programs on one computer can hand each
   other an open file over D-Bus, and nothing carries one out of a machine.
-  The app is told so when it connects. Portals that need it, such as screen
-  sharing, the camera and the secret portal, do not work.
+  A call that has one gets an error, so portals that need it, such as screen
+  sharing and the camera, do not work. The secret portal does, as below.
 - **Sandboxes within the app.** Chromium's tabs and what reads pictures for
   GNOME's apps run in sandboxes of their own, which Flatpak's portal starts.
   The host's would start them on the host, so apps cannot reach it, and each
@@ -117,6 +118,42 @@ gets the person's own.
   answer.
 - **The graphics card.** The machine has none, and apps draw on the
   processor.
+
+## An app's secret
+
+Apps that store passwords, through libsecret, oo7 or Chromium, encrypt them
+with a secret of the app's own. They call `RetrieveSecret` on the secret
+portal with one end of a pipe, and the portal has GNOME's keyring write the
+secret into it. Those apps ask as soon as they see the portal, whether or not
+the bus passes open files. On a bus that refuses them, GLib closes the
+connection, which ends most apps, and Chromium aborts.
+
+So the machine's end of the bus says that it passes open files, and keeps
+every message that has one:
+
+1. The app calls `RetrieveSecret`. The guest keeps the message and the pipe,
+   and connects to port 7353. It sends nothing there.
+2. The launcher on the host asks the portal with a file of its own. It goes
+   through the app's `xdg-dbus-proxy`, so the portal takes it for that app and
+   answers with that app's secret. It sends the machine the portal's name on
+   the bus, and once the keyring is unlocked, the result and the secret.
+3. The guest answers the call, writes the secret into the app's pipe and
+   sends the `Response` signal, as the portal would have.
+4. A message with a file that is not this call gets the error
+   `org.freedesktop.DBus.Error.NotSupported`.
+
+The host reads nothing from the machine for this, and the machine can ask for
+nothing but its app's secret, which the app may have anyway. A secret that did
+not arrive whole is a failure and never a shorter secret. An app that cancels
+its request does not close the keyring's dialog. The
+secret is the one the app would get if it ran on the host.
+
+The other portals that take a file could follow the same way, one at a time:
+the guest keeps the message, and the host does the one thing it asks for.
+`OpenURI.OpenFile` and `FileTransfer` would send a path in the app's own
+folders, which the host opens without following links. `Print` would send the
+file's bytes. Those do have the host read what a machine says, so each needs
+more care than the secret.
 
 An app's machine may use up to half the memory, 8 GiB at most, and up to 8
 processors. The memory is a limit. The host gives a page only when the

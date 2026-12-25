@@ -28,10 +28,11 @@ TOOLS=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.
 PROBE=$(nix build -L --no-link --print-out-paths \
   '.#checks.x86_64-linux.flatpak-apps.nodes.machine.environment.etc.flatpak-probe.source')
 export TOOLS PROBE
-for tool in sway-unwrapped grim wtype wl-clipboard jq pipewire wireplumber pulseaudio dbus glib; do
+for tool in sway-unwrapped grim wtype wl-clipboard jq pipewire wireplumber pulseaudio dbus glib \
+  gnome-keyring; do
   path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool^out")/bin
 done
-XDG_DATA_DIRS=$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk)
+XDG_DATA_DIRS=$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk):$(nixpkgs gnome-keyring)
 XDG_DATA_DIRS=${XDG_DATA_DIRS//:/\/share:}/share
 export XDG_DATA_DIRS PATH=$path:$PATH
 FLATPAK_PORTAL=$(nixpkgs flatpak^out)/libexec/flatpak-portal
@@ -43,5 +44,5 @@ export FLATPAK_PORTAL
 XDG_RUNTIME_DIR=/run/user/$(id -u)
 export XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP=sway XDG_CONFIG_HOME=$XDG_RUNTIME_DIR/config
 mkdir -p "$XDG_CONFIG_HOME/xdg-desktop-portal"
-printf '[preferred]\ndefault=gtk\n' > "$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf"
+printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.Secret=gnome-keyring\n' > "$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf"
 exec dbus-run-session --config-file="$(nixpkgs dbus^out)/share/dbus-1/session.conf" -- "$here/session"

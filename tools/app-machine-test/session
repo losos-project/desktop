@@ -42,6 +42,8 @@ pipewire-pulse > "$OUT/pipewire-pulse.log" 2>&1 &
 PIPEWIRE_CONFIG_DIR=$sound PULSE_RUNTIME_PATH=$XDG_RUNTIME_DIR/losos-app-machine pipewire-pulse > "$OUT/app-sound.log" 2>&1 &
 sleep 1
 
+printf password | gnome-keyring-daemon --unlock --components=secrets > "$OUT/keyring.log" 2>&1
+
 # A window by the app the desktop knows it as, or by its own name: one of an
 # X11 app says its class there.
 window() { swaymsg -t get_tree | jq -e --arg id "$1" '[.. | objects | select($id == (.sandbox_app_id?, .app_id?))] | length > 0' > /dev/null; }
@@ -100,6 +102,9 @@ for run in 1 2; do
   wait $! && ok "the machine ended with its window" || wrong "the app ended badly: $?"
 done
 
+echo "one start, step by step:"
+"$here/steps" "$app" 2> "$OUT/steps.log" | tee "$OUT/steps.txt" || wrong "the steps of a start are not known"
+
 flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
 if wait_window "$app"; then
   sleep 2
@@ -140,6 +145,12 @@ where=$(flatpak run --command=flatpak-spawn "$app" --sandbox uname -r 2>> "$OUT/
 cp "$OUT/window.1.png" "$data/picture.png"
 app_does picture "$data/picture.png" | grep -qx '1280 by 800' && ok "it reads a picture, which GNOME does in a sandbox" ||
   wrong "it cannot read a picture"
+
+# The keyring is unlocked, as signing in does it, and gives an app 64 bytes
+# of its own that stay the same.
+first=$(app_does secret)
+[ "${#first}" = 130 ] && [ "${first%% *}" = 0 ] && [ "$(app_does secret)" = "$first" ] && ok "it has its secret, to lock passwords with" ||
+  wrong "of its secret it got ${#first} characters: $(tail -n 3 "$OUT/secret.log")"
 
 echo "from the person" > "$XDG_RUNTIME_DIR/given.txt"
 flatpak run --file-forwarding --command=cat "$app" @@ "$XDG_RUNTIME_DIR/given.txt" @@ | grep -qx "from the person" &&

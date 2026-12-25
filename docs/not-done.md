@@ -165,8 +165,8 @@ working part.
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
 - [App machines](app-machines.md). Flatpak apps draw in software, so Flathub
   games run slower than they would on the host's graphics card. Screen
-  sharing, the camera and the secret portal don't work in them, because an
-  open file cannot cross into a machine. Apps leave the old Flatpak machine by
+  sharing and the camera don't work in them, because an open file cannot
+  cross into a machine. Apps leave the old Flatpak machine by
   themselves only for administrators, because anyone else would get an
   unexpected password dialog.
 - Windows and other distributions. No Windows has been installed from the
