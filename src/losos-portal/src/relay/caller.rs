@@ -5,6 +5,7 @@ use std::os::unix::net::UnixStream;
 use std::process::Command;
 
 use losos_machines::Machine;
+use nix::sys::socket::{getsockopt, sockopt::PeerCredentials};
 
 use crate::grants::Holder;
 use crate::Person;
@@ -64,28 +65,9 @@ pub fn active_person() -> Option<Person> {
     Person::named(&name)
 }
 
+/// The uid of the process at the other end of `stream`.
 pub(super) fn peer_uid(stream: &UnixStream) -> io::Result<u32> {
-    use std::os::fd::AsRawFd;
-    let mut cred = libc::ucred {
-        pid: 0,
-        uid: 0,
-        gid: 0,
-    };
-    let mut len = libc::socklen_t::try_from(size_of::<libc::ucred>()).map_err(io::Error::other)?;
-    // SAFETY: cred and len are valid for writes of the sizes given.
-    let rc = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&raw mut cred).cast(),
-            &raw mut len,
-        )
-    };
-    if rc != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(cred.uid)
+    Ok(getsockopt(stream, PeerCredentials)?.uid())
 }
 
 impl Person {

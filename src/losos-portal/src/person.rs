@@ -1,5 +1,9 @@
 //! A person's account on the host.
 
+use std::ffi::CString;
+
+use nix::unistd::{getgrouplist, Gid, User};
+
 /// A person on the host: who the relay reads and writes files as.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person {
@@ -14,61 +18,45 @@ impl Person {
     /// The account called `name`, through NSS.
     #[must_use]
     pub fn named(name: &str) -> Option<Person> {
-        let name = std::ffi::CString::new(name).ok()?;
-        let mut buf = vec![0 as libc::c_char; 16 * 1024];
-        // SAFETY: passwd is plain data; zero is valid for every field.
-        let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
-        let mut found: *mut libc::passwd = std::ptr::null_mut();
-        // SAFETY: every pointer is to a live local of the size given.
-        let rc = unsafe {
-            libc::getpwnam_r(
-                name.as_ptr(),
-                &raw mut pwd,
-                buf.as_mut_ptr(),
-                buf.len(),
-                &raw mut found,
-            )
-        };
-        if rc != 0 || found.is_null() {
-            return None;
-        }
-        let text = |p: *const libc::c_char| {
-            if p.is_null() {
-                String::new()
-            } else {
-                // SAFETY: NUL-ended inside buf, alive here.
-                unsafe { std::ffi::CStr::from_ptr(p) }
-                    .to_string_lossy()
-                    .into_owned()
-            }
-        };
+        let account = User::from_name(name).ok().flatten()?;
         Some(Person {
-            name: text(pwd.pw_name),
-            uid: pwd.pw_uid,
-            gid: pwd.pw_gid,
-            home: text(pwd.pw_dir).into(),
-            gecos: text(pwd.pw_gecos),
+            name: account.name,
+            uid: account.uid.as_raw(),
+            gid: account.gid.as_raw(),
+            home: account.dir,
+            gecos: account.gecos.to_string_lossy().into_owned(),
         })
     }
 
     /// Every group the person is in, for running something as them.
     #[must_use]
-    pub fn groups(&self) -> Vec<libc::gid_t> {
-        let Ok(name) = std::ffi::CString::new(self.name.as_str()) else {
-            return vec![self.gid];
-        };
-        let mut count: libc::c_int = 256;
-        let mut gids: Vec<libc::gid_t> = vec![0; 256];
-        // SAFETY: name is NUL-ended; gids holds count entries.
-        let rc = unsafe {
-            libc::getgrouplist(name.as_ptr(), self.gid, gids.as_mut_ptr(), &raw mut count)
-        };
-        match usize::try_from(count) {
-            Ok(count) if rc >= 0 => {
-                gids.truncate(count);
-                gids
-            }
-            _ => vec![self.gid],
+    pub fn groups(&self) -> Vec<u32> {
+        CString::new(self.name.as_str())
+            .ok()
+            .and_then(|name| getgrouplist(&name, Gid::from_raw(self.gid)).ok())
+            .map_or_else(
+                || vec![self.gid],
+                |groups| groups.into_iter().map(Gid::as_raw).collect(),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nobody_is_found_by_a_name_no_account_has() {
+        assert_eq!(Person::named("no-such-person"), None);
+        assert_eq!(Person::named("root\0"), None);
+        assert_eq!(Person::named(""), None);
+    }
+
+    #[test]
+    fn a_known_person_is_in_their_own_group() {
+        if let Some(root) = Person::named("root") {
+            assert_eq!((root.name.as_str(), root.uid), ("root", 0));
+            assert!(root.groups().contains(&root.gid));
         }
     }
 }

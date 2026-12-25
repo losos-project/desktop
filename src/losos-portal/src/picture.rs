@@ -6,6 +6,8 @@ use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
+use nix::fcntl::OFlag;
+
 use crate::files::write_from;
 use crate::forward::{Place, Relay};
 use crate::{read_json, safe_name, send_stream, write_json, Reply, Request};
@@ -57,7 +59,7 @@ impl Picture {
     pub fn open(path: &Path) -> io::Result<Self> {
         let file = OpenOptions::new()
             .read(true)
-            .custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY)
+            .custom_flags((OFlag::O_NONBLOCK | OFlag::O_NOCTTY).bits())
             .open(path)?;
         let meta = file.metadata()?;
         if !meta.is_file() || meta.len() > Self::MOST {

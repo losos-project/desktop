@@ -18,6 +18,7 @@
 mod as_person;
 mod call;
 mod caller;
+mod identity;
 mod portal;
 mod request;
 
@@ -36,6 +37,7 @@ use vsock::{VsockListener, VMADDR_CID_ANY};
 
 pub(crate) use as_person::as_person;
 pub use caller::active_person;
+pub use identity::Identity;
 
 use self::caller::{peer_uid, Bound, Caller};
 use crate::grants::Grants;

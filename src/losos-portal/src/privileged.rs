@@ -1,9 +1,11 @@
 //! The connection only root can make, which `serve` takes requests from.
 
 use std::io;
-use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
+use std::os::fd::AsRawFd;
 
-use vsock::{SockaddrLike, VsockAddr};
+use nix::errno::Errno;
+use nix::sys::socket::{bind, connect, socket, AddressFamily, SockFlag, SockType};
+use vsock::{VsockAddr, VsockStream, VMADDR_CID_ANY};
 
 use crate::PRIVILEGED_PORTS;
 
@@ -12,32 +14,21 @@ use crate::PRIVILEGED_PORTS;
 ///
 /// # Errors
 /// If none is free, or nothing listens at the other end.
-pub fn connect_privileged(cid: u32, port: u32) -> io::Result<vsock::VsockStream> {
-    let mut last = io::Error::from(io::ErrorKind::AddrInUse);
+pub fn connect_privileged(cid: u32, port: u32) -> io::Result<VsockStream> {
     for local in PRIVILEGED_PORTS.rev() {
-        // SAFETY: a plain socket call; the fd is owned at once.
-        let fd = unsafe { libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
+        let ours = socket(
+            AddressFamily::Vsock,
+            SockType::Stream,
+            SockFlag::SOCK_CLOEXEC,
+            None,
+        )?;
+        match bind(ours.as_raw_fd(), &VsockAddr::new(VMADDR_CID_ANY, local)) {
+            Ok(()) => {}
+            Err(Errno::EADDRINUSE) => continue,
+            Err(e) => return Err(e.into()),
         }
-        // SAFETY: fd is a fresh socket nothing else owns.
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        let mine = VsockAddr::new(libc::VMADDR_CID_ANY, local);
-        // SAFETY: mine is a valid address of the length it gives.
-        if unsafe { libc::bind(fd.as_raw_fd(), mine.as_ptr(), mine.len()) } != 0 {
-            last = io::Error::last_os_error();
-            if last.kind() == io::ErrorKind::AddrInUse {
-                continue;
-            }
-            return Err(last);
-        }
-        let theirs = VsockAddr::new(cid, port);
-        // SAFETY: as above.
-        if unsafe { libc::connect(fd.as_raw_fd(), theirs.as_ptr(), theirs.len()) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: a connected vsock stream socket, handed over whole.
-        return Ok(unsafe { vsock::VsockStream::from_raw_fd(fd.into_raw_fd()) });
+        connect(ours.as_raw_fd(), &VsockAddr::new(cid, port))?;
+        return Ok(ours.into());
     }
-    Err(last)
+    Err(Errno::EADDRINUSE.into())
 }
