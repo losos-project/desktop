@@ -14,6 +14,7 @@ pub(crate) fn state_file(root: &Path) -> PathBuf {
 }
 
 /// Whether `battery` has run and `ac` has not undone it.
+#[must_use]
 pub fn active(root: &Path) -> bool {
     state_file(root).is_file()
 }

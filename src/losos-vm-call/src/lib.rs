@@ -22,6 +22,7 @@ pub const HOST_CID: u32 = 2;
 pub const SOCKET_DIR: &str = "/run/losos-vm-call";
 
 /// The status a shell would report for `status`.
+#[must_use]
 pub fn exit_code(status: std::process::ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt;
     status

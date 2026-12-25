@@ -15,9 +15,8 @@ fn volumes() -> String {
     std::fs::read_to_string(VOLUMES).unwrap_or_default()
 }
 
-pub fn list() -> Result<()> {
+pub fn list() {
     print!("{}", volumes());
-    Ok(())
 }
 
 /// Serves one volume with OpenSSH's sftp-server on stdin and stdout, which

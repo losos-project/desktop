@@ -47,10 +47,13 @@ pub struct Settings {
 }
 
 /// Switches to battery: remembers what will change, then saves power.
-/// A second call while the first is still in force changes nothing, so a
-/// device event that fires twice cannot make the second pass remember the
-/// first one's settings as the machine's own.
+///
+/// # Errors
+/// If the state file cannot be written.
 pub fn battery(root: &Path, settings: &Settings) -> io::Result<()> {
+    // A second call while the first is still in force changes nothing, so a
+    // device event that fires twice cannot make the second pass remember the
+    // first one's settings as the machine's own.
     if active(root) {
         info!("already on battery settings");
         return Ok(());
@@ -116,9 +119,10 @@ pub fn battery(root: &Path, settings: &Settings) -> io::Result<()> {
     write_state(root, &saved)
 }
 
-/// Switches to AC: puts back what `battery` recorded. The voltages go
-/// first, so a machine that was about to run something heavy has its
-/// margin before the clocks rise.
+/// Switches to AC: puts back what `battery` recorded.
+///
+/// # Errors
+/// If the state file is there but cannot be read or removed.
 pub fn ac(root: &Path) -> io::Result<()> {
     let text = match fs::read_to_string(state_file(root)) {
         Ok(text) => text,
@@ -126,6 +130,8 @@ pub fn ac(root: &Path) -> io::Result<()> {
         Err(e) => return Err(e),
     };
     let saved: Vec<Saved> = text.lines().filter_map(Saved::parse).collect();
+    // The voltages go first, so a machine that was about to run something
+    // heavy has its margin before the clocks rise.
     for item in &saved {
         match item {
             Saved::Plane(plane) => {
@@ -153,10 +159,7 @@ pub fn ac(root: &Path) -> io::Result<()> {
     for item in &saved {
         if let Saved::Knob(file, value) = item {
             // Only what changed, so the log says what battery did.
-            let now = read(file).map(|t| match file.ends_with(ASPM) {
-                true => selected_policy(&t).unwrap_or_default().to_owned(),
-                false => t,
-            });
+            let now = read(file).map(|t| if file.ends_with(ASPM) { selected_policy(&t).unwrap_or_default().to_owned() } else { t });
             if now.as_deref() != Some(value) {
                 if let Err(e) = put(file, value) {
                     warn!("{}: {e}", file.display());

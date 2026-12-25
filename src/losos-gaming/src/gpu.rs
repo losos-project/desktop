@@ -46,6 +46,7 @@ const DISPLAY: u32 = 0x03;
 const BRIDGE: u32 = 0x0604;
 
 /// Every display controller under `sys`, in address order.
+#[must_use]
 pub fn gpus(sys: &Path, keep: &[String]) -> Vec<Gpu> {
     let devices = sys.join("bus/pci/devices");
     let mut out: Vec<Gpu> = fs::read_dir(&devices)
@@ -68,6 +69,7 @@ pub fn gpus(sys: &Path, keep: &[String]) -> Vec<Gpu> {
 /// go and is not the one the firmware drew on, which is where the person's
 /// screen is plugged in. A PC with one card has none to spare until it can
 /// be handed over and back (docs/gaming-machine.md).
+#[must_use]
 pub fn choose(gpus: &[Gpu]) -> Option<&Gpu> {
     if gpus.len() < 2 {
         return None;
@@ -76,6 +78,10 @@ pub fn choose(gpus: &[Gpu]) -> Option<&Gpu> {
 }
 
 /// The functions that go with the card at `address`.
+///
+/// # Errors
+/// With why it stays: the IOMMU is off, its group holds a device that is not
+/// the card's, or the host keeps one of its functions.
 pub fn takes(sys: &Path, address: &str, keep: &[String]) -> Result<Vec<Function>, String> {
     let devices = sys.join("bus/pci/devices");
     let group = devices.join(address).join("iommu_group/devices");
@@ -110,10 +116,14 @@ pub fn takes(sys: &Path, address: &str, keep: &[String]) -> Result<Vec<Function>
 }
 
 /// Binds each function to vfio-pci, so no host driver drives it again this
-/// boot: run before udev's coldplug, so none ever has, and done again
-/// harmlessly for a function already there. A function some driver took in
-/// the initrd (the USB controller of a card with USB-C) is unbound first.
+/// boot.
+///
+/// # Errors
+/// If sysfs refuses a function; those before it stay bound.
 pub fn bind(sys: &Path, functions: &[Function]) -> std::io::Result<()> {
+    // Run before udev's coldplug, so no driver ever had them, and harmless for
+    // a function already there. One some driver took in the initrd (the USB
+    // controller of a card with USB-C) is unbound first.
     let devices = sys.join("bus/pci/devices");
     for f in functions {
         let dev = devices.join(&f.address);

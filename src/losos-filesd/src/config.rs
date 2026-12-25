@@ -23,6 +23,10 @@ pub struct Config {
 }
 
 impl Config {
+    /// Reads the configuration.
+    ///
+    /// # Errors
+    /// With the first line that is not a setting, a comment or blank.
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut config = Config::default();
         for (number, line) in text.lines().enumerate() {
@@ -36,11 +40,11 @@ impl Config {
                 ["sftp-server", path] => config.sftp_server = Some(path.into()),
                 ["idle", seconds] => config.idle = Some(seconds.parse().map_err(|_| bad())?),
                 ["state-disk", device, path] => {
-                    config.state_disk = Some((device.into(), path.into()))
+                    config.state_disk = Some((device.into(), path.into()));
                 }
                 ["shares", path] => config.shares = Some(path.into()),
                 ["link", mac, address, router] => {
-                    config.link = Some((mac.to_lowercase(), (*address).into(), (*router).into()))
+                    config.link = Some((mac.to_lowercase(), (*address).into(), (*router).into()));
                 }
                 ["nameserver", address] => config.nameserver = Some((*address).into()),
                 ["run", command @ ..] if !command.is_empty() => config

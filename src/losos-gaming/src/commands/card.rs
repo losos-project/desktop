@@ -11,7 +11,7 @@ use miette::{bail, IntoDiagnostic, WrapErr};
 pub(super) const BOUND: &str = "/run/losos-gaming/functions";
 
 /// `gpus`: every card and whether it can go.
-pub(super) fn gpus(sys: &Path, keep: &[String], args: &[String]) -> miette::Result<()> {
+pub(super) fn gpus(sys: &Path, keep: &[String], args: &[String]) {
     let gpus = gpu::gpus(sys, keep);
     if args.iter().any(|a| a == "--json") {
         let reserved = Reservation::read();
@@ -47,7 +47,6 @@ pub(super) fn gpus(sys: &Path, keep: &[String], args: &[String]) -> miette::Resu
             );
         }
     }
-    Ok(())
 }
 
 /// `reserve`: records the card that goes from the next boot on.
@@ -78,6 +77,9 @@ pub(super) fn bind(sys: &Path, keep: &[String]) -> miette::Result<()> {
     if let Some(dir) = Path::new(BOUND).parent() {
         std::fs::create_dir_all(dir).into_diagnostic()?;
     }
-    let text: String = takes.iter().map(|f| format!("{}\n", f.address)).collect();
+    let text: String = takes
+        .iter()
+        .flat_map(|f| [f.address.as_str(), "\n"])
+        .collect();
     std::fs::write(BOUND, text).into_diagnostic()
 }

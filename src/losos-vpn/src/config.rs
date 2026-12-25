@@ -3,10 +3,10 @@
 //! read twice: on the host when a person sets it, so a bad file is refused
 //! there, and in sys-vpn before the tunnel goes up.
 //!
-//! Refused rather than ignored: PreUp, PostUp, PreDown and PostDown, which
+//! Refused rather than ignored: `PreUp`, `PostUp`, `PreDown` and `PostDown`, which
 //! wg-quick runs as root (a downloaded file is not a script to run), and
-//! SaveConfig and Table, which would change how the routes are made. Only
-//! one peer, whose AllowedIPs take all of IPv4: sys-vpn sends everything
+//! `SaveConfig` and Table, which would change how the routes are made. Only
+//! one peer, whose `AllowedIPs` take all of IPv4: sys-vpn sends everything
 //! through it or nothing. IPv6 addresses are left out, since the network
 //! machine routes IPv4 only.
 

@@ -22,7 +22,7 @@ const INSIDE: &str = "inside";
 /// A handshake older than this means the tunnel is gone: WireGuard
 /// rekeys every two minutes while traffic flows, and the keepalive keeps
 /// it flowing.
-const STALE: Duration = Duration::from_secs(180);
+const STALE: Duration = Duration::from_mins(3);
 
 fn ip(args: &[&str]) -> bool {
     Command::new("ip")

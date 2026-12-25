@@ -51,11 +51,14 @@ fn main() -> ExitCode {
         .without_time()
         .init();
 
-    let config_path = || args.get(1).map(String::as_str).unwrap_or(CONFIG);
+    let config_path = || args.get(1).map_or(CONFIG, String::as_str);
     let result = match (command, args.len()) {
         (Some("init"), _) => init(config_path()),
         (Some("daemon"), _) => daemon(config_path()),
-        (Some("list"), 1) => list(),
+        (Some("list"), 1) => {
+            list();
+            Ok(())
+        }
         (Some("sftp"), 2) => sftp(&args[1]),
         (Some("eject"), 2) => eject(&args[1]),
         (Some("add"), 3) => add_share(&args[1], &args[2]),

@@ -13,6 +13,7 @@ pub struct Volume {
 
 /// One line of BusyBox's `blkid`: `/dev/sda1: LABEL="STICK" UUID="1234-ABCD"
 /// TYPE="vfat"`.
+#[must_use]
 pub fn parse_blkid(line: &str) -> Option<Volume> {
     let (device, rest) = line.split_once(": ")?;
     let device = device.strip_prefix("/dev/")?.to_owned();
@@ -26,9 +27,9 @@ pub fn parse_blkid(line: &str) -> Option<Volume> {
     while let Some((key, after)) = rest.split_once("=\"") {
         let (value, after) = after.split_once('"')?;
         match key.trim() {
-            "LABEL" => volume.label = value.to_owned(),
-            "UUID" => volume.uuid = value.to_owned(),
-            "TYPE" => volume.fstype = value.to_owned(),
+            "LABEL" => value.clone_into(&mut volume.label),
+            "UUID" => value.clone_into(&mut volume.uuid),
+            "TYPE" => value.clone_into(&mut volume.fstype),
             _ => {}
         }
         rest = after.trim();
@@ -40,6 +41,7 @@ pub fn parse_blkid(line: &str) -> Option<Volume> {
 /// none for one that is not files (swap, a RAID member, LUKS). Nothing on
 /// it runs or is a device; FAT's and exFAT's names are kept as they were
 /// written.
+#[must_use]
 pub fn mount_options(fstype: &str) -> Option<(&'static str, &'static str)> {
     const SAFE: &str = "nosuid,nodev,noexec,noatime";
     Some(match fstype {
@@ -61,6 +63,7 @@ pub fn mount_options(fstype: &str) -> Option<(&'static str, &'static str)> {
 
 /// Whether `name` is one a volume could have: a single path component that
 /// is not hidden.
+#[must_use]
 pub fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 255
@@ -70,6 +73,7 @@ pub fn valid_name(name: &str) -> bool {
 
 /// The name a volume is mounted and shown by: its label, else its UUID,
 /// else its device, made a valid name and kept apart from those `taken`.
+#[must_use]
 pub fn mount_name(volume: &Volume, taken: &[String]) -> String {
     let clean = |s: &str| -> String {
         s.chars()
@@ -101,6 +105,7 @@ pub fn mount_name(volume: &Volume, taken: &[String]) -> String {
 
 /// A line of the volumes file: name, type, size in bytes and device,
 /// tab-separated.
+#[must_use]
 pub fn volume_line(name: &str, volume: &Volume, size: u64) -> String {
     format!("{name}\t{}\t{size}\t{}\n", volume.fstype, volume.device)
 }
@@ -116,6 +121,7 @@ pub fn names(volumes: &str) -> Vec<String> {
 }
 
 /// The device a name in the volumes file is on.
+#[must_use]
 pub fn device_of(volumes: &str, name: &str) -> Option<String> {
     volumes.lines().find_map(|line| {
         let fields: Vec<&str> = line.split('\t').collect();

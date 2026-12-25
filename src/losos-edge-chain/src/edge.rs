@@ -22,15 +22,20 @@ pub struct Edge {
 }
 
 impl Edge {
-    /// Reads the edge file. Any fault is an error, and the caller refuses
-    /// the connection: with the file gone or wrong there is no edge to
-    /// send it to, and sending it anywhere else is what the person turned
-    /// the edge on to prevent.
+    /// Reads the edge file.
+    ///
+    /// # Errors
+    /// If the file is gone or wrong. The caller then refuses the connection:
+    /// sending it anywhere else is what the person turned the edge on to prevent.
     pub fn read(path: &Path) -> io::Result<Self> {
         let text = std::fs::read_to_string(path)?;
         Self::parse(&text)
     }
 
+    /// The edge that the file's `text` describes.
+    ///
+    /// # Errors
+    /// If it is not such JSON, or its onion, port, username or password cannot be right.
     pub fn parse(text: &str) -> io::Result<Self> {
         let edge: Edge = serde_json::from_str(text).map_err(invalid)?;
         if !is_onion(&edge.onion) {
@@ -58,6 +63,7 @@ impl Edge {
 /// A v3 onion address: 56 base32 characters and `.onion`. Tor checks the
 /// key and checksum itself; this only keeps a mistyped file from reaching
 /// Tor as a name it would try to resolve.
+#[must_use]
 pub fn is_onion(host: &str) -> bool {
     host.strip_suffix(".onion").is_some_and(|label| {
         label.len() == 56

@@ -17,3 +17,9 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 losos-vm-call = { path = "../losos-vm-call" }
 # Who is at the other end of a socket, which std does not have yet.
 nix = { version = "0.31", default-features = false, features = ["socket"] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

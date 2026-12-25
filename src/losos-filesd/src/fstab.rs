@@ -33,7 +33,11 @@ impl Entry<'_> {
         let mut out = String::with_capacity(field.len());
         for c in field.chars() {
             match c {
-                ' ' | '\t' | '\n' | '\\' | '#' => out.push_str(&format!("\\{:03o}", c as u32)),
+                ' ' => out.push_str("\\040"),
+                '\t' => out.push_str("\\011"),
+                '\n' => out.push_str("\\012"),
+                '\\' => out.push_str("\\134"),
+                '#' => out.push_str("\\043"),
                 _ => out.push(c),
             }
         }
@@ -48,6 +52,9 @@ pub struct Private<'a>(pub &'a Path);
 impl Private<'_> {
     /// Puts `text` in it: made with that mode, and held to it before anything
     /// is written, as an older file of the name may have had another.
+    ///
+    /// # Errors
+    /// If it cannot be made, given that mode or written.
     pub fn write(&self, text: &str) -> io::Result<()> {
         let mut file = std::fs::OpenOptions::new()
             .write(true)
