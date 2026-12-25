@@ -50,6 +50,15 @@ reading() {
 # note WHAT: say in the log and in the readings what starts or ended.
 note() { echo "== $(reading): $1" | tee -a "$results/readings.txt"; }
 
+# Which processor and kernel this runner is, and what its kernel has said: a
+# test's machine that starts machines of its own can take the runner down.
+{
+  uname -r
+  sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1
+  free -m
+} > "$results/runner.txt" 2>&1
+kernel_log() { sudo -n dmesg 2>&1 | tail -n 200 > "$results/kernel.txt"; }
+
 while sleep 10; do reading; done >> "$results/readings.txt" 2>&1 &
 sampler=$!
 trap 'kill "$sampler"' EXIT
@@ -97,6 +106,7 @@ untried=0
 while read -r name; do
   boot "$name"
   note "$name $result"
+  kernel_log
   case $result in
     passed) ;;
     failed)
