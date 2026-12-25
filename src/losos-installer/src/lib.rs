@@ -4,7 +4,7 @@
 //! The binary is the backend `derisk installer` talks to (`serve.rs`). What
 //! it installs is not decided here: systemd-repart lays out the disk from
 //! definitions the OS wrote, and systemd-sysupdate fills a /usr slot from
-//! transfers the OS wrote (nixos/installer/default.nix). This crate offers
+//! transfers the OS wrote (nixos/installer/session.nix). This crate offers
 //! the disks and runs the two in order. Joining a network moved to derisk,
 //! which does it the same way on the ISO and on an installed system.
 //!
