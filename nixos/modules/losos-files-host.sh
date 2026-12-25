@@ -67,8 +67,10 @@ unmount_one() {
 }
 
 cleanup() {
+  # An `if`: with nothing mounted, a failed test would be this function's
+  # result and end the script, which calls it as soon as someone logs in.
   for file in "$state"/mounts/*; do
-    [ -e "$file" ] && unmount_one "$(basename "$file")"
+    if [ -e "$file" ]; then unmount_one "$(basename "$file")"; fi
   done
 }
 trap cleanup EXIT
