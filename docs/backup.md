@@ -94,7 +94,16 @@ link, which Git keeps as it is.
   with untracked files but not ignored ones, becomes one commit on top of
   `HEAD` on the branch `losos-backup/uncommitted`. That commit is made with
   a separate index, so the repository's own index, branches and stash stay
-  as they were, and the repository's hooks do not run. A worktree's
+  as they were. A repository's own configuration can name programs for Git
+  to run, and a repository unpacked from somewhere can name any. So Git
+  works from a temporary repository that borrows the objects and branches of
+  this one, with a configuration of LosOS's: no hook, filter, file system
+  monitor or other program the repository names runs. Its line endings,
+  ignored files and other such settings still count. A filter, such as Git
+  LFS's, is used on the uncommitted work when it is in your own `~/.gitconfig`,
+  where `git lfs install` puts it. A partial clone can't fetch what it left
+  on its server, so a backup that needs that fails, and its line in the
+  report says why. A submodule stays the commit it is recorded at. A worktree's
   checkout, which has a `.git` file, is skipped, because its commits are in
   the repository it belongs to. A repository that uses Git LFS has the
   objects in its `.git/lfs/objects` uploaded too, through LosOS Git's LFS
@@ -185,7 +194,9 @@ they live in whenever its owner is signed out.
 ## Tested
 
 `losos-backup`'s own tests cover the walk, the names, the paths, the relay's
-hosts files and a snapshot of uncommitted work. `nixos/tests/backup.nix` boots
+hosts files, a snapshot of uncommitted work, and that a repository which names
+programs in every way Git has is backed up whole without one of them running.
+`nixos/tests/backup.nix` boots
 a box with Nextcloud and Forgejo at the paths a LosOS box serves LosOS cloud
 and LosOS Git from, behind a certificate made the way the box makes its own.
 It also boots a desktop that chooses the box and signs in to both apps, with a
