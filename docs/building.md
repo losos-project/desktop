@@ -91,7 +91,7 @@ and keep workspaces of their own for now.
 
 ## glibc and stock packages
 
-`flake.nix` selects nixpkgs' standard `x86_64-linux` platform, and the NixOS configuration uses nixpkgs' stock glibc packages. The
+`nixos/desktop.nix` selects nixpkgs' standard `x86_64-linux` platform, and the NixOS configuration uses nixpkgs' stock glibc packages. The
 only overlay adds this repository's own packages. GTK, Qt and the rest of
 nixpkgs keep nixpkgs' defaults, so they substitute from cache.nixos.org. glibc's
 NSS lets account lookups see systemd-homed users through `nss-systemd` and the
