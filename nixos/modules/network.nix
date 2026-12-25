@@ -31,6 +31,12 @@
       settings.connection."connection.mdns" = 2;
     };
 
+    # NetworkManager runs wpa_supplicant over D-Bus, and no networks are kept
+    # in a file of its own. With nothing configured here, NixOS has root make
+    # that file at every start, in a folder wpa_supplicant's account owns and
+    # could leave a link in. One line, here the default, is enough to stop it.
+    wireless.extraConfig = "update_config=0";
+
     # systemd has no packet filter, so this is the one piece of networking that
     # is not NetworkManager's or systemd's. nftables rather than the iptables
     # default, because libvirt's own rules are nftables here too.
