@@ -14,7 +14,7 @@
 
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use tracing::{info, warn};
 
-use losos_vpn::{Provider, Tunnel, PROVIDER_FILE, STATE_DIR, TUNNEL_FILE};
+use losos_vpn::{Choice, Provider, Tunnel};
 
 /// The tunnel's interface in sys-vpn.
 const LINK: &str = "wg0";
@@ -37,6 +37,8 @@ const INSIDE: &str = "inside";
 const STALE: Duration = Duration::from_secs(180);
 /// The unit `set` and `off` start and stop.
 const TARGET: &str = "losos-vpn.target";
+/// What holds the network machine to the VPN (vpn-hold.nix).
+const HOLD: &str = "/run/losos-net/vpn";
 const MACHINE_UNIT: &str = "losos-service-machine-sys-vpn.service";
 
 fn main() -> ExitCode {
@@ -88,26 +90,32 @@ fn providers() {
 }
 
 fn status() -> Result<()> {
-    let provider = std::fs::read_to_string(Path::new(STATE_DIR).join(PROVIDER_FILE))
-        .ok()
-        .and_then(|t| t.trim().parse::<Provider>().ok());
+    let choice = Choice::default();
+    let provider = choice
+        .provider()
+        .into_diagnostic()
+        .wrap_err("cannot tell which VPN is set")?;
     let Some(provider) = provider else {
         println!("vpn=none");
         return Ok(());
     };
     println!("vpn={}", provider.id());
     // Root's alone; another user sees only which provider.
-    if let Ok(text) = std::fs::read_to_string(Path::new(STATE_DIR).join(TUNNEL_FILE)) {
-        if let Ok(t) = Tunnel::parse(&text) {
-            println!("endpoint={}", t.peer.endpoint());
-        }
+    if let Some(t) = choice.tunnel() {
+        println!("endpoint={}", t.peer.endpoint());
     }
-    let active = Command::new("systemctl")
+    println!(
+        "machine={}",
+        if machine_runs() { "running" } else { "stopped" }
+    );
+    Ok(())
+}
+
+fn machine_runs() -> bool {
+    Command::new("systemctl")
         .args(["is-active", "--quiet", MACHINE_UNIT])
         .status()
-        .is_ok_and(|s| s.success());
-    println!("machine={}", if active { "running" } else { "stopped" });
-    Ok(())
+        .is_ok_and(|s| s.success())
 }
 
 /// Has losos-admin-call run this command again as root when it is not root
@@ -157,41 +165,38 @@ fn check(provider: &str) -> Result<()> {
     Ok(())
 }
 
-fn write_private(path: &Path, text: &str) -> Result<()> {
-    let partial = path.with_extension("new");
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&partial)
-        .into_diagnostic()
-        .wrap_err_with(|| format!("cannot write {}", partial.display()))?;
-    file.write_all(text.as_bytes()).into_diagnostic()?;
-    std::fs::rename(&partial, path).into_diagnostic()
-}
-
 fn set(provider: &str) -> Result<()> {
     let (provider, tunnel) = read_tunnel(provider)?;
-    std::fs::create_dir_all(STATE_DIR).into_diagnostic()?;
-    std::fs::set_permissions(STATE_DIR, std::fs::Permissions::from_mode(0o700))
-        .into_diagnostic()?;
-    write_private(&Path::new(STATE_DIR).join(TUNNEL_FILE), &tunnel.render())?;
-    write_private(
-        &Path::new(STATE_DIR).join(PROVIDER_FILE),
-        &format!("{}\n", provider.id()),
-    )?;
-    // A disposable machine: a new one, with the new file, every time.
+    Choice::default()
+        .keep(provider, &tunnel)
+        .into_diagnostic()
+        .wrap_err("cannot keep the WireGuard file")?;
+    // A disposable machine: a new one, with the new file, every time. The
+    // target only wants its units, so it starts whether or not they do.
     systemctl(&["restart", TARGET])?;
+    if !machine_runs() {
+        return Err(miette!(
+            "{} is set, but sys-vpn did not start, so nothing reaches the internet. \
+             `losos-vpn off` turns the VPN off; `systemctl list-units --failed` names what failed",
+            provider.name()
+        ));
+    }
     println!("{} through {}", provider.name(), tunnel.peer.endpoint());
     Ok(())
 }
 
 fn off() -> Result<()> {
-    for name in [TUNNEL_FILE, PROVIDER_FILE] {
-        let _ = std::fs::remove_file(Path::new(STATE_DIR).join(name));
+    // Before the target stops: losos-vpn-hold goes by the file (vpn.nix).
+    Choice::default()
+        .forget()
+        .into_diagnostic()
+        .wrap_err("cannot forget the VPN")?;
+    systemctl(&["stop", TARGET, "losos-vpn-hold.service"])?;
+    // losos-vpn-hold takes it away as it stops, unless it had stopped before.
+    if std::path::Path::new(HOLD).exists() {
+        std::fs::remove_file(HOLD).into_diagnostic()?;
     }
-    systemctl(&["stop", TARGET])
+    Ok(())
 }
 
 fn systemctl(args: &[&str]) -> Result<()> {

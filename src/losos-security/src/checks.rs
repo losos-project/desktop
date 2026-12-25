@@ -27,49 +27,9 @@
 //! asserts the verdicts -- and it costs one function call.
 
 use std::fs;
-use std::path::PathBuf;
 
 use crate::attr::{Attr, AttrResult};
-
-pub struct Context {
-    root: PathBuf,
-}
-
-impl Context {
-    pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
-    }
-
-    /// Resolve an absolute system path against this context's root.
-    fn path(&self, absolute: &str) -> PathBuf {
-        self.root.join(absolute.trim_start_matches('/'))
-    }
-
-    fn read(&self, absolute: &str) -> Option<String> {
-        fs::read_to_string(self.path(absolute))
-            .ok()
-            .map(|text| text.trim().to_string())
-    }
-
-    fn exists(&self, absolute: &str) -> bool {
-        self.path(absolute).exists()
-    }
-
-    /// Entries of a directory, sorted, or none when it does not exist. The
-    /// directory is read and sorted before this returns, so the order is
-    /// fixed however the caller walks it.
-    fn entries(&self, absolute: &str) -> impl Iterator<Item = String> {
-        let mut found: Vec<String> = fs::read_dir(self.path(absolute))
-            .map(|dir| {
-                dir.filter_map(|e| e.ok())
-                    .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
-        found.sort();
-        found.into_iter()
-    }
-}
+pub use crate::context::Context;
 
 /// Build one attribute. Kept as a function rather than a constructor so each
 /// check below reads as a sentence.
@@ -351,7 +311,11 @@ fn sysctl_at_least(
     hsi_level: u32,
 ) -> Attr {
     let path = format!("/proc/sys/{}", knob.replace('.', "/"));
-    let raw = ctx.read(&path);
+    // The kernel shows some, such as BPF's, only to a capability this service
+    // does without, so its unit leaves a copy (nixos/modules/services.nix).
+    let raw = ctx
+        .read(&path)
+        .or_else(|| ctx.read(&format!("/run/losos-security/{knob}")));
     let value: Option<i64> = raw.as_deref().and_then(|t| t.parse().ok());
     let ok = value.map(|v| v >= minimum).unwrap_or(false);
 
@@ -364,6 +328,7 @@ fn sysctl_at_least(
         ok,
         match raw {
             Some(text) => format!("{path}: {text} (want >= {minimum})"),
+            None if ctx.exists(&path) => format!("{path}: cannot be read"),
             None => format!("{path}: absent"),
         },
     )

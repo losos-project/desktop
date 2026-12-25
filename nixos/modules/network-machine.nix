@@ -30,7 +30,7 @@
 #    pages, Danube's captive portal watch and a terminal work on the cards
 #    where they are;
 #  - schizo mode: plugging the machine into the Tor gateway's networks and
-#    telling it the mode (schizo.nix runs the gateway).
+#    telling it the mode (schizo-hold.nix; schizo.nix runs the gateway).
 #
 # Where the IOMMU cannot fence a card off (none, or a group shared with
 # something else), the card stays on the host and the topology does not
@@ -235,6 +235,8 @@ let
   '';
 in
 {
+  imports = [ ./schizo-hold.nix ];
+
   options.losos.machines.network.enable = lib.mkOption {
     type = lib.types.bool;
     default = true;
@@ -524,8 +526,8 @@ in
 
     # Schizo mode (schizo.nix): the machine joins the gateway's two
     # networks, as Whonix's first Workstation on the inside and the
-    # gateway's router on its uplink, and is told the mode at once rather
-    # than at its next look.
+    # gateway's router on its uplink. schizo-hold.nix tells it the mode,
+    # which it keeps when this unit stops.
     systemd.services.losos-net-schizo = {
       description = "Route the network machine through the Tor gateway";
       partOf = [
@@ -534,10 +536,12 @@ in
       ];
       wantedBy = [ "losos-schizo.target" ];
       requires = [
+        "losos-schizo-hold.service"
         "losos-schizo-network.service"
         "losos-service-machine-${name}.service"
       ];
       after = [
+        "losos-schizo-hold.service"
         "losos-schizo-network.service"
         "losos-service-machine-${name}.service"
         "losos-vm-call-relay.service"
@@ -560,12 +564,10 @@ in
         }
         attach ${schizoAddresses.inside.bridge} ${addresses.tor.mac}
         attach ${schizoAddresses.uplink.bridge} ${addresses.torext.mac}
-        touch ${share}/schizo
         # Within seconds by itself; at once if the machine answers.
         losos-vm-call call net-apply || true
       '';
       preStop = ''
-        rm -f ${share}/schizo
         losos-vm-call call net-apply || true
         virsh -q detach-interface ${name} network --mac ${addresses.tor.mac} --live || true
         virsh -q detach-interface ${name} network --mac ${addresses.torext.mac} --live || true

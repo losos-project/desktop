@@ -18,6 +18,7 @@
     ./nvidia.nix
     ./system-control.nix
     ./admin-call.nix
+    ./adblock-own.nix
     ./libvirt.nix
     ./machine-labels.nix
     ./machines.nix

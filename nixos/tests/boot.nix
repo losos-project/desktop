@@ -224,6 +224,14 @@ in
               "busctl call io.losos.Security1 /io/losos/Security1 "
               "org.freedesktop.DBus.Introspectable Introspect"
           )
+          # The service itself may not read this one (services.nix).
+          import json
+          report = json.loads(machine.succeed(
+              "busctl --json=short call io.losos.Security1 /io/losos/Security1 "
+              "io.losos.Security1 GetHostSecurityAttrs"
+          ))["data"][0]
+          jit = [a for a in report if a["AppstreamId"]["data"].endswith("BpfJitHarden")][0]
+          assert jit["Flags"]["data"] & 1, jit
 
       with subtest("An update's Limine replaces the one on the ESP"):
           # losos-limine-update runs once the bless has, and records what it
@@ -259,7 +267,6 @@ in
           # What derisk's System page reads and starts (secure-boot.nix).
           # Taken back at the end, or MokManager would wait at the
           # reboots below for someone to type the code.
-          import json
           status = json.loads(machine.succeed("losos-secure-boot"))
           assert status == {"secure_boot": False, "key": "missing", "code": None}, status
           machine.succeed("systemctl start losos-secure-boot-enroll.service")

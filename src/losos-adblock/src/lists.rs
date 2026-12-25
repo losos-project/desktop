@@ -5,8 +5,8 @@
 //! The configuration is two files of one entry per line, `#` for comments:
 //! `lists`, the URLs (or absolute paths) of the filter lists, and `allow`,
 //! domains never to block. The OS writes them to /etc/losos-adblock from
-//! `losos.adblock` (nixos/modules/adblock.nix); the same names in the state
-//! directory add to them, for an administrator on a running system.
+//! `losos.adblock` (nixos/modules/adblock.nix); a person's own, in the state
+//! directory (own.rs), add to them.
 
 mod compile;
 mod fetch;
@@ -15,8 +15,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub use compile::compile;
+pub use compile::{compile, read_source};
 pub use fetch::update;
+
+use crate::own::Own;
 
 /// Where the configuration and the compiled output live.
 #[derive(Clone, Debug)]
@@ -43,11 +45,11 @@ impl Paths {
     }
 }
 
-/// The entries of a config file in `config` and the same name in `state`.
-fn entries(paths: &Paths, name: &str) -> Vec<String> {
+/// The entries of the OS's file `name` and of the person's `own`.
+fn entries(paths: &Paths, name: &str, own: Own) -> Vec<String> {
     let mut out = Vec::new();
-    for dir in [&paths.config, &paths.state] {
-        let Ok(text) = fs::read_to_string(dir.join(name)) else {
+    for file in [paths.config.join(name), own.file(paths)] {
+        let Ok(text) = fs::read_to_string(file) else {
             continue;
         };
         for line in text.lines() {

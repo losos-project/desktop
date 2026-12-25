@@ -15,9 +15,16 @@
 # enabled it puts pam_systemd_home into all four management groups of every
 # service, which is the condition for a login to actually open the home area
 # rather than succeed and find it locked.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
+  imports = [ ./admin-call.nix ];
+
   services.homed = {
     enable = true;
 
@@ -39,6 +46,22 @@
   # replaced it with derisk's pages, which always make the first user an
   # administrator, and keeps the wizard only as a fallback for a machine
   # derisk cannot draw on.
+
+  # Adding someone, renaming them and saying who is an administrator
+  # (docs/users.md). It takes a name, a password and a role; where the home
+  # goes and its groups are this computer's to say.
+  losos.adminCalls.losos-account = {
+    command = "${pkgs.losos-login-bridge}/libexec/losos-account";
+    verbs = [
+      "create"
+      "rename"
+      "administrator"
+      "standard"
+    ];
+    purpose = "add or change an account";
+    # homectl and userdbctl.
+    path = [ config.systemd.package ];
+  };
 
   # The homed module turns on userdbd, which serves homed's records over
   # Varlink, and NixOS's nscd (nsncd, a stateless forwarder), through which

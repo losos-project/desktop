@@ -6,8 +6,9 @@
 //! a branch deleted at home is deleted on the box, so the box's copy is a
 //! mirror. What is not committed yet goes too, as one commit on the branch
 //! `losos-backup/uncommitted`: the work tree, untracked files included but
-//! not ignored ones, on top of `HEAD`. It is made with an index of its own,
-//! so the repository's index, branches and stash stay as they were.
+//! not ignored ones, on top of `HEAD`. It is made in a scratch repository
+//! ([`crate::scratch`]), so the repository's index, branches and stash stay
+//! as they were, and nothing its configuration names is run.
 //!
 //! The configs (`~/.config` and the home's dotfiles, [`crate::walk::is_config`])
 //! go to a repository of their own, `<computer>-config`, as a history: a
@@ -18,7 +19,7 @@
 //! git does the pushing, with everything it needs in its environment
 //! rather than its command line, which other accounts can read: the token,
 //! the box's certificate as the only CA, and the box's name pinned to the
-//! address the run goes through. The repository's own hooks do not run.
+//! address the run goes through.
 //! Git LFS objects go up through LFS's batch API after the push.
 
 use std::{
@@ -31,7 +32,7 @@ use std::{
 
 use serde_json::{json, Value};
 
-use crate::{boxes::Route, cloud::basic, encode_segment, walk::Repo, Error};
+use crate::{boxes::Route, cloud::basic, encode_segment, scratch::Scratch, walk::Repo, Error};
 
 /// The branch uncommitted work is pushed to.
 pub const UNCOMMITTED: &str = "losos-backup/uncommitted";
@@ -228,6 +229,8 @@ impl<'a> Forge<'a> {
             ),
             ("credential.helper", String::new()),
             ("core.hooksPath", "/dev/null".to_owned()),
+            // Or git runs itself in the submodules, if the person set it to.
+            ("push.recurseSubmodules", "no".to_owned()),
         ];
         let mut env = vec![
             ("GIT_TERMINAL_PROMPT".to_owned(), "0".to_owned()),
@@ -243,19 +246,18 @@ impl<'a> Forge<'a> {
     /// Pushes `repo` to `name`, made first if need be. Returns whether
     /// there was anything to push: a repository with no commit has not.
     pub fn push(&self, repo: &Repo, name: &str, host: &str, scratch: &Path) -> Result<bool, Error> {
-        let local: BTreeSet<String> = git(
-            &repo.path,
-            &[
-                "for-each-ref",
-                "--format=%(refname)",
-                "refs/heads",
-                "refs/tags",
-            ],
-            &[],
-        )?
-        .lines()
-        .map(str::to_owned)
-        .collect();
+        let scratch = Scratch::of(repo, scratch)?;
+        let list = [
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/heads",
+            "refs/tags",
+        ];
+        let local: BTreeSet<String> = scratch
+            .git(&list, &[])?
+            .lines()
+            .map(str::to_owned)
+            .collect();
         if local.is_empty() {
             return Ok(false);
         }
@@ -265,7 +267,8 @@ impl<'a> Forge<'a> {
         )?;
         let url = self.url(name);
         let env = self.env();
-        let remote: BTreeSet<String> = git(&repo.path, &["ls-remote", "--heads", &url], &env)?
+        let remote: BTreeSet<String> = scratch
+            .git(&["ls-remote", "--heads", &url], &env)?
             .lines()
             .filter_map(|l| l.split_whitespace().nth(1))
             .map(str::to_owned)
@@ -275,11 +278,7 @@ impl<'a> Forge<'a> {
             "+refs/tags/*:refs/tags/*".to_owned(),
         ];
         let uncommitted = format!("refs/heads/{UNCOMMITTED}");
-        match (!repo.bare)
-            .then(|| snapshot(repo, host, scratch))
-            .transpose()?
-            .flatten()
-        {
+        match scratch.snapshot(host)? {
             Some(commit) => refspecs.push(format!("+{commit}:{uncommitted}")),
             None if remote.contains(&uncommitted) => refspecs.push(format!(":{uncommitted}")),
             None => {}
@@ -292,25 +291,26 @@ impl<'a> Forge<'a> {
         }
         let mut args = vec!["push", "--porcelain", "--quiet", url.as_str()];
         args.extend(refspecs.iter().map(String::as_str));
-        git(&repo.path, &args, &env)?;
-        self.push_lfs(repo, &url)?;
+        scratch.git(&args, &env)?;
+        self.push_lfs(&scratch, &url)?;
         Ok(true)
     }
 
-    /// Uploads the Git LFS objects `repo` holds that the box lacks, through
+    /// Uploads the Git LFS objects of a repository that the box lacks, through
     /// LFS's batch API on `url`, so a repository using LFS is whole on the
     /// box rather than pointers to files only this computer has. With the
     /// pinned agent rather than git-lfs, which would resolve the box's name
     /// itself and trust the system's CAs instead of the box's certificate.
     /// Every object in the local store goes up, those of other branches
     /// too; the box answers for those it has without an upload.
-    fn push_lfs(&self, repo: &Repo, url: &str) -> Result<(), Error> {
-        let git_dir = if repo.bare {
-            repo.path.clone()
-        } else {
-            repo.path.join(".git")
-        };
-        let objects = lfs_objects(&git_dir.join("lfs/objects"))?;
+    fn push_lfs(&self, scratch: &Scratch, url: &str) -> Result<(), Error> {
+        let mut objects = Vec::new();
+        for store in scratch.lfs_stores() {
+            objects.extend(lfs_objects(&store)?);
+        }
+        // The same object in both is asked about once.
+        objects.sort();
+        objects.dedup_by(|a, b| a.0 == b.0);
         if objects.is_empty() {
             return Ok(());
         }
@@ -544,7 +544,7 @@ impl Forge<'_> {
             list.push(0);
             list
         });
-        git_with(
+        git_bytes(
             home,
             &["update-index", "--add", "-z", "--stdin"],
             &tree_env,
@@ -584,7 +584,7 @@ impl Forge<'_> {
 }
 
 /// Who the backups' own commits are by.
-fn ident(host: &str) -> [(String, String); 4] {
+pub(crate) fn ident(host: &str) -> [(String, String); 4] {
     [
         ("GIT_AUTHOR_NAME".to_owned(), "LosOS backup".to_owned()),
         ("GIT_AUTHOR_EMAIL".to_owned(), format!("backup@{host}")),
@@ -593,61 +593,19 @@ fn ident(host: &str) -> [(String, String); 4] {
     ]
 }
 
-/// A commit of the work tree as it is, on top of `HEAD`, when it differs
-/// from `HEAD`; made with a copy of the index in `scratch`, so nothing of
-/// the repository's own changes.
-fn snapshot(repo: &Repo, host: &str, scratch: &Path) -> Result<Option<String>, Error> {
-    let status = git(
-        &repo.path,
-        &["status", "--porcelain", "--untracked-files=normal"],
-        &[],
-    )?;
-    if status.trim().is_empty()
-        || git(
-            &repo.path,
-            &["rev-parse", "--verify", "--quiet", "HEAD"],
-            &[],
-        )
-        .is_err()
-    {
-        return Ok(None);
-    }
-    fs::create_dir_all(scratch)?;
-    let index = scratch.join("index");
-    let own = git(&repo.path, &["rev-parse", "--git-path", "index"], &[])?;
-    let own = repo.path.join(own.trim());
-    if own.exists() {
-        fs::copy(&own, &index)?;
-    } else {
-        let _ = fs::remove_file(&index);
-    }
-    let index_env = [("GIT_INDEX_FILE".to_owned(), index.display().to_string())];
-    let result = (|| {
-        git(&repo.path, &["add", "--all"], &index_env)?;
-        let tree = git(&repo.path, &["write-tree"], &index_env)?;
-        let message = format!("Uncommitted changes in ~/{} on {host}", repo.rel);
-        git(
-            &repo.path,
-            &["commit-tree", tree.trim(), "-p", "HEAD", "-m", &message],
-            &ident(host),
-        )
-    })();
-    let _ = fs::remove_file(&index);
-    Ok(Some(result?.trim().to_owned()))
-}
-
 /// Runs git in `dir` with `env` added, and returns what it printed.
-fn git(dir: &Path, args: &[&str], env: &[(String, String)]) -> Result<String, Error> {
-    git_with(dir, args, env, None)
+pub(crate) fn git(dir: &Path, args: &[&str], env: &[(String, String)]) -> Result<String, Error> {
+    let out = git_bytes(dir, args, env, None)?;
+    Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
-/// [`git`], with `input` on its standard input.
-fn git_with(
+/// [`git`], with `input` on its standard input and its output as it is.
+pub(crate) fn git_bytes(
     dir: &Path,
     args: &[&str],
     env: &[(String, String)],
     input: Option<&[u8]>,
-) -> Result<String, Error> {
+) -> Result<Vec<u8>, Error> {
     let mut child = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -680,7 +638,7 @@ fn git_with(
     }
     let output = child.wait_with_output()?;
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+        Ok(output.stdout)
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let reason = stderr
@@ -762,59 +720,5 @@ mod tests {
     fn takes_a_number_when_both_names_are_taken() {
         let taken: BTreeSet<String> = ["a".into(), "b-a".into()].into();
         assert_eq!(repo_name("b/a", &taken), "b-a-2");
-    }
-
-    /// A repository with a commit, a change to it, an untracked file and an
-    /// ignored one: the snapshot holds the first two and leaves the
-    /// repository's own index alone.
-    #[test]
-    fn snapshots_uncommitted_work_without_touching_the_index() {
-        let Ok(_) = Command::new("git").arg("--version").output() else {
-            return;
-        };
-        let dir = std::env::temp_dir().join(format!("losos-backup-git-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let ident = [
-            ("GIT_AUTHOR_NAME".to_owned(), "t".to_owned()),
-            ("GIT_AUTHOR_EMAIL".to_owned(), "t@t".to_owned()),
-            ("GIT_COMMITTER_NAME".to_owned(), "t".to_owned()),
-            ("GIT_COMMITTER_EMAIL".to_owned(), "t@t".to_owned()),
-        ];
-        git(&dir, &["init", "-q", "-b", "main"], &[]).unwrap();
-        fs::write(dir.join("a.txt"), "one").unwrap();
-        fs::write(dir.join(".gitignore"), "build/\n").unwrap();
-        git(&dir, &["add", "."], &[]).unwrap();
-        git(&dir, &["commit", "-q", "-m", "first"], &ident).unwrap();
-        let repo = Repo {
-            path: dir.clone(),
-            rel: "src/t".into(),
-            bare: false,
-        };
-        let scratch = dir.join("../losos-backup-git-scratch");
-        assert_eq!(snapshot(&repo, "pc", &scratch).unwrap(), None);
-        fs::write(dir.join("a.txt"), "two").unwrap();
-        fs::write(dir.join("new.txt"), "new").unwrap();
-        fs::create_dir_all(dir.join("build")).unwrap();
-        fs::write(dir.join("build/out"), "ignored").unwrap();
-        let before = git(&dir, &["status", "--porcelain"], &[]).unwrap();
-        let commit = snapshot(&repo, "pc", &scratch).unwrap().unwrap();
-        assert_eq!(git(&dir, &["status", "--porcelain"], &[]).unwrap(), before);
-        let files = git(&dir, &["ls-tree", "-r", "--name-only", &commit], &[]).unwrap();
-        assert_eq!(
-            files.lines().collect::<Vec<_>>(),
-            [".gitignore", "a.txt", "new.txt"]
-        );
-        assert_eq!(
-            git(&dir, &["show", &format!("{commit}:a.txt")], &[]).unwrap(),
-            "two"
-        );
-        assert_eq!(
-            git(&dir, &["log", "-1", "--format=%s", &commit], &[])
-                .unwrap()
-                .trim(),
-            "Uncommitted changes in ~/src/t on pc"
-        );
-        fs::remove_dir_all(&dir).unwrap();
     }
 }

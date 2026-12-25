@@ -165,7 +165,7 @@ Such a job runs no shell and no other action. Its steps are only these:
 | Step | `with:` | What the computer does |
 |---|---|---|
 | `losos/desktop-status` | | Says its version, update channel and company accounts |
-| `losos/desktop-update` | | Runs `systemd-sysupdate` now |
+| `losos/desktop-update` | | Installs the newest version for the next boot, and fails if that fails |
 | `losos/desktop-reboot` | | Restarts a minute after the job ends |
 | `losos/desktop-channel` | `channel` | Follows another update channel (`losos-update-channel@`) |
 | `losos/desktop-lock` | `user` | Locks a company account |

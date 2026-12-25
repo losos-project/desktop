@@ -1,12 +1,12 @@
-//! Schizo mode, as the box hands it to this computer (docs/company.md,
-//! dasmatus/losos `backend/src/schizo.rs`).
+//! Schizo mode, as the box hands it to this computer (dasmatus/losos
+//! `backend/src/schizo.rs`). **Not connected yet: nothing calls [`step`]**,
+//! so a joined computer does not follow its box (docs/not-done.md).
 //!
-//! The owner turns schizo mode on once, on their box. Every computer the
-//! box's LosOS Login manages then follows: each checks in on the sync
-//! pass's timer with its directory token, is told whether schizo mode is
-//! on, and turns its own Tor gateway ([`crate::sync`] calls [`step`]) on or
-//! off to match. So the owner flips every company computer to Tor, and back,
-//! from one switch.
+//! Before it is, [`apply`] must turn off only what it turned on itself:
+//! the box answers "off" when it knows nothing of schizo mode, and the
+//! person's own choice would end with it, their traffic leaving Tor unasked.
+//! [`local`] also has to read the flag as nixos/modules/schizo.nix leaves it,
+//! an empty file that is there or not.
 //!
 //! The check-in is `POST /api/login-devices/self`, authenticated by the
 //! directory token ([`crate::DIRECTORY_TOKEN_FILE`]) as a Bearer, which
@@ -126,10 +126,10 @@ pub fn apply(policy: &Policy, flag: &Path, switch: &str) -> Result<bool, Error> 
     Ok(true)
 }
 
-/// One sync pass's schizo step: check in and follow the setting. Called from
-/// [`crate::sync`] after it has the joined box and the directory token, so
-/// it adds no second timer. A box that is out of reach is not an error the
-/// pass should fail on, so the caller logs it and carries on.
+/// One sync pass's schizo step: check in and follow the setting. It is for
+/// [`crate::sync`] to call once it has the joined box and the directory
+/// token. A box that is out of reach is not an error the pass should fail
+/// on, so the caller logs it and carries on.
 pub fn step(joined: &Joined, token: &str, flag: &Path, onion: Option<&str>) -> Result<bool, Error> {
     let policy = check_in(joined, token, onion)?;
     apply(&policy, flag, SWITCH)

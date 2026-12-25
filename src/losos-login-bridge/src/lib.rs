@@ -19,7 +19,11 @@
 //! homed keeps each home a LUKS volume whose key is the password, so the
 //! password has to reach homed as the person types it; nothing here keeps
 //! a copy.
+//!
+//! `losos-account` makes and changes the other accounts through the same
+//! homed code ([`account`], docs/users.md).
 
+pub mod account;
 pub mod homed;
 pub mod join;
 pub mod login;
@@ -38,8 +42,8 @@ pub const STATE_DIR: &str = "/var/lib/losos-login-bridge";
 pub const JOINED_FILE: &str = "/var/lib/losos-login-bridge/joined.json";
 /// The computer's own token for the box's people list
 /// (`GET /api/directory/people`), which joining got: root's alone, 0600.
-/// The sync pass also checks in for schizo mode with it, and `leave`
-/// deletes it with [`JOINED_FILE`].
+/// [`schizo`] is to check in with it too, and `leave` deletes it with
+/// [`JOINED_FILE`].
 pub const DIRECTORY_TOKEN_FILE: &str = "/var/lib/losos-login-bridge/directory-token";
 /// The join service's socket, which any local user may open; the service
 /// asks polkit about each caller.

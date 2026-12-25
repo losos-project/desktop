@@ -28,10 +28,9 @@ use miette::{bail, miette, IntoDiagnostic, WrapErr};
 use tracing_subscriber::EnvFilter;
 
 use losos_gaming::domain::{self, Os, Screen, Spec};
+use losos_gaming::reserve::Reservation;
 use losos_gaming::{defined, gpu, host, linux};
 
-/// Which card goes, kept across boots.
-const RESERVED: &str = "/var/lib/losos-gaming/gpu";
 /// What `bind` moved this boot, one PCI function a line.
 const BOUND: &str = "/run/losos-gaming/functions";
 /// The functions the peripherals router keeps for the host.
@@ -58,7 +57,7 @@ fn main() -> miette::Result<()> {
         Some("gpus") => {
             let gpus = gpu::gpus(sys, &keep);
             if args.iter().any(|a| a == "--json") {
-                let reserved = reserved();
+                let reserved = Reservation::read();
                 let chosen = gpu::choose(&gpus).map(|g| g.function.address.clone());
                 let json = serde_json::json!({
                     "reserved": reserved,
@@ -97,31 +96,10 @@ fn main() -> miette::Result<()> {
             let Some(address) = args.get(1) else {
                 bail!("usage: losos-gaming reserve <address>|none");
             };
-            if address == "none" {
-                return match std::fs::remove_file(RESERVED) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e).into_diagnostic(),
-                    _ => Ok(()),
-                };
-            }
-            let gpus = gpu::gpus(sys, &keep);
-            let Some(card) = gpus.iter().find(|g| &g.function.address == address) else {
-                bail!("{address} is not a graphics card on this PC");
-            };
-            if let Err(why) = &card.takes {
-                bail!("{address} cannot go to a machine: {why}");
-            }
-            if gpus.len() < 2 {
-                bail!("this PC has one graphics card, which the desktop needs");
-            }
-            if let Some(dir) = Path::new(RESERVED).parent() {
-                std::fs::create_dir_all(dir).into_diagnostic()?;
-            }
-            std::fs::write(RESERVED, format!("{address}\n")).into_diagnostic()?;
-            tracing::info!(address, "goes to the gaming machine from the next boot");
-            Ok(())
+            Reservation::change(address, &gpu::gpus(sys, &keep))
         }
         Some("bind") => {
-            let Some(address) = reserved() else {
+            let Some(address) = Reservation::read() else {
                 return Ok(());
             };
             // Never fails the boot: the card stays on the host and the
@@ -294,7 +272,7 @@ fn main() -> miette::Result<()> {
             Ok(())
         }
         Some("status") => {
-            match reserved() {
+            match Reservation::read() {
                 Some(address) => println!("Reserved for the gaming machine: {address}"),
                 None => println!("No card is reserved for the gaming machine."),
             }
@@ -396,12 +374,6 @@ fn create_linux_in(sys: &Path, disk_gib: u64, scratch: &Path) -> miette::Result<
     Ok(())
 }
 
-/// The card reserved for the machine, if one is.
-fn reserved() -> Option<String> {
-    let text = std::fs::read_to_string(RESERVED).ok()?;
-    Some(text.trim().to_owned()).filter(|s| !s.is_empty())
-}
-
 /// The CD volumes `create` uploaded.
 fn installed_media() -> Vec<String> {
     let list = virsh(&["vol-list", "--pool", "default", "--name"]).unwrap_or_default();
@@ -426,8 +398,8 @@ fn spec(
     let functions: Vec<String> = std::fs::read_to_string(BOUND)
         .map_err(|_| {
             miette!(
-                "no graphics card was moved to vfio-pci this boot: reserve one in Settings, \
-                 or with `losos-system start losos-gaming-reserve@<address>`, and restart \
+                "no graphics card was moved to vfio-pci this boot: reserve one with \
+                 `losos-system start losos-gaming-reserve@<address>`, and restart \
                  (`losos-gaming gpus` lists them)"
             )
         })?

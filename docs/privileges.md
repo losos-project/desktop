@@ -18,9 +18,11 @@ that asks for an administrator, by having one type their password in
 | Change the [update cadence](releases.md#choosing-a-cadence) | Settings › System | `losos-system start losos-update-channel@…` |
 | Enroll the [Secure Boot](secure-boot.md) key, or take that back | Settings › System | `losos-system start losos-secure-boot-enroll` or `-cancel` |
 | Reserve the graphics card for the [gaming machine](gaming-machine.md) | Terminal | `losos-system start losos-gaming-reserve@…` |
+| Add a [network share](files-machine.md#network-shares), while the machine for them is off | `losos-shares add` | `losos-system start losos-shares-wanted` |
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
 | Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |
+| Add or remove a [block list, an exception or a DNS server](adblock.md#lists) of your own | `losos-adblock list\|allow\|server` | `losos-admin-call`, which asks every time |
 | Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call`, which asks every time |
 | Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call`, which asks every time |
 | Reset the computer | Settings › System | `systemctl start factory-reset.target`, which asks every time |
@@ -91,14 +93,14 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
 | `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |
 | `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |
-| `losos-schizo*`, `losos-net-*`, `losos-network-links`, `losos-vpn-network`, `losos-edge-*`, `losos-machine-labels*`, `losos-boxes-dns` | change routes, firewall rules and bridges |
+| `losos-schizo*`, `losos-net-*`, `losos-network-links`, `losos-vpn-*`, `losos-edge-*`, `losos-machine-labels*`, `losos-boxes-dns` | change routes, firewall rules and bridges |
 | `losos-vm-call-relay`, `losos-portal-relay` | call the machines from ports only root may use |
 | `losos-agent-machine-tools@` | passes a request of an Agent's machine on as the person whose machine it is |
 | `losos-login-bridge*` | make and lock company accounts |
 | `losos-focus@` | freezes the system's background work |
 | `ollama-way-out` | carries the model server's downloads out of the network it is alone in |
 | `losos-security` | reads the firmware's and kernel's settings, with no capabilities |
-| `losos-admin-call-*` | run `losos-vpn` and `losos-edge` for an administrator |
+| `losos-admin-call-*` | run `losos-vpn`, `losos-edge`, `losos-adblock` and `losos-account` for an administrator |
 
 These programs carry root or one of its capabilities whoever starts them:
 `mount`, `umount`, `fusermount3`, `newgrp`, `sg`, `unix_chkpwd`, `pkexec` and

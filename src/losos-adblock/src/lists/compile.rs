@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use tracing::{info, warn};
 
 use super::{entries, slug, write_atomic, Paths};
+use crate::own::Own;
 use crate::rules::{self, Blocklist, Rule};
 use crate::Error;
 
@@ -16,7 +17,7 @@ use crate::Error;
 const RULES_PER_SET: usize = 100_000;
 
 /// The text of a source as last fetched, or of a local file.
-fn read_source(paths: &Paths, source: &str) -> Option<String> {
+pub fn read_source(paths: &Paths, source: &str) -> Option<String> {
     let path = if source.starts_with('/') {
         PathBuf::from(source)
     } else {
@@ -30,7 +31,7 @@ pub fn compile(paths: &Paths) -> Result<(), Error> {
     let mut dns = Blocklist::default();
     let mut webkit: BTreeMap<String, String> = BTreeMap::new();
 
-    let allow: Vec<String> = entries(paths, "allow")
+    let allow: Vec<String> = entries(paths, "allow", Own::Allow)
         .iter()
         .filter_map(|d| rules::domain(d))
         .collect();
@@ -51,7 +52,7 @@ pub fn compile(paths: &Paths) -> Result<(), Error> {
         }));
     }
 
-    for source in entries(paths, "lists") {
+    for source in entries(paths, "lists", Own::List) {
         let Some(text) = read_source(paths, &source) else {
             warn!(%source, "not fetched yet; skipped");
             continue;
