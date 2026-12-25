@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
-use super::{Placed, Router, Source};
+use super::{Delivery, Placed, Router, Source};
 use crate::ports;
 use crate::route::Route;
 use crate::uevent;
@@ -130,14 +130,8 @@ impl Router {
             self.placed.insert(
                 (Source::Host, name),
                 Placed {
-                    device,
-                    route,
-                    machine: None,
-                    disposable: None,
-                    pending: false,
                     parked: true,
-                    attached: false,
-                    relaying: false,
+                    ..Placed::new(device, route)
                 },
             );
             return;
@@ -151,14 +145,8 @@ impl Router {
             self.placed.insert(
                 (Source::Host, name),
                 Placed {
-                    device,
-                    route,
-                    machine: None,
-                    disposable: None,
-                    pending: false,
-                    parked: false,
-                    attached: true,
-                    relaying: false,
+                    delivery: Delivery::Direct,
+                    ..Placed::new(device, route)
                 },
             );
             return;

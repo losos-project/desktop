@@ -18,8 +18,10 @@ use crate::host::connect_when_up;
 use crate::splice::splice;
 use crate::vsock;
 
+pub use account::Account;
 pub use user::User;
 
+mod account;
 mod user;
 
 /// A socket on the host for a port of the machine's, one for each machine
@@ -53,6 +55,7 @@ struct Held {
 
 impl Bridged {
     /// `bridge`'s socket for machine `cid`, called `name`.
+    #[must_use]
     pub fn open(bridge: &Bridge, cid: u32, name: &str) -> Bridged {
         let bridged = Bridged {
             path: bridge.dir.join(name),
@@ -155,7 +158,7 @@ impl Bridge {
                 return !held.closed;
             }
             let Ok(conn) = conn else { continue };
-            if !User::peer(&conn).is_ok_and(|peer| self.user.admits(peer, front)) {
+            if !Account::peer(&conn).is_ok_and(|peer| self.user.admits(peer.uid, front)) {
                 warn!(path = %path.display(), "refused: not who the socket is for");
                 continue;
             }

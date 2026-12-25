@@ -14,7 +14,7 @@ use super::v4l2::{
     CTL_ADD, CTL_REMOVE, DQEVENT, EVENT_CLIENT_USAGE, EVENT_SUB_FL_SEND_INITIAL, FIELD_NONE,
     PIX_FMT_YUYV, SUBSCRIBE_EVENT, S_FMT,
 };
-use super::{FRAME, HEIGHT, WIDTH};
+use super::{HEIGHT, WIDTH};
 
 /// One v4l2loopback device, removed when this is dropped.
 pub(super) struct Loopback {
@@ -43,7 +43,7 @@ impl Loopback {
             announce_all_caps: 0,
         };
         config.card_label[..label.len()].copy_from_slice(label.as_bytes());
-        let nr = ioctl(&control, CTL_ADD, &mut config)?;
+        let nr = ioctl(&control, CTL_ADD, &raw mut config)?;
         Ok(Loopback { control, nr })
     }
 
@@ -70,12 +70,12 @@ pub(super) fn set_format(video: &File) -> io::Result<()> {
         pixelformat: PIX_FMT_YUYV,
         field: FIELD_NONE,
         bytesperline: WIDTH * 2,
-        sizeimage: FRAME as u32,
+        sizeimage: WIDTH * HEIGHT * 2,
         colorspace: COLORSPACE_SRGB,
         rest: [0; 5],
         _union: [0; 200 - 48],
     };
-    ioctl(video, S_FMT, &mut format).map(drop)
+    ioctl(video, S_FMT, &raw mut format).map(drop)
 }
 
 pub(super) fn subscribe(video: &File) -> io::Result<()> {
@@ -85,7 +85,7 @@ pub(super) fn subscribe(video: &File) -> io::Result<()> {
         flags: EVENT_SUB_FL_SEND_INITIAL,
         reserved: [0; 5],
     };
-    ioctl(video, SUBSCRIBE_EVENT, &mut sub).map(drop)
+    ioctl(video, SUBSCRIBE_EVENT, &raw mut sub).map(drop)
 }
 
 /// Writes one frame to the device, which is one write: v4l2loopback takes
@@ -102,7 +102,8 @@ pub(super) fn used(video: &File, wait: Duration) -> io::Result<Option<bool>> {
         events: libc::POLLPRI,
         revents: 0,
     };
-    let n = unsafe { libc::poll(&mut poll, 1, wait.as_millis() as libc::c_int) };
+    let wait = libc::c_int::try_from(wait.as_millis()).unwrap_or(libc::c_int::MAX);
+    let n = unsafe { libc::poll(&raw mut poll, 1, wait) };
     if n < 0 {
         let e = io::Error::last_os_error();
         return if e.kind() == io::ErrorKind::Interrupted {
@@ -118,7 +119,7 @@ pub(super) fn used(video: &File, wait: Duration) -> io::Result<Option<bool>> {
         // last, which says none are left.
         loop {
             let mut event: Event = unsafe { std::mem::zeroed() };
-            ioctl(video, DQEVENT, &mut event)?;
+            ioctl(video, DQEVENT, &raw mut event)?;
             if event.kind == EVENT_CLIENT_USAGE {
                 last = Some(event.data[0] > 0);
             }

@@ -26,7 +26,7 @@ impl Router {
         route(device, modules.iter().map(String::as_str))
     }
 
-    pub(super) fn start(&self, unit: &str) {
+    pub(super) fn start(unit: &str) {
         if let Err(e) = machines::unit("start", unit) {
             warn!(unit, error = %e, "cannot start a machine");
         }
@@ -44,7 +44,7 @@ impl Router {
         };
         if let Some(m) = fixed {
             let m = m.clone();
-            self.start(&m.unit);
+            Self::start(&m.unit);
             return Ok((m.name, m.cid, None));
         }
         let cid = self
