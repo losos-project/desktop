@@ -57,8 +57,9 @@ without it. Then it:
    own with the file swapped, so it points at the same disk in the same way.
    Some Windows updates and some firmware put Windows Boot Manager first
    again. Every LosOS start that reaches `boot-complete.target` moves the
-   LosOS entry back to the front, through `losos-boot-order` in `limine.nix`,
-   and Limine's menu offers Windows from LosOS's first boot on.
+   LosOS entry back to the front, through `losos-boot-order` in
+   `limine-boot-order.nix`, and Limine's menu offers Windows from LosOS's first
+   boot on.
 9. Offers to restart.
 
 If any step after the shrink fails, it removes what it added and gives C:

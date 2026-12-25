@@ -40,7 +40,7 @@
       };
       users.users.bob.isNormalUser = true;
       services.getty.autologinUser = "alice";
-      # As desktop.nix has it, for removable drives.
+      # As desktop-services.nix has it, for removable drives.
       services.udisks2.enable = true;
 
       # A switch as schizo mode's is: a unit that changes a file.

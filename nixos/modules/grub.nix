@@ -55,7 +55,7 @@ in
 
     losos.common.bootAssessment = {
       enable = true;
-      # derisk-display-manager.service, by its alias (desktop.nix).
+      # derisk-display-manager.service, by its alias (display-manager.nix).
       healthGate.units = [ "display-manager.service" ];
     };
 

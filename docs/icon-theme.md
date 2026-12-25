@@ -16,7 +16,7 @@ reads, in `src/theme.rs`:
   `org.gnome.desktop.interface icon-theme` whenever the GNOME schemas are
   installed, as they are for any app nixpkgs wraps. So derisk also writes
   that key with `dconf`, which `programs.dconf` in
-  `nixos/modules/desktop.nix` provides. Without it GSettings answers with its
+  `nixos/modules/desktop-services.nix` provides. Without it GSettings answers with its
   default, Adwaita, and GTK apps used to ignore derisk's theme. Running apps
   follow a change.
 - **Qt 5 and 6** ask their platform theme. In a session that is neither

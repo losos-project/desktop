@@ -138,7 +138,8 @@ must cut the host off), and the machine destroyed mid-download.
 
 | Piece | Where |
 | --- | --- |
-| The machine, the host's links, nmcli, schizo mode | `nixos/modules/network-machine.nix`, `schizo-hold.nix` |
+| The machine, and what losos-netd reads there | `nixos/modules/network-machine.nix`, `network-machine-netd.nix` |
+| The host's links and DNS, nmcli, schizo mode | `nixos/modules/network-machine-links.nix`, `network-machine-dns.nix`, `network-machine-calls.nix`, `network-machine-schizo.nix`, `schizo-hold.nix` |
 | Handing PCI devices to a machine | `nixos/modules/passthrough.nix`, `losos-passthrough.sh` |
 | BusyBox machines and the host's modules in them | `nixos/modules/busybox-guests.nix`, `busybox-host-kernel.nix` |
 | Booting and following service machines | `nixos/modules/service-machines.nix` |

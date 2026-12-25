@@ -95,7 +95,8 @@ mod tests {
     use crate::release::Source;
 
     // nightly 20261007.102859's manifest and the signature CI made over it,
-    // and nixos/keys/update-signing.asc dearmored, as options.nix does.
+    // and nixos/keys/update-signing.asc dearmored, as release-options.nix
+    // does.
     const KEYRING: &[u8] = include_bytes!("../tests/data/import-pubring.gpg");
     const MANIFEST: &[u8] = include_bytes!("../tests/data/SHA256SUMS");
     const SIGNATURE: &[u8] = include_bytes!("../tests/data/SHA256SUMS.gpg");

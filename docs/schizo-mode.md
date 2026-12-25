@@ -14,8 +14,9 @@ losos-schizo status   # mode=, gateway= and tor= lines
 ```
 
 The setting is the file `/var/lib/losos/schizo`, so it survives restarts and
-updates. The host side is `nixos/modules/schizo.nix` and the gateway is
-`nixos/guest/tor-gateway.nix`.
+updates. The host side is `nixos/modules/schizo.nix`, with the kill switch,
+the route and the command in `schizo-kill-switch.nix`, `schizo-network.nix` and
+`schizo-command.nix` beside it. The gateway is `nixos/guest/tor-gateway.nix`.
 
 > [!WARNING]
 > Schizo mode hides where your connections come from. It doesn't make a browser
@@ -179,7 +180,7 @@ routes for the host and every machine. It is then also the gateway's router on
 `losos-torext` and the host's way to it on `losos-tor`, and it handles routing,
 DNS and MAC addresses itself while schizo mode is on. The host's two bridges
 then carry no host address, and its kill switch lets out only traffic to the
-network machine. `schizo.nix` reads `losos.machines.network.enable` to tell
+network machine. `schizo-host.nix` reads `losos.machines.network.enable` to tell
 which case applies.
 
 So the network machine has to know the mode, or it would let the host's

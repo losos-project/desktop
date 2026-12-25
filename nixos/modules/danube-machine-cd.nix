@@ -1,0 +1,140 @@
+# The Danube machine's provisioning CD (danube-machine.nix), labelled cidata
+# for cloud-init: what it runs, the guest-run it installs, the desktop files,
+# and the sources and vendored crates the browser builds from.
+{
+  lib,
+  pkgs,
+  # The machine's name.
+  machine,
+}:
+
+let
+  # The component sources, at the commits flake.lock pins (sources.nix).
+  sources = import ../pkgs/sources.nix;
+
+  # Danube's sources as the machine builds them, laid out as the paths in
+  # Cargo.toml expect: the browser at src/danube, the mcsapi crates it
+  # reaches by path at components/mcsapi, and the crates of Cargo.lock
+  # vendored, so the build needs no network and is the release's own pins.
+  danubeSrc = lib.fileset.toSource {
+    root = ../..;
+    fileset = ../../src/danube;
+  };
+  vendor = pkgs.rustPlatform.importCargoLock {
+    lockFile = ../../src/danube/Cargo.lock;
+    # The window is gpui, which Cargo.lock takes from a pinned git revision
+    # of Zed rather than from crates.io. allowBuiltinFetchGit fetches the
+    # other git pins with Nix's own fetcher; Zed gets a hash, so that
+    # fetchgit takes the one commit with depth 1 rather than every branch,
+    # tag and pull request of a repository that is most of a gigabyte.
+    # One crate's name stands for the repository, and a new Zed revision
+    # in Cargo.lock moves the hash (the build prints the one it got).
+    allowBuiltinFetchGit = true;
+    outputHashes."gpui-0.2.2" = "sha256-qllXMPGCBVKY14MwcClqGEVAB36nJY+3/CF2MBe2IRw=";
+  };
+
+  # losos-guest-run for this machine: the one script the LosOS guest and the
+  # tools CD install, with the user and the waypipe socket named. The socket
+  # is wayland-0, as in the LosOS guest, because no desktop of the machine's
+  # own runs here (docs/hypervisor.md, "The guest template").
+  guestRun = pkgs.writeText "losos-guest-run" (
+    builtins.replaceStrings [ "@user@" "@display@" ] [ "user" "wayland-0" ] (
+      builtins.readFile ../guest/losos-guest-run.sh
+    )
+  );
+
+  # What cloud-init runs, once, at the first boot. A shell script, so it is
+  # one thing to read: the packages, the account, the browser, the guest
+  # machinery (docs/hypervisor.md, "Other distributions").
+  userData = pkgs.writeText "user-data" ''
+    #!/bin/bash
+    set -euo pipefail
+
+    cdpath=/run/losos-danube
+    mkdir -p "$cdpath"
+    mount -L cidata "$cdpath"
+
+    # WebKit is the distribution's prebuilt one, with the WPEPlatform API
+    # and the headless platform Danube draws through. Its window is gpui,
+    # which wants Vulkan (lavapipe, with no GPU here), fontconfig and
+    # FreeType, and the windowing libraries it loads at run time. The rest
+    # is the guest machinery and the toolchain the browser builds with.
+    pacman -Syu --noconfirm --needed \
+      wpewebkit waypipe qemu-guest-agent \
+      mesa vulkan-icd-loader vulkan-swrast fontconfig freetype2 \
+      wayland libxkbcommon libxkbcommon-x11 libxcb libx11 \
+      libseccomp aria2 xdg-dbus-proxy glib-networking \
+      rust clang gcc pkg-config
+    systemctl enable --now qemu-guest-agent.service
+
+    # The account whose apps the desktop shows, whose manager runs from
+    # boot, as the LosOS guest's user does.
+    user=user
+    id -u "$user" >/dev/null 2>&1 || useradd -m -U "$user"
+
+    # The browser, built once against the distribution's WebKit from the
+    # CD's vendored sources: minutes, on the machine's own CPU, and never
+    # again.
+    build=/var/lib/losos-danube
+    mkdir -p "$build"
+    cp -a "$cdpath/src" "$cdpath/components" "$cdpath/vendor" "$build/"
+    mkdir -p "$build/src/danube/.cargo"
+    # The vendored sources name the crates.io mirror and each git revision
+    # (Zed's gpui) as replaced by one directory: the one config nix wrote
+    # for them, with its placeholder directory pointed at the CD's copy.
+    sed "s|cargo-vendor-dir|$build/vendor|g" "$build/vendor/.cargo/config.toml" \
+      > "$build/src/danube/.cargo/config.toml"
+    CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --release \
+      --manifest-path "$build/src/danube/Cargo.toml"
+    install -m 0755 "$build/target/release/danube" /usr/local/bin/danube
+    # The Global Privacy Control extension, alone in WebKit's extension directory.
+    install -Dm 0755 "$build/target/release/libdanube_gpc.so" /usr/local/lib/danube/libdanube_gpc.so
+    install -Dm 0644 "$cdpath/org.losos.Danube.desktop" /usr/local/share/applications/org.losos.Danube.desktop
+    install -Dm 0644 "$cdpath/org.losos.Danube.svg" /usr/local/share/icons/hicolor/scalable/apps/org.losos.Danube.svg
+
+    # The guest machinery, as the tools CD's setup.sh installs it.
+    install -m 0755 "$cdpath/losos-guest-run" /usr/local/bin/losos-guest-run
+    echo "$user" >/etc/losos-guest-user
+    cat >/etc/systemd/user/losos-waypipe.service <<'EOF'
+    [Unit]
+    Description=Show this machine's apps on the host's desktop
+
+    [Service]
+    ExecStart=/usr/bin/waypipe --vsock --socket 2:7350 --no-gpu --display wayland-0 server -- sleep infinity
+    Restart=always
+
+    [Install]
+    WantedBy=default.target
+    EOF
+    systemctl --global enable losos-waypipe.service
+    loginctl enable-linger "$user"
+  '';
+
+  metaData = pkgs.writeText "meta-data" ''
+    instance-id: losos-danube-1
+    local-hostname: ${machine}
+  '';
+
+  # The machine's provisioning CD, labelled cidata for cloud-init: what it
+  # runs, the guest-run it installs, the desktop files, and the sources and
+  # vendored crates the browser builds from. Attached once; cloud-init
+  # runs this CD's user-data once per instance-id.
+  cdTree = pkgs.runCommand "losos-danube-cd-tree" { } ''
+    mkdir -p $out/src $out/components
+    install -m 0644 ${userData} $out/user-data
+    install -m 0644 ${metaData} $out/meta-data
+    install -m 0755 ${guestRun} $out/losos-guest-run
+    install -m 0644 ${../pkgs/danube/org.losos.Danube.desktop} $out/org.losos.Danube.desktop
+    install -m 0644 ${../pkgs/danube/danube.svg} $out/org.losos.Danube.svg
+    cp -r ${danubeSrc}/src/danube $out/src/danube
+    cp -r ${sources.mcsapi} $out/components/mcsapi
+    cp -r ${vendor} $out/vendor
+  '';
+in
+pkgs.runCommand "losos-danube-cd.iso"
+  {
+    nativeBuildInputs = [ pkgs.buildPackages.xorriso ];
+  }
+  ''
+    xorriso -as mkisofs -quiet -J -R -V cidata -o $out ${cdTree}
+  ''
