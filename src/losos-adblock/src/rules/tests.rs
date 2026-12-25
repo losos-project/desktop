@@ -1,48 +1,48 @@
 use super::*;
 
-fn block(name: &str, subdomains: bool) -> Option<Rule> {
-    Some(Rule::Block {
+fn block(name: &str, subdomains: bool) -> Rule {
+    Rule::Block {
         name: name.into(),
         subdomains,
-    })
+    }
 }
 
-fn allow(name: &str, subdomains: bool) -> Option<Rule> {
-    Some(Rule::Allow {
+fn allow(name: &str, subdomains: bool) -> Rule {
+    Rule::Allow {
         name: name.into(),
         subdomains,
-    })
+    }
 }
 
 #[test]
 fn reads_the_three_formats() {
     assert_eq!(
         parse_line("||ads.example.com^"),
-        block("ads.example.com", true)
+        Some(block("ads.example.com", true))
     );
     assert_eq!(
         parse_line("||Ads.Example.com^$important"),
-        block("ads.example.com", true)
+        Some(block("ads.example.com", true))
     );
     assert_eq!(
         parse_line("0.0.0.0 tracker.example.net"),
-        block("tracker.example.net", false)
+        Some(block("tracker.example.net", false))
     );
     assert_eq!(
         parse_line("127.0.0.1\tt.example.org # why"),
-        block("t.example.org", false)
+        Some(block("t.example.org", false))
     );
     assert_eq!(
         parse_line("metrics.example.io"),
-        block("metrics.example.io", false)
+        Some(block("metrics.example.io", false))
     );
     assert_eq!(
         parse_line("@@||cdn.example.com^"),
-        allow("cdn.example.com", true)
+        Some(allow("cdn.example.com", true))
     );
     assert_eq!(
         parse_line("|https://ads.example.com/"),
-        block("ads.example.com", false)
+        Some(block("ads.example.com", false))
     );
 }
 
@@ -120,7 +120,7 @@ fn round_trips() {
 fn an_exact_exemption_leaves_the_subdomains_blocked() {
     assert_eq!(
         parse_line("@@|https://example.com^"),
-        allow("example.com", false)
+        Some(allow("example.com", false))
     );
     let list = Blocklist::read("||example.com^\n@@|https://example.com^\n");
     for list in [&list, &Blocklist::read(&list.write())] {

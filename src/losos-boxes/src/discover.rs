@@ -24,11 +24,11 @@ pub(super) const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 fn browse(
     mut varlink: Varlink,
     service_type: &str,
-    seen: crossbeam_channel::Sender<Seen>,
+    seen: &crossbeam_channel::Sender<Seen>,
 ) -> Result<()> {
     varlink.send(
         "io.systemd.Resolve.BrowseServices",
-        json!({ "type": service_type, "domain": DOMAIN }),
+        &json!({ "type": service_type, "domain": DOMAIN }),
         true,
     )?;
     while let Some(reply) = varlink.receive()? {
@@ -49,17 +49,17 @@ fn browse(
 fn identify(resolver: &mut Varlink, instance: &Instance) -> Result<Option<LososBox>> {
     let reply = resolver.call(
         "io.systemd.Resolve.ResolveService",
-        resolve_parameters(instance),
+        &resolve_parameters(instance),
     )?;
-    let Some(resolved) = parse_resolved(&reply) else {
+    let Some(service) = parse_resolved(&reply) else {
         return Ok(None);
     };
     if instance.service_type == BOX_TYPE {
-        return Ok(LososBox::announced(&resolved));
+        return Ok(LososBox::announced(&service));
     }
     // A workstation: a box serves its state on its front port, 80, whatever
     // port the workstation record names.
-    Ok(LososBox::found(&resolved.host, 80, None).filter(|b| probe(&b.host, &resolved.addresses)))
+    Ok(LososBox::found(&service.host, 80, None).filter(|b| probe(&b.host, &service.addresses)))
 }
 
 /// Whether the machine at `addresses` answers `/setup/state.json` as a box.
@@ -124,7 +124,7 @@ pub(super) fn run(
         for (service_type, varlink) in browsers {
             let (seen_tx, done_tx) = (seen_tx.clone(), done_tx.clone());
             scope.spawn(move || {
-                let _ = done_tx.send(browse(varlink, service_type, seen_tx));
+                let _ = done_tx.send(browse(varlink, service_type, &seen_tx));
             });
         }
         drop(seen_tx);

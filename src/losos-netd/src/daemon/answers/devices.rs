@@ -88,16 +88,13 @@ pub(super) fn connect(state: &mut State, device: &str, connect: bool) -> Answer 
 }
 
 /// `nmcli radio wifi`.
-pub(super) fn radio(state: &mut State, on: Option<bool>) -> Answer {
+pub(super) fn radio(state: &mut State, on: Option<bool>) -> String {
     match on {
-        None => Ok(format!(
-            "{}\n",
-            if state.radio { "enabled" } else { "disabled" }
-        )),
+        None => format!("{}\n", if state.radio { "enabled" } else { "disabled" }),
         Some(on) => {
             state.radio = on;
             state.changed(format!("Wi-Fi radio {}", if on { "on" } else { "off" }));
-            Ok(String::new())
+            String::new()
         }
     }
 }

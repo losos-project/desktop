@@ -53,25 +53,22 @@ impl Boxes {
             }
         }
         self.hosts.insert(instance.clone(), found.host.clone());
-        match self.boxes.get_mut(&found.host) {
-            Some((current, instances)) => {
-                instances.insert(instance);
-                let merged = LososBox {
-                    version: found.version.or_else(|| current.version.clone()),
-                    ..found
-                };
-                (merged != *current).then(|| {
-                    *current = merged.clone();
-                    Change::Write(merged)
-                })
-            }
-            None => {
-                self.boxes.insert(
-                    found.host.clone(),
-                    (found.clone(), BTreeSet::from([instance])),
-                );
-                Some(Change::Write(found))
-            }
+        if let Some((current, instances)) = self.boxes.get_mut(&found.host) {
+            instances.insert(instance);
+            let merged = LososBox {
+                version: found.version.or_else(|| current.version.clone()),
+                ..found
+            };
+            (merged != *current).then(|| {
+                *current = merged.clone();
+                Change::Write(merged)
+            })
+        } else {
+            self.boxes.insert(
+                found.host.clone(),
+                (found.clone(), BTreeSet::from([instance])),
+            );
+            Some(Change::Write(found))
         }
     }
 

@@ -38,6 +38,24 @@ pub use programs::{ip_with, run_quiet};
 use shared::shutdown;
 pub use shared::{run_loop, shared, Shared};
 
+/// Where a routing table of a tunnel's leads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Nowhere,
+    Gateway,
+}
+
+impl Way {
+    /// The gateway while there is a route to it.
+    fn new(routed: bool) -> Self {
+        if routed {
+            Self::Gateway
+        } else {
+            Self::Nowhere
+        }
+    }
+}
+
 pub struct State {
     config: Config,
     links: BTreeMap<String, Link>,
@@ -47,17 +65,16 @@ pub struct State {
     failed: BTreeMap<String, Instant>,
     radio: bool,
     schizo: Option<bool>,
-    /// Whether schizo mode's table leads to the Tor gateway rather than
-    /// nowhere.
-    tor_routed: bool,
-    /// The edge's tunnel is up (edge_run.rs): names go through it too.
+    /// Where schizo mode's table leads: the Tor gateway.
+    tor: Way,
+    /// The edge's tunnel is up (`edge_run.rs`): names go through it too.
     edge_dns: bool,
     /// The VPN's rules as applied: the link they take and the servers
-    /// they send into sys-vpn (losos_netd::vpn), and the provider's
+    /// they send into sys-vpn (`losos_netd::vpn`), and the provider's
     /// servers the forwarder asks. None while no VPN is set.
     vpn: Option<(Vec<Vec<String>>, Vec<String>)>,
-    /// Whether the VPN's table leads to sys-vpn rather than nowhere.
-    vpn_routed: bool,
+    /// Where the VPN's table leads: sys-vpn.
+    vpn_way: Way,
     /// What the firewall holds to the tunnels, once it is loaded.
     guard: Option<Guard>,
     upstreams: String,
@@ -83,9 +100,9 @@ impl State {
             failed: BTreeMap::new(),
             radio: true,
             schizo: None,
-            tor_routed: false,
+            tor: Way::Nowhere,
             vpn: None,
-            vpn_routed: false,
+            vpn_way: Way::Nowhere,
             guard: None,
             edge_dns: false,
             upstreams: String::new(),

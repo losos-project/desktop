@@ -10,14 +10,14 @@ use losos_netd::CONTROL;
 use tracing::debug;
 
 use super::answers::handle;
-use super::Shared;
+use super::{Shared, Way};
 
 /// Answers `losos-netd nmcli` on the control socket.
-pub fn serve(shared: Arc<Shared>) -> io::Result<()> {
+pub fn serve(shared: &Arc<Shared>) -> io::Result<()> {
     let _ = std::fs::remove_file(CONTROL);
     let listener = UnixListener::bind(CONTROL)?;
     for stream in listener.incoming().flatten() {
-        let shared = shared.clone();
+        let shared = Arc::clone(shared);
         std::thread::spawn(move || {
             if let Err(e) = answer(&shared, stream) {
                 debug!(error = %e, "a control connection");
@@ -34,7 +34,7 @@ fn answer(shared: &Shared, mut stream: UnixStream) -> io::Result<()> {
     let mut input = Vec::new();
     stream.read_to_end(&mut input)?;
     let (args_part, secret) = match input.windows(2).position(|w| w == b"\0\0") {
-        Some(at) => (&input[..at + 1], &input[at + 2..]),
+        Some(at) => (&input[..=at], &input[at + 2..]),
         None => (&input[..], &[][..]),
     };
     let args: Vec<String> = args_part
@@ -82,7 +82,7 @@ fn apply(shared: &Shared) -> (i32, String) {
         .host
         .as_ref()
         .is_some_and(|h| h.join("schizo").exists());
-    if state.schizo == Some(wanted) && state.tor_routed == wanted {
+    if state.schizo == Some(wanted) && state.tor == Way::new(wanted) {
         (0, String::new())
     } else {
         (
@@ -109,7 +109,7 @@ fn monitor(shared: &Shared, mut stream: UnixStream) -> io::Result<()> {
                 .changed
                 .wait_timeout_while(state, Duration::from_secs(30), |s| s.generation == seen)
                 .unwrap();
-            let new = (state.generation - seen) as usize;
+            let new = usize::try_from(state.generation - seen).unwrap_or(usize::MAX);
             seen = state.generation;
             let start = state.changes.len().saturating_sub(new);
             state.changes[start..].to_vec()

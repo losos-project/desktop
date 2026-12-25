@@ -20,7 +20,7 @@ const MAX_LIST_BYTES: u64 = 64 << 20;
 /// than yesterday.
 pub fn update(paths: &Paths) -> Result<usize, Error> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(60)))
+        .timeout_global(Some(Duration::from_mins(1)))
         .user_agent("losos-adblock")
         // The system's certificates, not the ones ureq brings.
         .tls_config(
@@ -41,7 +41,7 @@ pub fn update(paths: &Paths) -> Result<usize, Error> {
     Ok(failed)
 }
 
-/// Downloads one list, sending the ETag of the copy we have so an unchanged
+/// Downloads one list, sending the `ETag` of the copy we have so an unchanged
 /// list costs one round trip.
 fn fetch(agent: &ureq::Agent, paths: &Paths, source: &str) -> Result<(), Error> {
     if source.starts_with('/') {

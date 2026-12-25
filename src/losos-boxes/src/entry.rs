@@ -4,6 +4,7 @@ use crate::{LososBox, ENTRY_PREFIX};
 
 impl LososBox {
     /// The file its entry is written to: the prefix and the host.
+    #[must_use]
     pub fn file_name(&self) -> String {
         format!("{ENTRY_PREFIX}{}.desktop", self.host)
     }
@@ -12,6 +13,7 @@ impl LososBox {
     /// list. Opening it does what `opens` says, and its one action does the
     /// other: the admin pages in the default browser, or the box in `losos`,
     /// in a terminal.
+    #[must_use]
     pub fn desktop_entry(&self, opens: Opens) -> String {
         let url = self.url();
         let comment = match &self.version {
@@ -52,6 +54,7 @@ impl LososBox {
     /// has its own entry, which the machine launcher can expose. The file is
     /// the same as the box's entry on the network, which replaces it once the
     /// box is found there.
+    #[must_use]
     pub fn away_entry(&self, url: &str, edge: &str) -> String {
         let name = escape(self.name());
         format!(
@@ -74,6 +77,7 @@ impl LososBox {
 
     /// A separate application entry, since the machine launcher opens an
     /// app's `Exec` but does not expose desktop actions.
+    #[must_use]
     pub fn away_cloud_entry(&self, edge: &str) -> String {
         let name = escape(&format!("LosOS Cloud — {}", self.name()));
         format!(
@@ -93,6 +97,7 @@ impl LososBox {
     /// The separate application entry for this box's LosOS Cloud. `@` is
     /// not in any host [`LososBox::new`] takes, so no other box's entry can
     /// have this name: `box-cloud`'s is `losos-box-box-cloud.desktop`.
+    #[must_use]
     pub fn away_cloud_file_name(&self) -> String {
         format!("{ENTRY_PREFIX}{}@cloud.desktop", self.host)
     }

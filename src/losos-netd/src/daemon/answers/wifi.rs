@@ -102,7 +102,7 @@ pub(super) fn up(
             let state = &mut *state;
             for list in [&mut state.saved, &mut state.unsaved] {
                 for x in list.iter_mut().filter(|x| x.uuid == s.uuid) {
-                    x.psk = s.psk.clone();
+                    x.psk.clone_from(&s.psk);
                 }
             }
         }
@@ -125,19 +125,21 @@ pub(super) fn up(
     let what = format!("{device}: joining {}", s.name);
     state.changed(what);
     drop(state);
-    let deadline = Instant::now() + Duration::from_secs(wait.unwrap_or(90) as u64);
+    let deadline = Instant::now() + Duration::from_secs(u64::from(wait.unwrap_or(90)));
     loop {
         {
             let state = shared.state.lock().unwrap();
             match state.links.get(&device).and_then(|l| l.wifi.clone()) {
                 Some((uuid, _, true)) if uuid == s.uuid => {
-                    return Ok("Connection successfully activated.\n".to_owned())
+                    return Ok("Connection successfully activated.\n".to_owned());
                 }
                 Some((uuid, _, _)) if uuid == s.uuid => {}
-                _ => return Err(fail(
-                    4,
-                    "Connection activation failed: (7) Secrets were required, but not provided.",
-                )),
+                _ => {
+                    return Err(fail(
+                        4,
+                        "Connection activation failed: (7) Secrets were required, but not provided.",
+                    ));
+                }
             }
         }
         if Instant::now() >= deadline {

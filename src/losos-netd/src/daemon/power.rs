@@ -2,7 +2,6 @@
 
 use std::io::Read;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Duration;
 
 use tracing::info;
@@ -12,7 +11,7 @@ use super::{shutdown, Shared};
 
 /// Reads the power button and powers the machine off when it is pressed,
 /// which is how libvirt asks a machine to shut down.
-pub fn power_button(shared: Arc<Shared>) {
+pub fn power_button(shared: &Shared) {
     loop {
         let device = std::fs::read_dir("/sys/class/input")
             .ok()
@@ -45,7 +44,7 @@ pub fn power_button(shared: Arc<Shared>) {
             // EV_KEY, KEY_POWER, pressed.
             if kind == 1 && code == 116 && value == 1 {
                 info!("the power button: powering off");
-                shutdown(&shared);
+                shutdown(shared);
                 crate::power_off();
             }
         }

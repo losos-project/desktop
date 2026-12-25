@@ -3,7 +3,7 @@
 
 use std::process::{Command, Stdio};
 
-use super::changes::forget;
+use super::changes::{add, forget};
 use super::{BRIDGE, TABLE};
 use crate::domain::is_mac;
 
@@ -106,15 +106,13 @@ pub fn forget_gone() -> String {
         .into_iter()
         .filter(|port| !std::path::Path::new("/sys/class/net").join(port).exists())
         .collect();
-    let mut script = String::new();
     // The pairs the table still holds for the gone ports, by which their
     // entries in the two maps are destroyed; the sets go by port alone.
     let pairs: Vec<(String, String)> = port_macs(&String::from_utf8_lossy(&listing.stdout))
         .into_iter()
         .filter(|(port, _)| gone.contains(port))
         .collect();
-    forget(&mut script, &gone, &pairs);
-    script
+    forget(&gone, &pairs)
 }
 
 /// The bridge's own addresses, where its DHCP and DNS answer, from
@@ -134,9 +132,7 @@ pub fn gateways(ip_output: &str) -> String {
                 continue;
             };
             if address.parse::<std::net::IpAddr>().is_ok() {
-                script.push_str(&format!(
-                    "add element bridge {TABLE} {set} {{ {address} }}\n"
-                ));
+                script.push_str(&add(set, address));
             }
         }
     }

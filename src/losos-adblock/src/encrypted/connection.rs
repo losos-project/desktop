@@ -6,10 +6,10 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
-use rustls_platform_verifier::BuilderVerifierExt;
 
 use super::http::read_response;
 use super::{Protocol, Server};
+use crate::dns::framed;
 
 /// How long a server gets to accept a connection, and then to answer.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -33,7 +33,7 @@ fn config(https: bool) -> io::Result<Arc<ClientConfig>> {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let mut config = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
-            .and_then(|b| b.with_platform_verifier())
+            .and_then(rustls_platform_verifier::BuilderVerifierExt::with_platform_verifier)
             .map_err(|e| e.to_string())?
             .with_no_client_auth();
         config.alpn_protocols = vec![alpn.to_vec()];
@@ -67,11 +67,9 @@ impl Server {
     /// lets the connection be used again.
     pub(super) fn exchange(&self, tls: &mut Tls, wire: &[u8]) -> io::Result<(Vec<u8>, bool)> {
         let Protocol::Https { authority, path } = &self.protocol else {
-            // DNS's TCP framing: a two-byte length, then the message, each
-            // way, in one write so it goes out in one TLS record.
-            let mut message = (wire.len() as u16).to_be_bytes().to_vec();
-            message.extend_from_slice(wire);
-            tls.write_all(&message)?;
+            // DNS's TCP framing each way, in one write so it goes out in
+            // one TLS record.
+            tls.write_all(&framed(wire)?)?;
             tls.flush()?;
             let mut len = [0u8; 2];
             tls.read_exact(&mut len)?;

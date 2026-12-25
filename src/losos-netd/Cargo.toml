@@ -28,3 +28,6 @@ losos-edge-path = { git = "https://github.com/dasmatus/losos", rev = "e9e0c30ff1
 ureq = { version = "3.4", default-features = false, features = ["rustls", "socks-proxy", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[lints]
+workspace = true

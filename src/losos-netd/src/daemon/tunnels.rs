@@ -1,6 +1,6 @@
-//! The daemon's half of the tunnels (losos_netd::vpn, losos_netd::guard):
+//! The daemon's half of the tunnels (`losos_netd::vpn`, `losos_netd::guard`):
 //! what the host says is set, the firewall that holds connections to it, and
-//! the VPN's rules and table. The edge's are edge_run.rs's.
+//! the VPN's rules and table. The edge's are `edge_run.rs`'s.
 
 use std::io::ErrorKind;
 use std::path::Path;
@@ -10,7 +10,7 @@ use losos_netd::{nameservers, vpn};
 use tracing::{info, warn};
 
 use super::programs::{ip, ip_with, run_quiet};
-use super::State;
+use super::{State, Way};
 
 /// The provider's servers while a VPN is set. Only a missing file means
 /// none is: one that cannot be read still holds everything to the VPN.
@@ -45,7 +45,7 @@ impl State {
         true
     }
 
-    /// The VPN's rules and table (losos_netd::vpn), from `provider`, the
+    /// The VPN's rules and table (`losos_netd::vpn`), from `provider`, the
     /// provider's servers while one is set. Only once schizo mode is known,
     /// since it decides which link the rules take; until then the firewall
     /// forwards nothing from the host anyway. Rules are added before the
@@ -88,7 +88,7 @@ impl State {
         }
         if wanted.is_none() {
             ip(&["-4", "route", "flush", "table", &vpn::TABLE.to_string()]);
-            self.vpn_routed = false;
+            self.vpn_way = Way::Nowhere;
         }
         let on = wanted.is_some();
         self.vpn = wanted;
@@ -106,8 +106,9 @@ impl State {
             ]),
             _ => false,
         };
-        if routed != self.vpn_routed {
-            self.vpn_routed = routed;
+        let way = Way::new(routed);
+        if way != self.vpn_way {
+            self.vpn_way = way;
             info!(routed, "VPN");
         }
     }

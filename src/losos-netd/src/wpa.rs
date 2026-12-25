@@ -1,4 +1,4 @@
-//! wpa_supplicant, which does Wi-Fi's scanning and handshakes here as it
+//! `wpa_supplicant`, which does Wi-Fi's scanning and handshakes here as it
 //! did under NetworkManager on the host, spoken to over its control
 //! socket, and what it says read into what nmcli would print.
 
@@ -12,10 +12,10 @@ use std::time::Duration;
 
 pub use scan::{channel, parse_scan, quality, security, unescape, AccessPoint};
 
-/// Where wpa_supplicant puts a control socket per interface (`-C`).
+/// Where `wpa_supplicant` puts a control socket per interface (`-C`).
 pub const CONTROL_DIR: &str = "/run/wpa_supplicant";
 
-/// A connection to one interface's wpa_supplicant.
+/// A connection to one interface's `wpa_supplicant`.
 pub struct Control {
     socket: UnixDatagram,
     local: PathBuf,
@@ -23,7 +23,10 @@ pub struct Control {
 
 impl Control {
     /// Connects to `interface`'s control socket from a socket of our own,
-    /// which wpa_supplicant answers to.
+    /// which `wpa_supplicant` answers to.
+    ///
+    /// # Errors
+    /// When either socket cannot be used: `wpa_supplicant` is not running.
     pub fn open(interface: &str) -> io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let local = PathBuf::from(format!(
@@ -39,6 +42,9 @@ impl Control {
     }
 
     /// Sends `command` and returns the reply.
+    ///
+    /// # Errors
+    /// When it cannot be sent, or no reply comes within five seconds.
     pub fn request(&self, command: &str) -> io::Result<String> {
         self.socket.send(command.as_bytes())?;
         let mut buf = vec![0u8; 256 * 1024];
@@ -54,7 +60,10 @@ impl Control {
         }
     }
 
-    /// Sends `command`, which answers OK or FAIL, and says which.
+    /// Sends `command`, which answers OK or FAIL.
+    ///
+    /// # Errors
+    /// When there is no reply, or it is not OK.
     pub fn ok(&self, command: &str) -> io::Result<()> {
         let reply = self.request(command)?;
         if reply.trim() == "OK" {
@@ -76,6 +85,7 @@ impl Drop for Control {
 }
 
 /// `STATUS`'s `key=value` lines, the value of `key`.
+#[must_use]
 pub fn status_value<'a>(status: &'a str, key: &str) -> Option<&'a str> {
     status
         .lines()

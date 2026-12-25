@@ -36,7 +36,7 @@ pub(super) fn handle(shared: &Shared, command: &nmcli::Command, secret: &str) ->
         Request::DeviceConnect { device, connect } => {
             devices::connect(&mut state, device, *connect)
         }
-        Request::Radio { on } => devices::radio(&mut state, *on),
+        Request::Radio { on } => Ok(devices::radio(&mut state, *on)),
         Request::Up { key, passwd_file } => {
             let secret = passwd_file.is_some().then_some(secret);
             wifi::up(shared, state, key, secret, command.wait)

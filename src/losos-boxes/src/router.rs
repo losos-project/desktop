@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::sync::RwLock;
+use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
 
 use losos_boxes::{
@@ -20,7 +20,7 @@ use super::resolver::Varlink;
 
 /// How long a connection `route` takes gets to say which box it is for.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
-/// The most `route` reads of a request or ClientHello before it knows.
+/// The most `route` reads of a request or `ClientHello` before it knows.
 const HELLO_MAX: usize = 16 * 1024;
 /// How long `route` waits before it browses or tells the host again, when
 /// either stopped.
@@ -66,7 +66,10 @@ pub(super) fn route() -> Result<()> {
             if let Err(e) = name_boxes_to_host(&boxes) {
                 warn!("{e:?}");
             }
-            boxes.write().unwrap_or_else(|e| e.into_inner()).clear();
+            boxes
+                .write()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clear();
             std::thread::sleep(ROUTE_RETRY);
         }
     })
@@ -85,7 +88,7 @@ fn name_boxes_to_host(boxes: &RwLock<BTreeSet<String>>) -> Result<()> {
     host.write_all(b"\n").into_diagnostic()?;
     info!("routing the other machines' connections to boxes");
     run(None, |change| {
-        let mut present = boxes.write().unwrap_or_else(|e| e.into_inner());
+        let mut present = boxes.write().unwrap_or_else(PoisonError::into_inner);
         match change {
             Change::Write(found) => {
                 present.insert(found.host.clone());
@@ -96,9 +99,10 @@ fn name_boxes_to_host(boxes: &RwLock<BTreeSet<String>>) -> Result<()> {
                 });
             }
         }
-        let mut list: String = present.iter().map(|host| format!("{host}\n")).collect();
-        list.push('\n');
-        host.write_all(list.as_bytes())
+        // A name on each line, and an empty line to end the list.
+        let mut lines: Vec<&str> = present.iter().map(String::as_str).collect();
+        lines.extend(["", ""]);
+        host.write_all(lines.join("\n").as_bytes())
             .into_diagnostic()
             .wrap_err("the host's relay hung up")
     })?;
@@ -106,7 +110,7 @@ fn name_boxes_to_host(boxes: &RwLock<BTreeSet<String>>) -> Result<()> {
 }
 
 /// Reads which box `client` is for, from its HTTP request or its TLS
-/// ClientHello, and if that is a box present, connects it there.
+/// `ClientHello`, and if that is a box present, connects it there.
 fn pass_on(mut client: TcpStream, port: u16, boxes: &RwLock<BTreeSet<String>>) -> Result<()> {
     client
         .set_read_timeout(Some(HELLO_TIMEOUT))
@@ -135,7 +139,7 @@ fn pass_on(mut client: TcpStream, port: u16, boxes: &RwLock<BTreeSet<String>>) -
     };
     if !boxes
         .read()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(PoisonError::into_inner)
         .contains(&host)
     {
         bail!("{host} is not a LosOS box");
@@ -143,7 +147,7 @@ fn pass_on(mut client: TcpStream, port: u16, boxes: &RwLock<BTreeSet<String>>) -
     let mut resolver = Varlink::connect()?;
     let reply = resolver.call(
         "io.systemd.Resolve.ResolveHostname",
-        json!({ "name": host }),
+        &json!({ "name": host }),
     )?;
     let addresses = hostname_addresses(&reply);
     let mut server = addresses
