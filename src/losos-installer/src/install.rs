@@ -378,7 +378,7 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
     }
     if let Some(spread) = &plan.spread {
         step(Step::Spread);
-        spread.join(&disk, &plan.work, plan.encrypt.is_none(), events)?;
+        spread.join(&disk, &table, &plan.work, plan.encrypt.is_none(), events)?;
     }
     step(Step::Finish);
     command("sync", &[], false, events)?;
