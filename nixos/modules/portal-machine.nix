@@ -101,6 +101,7 @@ in
         "gtk"
       ];
       "org.freedesktop.impl.portal.Background" = [ "derisk" ];
+      "org.freedesktop.impl.portal.Inhibit" = [ "derisk" ];
       "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
       "org.freedesktop.impl.portal.FileChooser" = [ "losos" ];
       "org.freedesktop.impl.portal.Access" = [ "losos" ];

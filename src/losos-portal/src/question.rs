@@ -12,6 +12,7 @@ use std::path::Path;
 use zvariant::{ObjectPath, OwnedValue, Value};
 
 use crate::picture::Picture;
+use crate::target::Target;
 use crate::{path_from_uri, Body, ACCESS, ACCOUNT, FILE_CHOOSER, SCREENSHOT, WALLPAPER};
 
 /// Who asks for what.
@@ -65,9 +66,14 @@ impl Question<'_> {
             (SCREENSHOT, method) => {
                 Self::name(machine, fields, 1)?;
                 if method == "Screenshot" {
-                    // derisk's picker, which shares what the person frames;
-                    // without it the whole screen goes, unasked.
-                    let options = Options::from([("interactive".to_owned(), Value::from(true))]);
+                    // derisk asks then, which it would leave to a frontend
+                    // otherwise, or has the person frame what to share.
+                    let target = Self::options(fields, 3)?
+                        .remove("target")
+                        .filter(Target::known);
+                    let mut options =
+                        Options::from([("interactive".to_owned(), Value::from(true))]);
+                    options.extend(target.map(|target| ("target".to_owned(), target)));
                     *Self::field(fields, 3)? = Value::from(options);
                 }
                 Ok(())

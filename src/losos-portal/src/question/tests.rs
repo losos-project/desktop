@@ -63,6 +63,23 @@ fn a_machines_screenshot_is_always_framed_by_the_person() {
 }
 
 #[test]
+fn a_machine_says_what_the_screenshot_is_of() {
+    let kept = |target: Value<'static>| {
+        let fields = vec![options(&[("target", target)])];
+        let asked = ask(SCREENSHOT, "Screenshot", Some("work"), fields).unwrap();
+        let options = Question::options(&asked, 3).unwrap();
+        assert_eq!(options["interactive"], Value::from(true));
+        options.contains_key("target")
+    };
+    assert!(kept(Value::from(1_u32)));
+    assert!(kept(Value::from(4_u32)));
+    // A window, two at once, and no target at all.
+    assert!(!kept(Value::from(2_u32)));
+    assert!(!kept(Value::from(5_u32)));
+    assert!(!kept(Value::from("screen")));
+}
+
+#[test]
 fn a_machine_sets_only_a_picture_it_sent_and_only_when_asked() {
     let set = |machine, uri| {
         let given = options(&[("set-on", Value::from("both"))]);

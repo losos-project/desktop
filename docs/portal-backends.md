@@ -115,6 +115,15 @@ they show the dialog, which can be long after the call when sys-portal is still
 starting. So `serve` repeats a `Close` until the backend takes it or answers
 the request.
 
+**Inhibit.** The request stays open for as long as the app needs it, and
+`Close` ends it. derisk's backend keeps the screen on through
+`org.freedesktop.ScreenSaver`, which derisk's session serves to apps outside a
+sandbox as well: the screen then neither dims nor locks for want of use, and
+the top bar shows that an app keeps it on. Once the person locks the screen,
+the usual times count again. Against sleep it takes logind's weak lock, so the
+person can still suspend. Logout and user switch are never
+blocked, because only the person does either.
+
 **Session.** ScreenCast, RemoteDesktop, InputCapture, GlobalShortcuts and
 Inhibit's monitor keep a `Session` object across several calls. It has
 `Close()` and `Closed`, and in 23.0 `Created`.
@@ -147,7 +156,7 @@ sys-portal.
 | Access | a yes or no question, with optional choices | losos | done |
 | Account | user ID, name and picture | losos | done |
 | FileChooser | `OpenFile`, `SaveFile`, `SaveFiles` | losos | done |
-| Screenshot | `Screenshot`, `PickColor` | losos | done, at version 2 |
+| Screenshot | `Screenshot`, `PickColor` | losos | done. The screen or an area of it, for sys-portal can't tell where a window is |
 | Wallpaper | `SetWallpaperURI` | losos | done |
 | DynamicLauncher | confirm a launcher's name and icon | gtk | best candidate: a dialog that shows an app's picture |
 | Usb | choose which devices an app may open | none | dialog only. The device goes through [peripherals](peripherals.md) |
@@ -156,7 +165,7 @@ sys-portal.
 | Print | `PreparePrint`, then `Print` with a descriptor | gtk | no: it needs printers, and sys-portal has no network |
 | Secret | write an app's master secret to a descriptor | gnome-keyring | no: the keyring is the session's |
 | Notification | add and remove, with an action signal | gtk | no: no dialog |
-| Inhibit | block logout, user switch, suspend or idle | gtk, but it does nothing, see [Gaps](#gaps) | no: session state |
+| Inhibit | block logout, user switch, suspend or idle | derisk, for suspend and idle | no: session state |
 | Lockdown | switches that disable printing, camera, location and more | gtk | no: no dialog |
 | Settings | colour scheme, accent, contrast, reduced motion, button placement | derisk, gtk | no: no dialog |
 | Background | which apps have windows, and whether one may stay running | derisk | no: the compositor knows |
@@ -184,21 +193,11 @@ FileChooser rules to keep when changing the copy step:
 These come from reading the code and have not been reproduced in a running
 system.
 
-1. **Screenshot is at version 2.** Version 3 adds `target` and the
-   `AvailableTargets` property. derisk's backend already reports version 3,
-   which its library sets, but it offers only the whole screen and doesn't read
-   `target`. Moving up needs derisk to act on it, `describe.rs` to report both
-   properties, and `question.rs` to keep `target`, because it replaces a
-   machine's options with `interactive` alone.
-2. **Inhibit does nothing.** GTK's backend passes it to
-   `org.gnome.SessionManager` or `org.freedesktop.ScreenSaver`, and derisk
-   serves neither. The app gets no error, and the screen can still blank. Only
-   Wayland's idle inhibitor works. derisk needs an Inhibit backend of its own,
-   selected in `portal-machine.nix`.
-3. **No backend on the host** for GlobalShortcuts, RemoteDesktop, InputCapture,
+1. **No backend on the host** for GlobalShortcuts, RemoteDesktop, InputCapture,
    Clipboard, Usb and experimental.Credential.
-4. **Fewer in a machine.** `guest/common.nix` has only `losos` and GTK's, so
-   there is no ScreenCast, Background or Secret there either. The Agent machine
+2. **Fewer in a machine.** `guest/common.nix` has only `losos` and GTK's, so
+   there is no ScreenCast, Background or Secret there either, and Inhibit does
+   nothing: GTK's backend passes it to a session service no guest has. The Agent machine
    has only `losos`, on purpose.
 
 ## Adding a portal to sys-portal
