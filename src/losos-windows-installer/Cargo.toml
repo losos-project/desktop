@@ -5,11 +5,11 @@ edition = "2024"
 rust-version = "1.95"
 
 [dependencies]
-ed25519-dalek = { version = "2.2.0", features = ["pem"] }
+ed25519-dalek = { version = "3.0.0", features = ["pem"] }
 fatfs = "0.3.6"
 liblzma = { version = "0.4.8", default-features = false, features = ["static", "parallel"] }
 miette = { version = "7.6.0", features = ["fancy"] }
-pgp = "0.22.1"
+pgp = "0.23.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.11.0"
