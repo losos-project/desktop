@@ -22,13 +22,14 @@ impl<'a> Home<'a> {
     }
 
     /// The nodes that belong to the system on `disk` and are not in its
-    /// `/home`, which has to be mounted.
+    /// `/home`, which has to be mounted and is made for `planned` of them.
     ///
     /// # Errors
-    /// When there are some, and no btrfs on `disk` is mounted to take them.
-    pub fn missing(&self, disk: &str) -> Result<Vec<PathBuf>, String> {
+    /// When there are more than it is made for, or no btrfs on `disk` is
+    /// mounted to take them.
+    pub fn missing(&self, disk: &str, planned: usize) -> Result<Vec<PathBuf>, String> {
         let joined = self.blocks.joined(disk);
-        if joined.is_empty() {
+        if joined.is_empty() || planned == 0 {
             return Ok(Vec::new());
         }
         let own: Vec<String> = self
@@ -43,10 +44,19 @@ impl<'a> Home<'a> {
             .map(|id| Blocks::names(&self.btrfs.join(id).join("devices")))
             .find(|devices| devices.iter().any(|d| own.contains(d)))
             .ok_or_else(|| format!("/home on {disk} is not a mounted btrfs filesystem"))?;
-        Ok(joined
+        if devices.len() > planned {
+            return Ok(Vec::new());
+        }
+        let missing: Vec<PathBuf> = joined
             .into_iter()
             .filter(|p| !devices.contains(&p.name))
             .map(|p| Path::new("/dev").join(p.name))
-            .collect())
+            .collect();
+        if devices.len() + missing.len() > planned + 1 {
+            return Err(format!(
+                "more disks are labelled as part of /home than the {planned} it is made for: adding none"
+            ));
+        }
+        Ok(missing)
     }
 }

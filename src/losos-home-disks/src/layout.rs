@@ -19,6 +19,10 @@ impl Layout<'_> {
     /// What `/home`'s label starts with when it spans disks; the number of
     /// disks beside the system's follows.
     pub const HOME: &'static str = "losos-home+";
+    /// And its label, repart's own, when it is on one disk.
+    const HOME_ALONE: &'static str = "home";
+    /// disk.nix's name for `/home`.
+    const HOME_DEFINITION: &'static str = "40-home";
     /// disk.nix's weights: a fifth of what is left for root, the rest home's.
     const ROOT: u64 = 250;
     const BOTH: u64 = 1250;
@@ -26,56 +30,84 @@ impl Layout<'_> {
     const ROOT_MOST: u64 = 1000;
 
     /// The disks that belong to this one, by the kernel's names.
-    #[must_use]
-    pub fn others(self) -> Vec<String> {
-        let mut disks: Vec<String> = self
-            .blocks
-            .joined(self.disk)
-            .into_iter()
-            .map(|p| p.disk)
-            .collect();
-        disks.dedup();
-        disks
+    ///
+    /// # Errors
+    /// When more disks say so than `/home`'s label counts. Anyone can write a
+    /// label, and nothing tells which of them are the system's own.
+    pub fn others(self) -> Result<Vec<String>, String> {
+        let joined = self.blocks.joined(self.disk);
+        match self.expected() {
+            Some(expected) if joined.len() > expected => Err(format!(
+                "/home has {expected} disks beside {}, and {} are labelled as its own: using none of them",
+                self.disk,
+                joined.len()
+            )),
+            _ => Ok(joined.into_iter().map(|p| p.disk).collect()),
+        }
     }
 
     /// Writes the drop-ins for a `/home` over `others` as well into
-    /// `definitions`, beside whatever is there. For none it writes nothing.
+    /// `definitions`, beside whatever is there; none for a system of one disk.
+    /// The label keeps the number it had, so a disk that is not there for a
+    /// factory reset can join once it is back.
     ///
     /// # Errors
     /// When a file cannot be written.
     pub fn write(self, others: &[String], definitions: &Path) -> io::Result<()> {
-        if others.is_empty() {
+        let count = self.expected().unwrap_or(others.len());
+        if count == 0 {
             return Ok(());
         }
         let size = others.iter().map(|d| self.blocks.size(d)).sum();
         let root = Self::root_weight(self.blocks.size(self.disk), size);
         let home = Self::BOTH - root;
-        let label = format!("{}{}", Self::HOME, others.len());
+        let label = format!("{}{count}", Self::HOME);
         Self::drop_in(definitions, "30-root", &format!("Weight={root}\n"))?;
         Self::drop_in(
             definitions,
-            "40-home",
+            Self::HOME_DEFINITION,
             &format!("Label={label}\nFormat=btrfs\nWeight={home}\n"),
         )
     }
 
+    /// How many other disks [`Layout::write`] counted on in `definitions`,
+    /// none if it wrote nothing there.
+    #[must_use]
+    pub fn planned(definitions: &Path) -> usize {
+        fs::read_to_string(Self::file(definitions, Self::HOME_DEFINITION))
+            .unwrap_or_default()
+            .lines()
+            .find_map(|line| Self::count(line.strip_prefix("Label=")?))
+            .unwrap_or_default()
+    }
+
     /// Waits up to `patience` for as many disks as `/home`'s label names. A
     /// hard disk spins up long after the solid-state one the system starts
-    /// from, and a factory reset that missed it would leave it out for good.
+    /// from, and a factory reset that missed it would make `/home` without it.
     pub fn wait(self, patience: Duration) {
         let start = Instant::now();
-        while self.blocks.joined(self.disk).len() < self.expected() && start.elapsed() < patience {
+        while self.blocks.joined(self.disk).len() < self.expected().unwrap_or_default()
+            && start.elapsed() < patience
+        {
             thread::sleep(Duration::from_millis(100));
         }
     }
 
-    fn expected(self) -> usize {
+    /// How many other disks `/home`'s label counts, `None` when there is no
+    /// `/home`: before the first boot, or after a reset that was cut short.
+    fn expected(self) -> Option<usize> {
         self.blocks
             .partitions()
             .iter()
             .filter(|p| p.disk == self.disk)
-            .find_map(|p| p.label.strip_prefix(Self::HOME)?.parse().ok())
-            .unwrap_or_default()
+            .find_map(|p| match p.label.as_str() {
+                Self::HOME_ALONE => Some(0),
+                label => Self::count(label),
+            })
+    }
+
+    fn count(label: &str) -> Option<usize> {
+        label.strip_prefix(Self::HOME)?.parse().ok()
     }
 
     /// Root's weight for the same share of all the disks it would have of
@@ -88,12 +120,13 @@ impl Layout<'_> {
     }
 
     fn drop_in(definitions: &Path, definition: &str, settings: &str) -> io::Result<()> {
-        let dir: PathBuf = definitions.join(format!("{definition}.conf.d"));
-        fs::create_dir_all(&dir)?;
-        fs::write(
-            dir.join("losos-home-disks.conf"),
-            format!("[Partition]\n{settings}"),
-        )
+        let file = Self::file(definitions, definition);
+        file.parent().map_or(Ok(()), fs::create_dir_all)?;
+        fs::write(file, format!("[Partition]\n{settings}"))
+    }
+
+    fn file(definitions: &Path, definition: &str) -> PathBuf {
+        definitions.join(format!("{definition}.conf.d/losos-home-disks.conf"))
     }
 }
 

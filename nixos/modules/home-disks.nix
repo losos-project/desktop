@@ -8,6 +8,9 @@
 # which knows of one disk, so losos-home-disks looks for the others by their
 # label, has repart make a btrfs that can take them, and adds them back. On a
 # system of one disk both halves find nothing to do.
+#
+# A disk that is not there at a start is the other thing left: nobody but the
+# person at the PC can bring it back, so the screen has to say so.
 {
   config,
   lib,
@@ -24,7 +27,8 @@ lib.mkIf (!config.losos.storage.stateless) {
   boot.supportedFilesystems.btrfs = true;
 
   # repart mounts what it formats, so the initrd needs the module as well as
-  # mkfs. The kernel loads it on that mount: a PC with one disk never does.
+  # mkfs. The kernel loads it on that mount, and on any PC whose udev finds a
+  # btrfs on some disk, to scan it: that reads its superblock, no more.
   boot.initrd.availableKernelModules = [ "btrfs" ];
 
   boot.initrd.systemd = {
@@ -47,6 +51,22 @@ lib.mkIf (!config.losos.storage.stateless) {
     unitConfig.ConditionPathExistsGlob = "!/dev/disk/by-partlabel/losos-home+*";
   };
 
+  # Without every disk /home's device never comes, and after 90 seconds the
+  # start ends in emergency mode, where root is locked and nothing says why.
+  # So say it there, above the prompt. Mounting what is left instead could
+  # split the file system: written to alone, it no longer matches the disk
+  # that comes back. Starting without /home is no better, since gpt-auto
+  # leaves a /home with anything in it alone, the next time as well.
+  # It comes once emergency.nix has ended the splash. A dying disk can keep
+  # btrfs waiting, and the prompt must come all the same.
+  systemd.services.emergency.serviceConfig.ExecStartPre = lib.mkForce (
+    lib.mkAfter [
+      "-${pkgs.coreutils}/bin/timeout --kill-after=5 30 ${pkgs.coreutils}/bin/env PATH=${
+        lib.makeBinPath [ pkgs.btrfs-progs ]
+      } ${homeDisks} missing /"
+    ]
+  );
+
   systemd.services.losos-home-disks = {
     description = "Add this system's other disks to /home";
     wantedBy = [ "multi-user.target" ];
@@ -60,7 +80,7 @@ lib.mkIf (!config.losos.storage.stateless) {
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${homeDisks} join / /home";
+      ExecStart = "${homeDisks} join / /run/repart.d /home";
     };
   };
 }
