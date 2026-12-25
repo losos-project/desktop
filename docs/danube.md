@@ -289,6 +289,10 @@ that site, once or remembered. Remembered answers are lines in
 `~/.config/danube/permissions` in the form `host kind allow|deny`, which you
 can edit or delete.
 
+A page that is on its way out can't ask. While the next address loads, the old
+page still runs, and Danube refuses its requests rather than put them under the
+next site's name. Its notifications keep the name of the site that sent them.
+
 ## Security keys
 
 WebKit builds Web Authentication only for Apple's ports, so on Linux a page
@@ -302,12 +306,14 @@ such as Proton, GitHub or your bank can register and use a security key:
 - `webauthn-bridge.js` runs in Danube's own world in the same frame, the only
   place the message handler exists, and relays calls and answers. Frames inside
   the page have no bridge, so an embedded site can't ask in the top site's
-  name.
-- `webauthn.rs` checks each call against the tab's address as WebKit knows it,
-  never what the page claims. The relying party must be the page's host or a
-  parent domain, never a public suffix such as `co.uk` or `github.io`. Then
-  Danube builds the client data and talks CTAP2, or CTAP1 for old U2F keys, to
-  every USB key, using Mozilla's `authenticator` crate from Firefox.
+  name. The bridge adds the origin of the page it is in; a page can't write
+  another there.
+- `webauthn.rs` compares that origin with the tab's address as WebKit knows it,
+  so a page that asks while the tab is already going elsewhere is refused. The
+  relying party must be the page's host or a parent domain, never a public
+  suffix such as `co.uk` or `github.io`. Then Danube builds the client data and
+  talks CTAP2, or CTAP1 for old U2F keys, to every USB key, using Mozilla's
+  `authenticator` crate from Firefox.
 
 A bar names the site and asks you to touch your key. If the key wants its PIN,
 the bar has a field and shows the remaining tries. **Cancel**, closing the tab

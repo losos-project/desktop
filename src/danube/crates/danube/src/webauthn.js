@@ -231,7 +231,6 @@
           detail: JSON.stringify({
             id,
             op,
-            origin: location.origin,
             publicKey: serialise(options.publicKey),
           }),
         }),

@@ -28,8 +28,9 @@ use crate::config::{self, Settings};
 use crate::downloads::{DownloadId, Job, Request, Update};
 use crate::extensions::runtime::{self, Runtime};
 use crate::ffi::{
-    WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED, WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION,
-    WEBKIT_POLICY_DECISION_TYPE_RESPONSE, WPE_EVENT_KEYBOARD_KEY_DOWN, WPE_EVENT_KEYBOARD_KEY_UP,
+    WEBKIT_LOAD_COMMITTED, WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED,
+    WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION, WEBKIT_POLICY_DECISION_TYPE_RESPONSE,
+    WPE_EVENT_KEYBOARD_KEY_DOWN, WPE_EVENT_KEYBOARD_KEY_UP,
     WPE_EVENT_POINTER_DOWN, WPE_EVENT_POINTER_LEAVE, WPE_EVENT_POINTER_MOVE, WPE_EVENT_POINTER_UP,
     WPE_INPUT_SOURCE_MOUSE, WPE_INPUT_SOURCE_TOUCHPAD, WPE_MODIFIER_KEYBOARD_CONTROL,
     WPE_MODIFIER_POINTER_BUTTON1, WPE_MODIFIER_POINTER_BUTTON2, WPE_MODIFIER_POINTER_BUTTON3,
@@ -41,7 +42,7 @@ use crate::notify::{self, Card, Notifier};
 use crate::permissions::{self, Kind};
 use crate::portal::FileChooser;
 use crate::shared::{
-    Command, DownloadCommand, Event, Events, ExtCommand, KeyAsk, PermissionAsk, Tab, TabId,
+    Command, DownloadCommand, Event, Events, ExtCommand, KeyAsk, Tab, TabId,
 };
 use crate::webauthn::{self, Refusal};
 use crate::webkit::{
@@ -49,6 +50,11 @@ use crate::webkit::{
     PermissionRequest, PolicyDecision, Reply, UserContentManager, UserScript, View, WebContext,
     WebView,
 };
+
+mod ask;
+mod committed;
+
+use committed::Committed;
 
 /// How the engine starts.
 pub struct Options {
@@ -627,8 +633,13 @@ impl Engine {
             }
         });
         let library = self.library.clone();
+        let committed = Rc::new(Committed::default());
+        let commits = committed.clone();
         page.on_load_changed(move |page, event| {
             debug!(tab = id, event, "load changed");
+            if event == WEBKIT_LOAD_COMMITTED {
+                commits.note(&page.uri(), page.main_resource_uri().as_deref());
+            }
             if event == WEBKIT_LOAD_STARTED {
                 emit(Event::LoadStarted(id));
                 // The page that asked for a key is going.
@@ -670,16 +681,20 @@ impl Engine {
             emit(Event::Crashed(id));
         });
         page.on_decide_policy(|_, decision, kind| decide(decision, kind));
-        page.on_permission_request(move |page, request| ask(page, request, id));
+        let running = committed.clone();
+        page.on_permission_request(move |page, request| Engine::ask(page, &running, &request, id));
         page.on_mouse_target_changed(|_, result| emit(Event::HoveredLink(result.link_uri())));
         let chooser = self.chooser.clone();
         page.on_run_file_chooser(move |_, request| {
             chooser.try_borrow_mut().is_ok_and(|mut chooser| chooser.open(request))
         });
         let notes = self.notifier.clone();
+        let running = committed;
         page.on_show_notification(move |page, notification| {
             let Ok(mut notes) = notes.try_borrow_mut() else { return false };
-            let uri = page.uri();
+            // The site that shows it is the one whose page runs, not one
+            // that is only loading.
+            let Some(uri) = running.address(&page.uri()) else { return false };
             notes.show_site(notification, id, &config::host(&uri), config::origin(&uri).as_deref());
             true
         });
@@ -1008,8 +1023,8 @@ impl Engine {
 }
 
 /// A message from webauthn-bridge.js in tab `tab`: a call to start, or one
-/// the page aborted. The page is checked against the address WebKit has
-/// for the tab, never against what it says of itself.
+/// the page aborted. The bridge says which page it is in, and that has to
+/// be the one at the address WebKit has for the tab.
 fn security_key(tab: TabId, text: &str, reply: Reply) {
     let call = serde_json::from_str::<serde_json::Value>(text)
         .ok()
@@ -1041,58 +1056,6 @@ fn security_key(tab: TabId, text: &str, reply: Reply) {
         warn!(tab, "a security key request arrived while the engine was busy");
         reply.value(&Refusal::not_allowed("Danube was busy. Try again.").to_json());
     }
-}
-
-/// Answers a permission request from what the person said before, or
-/// asks them; always `true`, the request is this engine's to answer.
-fn ask(page: &WebView, request: PermissionRequest, tab: TabId) -> bool {
-    let kind = match Kind::from_type_name(&request.type_name()) {
-        Some(Kind::CameraAndMicrophone) => {
-            let (audio, video, display) = request.user_media();
-            Some(if display {
-                Kind::Screen
-            } else if audio && video {
-                Kind::CameraAndMicrophone
-            } else if video {
-                Kind::Camera
-            } else {
-                Kind::Microphone
-            })
-        }
-        other => other,
-    };
-    let Some(kind) = kind else {
-        request.deny();
-        return true;
-    };
-    // What is remembered is the origin (scheme, host and port), not the
-    // host: another service on the same host is another site. A page with
-    // no origin cannot be told apart from any other, so it is refused.
-    let uri = page.uri();
-    let Some(origin) = config::origin(&uri) else {
-        request.deny();
-        return true;
-    };
-    let host = config::host(&uri);
-    let asked = try_with(|e| match e.permissions.get(&origin, kind) {
-        Some(true) => request.allow(),
-        Some(false) => request.deny(),
-        None => {
-            let id = e.next_permission;
-            e.next_permission += 1;
-            e.pending.insert(id, (request.clone(), origin.clone(), kind));
-            emit(Event::Permission(PermissionAsk {
-                id,
-                tab,
-                host: host.clone(),
-                kind,
-            }));
-        }
-    });
-    if asked.is_none() {
-        request.deny();
-    }
-    true
 }
 
 /// Decides where a download goes, once WebKit has its response, and who
