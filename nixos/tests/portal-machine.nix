@@ -59,6 +59,11 @@
             "qt6"
           ]
         )
+        (final: _: {
+          derisk =
+            final.runCommand "derisk" { }
+              "mkdir -p $out/share/dbus-1/services $out/share/xdg-desktop-portal/portals $out/lib/systemd/user $out/bin";
+        })
       ];
 
       losos.machines.portal = {
