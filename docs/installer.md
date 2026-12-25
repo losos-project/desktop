@@ -58,7 +58,9 @@ failure page says so without naming the tools. Then:
    mounts, active volume groups and open LUKS devices on it), wipes the
    disk's old partition table and tells the kernel to forget its partitions.
    The kernel still refuses while something on the disk stays busy, and
-   that stops the install before anything is written. This step matters
+   that stops the install before anything is written, on this disk and on
+   any other picked with it: all of them are released and checked before the
+   first is wiped. This step matters
    because repart adds the new ESP to the kernel itself to format it, and it
    could not do that while the kernel still knew an old partition with the
    same number.
@@ -160,6 +162,12 @@ one that does not spin, then the largest. If none of them is large enough, the
 install stops before anything is erased and says so. Two 32 GB disks do not
 make up for one of 64 GB.
 
+A disk on USB and an SD card count as removable, whatever they say of
+themselves. A disk under 16 MiB, such as a card reader's own, has no room for
+a partition and is refused. So is one that is not the disk the page listed
+under that name, since `/dev/sdb` can be another one by the time the person
+goes on. That is checked once more right before the first disk is erased.
+
 The install gets one more step, "Joining the disks", after the download:
 
 1. every other disk is erased with the system disk, at the start, and gets
@@ -177,7 +185,9 @@ disk: each person's home is encrypted by systemd-homed, with their password.
 What is around the homes [is not](layout.md#more-than-one-disk).
 
 In the protocol, the backend's `hello` says `"several_disks": true`, and the
-install request names the others in `more`:
+install request names the others in `more`. Each disk it lists has a `seq`,
+the kernel's number for it, which tells it from another one that gets its name
+later:
 
 ```json
 {"method": "install", "disk": "/dev/vda", "more": ["/dev/vdb"]}
