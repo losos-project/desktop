@@ -163,7 +163,11 @@ in
             Type = "oneshot";
             DynamicUser = true;
             StateDirectory = name;
+            # -e: a download that failed is not marked as there, or the eID
+            # machine would start without the klient and the card take the
+            # blame.
             ExecStart = pkgs.writeShellScript "losos-eid-fetch-for-machine" ''
+              set -e
               ${lib.getExe pkgs.losos-eid-fetch} "$STATE_DIRECTORY"
               touch "$STATE_DIRECTORY/ready"
             '';

@@ -9,4 +9,6 @@
   adblock-own = pkgs.testers.runNixOSTest ./adblock-own.nix;
   # Schizo mode's reboot waits for root's shutdown locks, and no one else's.
   schizo-reboot = pkgs.testers.runNixOSTest ./schizo-reboot.nix;
+  # A failed download of the eID klient is not recorded as done.
+  eid-fetch = import ./eid-fetch.nix { inherit pkgs; };
 }
