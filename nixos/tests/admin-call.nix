@@ -50,9 +50,18 @@
         script = "echo $1 > /run/switch";
       };
 
-      # As vpn.nix has it, without sys-vpn behind the target.
+      # As vpn.nix has it, with a stand-in for sys-vpn behind the target.
       environment.systemPackages = [ pkgs.losos-vpn ];
       systemd.targets.losos-vpn.unitConfig.ConditionPathExists = "/var/lib/losos-vpn/tunnel.conf";
+      systemd.services.losos-service-machine-sys-vpn = {
+        partOf = [ "losos-vpn.target" ];
+        wantedBy = [ "losos-vpn.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = "true";
+      };
       losos.adminCalls.losos-vpn = {
         command = lib.getExe pkgs.losos-vpn;
         purpose = "change the VPN every connection goes through";

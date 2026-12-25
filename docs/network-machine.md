@@ -114,8 +114,9 @@ fail rather than leave through a Tor exit.
 With a [VPN](vpn.md) set, sys-net joins sys-vpn's two networks and hands it
 everything that would have left through the cards: the host's and machines'
 connections, or in schizo mode the Tor gateway's. sys-vpn's uplink then leaves
-the way the host's would have, through the edge if one is set. While sys-vpn is
-missing, those connections go nowhere.
+the way the host's would have, through the edge if one is set. From before
+sys-net starts until the VPN is turned off, those connections go nowhere while
+sys-vpn is missing.
 
 ## Staying up
 

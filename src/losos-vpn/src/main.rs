@@ -37,6 +37,8 @@ const INSIDE: &str = "inside";
 const STALE: Duration = Duration::from_secs(180);
 /// The unit `set` and `off` start and stop.
 const TARGET: &str = "losos-vpn.target";
+/// What holds the network machine to the VPN (vpn-hold.nix).
+const HOLD: &str = "/run/losos-net/vpn";
 const MACHINE_UNIT: &str = "losos-service-machine-sys-vpn.service";
 
 fn main() -> ExitCode {
@@ -169,18 +171,32 @@ fn set(provider: &str) -> Result<()> {
         .keep(provider, &tunnel)
         .into_diagnostic()
         .wrap_err("cannot keep the WireGuard file")?;
-    // A disposable machine: a new one, with the new file, every time.
+    // A disposable machine: a new one, with the new file, every time. The
+    // target only wants its units, so it starts whether or not they do.
     systemctl(&["restart", TARGET])?;
+    if !machine_runs() {
+        return Err(miette!(
+            "{} is set, but sys-vpn did not start, so nothing reaches the internet. \
+             `losos-vpn off` turns the VPN off; `systemctl list-units --failed` names what failed",
+            provider.name()
+        ));
+    }
     println!("{} through {}", provider.name(), tunnel.peer.endpoint());
     Ok(())
 }
 
 fn off() -> Result<()> {
+    // Before the target stops: losos-vpn-hold goes by the file (vpn.nix).
     Choice::default()
         .forget()
         .into_diagnostic()
         .wrap_err("cannot forget the VPN")?;
-    systemctl(&["stop", TARGET])
+    systemctl(&["stop", TARGET, "losos-vpn-hold.service"])?;
+    // losos-vpn-hold takes it away as it stops, unless it had stopped before.
+    if std::path::Path::new(HOLD).exists() {
+        std::fs::remove_file(HOLD).into_diagnostic()?;
+    }
+    Ok(())
 }
 
 fn systemctl(args: &[&str]) -> Result<()> {

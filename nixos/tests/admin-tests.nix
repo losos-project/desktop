@@ -11,4 +11,6 @@
   schizo-reboot = pkgs.testers.runNixOSTest ./schizo-reboot.nix;
   # A failed download of the eID klient is not recorded as done.
   eid-fetch = import ./eid-fetch.nix { inherit pkgs; };
+  # The VPN's units start every time (vpn.nix).
+  vpn = pkgs.testers.runNixOSTest ./vpn.nix;
 }
