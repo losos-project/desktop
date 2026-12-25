@@ -84,6 +84,9 @@ in
         RuntimeDirectoryMode = "0755";
         # The grants outlive a restart of the relay, not of the host.
         RuntimeDirectoryPreserve = true;
+        # Every machine can reach it. It keeps nothing large: files pass
+        # through in pieces.
+        MemoryMax = "512M";
       };
     };
 

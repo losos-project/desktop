@@ -76,7 +76,11 @@ that person is the one in front.
 
 A picture an app in a machine makes the wallpaper goes the other way:
 the relay copies it to `~/.cache/losos-portal/uploads` on the host, where
-derisk takes it from.
+derisk takes it from. It takes up to 256 MiB, and keeps only the last
+picture of each machine.
+
+A machine can have 16 requests at the relay at once, which leaves room for
+the host's own and the other machines'.
 
 ## Lazy
 

@@ -182,8 +182,9 @@ impl Reply {
 /// A withdrawn request, sent while a call runs.
 pub const CLOSE: &[u8] = b"{\"op\":\"close\"}";
 
-/// The most one frame carries: a D-Bus message's largest body.
-pub const MAX_FRAME: usize = 128 << 20;
+/// The most one frame carries, kept whole in memory until its last byte:
+/// far more than any dialog's body, and a file goes in many frames.
+pub const MAX_FRAME: usize = 4 << 20;
 
 /// Writes one frame.
 pub fn write_frame(out: &mut impl Write, payload: &[u8]) -> io::Result<()> {
