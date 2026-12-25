@@ -4,6 +4,8 @@
   # The installer's backend, and the command line its service starts it with.
   backend,
   ExecStart,
+  # Its cryptsetup, which only the backend has in its PATH.
+  luks,
 }:
 
 let
@@ -42,7 +44,7 @@ in
         root = machine.succeed("blkid -t TYPE=crypto_LUKS -o device /dev/vdb*").strip()
         machine.succeed("blkid -t TYPE=swap -o device /dev/vdb* | grep -q .")
         machine.succeed("lsblk -no PARTTYPENAME /dev/vdb | grep -qi 'linux home'")
-        dump = machine.succeed(f"cryptsetup luksDump {root}")
+        dump = machine.succeed(f"${luks} luksDump {root}")
         print(dump)
         assert dump.count("systemd-tpm2") == 1, "repart's slot without a PIN is still there"
         assert re.search(r"tpm2-pin:\s+true", dump), dump
@@ -58,6 +60,6 @@ in
         machine.succeed(f"{cryptsetup} detach probe")
 
     with subtest("the recovery key opens root too"):
-        machine.succeed(f"printf %s {key} | cryptsetup open --test-passphrase {root} --key-file=-")
+        machine.succeed(f"printf %s {key} | ${luks} open --test-passphrase {root} --key-file=-")
   '';
 }
