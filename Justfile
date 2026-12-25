@@ -14,8 +14,9 @@ build target="image":
 check:
   nix flake check --impure -L
 
+# rustfmt on every Rust crate.
 fmt:
-  nix fmt
+  cargo fmt --all
 
 # Clippy on every Rust crate, or on the ones named: `just lint -p losos-netd`.
 lint *args="--workspace":

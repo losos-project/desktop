@@ -1,10 +1,9 @@
 name: Rust autofix
 
-# Format the tree the way CI's `format` job checks, apply rustfmt to every
-# crate of the Cargo workspace, and rerun CI on the branch. Clippy
-# autofix runs only on `proxy/`, the one crate plain `cargo` on the runner
-# exercises; everything else is built through Nix and needs a desk for
-# `cargo clippy --fix`.
+# Apply rustfmt to every crate of the Cargo workspace and rerun CI on the
+# branch. Clippy autofix runs only on `proxy/`, the one crate plain `cargo` on
+# the runner exercises; everything else is built through Nix and needs a desk
+# for `cargo clippy --fix`.
 
 on:
   workflow_dispatch:
@@ -21,10 +20,6 @@ permissions:
 concurrency:
   group: rust-autofix-${{ inputs.branch }}
   cancel-in-progress: false
-
-env:
-  NIX_VERSION: "2.34.8"
-  NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
 
 jobs:
   autofix:
@@ -45,26 +40,15 @@ jobs:
             exit 1
           fi
 
-      - name: Install Nix
-        run: |
-          curl -sSfL --proto '=https' \
-            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
-          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
-          sh install-nix --daemon --yes --no-channel-add
-          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
-          sudo systemctl restart nix-daemon
-          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.branch }}
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Apply nixfmt and Rust formatting
+      - name: Apply Rust formatting
         run: |
           set -euo pipefail
-          nix fmt
           rustup default stable
           rustup target add wasm32-unknown-unknown
           cargo fmt --all

@@ -32,7 +32,7 @@ the dev shell (or let direnv load it: `.envrc` is `use flake`). Then:
 nix build --impure      # the disk image (just build)
 nix flake check         # the configuration, the tests, and with KVM the VM boot tests (just check)
 nix run .#vm --impure   # boot the image in QEMU with UEFI firmware (just vm)
-nix fmt                 # format, as CI's format check expects (just fmt)
+cargo fmt --all         # format the Rust crates (just fmt)
 ```
 
 `docs/building.md` has the rest, including why `--impure` is needed.
@@ -52,7 +52,7 @@ server for running X11 apps that runs as a Wayland client. Do not add NVIDIA's
 
 Derisk's compositor renders on the CPU by design; the GPU is reserved for other workloads.
 
-Run `nix fmt` and `nix flake check` before pushing. CI runs the same checks,
+Run `cargo clippy` and `nix flake check` before pushing. CI runs the same checks,
 and they are not to be skipped.
 
 Do not put anything under this line.

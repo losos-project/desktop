@@ -24,5 +24,5 @@
 | `manifest/architectures.yaml` | `losos.arch` in `options.nix` | x86_64 only |
 | `tools/configure --version --channel` | `losos.version`, `losos.channel` | the flake derives the version from the commit date |
 | `tools/vm-test` | `nixos/tests/boot.nix` | boots the real image under UEFI |
-| `tools/` gates, `Containerfile`, `./do` | `nix flake check`, `nix fmt` | the gates checked generated recipes against pm's fingerprint table, and neither exists now |
+| `tools/` gates, `Containerfile`, `./do` | `nix flake check` | the gates checked generated recipes against pm's fingerprint table, and neither exists now |
 | pm, the system manager | `losos-system` and `losos-machine` | pm itself is gone: [System control](system-control.md) administers the machine and [Hypervisor](hypervisor.md) makes machines |
