@@ -134,7 +134,7 @@ if [ -n "$latest" ]; then
     url="https://dl.google.com/android/repository/emulator-linux_x64-$new_build.zip"
     if got_sha1=$(curl -fsSL "$url" -o "$work/dl" &&
       sha1sum "$work/dl" | cut -d' ' -f1) && [ "$got_sha1" = "$new_sha1" ]; then
-      # Hex, not SRI: android-app-support.sh feeds this value to
+      # Hex, not SRI: setup.sh feeds this value to
       # `sha256sum -c`, which reads no other form. Google's listed SHA-1
       # has already confirmed the download above.
       hash=$(sha256sum "$work/dl" | cut -d' ' -f1)
