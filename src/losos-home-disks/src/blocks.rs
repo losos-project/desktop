@@ -30,6 +30,8 @@ impl Blocks {
     /// How much of the ESP's UUID follows it: a GPT label holds 36
     /// characters, and the UUID's first four groups are 23.
     const TAG_UUID: usize = 23;
+    /// The label repart gives an ESP.
+    const ESP: &'static str = "esp";
 
     /// The devices of the sysfs mounted at `sys`.
     #[must_use]
@@ -70,6 +72,14 @@ impl Blocks {
             * 512
     }
 
+    /// What a disk calls itself, empty if it does not say.
+    #[must_use]
+    pub fn model(&self, disk: &str) -> String {
+        fs::read_to_string(self.class.join(disk).join("device/model"))
+            .map(|model| model.trim().to_owned())
+            .unwrap_or_default()
+    }
+
     /// Every partition of every disk.
     #[must_use]
     pub fn partitions(&self) -> Vec<Partition> {
@@ -104,12 +114,18 @@ impl Blocks {
         Some(format!("{}{start}", Self::TAG))
     }
 
-    /// The partitions on other disks that belong to the system on `disk`.
+    /// The partitions on other disks labelled as the system's on `disk`. Only
+    /// its ESP's UUID counts: those of `/usr` come from its verity hash, so
+    /// they are the same on every PC and in every release's file names.
     #[must_use]
     pub fn joined(&self, disk: &str) -> Vec<Partition> {
         let (own, others): (Vec<_>, Vec<_>) =
             self.partitions().into_iter().partition(|p| p.disk == disk);
-        let tags: Vec<String> = own.iter().filter_map(|p| Self::tag(&p.uuid)).collect();
+        let tags: Vec<String> = own
+            .iter()
+            .filter(|p| p.label == Self::ESP)
+            .filter_map(|p| Self::tag(&p.uuid))
+            .collect();
         others
             .into_iter()
             .filter(|p| tags.contains(&p.label))

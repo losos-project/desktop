@@ -253,6 +253,9 @@
           # LosOS boxes, one announcing _losos._tcp and one from before
           # that, found over mDNS and offered as applications (losos-boxes.nix).
           losos-boxes = pkgs.testers.runNixOSTest ./nixos/tests/losos-boxes.nix;
+          # A disk of a /home over two that is not there: what the screen says,
+          # and what becomes of the disk (home-disks-missing.nix).
+          home-disks-missing = pkgs.testers.runNixOSTest ./nixos/tests/home-disks-missing.nix;
           # A real LosOS box, from the commit the losos client is pinned to,
           # beside the desktop: found by its announcement, signed in to with
           # losos, and backed up to (losos-box.nix).
