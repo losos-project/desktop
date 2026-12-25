@@ -269,6 +269,34 @@ How an extension runs:
   switches style sheet, for example to a theme, Danube swaps in that file
   inlined.
 
+What an extension may reach, which `access.rs` decides:
+
+- To run a script or add CSS in a page (`scripting.executeScript`, or Manifest
+  V2's `tabs.executeScript`), it needs a host permission for that page, or
+  `activeTab` and you pressing its button or shortcut there. That press covers
+  one tab at one site, and ends when the tab goes to another site or closes, or
+  the extension reloads. An extension that opens its own popup gets nothing
+  from it. The pages in `content_scripts` don't count. Only `http`, `https` and
+  `file` pages do, never an extension's, and Danube checks the page that runs,
+  not one still loading. A frame of a site the extension can't reach is left
+  out, or refuses the call that names it.
+- In Manifest V3, `scripting.*` needs the `scripting` permission too.
+  Registering a content script needs that permission in both versions, and a
+  host permission that covers every page the script is for. No content script
+  runs in an extension's pages.
+- It sees a tab's address and title only with the `tabs` permission, for pages
+  it can reach, or for its own pages. That holds for `tabs`, `windows`, events
+  and the sender of a message. In other tabs `url` and `title` are missing, as
+  in Chrome.
+- `webNavigation` and `downloads`, their events included, need the permission
+  of that name.
+- It can't open a `javascript:` address in a tab.
+
+Permissions the manifest calls optional count as given from the start.
+`permissions.request` never asks you: it answers whether the manifest lists
+what was asked for, optional or not. So read an extension's optional
+permissions as part of what you agree to by installing it.
+
 What an extension can't do here:
 
 - See or change requests. `webRequest` accepts listeners and never calls them,
@@ -296,6 +324,8 @@ can edit or delete.
 A page that is on its way out can't ask. While the next address loads, the old
 page still runs, and Danube refuses its requests rather than put them under the
 next site's name. Its notifications keep the name of the site that sent them.
+When WebKit leaves it unclear which page a tab has, Danube refuses until the
+next load.
 
 ## Security keys
 

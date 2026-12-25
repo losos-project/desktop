@@ -70,7 +70,7 @@ pub(super) struct Context {
 }
 
 /// Which content manager, and which script world of it, a script message
-/// came through. WebKit decides that, not the script.
+/// came through. The web view says that, not the script.
 #[derive(Clone)]
 pub(super) enum Origin {
     /// The page's own world in a tab, which any web page can reach.
