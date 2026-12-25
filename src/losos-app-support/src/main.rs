@@ -5,7 +5,7 @@
 //!     losos-app-support GUEST setup    set it up, or carry on with a setup
 //!     losos-app-support GUEST start    start it, and wait until its apps open
 //!     losos-app-support GUEST stop     shut it down
-//!     losos-app-support GUEST screen   show its own screen in the browser
+//!     losos-app-support GUEST screen   show its own screen in a window
 //!     losos-app-support GUEST ready    whether its app server answers
 //!     losos-app-support GUEST wait     wait until it does
 //!     losos-app-support GUEST resume   go on with a setup a restart cut off
@@ -23,6 +23,7 @@ mod observe;
 mod places;
 mod puredarwin;
 mod room;
+mod screen;
 mod server;
 mod size;
 mod stage;

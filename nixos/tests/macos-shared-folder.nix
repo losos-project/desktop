@@ -14,6 +14,7 @@ let
     puredarwin = stub "puredarwin" "exit 1";
     libnotify = stub "notify-send" ''echo "$@" >> "$HOME/notified"'';
     podman-compose = stub "podman-compose" "exit 1";
+    losos-container-close = stub "losos-container-close" "true";
     losos-container-pull = stub "losos-container-pull" "exit 1";
     losos-container-download = pkgs.emptyFile;
   };
