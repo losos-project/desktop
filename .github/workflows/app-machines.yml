@@ -8,6 +8,8 @@ on:
   pull_request:
     paths: &paths
       - src/losos-app-machine/**
+      - nixos/modules/flathub-catalogue.nix
+      - nixos/modules/flatpak.nix
       - nixos/modules/flatpak-apps.nix
       - nixos/modules/flatpak-leave-machine.sh
       - nixos/modules/flatpak-sound*
