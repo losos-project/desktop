@@ -75,9 +75,7 @@ fn freeze(scope: &[&str], slice: &str) -> miette::Result<()> {
 pub fn state(scope: &[&str], unit: &str, property: &str) -> String {
     let mut args = scope.to_vec();
     args.extend(["show", "--value", "-p", property, unit]);
-    systemctl(&args)
-        .map(|s| s.trim().to_owned())
-        .unwrap_or_else(|e| format!("{e}"))
+    systemctl(&args).map_or_else(|e| format!("{e}"), |s| s.trim().to_owned())
 }
 
 pub fn systemctl(args: &[&str]) -> miette::Result<String> {

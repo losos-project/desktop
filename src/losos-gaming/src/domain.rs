@@ -29,7 +29,7 @@ pub const DISK: &str = "losos-gaming.qcow2";
 pub const NAMESPACE: &str = "https://losos-project.github.io/xmlns/gaming-machine/1";
 /// OVMF built for Secure Boot, and the variables it starts from, with
 /// Microsoft's keys enrolled (gaming.nix links both from nixpkgs'
-/// OVMFFull). Named here rather than chosen by libvirt from QEMU's own
+/// `OVMFFull`). Named here rather than chosen by libvirt from QEMU's own
 /// firmware, none of which has the keys Windows' boot loader is signed
 /// with.
 pub const FIRMWARE: &str = "/etc/losos-gaming/OVMF_CODE.fd";
@@ -51,6 +51,7 @@ pub enum Os {
 }
 
 impl Os {
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Os::Windows => "windows",
@@ -58,6 +59,7 @@ impl Os {
         }
     }
 
+    #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "windows" => Some(Os::Windows),
@@ -79,6 +81,7 @@ pub enum Screen {
 }
 
 impl Screen {
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Screen::LookingGlass => "looking-glass",
@@ -86,6 +89,7 @@ impl Screen {
         }
     }
 
+    #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "looking-glass" => Some(Screen::LookingGlass),

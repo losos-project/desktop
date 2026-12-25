@@ -70,6 +70,7 @@ pub enum Call {
 /// Sorts one request line from the machine. A desktop request is sent on
 /// as it was parsed, not as it came: a line with `method` twice could
 /// otherwise say one thing here and another to derisk.
+#[must_use]
 pub fn classify(line: &str) -> Call {
     let request: Value = match serde_json::from_str(line) {
         Ok(Value::Object(map)) => Value::Object(map),
@@ -91,6 +92,7 @@ pub fn classify(line: &str) -> Call {
 /// An http or https link of one line, which the person's browser may be
 /// handed. Not file:, which would open a host file the machine names, nor
 /// any scheme whose handler is a program.
+#[must_use]
 pub fn is_web_url(uri: &str) -> bool {
     let lower = uri.get(..8).unwrap_or(uri).to_ascii_lowercase();
     (lower.starts_with("https://") || lower.starts_with("http://"))
@@ -109,6 +111,7 @@ pub fn agent_link(line: &str) -> Option<&str> {
 }
 
 /// A reply line, in derisk's shape.
+#[must_use]
 pub fn reply(result: Result<Value, String>) -> String {
     match result {
         Ok(result) => json!({"ok": true, "result": result}).to_string(),

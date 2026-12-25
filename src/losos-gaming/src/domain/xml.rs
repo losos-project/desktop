@@ -4,6 +4,7 @@ use super::devices::devices;
 use super::{Os, Spec, FIRMWARE, NAME, NAMESPACE, VARIABLES};
 
 /// The domain's XML.
+#[must_use]
 pub fn xml(spec: &Spec) -> String {
     let topoext = if spec.amd && spec.threads > 1 {
         "\n    <feature policy='require' name='topoext'/>"

@@ -26,7 +26,7 @@ pub struct Curl<'a> {
 impl Curl<'_> {
     /// Runs curl with `args` and the token, if any, and reads the status and
     /// the JSON that came back.
-    fn run(&self, args: &[String], token: Option<&str>) -> Result<(u16, Value), String> {
+    fn run(args: &[String], token: Option<&str>) -> Result<(u16, Value), String> {
         let mut child = Command::new("curl")
             .args([
                 "--silent",
@@ -92,7 +92,7 @@ impl Curl<'_> {
         let mut args = args.to_vec();
         args.push(format!("@{}", path.display()));
         args.push(url.to_owned());
-        let answer = self.run(&args, Some(token));
+        let answer = Self::run(&args, Some(token));
         let _ = fs::remove_file(&path);
         answer
     }
@@ -103,7 +103,7 @@ impl Transport for Curl<'_> {
         match call {
             // The sign-in endpoints answer in form encoding unless asked
             // for JSON.
-            Call::Form { url, fields } => self.run(
+            Call::Form { url, fields } => Self::run(
                 &[
                     "--header".into(),
                     "Accept: application/json".into(),
@@ -113,7 +113,7 @@ impl Transport for Curl<'_> {
                 ],
                 None,
             ),
-            Call::Get { url, query, token } => self.run(
+            Call::Get { url, query, token } => Self::run(
                 &[
                     "--header".into(),
                     "Accept: application/vnd.github+json".into(),

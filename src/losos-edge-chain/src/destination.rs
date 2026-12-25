@@ -6,6 +6,9 @@ use std::os::fd::AsRawFd;
 
 /// Where a connection the firewall redirected was going. Linux keeps it in
 /// conntrack and hands it back through `SO_ORIGINAL_DST`.
+///
+/// # Errors
+/// If the kernel knows no destination for `stream`, or `stream` has no address.
 pub fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
     // linux/netfilter_ipv4.h and linux/netfilter_ipv6/ip6_tables.h, both
     // 80; libc does not export the IPv6 one on every target.
@@ -16,14 +19,14 @@ pub fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
         // SAFETY: a zeroed sockaddr_in is a valid value, and the kernel
         // writes at most `len` bytes into it.
         let mut addr: libc::sockaddr_in = unsafe { std::mem::zeroed() };
-        let mut len = std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t;
+        let mut len = socklen::<libc::sockaddr_in>()?;
         let r = unsafe {
             libc::getsockopt(
                 fd,
                 libc::SOL_IP,
                 SO_ORIGINAL_DST,
                 (&raw mut addr).cast(),
-                &mut len,
+                &raw mut len,
             )
         };
         if r != 0 {
@@ -34,14 +37,14 @@ pub fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
     } else {
         // SAFETY: as above, for sockaddr_in6.
         let mut addr: libc::sockaddr_in6 = unsafe { std::mem::zeroed() };
-        let mut len = std::mem::size_of::<libc::sockaddr_in6>() as libc::socklen_t;
+        let mut len = socklen::<libc::sockaddr_in6>()?;
         let r = unsafe {
             libc::getsockopt(
                 fd,
                 libc::SOL_IPV6,
                 IP6T_SO_ORIGINAL_DST,
                 (&raw mut addr).cast(),
-                &mut len,
+                &raw mut len,
             )
         };
         if r != 0 {
@@ -52,11 +55,17 @@ pub fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
     }
 }
 
+/// The size of `T`, as socket calls take it.
+fn socklen<T>() -> io::Result<libc::socklen_t> {
+    libc::socklen_t::try_from(size_of::<T>()).map_err(io::Error::other)
+}
+
 /// Whether a destination may go out through the edge. The gateway's inside
 /// address, on any port, and loopback would loop back into the gateway, and
 /// a connection the firewall did not redirect reads as the listener itself.
 /// The gateway's uplink address is not checked here: it is private, and the
 /// edge's exit lets out only public addresses.
+#[must_use]
 pub fn may_leave(dst: SocketAddr, listen: SocketAddr) -> bool {
     let ip = dst.ip();
     ip != listen.ip() && !ip.is_loopback() && !ip.is_unspecified() && !ip.is_multicast()

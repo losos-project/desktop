@@ -120,6 +120,9 @@ struct RulesFile {
 
 /// Reads the rules, and any device list each one names, so that matching
 /// itself never touches the file system.
+///
+/// # Errors
+/// If a file cannot be read, or is not what it should be.
 pub fn read_rules(path: &Path) -> io::Result<Vec<Rule>> {
     let RulesFile { rules } = serde_json::from_slice(&fs::read(path)?)?;
     rules

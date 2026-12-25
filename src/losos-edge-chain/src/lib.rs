@@ -41,10 +41,8 @@ fn invalid(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error 
 /// Opens the way out for one connection: Tor to the edge's onion, then the
 /// edge's exit to `dst`.
 ///
-/// Tor gets the client's address and the destination port as its own
-/// username and password. With `IsolateSOCKSAuth`, its default, that keeps
-/// each app on each machine to circuits of its own, as Tor's TransPort
-/// would have, so two machines' traffic never shares a circuit to the edge.
+/// # Errors
+/// If Tor or the edge's exit cannot be reached, or refuses.
 pub fn open(
     tor: SocketAddr,
     edge: &Edge,
@@ -54,6 +52,9 @@ pub fn open(
     let mut stream = TcpStream::connect_timeout(&tor, HANDSHAKE_TIMEOUT)?;
     stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT))?;
     stream.set_write_timeout(Some(HANDSHAKE_TIMEOUT))?;
+    // With `IsolateSOCKSAuth`, Tor's default, a username and password of its
+    // own keeps each app on each machine to circuits of its own, as Tor's
+    // `TransPort` would have, so two machines never share one to the edge.
     authenticate(&mut stream, &client.to_string(), &dst.port().to_string())?;
     connect(&mut stream, &Target::Name(edge.onion.clone(), edge.port))?;
     authenticate(&mut stream, &edge.username, &edge.password)?;

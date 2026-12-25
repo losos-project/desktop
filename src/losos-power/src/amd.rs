@@ -10,6 +10,7 @@ use crate::sysfs::{list, put, read};
 
 /// The Curve Optimizer offset the `ryzenadj` argument takes: a negative
 /// offset counts down from 0x100000.
+#[must_use]
 pub fn curve_argument(offset: i32) -> u32 {
     if offset < 0 {
         0x10_0000 - offset.unsigned_abs()

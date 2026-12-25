@@ -27,14 +27,20 @@ pub fn run(args: &[String]) -> miette::Result<()> {
         .collect();
 
     match args.first().map(String::as_str) {
-        Some("gpus") => card::gpus(sys, &keep, args),
+        Some("gpus") => {
+            card::gpus(sys, &keep, args);
+            Ok(())
+        }
         Some("reserve") => card::reserve(sys, &keep, args),
         Some("bind") => card::bind(sys, &keep),
         Some("create") => create::create(sys, args),
         Some(command @ ("start" | "ready" | "screen")) => machine::redefine(sys, command, args),
         Some("xml") => machine::print_xml(sys, args),
         Some("show") => show(),
-        Some("status") => status(),
+        Some("status") => {
+            status();
+            Ok(())
+        }
         _ => Err(miette!(
             "usage: losos-gaming gpus|reserve|bind|create|start|ready|screen|show|status|xml (see docs/gaming-machine.md)"
         )),
@@ -86,7 +92,7 @@ fn show() -> miette::Result<()> {
 }
 
 /// Says which card is the machine's and whether it runs.
-fn status() -> miette::Result<()> {
+fn status() {
     match Reservation::read() {
         Some(address) => println!("Reserved for the gaming machine: {address}"),
         None => println!("No card is reserved for the gaming machine."),
@@ -102,5 +108,4 @@ fn status() -> miette::Result<()> {
         Ok(state) => println!("The gaming machine is {}.", state.trim()),
         Err(_) => println!("There is no gaming machine."),
     }
-    Ok(())
 }
