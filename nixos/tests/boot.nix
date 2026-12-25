@@ -54,6 +54,9 @@ in
           # The boot that matters is the next one, with both disks there from
           # the start; the last subtest checks it.
 
+      with subtest("an emergency shell starts with no splash to end"):
+          machine.succeed("systemctl cat emergency.service | grep -q '^ExecStartPre=-.*plymouth quit'")
+
       with subtest("Limine chainloaded the UKI and named the disk it came from"):
           # Limine's LoaderInfo, and the LoaderDevicePartUUID gpt-auto found
           # root and the ESP by (limine.nix).
