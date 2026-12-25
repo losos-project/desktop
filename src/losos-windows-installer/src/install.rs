@@ -1,9 +1,7 @@
 //! The install, once there is room for it: the same steps whether the disk
 //! is the running Windows machine's (windows.rs) or an image file
 //! (image.rs), with [`Target`] standing for what differs.
-use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
 use miette::{Result, WrapErr};
 
@@ -11,6 +9,10 @@ use crate::disk::{self, Device};
 use crate::fat;
 use crate::layout::Plan;
 use crate::release::{Arch, Release};
+
+mod console;
+
+pub use console::Console;
 
 /// Where Limine goes on the ESP, beside Windows' own boot manager rather
 /// than over the removable-media path, which is Windows' fallback.
@@ -81,44 +83,6 @@ pub struct Files {
 pub struct Boot<'a> {
     /// Limine's EFI program. Its menu is [`limine_conf`], written beside it.
     pub loader: &'a [u8],
-}
-
-/// Steps as the person sees them, and a progress percentage on one line.
-#[derive(Default)]
-pub struct Console {
-    last: Option<Instant>,
-    /// The percentage on screen. A decoder keeps reporting after its input
-    /// is all read, and each of those would print 100% again.
-    shown: Option<u64>,
-}
-
-impl Console {
-    pub fn step(&mut self, title: &str) {
-        if self.last.take().is_some() {
-            println!();
-        }
-        self.shown = None;
-        println!("==> {title}");
-    }
-
-    pub fn progress(&mut self, done: u64, total: u64) {
-        let now = Instant::now();
-        if self
-            .last
-            .is_some_and(|t| now - t < Duration::from_millis(500))
-            && done < total
-        {
-            return;
-        }
-        let percent = (done * 100).checked_div(total).unwrap_or(100).min(100);
-        if self.shown == Some(percent) {
-            return;
-        }
-        self.last = Some(now);
-        self.shown = Some(percent);
-        print!("\r    {percent:3}%");
-        let _ = io::stdout().flush();
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
