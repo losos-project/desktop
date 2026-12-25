@@ -2,7 +2,6 @@
 # for cloud-init: what it runs, the guest-run it installs, the desktop files,
 # and the sources and vendored crates the browser builds from.
 {
-  lib,
   pkgs,
   # The machine's name.
   machine,
@@ -65,8 +64,10 @@ let
     # for them, with its placeholder directory pointed at the CD's copy.
     sed "s|cargo-vendor-dir|$build/vendor|g" "$build/vendor/.cargo/config.toml" \
       > "$build/workspace/.cargo/config.toml"
-    CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --profile danube \
-      --manifest-path "$build/workspace/Cargo.toml"
+    # From inside it: Cargo looks for its config from where it is run.
+    cd "$build/workspace"
+    CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --profile danube
+    cd /
     install -m 0755 "$build/target/danube/danube" /usr/local/bin/danube
     # The Global Privacy Control extension, alone in WebKit's extension directory.
     install -Dm 0755 "$build/target/danube/libdanube_gpc.so" /usr/local/lib/danube/libdanube_gpc.so
