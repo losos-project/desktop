@@ -125,6 +125,16 @@
         machine.succeed(f"{virsh} domstate agent-alex | grep -q running")
         assert machine.succeed(f"stat -c %i {disk}") == before, "the disk was made again"
 
+    with subtest("the unit stays while libvirtd does not answer, and still stops the machine after"):
+        sock = "/run/libvirt/libvirt-sock"
+        machine.succeed(f"mv {sock} {sock}.away")
+        machine.fail(f"{virsh} domstate agent-alex")
+        machine.succeed("sleep 12; systemctl is-active losos-agent-machine@1000.service")
+        machine.succeed(f"mv {sock}.away {sock}")
+        machine.succeed("systemctl stop losos-agent-machine@1000.service")
+        machine.succeed(f"{virsh} domstate agent-alex | grep -q 'shut off'")
+        machine.succeed("systemctl start losos-agent-machine@1000.service")
+
     with subtest("the machine starts again after a power cut, its unit never stopped"):
         machine.succeed("sync")
         machine.crash()
