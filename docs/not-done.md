@@ -208,6 +208,10 @@ working part.
     Files. WebDAV has not been tried against a server.
   - `sftp-server` in sys-files is not chrooted to the volume it serves. Only
     the host can ask for a volume.
+- [Schizo mode](schizo-mode.md) doesn't follow a company's box. The code that
+  asks the box is there (`src/losos-login-bridge/src/schizo.rs`), but nothing
+  runs it. Before anything does, it has to leave alone a mode the person turned
+  on themselves, which today it would turn off.
 - [The portal machine](portal-machine.md):
   - Its dialogs open as separate windows, not attached to the app's window,
     which is on another machine's display.

@@ -141,11 +141,12 @@ current](trust.md#keeping-the-pins-current)).
 ## Choosing a cadence
 
 Settings, System, Updates offers all four cadences. The choice applies to the
-whole machine. `losos-update-channel set <cadence>` writes it to
-`/var/lib/losos/update-channel`. Settings runs that with
-`losos-system start losos-update-channel@<cadence>`, so that polkit asks an
-administrator first. `losos-update-channel` on its own prints the cadence the machine
-follows, which is the image's own until someone picks another. The update
+whole machine. In a terminal it is `losos-update-channel set <cadence>`. Both
+start `losos-update-channel@<cadence>` through `losos-system`, so that polkit
+asks an administrator first, and the unit writes the choice to
+`/var/lib/losos/update-channel`. `losos-update-channel` on its own prints the
+cadence the machine follows, which is the image's own until someone picks
+another. The update
 source below reads that file again for each request, so a new choice applies
 from the next update. sysupdate never installs a version older than the one
 running, so moving to a slower cadence keeps the current version until that

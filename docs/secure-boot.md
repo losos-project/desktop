@@ -46,10 +46,11 @@ Secure Boot sets it up:
 
 This never shows shim's "Security Violation" screen, because the key is
 enrolled before Secure Boot is on. `losos-secure-boot` prints where it
-stands, and `losos-secure-boot-cancel.service` takes a request back. Behind
-both is `mokutil`, run by `losos-secure-boot-enroll.service`, which
-`losos-system` starts so that polkit asks an administrator first. The code only shows that someone at the
-keyboard agreed, so any user on the machine may read it.
+stands, `losos-secure-boot enroll` makes the request and
+`losos-secure-boot cancel` takes it back. Both start a unit that runs
+`mokutil`, through `losos-system`, so polkit asks an administrator first. The code
+only shows that someone at the keyboard agreed, so any user on the machine may
+read it.
 
 ## Enrolling LosOS's key
 

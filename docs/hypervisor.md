@@ -203,7 +203,7 @@ The table fails closed:
   blocked until a hook registers it.
 - An unknown label is treated as red.
 - If the table is missing, the next machine start recreates it.
-  `systemctl reload losos-machine-labels` rebuilds it from the running machines.
+  `losos-system reload losos-machine-labels` rebuilds it from the running machines.
 - A label changed while the machine runs applies from its next start, because
   libvirt runs no hook on a metadata change.
 
