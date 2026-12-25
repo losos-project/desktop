@@ -43,7 +43,7 @@ video players and most games do.
 | Your file index, backups, the LosOS boxes browser, the active-user count, Danube's captive portal watch, the Mac downloads watch | frozen in your `background.slice` |
 | Updates, the ad-block lists, firmware metadata, log rotation, SSD trimming, Podman's cleanup | frozen in the system's `losos-background.slice` |
 | The timers that start that work | stopped, and started again afterwards |
-| Ollama | stopped, and started again afterwards |
+| Ollama | stopped, and started again afterwards. Its address stays taken, and says so |
 
 Frozen work is held at the instruction it had reached, by the kernel's
 cgroup freezer. It keeps its memory and resumes as if nothing happened.

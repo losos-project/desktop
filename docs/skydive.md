@@ -56,7 +56,8 @@ so the agent can neither press Stop nor prevent it.
 The model that looks at the screen is Qwen3-VL 4B Instruct,
 `qwen3-vl:4b-instruct`, 3.3 GB and Apache-2.0. It runs in the same Ollama as
 [Ask derisk](assistant.md) and isn't in the image. The first request downloads
-it, and the pill shows how far that is.
+it, and the pill shows how far that is. The other accounts on the computer can ask
+the same model, but [can't change it or stand in for it](assistant.md#who-can-reach-it).
 
 Of five small models tried on derisk's own apps, it was the best at pressing
 the right button. Without a GPU it is slow: a 4-core cloud machine needed
@@ -91,6 +92,6 @@ leaves derisk, the secrets found in it are [blacked out](screenshots.md).
 
 | Path | What |
 | --- | --- |
-| `ollama.service` | Runs the model |
+| `ollama.service` | Runs the model, behind `ollama-front.service` on `127.0.0.1:11434` |
 | `skydive-whisper.socket` | Listens on `127.0.0.1:8178` for speech |
 | `skydive-whisper-server.service` | whisper.cpp, while it is needed |
