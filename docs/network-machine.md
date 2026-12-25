@@ -34,8 +34,10 @@ page and `nmcli` in a terminal work as usual.
   one network to another.
 - Schizo mode. The host plugs sys-net into the Tor gateway's two networks and
   tells it the mode. sys-net then sends everything from the host to the gateway
-  and nothing else out. At boot it forwards nothing until it has applied the
-  mode.
+  and nothing else out, and nothing at all while the gateway's link is missing.
+  At boot it forwards nothing until it has applied the mode, which it does
+  before any card joins a network, so in schizo mode each has a random MAC
+  address from the start.
 
 ## Settings and nmcli
 
@@ -136,7 +138,7 @@ must cut the host off), and the machine destroyed mid-download.
 
 | Piece | Where |
 | --- | --- |
-| The machine, the host's links, nmcli, schizo mode | `nixos/modules/network-machine.nix` |
+| The machine, the host's links, nmcli, schizo mode | `nixos/modules/network-machine.nix`, `schizo-hold.nix` |
 | Handing PCI devices to a machine | `nixos/modules/passthrough.nix`, `losos-passthrough.sh` |
 | BusyBox machines and the host's modules in them | `nixos/modules/busybox-guests.nix`, `busybox-host-kernel.nix` |
 | Booting and following service machines | `nixos/modules/service-machines.nix` |

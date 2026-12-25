@@ -101,6 +101,9 @@ pub struct State {
     failed: BTreeMap<String, Instant>,
     radio: bool,
     schizo: Option<bool>,
+    /// Whether schizo mode's table leads to the Tor gateway rather than
+    /// nowhere.
+    tor_routed: bool,
     /// The edge's tunnel is up (edge_run.rs): names go through it too.
     edge_dns: bool,
     /// The VPN's rules as applied: the link they take and the servers
@@ -217,6 +220,7 @@ impl State {
             failed: BTreeMap::new(),
             radio: true,
             schizo: None,
+            tor_routed: false,
             vpn: None,
             vpn_routed: false,
             guard: None,
@@ -532,6 +536,7 @@ impl State {
                 self.changed(format!("schizo mode {}", if schizo { "on" } else { "off" }));
             }
         }
+        self.tor_routed = schizo && self.route_schizo();
         self.follow_vpn(vpn);
         let host_upstreams = host
             .as_ref()
@@ -590,10 +595,9 @@ impl State {
         }
     }
 
-    /// The firewall and routing for schizo mode on or off. False when it
-    /// could not all be done yet, such as the gateway's link not being
-    /// plugged in; the firewall half is done first, so until then the
-    /// host's traffic goes nowhere rather than around Tor.
+    /// The firewall and routing for schizo mode on or off; false when the
+    /// firewall would not load. On does not wait for the gateway's link:
+    /// until [`Self::route_schizo`] has it, the host's traffic goes nowhere.
     fn apply_schizo(&mut self, on: bool) -> bool {
         let rules = if on {
             &self.config.nft_on
@@ -607,32 +611,37 @@ impl State {
         }
         let table = self.config.schizo_table.to_string();
         let up = self.config.link("up").map(|l| l.name.clone());
-        let tor = self.config.link("tor").map(|l| l.name.clone());
         ip(&["-4", "rule", "del", "pref", &table]);
         if on {
             // The edge's rules come ahead of these and would send the
             // host's traffic around Tor; its thread sees the mode next and
             // keeps them off (the firewall drops that path meanwhile too).
             crate::edge_run::teardown(&up);
-            let (Some(gateway), Some(up), Some(tor)) = (self.config.gateway.clone(), up, tor)
-            else {
-                return false;
-            };
-            if !self.links.contains_key(&tor)
-                || !ip(&[
-                    "-4", "route", "replace", "default", "via", &gateway, "dev", &tor, "table",
-                    &table,
-                ])
-            {
-                return false;
+            ip_with(&[], &Guard::nowhere(self.config.schizo_table));
+            if let Some(up) = up {
+                ip(&[
+                    "-4", "rule", "add", "pref", &table, "iif", &up, "lookup", &table,
+                ]);
             }
-            ip(&[
-                "-4", "rule", "add", "pref", &table, "iif", &up, "lookup", &table,
-            ]);
         } else {
             ip(&["-4", "route", "flush", "table", &table]);
         }
         true
+    }
+
+    /// Points schizo mode's table at the gateway while its link is here.
+    /// The kernel takes the route away with the link, which comes and goes
+    /// while the mode stays on: the host plugs it in again whenever its own
+    /// services start again.
+    fn route_schizo(&self) -> bool {
+        let link = self.config.link("tor").map(|l| l.name.as_str());
+        let table = self.config.schizo_table.to_string();
+        match (&self.config.gateway, link) {
+            (Some(gateway), Some(link)) if self.links.contains_key(link) => ip(&[
+                "-4", "route", "replace", "default", "via", gateway, "dev", link, "table", &table,
+            ]),
+            _ => false,
+        }
     }
 
     /// Keeps the configuration's programs running.
@@ -664,6 +673,9 @@ impl State {
     pub fn tick(&mut self) {
         self.discover();
         self.read_leases();
+        // Before the cards: in schizo mode none joins a network with its
+        // own MAC address, not even as this machine starts.
+        self.follow_host();
         let names: Vec<(String, Kind)> = self
             .links
             .iter()
@@ -676,7 +688,6 @@ impl State {
                 Kind::Static => {}
             }
         }
-        self.follow_host();
         self.supervise();
     }
 
@@ -1019,7 +1030,7 @@ fn apply(shared: &Shared) -> (i32, String) {
         .host
         .as_ref()
         .is_some_and(|h| h.join("schizo").exists());
-    if state.schizo == Some(wanted) {
+    if state.schizo == Some(wanted) && state.tor_routed == wanted {
         (0, String::new())
     } else {
         (

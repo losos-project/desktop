@@ -459,7 +459,9 @@ in
             systemctl start losos-schizo.target
             ;;
           off)
-            rm -f ${flag}
+            # And the network machine's file, which nothing else takes away
+            # (schizo-hold.nix).
+            rm -f ${flag} /run/losos-net/schizo
             systemctl stop losos-schizo.target
             ;;
           *)

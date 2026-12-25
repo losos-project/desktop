@@ -13,6 +13,8 @@
   eid-fetch = import ./eid-fetch.nix { inherit pkgs; };
   # The VPN's units start every time (vpn.nix).
   vpn = pkgs.testers.runNixOSTest ./vpn.nix;
+  # sys-net stays in schizo mode whatever else stops (schizo-hold.nix).
+  schizo-hold = pkgs.testers.runNixOSTest ./schizo-hold.nix;
   # Nothing goes around the VPN or an edge (losos-netd's guard.rs).
   tunnel-guard = pkgs.testers.runNixOSTest ./tunnel-guard.nix;
   # losos-account adds and changes accounts, for an administrator alone.
