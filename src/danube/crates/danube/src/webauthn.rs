@@ -41,8 +41,17 @@ pub use launcher::{answer, serve};
 pub use request::{parse, Request};
 pub use status::Status;
 
-/// The page's half, in its own world of the top frame.
-pub const PAGE_SCRIPT: &str = include_str!("webauthn.js");
+/// The page's half, in its own world of the top frame: one script in
+/// three files, since all of it is inside one function. webauthn.js opens
+/// it and has the encodings, credential.js the objects a page is handed,
+/// and container.js `navigator.credentials` and the calls to the bridge.
+pub const PAGE_SCRIPT: &str = concat!(
+    include_str!("webauthn.js"),
+    "\n",
+    include_str!("webauthn/page/credential.js"),
+    "\n",
+    include_str!("webauthn/page/container.js"),
+);
 /// The bridge, in [`WORLD`].
 pub const BRIDGE_SCRIPT: &str = include_str!("webauthn-bridge.js");
 /// Danube's world for the bridge, which the page cannot reach.

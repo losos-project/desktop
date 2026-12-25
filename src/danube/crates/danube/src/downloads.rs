@@ -8,7 +8,7 @@
 //! connection's speed arrive in a fraction of the time. Patching WebKit's
 //! network process to do that would mean carrying a download manager in
 //! C++ against every WebKit release; handing the transfer over once WebKit
-//! has the response (engine.rs, `watch_download`) keeps WebKit unpatched
+//! has the response (engine/downloads/watch.rs) keeps WebKit unpatched
 //! and still decides everything a browser must: which responses are
 //! downloads, the file's name, the cookies, Referer and User-Agent sent.
 //!
