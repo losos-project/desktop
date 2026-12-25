@@ -22,3 +22,6 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # facter rather than by this program, and only a few fields of it matter.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[lints]
+workspace = true

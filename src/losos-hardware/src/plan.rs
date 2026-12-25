@@ -37,6 +37,7 @@ impl Plan {
     /// A report that could not be read is `Value::Null`, which matches
     /// nothing, so the plan still reserves what it reserves: without facter,
     /// a machine boots on the drivers it would have had with no rules.
+    #[must_use]
     pub fn new(rules: &[Rule], report: &Value) -> Self {
         let mut plan = Self::default();
         for rule in rules {
@@ -57,27 +58,33 @@ impl Plan {
 
     /// The modprobe.d file: a blacklist line per displaced or reserved
     /// module.
+    #[must_use]
     pub fn modprobe_conf(&self) -> String {
         let mut text = String::from(HEADER);
         let displaced = self.matched.iter().flat_map(|m| &m.blacklist);
         for module in displaced.chain(&self.reserved) {
-            text.push_str(&format!("blacklist {module}\n"));
+            text.push_str("blacklist ");
+            text.push_str(module);
+            text.push('\n');
         }
         text
     }
 
     /// The modules-load.d file: a line per module to load.
+    #[must_use]
     pub fn modules_load(&self) -> String {
         let mut text = String::from(HEADER);
         for m in &self.matched {
             for module in &m.load {
-                text.push_str(&format!("{module}\n"));
+                text.push_str(module);
+                text.push('\n');
             }
         }
         text
     }
 
     /// Every flag a matched rule sets, once each.
+    #[must_use]
     pub fn flags(&self) -> BTreeSet<&str> {
         self.matched
             .iter()
@@ -87,10 +94,12 @@ impl Plan {
 
     /// Writes the plan under `out`, which is /run on a running system.
     ///
-    /// Every file is written even when nothing matched, and the flags are
-    /// replaced rather than added to, so running it twice in one boot leaves
-    /// what the second run decided.
+    /// # Errors
+    /// If the old flags cannot be removed, or a file cannot be written.
     pub fn write(&self, out: &Path) -> io::Result<()> {
+        // Every file is written even when nothing matched, and the flags are
+        // replaced rather than added to, so running it twice in one boot
+        // leaves what the second run decided.
         let dir = out.join("losos/hardware");
         let flags = dir.join("flags");
         match fs::remove_dir_all(&flags) {
@@ -113,6 +122,9 @@ impl Plan {
     }
 
     /// Reads back what `write` left under `out`.
+    ///
+    /// # Errors
+    /// If the plan is not there or is not one.
     pub fn read(out: &Path) -> io::Result<Self> {
         Ok(serde_json::from_slice(&fs::read(
             out.join("losos/hardware/plan.json"),
