@@ -1,7 +1,7 @@
 //! The guest app's menus in derisk's top bar and command palette.
 //!
 //! derisk shows a window's menus when something registers them over its
-//! agent socket (derisk's crates/derisk/src/ipc.rs). The registering
+//! agent socket (derisk's crates/derisk-ipc/src/ipc.rs). The registering
 //! connection owns them and hears each pick as a line of its own, which
 //! goes back to the guest as the menu item it names.
 //!

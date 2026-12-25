@@ -75,7 +75,7 @@ palette answers only what its rules cover. In `settings.conf` these are
 ## What it may do
 
 The model's tools come from the agent protocol in [derisk's
-`ipc.rs`](https://github.com/losos-project/derisk/blob/main/crates/derisk/src/ipc.rs),
+`ipc.rs`](https://github.com/losos-project/derisk/blob/main/crates/derisk-ipc/src/ipc.rs),
 cut down for a small model. Each action is one flat tool, and results come
 back as short text. The model runs them over an agent connection, so it can do
 nothing an agent over `derisk mcp` couldn't. It can:
