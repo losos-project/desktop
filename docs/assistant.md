@@ -16,8 +16,8 @@ each step the model takes and a Stop button while it works.
 ## The model
 
 LosOS runs [Ollama](https://ollama.com) as a system service, set up in
-`nixos/modules/assistant.nix` and listening on `127.0.0.1:11434` only. The
-image carries no model. The first request that needs one downloads it into
+`nixos/modules/assistant.nix` and reached at `127.0.0.1:11434` and
+`[::1]:11434` only. The image carries no model. The first request that needs one downloads it into
 `/var/lib/ollama` on the root partition and shows the progress in the
 conversation. After that it works without a network. On a PC, Ollama's Vulkan
 build runs it on the GPU when there is one and on the CPU otherwise.
@@ -29,11 +29,44 @@ multi-step requests. `granite4:micro`, at 2.1 GB, is
 smaller and faster but made up window IDs. `qwen3.5:2b`, at 2.7 GB, repeated
 steps it had already done.
 
+## Who can reach it
+
+Everyone with an account on the computer shares this one server and its models,
+and what it is sent includes pictures of the screen. So Ollama runs in a network
+of its own that no account can reach, and `ollama-front.service`, an nginx, passes
+on three requests to it:
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/models` | lists the models |
+| `POST /v1/chat/completions` | asks one, from Ask derisk or [Skydive](skydive.md) |
+| `POST /api/pull` | downloads one, from Ollama's library or Hugging Face |
+
+It refuses every other request, so no account can replace, rename or delete a
+model the others use. The `ollama` command doesn't work from a terminal for the
+same reason. Of a download it passes on the model's name alone. Any
+account can still start a download, and a download can fill the disk.
+
+systemd holds both addresses from boot until shutdown, also while Ollama is
+stopped in [focus mode](focus-mode.md). No other program can take them and answer
+as the model. A request made meanwhile is told that the server is stopped.
+
+Ollama's own downloads leave through `ollama-way-out.service`, which runs
+[pasta](https://passt.top) and lets nothing in.
+
+To delete a model, an administrator starts a unit named after it:
+
+```bash
+losos-system start "ollama-remove@$(systemd-escape qwen3:4b-instruct).service"
+```
+
 ## Choosing another model or server
 
 Settings › Assistant has the server's address and the model's name. Any
 Ollama-compatible server works, on this computer or another one, and any
-model on it that supports tool calling. A server elsewhere sees every
+model on it that supports tool calling. The computer's own server downloads a
+model by its name in Ollama's library, or as `hf.co/<account>/<model>` from Hugging
+Face, and from no other registry. A server elsewhere sees every
 request and whatever the model reads from the screen to carry it out, and
 the page warns about that. The same page turns the model off, and then the
 palette answers only what its rules cover. In `settings.conf` these are
@@ -73,3 +106,6 @@ ask first.
 | `~/.config/derisk/settings.conf` | `assistant.use_model`, `assistant.url`, `assistant.model` |
 | `/var/lib/ollama/models` | Downloaded models |
 | `ollama.service` | The server |
+| `ollama-front.socket`, `ollama-front.service` | Listen for the desktop's requests and pass them on |
+| `ollama-way-out.service` | Carries the server's downloads |
+| `ollama-remove@<model>.service` | Deletes a model |
