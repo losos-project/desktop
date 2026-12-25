@@ -24,7 +24,7 @@ fn stores_and_removes() {
     store(&dir, &home()).unwrap();
     assert_eq!(load(&dir), [home()]);
     remove(&dir, "4b1f").unwrap();
-    assert!(load(&dir).is_empty());
+    assert_eq!(load(&dir), []);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn no_arguments() {
-        assert!(decode_args(&encode_args::<&str>(&[])).unwrap().is_empty());
+        assert_eq!(decode_args(&encode_args::<&str>(&[])).unwrap(), [""; 0]);
     }
 
     #[test]

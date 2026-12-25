@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn holds_what_the_tunnels_carry() {
-        assert!(held(false, false, false).is_empty());
+        assert_eq!(held(false, false, false), [""; 0]);
         assert_eq!(held(true, false, false), ["up0", "torext0"]);
         assert_eq!(held(false, true, false), ["up0", "vpnext0"]);
         // Schizo mode has no tunnel to the edge: the VPN's leaves without.

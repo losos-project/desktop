@@ -1,0 +1,57 @@
+# Lint every Rust crate with the rules in Cargo.toml's
+# `[workspace.lints.clippy]`. It runs in Arch, because Danube builds against
+# Arch's WebKit (nixos/modules/danube-machine-cd.nix), so this is also the one
+# place where Danube is compiled and tested before a person starts it.
+#
+# app-windows.yml lints the Windows and macOS code on those systems.
+name: clippy
+
+on:
+  pull_request:
+    paths: &paths
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - .cargo/**
+      - Cargo.lock
+      - clippy.toml
+      - .github/workflows/clippy.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+# A pull request's run executes branch code, and nothing here publishes.
+#
+# Every action is pinned to a commit, with its tag beside it, as in ci.yml.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A newer clippy knows more lints, so it is raised here, with their fixes,
+  # and not by whatever Rust came out this week.
+  RUST_VERSION: "1.99.0"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  clippy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container: archlinux:base-devel-20261220.0.641360@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+    steps:
+      - name: The libraries and headers to build against
+        run: >
+          pacman -Syu --noconfirm --needed
+          clang ffmpeg git libseccomp libxcb libxkbcommon libxkbcommon-x11
+          pkgconf rustup wayland wpewebkit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy && rustup default "$RUST_VERSION"
+      - run: cargo clippy --workspace --all-targets --locked --keep-going
+      - name: Danube's unit tests
+        if: ${{ !cancelled() }}
+        run: cargo test -p 'danube*' --locked

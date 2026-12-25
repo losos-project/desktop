@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(aps[1].ssid, "Café \"A\"".as_bytes());
         assert_eq!(aps[1].security, "WPA2 WPA3");
         assert_eq!(aps[2].security, "");
-        assert!(aps[2].ssid.is_empty());
+        assert_eq!(aps[2].ssid, b"");
     }
 
     #[test]
