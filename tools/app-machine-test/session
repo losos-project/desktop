@@ -107,6 +107,8 @@ echo "one start, step by step:"
 
 # What the desktop does with the apps used last, and what that costs.
 "$here/ready" "$app" || status=1
+# The same app on a graphics card.
+"$here/card" "$app" || status=1
 
 flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
 if wait_window "$app"; then

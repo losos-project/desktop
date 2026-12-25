@@ -175,11 +175,13 @@ working part.
   virt-manager is not filtered, and on a PC with a public address a red machine
   is not kept from it. A new label applies at the machine's next start
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
-- [App machines](app-machines.md). Flatpak apps draw in software, so Flathub
-  games run slower than they would on the host's graphics card. Screen
-  sharing and the camera don't work in them, because an open file cannot
-  cross into a machine. Apps leave the old Flatpak machine by
-  themselves only for administrators, because anyone else would get an
+- [App machines](app-machines.md). Flatpak apps draw on an AMD or Intel
+  graphics card, which no test does with a real one, and on the processor with
+  NVIDIA's own driver. Their windows are copied to the desktop, so Flathub
+  games run slower than they would without a machine, and they decode video on
+  the processor. Screen sharing and the camera don't work in them, because an
+  open file cannot cross into a machine. Apps leave the old Flatpak machine
+  by themselves only for administrators, because anyone else would get an
   unexpected password dialog.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only

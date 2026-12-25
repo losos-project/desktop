@@ -9,6 +9,7 @@ use miette::{Context, IntoDiagnostic, Result};
 use rustix::mount::mount_bind;
 
 use crate::background::Background;
+use crate::card::Card;
 use crate::names::AppId;
 use crate::tool::{Reason, Tool, Tools};
 
@@ -89,13 +90,33 @@ impl Spawner {
         let mut flatpak = self.tools.command(Tool::Flatpak);
         // The bus here is the host's proxy, which already keeps the app to
         // its part, and which refuses a second proxy's messages.
-        // GTK would load Mesa and LLVM to find out that there is no graphics
-        // card: half of what a window waits for. An app's own setting wins.
         flatpak
-            .env("GSK_RENDERER", "cairo")
+            .envs(
+                Self::drawing(std::env::var_os(Card::GUEST).is_some())
+                    .iter()
+                    .copied(),
+            )
             .args(["run", "--socket=session-bus"])
             .args(arguments);
         Err(flatpak.exec()).into_diagnostic()
+    }
+
+    /// How Mesa and GTK are to draw. An app's own settings win.
+    fn drawing(card: bool) -> &'static [(&'static str, &'static str)] {
+        if card {
+            // The card takes Vulkan only, which Mesa's zink draws OpenGL
+            // with. Windows cross to the host as pixels, not as buffers of
+            // the card's, so Mesa hands them to waypipe that way.
+            &[
+                ("GSK_RENDERER", "vulkan"),
+                ("MESA_LOADER_DRIVER_OVERRIDE", "zink"),
+                ("MESA_VK_WSI_DEBUG", "sw"),
+            ]
+        } else {
+            // GTK would load Mesa and LLVM to find out that there is no
+            // graphics card: half of what a window waits for.
+            &[("GSK_RENDERER", "cairo")]
+        }
     }
 
     fn start_bus(&self) -> Result<()> {

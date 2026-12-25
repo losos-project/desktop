@@ -1,0 +1,107 @@
+--- a/src/libcrun/handlers/krun.c
++++ b/src/libcrun/handlers/krun.c
+@@ -412,7 +412,8 @@
+       if (UNLIKELY (ret < 0))
+         return crun_make_error (err, -ret, "gpu requested but could not configure virtio gpu device");
+ 
+-      if (kconf->gpu_flags & VIRGLRENDERER_RENDER_SERVER)
++      /* Without one, virglrenderer starts the server itself.  */
++      if (kconf->gpu_render_server_fd != -1)
+         {
+           krun_set_gpu_render_server_fd = dlsym (kconf->handle, "krun_set_gpu_render_server_fd");
+           if (krun_set_gpu_render_server_fd == NULL)
+@@ -652,94 +653,6 @@
+     {
+       if (access ("/dev/dri", F_OK) != 0)
+         return crun_make_error (err, errno, "gpu requested but /dev/dri is not available");
+-
+-      if ((kconf->gpu_flags & VIRGLRENDERER_RENDER_SERVER) != 0)
+-        {
+-          char *rs_argv[40];
+-          int rs_argc = 0;
+-          char fd_as_str[16];
+-          int gpu_fds[2];
+-          pid_t pid;
+-          int null;
+-
+-          if (access ("/usr/libexec/virgl_render_server", X_OK) != 0)
+-            return crun_make_error (err, errno, "gpu with render server requested but couldn't find /usr/libexec/virgl_render_server binary");
+-
+-          if (access ("/usr/bin/bwrap", X_OK) != 0)
+-            return crun_make_error (err, errno, "gpu with render server requested but couldn't find /usr/bin/bwrap binary");
+-
+-          ret = socketpair (AF_UNIX, SOCK_SEQPACKET, 0, gpu_fds);
+-          if (UNLIKELY (ret < 0))
+-            return crun_make_error (err, errno, "could not create socketpair for virgl_render_server");
+-
+-          snprintf (fd_as_str, sizeof (fd_as_str), "%d", gpu_fds[FD_PAIR_CHILD]);
+-
+-          rs_argv[rs_argc++] = (char *) "bwrap";
+-          rs_argv[rs_argc++] = (char *) "--ro-bind";
+-          rs_argv[rs_argc++] = (char *) "/usr";
+-          rs_argv[rs_argc++] = (char *) "/usr";
+-          if (access ("/lib", F_OK) == 0)
+-            {
+-              rs_argv[rs_argc++] = (char *) "--ro-bind";
+-              rs_argv[rs_argc++] = (char *) "/lib";
+-              rs_argv[rs_argc++] = (char *) "/lib";
+-            }
+-          if (access ("/lib64", F_OK) == 0)
+-            {
+-              rs_argv[rs_argc++] = (char *) "--ro-bind";
+-              rs_argv[rs_argc++] = (char *) "/lib64";
+-              rs_argv[rs_argc++] = (char *) "/lib64";
+-            }
+-          rs_argv[rs_argc++] = (char *) "--ro-bind";
+-          rs_argv[rs_argc++] = (char *) "/etc";
+-          rs_argv[rs_argc++] = (char *) "/etc";
+-          rs_argv[rs_argc++] = (char *) "--ro-bind";
+-          rs_argv[rs_argc++] = (char *) "/sys";
+-          rs_argv[rs_argc++] = (char *) "/sys";
+-          rs_argv[rs_argc++] = (char *) "--dev";
+-          rs_argv[rs_argc++] = (char *) "/dev";
+-          rs_argv[rs_argc++] = (char *) "--dev-bind";
+-          rs_argv[rs_argc++] = (char *) "/dev/dri";
+-          rs_argv[rs_argc++] = (char *) "/dev/dri";
+-          rs_argv[rs_argc++] = (char *) "--proc";
+-          rs_argv[rs_argc++] = (char *) "/proc";
+-          rs_argv[rs_argc++] = (char *) "--tmpfs";
+-          rs_argv[rs_argc++] = (char *) "/tmp";
+-          rs_argv[rs_argc++] = (char *) "--unshare-pid";
+-          rs_argv[rs_argc++] = (char *) "--unshare-ipc";
+-          rs_argv[rs_argc++] = (char *) "--unshare-net";
+-          rs_argv[rs_argc++] = (char *) "--";
+-          rs_argv[rs_argc++] = (char *) "/usr/libexec/virgl_render_server";
+-          rs_argv[rs_argc++] = (char *) "--socket-fd";
+-          rs_argv[rs_argc++] = fd_as_str;
+-          rs_argv[rs_argc] = NULL;
+-
+-          pid = fork ();
+-          if (pid < 0)
+-            {
+-              close (gpu_fds[FD_PAIR_PARENT]);
+-              close (gpu_fds[FD_PAIR_CHILD]);
+-              return crun_make_error (err, errno, "could not fork for virgl_render_server");
+-            }
+-          else if (pid == 0)
+-            {
+-              close (gpu_fds[FD_PAIR_PARENT]);
+-
+-              null = open ("/dev/null", O_WRONLY);
+-              if (null == -1)
+-                _exit (EXIT_FAILURE);
+-
+-              dup2 (null, STDOUT_FILENO);
+-              dup2 (null, STDERR_FILENO);
+-              close (null);
+-
+-              execvp ("/usr/bin/bwrap", rs_argv);
+-              _exit (EXIT_FAILURE);
+-            }
+-
+-          close (gpu_fds[FD_PAIR_CHILD]);
+-          kconf->gpu_render_server_fd = gpu_fds[FD_PAIR_PARENT];
+-        }
+     }
+ 
+   return 0;

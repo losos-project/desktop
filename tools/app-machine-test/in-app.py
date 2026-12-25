@@ -1,5 +1,6 @@
 """What the test has an app do, by its first argument, in an app's machine."""
 
+import ctypes
 import os
 import socket
 import sys
@@ -50,6 +51,19 @@ def picture(path):
     """Reads a picture and says its size."""
     read = GdkPixbuf.Pixbuf.new_from_file(path)
     print(read.get_width(), "by", read.get_height())
+
+
+def opengl():
+    """What draws OpenGL for a window."""
+    gi.require_version("Gdk", "4.0")
+    from gi.repository import Gdk
+
+    context = Gdk.Display.open(None).create_gl_context()
+    context.realize()
+    context.make_current()
+    gl = ctypes.CDLL("libGLESv2.so.2")
+    gl.glGetString.restype = ctypes.c_char_p
+    print(gl.glGetString(0x1F01).decode())  # GL_RENDERER
 
 
 def play():
@@ -149,6 +163,7 @@ def choose(folder):
 {
     "names": names,
     "network": network,
+    "opengl": opengl,
     "picture": picture,
     "reach": reach,
     "secret": secret,
