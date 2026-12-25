@@ -24,8 +24,8 @@ in
   #
   # flatpak's own polkit rule lets an active, local wheel member install and
   # remove apps for the whole system without a password. That is the Store's
-  # normal path; anyone else is asked for an administrator's password by
-  # derisk's polkit agent, or installs for themselves (`--user`). Updating
+  # normal path; anyone else installs for themselves (`--user`), because
+  # flatpak run with -y does not let polkit ask for a password. Updating
   # what is installed asks nobody at the screen, because an update has to be
   # signed by its remote's key and may not be older than what it replaces;
   # changing a remote asks everyone, administrators included.
