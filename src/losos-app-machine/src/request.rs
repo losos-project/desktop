@@ -54,10 +54,18 @@ impl Request {
         self.options.iter().any(|o| o == "--file-forwarding")
     }
 
+    /// Whether the desktop opens the app before anyone asked for it.
+    pub fn ready(&self) -> bool {
+        self.options.iter().any(|o| o == "--ready")
+    }
+
     /// The arguments for the machine's own `flatpak run`: the files are
     /// already the app's by then, so it has none to forward.
     pub fn in_machine(&self, arguments: Vec<String>) -> Vec<String> {
-        let options = self.options.iter().filter(|o| *o != "--file-forwarding");
+        let options = self
+            .options
+            .iter()
+            .filter(|o| !matches!(o.as_str(), "--file-forwarding" | "--ready"));
         options
             .cloned()
             .chain([self.named.clone()])
@@ -94,6 +102,16 @@ mod tests {
         assert_eq!(request.app.as_str(), "org.gimp.GIMP");
         assert_eq!(request.arguments, ["-c", "true"]);
         assert_eq!(request.in_machine(Vec::new())[1], "org.gimp.GIMP//stable");
+    }
+
+    #[test]
+    fn readying_an_app_is_this_programs_and_not_flatpaks() {
+        let request = request("--ready --command=gimp org.gimp.GIMP").unwrap();
+        assert!(request.ready());
+        assert_eq!(
+            request.in_machine(Vec::new()),
+            ["--command=gimp", "org.gimp.GIMP"]
+        );
     }
 
     #[test]

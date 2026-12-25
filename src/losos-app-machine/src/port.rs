@@ -13,6 +13,8 @@ pub enum Port {
     Sound = 7352,
     /// The app's secret, from the host's secret portal.
     Secret = 7353,
+    /// When the app may start: once the connection ends.
+    Start = 7354,
 }
 
 impl Port {
@@ -32,8 +34,14 @@ impl Port {
     /// The other way round; a name that is none of theirs is left out.
     #[must_use]
     pub fn listed(names: &str) -> Vec<Self> {
-        [Self::Windows, Self::Bus, Self::Sound, Self::Secret]
-            .into_iter()
+        let all = [
+            Self::Windows,
+            Self::Bus,
+            Self::Sound,
+            Self::Secret,
+            Self::Start,
+        ];
+        all.into_iter()
             .filter(|port| names.split(',').any(|name| name == port.socket()))
             .collect()
     }
@@ -46,6 +54,7 @@ impl Port {
             Self::Bus => "bus",
             Self::Sound => "sound",
             Self::Secret => "secret",
+            Self::Start => "start",
         }
     }
 }

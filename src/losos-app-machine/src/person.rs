@@ -59,6 +59,13 @@ impl Person {
         self.runtime.join("losos-app-machine/sound")
     }
 
+    /// Where the desktop says that `app`, which it opened before anyone
+    /// asked for it, is shown now.
+    pub fn waiting(&self, app: &crate::names::AppId) -> PathBuf {
+        let waiting = self.runtime.join("losos-app-machine/waiting");
+        waiting.join(app.as_str())
+    }
+
     /// Their own Flatpak installation.
     pub fn installation(&self) -> PathBuf {
         self.home.join(".local/share/flatpak")

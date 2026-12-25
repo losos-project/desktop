@@ -1,5 +1,7 @@
 //! What libkrun itself may do on the host.
 
+use std::path::Path;
+
 use crate::tool::Tools;
 
 /// What the container has and the machine must not. libkrun shares all of
@@ -38,6 +40,8 @@ pub struct Walls<'a> {
     pub tools: &'a Tools,
     /// Whether the app may use the network.
     pub network: bool,
+    /// Where pasta leaves its process number, for one that holds it.
+    pub hold: Option<&'a Path>,
 }
 
 impl Walls<'_> {
@@ -56,8 +60,10 @@ impl Walls<'_> {
         // pasta gives containers an address for what listens on the host for
         // its own programs. An app has no business there.
         options.extend(if self.network {
+            let hold = self.hold.map(|file| format!(",--pid,{}", file.display()));
+            let hold = hold.unwrap_or_default();
             vec![
-                "--network=pasta:--map-guest-addr,none".into(),
+                format!("--network=pasta:--map-guest-addr,none{hold}"),
                 "--annotation=krun.use_passt=1".into(),
             ]
         } else {
@@ -74,7 +80,15 @@ mod tests {
     #[test]
     fn only_an_app_with_the_permission_has_a_network_card() {
         let tools = &Tools::at("/nix/store/tools/bin");
-        let options = |network| Walls { tools, network }.options();
+        let options = |network| {
+            let hold = None;
+            Walls {
+                tools,
+                network,
+                hold,
+            }
+            .options()
+        };
         assert!(options(false).contains(&"--network=none".into()));
         assert!(options(true).contains(&"--annotation=krun.use_passt=1".into()));
         let calls = "/nix/store/tools/share/losos-app-machine/system-calls.json";
