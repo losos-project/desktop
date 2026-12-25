@@ -32,9 +32,7 @@ mod machine;
 mod tls;
 
 pub use certificate::{fetch_certificate, fingerprint, pem_to_der};
-pub use machine::{
-    machine_command, machines, MACHINE_TEMPLATE, MACHINE_WAIT,
-};
+pub use machine::{machine_command, machines, MACHINE_TEMPLATE, MACHINE_WAIT};
 pub use tls::{pinned, plain};
 
 /// Where the host's relay names the boxes each LosOS boxes machine sees.
@@ -71,12 +69,14 @@ pub fn parse_hosts(text: &str) -> impl Iterator<Item = (IpAddr, &str)> {
 }
 
 /// A box name as the relay writes it: lowercase, without a trailing dot.
+#[must_use]
 pub fn normalize(name: &str) -> String {
     name.trim().trim_end_matches('.').to_ascii_lowercase()
 }
 
 /// The boxes the running LosOS boxes machines see, as `(box, machine,
 /// address)`, or `None` on a system that routes no boxes through one.
+#[must_use]
 pub fn routed(hosts_dir: &Path) -> Option<Vec<(String, String, IpAddr)>> {
     let entries = std::fs::read_dir(hosts_dir).ok()?;
     let mut found = Vec::new();
@@ -99,6 +99,9 @@ pub fn routed(hosts_dir: &Path) -> Option<Vec<(String, String, IpAddr)>> {
 }
 
 /// The way to `name` now.
+///
+/// # Errors
+/// When no LosOS boxes machine lists the box, or its name does not resolve.
 pub fn find(name: &str, hosts_dir: &Path) -> Result<Route, Missing> {
     let name = normalize(name);
     if let Some(boxes) = routed(hosts_dir) {
@@ -118,6 +121,7 @@ pub fn find(name: &str, hosts_dir: &Path) -> Result<Route, Missing> {
 /// The boxes to offer on the Backups page: the ones the LosOS boxes
 /// machines see, or on a system without them, what `losos-boxes list`
 /// finds over mDNS in a few seconds.
+#[must_use]
 pub fn offered(hosts_dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = match routed(hosts_dir) {
         Some(boxes) => boxes.into_iter().map(|(name, _, _)| name).collect(),

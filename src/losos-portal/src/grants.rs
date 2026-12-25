@@ -68,6 +68,7 @@ pub struct Grants {
 impl Grants {
     /// The grants kept in `file`. One from before grants had a person does
     /// not read as these, and is dropped: nobody can say whose they were.
+    #[must_use]
     pub fn open(file: &Path) -> Self {
         let held = std::fs::read(file)
             .ok()
@@ -80,6 +81,9 @@ impl Grants {
     }
 
     /// Records the files a reply hands a machine.
+    ///
+    /// # Panics
+    /// If another thread panicked while it held the grants.
     pub fn grant(&self, holder: Holder, interface: &str, body: &Body) {
         let Some((0, results)) = response(body) else {
             return;

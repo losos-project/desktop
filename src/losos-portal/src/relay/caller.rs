@@ -52,6 +52,7 @@ impl Bound {
 }
 
 /// The person whose session is in front, on seat0.
+#[must_use]
 pub fn active_person() -> Option<Person> {
     let output = |args: &[&str]| -> Option<String> {
         let out = Command::new("loginctl").args(args).output().ok()?;
@@ -70,15 +71,15 @@ pub(super) fn peer_uid(stream: &UnixStream) -> io::Result<u32> {
         uid: 0,
         gid: 0,
     };
-    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    let mut len = libc::socklen_t::try_from(size_of::<libc::ucred>()).map_err(io::Error::other)?;
     // SAFETY: cred and len are valid for writes of the sizes given.
     let rc = unsafe {
         libc::getsockopt(
             stream.as_raw_fd(),
             libc::SOL_SOCKET,
             libc::SO_PEERCRED,
-            (&mut cred as *mut libc::ucred).cast(),
-            &mut len,
+            (&raw mut cred).cast(),
+            &raw mut len,
         )
     };
     if rc != 0 {

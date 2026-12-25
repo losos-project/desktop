@@ -17,8 +17,8 @@ use crate::{expect_frame, read_json, receive_stream, safe_name, write_json, Body
 impl Relay {
     pub(super) fn one(
         &self,
-        caller: Caller,
-        bound: Bound,
+        caller: &Caller,
+        bound: &Bound,
         mut stream: impl Stream,
     ) -> io::Result<()> {
         // A request that does not come is not waited for, and one that
@@ -41,7 +41,7 @@ impl Relay {
                 return write_json(&mut stream, &Reply::failed("nobody is signed in"));
             }
         };
-        match (&caller, request) {
+        match (caller, request) {
             (
                 Caller::Host | Caller::Machine(_),
                 Request::Call {
@@ -56,7 +56,7 @@ impl Relay {
                     bytes: expect_frame(&mut stream)?,
                 };
                 stream.wait_at_most(None);
-                self.call(&caller, &person, &interface, &method, body, stream)
+                self.call(caller, &person, &interface, &method, &body, stream)
             }
             (Caller::Machine(machine), Request::Fetch { path }) => {
                 let (holder, path) = (person.holds(machine), PathBuf::from(path));
@@ -67,7 +67,7 @@ impl Relay {
                         &Reply::failed("not a file picked for this machine"),
                     );
                 }
-                self.fetch(&person, &["read".as_ref(), path.as_os_str()], &mut stream)
+                Self::fetch(&person, &["read".as_ref(), path.as_os_str()], &mut stream)
             }
             (Caller::Machine(machine), Request::Store { path }) => {
                 let (holder, path) = (person.holds(machine), PathBuf::from(path));
@@ -119,7 +119,7 @@ impl Relay {
                 write_json(&mut stream, &reply)
             }
             (Caller::Portal, Request::Screenshot) => {
-                self.fetch(&person, &["screenshot".as_ref()], &mut stream)
+                Self::fetch(&person, &["screenshot".as_ref()], &mut stream)
             }
             (caller, request) => {
                 warn!(caller = caller.name(), ?request, "refused");

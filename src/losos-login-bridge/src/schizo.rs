@@ -67,6 +67,7 @@ pub enum Local {
 /// Whether schizo mode is on locally, from the flag the switch keeps
 /// (nixos/modules/schizo.nix writes `/var/lib/losos/schizo`). A missing flag
 /// is off, the state a fresh computer boots in.
+#[must_use]
 pub fn local(flag: &Path) -> Local {
     match std::fs::read_to_string(flag) {
         Ok(s) if s.trim() == "on" => Local::On,
@@ -76,6 +77,9 @@ pub fn local(flag: &Path) -> Local {
 
 /// Checks in with the box and returns its policy. `onion` is this computer's
 /// own Tor address, when it has one, which the box passes to the others.
+///
+/// # Errors
+/// When the box answers on none of its ways, or not with a policy.
 pub fn check_in(joined: &Joined, token: &str, onion: Option<&str>) -> Result<Policy, Error> {
     let body = match onion {
         Some(o) => json!({ "onion": o }),
@@ -110,6 +114,9 @@ pub fn check_in(joined: &Joined, token: &str, onion: Option<&str>) -> Result<Pol
 
 /// Brings the local Tor gateway in line with `policy`. Returns whether it
 /// changed anything, so the sync pass can log only a real switch.
+///
+/// # Errors
+/// When `switch` cannot be run or fails.
 pub fn apply(policy: &Policy, flag: &Path, switch: &str) -> Result<bool, Error> {
     let want = if policy.on { Local::On } else { Local::Off };
     if local(flag) == want {
@@ -126,10 +133,11 @@ pub fn apply(policy: &Policy, flag: &Path, switch: &str) -> Result<bool, Error> 
     Ok(true)
 }
 
-/// One sync pass's schizo step: check in and follow the setting. It is for
-/// [`crate::sync`] to call once it has the joined box and the directory
-/// token. A box that is out of reach is not an error the pass should fail
-/// on, so the caller logs it and carries on.
+/// One sync pass's schizo step, for [`crate::sync`] once it has the token:
+/// check in and follow the setting.
+///
+/// # Errors
+/// When the check-in or the switch fails. The caller logs it and carries on.
 pub fn step(joined: &Joined, token: &str, flag: &Path, onion: Option<&str>) -> Result<bool, Error> {
     let policy = check_in(joined, token, onion)?;
     apply(&policy, flag, SWITCH)

@@ -41,6 +41,7 @@ pub use names::{repo_name, Names};
 pub const UNCOMMITTED: &str = "losos-backup/uncommitted";
 
 /// LosOS Git's address on `box_name`.
+#[must_use]
 pub fn base(box_name: &str) -> String {
     format!("https://{box_name}/git")
 }
@@ -51,8 +52,9 @@ pub fn base(box_name: &str) -> String {
 // or is made in LosOS Git's own settings and checked by `check_token`.
 
 /// The account `token` belongs to, which also says LosOS Git took it.
-// ureq's error carries the whole response, so it is large wherever it goes.
-#[allow(clippy::result_large_err)]
+///
+/// # Errors
+/// When the box cannot be reached, refuses the token or names no account.
 pub fn check_token(agent: &ureq::Agent, base: &str, token: &str) -> Result<String, Error> {
     let user: Value = agent
         .get(&format!("{base}/api/v1/user"))
@@ -82,6 +84,7 @@ pub struct Forge<'a> {
 
 impl<'a> Forge<'a> {
     /// `user`'s account, with `token`, reached through `route`.
+    #[must_use]
     pub fn new(
         agent: &'a ureq::Agent,
         route: &'a Route,
@@ -100,6 +103,9 @@ impl<'a> Forge<'a> {
     }
 
     /// Makes the private repository `name` unless it is there.
+    ///
+    /// # Errors
+    /// When the box cannot be reached or refuses to make it.
     pub fn ensure(&self, name: &str, description: &str) -> Result<(), Error> {
         let auth = format!("token {}", self.token);
         let repo = format!(
@@ -125,6 +131,7 @@ impl<'a> Forge<'a> {
     }
 
     /// The repository's clone URL.
+    #[must_use]
     pub fn url(&self, name: &str) -> String {
         format!(
             "{}/{}/{}.git",

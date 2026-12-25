@@ -13,7 +13,6 @@ impl Relay {
     /// Runs a helper as the person and passes on what it prints: its
     /// first line, the kind, and then its bytes.
     pub(super) fn fetch(
-        &self,
         person: &Person,
         args: &[&std::ffi::OsStr],
         stream: &mut impl Stream,

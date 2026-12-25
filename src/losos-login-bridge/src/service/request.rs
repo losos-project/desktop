@@ -55,6 +55,7 @@ impl Joining {
         }
     }
 
+    #[must_use]
     pub fn to_json(&self) -> Value {
         match self {
             Joining::Joined { joined, directory } => {

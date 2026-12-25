@@ -74,8 +74,8 @@ fn run(args: &[String]) -> Result<()> {
 fn relay_config(mut rest: &[&str]) -> Result<relay::Config> {
     let mut config = relay::Config {
         machine: "sys-portal".to_owned(),
-        idle: Duration::from_secs(600),
-        boot: Duration::from_secs(120),
+        idle: Duration::from_mins(10),
+        boot: Duration::from_mins(2),
     };
     let seconds = |value: &str| -> Result<Duration> {
         value
@@ -85,7 +85,7 @@ fn relay_config(mut rest: &[&str]) -> Result<relay::Config> {
     };
     while let [flag, value, more @ ..] = rest {
         match *flag {
-            "--machine" => config.machine = (*value).to_owned(),
+            "--machine" => (*value).clone_into(&mut config.machine),
             "--idle" => config.idle = seconds(value)?,
             "--boot" => config.boot = seconds(value)?,
             _ => return Err(miette!("unknown option {flag}")),

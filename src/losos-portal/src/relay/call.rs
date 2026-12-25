@@ -21,7 +21,7 @@ impl Relay {
         person: &Person,
         interface: &str,
         method: &str,
-        body: Body,
+        body: &Body,
         mut stream: impl Stream,
     ) -> io::Result<()> {
         let _busy = Busy::new(self);

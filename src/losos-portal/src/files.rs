@@ -23,6 +23,9 @@ pub use staging::Staging;
 
 /// `losos-portal read PATH`: `file` or `dir` on a line, then the file's
 /// bytes or a tar stream of the folder.
+///
+/// # Errors
+/// If it is neither a folder nor a plain file, or cannot be read or sent.
 pub fn read(path: &Path) -> io::Result<()> {
     let meta = fs::metadata(path)?;
     let mut out = io::stdout().lock();
@@ -68,6 +71,9 @@ fn open_plain(path: &Path) -> io::Result<File> {
 
 /// `losos-portal remove PATH`: a file, or a folder with everything in it,
 /// that an app removed from its copy.
+///
+/// # Errors
+/// If it is there and cannot be removed.
 pub fn remove(path: &Path) -> io::Result<()> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
@@ -80,6 +86,9 @@ pub fn remove(path: &Path) -> io::Result<()> {
 
 /// `losos-portal screenshot`: the screen from the person's derisk
 /// session, the way derisk's own portal asks for it, as for [`read`].
+///
+/// # Errors
+/// If the session cannot be reached or gives no picture that can be read.
 pub fn screenshot() -> io::Result<()> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is not set"))?;

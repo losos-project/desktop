@@ -10,6 +10,9 @@ use std::{
 use serde::{de::DeserializeOwned, Serialize};
 
 /// Reads JSON from `path`, or `T::default()` when there is no such file.
+///
+/// # Errors
+/// When the file cannot be read, or is not JSON for a `T`.
 pub fn load<T: DeserializeOwned + Default>(path: &Path) -> io::Result<T> {
     match fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
@@ -23,9 +26,11 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> io::Result<T> {
     }
 }
 
-/// Writes `value` to `path` as JSON, whole or not at all: through a file
-/// beside it, renamed over it. `private` makes both readable by the owner
-/// alone, from the moment the file exists.
+/// Writes `value` to `path` as JSON, whole or not at all. With `private` only
+/// the owner can read it, from the moment the file exists.
+///
+/// # Errors
+/// When `value` has no JSON form or the disk refuses the file.
 pub fn save<T: Serialize>(path: &Path, value: &T, private: bool) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
@@ -33,6 +38,7 @@ pub fn save<T: Serialize>(path: &Path, value: &T, private: bool) -> io::Result<(
         ".{}.partial",
         path.file_name().and_then(|n| n.to_str()).unwrap_or("file")
     ));
+    // Written beside `path`, then renamed over it.
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create(true)

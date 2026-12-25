@@ -1,6 +1,6 @@
 //! The PAM module, `pam_losos_login.so`: the bridge at the login screen.
 //!
-//! It goes before pam_systemd_home in the `derisk-login` and `login` stacks
+//! It goes before `pam_systemd_home` in the `derisk-login` and `login` stacks
 //! (nixos/modules/company.nix), as `requisite` with `bin=` naming where
 //! homectl and userdbctl are, and reads the password the way every module
 //! after it will (`pam_get_authtok`), so the person types it once. Then:
@@ -8,7 +8,7 @@
 //! - on a computer nobody joined, for a local account, or for a name userdb
 //!   gives to something that is not a home, it steps aside (`PAM_IGNORE`);
 //! - LosOS Login accepting the password makes the company account, or
-//!   brings its record up to date, and lets pam_systemd_home go on with the
+//!   brings its record up to date, and lets `pam_systemd_home` go on with the
 //!   same password; a password changed at the box re-keys the home first,
 //!   with the previous one, which only the person knows;
 //! - LosOS Login refusing ends the login there (`PAM_AUTH_ERR`);
@@ -41,7 +41,8 @@ use handle::Handle;
     non_camel_case_types,
     non_upper_case_globals,
     non_snake_case,
-    clippy::all
+    clippy::all,
+    clippy::pedantic
 )]
 mod sys {
     include!(concat!(env!("OUT_DIR"), "/pam.rs"));
@@ -70,13 +71,13 @@ impl Homes for System {
 
 impl Decision {
     fn code(self) -> c_int {
-        (match self {
+        match self {
             Decision::StepAside => sys::PAM_IGNORE,
             Decision::Ready => sys::PAM_SUCCESS,
             Decision::Refused => sys::PAM_AUTH_ERR,
             Decision::Unavailable => sys::PAM_AUTHINFO_UNAVAIL,
             Decision::Failed => sys::PAM_SYSTEM_ERR,
-        }) as c_int
+        }
     }
 }
 
@@ -89,8 +90,8 @@ impl Decision {
 pub unsafe extern "C" fn pam_sm_authenticate(
     pamh: *mut sys::pam_handle_t,
     _flags: c_int,
-    argc: c_int,
-    argv: *const *const c_char,
+    arg_count: c_int,
+    args: *const *const c_char,
 ) -> c_int {
     catch_unwind(AssertUnwindSafe(|| {
         // Into the display manager's journal, under its own unit.
@@ -99,9 +100,9 @@ pub unsafe extern "C" fn pam_sm_authenticate(
             .with_ansi(false)
             .without_time()
             .try_init();
-        for i in 0..usize::try_from(argc).unwrap_or(0) {
-            // SAFETY: libpam passes argc NUL-terminated strings.
-            let arg = unsafe { CStr::from_ptr(*argv.add(i)) }.to_string_lossy();
+        for i in 0..usize::try_from(arg_count).unwrap_or(0) {
+            // SAFETY: libpam passes arg_count NUL-terminated strings.
+            let arg = unsafe { CStr::from_ptr(*args.add(i)) }.to_string_lossy();
             if let Some(dir) = arg.strip_prefix("bin=") {
                 homed::use_bin(dir);
             }
@@ -119,10 +120,10 @@ pub unsafe extern "C" fn pam_sm_authenticate(
         };
         decide(joined.as_ref(), &mut handle, &System, &mut ask).code()
     }))
-    .unwrap_or(sys::PAM_SYSTEM_ERR as c_int)
+    .unwrap_or(sys::PAM_SYSTEM_ERR)
 }
 
-/// `auth`'s second half: nothing to set, pam_systemd_home does it.
+/// `auth`'s second half: nothing to set, `pam_systemd_home` does it.
 ///
 /// # Safety
 /// Called by libpam.
@@ -133,5 +134,5 @@ pub unsafe extern "C" fn pam_sm_setcred(
     _argc: c_int,
     _argv: *const *const c_char,
 ) -> c_int {
-    sys::PAM_IGNORE as c_int
+    sys::PAM_IGNORE
 }

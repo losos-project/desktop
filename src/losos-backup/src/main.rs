@@ -24,7 +24,7 @@ use losos_backup::{
     run::{self, Outcome},
     Error,
 };
-use miette::{miette, IntoDiagnostic, Result};
+use miette::{miette, IntoDiagnostic, MietteDiagnostic, Result};
 use tracing_subscriber::EnvFilter;
 
 mod commands;
@@ -52,7 +52,7 @@ fn main() -> ExitCode {
 
 /// A box error as a diagnostic.
 fn report(e: Error) -> miette::Report {
-    miette!("{e}")
+    MietteDiagnostic::new(e.message).into()
 }
 
 fn main_inner() -> Result<ExitCode> {

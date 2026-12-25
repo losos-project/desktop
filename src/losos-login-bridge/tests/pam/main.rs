@@ -113,7 +113,7 @@ fn run(
     joined: Option<&Joined>,
     screen: &mut Screen,
     homes: &FakeHomes,
-    outcome: Outcome,
+    outcome: &Outcome,
 ) -> Decision {
     let mut ask =
         |_: &Joined, _: &str, _: &str, _: &mut dyn FnMut(&str) -> Option<String>| outcome.clone();

@@ -28,6 +28,7 @@ pub const CHUNKED_ABOVE: u64 = 128 << 20;
 pub const FOLDER: &str = "Backups";
 
 /// `Basic` authorization for `login` and `secret`.
+#[must_use]
 pub fn basic(login: &str, secret: &str) -> String {
     format!(
         "Basic {}",
@@ -36,6 +37,7 @@ pub fn basic(login: &str, secret: &str) -> String {
 }
 
 /// LosOS cloud's address on `box_name`.
+#[must_use]
 pub fn base(box_name: &str) -> String {
     format!("https://{box_name}/nextcloud")
 }
@@ -53,6 +55,7 @@ pub struct Cloud<'a> {
 impl<'a> Cloud<'a> {
     /// The files of `user`, signed in as `login` with `app_password`, for
     /// the computer named `host`.
+    #[must_use]
     pub fn new(
         agent: &'a ureq::Agent,
         base: String,
@@ -71,6 +74,7 @@ impl<'a> Cloud<'a> {
     }
 
     /// The WebDAV URL of `rel`, a path relative to the home.
+    #[must_use]
     pub fn url(&self, rel: &str) -> String {
         let mut url = format!(
             "{}/remote.php/dav/files/{}/{}",
@@ -92,6 +96,9 @@ impl<'a> Cloud<'a> {
     }
 
     /// Makes `Backups` and `Backups/<computer>` if they are not there.
+    ///
+    /// # Errors
+    /// When the box cannot be reached or refuses to make one.
     pub fn prepare(&self) -> Result<(), Error> {
         let folder = format!(
             "{}/remote.php/dav/files/{}/{}",
@@ -112,11 +119,17 @@ impl<'a> Cloud<'a> {
     }
 
     /// Makes the folder `rel`, whose parent is there.
+    ///
+    /// # Errors
+    /// When the box cannot be reached or refuses to make it.
     pub fn mkcol(&self, rel: &str) -> Result<(), Error> {
         self.mkcol_url(&self.url(rel))
     }
 
     /// Deletes `rel`, a file or a folder with everything in it.
+    ///
+    /// # Errors
+    /// When the box cannot be reached or refuses. `rel` may be gone already.
     pub fn delete(&self, rel: &str) -> Result<(), Error> {
         match self.request("DELETE", &self.url(rel)).call() {
             Ok(_) | Err(ureq::Error::Status(404, _)) => Ok(()),
@@ -126,6 +139,9 @@ impl<'a> Cloud<'a> {
 
     /// Uploads `path` as `rel`, `size` bytes changed at `mtime` (seconds),
     /// in one request or, when large, in chunks.
+    ///
+    /// # Errors
+    /// When the file cannot be read, or the box is out of reach or refuses it.
     pub fn put(&self, rel: &str, path: &Path, size: u64, mtime: i64) -> Result<(), Error> {
         if size > CHUNKED_ABOVE {
             return self.put_chunked(rel, path, size, mtime);

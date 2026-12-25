@@ -41,3 +41,6 @@ libc = "0.2"
 [build-dependencies]
 # Linux-PAM's module API, generated from its headers (build.rs).
 bindgen = "0.73"
+
+[lints]
+workspace = true

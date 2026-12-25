@@ -18,6 +18,7 @@ pub struct Slot {
 }
 
 impl Slots {
+    #[must_use]
     pub fn new(count: usize) -> Self {
         Slots {
             free: Arc::new(AtomicUsize::new(count)),
@@ -25,6 +26,7 @@ impl Slots {
     }
 
     /// A place, when one is free.
+    #[must_use]
     pub fn take(&self) -> Option<Slot> {
         self.free
             .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |free| {
@@ -47,6 +49,7 @@ pub struct Shares {
 }
 
 impl Shares {
+    #[must_use]
     pub fn new(each: usize) -> Self {
         Shares {
             each,
@@ -55,6 +58,9 @@ impl Shares {
     }
 
     /// A place of `peer`'s, when it has one free.
+    ///
+    /// # Panics
+    /// If another thread panicked while it took one.
     pub fn take(&self, peer: u32) -> Option<Slot> {
         self.taken
             .lock()

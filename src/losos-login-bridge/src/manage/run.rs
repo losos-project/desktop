@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::link::BoxLink;
+use super::{link::BoxLink, log::Log};
 use crate::{homed, join::Joined};
 
 /// The channel picked on this computer, as losos-update-channel keeps it.
@@ -29,7 +29,7 @@ pub(super) fn run(
     id: &str,
     deadline: Instant,
     cmd: &mut Command,
-    log: &mut String,
+    log: &mut Log,
 ) -> Ended {
     let mut child = match cmd
         .stdin(Stdio::null())
@@ -38,7 +38,9 @@ pub(super) fn run(
         .spawn()
     {
         Ok(child) => child,
-        Err(e) => return Ended::Failed(format!("cannot start {:?}: {e}", cmd.get_program())),
+        Err(e) => {
+            return Ended::Failed(format!("cannot start {}: {e}", cmd.get_program().display()))
+        }
     };
     let mut beat = Instant::now();
     loop {
@@ -54,7 +56,7 @@ pub(super) fn run(
         }
         if beat.elapsed() >= HEARTBEAT {
             beat = Instant::now();
-            if link.report(id, &std::mem::take(log), None) {
+            if link.report(id, &log.take(), None) {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Ended::Stopped;
@@ -64,12 +66,16 @@ pub(super) fn run(
     }
     match child.wait_with_output() {
         Ok(out) => {
-            log.push_str(&String::from_utf8_lossy(&out.stdout));
-            log.push_str(&String::from_utf8_lossy(&out.stderr));
+            log.output(&out.stdout);
+            log.output(&out.stderr);
             if out.status.success() {
                 Ended::Done
             } else {
-                Ended::Failed(format!("{:?} ended with {}", cmd.get_program(), out.status))
+                Ended::Failed(format!(
+                    "{} ended with {}",
+                    cmd.get_program().display(),
+                    out.status
+                ))
             }
         }
         Err(e) => Ended::Failed(e.to_string()),
@@ -77,22 +83,22 @@ pub(super) fn run(
 }
 
 /// What this computer is: its version, channel and company accounts.
-pub(super) fn status(joined: &Joined, log: &mut String) -> Ended {
+pub(super) fn status(joined: &Joined, log: &mut Log) -> Ended {
     let release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     for line in release.lines() {
         if let Some(v) = line
             .strip_prefix("PRETTY_NAME=")
             .or_else(|| line.strip_prefix("IMAGE_VERSION="))
         {
-            log.push_str(&format!("{}\n", v.trim_matches('"')));
+            log.line(v.trim_matches('"'));
         }
     }
     // What losos-update-channel wrote when someone picked one; otherwise
     // the image's own (nixos/modules/update-source.nix).
     let channel = std::fs::read_to_string(CHANNEL_FILE).unwrap_or_default();
     let channel = channel.trim();
-    log.push_str(&format!(
-        "Update channel: {}\n",
+    log.line(&format!(
+        "Update channel: {}",
         if channel.is_empty() {
             "the image's own"
         } else {
@@ -101,8 +107,8 @@ pub(super) fn status(joined: &Joined, log: &mut String) -> Ended {
     ));
     for (name, record) in crate::sync::homes() {
         if record.is_company(joined) {
-            log.push_str(&format!(
-                "Company account {name}{}\n",
+            log.line(&format!(
+                "Company account {name}{}",
                 if record.locked { " (locked)" } else { "" }
             ));
         }

@@ -46,6 +46,7 @@ pub enum Change {
 
 /// The changes the box's `people` call for, given every homed account
 /// here by name.
+#[must_use]
 pub fn plan(joined: &Joined, people: &[Listed], homes: &[(String, Record)]) -> Vec<Change> {
     let mut changes = Vec::new();
     for (name, record) in homes {
@@ -70,12 +71,14 @@ pub fn plan(joined: &Joined, people: &[Listed], homes: &[(String, Record)]) -> V
 }
 
 /// The box's answer to `GET /api/directory/people`.
+#[must_use]
 pub fn parse_people(answer: &Value) -> Option<Vec<Listed>> {
     serde_json::from_value(answer.get("people")?.clone()).ok()
 }
 
 /// Every homed account here, from `userdbctl --service=io.systemd.Home
 /// user --json=short`, which prints one record a line.
+#[must_use]
 pub fn parse_homes(listing: &str) -> Vec<(String, Record)> {
     listing
         .split(['\n', '\u{1e}'])
@@ -124,6 +127,9 @@ fn people(joined: &Joined, token: &str) -> Result<Option<Vec<Listed>>, Error> {
 }
 
 /// One sync: what it changed.
+///
+/// # Errors
+/// When the joined box or its token cannot be read, or the box refuses.
 pub fn run() -> Result<Vec<Change>, Error> {
     let Some(joined) = Joined::load(std::path::Path::new(JOINED_FILE))? else {
         return Ok(Vec::new());
