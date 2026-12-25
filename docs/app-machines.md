@@ -156,7 +156,8 @@ reaches the same two. So this is what the card adds, and no more:
 
 - The container has the card's render node, which can draw but can neither
   see nor change what is on the screen, and of `/sys` only what a driver reads
-  to know the card. The other rules for [an app that breaks
+  to know the card. Podman puts the computer's control groups in there too,
+  and they are hidden. The other rules for [an app that breaks
   out](#if-an-app-breaks-out) stay as they are.
 - `virglrenderer` is built and started for Vulkan alone. Its OpenGL, its
   video and its access to a card's own commands are left out. So are copies

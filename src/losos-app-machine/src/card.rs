@@ -166,6 +166,8 @@ impl Card {
         let number = std::fs::read_to_string(self.folder.join("dev"))?;
         let device = folder.join("devices/card");
         std::fs::create_dir_all(device.join("drm").join(Self::name(&self.folder)))?;
+        // Podman mounts the control groups here, and cannot make the folder.
+        std::fs::create_dir_all(folder.join("fs/cgroup"))?;
         for file in [
             "uevent",
             "vendor",

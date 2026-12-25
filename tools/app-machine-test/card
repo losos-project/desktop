@@ -22,6 +22,10 @@ flatpak run --command=ls "$app" /dev/dri > "$OUT/no-card.log" 2>&1 && wrong "an 
   ok "without a card that draws, an app has none"
 
 export VK_DRIVER_FILES=$SOFTWARE_VULKAN
+# llvmpipe shares what it draws by way of this device, as a real card's driver
+# does by its own. The launcher gives a machine nothing but the card.
+printf '[containers]\ndevices = ["/dev/udmabuf"]\n' > "$OUT/udmabuf.conf"
+export CONTAINERS_CONF_OVERRIDE=$OUT/udmabuf.conf
 flatpak run --command=ls "$app" /dev/dri > "$OUT/card.txt" 2>> "$OUT/card.log" && grep -q '^renderD' "$OUT/card.txt" &&
   ok "an app has the card: $(xargs < "$OUT/card.txt")" || wrong "an app has no card: $(cat "$OUT/card.txt")"
 flatpak run --command=python3 "$app" "$data/in-app.py" opengl > "$OUT/opengl.txt" 2>> "$OUT/card.log"
@@ -38,8 +42,8 @@ if window; then
   held=$(awk '/^(CapEff|NoNewPrivs|Seccomp):/ { printf "%s ", $2 }' "$libkrun/status")
   [ "$held" = "0000000000000000 1 2 " ] && ok "libkrun has no privileges with a card either" ||
     wrong "with a card, libkrun has '$held' for its capabilities, no new privileges and seccomp"
-  seen=$(sudo ls "$libkrun/root/sys" "$libkrun/root/dev/dri" | xargs)
-  [ "$seen" = "$libkrun/root/dev/dri: $(cd /dev/dri && ls -d renderD*) $libkrun/root/sys: dev devices" ] &&
+  seen=$(sudo ls "$libkrun/root/sys" "$libkrun/root/sys/fs" "$libkrun/root/dev/dri" | xargs)
+  [ "$seen" = "$libkrun/root/dev/dri: $(cd /dev/dri && ls -d renderD*) $libkrun/root/sys: dev devices fs $libkrun/root/sys/fs:" ] &&
     ok "of the computer's devices its container has the card alone" || wrong "its container has $seen"
   grim "$OUT/card.png"
   swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null
