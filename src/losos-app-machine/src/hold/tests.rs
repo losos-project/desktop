@@ -92,3 +92,16 @@ fn an_app_that_ends_unseen_leaves_nothing_held() {
     assert!(desk.comes_to(false));
     assert!(!desk.person.waiting(&desk.app).exists());
 }
+
+#[test]
+fn a_launcher_that_was_killed_leaves_nothing_held() {
+    let desk = Desk::new();
+    let hold = Hold::new(&desk.person, &desk.app, &desk.instance).unwrap();
+    std::fs::write(desk.instance.pasta(), format!("{}\n", desk.pasta.id())).unwrap();
+    // As a kill has it: nothing is dropped.
+    std::mem::forget(hold.keep(true));
+    assert!(desk.comes_to(true));
+    Kept::left_by(&desk.person, &desk.app, std::process::id());
+    assert!(desk.comes_to(false));
+    assert!(!desk.person.waiting(&desk.app).exists());
+}
