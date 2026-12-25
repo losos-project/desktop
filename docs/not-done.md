@@ -225,6 +225,9 @@ working part.
   - Only the files and screenshot portals copy files. Other portals that pass a
     file, such as the Account portal's picture, give a machine's app a path it
     can't open.
+  - An app's request to keep the screen on through the Inhibit portal does
+    nothing, and some portals have no backend. [Portal backends](portal-backends.md#gaps)
+    lists each gap.
 - The LosOS boxes machine routes other machines' connections to a box only on
   ports 80 and 443, by name. An app's own port on a box is reached directly,
   and a machine that knows a box's address can bypass the
