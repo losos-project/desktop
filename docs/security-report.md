@@ -49,7 +49,7 @@ it also reports the path it read and what it found there.
 | Kernel address exposure | `kernel.kptr_restrict` ≥ 1 |
 | Kernel log access | `kernel.dmesg_restrict` ≥ 1 |
 | Unprivileged BPF | `kernel.unprivileged_bpf_disabled` ≥ 1 |
-| BPF JIT hardening | `net.core.bpf_jit_harden` ≥ 1 |
+| BPF JIT hardening | `net.core.bpf_jit_harden` ≥ 1, from a copy the unit makes: the kernel shows it only to `CAP_SYS_ADMIN` |
 
 Two rules matter here, and a careless change can break either.
 
