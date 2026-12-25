@@ -19,7 +19,7 @@
       machine.succeed("grep -qx 'nameserver 10.152.152.10' /run/losos-adblock/upstreams")
       machine.wait_until_succeeds("curl -sf --max-time 60 http://web.test/ | grep -qx ${webIp}", timeout=600)
       machine.wait_until_succeeds("systemctl start losos-adblock-update && getent ahostsv4 ads.example | grep -q '^0.0.0.0'", timeout=60)
-      machine.succeed("losos-schizo status | grep -qx tor=connected")
+      machine.succeed("losos-schizo status | grep -x tor=connected")
 
   with subtest("a machine on libvirt's network goes through Tor too"):
       # A network namespace on virbr0 stands in for a machine.
