@@ -21,7 +21,7 @@ const SCAN_EVERY: Duration = Duration::from_secs(1);
 /// reads its reports on a thread of its own, and says when one goes.
 pub(super) fn watch_keys<'scope>(
     scope: &'scope std::thread::Scope<'scope, '_>,
-    events: Sender<Event>,
+    events: &Sender<Event>,
 ) {
     let mut open: BTreeMap<String, u8> = BTreeMap::new();
     loop {
@@ -69,7 +69,7 @@ pub(super) fn watch_keys<'scope>(
                 device,
             });
             let events = events.clone();
-            scope.spawn(move || read_key(key, reader, events));
+            scope.spawn(move || read_key(key, reader, &events));
         }
         std::thread::sleep(SCAN_EVERY);
     }
@@ -102,7 +102,7 @@ fn fido_hidraws() -> BTreeMap<String, losos_tokens::HidInfo> {
 }
 
 /// Reads `key`'s reports until it is pulled out.
-fn read_key(key: u8, mut device: File, events: Sender<Event>) {
+fn read_key(key: u8, mut device: File, events: &Sender<Event>) {
     let mut report = [0u8; REPORT_LEN];
     loop {
         match device.read(&mut report) {

@@ -49,8 +49,14 @@ fn event(kind: u32) -> Vec<u8> {
     event
 }
 
+/// The length of `bytes` as an event holds it.
+fn length(bytes: &[u8]) -> [u8; 2] {
+    u16::try_from(bytes.len()).unwrap_or(u16::MAX).to_ne_bytes()
+}
+
 /// CREATE2 for a copy of a key: its name, the relay's mark as its
 /// physical path, its vendor and product, and the FIDO descriptor.
+#[must_use]
 pub fn create(name: &str, phys: &str, vendor: u32, product: u32) -> Vec<u8> {
     let mut event = event(CREATE2);
     let request = &mut event[4..];
@@ -58,7 +64,7 @@ pub fn create(name: &str, phys: &str, vendor: u32, product: u32) -> Vec<u8> {
     request[0..name.len()].copy_from_slice(name);
     let phys = truncate(phys, 63).as_bytes();
     request[128..128 + phys.len()].copy_from_slice(phys);
-    request[256..258].copy_from_slice(&(FIDO_DESCRIPTOR.len() as u16).to_ne_bytes());
+    request[256..258].copy_from_slice(&length(&FIDO_DESCRIPTOR));
     request[258..260].copy_from_slice(&BUS_USB.to_ne_bytes());
     request[260..264].copy_from_slice(&vendor.to_ne_bytes());
     request[264..268].copy_from_slice(&product.to_ne_bytes());
@@ -66,21 +72,24 @@ pub fn create(name: &str, phys: &str, vendor: u32, product: u32) -> Vec<u8> {
     event
 }
 
+#[must_use]
 pub fn destroy() -> Vec<u8> {
     event(DESTROY)
 }
 
 /// INPUT2: a report from the key, as the device sends it.
+#[must_use]
 pub fn input(report: &[u8]) -> Vec<u8> {
     let mut event = event(INPUT2);
-    event[4..6].copy_from_slice(&(report.len() as u16).to_ne_bytes());
+    event[4..6].copy_from_slice(&length(report));
     event[6..6 + report.len()].copy_from_slice(report);
     event
 }
 
-/// The reply to a GET_REPORT or SET_REPORT request, refusing it: a FIDO
+/// The reply to a `GET_REPORT` or `SET_REPORT` request, refusing it: a FIDO
 /// key has no feature reports, and hidraw would wait five seconds for
 /// an answer that never comes.
+#[must_use]
 pub fn refuse(request: &[u8]) -> Option<Vec<u8>> {
     let kind = u32::from_ne_bytes(request[0..4].try_into().ok()?);
     let reply = match kind {
@@ -98,6 +107,7 @@ pub fn refuse(request: &[u8]) -> Option<Vec<u8>> {
 /// The report in an OUTPUT event: what a program wrote to hidraw, less
 /// the report number hidraw puts first, which is 0 on a device without
 /// report IDs.
+#[must_use]
 pub fn output(event: &[u8]) -> Option<[u8; REPORT_LEN]> {
     if u32::from_ne_bytes(event[0..4].try_into().ok()?) != OUTPUT {
         return None;
@@ -114,6 +124,7 @@ pub fn output(event: &[u8]) -> Option<[u8; REPORT_LEN]> {
     Some(report)
 }
 
+#[must_use]
 pub fn kind(event: &[u8]) -> Option<u32> {
     Some(u32::from_ne_bytes(event.get(0..4)?.try_into().ok()?))
 }

@@ -37,6 +37,7 @@ const NAME_MAX: usize = 127;
 impl Frame {
     /// The frame as bytes: kind, key, payload length (two bytes, little
     /// endian), payload.
+    #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let (kind, key, payload) = match self {
             Frame::Add {
@@ -56,17 +57,21 @@ impl Frame {
             Frame::Serves { port } => (SERVES, 0, port.to_le_bytes().to_vec()),
             Frame::Stopped { port } => (STOPPED, 0, port.to_le_bytes().to_vec()),
         };
+        // 135 bytes at most, a key with the longest name.
+        let length = u16::try_from(payload.len()).unwrap_or(u16::MAX);
         let mut bytes = Vec::with_capacity(4 + payload.len());
         bytes.push(kind);
         bytes.push(key);
-        bytes.extend_from_slice(&(payload.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&length.to_le_bytes());
         bytes.extend_from_slice(&payload);
         bytes
     }
 
-    /// Reads one frame, or `None` at the end of the stream. A frame this
-    /// does not understand is an error, which ends the connection: both
-    /// ends come from the same image.
+    /// Reads one frame, or `None` at the end of the stream.
+    ///
+    /// # Errors
+    /// When the stream fails, or for a frame this does not understand, which
+    /// ends the connection: both ends come from the same image.
     pub fn read(from: &mut impl std::io::Read) -> std::io::Result<Option<Frame>> {
         let mut head = [0u8; 4];
         match from.read_exact(&mut head) {

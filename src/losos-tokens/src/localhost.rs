@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 /// on `port` that a connection to `localhost` reaches: on that address, on
 /// every address, or on its IPv6 forms. A machine reads its own tables
 /// rather than knock on the port, which the program behind it would see.
+#[must_use]
 pub fn listening(table: &str, localhost: std::net::Ipv4Addr, port: u16) -> bool {
     const LISTEN: &str = "0A";
     // The kernel prints each 32-bit word of an address as a number in the
@@ -79,6 +80,7 @@ impl<M: Clone> Services<M> {
     }
 
     /// The machine a connection to `port` goes to.
+    #[must_use]
     pub fn who(&self, port: u16) -> Option<M> {
         self.ports.get(&port)?.last().map(|(_, m)| m.clone())
     }
