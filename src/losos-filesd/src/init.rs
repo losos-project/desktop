@@ -1,11 +1,13 @@
 //! The machine from its start to its end: PID 1, and powering off.
 
-use std::io;
 use std::process::Command;
 use std::time::Duration;
 
 use losos_filesd::MEDIA;
 use miette::{IntoDiagnostic, Result, WrapErr};
+use rustix::io::Errno;
+use rustix::process::{kill_process_group, waitpid, Pid, Signal, WaitOptions};
+use rustix::system::{reboot, RebootCommand};
 use tracing::warn;
 
 use crate::run;
@@ -13,12 +15,9 @@ use crate::run;
 /// Writes out what the disks hold and powers the machine off; libvirt sees
 /// it stop, and the host's Files sees its volumes go.
 pub fn power_off() -> ! {
-    // SAFETY: sync and reboot take no pointers; reboot returns only on
-    // failure, which leaves nothing to do but stop.
-    unsafe {
-        libc::sync();
-        libc::reboot(libc::LINUX_REBOOT_CMD_POWER_OFF);
-    }
+    rustix::fs::sync();
+    // It returns only on failure, which leaves nothing to do but stop.
+    let _ = reboot(RebootCommand::PowerOff);
     std::process::exit(1)
 }
 
@@ -32,25 +31,22 @@ pub fn init(config: &str) -> Result<()> {
             .spawn()
             .into_diagnostic()
             .wrap_err("cannot start the daemon")?;
-        let pid = daemon.id() as libc::pid_t;
+        let pid = Pid::from_child(&daemon);
         // Reaped by the waitpid(-1) below, with everything else.
         std::mem::forget(daemon);
         loop {
-            let mut status = 0;
-            // SAFETY: status is a valid int for waitpid to write.
-            let reaped = unsafe { libc::waitpid(-1, &raw mut status, 0) };
-            if reaped == pid {
-                warn!(status, "the daemon exited");
-                break;
-            }
-            if reaped < 0 && io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
-                std::thread::sleep(Duration::from_secs(1));
+            match waitpid(None, WaitOptions::empty()) {
+                Ok(Some((reaped, status))) if reaped == pid => {
+                    warn!(status = status.as_raw(), "the daemon exited");
+                    break;
+                }
+                Ok(_) | Err(Errno::INTR) => {}
+                Err(_) => std::thread::sleep(Duration::from_secs(1)),
             }
         }
-        // SAFETY: plain syscalls on integers.
-        unsafe { libc::kill(-1, libc::SIGKILL) };
-        // SAFETY: as above.
-        while unsafe { libc::waitpid(-1, std::ptr::null_mut(), libc::WNOHANG) } > 0 {}
+        // "Group 1" is kill(-1), every process but PID 1 itself.
+        let _ = kill_process_group(Pid::INIT, Signal::KILL);
+        while let Ok(Some(_)) = waitpid(None, WaitOptions::NOHANG) {}
         // Mounts outlive their daemon; the next one mounts afresh.
         for name in std::fs::read_dir(MEDIA).into_iter().flatten().flatten() {
             run("umount", &["-l", &name.path().to_string_lossy()]);
