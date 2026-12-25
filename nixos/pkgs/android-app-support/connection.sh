@@ -1,6 +1,6 @@
 # The connection to the Pixel: waiting for Android to start, and getting it
-# back when adb or the Pixel stops answering. android-app-support.nix puts
-# this file in front of android-app-support.sh, whose variables it uses.
+# back when adb or the Pixel stops answering. script.nix puts this file in
+# front of android-app-support.sh, whose variables it uses.
 
 booted() {
   [ "$(adb -s "$serial" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]
