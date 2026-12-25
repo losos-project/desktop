@@ -84,9 +84,12 @@ The template becomes a read-only volume named after it and its digest
 shares it. A machine's disk, `pm-machine-<name>.qcow2`, is a qcow2 overlay on
 it, as large as `--disk` says and never smaller than the template. The volume
 and metadata names are the ones machines made by earlier releases have, so
-those machines keep working. Making a machine takes back what it made if a
-later step fails, and removing one deletes only its own disk, never a template
-or CD another machine may share.
+those machines keep working. A qcow2 image that reads part of its disk from
+another file is refused, because libvirt would open the file it names, any disk
+of the host included, as root. `qemu-img convert` makes a complete copy of an
+image you trust. Making a machine takes back what it made if a later step
+fails, and removing one deletes only its own disk, never a template or CD
+another machine may share.
 
 derisk's Machines app lists them, creates new ones from the templates under
 `share/losos/machines` with `losos-machine create`, and starts, shuts down and
