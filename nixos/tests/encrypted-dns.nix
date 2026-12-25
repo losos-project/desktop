@@ -38,56 +38,7 @@ in
 
   node.pkgsReadOnly = false;
 
-  nodes.router =
-    { config, pkgs, ... }:
-    {
-      networking.firewall.enable = false;
-      # The network's own DNS and DHCP, in plain text, and the address of
-      # the connectivity check, which this router serves.
-      services.dnsmasq = {
-        enable = true;
-        resolveLocalQueries = false;
-        settings = {
-          interface = "eth1";
-          dhcp-range = "192.168.1.100,192.168.1.200";
-          address = [
-            "/printer.lan/192.168.1.50"
-            "/nmcheck.gnome.org/${config.networking.primaryIPAddress}"
-            "/test/192.168.1.77"
-          ];
-          log-queries = true;
-        };
-      };
-      # DNS over HTTPS on 443 and DNS over TLS on 853, as public resolvers
-      # serve them, each with answers of its own.
-      services.coredns = {
-        enable = true;
-        config = ''
-          https://.:443 {
-            tls ${certs}/doh.pem ${certs}/doh.key
-            template IN A test {
-              answer "{{ .Name }} 60 IN A 10.0.0.42"
-            }
-          }
-          tls://.:853 {
-            tls ${certs}/doh.pem ${certs}/doh.key
-            template IN A test {
-              answer "{{ .Name }} 60 IN A 10.0.0.53"
-            }
-          }
-        '';
-      };
-      # GNOME's connectivity check, answered as GNOME does or as a portal
-      # would, by what /srv holds.
-      systemd.services.nmcheck = {
-        wantedBy = [ "multi-user.target" ];
-        script = ''
-          mkdir -p /srv
-          echo "NetworkManager is online" > /srv/check_network_status.txt
-          exec ${pkgs.python3}/bin/python3 -m http.server --directory /srv 80
-        '';
-      };
-    };
+  nodes.router = import ./encrypted-dns/router.nix { inherit certs; };
 
   nodes.machine =
     { nodes, ... }:
@@ -200,40 +151,6 @@ in
 
       router.succeed("systemctl stop coredns.service")
 
-      with subtest("strict, with the encrypted servers gone, lookups fail and nothing leaves in plain text"):
-          mode("strict")
-          before = plain()
-          machine.succeed("resolvectl flush-caches")
-          machine.fail("getent ahostsv4 strict.test")
-          assert plain() == before, "strict encrypted DNS fell back to plain DNS"
-
-      with subtest("on, on an open network that blocks encrypted DNS, lookups still fail"):
-          mode("on")
-          machine.succeed("resolvectl flush-caches")
-          machine.fail("getent ahostsv4 open.test")
-          machine.succeed("journalctl -u losos-adblock --no-pager | grep -q 'network=Open'")
-          assert not asked_in_plain("open.test"), "encrypted DNS fell back to plain DNS on an open network"
-
-      with subtest("on, behind a captive portal, names come from the network's server"):
-          router.succeed("echo 'Sign in to the Wi-Fi' > /srv/check_network_status.txt")
-          machine.wait_until_succeeds("resolvectl flush-caches; test \"$(getent ahostsv4 portal.test | head -n1 | cut -d' ' -f1)\" = 192.168.1.77", timeout=60)
-          machine.succeed("journalctl -u losos-adblock --no-pager | grep -q 'network=Portal'")
-
-      with subtest("strict, behind the same portal, lookups still fail"):
-          mode("strict")
-          machine.succeed("resolvectl flush-caches")
-          machine.fail("getent ahostsv4 strict2.test")
-          assert not asked_in_plain("strict2.test")
-          router.succeed("echo 'NetworkManager is online' > /srv/check_network_status.txt")
-
-      with subtest("off, the network answers"):
-          mode("off")
-          assert lookup("off.test") == "192.168.1.77"
-
-      with subtest("on again, with the servers back, names come over HTTPS"):
-          router.succeed("systemctl start coredns.service")
-          router.wait_for_open_port(443)
-          mode("on")
-          machine.wait_until_succeeds("resolvectl flush-caches; test \"$(getent ahostsv4 back.test | head -n1 | cut -d' ' -f1)\" = 10.0.0.42", timeout=60)
-    '';
+    ''
+    + import ./encrypted-dns/servers-gone.nix;
 }
