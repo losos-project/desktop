@@ -1,5 +1,60 @@
+diff --git a/crates/derisk-ipc/tests/palette/search.rs b/crates/derisk-ipc/tests/palette/search.rs
+index 91163e8..4dbad6f 100644
+--- a/crates/derisk-ipc/tests/palette/search.rs
++++ b/crates/derisk-ipc/tests/palette/search.rs
+@@ -61,6 +61,50 @@ fn scopes_narrow_the_search() {
+     );
+ }
+ 
++#[test]
++fn machine_apps_outrank_an_equal_host_hit_and_updates_outrank_the_store() {
++    let host = palette::Entry::new(palette::Category::App, "t", "Terminal", Vec::new())
++        .detail("Use the command line");
++    let machine = palette::Entry::new(
++        palette::Category::App,
++        "c",
++        "Terminal in flatpak",
++        Vec::new(),
++    )
++    .detail("Opens in the flatpak machine")
++    .keywords("machine vm");
++    let power = palette::Entry::new(
++        palette::Category::Command,
++        "p",
++        "Power Mode: Power saver",
++        Vec::new(),
++    )
++    .detail("Switch the whole computer to it");
++    let store = palette::Entry::new(palette::Category::App, "s", "Store", Vec::new())
++        .detail("Find, install and update apps from Flathub")
++        .keywords("updates");
++    let system = palette::Entry::new(
++        palette::Category::AppAction,
++        "u",
++        "System and Updates",
++        Vec::new(),
++    )
++    .detail("Settings")
++    .keywords("update updates release");
++
++    let entries = vec![store.clone(), host.clone(), power.clone(), machine.clone(), system.clone()];
++    let titles = |q: &str| titles(&entries, &palette::search(&entries, q, &History::default()));
++
++    let term = titles("term");
++    assert_eq!(term[0], "Terminal in flatpak", "{term:?}");
++    assert!(term.iter().any(|t| t == "Terminal"));
++    assert!(!titles("mach").iter().any(|t| t.starts_with("Power Mode")));
++
++    let updates = titles("updates");
++    assert_eq!(updates[0], "System and Updates", "{updates:?}");
++    assert!(updates.iter().any(|t| t == "Store"));
++}
++
+ #[test]
+ fn history_lifts_frequent_picks() {
+     let entries = palette::entries(&shell(), &apps(), &[]);
 diff --git a/crates/derisk-machines/src/model.rs b/crates/derisk-machines/src/model.rs
-index 61676aa..9b8a13c 100644
+index 899cd95..0a1ebed 100644
 --- a/crates/derisk-machines/src/model.rs
 +++ b/crates/derisk-machines/src/model.rs
 @@ -70,6 +70,9 @@ pub struct MachinesModel {
@@ -106,11 +161,11 @@ index 6865c40..9afab05 100644
 +        assert!(error.contains("could not be listed"), "{error}");
 +    }
 +}
-diff --git a/crates/derisk/src/palette.rs b/crates/derisk/src/palette.rs
-index 29e9f65..4ebb21d 100644
---- a/crates/derisk/src/palette.rs
-+++ b/crates/derisk/src/palette.rs
-@@ -889,8 +889,23 @@ pub fn search(entries: &[Entry], query: &str, history: &History) -> Vec<usize> {
+diff --git a/crates/derisk-shell/src/palette/query.rs b/crates/derisk-shell/src/palette/query.rs
+index 238e53d..91d047e 100644
+--- a/crates/derisk-shell/src/palette/query.rs
++++ b/crates/derisk-shell/src/palette/query.rs
+@@ -79,8 +79,23 @@ pub fn search(entries: &[Entry], query: &str, history: &History) -> Vec<usize> {
          })
          .filter_map(|(i, e)| score(e, query).map(|s| (s + history.boost(e), i)))
          .collect();
@@ -136,61 +191,6 @@ index 29e9f65..4ebb21d 100644
      hits.into_iter().map(|(_, i)| i).collect()
  }
  
-diff --git a/crates/derisk/tests/palette.rs b/crates/derisk/tests/palette.rs
-index eaa72c1..db42241 100644
---- a/crates/derisk/tests/palette.rs
-+++ b/crates/derisk/tests/palette.rs
-@@ -59,6 +59,50 @@ fn super_space_toggles_the_palette() {
-     assert!(!shell.palette_visible());
- }
- 
-+#[test]
-+fn machine_apps_outrank_an_equal_host_hit_and_updates_outrank_the_store() {
-+    let host = palette::Entry::new(palette::Category::App, "t", "Terminal", Vec::new())
-+        .detail("Use the command line");
-+    let machine = palette::Entry::new(
-+        palette::Category::App,
-+        "c",
-+        "Terminal in flatpak",
-+        Vec::new(),
-+    )
-+    .detail("Opens in the flatpak machine")
-+    .keywords("machine vm");
-+    let power = palette::Entry::new(
-+        palette::Category::Command,
-+        "p",
-+        "Power Mode: Power saver",
-+        Vec::new(),
-+    )
-+    .detail("Switch the whole computer to it");
-+    let store = palette::Entry::new(palette::Category::App, "s", "Store", Vec::new())
-+        .detail("Find, install and update apps from Flathub")
-+        .keywords("updates");
-+    let system = palette::Entry::new(
-+        palette::Category::AppAction,
-+        "u",
-+        "System and Updates",
-+        Vec::new(),
-+    )
-+    .detail("Settings")
-+    .keywords("update updates release");
-+
-+    let entries = vec![store.clone(), host.clone(), power.clone(), machine.clone(), system.clone()];
-+    let titles = |q: &str| titles(&entries, &palette::search(&entries, q, &History::default()));
-+
-+    let term = titles("term");
-+    assert_eq!(term[0], "Terminal in flatpak", "{term:?}");
-+    assert!(term.iter().any(|t| t == "Terminal"));
-+    assert!(!titles("mach").iter().any(|t| t.starts_with("Power Mode")));
-+
-+    let updates = titles("updates");
-+    assert_eq!(updates[0], "System and Updates", "{updates:?}");
-+    assert!(updates.iter().any(|t| t == "Store"));
-+}
-+
- #[test]
- fn fuzzy_prefers_prefixes_and_word_starts() {
-     assert!(palette::fuzzy("Text Editor", "xyz").is_none());
 diff --git a/plugins/palette/power/src/lib.rs b/plugins/palette/power/src/lib.rs
 index fcf195a..8e3f1c4 100644
 --- a/plugins/palette/power/src/lib.rs
