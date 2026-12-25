@@ -2,9 +2,9 @@
 //! that the kernel checks their own access.
 
 use std::io::{self, BufRead, Read};
-use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
+use super::identity::Identity;
 use super::Relay;
 use crate::stream::Stream;
 use crate::{receive_stream, send_stream, write_json, Person, Reply};
@@ -67,11 +67,13 @@ pub(super) fn store(person: &Person, args: &[&std::ffi::OsStr], stream: &mut imp
 }
 
 /// This program, run as `person` with nothing of root's: their uid, gid
-/// and groups, and an environment of their own.
+/// and groups, and an environment of their own. It starts as root and
+/// becomes them itself, before it looks at `args` ([`Identity`]).
 pub(crate) fn as_person(person: &Person, args: &[&std::ffi::OsStr]) -> Command {
-    let mut command =
-        Command::new(std::env::current_exe().unwrap_or_else(|_| "losos-portal".into()));
+    let mut command = this_program();
     command
+        .arg("become")
+        .args(Identity::of(person).to_args())
         .args(args)
         .env_clear()
         .env("HOME", &person.home)
@@ -79,18 +81,9 @@ pub(crate) fn as_person(person: &Person, args: &[&std::ffi::OsStr]) -> Command {
         .env("XDG_RUNTIME_DIR", format!("/run/user/{}", person.uid))
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .current_dir("/");
-    let (uid, gid, groups) = (person.uid, person.gid, person.groups());
-    // SAFETY: only async-signal-safe calls between fork and exec.
-    unsafe {
-        command.pre_exec(move || {
-            if libc::setgroups(groups.len(), groups.as_ptr()) != 0
-                || libc::setgid(gid) != 0
-                || libc::setuid(uid) != 0
-            {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
     command
+}
+
+pub(super) fn this_program() -> Command {
+    Command::new(std::env::current_exe().unwrap_or_else(|_| "losos-portal".into()))
 }
