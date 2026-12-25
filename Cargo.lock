@@ -2599,6 +2599,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-proxy"
+version = "0.1.0"
+
+[[package]]
 name = "losos-report"
 version = "0.1.0"
 dependencies = [

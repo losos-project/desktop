@@ -1,9 +1,11 @@
 # One Cargo workspace for the programs under src/. They share this
 # Cargo.lock, and the Linux ones one build of their dependencies (nixos/pkgs/
-# workspace.nix). Danube and proxy/ keep their own workspaces for now.
+# workspace.nix). proxy/ is WebAssembly, built by proxy/build.sh. Danube keeps
+# a workspace of its own for now.
 [workspace]
 resolver = "3"
 members = [
+    "proxy",
     "src/app-windows/client",
     "src/app-windows/protocol",
     "src/app-windows/server",
@@ -69,3 +71,9 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.openh264-sys2]
 opt-level = 3
+
+# proxy/'s WebAssembly. The edge runtime compiles the module on a cold start,
+# so size is latency; a panic aborts, which cannot be set for one package.
+[profile.proxy]
+inherits = "release"
+panic = "abort"
