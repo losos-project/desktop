@@ -12,10 +12,9 @@ use std::io;
 use tracing::{debug, warn};
 
 use crate::daemon::Shared;
-pub use socket::set_option;
 use socket::{membership, receive, send_on, socket};
 
-fn index_of(name: &str) -> Option<i32> {
+fn index_of(name: &str) -> Option<u32> {
     std::fs::read_to_string(format!("/sys/class/net/{name}/ifindex"))
         .ok()?
         .trim()
@@ -33,13 +32,13 @@ pub fn reflect(shared: &Shared) {
             return;
         }
     };
-    let mut joined: Vec<i32> = Vec::new();
+    let mut joined: Vec<u32> = Vec::new();
     let mut buf = vec![0u8; 9000];
     loop {
         // Which interfaces, now: the host's link and every card with an
         // address, or none in schizo mode.
         let (up, cards) = shared.mdns_links();
-        let mut want: Vec<i32> = Vec::new();
+        let mut want: Vec<u32> = Vec::new();
         let up = up.and_then(|u| index_of(&u));
         if let Some(up) = up {
             if !cards.is_empty() {
@@ -78,7 +77,7 @@ pub fn reflect(shared: &Shared) {
         }
         // From the host to every network; from a network to the host only,
         // so one network's names do not leak onto another.
-        let targets: Vec<i32> = if from == up {
+        let targets: Vec<u32> = if from == up {
             joined.iter().copied().filter(|i| *i != up).collect()
         } else {
             vec![up]

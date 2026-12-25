@@ -4,6 +4,7 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use nix::sys::time::TimeVal;
 use tracing::info;
 
 use super::files::read;
@@ -33,10 +34,10 @@ pub fn power_button(shared: &Shared) {
         };
         info!(device = %device.display(), "watching the power button");
         // struct input_event: a timeval, then type, code and value.
-        let size = std::mem::size_of::<libc::timeval>() + 8;
+        let size = size_of::<TimeVal>() + 8;
         let mut event = vec![0u8; size];
         while file.read_exact(&mut event).is_ok() {
-            let at = std::mem::size_of::<libc::timeval>();
+            let at = size_of::<TimeVal>();
             let kind = u16::from_ne_bytes([event[at], event[at + 1]]);
             let code = u16::from_ne_bytes([event[at + 2], event[at + 3]]);
             let value =
