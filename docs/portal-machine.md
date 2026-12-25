@@ -46,6 +46,9 @@ sys-portal runs for the person in front. The relay shares their home and
 the folder their drives are mounted in into it, at the same paths as on
 the host. A file picked for an app on the host is just that file.
 
+So sys-portal can read and change everything in that home, and counts as
+the person. What it protects is the host and the other people on it.
+
 A machine sees none of the host's files. When the person picks a file
 for an app in a machine, the relay records that the machine may have it,
 and the machine's backend copies it in before the app hears of it. The
