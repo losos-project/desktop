@@ -69,7 +69,7 @@ pub(super) fn store(person: &Person, args: &[&std::ffi::OsStr], stream: &mut imp
 
 /// This program, run as `person` with nothing of root's: their uid, gid
 /// and groups, and an environment of their own.
-pub(super) fn as_person(person: &Person, args: &[&std::ffi::OsStr]) -> Command {
+pub(crate) fn as_person(person: &Person, args: &[&std::ffi::OsStr]) -> Command {
     let mut command =
         Command::new(std::env::current_exe().unwrap_or_else(|_| "losos-portal".into()));
     command

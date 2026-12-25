@@ -84,22 +84,19 @@ pub fn usb_machine() -> io::Result<()> {
         s.spawn(move || loop {
             let ev = match kernel.next() {
                 Ok(ev) => ev,
+                Err(e) if uevent::Event::lost(&e) => {
+                    warn!("missed device events");
+                    continue;
+                }
                 Err(e) => {
                     warn!(error = %e, "cannot read device events");
                     return;
                 }
             };
-            if ev.get("SUBSYSTEM") != "usb" || ev.get("DEVTYPE") != "usb_device" {
-                continue;
-            }
-            let path = Path::new("/sys").join(ev.get("DEVPATH").trim_start_matches('/'));
-            let Some(busid) = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .filter(|n| is_busid(n))
-            else {
+            let Some(busid) = ev.usb_device().filter(|n| is_busid(n)) else {
                 continue;
             };
+            let path = Path::new("/sys").join(ev.get("DEVPATH").trim_start_matches('/'));
             match ev.get("ACTION") {
                 // Read on a thread of its own: the kernel holds a device's
                 // lock while it is being set up, and its name waits for

@@ -125,8 +125,9 @@ working part.
 - Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
   NetworkManager, which lets the `networkmanager` group change networks.
   First-boot setup adds its account to that group. An older account isn't in
-  it, and its Network page says so until
-  `homectl update --member-of=wheel,networkmanager <user>` adds it. The
+  it, and its Network page says so until an administrator runs
+  `losos-admin-call call losos-account administrator <user> < /dev/null`, or
+  `standard` for someone who isn't one, which adds it. The
   **Bluetooth** page pairs without prompting, so devices that need a passkey
   typed or compared don't pair. None of the three pages has run against a real
   adapter or `power-profiles-daemon` on hardware. The palette's Power Mode rows
