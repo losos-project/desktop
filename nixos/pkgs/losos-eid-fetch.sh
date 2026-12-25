@@ -51,6 +51,8 @@ if [ ! -x app/AppRun ] || [ eID_klient.tar.gz -nt app ]; then
     /Number of section headers/ { count = $2 + 0 }
     END { print start + size * count }')
   unsquashfs -quiet -no-progress -offset "$offset" -dest "$work/app" "$appimage" >/dev/null
+  # The machine reads it through QEMU, which is neither root nor its owner.
+  chmod -R a+rX "$work/app"
   touch "$work/app"
   # A file system without renameat2's exchange has a moment with neither.
   if [ ! -e app ]; then

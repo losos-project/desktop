@@ -73,8 +73,9 @@ in
       "d ${stateDir} 0711 root root -"
       "z ${stateDir}/provider 0644 root root -"
       # sys-vpn's copy, the one directory of the host's it sees besides
-      # the store. Only root's: the file holds the tunnel's private key.
-      "d ${share.hostDir} 0700 root root -"
+      # the store. Only root's and QEMU's, which reads it for the machine:
+      # the file holds the tunnel's private key.
+      "d ${share.hostDir} 0750 root qemu-libvirtd -"
     ];
 
     networking.networkmanager.unmanaged = [
@@ -109,7 +110,7 @@ in
         for name in ${inside.bridge} ${uplink.bridge}; do
           [ "$(virsh -q net-info "$name" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$name"
         done
-        install -m 0600 ${tunnel} ${share.hostDir}/tunnel.conf
+        install -m 0640 -g qemu-libvirtd ${tunnel} ${share.hostDir}/tunnel.conf
       '';
       preStop = ''
         rm -f ${share.hostDir}/tunnel.conf

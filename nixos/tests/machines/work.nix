@@ -19,6 +19,7 @@
 
   with subtest("the machine boots, grows its disk and takes an address"):
       machine.succeed("losos-machine start work")
+      assert qemu_is_unprivileged(machine) == 1
       machine.wait_until_succeeds(
           f"{virsh} qemu-agent-command work '{{\"execute\":\"guest-ping\"}}'", timeout=900
       )

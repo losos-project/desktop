@@ -90,7 +90,8 @@ apps → gateway → Tor → the edge's onion service → edge → the internet
 
 The edge's onion address and credentials come with the PC's enrolment, so the
 PC never asks the edge for them in the clear. While an edge is set, the host
-keeps them in `/run/losos-schizo/edge/edge.json`, readable only by root. The
+keeps them in `/run/losos-schizo/edge/edge.json`, readable only by root and by
+QEMU's own user, which reads it for the gateway. The
 gateway sees that directory read-only at `/run/losos-edge` and checks every two
 seconds whether the file exists:
 

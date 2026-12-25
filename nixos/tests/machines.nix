@@ -97,6 +97,7 @@
     };
 
   testScript = lib.concatStringsSep "\n" [
+    (builtins.readFile ./qemu-user.py)
     ''
       import base64
       import json

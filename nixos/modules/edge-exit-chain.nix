@@ -21,14 +21,15 @@ let
   # refuses what it cannot carry there, and so never falls back to Tor's
   # own exits. Only an edge turned off, or schizo mode, takes the file
   # away. 9p shows the gateway no change as it happens, and it looks for
-  # the file every two seconds; so does this.
+  # the file every two seconds; so does this. Its group is QEMU's, from the
+  # folder (schizo.nix), which is how the gateway may read it.
   pending = pkgs.writeShellApplication {
     name = "losos-edge-chain-pending";
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       if [ -e ${account} ] && [ -e ${schizoFlag} ]; then
         if [ ! -e ${chainFile} ]; then
-          umask 077
+          umask 027
           mkdir -p ${edge.hostDir}
           # Not a file losos-edge-chain can use, so it refuses everything.
           echo '{"pending":true}' > ${chainFile}
@@ -51,7 +52,7 @@ let
         ${lib.getExe pending}
         if [ -e ${chainFile} ] && json=$(losos-vm-call call edge-chain 2>/dev/null) &&
           [ -n "$json" ] && ! printf '%s\n' "$json" | cmp -s - ${chainFile}; then
-          umask 077
+          umask 027
           printf '%s\n' "$json" > ${chainFile}.new
           mv ${chainFile}.new ${chainFile}
         fi

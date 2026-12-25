@@ -37,6 +37,15 @@ virt-manager all talk to `qemu:///system` and see the same machines.
   written to disk, which is libvirt's default on NixOS: it holds sign-ins and
   the keys of open disks, and root is only encrypted with a
   [PIN](installer.md#asking-for-a-pin-at-startup).
+- QEMU runs as `qemu-libvirtd`, with no capabilities. NixOS's default is root,
+  and then a guest that breaks out of QEMU is root on the host. libvirtd stays
+  root and opens the vsock, network and TPM devices for QEMU, and gives that
+  account the disks and passed-through devices of a machine while it runs. The
+  folders a machine sees over 9p are read by QEMU itself, so they must be
+  readable by it. `nixos/tests/qemu-user.nix` starts each of LosOS's machines
+  that has one. A machine you define by hand can't use a disk or CD inside your
+  home, because a home is closed to every other account. Put it in the pool, as
+  `losos-machine` does.
 - `vhost_vsock` loads at boot. It is the host's end of each machine's
   virtio-vsock device, which carries the machines' windows.
 - waypipe is installed. The desktop runs `waypipe client` for each running

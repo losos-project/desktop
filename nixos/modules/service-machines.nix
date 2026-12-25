@@ -83,7 +83,9 @@ let
       Type = "oneshot";
       RemainAfterExit = true;
       StateDirectory = "losos-service-machines/${name}";
-      StateDirectoryMode = "0700";
+      # QEMU, as libvirt's own user, opens the disk inside, which is that
+      # user's alone.
+      StateDirectoryMode = "0711";
     };
     # Defined again at every start from this image's definition, so an
     # update's machine is the one that starts. KVM when the host has it;

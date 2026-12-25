@@ -251,6 +251,8 @@ let
     memory = 512;
     os = nixosOs "camera" ../guest/camera.nix;
   };
+  # sys-bluetooth's pairings, kept on the host across its starts.
+  pairings = "/var/lib/losos-peripherals/bluetooth";
 in
 {
   imports = [ ./peripherals-sound.nix ];
@@ -292,7 +294,7 @@ in
       shares = [
         {
           # Pairings, kept on the host across starts.
-          source = "/var/lib/losos-peripherals/bluetooth";
+          source = pairings;
           target = "/var/lib/bluetooth";
           tag = "bluetooth";
           writable = true;
@@ -399,11 +401,17 @@ in
       Restart = "always";
       RestartSec = 1;
       StateDirectory = "losos-peripherals";
-      StateDirectoryMode = "0700";
+      # QEMU, as libvirt's own user, goes through it to the pairings below.
+      StateDirectoryMode = "0711";
     };
   };
 
-  systemd.tmpfiles.rules = [ "d /var/lib/losos-peripherals/bluetooth 0700 root root -" ];
+  # QEMU writes sys-bluetooth's pairings here, as libvirt's own user. `Z` for
+  # those a version whose QEMU was root left as root's.
+  systemd.tmpfiles.rules = [
+    "d ${pairings} 0700 qemu-libvirtd qemu-libvirtd -"
+    "Z ${pairings} - qemu-libvirtd qemu-libvirtd -"
+  ];
 
   # Printing, for printers in machines of their own: a queue in the host's
   # CUPS for each, IPP Everywhere to the machine's own queue, made when the
