@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use losos_filesd::{device_of, names, valid_name, EJECTED, MEDIA, VOLUMES};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
+use rustix::process::{kill_process, Pid, Signal};
 
 use crate::{read_config, run, CONFIG};
 
@@ -52,21 +53,21 @@ pub fn eject(name: &str) -> Result<()> {
     // The host's connections to it end first: each sftp-server started in
     // the volume, whose host side then lets go of its mount.
     for _ in 0..20 {
-        let serving: Vec<i32> = std::fs::read_dir("/proc")
+        let serving: Vec<Pid> = std::fs::read_dir("/proc")
             .into_iter()
             .flatten()
             .flatten()
-            .filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok())
+            .filter_map(|e| Pid::from_raw(e.file_name().to_str()?.parse().ok()?))
             .filter(|pid| {
-                std::fs::read_link(format!("/proc/{pid}/cwd")).is_ok_and(|cwd| cwd == path)
+                std::fs::read_link(format!("/proc/{}/cwd", pid.as_raw_pid()))
+                    .is_ok_and(|cwd| cwd == path)
             })
             .collect();
         if serving.is_empty() {
             break;
         }
         for pid in serving {
-            // SAFETY: a plain syscall on integers.
-            unsafe { libc::kill(pid, libc::SIGTERM) };
+            let _ = kill_process(pid, Signal::TERM);
         }
         std::thread::sleep(Duration::from_millis(100));
     }
