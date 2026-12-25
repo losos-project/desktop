@@ -45,11 +45,11 @@ fetches a dependency's history:
 - The `derisk` and `mcsapi` inputs in `flake.nix` are `shallow=1`, and
   `nixos/pkgs/sources.nix` fetches them shallow too, so both resolve to the
   same store path.
-- Danube's vendored crates (`nixos/modules/danube-machine-cd.nix`) take Zed
+- Danube's vendored crates (`nixos/pkgs/danube-source.nix`) take Zed
   through `outputHashes`, which makes nixpkgs fetch the one pinned commit with
-  depth 1. A new Zed revision in `src/danube/Cargo.lock` needs the new hash,
+  depth 1. A new Zed revision in `Cargo.lock` needs the new hash,
   which the build prints when it fails.
-- `src/danube/.cargo/config.toml` asks a nightly Cargo to fetch git
+- `.cargo/config.toml` asks a nightly Cargo to fetch git
   dependencies with depth 1. A stable Cargo ignores it and clones in full.
   derisk and mcsapi carry the same file, and take Zed in Nix through the same
   kind of hash in `nix/crane.nix`.
@@ -74,20 +74,36 @@ shorter lengths down.
 
 ## The Rust programs
 
-The programs under `src/` (`losos-*`, the Windows installer and app-windows) are one Cargo workspace: the `Cargo.toml` and
-`Cargo.lock` at the root. `cargo build -p losos-netd` and `cargo test
---workspace` work from the root as in any workspace, and
-[`nixos/pkgs/workspace.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace.nix)
-builds them with crane: the dependencies first, then each program on top of
-them, so `nix build .#losos-netd` does not compile tokio again. The
-dependencies are compiled with `-p` for one program after another, because
-Cargo picks their features from the packages it is given; a build of the whole
-workspace at once would match none of them. A new program
-goes into `members` and gets a recipe that calls `losos-workspace.member`.
-The Windows-only programs (the Windows installer, `windows-app-server`) are
-members too, built from the same source and lock by nixpkgs' cross-compiling
-`buildRustPackage`. Danube, `plugins/` and `proxy/` build for other targets
-and keep workspaces of their own for now.
+Every Rust crate in the repository is a member of one Cargo workspace: the
+`Cargo.toml` and `Cargo.lock` at the root. `cargo build -p losos-netd` works
+from the root as in any workspace. `danube` and `danube-gpc` compile only where
+WPE WebKit's headers are installed, so elsewhere leave them out: `cargo test
+--workspace --exclude danube --exclude danube-gpc`. `danube-sandbox` links
+libseccomp.
+
+Cargo fetches the git dependencies of every member before it builds any one of
+them. The first cargo command in a new checkout therefore clones Zed too, about
+two minutes and 1.6 GB in all.
+
+Nix builds the workspace in parts.
+[`nixos/pkgs/workspace-part.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace-part.nix)
+cuts out some members with the packages of `Cargo.lock` that they reach:
+
+- [`nixos/pkgs/workspace.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace.nix)
+  takes the programs under `src/` and builds them with crane: the dependencies
+  first, then each program on top of them, so `nix build .#losos-netd` does not
+  compile tokio again. The dependencies are compiled with `-p` for one program
+  after another, because Cargo picks their features from the packages it is
+  given; a build of the whole part at once would match none of them. A new
+  program goes into `members` and gets a recipe that calls
+  `losos-workspace.member`. The Windows-only programs (the Windows installer,
+  `windows-app-server`) are built from the same part by nixpkgs'
+  cross-compiling `buildRustPackage`.
+- `nixos/pkgs/danube-source.nix` takes Danube's three crates, which its machine
+  compiles from the CD ([Danube](danube.md)) with `--profile danube`.
+
+`proxy/` is WebAssembly and not part of the image. `proxy/build.sh` builds it
+alone, with `[profile.proxy]`, and fetches nothing.
 
 ## glibc and stock packages
 

@@ -1,7 +1,7 @@
 name: Rust autofix
 
 # Format the tree the way CI's `format` job checks, apply rustfmt to every
-# Rust workspace the repository carries, and rerun CI on the branch. Clippy
+# crate of the Cargo workspace, and rerun CI on the branch. Clippy
 # autofix runs only on `proxy/`, the one crate plain `cargo` on the runner
 # exercises; everything else is built through Nix and needs a desk for
 # `cargo clippy --fix`.
@@ -67,18 +67,7 @@ jobs:
           nix fmt
           rustup default stable
           rustup target add wasm32-unknown-unknown
-          for manifest in \
-            proxy/Cargo.toml \
-            src/app-windows/Cargo.toml \
-            src/danube/Cargo.toml; do
-            cargo fmt --manifest-path "$manifest"
-          done
-          for manifest in src/*/Cargo.toml; do
-            case "$manifest" in
-              src/app-windows/Cargo.toml|src/danube/Cargo.toml) continue ;;
-            esac
-            cargo fmt --manifest-path "$manifest"
-          done
+          cargo fmt --all
 
       - name: Apply Clippy autofixes in proxy
         working-directory: proxy

@@ -7,10 +7,10 @@
 # - 3-day cooldown so brand-new releases settle before a PR is opened
 version: 2
 updates:
+  # One workspace holds every crate, proxy/'s and Danube's too.
   - package-ecosystem: "cargo"
     directories:
       - "/"
-      - "/proxy"
     schedule:
       interval: "weekly"
       day: "monday"
