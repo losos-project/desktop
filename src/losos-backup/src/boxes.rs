@@ -33,7 +33,7 @@ mod tls;
 
 pub use certificate::{fetch_certificate, fingerprint, pem_to_der};
 pub use machine::{
-    machine_command, machine_running, machine_template, machines, MACHINE_TEMPLATE, MACHINE_WAIT,
+    machine_command, machines, MACHINE_TEMPLATE, MACHINE_WAIT,
 };
 pub use tls::{pinned, plain};
 

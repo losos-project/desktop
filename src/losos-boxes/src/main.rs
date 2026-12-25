@@ -36,10 +36,10 @@
 //! or TLS server name asks for, and refuses any other name.
 
 mod away;
+mod boxes_machine;
 mod discover;
 mod entries;
 mod keyring;
-mod libvirt;
 mod losos;
 mod paired;
 mod relay;

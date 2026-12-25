@@ -41,29 +41,3 @@ pub const REPORT_LEN: usize = 64;
 /// is itself a machine, or a test that runs both ends on one kernel, does
 /// not hand a key back to where it came from.
 pub const RELAYED_PHYS: &str = "losos-tokens";
-
-/// The vsock address in a libvirt domain's XML, which is the machine's for
-/// as long as it runs.
-pub fn domain_cid(xml: &str) -> Option<u32> {
-    let start = xml.find("<cid ")? + "<cid ".len();
-    let rest = &xml[start..];
-    let rest = &rest[..rest.find('>')?];
-    let value = &rest[rest.find("address=")? + "address=".len()..];
-    let quote = value.chars().next().filter(|q| *q == '\'' || *q == '"')?;
-    let value = &value[1..];
-    value[..value.find(quote)?].parse().ok()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn domain_cids() {
-        assert_eq!(
-            domain_cid("<vsock model='virtio'>\n  <cid auto='yes' address='5'/>\n</vsock>"),
-            Some(5)
-        );
-        assert_eq!(domain_cid("<domain/>"), None);
-    }
-}

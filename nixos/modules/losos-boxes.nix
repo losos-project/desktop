@@ -57,10 +57,6 @@ in
       "libvirtd.service"
       "systemd-resolved.service"
     ];
-    # `virsh -r` asks libvirt which machine is at a connection's address,
-    # and what address its network gave it.
-    path = [ config.virtualisation.libvirtd.package ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.losos-boxes} relay";
       # libvirt's read-only socket and resolved's Varlink socket are both
@@ -98,18 +94,11 @@ in
       "libvirtd.service"
       "systemd-resolved.service"
     ];
-    path = [ config.virtualisation.libvirtd.package ];
-    environment = {
-      LIBVIRT_DEFAULT_URI = "qemu:///system";
-      # virsh keeps its own files under HOME, which is not root's here.
-      HOME = "/run/losos-boxes-wake";
-    };
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.losos-boxes} wake ${boxesMachine}";
       # resolved restarting ends a browse; the next run starts over.
       Restart = "on-failure";
       RestartSec = "10s";
-      RuntimeDirectory = "losos-boxes-wake";
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;

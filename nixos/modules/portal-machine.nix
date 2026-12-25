@@ -72,11 +72,9 @@ in
       requires = [ "libvirtd.service" ];
       after = [ "libvirtd.service" ];
       path = [
-        config.virtualisation.libvirtd.package
         config.systemd.package
         pkgs.gnutar
       ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
       serviceConfig = {
         ExecStart = "${lib.getExe pkgs.losos-portal} relay --machine ${name} --idle ${toString cfg.idle} --boot ${toString cfg.boot}";
         Restart = "on-failure";

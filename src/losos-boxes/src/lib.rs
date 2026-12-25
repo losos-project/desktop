@@ -14,7 +14,6 @@ mod entry;
 mod lan;
 mod logins;
 mod losos_box;
-mod machine;
 mod present;
 mod probe;
 mod resolved;
@@ -25,7 +24,6 @@ mod varlink;
 pub use entry::Opens;
 pub use logins::{logged_in_boxes, logged_in_hosts, remembered_boxes};
 pub use losos_box::LososBox;
-pub use machine::machine_cid_and_template;
 pub use present::{Boxes, Change};
 pub use probe::{is_box_state, ok_body, state_request};
 pub use resolved::{

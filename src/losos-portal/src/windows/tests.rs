@@ -18,6 +18,7 @@ fn machine(owner: Option<&str>) -> Machine {
         name: "work".to_owned(),
         uuid: "6f0c2f0e-6a5b-4f0e-8a51-2b5d3f1c9a77".to_owned(),
         person: owner.map(str::to_owned),
+        ..Machine::default()
     }
 }
 

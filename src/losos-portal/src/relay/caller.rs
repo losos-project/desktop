@@ -4,8 +4,9 @@ use std::io;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
 
+use losos_machines::Machine;
+
 use crate::grants::Holder;
-use crate::machines::Machine;
 use crate::Person;
 
 /// Who is asking.
@@ -13,7 +14,7 @@ use crate::Person;
 pub(super) enum Caller {
     /// An app on the host, run by the person in front.
     Host,
-    /// A machine libvirt runs.
+    /// A machine.
     Machine(Machine),
     /// The portal machine itself, for the screen.
     Portal,

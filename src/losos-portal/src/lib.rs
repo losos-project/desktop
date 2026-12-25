@@ -22,7 +22,6 @@ mod body;
 pub mod files;
 pub mod forward;
 pub mod grants;
-pub mod machines;
 mod person;
 pub mod picture;
 mod privileged;
