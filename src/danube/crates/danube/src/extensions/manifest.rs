@@ -96,7 +96,7 @@ pub struct Manifest {
     pub key: Option<String>,
 }
 
-fn strings(value: &Value) -> Vec<String> {
+pub(super) fn strings(value: &Value) -> Vec<String> {
     value
         .as_array()
         .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
@@ -120,7 +120,7 @@ impl Manifest {
         Self::parse(raw, &locale, default_locale)
     }
 
-    fn parse(raw: Value, locale: &Locale, default_locale: Option<String>) -> Result<Self, Error> {
+    pub(super) fn parse(raw: Value, locale: &Locale, default_locale: Option<String>) -> Result<Self, Error> {
         let manifest_version = match raw["manifest_version"].as_u64() {
             Some(2) => 2,
             Some(3) => 3,
@@ -452,7 +452,7 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
 
 /// The parts of a match pattern: scheme, host and path, each possibly
 /// `*`; `None` for one that is not a pattern.
-fn split_pattern(pattern: &str) -> Option<(&str, &str, &str)> {
+pub(super) fn split_pattern(pattern: &str) -> Option<(&str, &str, &str)> {
     if pattern == "<all_urls>" {
         return Some(("*", "*", "/*"));
     }
@@ -548,7 +548,7 @@ pub fn pattern_matches(pattern: &str, url: &str) -> bool {
 
 /// `authority`'s host without a port, whole when it is a bracketed IPv6
 /// address (`[::1]:80` gives `[::1]`).
-fn without_port(authority: &str) -> &str {
+pub(super) fn without_port(authority: &str) -> &str {
     if authority.starts_with('[') {
         return authority.find(']').map_or(authority, |end| &authority[..=end]);
     }
