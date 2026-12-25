@@ -10,8 +10,7 @@ use std::time::Duration;
 use crossbeam_channel::Receiver;
 use tracing::info;
 
-use crate::frame::Frame;
-use crate::shared::{Command, Commands};
+use danube_shared::{frame::Frame, Command, Commands};
 
 /// Moves stdout to a descriptor of the frames' own and points descriptor
 /// 1 at stderr. WebKit's processes inherit stdout, and a web process

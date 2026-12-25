@@ -127,7 +127,7 @@ PATH=$(nix shell --inputs-from . nixpkgs#cargo nixpkgs#nodejs -c printenv PATH)
 # Danube draws with the components and theme derisk does, so it names the
 # mcsapi revision flake.lock now holds.
 sed -Ei "s|(losos-project/mcsapi\", rev = \")[0-9a-f]{40}|\1$(pinned_rev mcsapi)|" \
-  src/danube/crates/danube/Cargo.toml
+  src/danube/crates/danube-window/Cargo.toml
 git ls-files ':(glob)**/Cargo.lock' | while read -r lock; do
   echo "cargo update in ${lock%/*}" >&2
   cargo update --manifest-path "$(dirname "$lock")/Cargo.toml" < /dev/null

@@ -50,7 +50,7 @@ rustPlatform.buildRustPackage {
     # Hakoniwa's seccomp filters.
     libseccomp
     # The authenticator crate finds security keys through libudev
-    # (src/danube's webauthn.rs).
+    # (danube-webauthn).
     udev
     libxkbcommon
     wayland
@@ -62,7 +62,7 @@ rustPlatform.buildRustPackage {
   # gpui dlopens the windowing and GL libraries rather than
   # linking them, as derisk/shell.nix explains; X11's for a session without
   # Wayland. xdg-dbus-proxy filters the session bus the sandbox sees, and
-  # aria2c fetches downloads (src/danube's downloads.rs); the sandbox
+  # aria2c fetches downloads (danube-shared's downloads.rs); the sandbox
   # keeps PATH, so both are found from inside it too.
   # GIO finds its TLS backend only through GIO_EXTRA_MODULES, which nothing
   # in the image sets, and WebKit's network process inherits it from here:

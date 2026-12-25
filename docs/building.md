@@ -99,7 +99,7 @@ cuts out some members with the packages of `Cargo.lock` that they reach:
   `losos-workspace.member`. The Windows-only programs (the Windows installer,
   `windows-app-server`) are built from the same part by nixpkgs'
   cross-compiling `buildRustPackage`.
-- `nixos/pkgs/danube-source.nix` takes Danube's three crates, which its machine
+- `nixos/pkgs/danube-source.nix` takes Danube's crates, which its machine
   compiles from the CD ([Danube](danube.md)) with `--profile danube`.
 
 `proxy/` is WebAssembly and not part of the image. `proxy/build.sh` builds it

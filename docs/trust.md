@@ -103,7 +103,7 @@ To move one:
 
 derisk's `Cargo.lock` still fetches mcsapi by git revision, so keep the
 `mcsapi` input at the revision that lock names, and the `rev` of the mcsapi
-crates in `src/danube/crates/danube/Cargo.toml` with it. The Monday lockfile update
+crates in `src/danube/crates/danube-window/Cargo.toml` with it. The Monday lockfile update
 moves all three to releases ([Keeping the pins current](#keeping-the-pins-current)),
 and a manual move in between stays.
 
