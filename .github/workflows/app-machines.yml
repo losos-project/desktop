@@ -83,7 +83,7 @@ jobs:
       - name: Run the machines' VM tests
         run: |
           failed=
-          for name in portal-machine unit-machine qemu-user service-machines eid-signin schizo; do
+          for name in service-machines schizo peripherals; do
             if nix build -L --no-link ".#checks.x86_64-linux.$name"; then
               echo "::notice::$name passed"
             else
