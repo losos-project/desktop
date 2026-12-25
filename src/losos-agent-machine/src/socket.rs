@@ -4,21 +4,21 @@
 use std::io;
 use std::os::fd::{FromRawFd, RawFd};
 
-use vsock::{VsockStream, VMADDR_CID_ANY};
+use vsock::{SockaddrLike, VsockAddr, VsockStream, VMADDR_CID_ANY};
 
 /// The uid of the process at the other end of the Unix socket `fd`, which
 /// the kernel records when it connects.
 pub(super) fn peer_uid(fd: RawFd) -> io::Result<u32> {
     let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
-    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    let mut len = libc::socklen_t::try_from(size_of::<libc::ucred>()).map_err(io::Error::other)?;
     // SAFETY: cred and len are a valid buffer for SO_PEERCRED and its size.
     let result = unsafe {
         libc::getsockopt(
             fd,
             libc::SOL_SOCKET,
             libc::SO_PEERCRED,
-            (&mut cred as *mut libc::ucred).cast(),
-            &mut len,
+            (&raw mut cred).cast(),
+            &raw mut len,
         )
     };
     if result == 0 {
@@ -39,16 +39,8 @@ pub(super) fn connect_reserved(cid: u32, port: u32) -> io::Result<VsockStream> {
             if fd < 0 {
                 return Err(io::Error::last_os_error());
             }
-            let address = |cid: u32, port: u32| {
-                let mut address: libc::sockaddr_vm = std::mem::zeroed();
-                address.svm_family = libc::AF_VSOCK as libc::sa_family_t;
-                address.svm_cid = cid;
-                address.svm_port = port;
-                address
-            };
-            let size = std::mem::size_of::<libc::sockaddr_vm>() as libc::socklen_t;
-            let from = address(VMADDR_CID_ANY, local);
-            if libc::bind(fd, (&from as *const libc::sockaddr_vm).cast(), size) != 0 {
+            let from = VsockAddr::new(VMADDR_CID_ANY, local);
+            if libc::bind(fd, from.as_ptr(), from.len()) != 0 {
                 let error = io::Error::last_os_error();
                 libc::close(fd);
                 if error.raw_os_error() == Some(libc::EADDRINUSE) {
@@ -56,8 +48,8 @@ pub(super) fn connect_reserved(cid: u32, port: u32) -> io::Result<VsockStream> {
                 }
                 return Err(error);
             }
-            let to = address(cid, port);
-            if libc::connect(fd, (&to as *const libc::sockaddr_vm).cast(), size) != 0 {
+            let to = VsockAddr::new(cid, port);
+            if libc::connect(fd, to.as_ptr(), to.len()) != 0 {
                 let error = io::Error::last_os_error();
                 libc::close(fd);
                 return Err(error);
