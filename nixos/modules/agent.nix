@@ -205,11 +205,11 @@ in
       mkdir -p -m 0711 "''${disk%/*}"
       as() { setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$@"; }
 
-      # The disk's key, made by the person themselves the first time and
-      # read as them every time, so nothing here reads or writes in a home
-      # as root, and a link in it reaches only what they can read. Only
-      # with their home open: a key not found in a home that is not there
-      # would be made again, over a disk that still has one.
+      # The disk's key, made by the person the first time and read as them
+      # every time, so root touches nothing in a home and a link in it reaches
+      # only what they can read. 4096 bytes at most: an endless file would
+      # fill /run. Only with their home open: a key not found in a home that
+      # is not there would be made again, over a disk that still has one.
       as test -d "$home"
       key=$home/.local/share/losos/agent-machine.key
       if ! as test -e "$key"; then
@@ -217,7 +217,7 @@ in
         # A disk whose key is gone opens for no one.
         rm -f "$disk"
       fi
-      (umask 077 && as cat "$key" > "$run/key")
+      (umask 077 && as cat "$key" | head -c 4096 > "$run/key")
       [ -s "$run/key" ]
       [ -e "$disk" ] || qemu-img create -q -f qcow2 \
         --object secret,id=key,file="$run/key" \
