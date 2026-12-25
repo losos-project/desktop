@@ -1,4 +1,4 @@
-//! Events of the page's protocol that need no state (crate::serve).
+//! Events of the page's protocol that need no state (`crate::serve`).
 use serde_json::{Value, json};
 
 use crate::disks::Disk;
@@ -22,6 +22,7 @@ pub fn percent(line: &str) -> Option<f32> {
 }
 
 /// The `report` event: what would be sent, to be shown before it is.
+#[must_use]
 pub fn report_event(target: &Target, report: &report::Report) -> Value {
     json!({
         "event": "report",
@@ -31,6 +32,7 @@ pub fn report_event(target: &Target, report: &report::Report) -> Value {
     })
 }
 
+#[must_use]
 pub fn disks_event(disks: &[Disk]) -> Value {
     let disks: Vec<Value> = disks
         .iter()

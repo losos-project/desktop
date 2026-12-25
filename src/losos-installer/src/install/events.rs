@@ -25,6 +25,7 @@ impl Step {
     ];
 
     /// What the installer's page says while this step runs.
+    #[must_use]
     pub fn title(self) -> &'static str {
         match self {
             Step::Partition => "Partitioning the disk",
@@ -52,6 +53,7 @@ pub enum Event {
 ///
 /// `disk_untouched` is true only when the failure happened before the
 /// partition table was wiped.
+#[must_use]
 pub fn explain_failure(raw: &str, disk_untouched: bool) -> String {
     if raw.starts_with("The update server") || raw.starts_with("The system was not written") {
         return raw.to_owned();

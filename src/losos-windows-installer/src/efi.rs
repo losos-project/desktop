@@ -34,6 +34,7 @@ pub struct Partition {
     pub uuid: Guid,
 }
 
+/// `text` as the firmware stores it: UTF-16, ended by a zero.
 fn ucs2(text: &str) -> Vec<u8> {
     text.encode_utf16()
         .chain(std::iter::once(0))
@@ -42,39 +43,38 @@ fn ucs2(text: &str) -> Vec<u8> {
 }
 
 /// An `EFI_LOAD_OPTION` that starts `path` on `partition`, shown in the
-/// firmware's menu as `description`.
-pub fn load_option(description: &str, partition: &Partition, path: &str) -> Vec<u8> {
-    let mut device_path = Vec::new();
-    // Hard drive media path: type 4, subtype 1, 42 bytes.
-    device_path.extend_from_slice(&[0x04, 0x01]);
-    device_path.extend_from_slice(&42u16.to_le_bytes());
-    device_path.extend_from_slice(&partition.number.to_le_bytes());
-    device_path.extend_from_slice(&partition.start_lba.to_le_bytes());
-    device_path.extend_from_slice(&partition.size_lba.to_le_bytes());
-    device_path.extend_from_slice(&partition.uuid.to_bytes_le());
-    // Partition format 2: GPT; signature type 2: a GUID.
-    device_path.extend_from_slice(&[0x02, 0x02]);
-    // File path media path: type 4, subtype 4.
-    let file = ucs2(path);
-    device_path.extend_from_slice(&[0x04, 0x04]);
-    device_path.extend_from_slice(&((4 + file.len()) as u16).to_le_bytes());
-    device_path.extend_from_slice(&file);
-    // End of the whole device path.
-    device_path.extend_from_slice(&[0x7f, 0xff, 0x04, 0x00]);
+/// firmware's menu as `description`, or `None` when it is too long for one.
+#[must_use]
+pub fn load_option(description: &str, partition: &Partition, path: &str) -> Option<Vec<u8>> {
+    encode_option(
+        description,
+        &[Node::hard_drive(partition), Node::file(path)],
+    )
+}
 
+/// The load option shown as `description` that follows `path`.
+fn encode_option(description: &str, path: &[Node]) -> Option<Vec<u8>> {
+    let mut device_path = Vec::new();
+    for node in path.iter().chain([&Node::end()]) {
+        node.write_to(&mut device_path)?;
+    }
+    let path_len = u16::try_from(device_path.len()).ok()?;
     let mut option = Vec::new();
     option.extend_from_slice(&LOAD_OPTION_ACTIVE.to_le_bytes());
-    option.extend_from_slice(&(device_path.len() as u16).to_le_bytes());
+    option.extend_from_slice(&path_len.to_le_bytes());
     option.extend_from_slice(&ucs2(description));
     option.extend_from_slice(&device_path);
-    option
+    Some(option)
 }
 
 /// A load option's description, if it is a well-formed one.
+#[must_use]
 pub fn description(option: &[u8]) -> Option<String> {
     let text = option.get(6..)?;
     let units: Vec<u16> = text
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| u16::from_le_bytes([c[0], c[1]]))
         .take_while(|&u| u != 0)
         .collect();
@@ -86,7 +86,9 @@ pub fn file_path(option: &[u8]) -> Option<String> {
     let node = nodes(option)?.into_iter().find(Node::is_file)?;
     let units: Vec<u16> = node
         .data
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| u16::from_le_bytes([c[0], c[1]]))
         .take_while(|&u| u != 0)
         .collect();
@@ -97,48 +99,40 @@ pub fn file_path(option: &[u8]) -> Option<String> {
 /// `path`: everything that leads the firmware to the ESP is kept exactly as
 /// Windows registered it, which is the form this firmware is known to boot.
 /// None if `option` does not name a file on a GPT partition that is `esp`.
+#[must_use]
 pub fn beside(option: &[u8], esp: Guid, description: &str, path: &str) -> Option<Vec<u8>> {
-    let nodes = nodes(option)?;
+    let mut nodes = nodes(option)?;
     let file = nodes.iter().position(Node::is_file)?;
-    let prefix = &nodes[..file];
-    if !prefix.iter().any(|n| n.hard_drive_uuid() == Some(esp)) {
+    nodes.truncate(file);
+    if !nodes.iter().any(|n| n.hard_drive_uuid() == Some(esp)) {
         return None;
     }
-    let mut device_path = Vec::new();
-    for node in prefix {
-        device_path.extend_from_slice(&[node.kind, node.sub]);
-        device_path.extend_from_slice(&((4 + node.data.len()) as u16).to_le_bytes());
-        device_path.extend_from_slice(&node.data);
-    }
-    let file = ucs2(path);
-    device_path.extend_from_slice(&[0x04, 0x04]);
-    device_path.extend_from_slice(&((4 + file.len()) as u16).to_le_bytes());
-    device_path.extend_from_slice(&file);
-    device_path.extend_from_slice(&[0x7f, 0xff, 0x04, 0x00]);
-    let mut out = Vec::new();
-    out.extend_from_slice(&LOAD_OPTION_ACTIVE.to_le_bytes());
-    out.extend_from_slice(&(device_path.len() as u16).to_le_bytes());
-    out.extend_from_slice(&ucs2(description));
-    out.extend_from_slice(&device_path);
-    Some(out)
+    nodes.push(Node::file(path));
+    encode_option(description, &nodes)
 }
 
+#[must_use]
 pub fn boot_variable(number: u16) -> String {
     format!("Boot{number:04X}")
 }
 
+#[must_use]
 pub fn parse_order(bytes: &[u8]) -> Vec<u16> {
     bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| u16::from_le_bytes([c[0], c[1]]))
         .collect()
 }
 
+#[must_use]
 pub fn encode_order(order: &[u16]) -> Vec<u8> {
     order.iter().flat_map(|n| n.to_le_bytes()).collect()
 }
 
 /// `order` with `first` moved, or added, to the front.
+#[must_use]
 pub fn with_first(order: &[u16], first: u16) -> Vec<u16> {
     std::iter::once(first)
         .chain(order.iter().copied().filter(|&n| n != first))

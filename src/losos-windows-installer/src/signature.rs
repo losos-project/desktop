@@ -22,6 +22,9 @@ pub struct ReleaseKeys(Vec<VerifyingKey>);
 
 impl ReleaseKeys {
     /// The keys build.rs compiled in, or `None` in a build without any.
+    ///
+    /// # Errors
+    /// When a key is there that cannot be read.
     pub fn built_in() -> Result<Option<Self>> {
         config::RELEASE_KEYS
             .map(|pem| Self::parse(&String::from_utf8_lossy(pem)))
@@ -29,6 +32,9 @@ impl ReleaseKeys {
     }
 
     /// The public keys of a PEM file, which holds nothing else.
+    ///
+    /// # Errors
+    /// When a key cannot be read, or there is none.
     pub fn parse(pem: &str) -> Result<Self> {
         const END: &str = "-----END PUBLIC KEY-----";
         let keys = pem
@@ -45,6 +51,9 @@ impl ReleaseKeys {
     }
 
     /// Refuses `sums` unless `signature` is one of these keys' over it.
+    ///
+    /// # Errors
+    /// When it is not, or is no Ed25519 signature.
     pub fn verify(&self, sums: &[u8], signature: &[u8]) -> Result<()> {
         let signature = Signature::from_slice(signature)
             .map_err(|e| miette!("{NAME} is not an Ed25519 signature: {e}"))?;
@@ -59,14 +68,18 @@ impl ReleaseKeys {
     }
 }
 
-/// Checks a detached signature over `sums` against a binary keyring holding
-/// the GPG update key, as systemd-pull does with gpg: any valid key or subkey
-/// in the keyring is trusted, since being in it is what trust means here.
+/// Checks a detached signature over `sums` against `keyring`, a binary one
+/// that holds the GPG update key.
+///
+/// # Errors
+/// When no key signed it, or the signature or the keyring cannot be read.
 pub fn verify_signature(sums: &[u8], signature: &[u8], keyring: &[u8]) -> Result<()> {
     let signature = DetachedSignature::from_bytes(signature)
         .map_err(|e| miette!("SHA256SUMS.gpg is not an OpenPGP signature: {e}"))?;
     let keys = SignedPublicKey::from_bytes_many(keyring)
         .map_err(|e| miette!("the release keyring does not parse: {e}"))?;
+    // As systemd-pull does with gpg: any valid key or subkey in the keyring is
+    // trusted, since being in it is what trust means here.
     let mut any = false;
     for key in keys {
         let key = key.map_err(|e| miette!("the release keyring does not parse: {e}"))?;

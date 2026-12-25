@@ -1,4 +1,4 @@
-//! An install of LosOS's layout in the page's protocol (crate::serve): the
+//! An install of LosOS's layout in the page's protocol (`crate::serve`): the
 //! same `steps`, `step`, `line`, `installed` and `failed` events, and the
 //! same failure kept for a report.
 use std::collections::VecDeque;

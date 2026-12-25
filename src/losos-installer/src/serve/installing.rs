@@ -96,7 +96,7 @@ impl Session<'_> {
         let events = self.events.clone();
         let failure = Arc::clone(&self.failure);
         self.installing = Some(thread::spawn(move || {
-            install_reporting(&plan, &described, &events, &failure)
+            install_reporting(&plan, &described, &events, &failure);
         }));
     }
 }

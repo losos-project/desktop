@@ -18,6 +18,10 @@ pub struct Mirror {
 }
 
 impl Mirror {
+    /// A mirror of `files`, which answers once [`Mirror::serve`] runs.
+    ///
+    /// # Errors
+    /// When no port on 127.0.0.1 can be listened on.
     pub fn new(files: BTreeMap<String, Staged>) -> io::Result<Self> {
         // Port 0: whichever is free. Only this machine can connect.
         let listener = TcpListener::bind("127.0.0.1:0")?;
@@ -25,6 +29,9 @@ impl Mirror {
     }
 
     /// The URL to give sysupdate as the transfers' source.
+    ///
+    /// # Errors
+    /// When the socket's own address cannot be read.
     pub fn url(&self) -> io::Result<String> {
         Ok(format!("http://{}/", self.listener.local_addr()?))
     }

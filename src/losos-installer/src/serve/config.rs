@@ -47,6 +47,7 @@ pub struct Config {
 }
 
 /// Where failed installs are reported, when the ISO says how.
+#[must_use]
 pub fn report_target(config: &Config) -> Option<Target> {
     Some(Target {
         repo: config
@@ -66,6 +67,7 @@ pub fn report_target(config: &Config) -> Option<Target> {
 }
 
 /// The GitHub release an install reads, when the ISO was told both halves.
+#[must_use]
 pub fn github(config: &Config) -> Option<install::GitHub> {
     Some(install::GitHub {
         repo: config.release_repo.clone()?,
@@ -81,6 +83,7 @@ pub fn github(config: &Config) -> Option<install::GitHub> {
 
 /// The release to install from in place of the channel: an attached release
 /// disk, when it holds one.
+#[must_use]
 pub fn release(config: &Config) -> Option<&Path> {
     config
         .local_source
@@ -89,6 +92,7 @@ pub fn release(config: &Config) -> Option<&Path> {
 }
 
 /// How root is encrypted, when this ISO and this PC can.
+#[must_use]
 pub fn encryption(config: &Config) -> Option<&encrypt::Layout> {
     config
         .encryption

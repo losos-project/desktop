@@ -12,6 +12,11 @@ pub struct AlignedBuf {
 const ALIGN: usize = 4096;
 
 impl AlignedBuf {
+    /// A zeroed buffer of `len` bytes.
+    ///
+    /// # Panics
+    /// When `len` is 0, or more than a program can address.
+    #[must_use]
     pub fn new(len: usize) -> AlignedBuf {
         assert!(len > 0);
         let layout = Layout::from_size_align(len, ALIGN).expect("a valid layout");

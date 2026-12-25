@@ -108,8 +108,7 @@ pub(super) fn online_oci(
         // Fetch only the selected layer digests into their logical file names.
         let repository = reference
             .rsplit_once(':')
-            .map(|(name, _)| name)
-            .unwrap_or(reference);
+            .map_or(reference, |(name, _)| name);
         for (name, file) in &wanted {
             let digest = file
                 .urls

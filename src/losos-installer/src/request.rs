@@ -1,4 +1,4 @@
-//! What `derisk installer` asks for, one JSON object a line (crate::serve).
+//! What `derisk installer` asks for, one JSON object a line (`crate::serve`).
 use std::path::PathBuf;
 
 use serde_json::Value;
@@ -20,6 +20,10 @@ pub enum Request {
     ReportCancel,
 }
 
+/// Reads one line from the page.
+///
+/// # Errors
+/// Says what is wrong with the line.
 pub fn parse_request(line: &str) -> Result<Request, String> {
     let value: Value = serde_json::from_str(line.trim()).map_err(|e| format!("not JSON: {e}"))?;
     match value["method"].as_str() {

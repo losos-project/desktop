@@ -5,14 +5,14 @@ fn esp() -> Partition {
     Partition {
         number: 1,
         start_lba: 2048,
-        size_lba: 204800,
+        size_lba: 204_800,
         uuid: Guid::parse_str("e41f8688-063e-4898-bf2a-d33537e9ecb3").unwrap(),
     }
 }
 
 #[test]
 fn builds_what_efibootmgr_builds() {
-    let option = load_option("LosOS", &esp(), r"\EFI\systemd\systemd-bootx64.efi");
+    let option = load_option("LosOS", &esp(), r"\EFI\systemd\systemd-bootx64.efi").unwrap();
     // Attributes, then the device path's length: 42 (disk) + 4 + 66
     // (file, 32 characters and a NUL) + 4 (end).
     assert_eq!(&option[..4], &[1, 0, 0, 0]);
@@ -22,7 +22,7 @@ fn builds_what_efibootmgr_builds() {
     assert_eq!(&path[..4], &[0x04, 0x01, 42, 0]);
     assert_eq!(&path[4..8], &1u32.to_le_bytes());
     assert_eq!(&path[8..16], &2048u64.to_le_bytes());
-    assert_eq!(&path[16..24], &204800u64.to_le_bytes());
+    assert_eq!(&path[16..24], &204_800u64.to_le_bytes());
     assert_eq!(
         &path[24..40],
         &[
@@ -56,11 +56,12 @@ fn swaps_the_file_in_windows_boot_managers_entry() {
         "Windows Boot Manager",
         &esp(),
         r"\EFI\Microsoft\Boot\bootmgfw.efi",
-    );
+    )
+    .unwrap();
     let hardware = [0x02, 0x01, 0x0c, 0x00, 0xd0, 0x41, 0x03, 0x0a, 0, 0, 0, 0];
     let description_end = 6 + ucs2("Windows Boot Manager").len();
     windows.splice(description_end..description_end, hardware);
-    let len = u16::from_le_bytes([windows[4], windows[5]]) + hardware.len() as u16;
+    let len = u16::from_le_bytes([windows[4], windows[5]]) + u16::try_from(hardware.len()).unwrap();
     windows[4..6].copy_from_slice(&len.to_le_bytes());
 
     let ours = beside(
@@ -88,4 +89,9 @@ fn swaps_the_file_in_windows_boot_managers_entry() {
 fn reads_nothing_from_garbage() {
     assert_eq!(file_path(&[1, 0, 0, 0, 200, 0, 65, 0, 0, 0]), None);
     assert_eq!(description(&[1, 0]), None);
+}
+
+#[test]
+fn refuses_a_path_too_long_for_an_entry() {
+    assert_eq!(load_option("LosOS", &esp(), &"x".repeat(1 << 15)), None);
 }

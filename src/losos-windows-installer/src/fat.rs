@@ -16,6 +16,9 @@ use crate::install::EspFile;
 
 /// Formats `len` bytes at `start` as FAT32 and copies `files` (path on the
 /// new filesystem, local file) onto it.
+///
+/// # Errors
+/// When a file cannot be read, or the disk fails or is full.
 pub fn format(
     device: &mut Device,
     start: u64,
@@ -56,11 +59,14 @@ pub fn format(
     Ok(())
 }
 
-/// Writes `files` onto an existing FAT filesystem at `start`, making the
-/// directories they are in, and returns the paths that were not there
-/// before. What `mountvol` and a copy do on Windows; this is a disk image's
-/// way of doing the same.
+/// Writes `files` onto the FAT filesystem at `start`, making their directories,
+/// and returns the paths that were not there before.
+///
+/// # Errors
+/// When there is no FAT filesystem, or the disk fails or is full.
 pub fn put(device: &mut Device, start: u64, len: u64, files: &[EspFile]) -> Result<Vec<String>> {
+    // What `mountvol` and a copy do on Windows; this is a disk image's way of
+    // doing the same.
     let fs = FileSystem::new(Window::new(device, start, len), FsOptions::new())
         .into_diagnostic()
         .wrap_err("opening the ESP")?;
@@ -83,7 +89,10 @@ pub fn put(device: &mut Device, start: u64, len: u64, files: &[EspFile]) -> Resu
 }
 
 /// Removes `paths` from the FAT filesystem at `start`, and the directories
-/// that leaves empty. A path already gone is not an error.
+/// that leaves empty.
+///
+/// # Errors
+/// When there is no FAT filesystem. A path already gone is not an error.
 pub fn remove(device: &mut Device, start: u64, len: u64, paths: &[String]) -> Result<()> {
     let fs = FileSystem::new(Window::new(device, start, len), FsOptions::new())
         .into_diagnostic()

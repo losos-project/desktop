@@ -15,6 +15,7 @@ pub mod signature;
 pub mod windows;
 
 /// What the OS's configuration decided at build time (build.rs).
+#[allow(clippy::unreadable_literal)]
 pub mod config {
     include!(concat!(env!("OUT_DIR"), "/config.rs"));
 }

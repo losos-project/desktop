@@ -13,6 +13,7 @@ use crate::guid::Guid;
 
 /// The (hash, file name) pairs of a SHA256SUMS file, in either of
 /// sha256sum's text (`hash  name`) or binary (`hash *name`) forms.
+#[must_use]
 pub fn parse_sums(text: &str) -> Vec<(String, String)> {
     text.lines()
         .filter_map(|line| {
@@ -24,6 +25,9 @@ pub fn parse_sums(text: &str) -> Vec<(String, String)> {
 }
 
 /// The newest version in `sums` for which all three files are there.
+///
+/// # Errors
+/// When no version has all three.
 pub fn newest(sums: &str, id: &str, arch: &Arch) -> Result<Release> {
     let lines = parse_sums(sums);
     let prefix = format!("{id}_");
@@ -77,6 +81,7 @@ pub fn newest(sums: &str, id: &str, arch: &Arch) -> Result<Release> {
 /// Orders versions as sysupdate does, closely enough for the versions
 /// options.nix allows: runs of digits compare as numbers, everything else
 /// as text, so `20261007.102859` follows `20261006.235959`.
+#[must_use]
 pub fn version_cmp(a: &str, b: &str) -> Ordering {
     fn runs(s: &str) -> Vec<(bool, &str)> {
         let mut out = Vec::new();
@@ -105,6 +110,10 @@ pub fn version_cmp(a: &str, b: &str) -> Ordering {
     ra.len().cmp(&rb.len())
 }
 
+/// The file's hash as `SHA256SUMS` spells it. `progress` gets the bytes read.
+///
+/// # Errors
+/// When the file cannot be read.
 pub fn sha256_file(path: &Path, mut progress: impl FnMut(u64)) -> Result<String> {
     let mut file = fs::File::open(path)
         .into_diagnostic()
@@ -128,5 +137,6 @@ pub fn sha256_file(path: &Path, mut progress: impl FnMut(u64)) -> Result<String>
         .finalize()
         .iter()
         .map(|b| format!("{b:02x}"))
-        .collect())
+        .collect::<Vec<_>>()
+        .concat())
 }

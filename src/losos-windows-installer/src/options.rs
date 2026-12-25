@@ -9,14 +9,22 @@ usage: losos-windows-installer [--size GB] [--release DIR] [--channel URL] [--dr
        losos-windows-installer --uninstall [--yes]
        losos-windows-installer --image DISK --release DIR [--loader FILE] [--pubring FILE] [--ram GB] [--yes]";
 
+/// What the program is run for.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Task {
+    #[default]
+    Install,
+    Uninstall,
+}
+
 #[derive(Default)]
 pub(super) struct Options {
+    pub(super) task: Task,
     pub(super) size: Option<u64>,
     pub(super) release: Option<PathBuf>,
     pub(super) channel: Option<String>,
     pub(super) dry_run: bool,
     pub(super) yes: bool,
-    pub(super) uninstall: bool,
     /// Installs without checking the release's signature, for a build that
     /// has no GPG update key.
     pub(super) insecure_no_verify: bool,
@@ -49,7 +57,7 @@ pub(super) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options> {
             "--ram" => o.ram = Some(gb(value()?)?),
             "--dry-run" => o.dry_run = true,
             "--yes" => o.yes = true,
-            "--uninstall" => o.uninstall = true,
+            "--uninstall" => o.task = Task::Uninstall,
             "--insecure-no-verify" => o.insecure_no_verify = true,
             "--help" | "-h" => bail!(help = USAGE, "LosOS's installer for Windows machines"),
             _ => bail!(help = USAGE, "unknown argument {flag}"),

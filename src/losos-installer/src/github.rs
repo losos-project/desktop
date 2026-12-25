@@ -51,6 +51,7 @@ pub struct Release {
 
 /// The tag CI gives the `channel` release of `version`, or `None` when the
 /// version is not one CI writes (`<YYYYMMDD>.<HHMMSS>`).
+#[must_use]
 pub fn release_tag(channel: &str, version: &str) -> Option<String> {
     let (date, time) = version.split_once('.')?;
     let digits = |s: &str, n| s.len() == n && s.bytes().all(|b| b.is_ascii_digit());
@@ -59,6 +60,7 @@ pub fn release_tag(channel: &str, version: &str) -> Option<String> {
 
 /// A release as the API describes it in JSON, or `None` for a draft or
 /// anything without a tag.
+#[must_use]
 pub fn parse_release(json: &Value) -> Option<Release> {
     if json["draft"].as_bool() == Some(true) {
         return None;
@@ -83,6 +85,7 @@ pub fn parse_release(json: &Value) -> Option<Release> {
 
 /// Whether `release` is `version`'s, for `arch`: its manifest is there, and
 /// so is a file named for the version and architecture.
+#[must_use]
 pub fn carries(release: &Release, version: &str, arch: &str) -> bool {
     let manifest = format!("SHA256SUMS-{arch}");
     let named = format!("_{version}_{arch}");
@@ -114,9 +117,8 @@ fn api(path: &str, events: &Sender<Event>) -> Result<Value, String> {
 /// Finds the `channel` release of `version` for `arch` in `repo`
 /// (`owner/name`).
 ///
-/// pick looked through the newest hundred releases for a tag someone chose
-/// by hand before the nightly. Every release is now tagged by CI from its
-/// cadence and version, so its tag is known and asked for directly.
+/// # Errors
+/// When there is none, or it lacks files for `arch`.
 pub fn find(
     repo: &str,
     channel: &str,
@@ -124,6 +126,8 @@ pub fn find(
     arch: &str,
     events: &Sender<Event>,
 ) -> Result<Release, String> {
+    // CI tags every release from its cadence and version, so it can be asked
+    // for directly.
     let tag = release_tag(channel, version)
         .ok_or_else(|| format!("{version} is not a version CI tags releases with"))?;
     api(&format!("/repos/{repo}/releases/tags/{tag}"), events)
@@ -145,6 +149,7 @@ pub struct File {
 /// The names sysupdate asks for, mapped onto `release`'s assets for `arch`.
 /// `SHA256SUMS` and its signatures are the architecture's; a file split
 /// into parts answers under its own name, its parts in order.
+#[must_use]
 pub fn files(release: &Release, arch: &str) -> BTreeMap<String, File> {
     let manifest = format!("SHA256SUMS-{arch}");
     let mut parts: BTreeMap<String, Vec<&Asset>> = BTreeMap::new();

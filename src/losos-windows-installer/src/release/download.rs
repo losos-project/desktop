@@ -25,7 +25,8 @@ pub(super) fn download(url: &str, path: &Path) -> Result<()> {
         .wrap_err("could not run curl")?;
     // A finished file makes curl's resume fail with "range not satisfiable"
     // (exit 33) rather than succeed.
-    if !status.success() && !(status.code() == Some(33) && path.is_file()) {
+    let was_whole = status.code() == Some(33) && path.is_file();
+    if !status.success() && !was_whole {
         bail!("downloading {url} failed ({status})");
     }
     Ok(())
