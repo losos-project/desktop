@@ -16,25 +16,25 @@ let
   # substitutes from cache.nixos.org.
   moldStdenv = final.stdenvAdapters.useMoldLinker final.stdenv;
   rustPlatformMold =
+    jobs:
     let
       rp = final.makeRustPlatform {
         inherit (final) rustc cargo;
         stdenv = moldStdenv;
       };
-      # Force every Cargo build to one job. Rust
-      # builds can saturate all cores and OOM the host; this keeps them
-      # serialized. Individual packages may still set their own cargo flags,
-      # but CARGO_BUILD_JOBS=1 wins for cargo's -j default.
-      forceCargoJobs1 =
+      # Every Cargo build runs `jobs` jobs, whatever the package asks for.
+      # nixpkgs' hooks pass NIX_BUILD_CORES to cargo as -j, which wins over
+      # CARGO_BUILD_JOBS, so both are set. Tests run one at a time.
+      setCargoJobs =
         args:
         let
           env =
             (args.cargoEnv or { })
             // (args.env or { })
             // {
-              CARGO_BUILD_JOBS = "1";
+              CARGO_BUILD_JOBS = toString jobs;
               RUST_TEST_THREADS = "1";
-              NIX_BUILD_CORES = "1";
+              NIX_BUILD_CORES = toString jobs;
             };
         in
         builtins.removeAttrs args [ "cargoEnv" ]
@@ -48,19 +48,20 @@ let
       buildRustPackage =
         args:
         rp.buildRustPackage (
-          if builtins.isFunction args then
-            finalAttrs: forceCargoJobs1 (args finalAttrs)
-          else
-            forceCargoJobs1 args
+          if builtins.isFunction args then finalAttrs: setCargoJobs (args finalAttrs) else setCargoJobs args
         );
     };
-  callWithMold = final.lib.callPackageWith (
-    final
-    // {
-      stdenv = moldStdenv;
-      rustPlatform = rustPlatformMold;
-    }
-  );
+  callWithJobs =
+    jobs:
+    final.lib.callPackageWith (
+      final
+      // {
+        stdenv = moldStdenv;
+        rustPlatform = rustPlatformMold jobs;
+      }
+    );
+  # One job, because Rust builds on every core can run the host out of memory.
+  callWithMold = callWithJobs 1;
 in
 {
   # The Rust programs under src/, one workspace and one build of their
@@ -69,7 +70,9 @@ in
     pkgs = final;
     inherit (sources) crane;
   };
-  derisk = callWithMold ./derisk.nix { source = sources.derisk; };
+  # Four jobs: the hungriest of its five builds, derisk-gpui, peaked at 4 GB
+  # with four (measured 2026-12-25). CI builds one at a time in 16 GB.
+  derisk = callWithJobs 4 ./derisk.nix { source = sources.derisk; };
   losos-installer = callWithMold ./losos-installer.nix { };
   # Reports a problem on the desktop as a GitHub issue (docs/reporting.md).
   losos-report = callWithMold ./losos-report.nix { };

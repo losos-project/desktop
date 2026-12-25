@@ -1,7 +1,7 @@
 # The Rust programs under src/ as one Cargo workspace (the Cargo.toml and
-# Cargo.lock at the root), built with crane: every dependency once, in one
-# derivation, and each program on top of it. Without this, 21 programs each
-# compiled their own copy of tokio, rustls, zbus and the rest.
+# Cargo.lock at the root), built with crane: the dependencies in one
+# derivation, and each program on top of it. Without this, every program
+# compiled its own copy of tokio, rustls, zbus and the rest.
 #
 #   losos-workspace.member { pname = "losos-netd"; ... }
 #
@@ -60,23 +60,45 @@ let
     # (src/losos-machine).
     outputHashes."git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1" =
       libvirtHash;
-    # One job, as for every Cargo build in this overlay (default.nix): the
+    # One job, as for most Cargo builds in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
-    # A member built with -p would unify its dependencies' features by itself
-    # and recompile them; the workspace's unification matches the shared build.
     env = {
-      CARGO_RESOLVER_FEATURE_UNIFICATION = "workspace";
       CARGO_BUILD_JOBS = "1";
       RUST_TEST_THREADS = "1";
       NIX_BUILD_CORES = "1";
     };
   };
 
+  # The packages `member` builds: all but the ones for Windows and macOS, and
+  # the libraries, which are built with the programs that use them.
+  names = map (m: (lib.importTOML (root + "/${m}/Cargo.toml")).package.name) members;
+  others = [
+    "app-server-core"
+    "app-windows-protocol"
+    "losos-windows-installer"
+    "macos-app-server"
+    "windows-app-server"
+  ];
+  programs =
+    assert lib.assertMsg (lib.all (
+      n: lib.elem n names
+    ) others) "workspace.nix: `others` names a package that is not in the workspace";
+    lib.subtractLists others names;
+
+  # The dependencies, compiled the way each program asks for them: Cargo
+  # picks their features and their kind of LTO from the packages it is given,
+  # so one build of the whole workspace would match none of the programs.
+  # What two programs ask for alike is still compiled once.
   cargoArtifacts = craneLib.buildDepsOnly (
     common
     // {
       pname = "losos-workspace";
-      cargoExtraArgs = "--locked --workspace";
+      buildPhaseCargoCommand = lib.concatMapStringsSep "\n" (
+        p: "cargoWithProfile build --locked -p ${p}"
+      ) programs;
+      checkPhaseCargoCommand = lib.concatMapStringsSep "\n" (
+        p: "cargoWithProfile test --locked --no-run -p ${p}"
+      ) programs;
     }
   );
 in
