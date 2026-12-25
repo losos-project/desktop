@@ -37,6 +37,9 @@ in
         machine.succeed("grep -q '\"encryption\":true' /tmp/install.log")
 
     with subtest("root, /home and swap are made, root encrypted with the PIN"):
+        # As the step before leaves Flathub's catalogue.
+        machine.succeed("mkdir -p /run/losos-encrypt/flathub/whole")
+        machine.succeed("echo apps > /run/losos-encrypt/flathub/whole/catalogue")
         key = machine.succeed(${builtins.toJSON (encrypt "/dev/vdb" "246813")}).strip()
         print(machine.succeed("cat /tmp/encrypt.log"))
         assert re.fullmatch(r"([cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}", key), key
@@ -62,6 +65,9 @@ in
         machine.fail(f"{cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
         machine.succeed(f"PIN=246813 {cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
         machine.succeed("blkid -o value -s TYPE /dev/mapper/probe | grep -qx ext4")
+        machine.succeed("mkdir -p /mnt/root && mount -o ro /dev/mapper/probe /mnt/root")
+        machine.succeed("grep -qx apps /mnt/root/var/lib/flatpak/catalogue")
+        machine.succeed("umount /mnt/root")
         machine.succeed(f"{cryptsetup} detach probe")
 
     with subtest("the recovery key opens root too"):

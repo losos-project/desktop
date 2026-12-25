@@ -32,6 +32,7 @@ let
     inherit (installerSystem.config.systemd.services.derisk-installer.serviceConfig) ExecStart;
     luks = lib.getExe installerSystem.pkgs.cryptsetup;
   };
+  catalogue = import ./installer-catalogue.nix { inherit desktop; };
   request = builtins.toJSON (
     {
       method = "install";
@@ -99,6 +100,7 @@ in
     machine.succeed("printf 'label: gpt\\n,1M\\n,512M\\n,128M\\n' | sfdisk /dev/vdb")
     machine.succeed("test -b /dev/vdb2")
     ${import ./installer-refuses.nix { inherit install; }}
+    ${lib.optionalString (!bios) catalogue.prepare}
     status, _ = machine.execute(${builtins.toJSON install}, timeout=900)
     install_log = machine.succeed("cat /tmp/install.log")
     print(install_log)
@@ -108,6 +110,7 @@ in
     machine.succeed("grep -q '\"label\":\"Downloading and writing the system\"' /tmp/install.log")
     machine.fail("grep -q 'resource busy' /tmp/install.log")
 
+    ${if bios then catalogue.offline else catalogue.fetched}
     # The release disk needs no network, so the install above runs to the end
     # and what it wrote can be read back. An install that "finished" with a
     # menu naming no UKI, which Limine refuses to show ("config file contains

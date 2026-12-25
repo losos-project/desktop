@@ -63,8 +63,9 @@ icons in `icons/64x64/` next to it, and refreshes it with
 catalogue is about 50 MB of XML with every string in dozens of languages, so
 the Store streams it and keeps only what it shows. All of Flathub, over 3000
 apps, loads in about half a second, and category and search pages lay out only
-the rows on screen. A system that has never fetched the catalogue, such as one
-that first booted offline, fetches it the first time the Store opens.
+the rows on screen. [The installer](installer.md#the-stores-catalogue) has
+already fetched the catalogue. A system that has none, such as one installed
+offline, fetches it the first time the Store opens.
 
 Otherwise `flatpak-flathub-catalogue.timer` keeps it fresh
 (`nixos/modules/flathub-catalogue.nix`), two minutes after a start and once a

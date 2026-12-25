@@ -35,7 +35,7 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <text x="352" y="294.5" class="b" text-anchor="middle" style="fill:#0f1524">2</text>
 <rect x="330" y="328" width="325" height="52" rx="8" fill="#172033" stroke="#3b4a63" stroke-width="1.5"/>
 <text x="374" y="350.0" class="b">Reboot</text>
-<text x="374" y="367.0" class="s">first boot creates root, /home and swap</text>
+<text x="374" y="367.0" class="s">root and /home are there, the Store full</text>
 <circle cx="352" cy="354" r="11" fill="#38bdf8"/>
 <text x="352" y="358.5" class="b" text-anchor="middle" style="fill:#0f1524">3</text>
 <path d="M435,166 L435,198" fill="none" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#h38bdf8)"/>
@@ -66,7 +66,7 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <rect x="25" y="397" width="22" height="14" rx="3" fill="#1d2a1c" stroke="#a3e635" stroke-width="1.5"/>
 <text x="55" y="408" class="s">written by the installer</text>
 <rect x="239.39999999999998" y="397" width="22" height="14" rx="3" fill="#132a3a" stroke="#38bdf8" stroke-width="1.5"/>
-<text x="269.4" y="408" class="s">created on the first boot</text>
+<text x="269.4" y="408" class="s">made last, or at first boot</text>
 <rect x="460.4" y="397" width="22" height="14" rx="3" fill="#172033" stroke="#9aa8bc" stroke-width="1.5" stroke-dasharray="5 4"/>
 <text x="490.4" y="408" class="s">laid out, left empty</text>
 </svg>
