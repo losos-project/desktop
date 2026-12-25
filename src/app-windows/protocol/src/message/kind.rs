@@ -1,0 +1,29 @@
+//! The type byte of each message on the wire.
+
+pub const HELLO: u8 = 0x01;
+pub const WELCOME: u8 = 0x02;
+pub const ERROR: u8 = 0x03;
+pub const LIST_APPS: u8 = 0x10;
+pub const APPS: u8 = 0x11;
+pub const LAUNCH: u8 = 0x12;
+pub const WATCH: u8 = 0x20;
+pub const WINDOW_OPENED: u8 = 0x21;
+pub const WINDOW_CHANGED: u8 = 0x22;
+pub const WINDOW_CLOSED: u8 = 0x23;
+pub const VIDEO: u8 = 0x24;
+pub const POINTER: u8 = 0x30;
+pub const BUTTON: u8 = 0x31;
+pub const SCROLL: u8 = 0x32;
+pub const KEY: u8 = 0x33;
+pub const RESIZE: u8 = 0x34;
+pub const CLOSE: u8 = 0x35;
+pub const FOCUS: u8 = 0x36;
+pub const KEYFRAME: u8 = 0x37;
+pub const TEXT: u8 = 0x38;
+pub const MENUS: u8 = 0x40;
+pub const ACTIVATE_MENU: u8 = 0x41;
+pub const CLIPBOARD: u8 = 0x50;
+pub const FILE_START: u8 = 0x60;
+pub const FILE_DATA: u8 = 0x61;
+pub const FILE_END: u8 = 0x62;
+pub const FILE_SAVED: u8 = 0x63;
