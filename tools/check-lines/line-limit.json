@@ -74,7 +74,7 @@
   "src/danube/crates/danube/src/extensions/api.js": 865,
   "src/danube/crates/danube/src/extensions/inline.rs": 357,
   "src/danube/crates/danube/src/extensions/manifest.rs": 672,
-  "src/danube/crates/danube/src/extensions/runtime.rs": 2509,
+  "src/danube/crates/danube/src/extensions/runtime.rs": 2260,
   "src/danube/crates/danube/src/extensions/store.rs": 525,
   "src/danube/crates/danube/src/library.rs": 224,
   "src/danube/crates/danube/src/main.rs": 627,

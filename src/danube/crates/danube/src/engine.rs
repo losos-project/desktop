@@ -30,10 +30,10 @@ use crate::extensions::runtime::{self, Runtime};
 use crate::ffi::{
     WEBKIT_LOAD_COMMITTED, WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED,
     WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION, WEBKIT_POLICY_DECISION_TYPE_RESPONSE,
-    WPE_EVENT_KEYBOARD_KEY_DOWN, WPE_EVENT_KEYBOARD_KEY_UP,
-    WPE_EVENT_POINTER_DOWN, WPE_EVENT_POINTER_LEAVE, WPE_EVENT_POINTER_MOVE, WPE_EVENT_POINTER_UP,
-    WPE_INPUT_SOURCE_MOUSE, WPE_INPUT_SOURCE_TOUCHPAD, WPE_MODIFIER_KEYBOARD_CONTROL,
-    WPE_MODIFIER_POINTER_BUTTON1, WPE_MODIFIER_POINTER_BUTTON2, WPE_MODIFIER_POINTER_BUTTON3,
+    WPE_EVENT_KEYBOARD_KEY_DOWN, WPE_EVENT_KEYBOARD_KEY_UP, WPE_EVENT_POINTER_DOWN,
+    WPE_EVENT_POINTER_LEAVE, WPE_EVENT_POINTER_MOVE, WPE_EVENT_POINTER_UP, WPE_INPUT_SOURCE_MOUSE,
+    WPE_INPUT_SOURCE_TOUCHPAD, WPE_MODIFIER_KEYBOARD_CONTROL, WPE_MODIFIER_POINTER_BUTTON1,
+    WPE_MODIFIER_POINTER_BUTTON2, WPE_MODIFIER_POINTER_BUTTON3,
 };
 use crate::frame::Frame;
 use crate::input::Input;
@@ -41,9 +41,7 @@ use crate::library::Library;
 use crate::notify::{self, Card, Notifier};
 use crate::permissions::{self, Kind};
 use crate::portal::FileChooser;
-use crate::shared::{
-    Command, DownloadCommand, Event, Events, ExtCommand, KeyAsk, Tab, TabId,
-};
+use crate::shared::{Command, DownloadCommand, Event, Events, ExtCommand, KeyAsk, Tab, TabId};
 use crate::webauthn::{self, Refusal};
 use crate::webkit::{
     self, Buffer, Display, Download, FilterStore, Frames, MainLoop, NetworkSession,
@@ -53,7 +51,6 @@ use crate::webkit::{
 
 mod ask;
 mod committed;
-
 use committed::Committed;
 
 /// How the engine starts.
@@ -89,6 +86,8 @@ pub(crate) struct Entry {
     pub(crate) view: View,
     /// Its own: the content blockers and extensions' scripts go into each.
     pub(crate) content: UserContentManager,
+    /// The address of the page that runs in it, shared with its signals.
+    pub(crate) committed: Rc<Committed>,
 }
 
 /// What happened to a tab, for the extension runtime.
@@ -689,7 +688,7 @@ impl Engine {
             chooser.try_borrow_mut().is_ok_and(|mut chooser| chooser.open(request))
         });
         let notes = self.notifier.clone();
-        let running = committed;
+        let running = committed.clone();
         page.on_show_notification(move |page, notification| {
             let Ok(mut notes) = notes.try_borrow_mut() else { return false };
             // The site that shows it is the one whose page runs, not one
@@ -711,6 +710,7 @@ impl Engine {
             page,
             view,
             content,
+            committed,
         });
         emit(Event::Opened(Tab {
             id,
