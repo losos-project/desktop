@@ -41,12 +41,12 @@
   puredarwin,
   systemd,
   xdg-utils,
+  image ? (import ./container-images.nix { inherit lib; }).macos,
 }:
 
 let
-  # dockur/macos 3.12, which takes VERSION, GPU and USER_PORTS
+  # `image` is dockur/macos 3.12, which takes VERSION, GPU and USER_PORTS
   # (docs/environment.md in dockur/macos).
-  image = "ghcr.io/dockur/macos:3.12";
 
   # The server's port, inside macOS and here. app-windows uses it unless
   # told otherwise, so the entries it writes need no address.

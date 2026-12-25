@@ -37,13 +37,13 @@
   podman,
   podman-compose,
   systemd,
+  image ? (import ./container-images.nix { inherit lib; }).windows,
 }:
 
 let
-  # dockur/windows 6.05, which takes VERSION, USERNAME, PASSWORD, LANGUAGE,
-  # RAM_SIZE, CPU_CORES, DISK_SIZE and USER_PORTS (README in dockur/windows),
+  # `image` is dockur/windows 6.05, which takes VERSION, USERNAME, PASSWORD,
+  # LANGUAGE, RAM_SIZE, CPU_CORES, DISK_SIZE and USER_PORTS (its README),
   # and runs C:\OEM\install.bat after its installation.
-  image = "ghcr.io/dockur/windows:6.05";
 
   # The server's port inside Windows, and here: macOS's container binds 7180
   # on this PC, so Windows' is a port beside it. app-windows is told which.
