@@ -110,7 +110,7 @@ working part.
   offloads apps to the other.
 - More than one display. `derisk display-manager` starts `derisk greeter` (the
   lock screen as login screen) and, after login, `derisk session --execute`
-  (`nixos/modules/desktop.nix`). Each takes the seat from logind and scans out
+  (`nixos/modules/display-manager.nix`). Each takes the seat from logind and scans out
   through DRM/KMS. mcsapi drives every connector on the card it opens and
   follows displays plugged in or out of that card, but all of them show the
   same frame: there is no extended desktop, and a display on another card

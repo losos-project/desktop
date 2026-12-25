@@ -369,8 +369,8 @@ The desktop shows the screen in its own window
 `virt-viewer --attach -c qemu:///system win`.
 
 `losos-machine` also attaches the image's guest tools CD for the machine's
-system, from `share/losos/machines/<system>-tools.iso`. `nixos/modules/machines.nix` builds it
-from `nixos/guest-tools/`.
+system, from `share/losos/machines/<system>-tools.iso`. `nixos/modules/machines-tools.nix`
+builds it from `nixos/guest-tools/`.
 
 ### Windows
 

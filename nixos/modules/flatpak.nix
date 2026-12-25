@@ -20,7 +20,7 @@ in
 
   # Installs flatpak's D-Bus system helper, its polkit rules, the `flatpak`
   # system user and the /var/lib/flatpak/exports entries on XDG_DATA_DIRS. It
-  # needs xdg.portal, which desktop.nix enables.
+  # needs xdg.portal, which desktop-services.nix enables.
   #
   # flatpak's own polkit rule lets an active, local wheel member install and
   # remove apps for the whole system without a password. That is the Store's

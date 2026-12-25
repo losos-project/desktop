@@ -78,6 +78,6 @@ certificate on every connection.
 
 | Piece | Where |
 | --- | --- |
-| The files machine and its host half | `nixos/modules/files-machine.nix`, `losos-files-host.sh` |
+| The files machine and its host half | `nixos/modules/files-machine.nix`, `losos-files-host.nix`, `losos-files-host.sh` |
 | The network shares machine | `nixos/modules/shares-machine.nix`, `losos-shares.sh` |
 | The machines' program | `src/losos-filesd` |

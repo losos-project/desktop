@@ -21,7 +21,8 @@ in
     releaseKeys = mkOption {
       type = types.listOf types.path;
       # release-signing-next.pem is there only while the key is being
-      # replaced, as update-signing-next.asc is for the GPG key (options.nix).
+      # replaced, as update-signing-next.asc is for the GPG key
+      # (release-options.nix).
       default = lib.filter builtins.pathExists [
         ../keys/release-signing.pem
         ../keys/release-signing-next.pem

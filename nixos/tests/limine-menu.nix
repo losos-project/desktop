@@ -33,9 +33,9 @@ pkgs.runCommand "limine-menu-check"
     export LOSOS_LOADER=grubx64.efi
     export MTOOLS_SKIP_CHECK=1
 
-    # The script's two halves in one, as limine.nix joins them.
+    # The script's three parts in one, as limine-menu.nix joins them.
     menu=$PWD/limine-menu.sh
-    cat ${../modules/limine-menu.sh} ${../modules/limine-menu-write.sh} > "$menu"
+    cat ${../modules/limine-menu.sh} ${../modules/limine-menu-entries.sh} ${../modules/limine-menu-write.sh} > "$menu"
     scratch=$(mktemp -d)
 
     # A small dummy file for LOSOS_WALLPAPER; its contents do not matter.

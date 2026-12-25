@@ -50,26 +50,10 @@ let
     run losos-vm-call serve ${toString ports.remove} losos-filesd remove
   '';
 
-  sftp = pkgs.writeShellScript "losos-shares-sftp" ''
-    exec ${lib.getExe pkgs.losos-vm-call} call shares-sftp "$LOSOS_FILES_NAME"
-  '';
-
-  sharesHost = pkgs.writeShellApplication {
-    name = "losos-shares-host";
-    runtimeInputs = [
-      pkgs.losos-vm-call
-      pkgs.sshfs
-      pkgs.fuse3
-      pkgs.gnugrep
-      pkgs.coreutils
-      pkgs.systemd
-      pkgs.util-linux
-    ];
-    text =
-      builtins.replaceStrings
-        [ "@machine@" "@sftp@" "@list@" "@state@" ]
-        [ name "${sftp}" "shares-list" "/run/losos-shares" ]
-        (builtins.readFile ./losos-files-host.sh);
+  sharesHost = import ./losos-files-host.nix {
+    inherit lib pkgs;
+    machine = name;
+    kind = "shares";
   };
 
   # `losos-shares add|remove|list|eject`, for Settings and a terminal. Adding
