@@ -7,7 +7,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::forward::{Place, Relay};
-use crate::{read_json, send_stream, write_json, Reply, Request};
+use crate::{read_json, safe_name, send_stream, write_json, Reply, Request};
 
 /// A picture opened to be copied, and how much of it there is.
 #[derive(Debug)]
@@ -20,6 +20,12 @@ pub struct Picture {
 impl Picture {
     /// More than any picture for a screen takes: 256 MiB.
     const MOST: u64 = 256 << 20;
+
+    /// Where the relay keeps what `machine` sent it, in the person's home.
+    pub fn uploads(home: &Path, machine: &str) -> PathBuf {
+        home.join(".cache/losos-portal/uploads")
+            .join(safe_name(machine))
+    }
 
     /// Opens the picture at `path` without waiting for anyone: a pipe, a
     /// device or anything else that is not a file of a sensible size is
