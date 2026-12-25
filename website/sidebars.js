@@ -19,6 +19,7 @@ module.exports = {
         'network-machine',
         'files-machine',
         'portal-machine',
+        'portal-backends',
         'layout',
         'hibernation',
         'drivers',
