@@ -12,14 +12,14 @@ password ([What needs elevated privileges](privileges.md)):
 ```sh
 losos-vpn providers               # the providers it takes, with their owners
 losos-vpn set mullvad < wg.conf   # the provider's WireGuard file on stdin
-losos-vpn                         # vpn=, endpoint= and machine= lines
+losos-vpn                         # vpn= and machine= lines, and endpoint= for root
 losos-vpn off
 ```
 
-The host keeps the choice in `/var/lib/losos-vpn`, readable only by root, so
-it survives restarts and updates. The host's half is
-`nixos/modules/vpn.nix`, the machine `nixos/guest/vpn.nix`, and the program
-on both `src/losos-vpn`.
+The host keeps the choice in `/var/lib/losos-vpn`, so it survives restarts and
+updates. Anyone on the PC can see which provider is set. Only root can read the
+WireGuard file. The host's half is `nixos/modules/vpn.nix`, the machine
+`nixos/guest/vpn.nix`, and the program on both `src/losos-vpn`.
 
 > [!WARNING]
 > A VPN moves trust from your network to the provider. The provider sees

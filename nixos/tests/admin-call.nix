@@ -159,6 +159,9 @@
         machine.succeed("grep -qx mullvad /var/lib/losos-vpn/provider")
         machine.succeed("test $(stat -c %U:%a /var/lib/losos-vpn/tunnel.conf) = root:600")
         machine.succeed("systemctl is-active losos-vpn.target")
+        # Anyone is told which VPN is set, and nobody else sees the file.
+        assert "vpn=mullvad" in machine.succeed("runuser -u bob -- losos-vpn")
+        machine.fail("runuser -u bob -- cat /var/lib/losos-vpn/tunnel.conf")
 
     with subtest("a file the command refuses changes nothing and says why"):
         status, output = machine.execute("runuser -u alice -- losos-vpn set mullvad 2>&1 < /etc/hostname")

@@ -10,8 +10,8 @@
 #   losos-vpn set <provider>    the provider's WireGuard file on stdin
 #   losos-vpn off               back to the network's own way out
 #
-# The choice is /var/lib/losos-vpn, root's alone, and every unit below
-# runs only while it holds a tunnel file. The PC half only, with the
+# The choice is /var/lib/losos-vpn, whose tunnel file is root's alone, and
+# every unit below runs only while it holds one. The PC half only, with the
 # network machine: it is what routes to sys-vpn.
 {
   config,
@@ -68,7 +68,9 @@ in
     };
 
     systemd.tmpfiles.rules = [
-      "d ${stateDir} 0700 root root -"
+      # Which provider is set is anyone's to read (`losos-vpn status`).
+      "d ${stateDir} 0711 root root -"
+      "z ${stateDir}/provider 0644 root root -"
       # sys-vpn's copy, the one directory of the host's it sees besides
       # the store. Only root's: the file holds the tunnel's private key.
       "d ${share.hostDir} 0700 root root -"
