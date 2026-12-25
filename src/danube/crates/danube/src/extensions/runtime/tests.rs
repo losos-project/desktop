@@ -13,6 +13,7 @@ fn addresses_split() {
 
 #[test]
 fn api_is_configured() {
+    assert!(API.ends_with("})();\n"));
     assert!(API.contains("__DANUBE_CONFIG__"));
     assert_eq!(content_type("a/b.wasm"), "application/wasm");
 }

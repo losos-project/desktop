@@ -1,12 +1,28 @@
-//! api.js, the script that gives an extension `chrome.*`, configured for one
-//! extension in one kind of context.
+//! api.js, the script that gives an extension `chrome.*`, put together from
+//! its parts and configured for one extension in one kind of context.
 
 use serde_json::{json, Map, Value};
 
 use super::{Kind, Loaded, Runtime};
 use crate::extensions::manifest::Background;
 
-pub(super) const API: &str = include_str!("../api.js");
+/// One script in one closure, cut by subject: context.js opens the closure
+/// and pump.js closes it. Each part uses the names of the parts before it,
+/// so the order is the order they run in.
+pub(super) const API: &str = concat!(
+    include_str!("../api/context.js"),
+    include_str!("../api/events.js"),
+    include_str!("../api/messaging.js"),
+    include_str!("../api/storage.js"),
+    include_str!("../api/tabs.js"),
+    include_str!("../api/interface.js"),
+    include_str!("../api/pages.js"),
+    include_str!("../api/browser.js"),
+    include_str!("../api/namespace.js"),
+    include_str!("../api/deliver.js"),
+    include_str!("../api/service_worker.js"),
+    include_str!("../api/pump.js"),
+);
 
 /// The User-Agent an extension's pages and content scripts see: Chrome's,
 /// since that is the browser whose paths extensions test, and whose API
