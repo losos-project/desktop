@@ -22,11 +22,21 @@ crossbeam-channel = "0.5"
 # Lists are fetched over HTTPS by a client with no C dependencies, which
 # reads the system's CA bundle (SSL_CERT_FILE on NixOS).
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
-libc = "0.2"
+# Taking over the sockets systemd passes by number, which std has no safe
+# call for (serve/sockets.rs).
+listenfd = "1.0.2"
+# The number of a link, for a server's link-local IPv6 address.
+nix = { version = "0.31", default-features = false, features = ["net"] }
 # DNS over HTTPS (doh.rs) speaks TLS itself, with the same rustls, ring and
 # platform verifier ureq already brings, so no crate is added.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
