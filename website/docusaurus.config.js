@@ -9,7 +9,7 @@
 // as in `npm start`, it serves at the root of localhost.
 
 const path = require('node:path');
-const { themes } = require('prism-react-renderer');
+const prismTheme = require('./prism-theme.js');
 
 const repository =
   process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY
@@ -23,6 +23,7 @@ const editBranch = process.env.DOCS_EDIT_BRANCH;
 module.exports = {
   title: 'LosOS Desktop',
   tagline: 'A derisk desktop OS built as a NixOS configuration',
+  favicon: 'img/logo.png',
   url: process.env.DOCS_URL || 'http://localhost:3000',
   // configure-pages gives the base path without its trailing slash, and an
   // empty one for a site served from a custom domain's root.
@@ -88,6 +89,8 @@ module.exports = {
         docs: {
           path: '../docs',
           routeBasePath: '/',
+          // derisk's apps say where you are in the sidebar alone.
+          breadcrumbs: false,
           sidebarPath: require.resolve('./sidebars.js'),
           // GitHub's `> [!NOTE]` callouts as admonitions (callouts.js).
           beforeDefaultRemarkPlugins: [require('./callouts.js')],
@@ -97,7 +100,11 @@ module.exports = {
               : undefined,
         },
         blog: false,
-        theme: { customCss: require.resolve('./src/css/custom.css') },
+        theme: {
+          customCss: ['tokens', 'infima', 'shell', 'page', 'callouts', 'lander-page'].map((name) =>
+            require.resolve(`./src/css/${name}.css`),
+          ),
+        },
       }),
     ],
   ],
@@ -105,9 +112,10 @@ module.exports = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
-      colorMode: { respectPrefersColorScheme: true },
+      colorMode: { defaultMode: 'dark', respectPrefersColorScheme: true },
       navbar: {
         title: 'LosOS Desktop',
+        logo: { alt: '', src: 'img/logo.png', width: 24, height: 24 },
         items: [
           ...(repository
             ? [
@@ -118,12 +126,11 @@ module.exports = {
         ],
       },
       footer: {
-        style: 'dark',
         copyright: 'LosOS Desktop is licensed AGPL-3.0-or-later.',
       },
       prism: {
-        theme: themes.github,
-        darkTheme: themes.dracula,
+        theme: prismTheme,
+        darkTheme: prismTheme,
         additionalLanguages: ['nix', 'bash', 'yaml'],
       },
     }),
