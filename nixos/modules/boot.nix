@@ -53,7 +53,7 @@
     uki.tries = null;
   };
 
-  # losos-limine-bless (limine.nix) marks a counted entry good once
+  # losos-limine-bless (limine-tries.nix) marks a counted entry good once
   # boot-complete.target is reached, and boot-check-no-failures is what makes
   # reaching it mean something. (systemd-bless-boot does the same for a disk
   # that still starts systemd-boot: systemd-bless-boot-generator pulls it in

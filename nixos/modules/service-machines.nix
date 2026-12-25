@@ -17,6 +17,9 @@
 # They are lazy: nothing starts one before it is needed, its state disk is
 # made the first time it starts, and its balloon reports the pages it
 # frees, which the host takes back, so an idle one holds little memory.
+#
+# service-machine-options.nix is what a module says of a machine, and
+# service-machine-domain.nix what one boots and its libvirt domain.
 {
   config,
   lib,

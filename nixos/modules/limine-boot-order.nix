@@ -1,5 +1,5 @@
 # losos-boot-order, which puts LosOS first in the firmware's boot order.
-# Called by limine.nix, whose losos-boot-order.service runs it.
+# Called by limine.nix; losos-boot-order.service (limine-units.nix) runs it.
 #
 # The firmware entry the Windows installer adds for Limine goes first in
 # the boot order, and Windows' own updates and some firmware put Windows
