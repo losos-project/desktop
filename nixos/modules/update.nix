@@ -92,6 +92,10 @@ in
   # updates for good. A bare vacuum removes only partial and pending slots
   # and versions beyond InstancesMax, so the version to fall back to stays.
   systemd.services = lib.genAttrs updaters (unit: {
+    # The keyring above and no other. Without this systemd-pull also takes
+    # what any key in systemd's own keyring signed: Fedora's, Ubuntu's and
+    # other distributions'.
+    environment.SYSTEMD_OPENPGP_KEYRING = "/etc/systemd/import-pubring.pgp";
     serviceConfig = {
       ExecStartPre = vacuumBefore unit;
       # systemd ships it as a simple service, which counts as started, and

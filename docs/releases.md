@@ -198,8 +198,8 @@ finds the name asked for, and streams the release assets listed for it one
 after the other with curl. A connection that breaks is resumed from the byte
 where it stopped, up to ten times per part. sysupdate gets `SHA256SUMS`, its
 signature and whole files under one URL, as from any channel. It checks the
-signature against the image's key in `/etc/systemd/import-pubring.pgp`, with
-gpg on the update unit's PATH, and checks every file against its line. No
+signature against the image's key in `/etc/systemd/import-pubring.pgp`, the
+only one it accepts, and checks every file against its line. No
 service outside GitHub is involved.
 
 sysupdate knows nothing of the

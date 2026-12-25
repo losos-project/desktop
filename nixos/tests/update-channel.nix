@@ -1,5 +1,7 @@
-# A release, version 2, and the channel that serves it, for update.nix's test:
-# small files under the names a release's have, with the manifest signed.
+# Two releases and the channel that serves them, for update.nix's test: small
+# files under the names a release's have, with the manifest signed. Version 2
+# is signed by the key the machine trusts. Version 3 is signed by another,
+# `vendorKeyring`, which the test puts in systemd's own keyring.
 {
   pkgs,
   id,
@@ -17,6 +19,7 @@ rec {
         outputs = [
           "out"
           "pubring"
+          "vendorKeyring"
         ];
       }
       ''
@@ -38,6 +41,7 @@ rec {
           gpg --batch --detach-sign --output SHA256SUMS.gpg SHA256SUMS
         }
         release 2 $pubring
+        release 3 $vendorKeyring
       '';
 
   # Serves /run/channel. A partition's image takes three seconds, so that a

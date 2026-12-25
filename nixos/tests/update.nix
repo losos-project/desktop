@@ -1,9 +1,9 @@
 # `losos-system update` (update.nix, system-control.nix) against a channel of
 # the test's own: it returns when the update has ended and fails when that
-# failed, and a download that broke off does not stand in the way of the
-# next try. The disk is a second one, with the two slots of each kind an
-# installed system has, and the UKI goes to the root filesystem in place of
-# $BOOT.
+# failed, a download that broke off does not stand in the way of the next
+# try, and only LosOS's key signs an update. The disk is a second one, with
+# the two slots of each kind an installed system has, and the UKI goes to the
+# root filesystem in place of $BOOT.
 { common }:
 
 { ... }:
@@ -55,12 +55,15 @@
       systemd.sockets.losos-update-source.enable = false;
       systemd.services.channel.serviceConfig.ExecStart = channel.serve;
       environment.etc."releases".source = channel.releases;
+      environment.etc."vendor.pgp".source = channel.releases.vendorKeyring;
+      environment.systemPackages = [ pkgs.gnupgMinimal ];
     };
 
   testScript =
     { nodes, ... }:
     let
       inherit (nodes.machine.losos) arch;
+      systemd = "${nodes.machine.systemd.package}/lib/systemd";
     in
     ''
       def slot(number):
@@ -108,6 +111,14 @@
           machine.succeed("cmp --bytes=1M /dev/vdb4 /run/channel/${arch.usr}")
           machine.succeed("grep -qx 'UKI 2' /EFI/Linux/losos-desktop_2+3*.efi")
           # The version to fall back to is still there.
+          assert slot(1) == ("losos-desktop_1", True), slot(1)
+
+      with subtest("a key in systemd's own keyring signs no update"):
+          machine.succeed("ln -sfn /etc/releases/3 /run/channel")
+          machine.succeed("mount --bind /etc/vendor.pgp ${systemd}/import-pubring.pgp")
+          # systemd itself would take it.
+          assert "3" in machine.succeed("${systemd}/systemd-sysupdate list").split()
+          machine.fail("losos-system update")
           assert slot(1) == ("losos-desktop_1", True), slot(1)
     '';
 }
