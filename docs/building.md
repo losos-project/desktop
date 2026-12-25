@@ -78,8 +78,11 @@ The programs under `src/` (`losos-*`, the Windows installer and app-windows) are
 `Cargo.lock` at the root. `cargo build -p losos-netd` and `cargo test
 --workspace` work from the root as in any workspace, and
 [`nixos/pkgs/workspace.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace.nix)
-builds them with crane: every dependency once, then each program on top of
-it, so `nix build .#losos-netd` does not compile tokio again. A new program
+builds them with crane: the dependencies first, then each program on top of
+them, so `nix build .#losos-netd` does not compile tokio again. The
+dependencies are compiled with `-p` for one program after another, because
+Cargo picks their features from the packages it is given; a build of the whole
+workspace at once would match none of them. A new program
 goes into `members` and gets a recipe that calls `losos-workspace.member`.
 The Windows-only programs (the Windows installer, `windows-app-server`) are
 members too, built from the same source and lock by nixpkgs' cross-compiling
@@ -101,13 +104,16 @@ instead of `ld.bfd`: derisk, `losos-installer`,
 `callWithMold`, which gives a package nixpkgs' stdenv and a `rustPlatform`
 built on it, both through `stdenvAdapters.useMoldLinker`, so the C compiler and
 the `cc` that rustc links with both pass `-fuse-ld=mold`. A new package gets
-mold by being called through the helper, with no list to maintain. Packages
+mold by being called through the helper, with no list to maintain. Each of
+these builds runs one Cargo job, to keep memory down. derisk's five run four
+(`callWithJobs 4`) and need up to 4 GB each, so on a computer with little
+memory build with `--max-jobs 1`, as CI does. Packages
 taken unchanged from nixpkgs keep its linker, because a different stdenv would
 stop them substituting from cache.nixos.org.
 
 ## Building on a host running systemd-oomd
 
-The heavy derivations, such as the derisk LTO link, image assembly and
+The heavy derivations, such as derisk, image assembly and
 the VM test guests, need more memory than a desktop keeps free. On a multi-user
 Nix install they all run inside `nix-daemon.service` in `system.slice`. Desktop
 distributions often have systemd-oomd watch `system.slice` (Fedora kills at 80%

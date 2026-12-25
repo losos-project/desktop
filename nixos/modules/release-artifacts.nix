@@ -7,6 +7,10 @@
 #                                  installer ISO (installer.nix) and the
 #                                  Windows installer (windows-installer.nix),
 #                                  with SHA256SUMS
+#   system.build.releaseArtifacts.handover
+#                                  the same for CI, which signs the disk image
+#                                  before it compresses it: the image as it is,
+#                                  and no SHA256SUMS yet
 #
 # The /usr halves are cut out of the finished disk image using the offsets
 # repart itself reported, rather than built a second time, so the bytes
@@ -26,6 +30,45 @@ let
   inherit (config.system.boot.loader) ukiFile;
 
   id = config.system.image.id;
+
+  # A release folder. `disk` puts the disk image in it, `sums` its manifest.
+  releaseFolder =
+    name:
+    {
+      disk,
+      sums ? "",
+      passthru ? { },
+    }:
+    let
+      image = config.system.build.disk;
+      raw = "${config.image.baseName}.raw";
+      prefix = "${id}_${version}";
+    in
+    pkgs.runCommand "${prefix}-${name}"
+      {
+        nativeBuildInputs = with pkgs.buildPackages; [
+          xz
+        ];
+        inherit passthru;
+      }
+      ''
+        mkdir -p $out
+        cd $out
+        # -a would copy the update-images directory's 0555 mode onto $out;
+        # after a cross-filesystem --link failure the fallback could not write.
+        cp -a --no-preserve=ownership,mode --link ${config.system.build.updateImages}/. . 2>/dev/null \
+          || cp -a --no-preserve=ownership,mode ${config.system.build.updateImages}/. .
+
+        ${disk "${image}/${raw}" "${prefix}_${arch.name}.raw"}
+        # A link, not a copy: the store already holds the ISO. Readers follow the
+        # link (sha256sum, cp, a web server), and it keeps the ISO alive as
+        # long as this output is.
+        ln -s ${config.system.build.installerIso} ${prefix}_${arch.name}-installer.iso
+        cp ${config.system.build.windowsInstaller}/bin/losos-windows-installer.exe \
+          ${prefix}_${arch.name}-windows-installer.exe
+
+        ${sums}
+      '';
 in
 {
   # The UKI and the two /usr halves, cut and compressed once. The GitHub
@@ -85,34 +128,13 @@ in
         extract ${arch.usrVerity}
       '';
 
-  system.build.releaseArtifacts =
-    let
-      image = config.system.build.disk;
-      raw = "${config.image.baseName}.raw";
-      prefix = "${id}_${version}";
-    in
-    pkgs.runCommand "${prefix}-release"
-      {
-        nativeBuildInputs = with pkgs.buildPackages; [
-          xz
-        ];
-      }
-      ''
-        mkdir -p $out
-        cd $out
-        # -a would copy the update-images directory's 0555 mode onto $out;
-        # after a cross-filesystem --link failure the fallback could not write.
-        cp -a --no-preserve=ownership,mode --link ${config.system.build.updateImages}/. . 2>/dev/null \
-          || cp -a --no-preserve=ownership,mode ${config.system.build.updateImages}/. .
-
-        xz --threads=$NIX_BUILD_CORES -c ${image}/${raw} > ${prefix}_${arch.name}.raw.xz
-        # A link, not a copy: the store already holds the ISO. Readers follow the
-        # link (sha256sum, cp, a web server), and it keeps the ISO alive as
-        # long as this output is.
-        ln -s ${config.system.build.installerIso} ${prefix}_${arch.name}-installer.iso
-        cp ${config.system.build.windowsInstaller}/bin/losos-windows-installer.exe \
-          ${prefix}_${arch.name}-windows-installer.exe
-
-        sha256sum -- * > SHA256SUMS
-      '';
+  system.build.releaseArtifacts = releaseFolder "release" {
+    disk = image: file: "xz --threads=$NIX_BUILD_CORES -c ${image} > ${file}.xz";
+    sums = "sha256sum -- * > SHA256SUMS";
+    # Compressing takes over 20 minutes, and signing changes the image, so
+    # compressing it here too would be thrown away (ci.yml, `push`).
+    passthru.handover = releaseFolder "release-handover" {
+      disk = image: file: "ln -s ${image} ${file}";
+    };
+  };
 }

@@ -510,7 +510,9 @@ jobs:
               [ ! -e "$path" ] || nix-store --delete "$path" > /dev/null || echo "::warning::Could not delete $path."
             done < <(nix eval --impure --json .#image.scratch | jq -r '.[]')
             df -h /
-            build --out-link release .#release
+            # The disk image stays as it is: `push` signs it, which changes it,
+            # and compresses it after that.
+            build --out-link release .#release.handover
             status=$?
           fi
           set -e
@@ -769,8 +771,8 @@ jobs:
     needs: [flake, start]
     if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped' && needs.start.result == 'success' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
     runs-on: ubuntu-24.04
-    # Signing the disk image compresses it again, about 25 minutes, and the
-    # download and the uploads take as long.
+    # Compressing the disk image takes about 25 minutes, and the download and
+    # the uploads take as long.
     timeout-minutes: 120
     permissions:
       contents: read
@@ -797,8 +799,8 @@ jobs:
       # Nix builds or the Nix store (docs/secure-boot.md). On a missing key
       # or signing failure, publish the unsigned files and warn instead of
       # wedging the release pipeline. Copies are signed and take the files'
-      # places only once all of them are: a file changed without its line of
-      # SHA256SUMS is one nothing can install.
+      # places only once all of them are, so a release is signed whole or not
+      # at all.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       - name: Sign release artifacts for Secure Boot
@@ -840,22 +842,28 @@ jobs:
               "${sign_cmd[@]}" sign-iso --key "$key" --cert "$cert" --out "$out" "$iso"
               "${sign_cmd[@]}" verify --cert "$cert" --type iso "$out"
             done
-            for rawxz in "$dir"/*.raw.xz; do
-              case "$rawxz" in *_usr-*.raw.xz) continue ;; esac
-              raw="$signed/$(basename "$rawxz" .xz)"
-              xz -dc "$rawxz" > "$raw"
-              "${sign_cmd[@]}" sign-image --key "$key" --cert "$cert" "$raw"
-              "${sign_cmd[@]}" verify --cert "$cert" --type image "$raw"
-              xz -T0 "$raw"
+            for raw in "$dir"/*.raw; do
+              out="$signed/${raw##*/}"
+              "${sign_cmd[@]}" sign-image --key "$key" --cert "$cert" --out "$out" "$raw"
+              "${sign_cmd[@]}" verify --cert "$cert" --type image "$out"
             done
             mv -f "$signed"/* "$dir"/
-            ( cd "$dir" && rm -f SHA256SUMS && sha256sum -- * > SHA256SUMS )
           )
           status=$?
           set -e
           if [ "$status" -ne 0 ]; then
             echo "::warning::Secure Boot post-build signing failed (exit ${status}); continuing with unsigned artifacts."
           fi
+
+      # The only time the disk image is compressed, signed or not. The manifest
+      # comes after it, over the files as they are published: the build makes
+      # none, so if this step fails there is nothing to sign and the job stops.
+      - name: Compress the disk image and list the files
+        run: |
+          cd built/release
+          xz -T0 -- *_x86_64.raw
+          sha256sum -- * > SHA256SUMS
+
       # The release key's signature, as LosOS signs its own releases
       # (docs/provisioning/release-key/): over SHA256SUMS, once nothing
       # changes it any more. Once a public key is in the tree a release is
