@@ -15,4 +15,6 @@ in
 {
   systemd.services.emergency.serviceConfig.ExecStartPre = endSplash;
   systemd.services.rescue.serviceConfig.ExecStartPre = endSplash;
+  boot.initrd.systemd.services.emergency.serviceConfig.ExecStartPre = endSplash;
+  boot.initrd.systemd.services.rescue.serviceConfig.ExecStartPre = endSplash;
 }

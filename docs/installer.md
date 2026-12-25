@@ -171,8 +171,8 @@ The install gets one more step, "Joining the disks", after the download:
    `btrfs device add`.
 
 A PIN encrypts root, on the system disk. `/home` stays as it is with one
-disk: each person's home is encrypted by systemd-homed, with their password,
-and the disks hold only its parts.
+disk: each person's home is encrypted by systemd-homed, with their password.
+What is around the homes [is not](layout.md#more-than-one-disk).
 
 In the protocol, the backend's `hello` says `"several_disks": true`, and the
 install request names the others in `more`:

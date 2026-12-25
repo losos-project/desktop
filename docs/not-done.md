@@ -34,8 +34,10 @@ working part.
   with the recovery key.
 - [Several disks](layout.md#more-than-one-disk). They are joined, not
   mirrored, and only when installing: Settings cannot add a disk, take one out
-  or replace one that failed. With one missing, `/home` is not mounted and the
-  system stops in emergency mode without saying which disk it wants. The
+  or replace one that failed. With one missing the
+  system [stops at a text screen](layout.md#when-a-disk-is-missing) that lists
+  the disks it did find; it cannot name the missing one, and a system whose
+  disk broke for good can only be installed again. The
   [Windows installer](windows-installer.md) and
   [LosOS's layout](installer.md#installing-lososs-layout) take one disk. No
   real PC has been installed this way yet.
