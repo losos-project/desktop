@@ -876,7 +876,7 @@ jobs:
       # while the key is replaced, installed systems may not know the next
       # one yet. An older commit released for a slower cadence may have the
       # key that signs today as release-signing-next.pem.
-      - name: Sign the manifest with the release key
+      - name: Sign the manifests with the release key
         env:
           LOSOS_RELEASE_KEY: ${{ secrets.LOSOS_RELEASE_KEY }}
         run: |
@@ -898,16 +898,22 @@ jobs:
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$LOSOS_RELEASE_KEY" > "$key"
-          sums=built/release/SHA256SUMS
-          openssl pkeyutl -sign -inkey "$key" -rawin -in "$sums" -out "$sums.sig"
-          chmod 0644 "$sums.sig"
-          for public in "${keys[@]}"; do
-            if openssl pkeyutl -verify -pubin -inkey "$public" -rawin -in "$sums" -sigfile "$sums.sig"; then
-              exit 0
-            fi
-          done
-          echo "::error::LOSOS_RELEASE_KEY is not the private half of ${keys[*]}, so machines would refuse this release."
-          exit 1
+          sign() {
+            openssl pkeyutl -sign -inkey "$key" -rawin -in "$1" -out "$1.sig"
+            chmod 0644 "$1.sig"
+            for public in "${keys[@]}"; do
+              if openssl pkeyutl -verify -pubin -inkey "$public" -rawin -in "$1" -sigfile "$1.sig"; then
+                return
+              fi
+            done
+            echo "::error::LOSOS_RELEASE_KEY is not the private half of ${keys[*]}, so machines would refuse this release."
+            exit 1
+          }
+          sign built/release/SHA256SUMS
+          # The installer's own update (the push below), when there is one.
+          if [ -f built/installer-live/manifest.json ]; then
+            sign built/installer-live/manifest.json
+          fi
       # SHA256SUMS is signed here, beside nothing but the
       # downloaded release, so the key never shares a runner with build code.
       # sysupdate on an installed system fetches SHA256SUMS.gpg next to it and
@@ -1024,7 +1030,7 @@ jobs:
                 --annotation "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
                 --annotation "org.opencontainers.image.version=$version" \
                 --format json \
-                manifest.json manifest.json.gpg export.nar.zst | jq -r .reference
+                manifest.json manifest.json.* export.nar.zst | jq -r .reference
             ) > refs/installer-live-ref.txt
             echo "- Installer live: \`$(cat refs/installer-live-ref.txt)\`" >> "$GITHUB_STEP_SUMMARY"
           fi
