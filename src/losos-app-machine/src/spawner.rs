@@ -5,7 +5,8 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use miette::{IntoDiagnostic, Result};
+use miette::{Context, IntoDiagnostic, Result};
+use rustix::mount::mount_bind;
 
 use crate::background::Background;
 use crate::names::AppId;
@@ -69,7 +70,9 @@ impl Spawner {
         let script = self.folder.join("flatpak-spawn.sh");
         std::fs::write(&script, self.script()).into_diagnostic()?;
         std::fs::set_permissions(&script, PermissionsExt::from_mode(0o755)).into_diagnostic()?;
-        self.tools.mount(&["--bind".as_ref(), &script], &program)
+        mount_bind(&script, &program)
+            .into_diagnostic()
+            .wrap_err("mounting flatpak-spawn")
     }
 
     /// Runs the app under Flatpak in this process's place, with the bus

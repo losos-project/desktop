@@ -30,6 +30,35 @@ size, or pipes when its input and output are pipes, and its exit status comes
 back. Ctrl-C reaches it, and the machine ends when `flatpak` does, whatever
 ends that: a signal, or logging out.
 
+## Apps that wait for you
+
+A machine, its kernel and the app take about two seconds to the first window.
+So the desktop opens the Flatpak apps you used last ahead of time, up to four
+of them, one at a time and only while the computer has memory to spare:
+
+1. After you sign in, and again some seconds after you close an app, the
+   desktop runs `flatpak run --ready <app>`. The app starts as always, but
+   the compositor keeps its window to itself.
+2. Once the app has drawn, the desktop freezes its control group: the
+   launcher, waypipe, the bus proxy and the machine with its processors. It
+   takes memory then and no processor time.
+3. When you open the app, the desktop lets it go on and shows the window that
+   is drawn already.
+
+An app does nothing on the network before you open it. With `--ready`, the
+launcher stops `pasta`, which all of the machine's traffic goes through, and
+only then lets the app start. The desktop connects to
+`$XDG_RUNTIME_DIR/losos-app-machine/waiting/<app>` when it shows the app, and
+the launcher has `pasta` go on. What the app sent by then waits in the
+machine, so an app that needs a server shows itself first and loads after.
+
+The one that waits is thrown away and the app starts anew if it was updated
+or its permissions changed since, or if it is opened another way: with a file,
+with arguments or from a terminal. The desktop ends the ones that wait when
+memory runs short, in low power mode, and when Settings › Desktop › Quick
+apps is off. It also has none if Settings › Privacy does not remember what
+you use, for it goes by the list in `~/.local/state/derisk/used-apps`.
+
 ## What the app reaches
 
 The machine shares folders with the host and has a few of the host's sockets.
