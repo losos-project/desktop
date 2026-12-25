@@ -16,6 +16,9 @@
       machine.fail("losos-system start debug-shell")
       machine.fail("systemctl is-active debug-shell.service")
       machine.succeed("ps -o user= -C losos-systemd | grep -qx losos-system")
+      # Nor does root touch files in wpa_supplicant's folder (network.nix).
+      machine.succeed("systemctl cat wpa_supplicant.service")
+      machine.fail("systemctl cat wpa_supplicant.service | grep ^ExecStartPre")
       # pkcheck: 0 authorized, 1 refused, 2 needs authentication. The
       # service may manage units unasked; alice, an administrator, may not
       # herself, which is what kept run0 and `systemctl restart` from her,
@@ -34,14 +37,22 @@
           f" --detail verb restart --detail unit sshd.service --process {alice}"
       )
       assert status == 2, status
-      # pkexec and `machinectl shell` would be ways around all of it. The
-      # programs with a pkexec action of their own are refused as well, but
-      # for GameMode's.
+      # pkexec, systemd's other services and udisks on the system's own
+      # disks would be ways around all of it (admin-call.nix has every one).
+      # The programs with a pkexec action of their own are refused as well,
+      # but for GameMode's.
       actions = machine.succeed("pkaction --verbose").split("\n\n")
       own = [a.split(":")[0].strip() for a in actions if "policykit.exec.path" in a]
       assert "com.feralinteractive.GameMode.governor-helper" in own, own
       others = [a for a in own if not a.startswith("com.feralinteractive.GameMode.")]
-      for action in ["org.freedesktop.policykit.exec", "org.freedesktop.machine1.host-shell", *others]:
+      for action in [
+          "org.freedesktop.policykit.exec",
+          "org.freedesktop.machine1.host-shell",
+          "org.freedesktop.import1.import",
+          "org.freedesktop.portable1.attach-images",
+          "org.freedesktop.udisks2.modify-system-configuration",
+          *others,
+      ]:
           status, _ = machine.execute(f"pkcheck --action-id {action} --process {alice}")
           assert status == 1, (action, status)
       # Without an agent nobody is there to authenticate, so it is refused.

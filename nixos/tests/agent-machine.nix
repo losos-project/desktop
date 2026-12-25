@@ -54,15 +54,7 @@
         uid = 1001;
       };
 
-      environment.etc."vsock-listen.py".text = ''
-        import socket, sys
-        listener = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
-        listener.bind((socket.VMADDR_CID_ANY, int(sys.argv[2])))
-        listener.listen()
-        connection, (cid, port) = listener.accept()
-        with open(sys.argv[1], "w") as peer:
-            peer.write(str(cid))
-      '';
+      environment.etc."vsock-listen.py".source = ./vsock-listen.py;
 
       environment.systemPackages = [
         pkgs.python3
@@ -192,5 +184,13 @@
         machine.succeed("systemctl start losos-agent-machine@1000.service")
         machine.succeed(f"{virsh} domstate agent-alex | grep -q running")
         machine.fail("test -e /var/lib/libvirt/qemu/save/agent-alex.save")
+        machine.succeed("systemctl stop losos-agent-machine@1000.service")
+
+    with subtest("a key without an end does not fill /run"):
+        machine.succeed(f"runuser -u alex -- ln -sf /dev/zero {key}")
+        machine.fail("systemctl start losos-agent-machine@1000.service")
+        log = machine.succeed("journalctl --no-pager -u losos-agent-machine@1000.service")
+        assert "No space left on device" not in log, log
+        machine.fail("test -e /run/losos-agent-machine/1000/key")
   '';
 }

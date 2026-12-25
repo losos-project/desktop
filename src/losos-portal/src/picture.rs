@@ -6,8 +6,9 @@ use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
+use crate::files::write_from;
 use crate::forward::{Place, Relay};
-use crate::{read_json, send_stream, write_json, Reply, Request};
+use crate::{read_json, safe_name, send_stream, write_json, Reply, Request};
 
 /// A picture opened to be copied, and how much of it there is.
 #[derive(Debug)]
@@ -20,6 +21,29 @@ pub struct Picture {
 impl Picture {
     /// More than any picture for a screen takes: 256 MiB.
     const MOST: u64 = 256 << 20;
+
+    /// Where the relay keeps what `machine` sent it, in the person's home.
+    pub fn uploads(home: &Path, machine: &str) -> PathBuf {
+        home.join(".cache/losos-portal/uploads")
+            .join(safe_name(machine))
+    }
+
+    /// `losos-portal upload`, the relay's helper: `input` as the only
+    /// picture kept from `machine`, since nobody needs the ones before it.
+    pub fn receive(
+        home: &Path,
+        machine: &str,
+        name: &str,
+        input: &mut impl Read,
+    ) -> io::Result<()> {
+        let uploads = Self::uploads(home, machine);
+        match std::fs::remove_dir_all(&uploads) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        let left = Self::MOST;
+        write_from(&uploads.join(safe_name(name)), &mut AtMost { input, left })
+    }
 
     /// Opens the picture at `path` without waiting for anyone: a pipe, a
     /// device or anything else that is not a file of a sensible size is
@@ -61,6 +85,24 @@ impl Picture {
     }
 }
 
+/// Reads `input`, and fails once it gives more than what is `left`: what
+/// was cut off is no picture.
+struct AtMost<'a, R> {
+    input: &'a mut R,
+    left: u64,
+}
+
+impl<R: Read> Read for AtMost<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let got = self.input.read(buf)?;
+        self.left = self
+            .left
+            .checked_sub(got as u64)
+            .ok_or_else(|| io::Error::other("more than a picture takes"))?;
+        Ok(got)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,5 +127,25 @@ mod tests {
             .unwrap();
         assert!(Picture::open(&huge).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_the_last_picture_of_a_machine_is_kept() {
+        let home = std::env::temp_dir().join(format!("losos-portal-upload-{}", std::process::id()));
+        let kept = |machine: &str| -> Vec<_> {
+            std::fs::read_dir(Picture::uploads(&home, machine))
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name())
+                .collect()
+        };
+        for (machine, name) in [("other", "sea.png"), ("work", "a.png"), ("work", "b.png")] {
+            Picture::receive(&home, machine, name, &mut &b"png"[..]).unwrap();
+        }
+        assert_eq!(kept("work"), ["b.png"]);
+        assert_eq!(kept("other"), ["sea.png"]);
+        // One without end leaves nothing, not even a part of it.
+        assert!(Picture::receive(&home, "work", "c.png", &mut io::repeat(0)).is_err());
+        assert!(kept("work").is_empty());
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

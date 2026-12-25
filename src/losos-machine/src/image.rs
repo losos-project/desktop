@@ -17,9 +17,39 @@ struct Qcow2;
 impl Qcow2 {
     /// The first four bytes of every qcow2 image.
     const MAGIC: &'static [u8] = b"QFI\xfb";
-    /// Where the header keeps the disk's size: a big-endian `u64` at byte 24, in
-    /// every version of the format.
-    const SIZE_AT: usize = 24;
+    /// How much of the header is read: every field below, all big-endian.
+    const HEADER: usize = 80;
+    /// The bit of version 3's incompatible features for an image whose
+    /// contents are in a file of their own.
+    const EXTERNAL_DATA: u64 = 1 << 2;
+
+    /// The size of the disk that `header` describes.
+    ///
+    /// Refuses an image that names another file for libvirt to read. The
+    /// name is whatever the image's maker wrote, and libvirt opens it as
+    /// root, so the machine could be given any disk or file of this host.
+    fn disk_size(header: &[u8]) -> miette::Result<u64> {
+        let number = |at: usize| -> miette::Result<u64> {
+            let bytes = header.get(at..at + 8).and_then(|b| b.try_into().ok());
+            bytes
+                .map(u64::from_be_bytes)
+                .ok_or_else(|| miette!("its qcow2 header is cut short"))
+        };
+        // The version shares its eight bytes with the magic before it.
+        let version = number(0)? & u64::from(u32::MAX);
+        if !matches!(version, 2 | 3) {
+            return Err(miette!("it is a qcow2 image of unknown version {version}"));
+        }
+        let backing_name_at = number(8)?;
+        if backing_name_at != 0 || version == 3 && number(72)? & Self::EXTERNAL_DATA != 0 {
+            return Err(miette!(
+                help = "if you trust where it came from, `qemu-img convert -O qcow2` \
+                        makes a copy that is complete by itself",
+                "it is not complete: it reads the rest of its disk from another file"
+            ));
+        }
+        number(24)
+    }
 }
 
 /// The image a machine's disk is a layer over, already on this host.
@@ -116,8 +146,8 @@ impl Template {
     /// The template `image` is, named `name` or, without one, after the file.
     ///
     /// # Errors
-    /// The image cannot be read, its header is cut short, or no usable name
-    /// comes out of `name` or the file's name.
+    /// The image cannot be read, its header is cut short or names another
+    /// file, or no usable name comes out of `name` or the file's name.
     pub fn from_image(
         image: &Path,
         name: Option<&str>,
@@ -126,20 +156,11 @@ impl Template {
         // Named before links are followed: a template the system ships is a
         // link into the Nix store, whose file name starts with a store hash.
         let name = name.map_or_else(|| Name::of_image(image), str::to_owned);
-        let size_end = Qcow2::SIZE_AT + 8;
-        let opened = Opened::read(image, "image", size_end)?;
+        let opened = Opened::read(image, "image", Qcow2::HEADER)?;
         let (format, disk_size) = if opened.start.starts_with(Qcow2::MAGIC) {
-            let header: [u8; 8] = opened
-                .start
-                .get(size_end - 8..size_end)
-                .and_then(|bytes| bytes.try_into().ok())
-                .ok_or_else(|| {
-                    miette!(
-                        "{} starts like a qcow2 image but its header is cut short",
-                        opened.path.display()
-                    )
-                })?;
-            (DiskFormat::Qcow2, u64::from_be_bytes(header))
+            let size = Qcow2::disk_size(&opened.start)
+                .wrap_err_with(|| format!("cannot use the image {}", opened.path.display()))?;
+            (DiskFormat::Qcow2, size)
         } else {
             (DiskFormat::Raw, opened.file_size)
         };

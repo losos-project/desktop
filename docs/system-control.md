@@ -23,10 +23,10 @@ this image's settings in `nixos/modules/system-control.nix`. The daemon asks
 polkit whether the caller is allowed. polkit asks an administrator, a member
 of `wheel`, to authenticate as themselves, either in derisk's dialog, as
 [polkit and `losos-system`](sign-in.md#polkit-and-losos-system) shows, or on
-the terminal through `pkttyagent` when the session has no agent. The password
-stays valid for a few minutes. Only then does the daemon act, as
-`losos-system` and through systemd, and the journal records who asked for
-what.
+the terminal through `pkttyagent` when the session has no agent. The answer
+counts for a few minutes, only for the same kind of command typed in the same
+terminal window. Only then does the daemon act, as `losos-system` and through
+systemd, and the journal records who asked for what.
 
 The `losos-system` user owns nothing and holds no capability. Everything it
 may do comes from one polkit rule, which lets it manage units without asking,
@@ -38,8 +38,10 @@ has no say.
 A second rule, evaluated last, refuses unit management to everyone else.
 Without it an administrator could still `systemctl restart` a service, or use
 the run0 that systemd itself carries, and become root without going through
-`losos-system`. A third refuses `pkexec`, for everything but GameMode's
-helpers, and `machinectl shell` on the computer itself, for the same reason.
+`losos-system`. A third refuses, for the same reason, `pkexec` for everything
+but GameMode's helpers, systemd's `machinectl`, `importctl` and `portablectl`,
+and changes to the system's own disks through udisks
+([What is refused](privileges.md#what-is-refused)).
 Root is never asked, so the system's own services and the test driver are
 unaffected. Narrower rules placed before it still answer first, such as the one
 in `nixos/modules/disk.nix` that lets an administrator ask for a factory reset

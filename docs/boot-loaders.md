@@ -38,7 +38,7 @@ Each entry is named "LosOS Desktop `<version>`", which is the line in the
 menu and the comment under it. A version that used up its tries says so in
 that name. Limine's own help line offers the arrow keys, Enter to boot,
 `E` to edit an entry, `B` for a blank entry and, on UEFI, `S` for the
-firmware's setup.
+firmware's setup. With Secure Boot on it offers neither `E` nor `B`.
 
 UEFI Limine reads `EFI/BOOT/limine.conf` or `EFI/losos/limine.conf`, the
 file beside the EFI program it was started from, and those copies do not
@@ -215,14 +215,18 @@ kernel and initrd with the command line described above. `if_fw_type` makes
 Limine show only the entries for the firmware it is running on.
 `/limine.conf` is the BIOS copy. `EFI/BOOT/limine.conf` and
 `EFI/losos/limine.conf` are the UEFI copy. The list of UKIs is the same;
-only the serial line differs. An uncounted UKI has an empty try field in
+only the serial lines and the picture's hash differ, and Limine shows no
+picture without a hash while Secure Boot is on.
+An uncounted UKI has an empty try field in
 the scan. The fields are separated with `|`, because a tab would drop that
 empty field and the entry's path would name the wrong file.
 
 The menu's editor is on (`editor_enabled: yes`). `E` opens the highlighted
 entry's lines, `protocol`, `path` and, on a BIOS entry, `cmdline`, and
 F10 or Ctrl+X starts the edited entry for that one boot. A UEFI entry has no
-command line of its own: it starts the UKI with the one built into it.
+command line of its own: it starts the UKI with the one built into it. With
+[Secure Boot](secure-boot.md#while-secure-boot-is-on) on, Limine keeps the
+editor off and starts EFI programs only.
 
 ## Boot counting
 

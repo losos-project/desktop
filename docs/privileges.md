@@ -21,8 +21,8 @@ that asks for an administrator, by having one type their password in
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
 | Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |
-| Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call` |
-| Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call` |
+| Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call`, which asks every time |
+| Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call`, which asks every time |
 | Reset the computer | Settings › System | `systemctl start factory-reset.target`, which asks every time |
 | [Join a company](company.md), or leave it | `losos-login-bridge join\|leave` | its own service, which asks every time |
 | Add, remove or change [someone else's account](users.md) | Settings › Users | `homectl` |
@@ -31,8 +31,9 @@ that asks for an administrator, by having one type their password in
 | Change the computer's name, time zone or language | Terminal | `hostnamectl`, `timedatectl`, `localectl` |
 | Manage the system's machines as a standard user | Machines, `virsh` | libvirt |
 
-An answer counts for a few minutes, except where the table says it asks every
-time.
+Settings asks for each change. In a terminal window, an answer counts for a few
+minutes for the same action in that window, except where the table says it asks
+every time.
 
 ## What an administrator isn't asked for
 
@@ -45,8 +46,9 @@ Whoever is signed in at the screen can, without being asked, restart or shut
 down the computer, restart into the firmware's settings, use security keys and
 smart cards, and pause background work with their own
 [focus mode](focus-mode.md). Members of `networkmanager`, which Setup and
-Settings put new accounts in, can change networks. Everyone can change their
-own account's name, password and security keys.
+Settings put new accounts in, can change networks, but not the computer's name
+or NetworkManager's own settings. Everyone can change their own account's
+name, password and security keys.
 
 ## What is refused
 
@@ -57,10 +59,19 @@ being asked for a password: the error is "Access denied". The exceptions are
 the factory reset and focus mode. [System control](system-control.md) says why,
 and what to use instead.
 
-`pkexec` and `machinectl shell` on the computer itself are refused the same
-way, because either would be a root shell. `pkexec` is in the image for
-GameMode, which sets the processor's governor through it, and it runs nothing
-but GameMode's own helpers.
+These are refused the same way, because each would run an administrator's own
+code as root or write root's files. Root itself, such as libvirt starting a
+machine, is never asked.
+
+- `pkexec`. It is in the image for GameMode, which sets the processor's
+  governor through it, and it runs nothing but GameMode's own helpers.
+- `machinectl`, `importctl` and `portablectl`, and the services behind them.
+  System extensions and portable services can be added only from the
+  [recovery shell](troubleshooting.md#no-one-can-administer-the-machine).
+- udisks changing the system's own disks. A disks app can't format or partition
+  an internal disk, turn on swap, build RAID, LVM or btrfs volumes, change
+  `fstab`, or take ownership of a drive's files.
+  Removable drives still mount, unlock, format and eject as before.
 
 `systemctl --user` works as anywhere else, because your own units run as you.
 

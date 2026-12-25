@@ -158,6 +158,9 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      # For the definition below, written as root: /run/losos-boxes is the
+      # relay's, which could leave a link there for root to follow.
+      RuntimeDirectory = "losos-boxes-dns";
     };
     script = ''
       xml=$(virsh net-dumpxml --inactive default)
@@ -168,9 +171,9 @@ in
       printf '%s\n' "$xml" |
         sed -e "0,/<network/s|<network|<network xmlns:dnsmasq='$ns'|" \
           -e "s|</network>|<dnsmasq:options><dnsmasq:option value='hostsdir=/run/losos-boxes/hosts'/></dnsmasq:options></network>|" \
-          >/run/losos-boxes/network.xml
-      virsh -q net-define /run/losos-boxes/network.xml
-      rm /run/losos-boxes/network.xml
+          >"$RUNTIME_DIRECTORY/network.xml"
+      virsh -q net-define "$RUNTIME_DIRECTORY/network.xml"
+      rm "$RUNTIME_DIRECTORY/network.xml"
       if [ "$(virsh -q net-info default | sed -n 's/^Active: *//p')" = yes ]; then
         if [ -z "$(virsh -q list --name)" ]; then
           virsh -q net-destroy default

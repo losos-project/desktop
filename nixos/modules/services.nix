@@ -14,9 +14,10 @@
   # which NixOS enables already.
   services.journald.settings.Journal.Storage = "persistent";
 
-  # Containers, VMs and portable services: systemd-nspawn, systemd-vmspawn,
-  # machined, importd and portabled are all in the systemd package NixOS ships,
-  # present but not started until someone asks.
+  # systemd-nspawn, systemd-vmspawn, machined, importd and portabled are all in
+  # the systemd package NixOS ships, and start when something calls them.
+  # polkit refuses everyone but root (system-control.nix). libvirtd, which is
+  # root, registers its machines with machined.
   #
   # System and configuration extensions, merged at boot if any are installed.
   # On this OS /usr holds little but the Nix store, so a sysext can add
@@ -28,10 +29,11 @@
   systemd.services.systemd-sysext.wantedBy = [ "sysinit.target" ];
   systemd.services.systemd-confext.wantedBy = [ "sysinit.target" ];
 
-  # Where a person drops an extension, on a root partition that first boot
-  # created empty. /var/lib/portables and /var/lib/machines used to be listed
-  # here too; NixOS installs systemd's own portables.conf and
-  # systemd-nspawn.conf, which create both with the same modes.
+  # Where root drops an extension, from the recovery shell, on a root
+  # partition that first boot created empty. /var/lib/portables and
+  # /var/lib/machines used to be listed here too; NixOS installs systemd's own
+  # portables.conf and systemd-nspawn.conf, which create both with the same
+  # modes.
   systemd.tmpfiles.settings."10-losos" = {
     "/var/lib/extensions".d.mode = "0755";
     "/var/lib/confexts".d.mode = "0755";
