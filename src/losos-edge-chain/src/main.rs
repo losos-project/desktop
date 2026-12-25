@@ -94,7 +94,7 @@ fn serve(args: &Args) -> Result<()> {
         // in a copy, and the gateway carries one person's apps.
         let spawned = std::thread::Builder::new()
             .name("connection".into())
-            .spawn(move || carry(client, listen, tor, &config));
+            .spawn(move || carry(&client, listen, tor, &config));
         if let Err(e) = spawned {
             warn!("no thread for a connection: {e}");
         }
@@ -102,9 +102,9 @@ fn serve(args: &Args) -> Result<()> {
     Ok(())
 }
 
-fn carry(client: TcpStream, listen: SocketAddr, tor: SocketAddr, config: &Path) {
+fn carry(client: &TcpStream, listen: SocketAddr, tor: SocketAddr, config: &Path) {
     let Ok(peer) = client.peer_addr() else { return };
-    let dst = match original_dst(&client) {
+    let dst = match original_dst(client) {
         Ok(d) if may_leave(d, listen) => d,
         Ok(d) => {
             warn!(%peer, dst = %d, "not a redirected connection, closed");
@@ -133,5 +133,5 @@ fn carry(client: TcpStream, listen: SocketAddr, tor: SocketAddr, config: &Path) 
     };
     debug!(%peer, %dst, "through the edge");
     let _ = client.set_nodelay(true);
-    splice(&client, &out);
+    splice(client, &out);
 }

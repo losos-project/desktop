@@ -16,6 +16,9 @@ pub enum Target {
 
 /// The client half of RFC 1928's greeting with RFC 1929's username and
 /// password, the only method offered.
+///
+/// # Errors
+/// If the stream fails, a field is over 255 bytes, or the proxy refuses them.
 pub fn authenticate(
     stream: &mut (impl Read + Write),
     username: &str,
@@ -50,6 +53,9 @@ fn push_field(out: &mut Vec<u8>, field: &[u8]) -> io::Result<()> {
 }
 
 /// RFC 1928's CONNECT. On success the stream carries the connection.
+///
+/// # Errors
+/// If the stream fails, the name is over 255 bytes, or the proxy cannot connect.
 pub fn connect(stream: &mut (impl Read + Write), target: &Target) -> io::Result<()> {
     let mut request = vec![5, 1, 0];
     let port = match target {
@@ -96,7 +102,7 @@ pub fn connect(stream: &mut (impl Read + Write), target: &Target) -> io::Result<
         other => {
             return Err(invalid(format!(
                 "the proxy answered with address type {other}"
-            )))
+            )));
         }
     };
     let mut bound = vec![0u8; rest];
@@ -110,6 +116,7 @@ fn refused(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error 
 
 /// RFC 1928's reply codes, and Tor's own for onion services
 /// (tor's doc/socks-extensions.txt), in words for the log.
+#[must_use]
 pub fn reply(code: u8) -> &'static str {
     match code {
         1 => "general failure",
