@@ -17,10 +17,10 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use losos_machines::{Machine, Machines};
 use miette::{miette, Context, IntoDiagnostic, Result};
 use vsock::VsockStream;
 
-use crate::machines::Machine;
 use crate::relay::{active_person, as_person};
 use crate::Person;
 
@@ -43,8 +43,11 @@ impl Window {
     pub fn route(self) -> Result<()> {
         let peer = VsockStream::from(self.guest).peer_addr();
         let cid = peer.into_diagnostic()?.cid();
-        let machine =
-            Machine::at(cid).ok_or_else(|| miette!("refused: no machine has address {cid}"))?;
+        let machine = Machines::look()
+            .and_then(|machines| machines.at(cid))
+            .into_diagnostic()
+            .wrap_err_with(|| format!("refused: cannot tell which machine has address {cid}"))?
+            .ok_or_else(|| miette!("refused: no machine has address {cid}"))?;
         let person = Self::person(&machine, Person::named, active_person)
             .ok_or_else(|| miette!("refused: {} is for nobody signed in", machine.name))?;
         let error = as_person(&person, &["window".as_ref(), machine.name.as_ref()]).exec();

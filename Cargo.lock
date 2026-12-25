@@ -4602,6 +4602,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "crossbeam-channel",
+ "losos-machines",
  "miette",
  "rustls",
  "serde",
@@ -4617,6 +4618,7 @@ name = "losos-boxes"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
+ "losos-machines",
  "miette",
  "serde_json",
  "tracing",
@@ -4717,7 +4719,7 @@ dependencies = [
 [[package]]
 name = "losos-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1"
+source = "git+https://github.com/losos-project/common?rev=da1b86e07cec90475145199700ec552d6047d2f1#da1b86e07cec90475145199700ec552d6047d2f1"
 
 [[package]]
 name = "losos-login-bridge"
@@ -4753,12 +4755,22 @@ dependencies = [
 name = "losos-machine-labels"
 version = "0.1.0"
 dependencies = [
+ "losos-machines",
  "miette",
  "roxmltree 0.21.3",
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "losos-machines"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=da1b86e07cec90475145199700ec552d6047d2f1#da1b86e07cec90475145199700ec552d6047d2f1"
+dependencies = [
+ "losos-libvirt",
+ "roxmltree 0.21.3",
 ]
 
 [[package]]
@@ -4781,6 +4793,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "libc",
+ "losos-machines",
  "miette",
  "serde",
  "serde_json",
@@ -4794,6 +4807,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "libc",
+ "losos-machines",
  "miette",
  "serde",
  "serde_json",
@@ -4853,6 +4867,7 @@ name = "losos-tokens"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
+ "losos-machines",
  "miette",
  "nix 0.31.4",
  "tracing",

@@ -12,6 +12,9 @@ name = "losos-tokens"
 path = "src/main.rs"
 
 [dependencies]
+# Which machine is calling, whatever runs it: the code LosOS and LosOS
+# Desktop share.
+losos-machines = { git = "https://github.com/losos-project/common", rev = "da1b86e07cec90475145199700ec552d6047d2f1" }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }

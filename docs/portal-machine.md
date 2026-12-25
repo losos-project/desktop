@@ -10,8 +10,9 @@ That holds for the host's apps and for the apps in every machine,
 Flatpak's among them.
 
 sys-portal is a small NixOS machine booted from the host's store, like
-the other [service machines](network-machine.md). It is hidden from the
-Machines app. Its dialogs are GTK's file chooser and access dialog and
+the other [service machines](network-machine.md), but its systemd unit runs it
+[without libvirt](hypervisor.md#a-machine-without-libvirt). It is hidden from
+the Machines app. Its dialogs are GTK's file chooser and access dialog and
 derisk's own, and they show on the desktop as windows like any machine's.
 
 ## How a request gets there
@@ -22,7 +23,7 @@ derisk's own, and they show on the desktop as windows like any machine's.
    It hands the request to the host's relay, over a socket on the host and
    over vsock from a machine.
 3. The relay, `losos-portal-relay.service`, knows which machine asks from
-   the vsock address libvirt gave it. On the host it takes requests only
+   its vsock address. On the host it takes requests only
    from the person whose session is in front. It starts sys-portal if it
    is not running and passes the request on.
 4. In sys-portal, `losos-portal serve` puts the request to GTK's or
@@ -46,6 +47,10 @@ compositor.
 sys-portal runs for the person in front. The relay shares their home and
 the folder their drives are mounted in into it, at the same paths as on
 the host. A file picked for an app on the host is just that file.
+
+Each of the two folders is served by a virtiofsd that runs as the person
+(`losos-portal-home@` and `losos-portal-media@`), and that stops with the
+machine.
 
 So sys-portal can read and change everything in that home, and counts as
 the person. What it protects is the host and the other people on it.

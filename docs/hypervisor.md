@@ -8,9 +8,10 @@ hardware and the desktop: the kernel, systemd, libvirt, derisk and the host's
 settings. Your apps are meant to run in machines. Each machine has a colour
 label, and its windows carry that colour.
 
-[libvirt](https://libvirt.org) is the only control plane. Nothing in the OS
-starts QEMU itself or keeps its own list of machines. `losos-machine`, virsh and
-virt-manager all talk to `qemu:///system` and see the same machines.
+[libvirt](https://libvirt.org) runs the machines. `losos-machine`, virsh and
+virt-manager all talk to `qemu:///system` and see the same machines. The one
+exception is the [portal machine](portal-machine.md), whose QEMU
+[systemd starts](#a-machine-without-libvirt).
 
 ## The host
 
@@ -62,6 +63,35 @@ virt-manager all talk to `qemu:///system` and see the same machines.
 
 All of this is state under `/var/lib/libvirt` and `/run/libvirt` on the root
 partition. The verity `/usr` and the [update model](systemd.md) stay the same.
+
+## A machine without libvirt
+
+A service machine with `libvirt = false` in `losos.serviceMachines` is run by
+its systemd unit, `losos-service-machine-<name>`
+(`nixos/modules/service-machine-qemu.nix`). It is for a machine with no network
+card and no disk. sys-portal is the only one.
+
+- QEMU runs as a user that only this machine has, `losos-vm-<name>`, with no
+  capabilities, no network and no sight of a home. It can't write outside its
+  own `/tmp`. Every other machine's QEMU shares `qemu-libvirtd`.
+- Of the devices, it can open only `/dev/kvm`. systemd opens
+  `/dev/vhost-vsock` for it, so the unit is the only way to a vsock address. The
+  kernel gives an address to one machine at a time.
+- Before QEMU starts, root puts the machine's definition in
+  `/run/losos-machines`, and removes it once QEMU has ended, also when it was
+  killed. The definition is written the way libvirt writes one.
+- There is no QMP or monitor socket, so nothing can change the machine while it
+  runs. Stopping the unit ends QEMU at once.
+- A folder the machine may write comes from virtiofsd, over a socket that only
+  `losos-vm-<name>` may open. For sys-portal, virtiofsd runs as the person.
+
+The host's services ask one Rust crate, `losos-machines` from
+`losos-project/common`, which machine is calling. It looks in
+`/run/losos-machines` and in libvirt. When both name a machine for one address,
+or libvirt can't be asked, it names none, and the caller is refused.
+
+`nixos/tests/unit-machine.nix` tests all of this but what sys-portal does once
+it is up, which `nixos/tests/portal-machine.nix` tests.
 
 ## Machines
 

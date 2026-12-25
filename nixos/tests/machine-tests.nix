@@ -25,6 +25,9 @@ in
   # No QEMU is root, and the OS's machines still read the host's folders they
   # are handed, and the disks an older LosOS left them (qemu-user.nix).
   qemu-user = run ./qemu-user.nix;
+  # A machine that its unit runs without libvirt: a user of its own, nothing it
+  # does not need, and an address nobody else gets (unit-machine.nix).
+  unit-machine = run ./unit-machine.nix;
   # The portal machine: a host app's request starts it, an app in
   # another machine gets a copy of the file picked for it and saves
   # it back to the host, and it stops when idle (portal-machine.nix).

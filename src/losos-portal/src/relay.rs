@@ -29,6 +29,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use losos_machines::Machines;
 use miette::{Context, IntoDiagnostic, Result};
 use tracing::{debug, info, warn};
 use vsock::{VsockListener, VMADDR_CID_ANY};
@@ -38,7 +39,6 @@ pub use caller::active_person;
 
 use self::caller::{peer_uid, Bound, Caller};
 use crate::grants::Grants;
-use crate::machines::Machine;
 use crate::slots::{Shares, Slots};
 use crate::{PORTAL_CID, RELAY_PORT, RELAY_SOCKET};
 
@@ -146,8 +146,8 @@ pub fn run(config: Config) -> Result<()> {
                 let mut bound = Bound::Anyone;
                 let caller = match cid {
                     PORTAL_CID => Caller::Portal,
-                    cid => match Machine::at(cid) {
-                        Some(found) if found.name != relay.config.machine => {
+                    cid => match Machines::look().and_then(|machines| machines.at(cid)) {
+                        Ok(Some(found)) if found.name != relay.config.machine => {
                             if let Some(owner) = &found.person {
                                 if active_person().is_none_or(|p| &p.name != owner) {
                                     warn!(machine = %found.name, %owner, "refused: its person is not in front");
@@ -157,8 +157,12 @@ pub fn run(config: Config) -> Result<()> {
                             }
                             Caller::Machine(found)
                         }
-                        _ => {
+                        Ok(_) => {
                             warn!(cid, "refused: no machine has this address");
+                            return;
+                        }
+                        Err(e) => {
+                            warn!(cid, error = %e, "refused: cannot tell which machine asks");
                             return;
                         }
                     },
