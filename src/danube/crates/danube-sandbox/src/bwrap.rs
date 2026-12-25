@@ -1,10 +1,10 @@
 //! Reading a [`Plan`] from the arguments WebKit gives bwrap.
 
 use std::collections::VecDeque;
-use std::fs::File;
 use std::io::Read;
-use std::os::fd::{FromRawFd, RawFd};
+use std::os::fd::RawFd;
 
+use crate::inherited::Inherited;
 use crate::{Access, Error, Op, Plan, Unshare};
 
 fn take_fd(arg: &str) -> Result<RawFd, Error> {
@@ -16,11 +16,10 @@ fn take_fd(arg: &str) -> Result<RawFd, Error> {
 
 /// Reads all of an inherited descriptor and closes it.
 fn read_fd(fd: RawFd) -> Result<Vec<u8>, Error> {
-    // SAFETY: WebKit passed us this descriptor to read, and nothing else
-    // here uses it.
-    let mut file = unsafe { File::from_raw_fd(fd) };
     let mut out = Vec::new();
-    file.read_to_end(&mut out)
+    Inherited(fd)
+        .take()
+        .and_then(|mut file| file.read_to_end(&mut out))
         .map_err(|e| Error::Read(format!("descriptor {fd}"), e))?;
     Ok(out)
 }

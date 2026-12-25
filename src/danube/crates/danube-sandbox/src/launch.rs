@@ -14,17 +14,22 @@ mod mounts;
 
 use std::collections::BTreeSet;
 use std::ffi::CString;
-use std::io::IoSlice;
-use std::os::fd::{AsRawFd, FromRawFd, RawFd};
+use std::io::{IoSlice, Write};
+use std::os::fd::{AsRawFd, RawFd};
 use std::process::ExitCode;
 
 use hakoniwa::Stdio;
 use libc::sock_filter;
+use nix::fcntl::{fcntl, FcntlArg};
+use nix::sys::prctl::set_pdeathsig;
+use nix::sys::signal::Signal;
 use nix::sys::socket::{
     sendmsg, socketpair, AddressFamily, ControlMessage, MsgFlags, SockFlag, SockType,
 };
+use nix::unistd::close;
 use tracing::debug;
 
+use crate::inherited::Inherited;
 use crate::{Error, Plan};
 use container::container;
 use enter::enter;
@@ -45,8 +50,7 @@ fn open_fds(skip: &[RawFd]) -> Vec<RawFd> {
         .collect();
     // The directory listing's own descriptor is closed by now; drop any
     // number that no longer refers to anything.
-    // SAFETY: F_GETFD only inspects the descriptor table.
-    fds.retain(|fd| unsafe { libc::fcntl(*fd, libc::F_GETFD) } != -1);
+    fds.retain(|fd| fcntl(*fd, FcntlArg::F_GETFD).is_ok());
     fds.into_iter().collect()
 }
 
@@ -76,8 +80,7 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     // The launcher dies with whoever started it (WebKit, or the desktop
     // for the whole browser), and Hakoniwa makes the container die with
     // the launcher, so nothing outlives its parent.
-    // SAFETY: prctl on this process.
-    unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) };
+    let _ = set_pdeathsig(Signal::SIGKILL);
 
     let carried = if plan.no_inherited_fds {
         Vec::new()
@@ -145,18 +148,15 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     // The sandbox has its copies; ours would keep WebKit's IPC socket open
     // after the web process died.
     for fd in &carried {
-        // SAFETY: closing descriptors this process owns and no longer uses.
-        unsafe { libc::close(*fd) };
+        let _ = close(*fd);
     }
 
     if let Some(fd) = plan.info_fd {
         // xdg-desktop-portal reads this to map the sandbox's PIDs.
-        // SAFETY: WebKit gave us this descriptor to write.
-        let mut file = unsafe { std::fs::File::from_raw_fd(fd) };
-        let _ = std::io::Write::write_all(
-            &mut file,
-            format!("{{\"child-pid\": {}}}\n", child.id()).as_bytes(),
-        );
+        let info = format!("{{\"child-pid\": {}}}\n", child.id());
+        let _ = Inherited(fd)
+            .take()
+            .and_then(|mut file| file.write_all(info.as_bytes()));
     }
 
     let status = child.wait().map_err(Error::Spawn)?;
