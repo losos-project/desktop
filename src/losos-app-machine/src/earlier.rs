@@ -7,6 +7,7 @@ use std::time::Duration;
 use miette::{Result, bail};
 use rustix::process::{Pid, Signal, kill_process};
 
+use crate::hold::Kept;
 use crate::instance::Instance;
 use crate::names::AppId;
 use crate::person::Person;
@@ -15,6 +16,7 @@ use crate::person::Person;
 #[derive(Debug)]
 pub struct Earlier<'a> {
     person: &'a Person,
+    app: &'a AppId,
     launchers: Vec<u32>,
     /// Whether that is the one the desktop opened ahead of time: there is no
     /// other beside it.
@@ -22,12 +24,13 @@ pub struct Earlier<'a> {
 }
 
 impl<'a> Earlier<'a> {
-    pub fn of(person: &'a Person, app: &AppId) -> Self {
+    pub fn of(person: &'a Person, app: &'a AppId) -> Self {
         let mut launchers = Instance::running(person, app);
         launchers.retain(|launcher| *launcher != std::process::id());
         Self {
             waits: !launchers.is_empty() && person.waiting(app).exists(),
             launchers,
+            app,
             person,
         }
     }
@@ -65,6 +68,8 @@ impl<'a> Earlier<'a> {
                 tracing::warn!("the app that waited does not end");
                 continue;
             }
+            // Its network, stopped, would not notice and stay for ever.
+            Kept::left_by(self.person, self.app, launcher);
             Instance::forget(self.person, launcher);
         }
     }
