@@ -43,7 +43,7 @@ have one for their maker's own program, and they stay.
 ## The router
 
 `losos-peripherals serve` (`src/losos-peripherals`,
-`nixos/modules/peripherals.nix`) runs on the host as
+`nixos/modules/peripherals-router.nix`) runs on the host as
 `losos-peripherals.service`. It reads the kernel's device events from netlink
 before udev acts on them, and moves each device one of two ways:
 
