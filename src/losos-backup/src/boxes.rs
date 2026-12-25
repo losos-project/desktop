@@ -24,10 +24,10 @@
 use std::{
     io,
     net::{IpAddr, SocketAddr},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Arc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use base64::Engine;
@@ -38,7 +38,7 @@ use rustls::{
     DigitallySignedStruct, SignatureScheme,
 };
 use sha2::{Digest, Sha256};
-use tracing::{debug, info};
+use tracing::debug;
 
 use crate::Error;
 
@@ -156,6 +156,12 @@ pub fn offered(hosts_dir: &Path) -> Vec<String> {
     names
 }
 
+/// Where the relay's hosts files are; `LOSOS_BACKUP_HOSTS_DIR` moves it
+/// for tests.
+pub fn hosts_dir() -> PathBuf {
+    std::env::var_os("LOSOS_BACKUP_HOSTS_DIR").map_or_else(|| HOSTS_DIR.into(), Into::into)
+}
+
 /// The template losos-machine recorded in a machine's libvirt definition
 /// (`<pm:template name='losos-boxes' .../>`).
 pub fn machine_template(xml: &str) -> Option<&str> {
@@ -220,35 +226,6 @@ pub fn machine_command(verb: &str, name: &str) -> Result<(), Error> {
             last.unwrap_or("no reason given").trim()
         )))
     }
-}
-
-/// Starts the first stopped LosOS boxes machine and waits until it lists
-/// `name`. Returns the route and the machine started, which the run stops
-/// again; or why it could not.
-pub fn start_machine_for(name: &str, hosts_dir: &Path) -> Result<(Route, String), Error> {
-    let all = machines();
-    let Some(machine) = all.iter().find(|m| !machine_running(m)) else {
-        return Err(Error::new(if all.is_empty() {
-            "This computer reaches LosOS boxes through a LosOS boxes machine, and has none. Make one in Machines from the losos-boxes template."
-                .to_owned()
-        } else {
-            format!("The LosOS boxes machine is running and does not see {name}.")
-        }));
-    };
-    info!(%machine, "starting the LosOS boxes machine to reach the box");
-    machine_command("start", machine)?;
-    let deadline = Instant::now() + MACHINE_WAIT;
-    while Instant::now() < deadline {
-        if let Ok(route) = find(name, hosts_dir) {
-            return Ok((route, machine.clone()));
-        }
-        std::thread::sleep(Duration::from_secs(2));
-    }
-    let _ = machine_command("stop", machine);
-    Err(Error::new(format!(
-        "The LosOS boxes machine {machine} did not see {name} within {} minutes.",
-        MACHINE_WAIT.as_secs() / 60
-    )))
 }
 
 /// An agent whose every connection goes to `route`'s address, whatever

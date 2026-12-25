@@ -18,6 +18,7 @@ mod direct;
 pub mod forge;
 pub mod login;
 pub mod run;
+pub mod start;
 pub mod walk;
 
 use std::fmt;

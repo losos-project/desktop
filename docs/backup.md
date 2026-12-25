@@ -155,8 +155,10 @@ LosOS boxes machine is running. In that case a run starts the person's LosOS
 boxes machine with `losos-machine start`, waits up to five minutes for it to see
 the box, and stops it again afterwards. A run never goes around the machine
 to reach the box. Only an administrator may start a machine on
-`qemu:///system`, so for anyone else the machine has to be running already. A
-system without the directory has no machines and reaches the box by name through resolved's mDNS.
+`qemu:///system` without a password, so for anyone else an hourly run waits for
+the machine to be running: it never opens a password dialog by itself. **Back
+up now** does, and an administrator can answer it. A system without the
+directory has no machines and reaches the box by name through resolved's mDNS.
 
 ## Where things are kept
 
