@@ -3,7 +3,8 @@
 // message handler, so a page reaches Danube through the bridge alone, and
 // an embedded frame, which has no bridge, cannot reach it at all. The
 // request and answer cross the two worlds as event details, which stay
-// strings.
+// strings. The page writes the request, but which page it is, this world
+// says: `origin` is always this document's own.
 (() => {
   const REQUEST = "danube-webauthn-request";
   const ANSWER = "danube-webauthn-answer";
@@ -16,13 +17,14 @@
 
   document.addEventListener(REQUEST, (event) => {
     if (typeof event.detail !== "string") return;
-    let id;
+    let request;
     try {
-      ({ id } = JSON.parse(event.detail));
+      request = { ...JSON.parse(event.detail), origin: location.origin };
     } catch {
       return;
     }
-    handler.postMessage(event.detail).then(
+    const { id } = request;
+    handler.postMessage(JSON.stringify(request)).then(
       (reply) => {
         // A cancel has nothing to answer: the page has rejected already.
         if (reply === "{}") return;

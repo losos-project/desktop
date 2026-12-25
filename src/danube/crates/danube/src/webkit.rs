@@ -16,6 +16,7 @@ use std::ptr::{self, NonNull};
 
 use crate::ffi::*;
 
+mod address;
 mod context;
 pub mod gpc;
 
@@ -917,10 +918,6 @@ impl WebView {
 
     pub fn stop_loading(&self) {
         unsafe { webkit_web_view_stop_loading(self.as_ptr()) }
-    }
-
-    pub fn uri(&self) -> String {
-        unsafe { string(webkit_web_view_get_uri(self.as_ptr())) }.unwrap_or_default()
     }
 
     pub fn title(&self) -> String {
