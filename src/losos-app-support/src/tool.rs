@@ -1,4 +1,4 @@
-//! Running the person's own `podman`, `systemctl` and `xdg-open`.
+//! Running the person's own `podman` and `systemctl`.
 
 use std::{
     ffi::OsStr,

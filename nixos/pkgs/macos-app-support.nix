@@ -35,12 +35,12 @@
   gawk,
   jq,
   libnotify,
+  losos-container-close,
   losos-container-download,
   losos-container-pull,
   podman-compose,
   puredarwin,
   systemd,
-  xdg-utils,
   image ? (import ./container-images.nix { inherit lib; }).macos,
 }:
 
@@ -117,7 +117,6 @@ let
       puredarwin
       share
       systemd
-      xdg-utils
       # Podman is the person's own, from the image's PATH, beside the
       # setuid newuidmap it needs.
       podman-compose
@@ -198,7 +197,7 @@ let
           ${compose} > "$compose.new"
         mv "$compose.new" "$compose"
 
-        notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in the browser for its Setup Assistant."
+        notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in a window for its Setup Assistant."
         losos-container-pull ${image} "$state"
         # A copy, as the container outlives this image's store.
         install -m 0755 ${losos-container-download} "$state/download"
@@ -213,10 +212,7 @@ let
       # Until it is set up, macOS's own screen, for its Setup Assistant and
       # the one command that installs the app server.
       if [ -e "$state/unfinished" ]; then
-        until viewer=$(podman port -- macOS 2> /dev/null | awk '$1 == "8006/tcp" { print $3 }') && [ -n "$viewer" ]; do
-          sleep 2
-        done
-        xdg-open "http://$viewer/" || true
+        systemd-run --user --collect --quiet --slice=app.slice -- losos-app-support macos screen || true
         notify "Finish setting up macOS" "When macOS's Setup Assistant is done, open Terminal there and run: sudo mount_9p shared && /Volumes/shared/install"
       fi
 
@@ -253,10 +249,13 @@ let
       losos-app-support
       choose
       puredarwin
+      losos-container-close
       # Podman comes from the image's PATH, as above.
       podman-compose
     ];
     text = ''
+      # Before anything that may start its container.
+      [[ ''${1:-} =~ ^(status|stop|screen)$ ]] || losos-container-close macos-app-support macOS || true
       case ''${1:-} in
         choose) macos-app-support-choose forget && exec losos-app-support macos setup ;;
         status | setup | start | stop | screen) exec losos-app-support macos "$1" ;;

@@ -44,7 +44,7 @@ For macOS, the unit then goes on:
    container, Apple's recovery and installer, macOS, and the tools the app
    server is built with. A disk that fills later pauses macOS, [as it does
    Windows](windows-apps.md#the-first-time).
-5. macOS's own screen opens in the browser, for its Setup Assistant.
+5. macOS's own screen opens in a window, for its Setup Assistant.
 
 A setup that a restart or signing out cuts off goes on at the next sign-in,
 [as Windows' does](windows-apps.md#the-first-time), and opens macOS's screen
@@ -110,8 +110,10 @@ decodes it here through VA-API where it can.
 The container uses QEMU's user network. Only the server's port, 7180, goes
 into macOS, and it is bound here on 127.0.0.1, so nothing else on the
 network reaches the server. The token keeps out anything else on this
-computer. The web viewer, on port 8006 inside the container, goes to a free
-port on 127.0.0.1.
+computer. macOS's screen is on no port here: its window reaches it inside
+Podman's own network, [as Windows' does](windows-apps.md#its-screen), and a
+container that still has the port is made again without it the same way, with
+macOS's disk kept.
 
 ## PureDarwin
 

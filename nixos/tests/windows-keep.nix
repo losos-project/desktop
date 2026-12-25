@@ -8,12 +8,18 @@
 
 let
   stub = name: text: pkgs.writeShellScriptBin name text;
+  podman = stub "podman" ''
+    case "$1 $2" in
+      "ps --all") echo Windows ;;
+      "inspect --format") cat "$HOME/container" 2> /dev/null ;;
+      "container rm") rm "$HOME/container" ;;
+    esac
+  '';
+  close = pkgs.callPackage ../pkgs/container-close.nix {
+    podman-compose = stub "podman-compose" "echo \"$*\" > \"$HOME/made\"";
+  };
   windows-app-support = pkgs.callPackage ../pkgs/windows-app-support.nix {
-    podman = stub "podman" ''
-      case "$1 $2" in
-        "ps --all") echo Windows ;;
-      esac
-    '';
+    inherit podman;
     losos-app-support = stub "losos-app-support" ''
       case $2 in
         ready | wait) test -e "$HOME/up" ;;
@@ -31,6 +37,7 @@ let
         "mkdir -p $out/bin; touch $out/bin/s.exe $out/bin/s.dll";
     libnotify = stub "notify-send" "true";
     podman-compose = stub "podman-compose" "exit 1";
+    losos-container-close = close;
     losos-container-pull = stub "losos-container-pull" "exit 1";
     losos-container-download = pkgs.emptyFile;
   };
@@ -46,6 +53,9 @@ pkgs.runCommand "losos-windows-keep"
       windows-app-support
       windows-app-support.keep
       dockur-starts
+      close
+      podman
+      pkgs.jq
     ];
   }
   ''
@@ -102,5 +112,27 @@ pkgs.runCommand "losos-windows-keep"
     touch "$HOME/stopped"
     ! windows-app-support open notepad
     is "$(files)" "custom.iso data.img setup.img win11x64.iso windows.base windows.rom"
+
+    # A container that published Windows' screen is made again without, from
+    # the answers it had, once it is stopped and its Windows would boot.
+    published() {
+      windows "$1"
+      compose=$HOME/.local/state/windows-app-support/compose.yml
+      mkdir -p "$(dirname "$compose")"
+      echo '{"services":{"windows":{"image":"i","environment":{"LANGUAGE":"Slovak"},"ports":["127.0.0.1::8006","127.0.0.1:7181:7180"],"volumes":["'"$storage"':/storage"]}}}' > "$compose"
+      echo "$2 {\"7180/tcp\":[{}],\"8006/tcp\":[{}]}" > "$HOME/container"
+    }
+    published installed exited
+    touch "$storage/windows.boot"
+    windows-app-support start
+    is "$(cat "$HOME/made")" "--in-pod=false --file $compose up --no-start"
+    is "$(jq -c '.services.windows | [.environment.LANGUAGE, .ports]' "$compose")" '["Slovak",["127.0.0.1:7181:7180"]]'
+    for state in running exited; do
+      published "left-$state" "$state"
+      [ "$state" = exited ] || touch "$storage/windows.boot"
+      losos-container-close windows-app-support Windows
+      [ -e "$HOME/container" ]
+      [ ! -e "$HOME/made" ]
+    done
     touch $out
   ''

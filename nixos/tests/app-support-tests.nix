@@ -11,6 +11,7 @@ in
   macos-apps = run ./macos-apps.nix;
   container-download = run ./container-download.nix;
   app-support-lifetime = run ./app-support-lifetime.nix;
+  app-support-screen = run ./app-support-screen.nix;
   windows-keep = import ./windows-keep.nix { inherit pkgs; };
   macos-shared-folder = import ./macos-shared-folder.nix { inherit pkgs; };
   puredarwin-network = import ./puredarwin-network.nix { inherit pkgs; };

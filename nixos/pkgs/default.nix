@@ -150,6 +150,7 @@ in
   # image, the guest's system) that outlast a network that goes away.
   losos-app-support = callWithMold ./losos-app-support.nix { };
   losos-container-pull = final.callPackage ./container-pull.nix { };
+  losos-container-close = final.callPackage ./container-close.nix { };
   losos-container-download = final.callPackage ./container-download.nix { };
   # Windows app support (windows-apps.nix), set up without asking anything.
   windows-app-support = final.callPackage ./windows-app-support.nix { };
