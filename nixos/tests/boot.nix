@@ -140,10 +140,13 @@ in
           machine.fail(
               "userdbctl user --disposition=regular --no-legend --boundaries=no | grep -q ."
           )
-          machine.succeed(
+          # homectl waits two minutes, and a busy runner can take longer;
+          # homed goes on making the home then.
+          machine.execute(
               "NEWPASSWORD=correct-horse homectl create alice --storage=luks "
               "--disk-size=256M --member-of=wheel --enforce-password-policy=no"
           )
+          machine.wait_until_succeeds("homectl inspect alice | grep -q 'State: inactive'")
           machine.succeed("userdbctl user alice | grep -q 'Storage: luks'")
           # glibc's NSS reaches nss-systemd through the configured nscd
           # forwarder, so homed users must be visible to ordinary lookups.

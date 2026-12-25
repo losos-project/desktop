@@ -38,9 +38,12 @@ writeShellApplication {
       *:*) host=''${registry%:*} port=''${registry##*:} ;;
       *) host=$registry port=443 ;;
     esac
+    # A minute, as the name alone can take 20 seconds: that long is a
+    # resolver waited for which gives IPv4 addresses and never answers for
+    # IPv6 ones. Podman gets through there, so this has to as well.
     reachable() {
       # shellcheck disable=SC2016 # the inner shell reads them
-      timeout 10 bash -c ': < "/dev/tcp/$1/$2"' _ "$host" "$port" 2> /dev/null
+      timeout 60 bash -c ': < "/dev/tcp/$1/$2"' _ "$host" "$port" 2> /dev/null
     }
     give_up() {
       echo "$1" | tee "$state/problem" >&2

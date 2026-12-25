@@ -27,6 +27,7 @@
 
 let
   libvirt = config.virtualisation.libvirtd.package;
+  watch = import ./service-machine-watch.nix { inherit pkgs libvirt; };
   stateDir = name: "/var/lib/losos-service-machines/${name}";
   # The same UUID at every definition: libvirt takes a definition without
   # one as a new domain, and refuses it while the old one of that name
@@ -192,7 +193,14 @@ let
   unit = name: machine: {
     description = machine.title;
     requires = [ "libvirtd.service" ];
-    after = [ "libvirtd.service" ];
+    # libvirt-guests saves what runs at shutdown and starts it again at boot,
+    # for a person's own machines. After it, this one is stopped before that
+    # looks; beside it, both started the machine and this unit failed, which
+    # also cost the start its good mark (boot.nix).
+    after = [
+      "libvirtd.service"
+      "libvirt-guests.service"
+    ];
     path = [
       libvirt
       pkgs.qemu-utils
@@ -235,7 +243,11 @@ let
           { print }
         ' > "$run/domain.xml"
       virsh -q define "$run/domain.xml" >/dev/null
-      [ "$(virsh -q domstate ${name})" = running ] || virsh -q start ${name}
+      if [ "$(virsh -q domstate ${name})" != running ]; then
+        # Never from a saved state, which is the definition before this one.
+        virsh -q managedsave-remove ${name}
+        virsh -q start ${name}
+      fi
     '';
     # Asked to shut down, then stopped if it has not within half a minute.
     preStop = ''
@@ -245,41 +257,6 @@ let
         sleep 1
       done
       virsh -q destroy ${name} || true
-    '';
-  };
-  # Follows the machine while its unit is started, and does what it says
-  # when the machine stops without the unit being stopped.
-  watch = name: machine: {
-    description = "Follow ${machine.title}";
-    bindsTo = [ "losos-service-machine-${name}.service" ];
-    after = [ "losos-service-machine-${name}.service" ];
-    wantedBy = [ "losos-service-machine-${name}.service" ];
-    path = [
-      libvirt
-      pkgs.systemd
-      pkgs.coreutils
-    ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
-    serviceConfig.Restart = "on-failure";
-    script = ''
-      while :; do
-        while [ "$(virsh -q domstate ${name} 2>/dev/null)" = running ]; do
-          sleep 2
-        done
-        ${
-          if machine.whenStopped == "restart" then
-            ''
-              echo "${name} stopped; starting it again"
-              sleep 1
-              virsh -q start ${name} || sleep 5
-            ''
-          else
-            ''
-              echo "${name} stopped"
-              exec systemctl stop --no-block losos-service-machine-${name}.service
-            ''
-        }
-      done
     '';
   };
 in
@@ -400,7 +377,20 @@ in
       ) config.losos.serviceMachines
       // lib.mapAttrs' (
         name: machine: lib.nameValuePair "losos-service-machine-${name}-watch" (watch name machine)
-      ) config.losos.serviceMachines;
+      ) config.losos.serviceMachines
+      // {
+        # Its list of what ran at shutdown can still name these machines: a
+        # version before the ordering above left it, or one's unit had failed.
+        # Started from it, one fails its unit again, and so at every start.
+        libvirt-guests.preStart = ''
+          list=/var/lib/libvirt/libvirt-guests
+          [ ! -f "$list" ] || ${lib.getExe pkgs.gnused} -i ${
+            lib.concatMapStringsSep " " (name: "-e 's/ ${uuid name}//g'") (
+              lib.attrNames config.losos.serviceMachines
+            )
+          } "$list"
+        '';
+      };
 
     system.build.serviceMachines = lib.mapAttrs (
       name: machine:
