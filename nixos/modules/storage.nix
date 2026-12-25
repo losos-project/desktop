@@ -25,7 +25,7 @@ in
       disks = cfg.drives;
       biosBoot = cfg.bios;
       esp.size = cfg.espSize;
-      # disk.nix's crypttab line finds it by this name and keys it from
+      # swap.nix's crypttab line finds it by this name and keys it from
       # /dev/urandom at every boot.
       swap = {
         enable = true;

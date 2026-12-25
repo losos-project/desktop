@@ -53,6 +53,7 @@
     ./release-artifacts.nix
     ./uki-files.nix
     ./disk.nix
+    ./swap.nix
     ./home-disks.nix
     # LosOS's layout through losos-project/common, while the switch is off
     # (losos.storage.stateless).

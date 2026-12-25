@@ -42,11 +42,12 @@ swapped out survives a power cut. That is also one reason nothing
 The disk has to hold both slots, 8G for root and 4G for `/home`, about 45 GiB
 in all, and the installer refuses a smaller one before it writes anything.
 Swap comes on top of that. A disk with no room for all of it, such as a 64 GB
-one in a PC with 16 GB of RAM, gets no swap partition.
+one in a PC with 16 GB of RAM, gets no swap partition, and starts without
+waiting for one.
 
 Swap comes from the disk the system started from, as root and `/home` do.
 Every LosOS disk has a partition labelled `losos-swap`, so with two in one PC
-the label alone could name the other disk's. A udev rule in `disk.nix` links
+the label alone could name the other disk's. A udev rule in `swap.nix` links
 `/dev/disk/by-loader/swap` to the one beside the mounted root, and that link
 is what `crypttab` opens.
 

@@ -61,7 +61,7 @@ in
       default = "8G";
       description = ''
         Size of the swap partition, `losos-swap`, keyed from /dev/urandom
-        at every boot (disk.nix's crypttab line). The installer sets it to
+        at every boot (swap.nix's crypttab line). The installer sets it to
         the machine's memory.
       '';
     };
