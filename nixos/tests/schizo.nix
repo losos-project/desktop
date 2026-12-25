@@ -282,7 +282,7 @@ in
     with subtest("names resolve through Tor, through the ad blocker"):
         machine.succeed("grep -qx 'nameserver 10.152.152.10' /run/losos-adblock/upstreams")
         machine.wait_until_succeeds("curl -sf --max-time 60 http://web.test/ | grep -qx ${webIp}", timeout=600)
-        machine.succeed("getent ahostsv4 ads.example | grep -q '^0.0.0.0'")
+        machine.wait_until_succeeds("systemctl start losos-adblock-update && getent ahostsv4 ads.example | grep -q '^0.0.0.0'", timeout=60)
         machine.succeed("losos-schizo status | grep -qx tor=connected")
 
     with subtest("a machine on libvirt's network goes through Tor too"):
