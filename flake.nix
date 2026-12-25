@@ -317,15 +317,7 @@
           # refusals, the offline fallback to homed and a password changed
           # at the box (company.nix).
           company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
-          # Windows app support and macOS': their containers and questions,
-          # and downloads, setups and a Windows that outlast what cuts them off.
-          windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
-          macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
-          container-download = pkgs.testers.runNixOSTest ./nixos/tests/container-download.nix;
-          app-support-lifetime = pkgs.testers.runNixOSTest ./nixos/tests/app-support-lifetime.nix;
-          windows-keep = import ./nixos/tests/windows-keep.nix { inherit pkgs; };
-          puredarwin-network = import ./nixos/tests/puredarwin-network.nix { inherit pkgs; };
-          # An idle PC locks, but suspends only after such a setup.
+          # An idle PC locks, but suspends only after a guest's setup.
           stay-awake = pkgs.testers.runNixOSTest ./nixos/tests/stay-awake.nix;
           # The games machine's template lists both launchers, so the palette
           # offers them before the machine has ever run (games-machine.nix).
@@ -356,6 +348,7 @@
           # the middle of one, and guide mode refusing input (skydive.nix).
           skydive = pkgs.testers.runNixOSTest ./nixos/tests/skydive.nix;
         }
+        // import ./nixos/tests/app-support-tests.nix { inherit pkgs; }
         # The installer ISO under UEFI, legacy BIOS and Secure Boot.
         // import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
       );
