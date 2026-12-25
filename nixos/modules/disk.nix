@@ -26,20 +26,7 @@ let
   # The swap partition on the disk root was mounted from.
   swapLink = "/dev/disk/by-loader/swap";
 
-  # Succeeds when the disk named $1, without /dev/, holds the mounted root,
-  # or /persist under a tmpfs root (losos.storage.stateless). udev runs it
-  # from the main system's coldplug, after the initrd mounted both, so it
-  # never asks before they are known.
-  besideRoot = pkgs.writeScript "losos-beside-root" ''
-    #!/bin/sh
-    PATH=${lib.makeBinPath [ pkgs.util-linux ]}
-    root=$(findmnt --noheadings --output SOURCE --nofsroot /persist || findmnt --noheadings --output SOURCE --nofsroot /) || exit 1
-    target=$1
-    devices=$(lsblk --inverse --list --noheadings --output NAME "$root") || exit 1
-    [ -n "$devices" ] || exit 1
-    for root_disk in $devices; do :; done
-    [ "$root_disk" = "$target" ]
-  '';
+  besideRoot = import ./beside-root.nix { inherit lib pkgs; };
 in
 {
   boot.initrd.systemd.repart = {
@@ -177,12 +164,17 @@ in
   # the boot loader started from (gpt-auto, or bios.nix's rule), so swap
   # does too: the rule below links only the losos-swap partition that sits
   # beside the mounted root.
+  #
+  # The two rules after it tell udisks which disk is the system's. By itself
+  # it takes one on USB or an SD card for a removable drive.
   environment.etc.crypttab.text = ''
     swap ${swapLink} /dev/urandom swap,nofail
   '';
 
   services.udev.extraRules = ''
     SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_NAME}=="losos-swap", PROGRAM="${besideRoot} $parent", SYMLINK+="${lib.removePrefix "/dev/" swapLink}"
+    SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL!="loop*|zram*|dm-*", PROGRAM="${besideRoot} %k", ENV{UDISKS_SYSTEM}="1"
+    SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", PROGRAM="${besideRoot} $parent", ENV{UDISKS_SYSTEM}="1"
   '';
 
   # udev probes /dev/mapper/swap when the mapping appears, before
