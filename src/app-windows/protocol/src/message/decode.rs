@@ -4,11 +4,14 @@ use std::io;
 
 use serde::de::DeserializeOwned;
 
-use super::{kind, Message, VIDEO_HEADER};
+use super::{kind, Message};
 use crate::{FileData, Video};
 
 impl Message {
     /// A message from its type byte and payload.
+    ///
+    /// # Errors
+    /// If there is no such type, or the payload is not one of that type.
     pub fn decode(kind: u8, body: &[u8]) -> io::Result<Message> {
         fn json<T: DeserializeOwned>(body: &[u8]) -> io::Result<T> {
             serde_json::from_slice(body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
@@ -24,23 +27,9 @@ impl Message {
             kind::WINDOW_OPENED => Message::WindowOpened(json(body)?),
             kind::WINDOW_CHANGED => Message::WindowChanged(json(body)?),
             kind::WINDOW_CLOSED => Message::WindowClosed(json(body)?),
-            kind::VIDEO => {
-                if body.len() < VIDEO_HEADER {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        "short video message",
-                    ));
-                }
-                let u32_at = |at: usize| u32::from_le_bytes(body[at..at + 4].try_into().unwrap());
-                Message::Video(Video {
-                    window: u32_at(0),
-                    width: u32_at(4),
-                    height: u32_at(8),
-                    keyframe: body[12] & 1 != 0,
-                    micros: u64::from_le_bytes(body[13..21].try_into().unwrap()),
-                    data: body[VIDEO_HEADER..].to_vec(),
-                })
-            }
+            kind::VIDEO => Message::Video(video(body).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "short video message")
+            })?),
             kind::POINTER => Message::Pointer(json(body)?),
             kind::BUTTON => Message::Button(json(body)?),
             kind::SCROLL => Message::Scroll(json(body)?),
@@ -55,16 +44,9 @@ impl Message {
             kind::CLIPBOARD => Message::Clipboard(json(body)?),
             kind::FILE_START => Message::FileStart(json(body)?),
             kind::FILE_DATA => {
-                if body.len() < 4 {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        "short file message",
-                    ));
-                }
-                Message::FileData(FileData {
-                    file: u32::from_le_bytes(body[..4].try_into().unwrap()),
-                    data: body[4..].to_vec(),
-                })
+                Message::FileData(file_data(body).ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "short file message")
+                })?)
             }
             kind::FILE_END => Message::FileEnd(json(body)?),
             kind::FILE_SAVED => Message::FileSaved(json(body)?),
@@ -76,4 +58,31 @@ impl Message {
             }
         })
     }
+}
+
+/// A picture: its numbers, then its video data. None if the numbers are cut
+/// short.
+fn video(body: &[u8]) -> Option<Video> {
+    let (window, rest) = body.split_first_chunk()?;
+    let (width, rest) = rest.split_first_chunk()?;
+    let (height, rest) = rest.split_first_chunk()?;
+    let (flags, rest) = rest.split_first()?;
+    let (micros, data) = rest.split_first_chunk()?;
+    Some(Video {
+        window: u32::from_le_bytes(*window),
+        width: u32::from_le_bytes(*width),
+        height: u32::from_le_bytes(*height),
+        keyframe: flags & 1 != 0,
+        micros: u64::from_le_bytes(*micros),
+        data: data.to_vec(),
+    })
+}
+
+/// A piece of a file, after the file's number.
+fn file_data(body: &[u8]) -> Option<FileData> {
+    let (file, data) = body.split_first_chunk()?;
+    Some(FileData {
+        file: u32::from_le_bytes(*file),
+        data: data.to_vec(),
+    })
 }
