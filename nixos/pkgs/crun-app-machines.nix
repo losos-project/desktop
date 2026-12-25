@@ -12,6 +12,8 @@
 # may only read, the Nix store and the apps, whose files do not change under
 # it. libkrun has it forget a file whenever a program opens it, so an app's
 # libraries crossed into the machine again for every program that loads them.
+# Another patch has the host give a machine its memory 2 MiB at a time, not
+# 4 KiB. A kernel that starts fills 16 MiB for each GiB of memory it has.
 #
 # A machine may be given the graphics card (docs/app-machines.md), whose
 # commands virglrenderer takes from it: Venus alone, which passes Vulkan on.
@@ -50,6 +52,7 @@ let
         patches = (old.patches or [ ]) ++ [
           ../patches/libkrun-app-machines.patch
           ../patches/libkrun-no-channels.patch
+          ../patches/libkrun-huge-pages.patch
         ];
       });
   patched = (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {

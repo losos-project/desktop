@@ -224,8 +224,9 @@ file's bytes. Those do have the host read what a machine says, so each needs
 more care than the secret.
 
 An app's machine may use up to half the memory, 8 GiB at most, and up to 8
-processors. The memory is a limit. The host gives a page only when the
-machine first touches it.
+processors. The memory is a limit. The host gives a part of it only when the
+machine first touches it, 2 MiB at a time where it can: at 4 KiB at a time,
+an app's window took longer to open the more memory its machine could have.
 
 ## KVM
 
