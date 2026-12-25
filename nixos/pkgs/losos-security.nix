@@ -1,7 +1,7 @@
 # The operating-system half of the security report, on the system bus.
 #
 # Built from src/losos-security. The workspace's Cargo.lock pins every crate
-# (workspace.nix), and the build is --locked, so nix enforces the pins.
+# (workspace.nix), which vendors nothing else, so nix enforces the pins.
 {
   lib,
   losos-workspace,

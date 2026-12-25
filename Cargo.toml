@@ -1,14 +1,20 @@
-# One Cargo workspace for the programs under src/. They share this
-# Cargo.lock, and the Linux ones one build of their dependencies (nixos/pkgs/
-# workspace.nix). Danube and proxy/ keep their own workspaces for now.
+# One Cargo workspace for every Rust crate in this repository, with one
+# Cargo.lock. nixos/pkgs/workspace-part.nix cuts it into the parts Nix builds:
+# the programs under src/, which share one build of their dependencies
+# (nixos/pkgs/workspace.nix), and Danube, whose GPUI and WebKit the others must
+# not wait for. proxy/ is WebAssembly, built by proxy/build.sh.
 [workspace]
 resolver = "3"
 members = [
+    "proxy",
     "src/app-windows/client",
     "src/app-windows/protocol",
     "src/app-windows/server",
     "src/app-windows/server-core",
     "src/app-windows/windows-server",
+    "src/danube/crates/danube",
+    "src/danube/crates/danube-gpc",
+    "src/danube/crates/danube-sandbox",
     "src/losos-adblock",
     "src/losos-admin-call",
     "src/losos-agent-machine",
@@ -69,3 +75,14 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.openh264-sys2]
 opt-level = 3
+
+# Danube, built for speed with all its crates (nixos/modules/danube-machine.nix).
+[profile.danube]
+inherits = "release"
+opt-level = 3
+
+# proxy/'s WebAssembly. The edge runtime compiles the module on a cold start,
+# so size is latency; a panic aborts, which cannot be set for one package.
+[profile.proxy]
+inherits = "release"
+panic = "abort"

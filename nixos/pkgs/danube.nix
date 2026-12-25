@@ -4,9 +4,9 @@
 # call this file. The image's browser is the Danube machine, against
 # Arch's wpewebkit, so a Nix build here would compile WebKit.
 #
-# Built from src/danube against the mcsapi input, whose components and theme
-# crates Cargo.toml reaches by path, so the window draws with the same
-# components and theme files as derisk at the pinned commit.
+# Built from src/danube against mcsapi's components and theme crates, at the
+# commit flake.lock pins, so the window draws with the same components and
+# theme files as derisk.
 {
   lib,
   rustPlatform,
@@ -25,34 +25,18 @@
   aria2,
   glib-networking,
   makeWrapper,
-  # mcsapi's source, at the commit flake.lock pins (sources.nix).
-  mcsapiSrc,
+  runCommand,
 }:
 
+let
+  danube = import ./danube-source.nix { inherit lib runCommand; };
+in
 rustPlatform.buildRustPackage {
   pname = "danube";
   version = "0.1.0";
 
-  # src/danube; the mcsapi crates Cargo.toml reaches by path join it in
-  # postPatch below, at the paths it names them by.
-  src = lib.fileset.toSource {
-    root = ../..;
-    fileset = ../../src/danube;
-  };
-  cargoRoot = "src/danube";
-  buildAndTestSubdir = "src/danube";
-  cargoLock.lockFile = ../../src/danube/Cargo.lock;
-
-  # The mcsapi crates are path dependencies of danube
-  # (src/danube/crates/danube/Cargo.toml), named by their path out of this
-  # repository. In a checkout the path is the developer's own mcsapi clone;
-  # in the build it is the store path the mcsapi input fetched to, which is
-  # substituted before cargo reads the manifest. Path dependencies are not
-  # entries of Cargo.lock, so the vendor hash does not follow them.
-  postPatch = ''
-    substituteInPlace src/danube/crates/danube/Cargo.toml \
-      --replace-fail "../../../../components/mcsapi" "${mcsapiSrc}"
-  '';
+  inherit (danube) src cargoLock;
+  buildType = "danube";
 
   nativeBuildInputs = [
     pkg-config

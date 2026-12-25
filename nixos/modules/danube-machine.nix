@@ -17,7 +17,6 @@
 # nftables.
 {
   config,
-  lib,
   pkgs,
   ...
 }:
@@ -35,7 +34,7 @@ let
     hash = "sha256-29AoMPbrD+B+9uXtrduui1d85CltnnkRiQRwTM4KH2A=";
   };
 
-  cd = import ./danube-machine-cd.nix { inherit lib pkgs machine; };
+  cd = import ./danube-machine-cd.nix { inherit pkgs machine; };
 in
 {
   losos.machines.foreignTemplates.${template} = {

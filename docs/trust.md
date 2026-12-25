@@ -102,7 +102,8 @@ To move one:
    source hash to update, because the locked commit names the tree.
 
 derisk's `Cargo.lock` still fetches mcsapi by git revision, so keep the
-`mcsapi` input at the revision that lock names. The Monday lockfile update
+`mcsapi` input at the revision that lock names, and the `rev` of the mcsapi
+crates in `src/danube/crates/danube/Cargo.toml` with it. The Monday lockfile update
 moves all three to releases ([Keeping the pins current](#keeping-the-pins-current)),
 and a manual move in between stays.
 
@@ -120,9 +121,8 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   inputs don't move a second way.
 - Runs `cargo update` on every `Cargo.lock` and
   `npm update --package-lock-only` on every `package-lock.json`, within their
-  manifests, using cargo and npm from the new nixpkgs. Danube's Cargo.toml
-  reaches mcsapi by path at `components/mcsapi`, which is not in the tree;
-  the update fetches the mcsapi pin there for that step.
+  manifests, using cargo and npm from the new nixpkgs. Danube's `Cargo.toml`
+  names mcsapi by revision, which first moves to the `mcsapi` input's.
 - Moves the component inputs to releases. derisk and mcsapi publish GitHub
   releases on the OS's cadences ([Release cadences](releases.md#release-cadences))
   and cut weekly ones at 02:17 UTC, before this runs. `derisk` moves to
