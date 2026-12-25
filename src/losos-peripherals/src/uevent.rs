@@ -7,10 +7,12 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::mem;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, OwnedFd};
 
-use crate::sockaddr::{family, length_of};
+use nix::errno::Errno;
+use nix::sys::socket::{
+    bind, recvfrom, socket, AddressFamily, NetlinkAddr, SockFlag, SockProtocol, SockType,
+};
 
 /// One event: `ACTION`, `DEVPATH`, `SUBSYSTEM`, `DEVTYPE` and the rest.
 #[derive(Debug, Default)]
@@ -34,7 +36,7 @@ impl Event {
     /// follow are still good.
     #[must_use]
     pub fn lost(error: &io::Error) -> bool {
-        error.raw_os_error() == Some(libc::ENOBUFS)
+        error.raw_os_error() == Some(Errno::ENOBUFS as i32)
     }
 
     /// Parses one message: `action@devpath`, then `KEY=value` strings, each
@@ -61,32 +63,14 @@ impl Socket {
     /// # Errors
     /// When the kernel does not give the socket.
     pub fn open() -> io::Result<Socket> {
-        let fd = unsafe {
-            libc::socket(
-                libc::AF_NETLINK,
-                libc::SOCK_DGRAM | libc::SOCK_CLOEXEC,
-                libc::NETLINK_KOBJECT_UEVENT,
-            )
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        let mut a: libc::sockaddr_nl = unsafe { mem::zeroed() };
-        a.nl_family = family(libc::AF_NETLINK)?;
+        let fd = socket(
+            AddressFamily::Netlink,
+            SockType::Datagram,
+            SockFlag::SOCK_CLOEXEC,
+            SockProtocol::NetlinkKObjectUEvent,
+        )?;
         // Group 1: the kernel's own events (2 is udev's re-sends).
-        a.nl_groups = 1;
-        let length = length_of::<libc::sockaddr_nl>()?;
-        let r = unsafe {
-            libc::bind(
-                fd.as_raw_fd(),
-                (&raw const a).cast::<libc::sockaddr>(),
-                length,
-            )
-        };
-        if r < 0 {
-            return Err(io::Error::last_os_error());
-        }
+        bind(fd.as_raw_fd(), &NetlinkAddr::new(0, 1))?;
         Ok(Socket(fd))
     }
 
@@ -97,26 +81,11 @@ impl Socket {
     pub fn next(&self) -> io::Result<Event> {
         let mut buf = vec![0u8; 16 * 1024];
         loop {
-            let mut from: libc::sockaddr_nl = unsafe { mem::zeroed() };
-            let mut len = length_of::<libc::sockaddr_nl>()?;
-            let n = unsafe {
-                libc::recvfrom(
-                    self.0.as_raw_fd(),
-                    buf.as_mut_ptr().cast(),
-                    buf.len(),
-                    0,
-                    (&raw mut from).cast::<libc::sockaddr>(),
-                    &raw mut len,
-                )
+            let (n, from) = match recvfrom::<NetlinkAddr>(self.0.as_raw_fd(), &mut buf) {
+                Err(Errno::EINTR) => continue,
+                received => received?,
             };
-            let Ok(n) = usize::try_from(n) else {
-                let e = io::Error::last_os_error();
-                match e.kind() {
-                    io::ErrorKind::Interrupted => continue,
-                    _ => return Err(e),
-                }
-            };
-            if from.nl_pid != 0 {
+            if from.is_none_or(|from| from.pid() != 0) {
                 continue;
             }
             if let Some(ev) = Event::parse(&buf[..n]) {
