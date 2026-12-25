@@ -42,7 +42,7 @@ pub(super) fn pkcs11_relay(args: &[String]) -> Result<()> {
     }
     let stream = connect_privileged(machine, PKCS11_PORT)?;
     debug!(uid, "passing a PKCS#11 client to the eID machine");
-    splice(client, stream)
+    splice(&client, &stream)
 }
 
 /// A vsock connection to `cid`'s `port` from a privileged local port,
@@ -67,7 +67,7 @@ fn connect_privileged(cid: u32, port: u32) -> Result<VsockStream> {
             Err(e) => {
                 return Err(e)
                     .into_diagnostic()
-                    .wrap_err("cannot bind a privileged vsock port (CAP_NET_BIND_SERVICE)")
+                    .wrap_err("cannot bind a privileged vsock port (CAP_NET_BIND_SERVICE)");
             }
         }
         connect(fd.as_raw_fd(), &VsockAddr::new(cid, port))
@@ -80,7 +80,7 @@ fn connect_privileged(cid: u32, port: u32) -> Result<VsockStream> {
 
 /// The eID machine's end: runs the rest of the command line, `p11-kit
 /// remote` and the module, on the connection systemd accepted on
-/// PKCS11_PORT and passes as stdin and stdout, if the host's relay made it.
+/// `PKCS11_PORT` and passes as stdin and stdout, if the host's relay made it.
 pub(super) fn pkcs11_serve(args: &[String]) -> Result<()> {
     let mut host_cid = VMADDR_CID_HOST;
     let mut args = args.iter();

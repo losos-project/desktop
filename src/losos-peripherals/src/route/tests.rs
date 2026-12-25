@@ -7,9 +7,9 @@ fn device(interfaces: &[(u8, u8, u8)]) -> Device {
     Device {
         interfaces: interfaces
             .iter()
-            .enumerate()
-            .map(|(n, &(class, subclass, protocol))| Interface {
-                number: n as u8,
+            .zip(0..)
+            .map(|(&(class, subclass, protocol), number)| Interface {
+                number,
                 class,
                 subclass,
                 protocol,

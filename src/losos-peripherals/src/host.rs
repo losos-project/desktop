@@ -46,9 +46,7 @@ use tracing::warn;
 use crate::bridge::Bridged;
 use crate::guest::Report;
 use crate::ports::Ports;
-use crate::route::Route;
 use crate::uevent;
-use crate::usb::Device;
 use bluetooth::Bluetooth;
 
 mod bluetooth;
@@ -57,12 +55,14 @@ mod config;
 mod machine;
 mod own_ports;
 mod place;
+mod placed;
 mod relay;
 mod serve;
 mod usb_machine;
 
 pub use bluetoothctl::bluetoothctl_client;
 pub use config::{Config, Disposable, Machine, UsbMachine};
+use placed::{Delivery, Placed};
 pub(crate) use relay::connect_when_up;
 pub use serve::serve;
 
@@ -74,28 +74,6 @@ enum Source {
     Host,
     /// On a controller the USB machine holds.
     UsbMachine,
-}
-
-#[derive(Clone, Debug, Serialize)]
-struct Placed {
-    device: Device,
-    route: Route,
-    /// The machine it went to; none for the host, or while it waits.
-    machine: Option<String>,
-    /// The disposable machine's vsock address, when it is one.
-    #[serde(skip)]
-    disposable: Option<u32>,
-    /// Waiting for its machine to start, retried every few seconds.
-    pending: bool,
-    /// Waiting for its machine to be wanted: a radio while Bluetooth is
-    /// off, a device on the USB machine's controller while it starts.
-    parked: bool,
-    /// In its machine and working: passed through, or its stream relayed
-    /// and the machine's controller holding it.
-    attached: bool,
-    /// A relay is under way for it, so a retry must not start another.
-    #[serde(skip)]
-    relaying: bool,
 }
 
 enum Msg {
@@ -138,7 +116,7 @@ struct Router {
 const STATE: &str = "/run/losos-peripherals/devices.json";
 const DISPOSABLE: &str = "disposable-";
 /// How long the USB machine runs with nothing plugged into it.
-const IDLE: Duration = Duration::from_secs(60);
+const IDLE: Duration = Duration::from_mins(1);
 
 impl Router {
     fn save(&self) {
@@ -156,7 +134,7 @@ impl Router {
                     "machine": p.machine,
                     "pending": p.pending,
                     "parked": p.parked,
-                    "attached": p.attached,
+                    "attached": p.delivery.attached(),
                 })
             })
             .collect();

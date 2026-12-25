@@ -44,6 +44,7 @@ pub enum Route {
 impl Route {
     /// Whether a device on this route gets a disposable machine made for
     /// it, rather than going to one that is always there.
+    #[must_use]
     pub fn disposable(self) -> bool {
         matches!(
             self,

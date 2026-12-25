@@ -64,8 +64,10 @@ const CLASS_HUB: u8 = 0x09;
 
 impl Device {
     /// Reads the device whose sysfs directory is `dir`, such as
-    /// /sys/bus/usb/devices/1-2. Interfaces (`1-2:1.0`) and root hubs
-    /// (`usb1`) are not devices this reads.
+    /// /sys/bus/usb/devices/1-2.
+    ///
+    /// # Errors
+    /// For an interface (`1-2:1.0`), a root hub (`usb1`), or one that is gone.
     pub fn read(dir: &Path) -> io::Result<Device> {
         let busid = dir
             .file_name()
@@ -109,6 +111,7 @@ impl Device {
         })
     }
 
+    #[must_use]
     pub fn is_hub(&self) -> bool {
         self.class == CLASS_HUB || self.interfaces.iter().any(|i| i.class == CLASS_HUB)
     }
@@ -134,7 +137,8 @@ impl Device {
         })
     }
 
-    /// The usb_device_speed USB/IP's attach takes (include/uapi/linux/usb/ch9.h).
+    /// The `usb_device_speed` USB/IP's attach takes (include/uapi/linux/usb/ch9.h).
+    #[must_use]
     pub fn speed_code(&self) -> u32 {
         match self.speed.as_str() {
             "1.5" => 1,
@@ -147,6 +151,7 @@ impl Device {
     }
 
     /// The device id USB/IP's attach takes: bus and address.
+    #[must_use]
     pub fn devid(&self) -> u32 {
         (self.busnum << 16) | self.devnum
     }

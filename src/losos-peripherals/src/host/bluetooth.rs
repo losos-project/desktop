@@ -31,7 +31,7 @@ impl Router {
         let unit = self.config.bluetooth.unit.clone();
         if on {
             info!("Bluetooth on");
-            self.start(&unit);
+            Self::start(&unit);
             // A laptop's radio is on its own USB controller, inside.
             self.start_usb();
             let parked: Vec<_> = self

@@ -39,7 +39,7 @@ pub(super) fn host_options(args: &[String]) -> Result<HostOptions> {
 
 pub(super) struct GuestOptions {
     pub(super) pcsc_socket: PathBuf,
-    /// The host's vsock address: VMADDR_CID_HOST, or this kernel's own
+    /// The host's vsock address: `VMADDR_CID_HOST`, or this kernel's own
     /// when nixos/tests/tokens.nix runs both ends on one machine.
     pub(super) host_cid: u32,
     /// Localhost ports the host may reach while something here listens.
@@ -74,7 +74,7 @@ pub(super) fn guest_options(args: &[String]) -> Result<GuestOptions> {
             "--host-cid" => {
                 options.host_cid = value
                     .parse()
-                    .map_err(|_| miette!("--host-cid takes a number"))?
+                    .map_err(|_| miette!("--host-cid takes a number"))?;
             }
             "--serve" => options.serve.push(port(value)?),
             "--localhost" => {
@@ -82,7 +82,7 @@ pub(super) fn guest_options(args: &[String]) -> Result<GuestOptions> {
                     .parse()
                     .ok()
                     .filter(Ipv4Addr::is_loopback)
-                    .ok_or_else(|| miette!("--localhost takes a loopback address"))?
+                    .ok_or_else(|| miette!("--localhost takes a loopback address"))?;
             }
             _ => bail!("unknown option {flag}"),
         }

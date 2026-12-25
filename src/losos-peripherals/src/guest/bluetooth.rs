@@ -29,11 +29,13 @@ pub struct Answer {
     pub stderr: String,
 }
 
-/// The Bluetooth machine: BlueZ with its system bus, kept running, the
-/// receiver for its radio, and the command port the host's bluetoothctl
-/// reaches it through. It is PID 1, so it starts the daemons itself and
-/// starts each again if it stops.
+/// The Bluetooth machine: BlueZ with its system bus, the receiver for its
+/// radio, and the command port the host's bluetoothctl reaches it through.
+///
+/// # Errors
+/// When the command port cannot be listened on.
 pub fn bluetooth_machine(bus_config: &Path) -> io::Result<()> {
+    // It is PID 1, so it starts the daemons itself, and each again if it stops.
     let commands = Listener::bind(COMMAND)?;
     let config = format!("--config-file={}", bus_config.display());
     thread::scope(|s| {

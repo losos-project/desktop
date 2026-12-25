@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Mutex;
@@ -24,7 +25,6 @@ pub(super) fn control_socket(path: &Path) -> io::Result<UnixListener> {
     }
     let _ = fs::remove_file(path);
     let listener = UnixListener::bind(path)?;
-    use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(path, fs::Permissions::from_mode(0o666))?;
     Ok(listener)
 }
@@ -70,9 +70,9 @@ pub(super) fn bluetoothctl(
                 router.send(Msg::SetBluetooth(true)).map_err(io::Error::other)?;
             }
             // Until BlueZ has the radio, `power on` would find none.
-            let deadline = Instant::now() + Duration::from_secs(60);
+            let deadline = Instant::now() + Duration::from_mins(1);
             loop {
-                let show = run_in_machine(cid, &["show".into()], Duration::from_secs(60));
+                let show = run_in_machine(cid, &["show".into()], Duration::from_mins(1));
                 if show.as_ref().is_ok_and(|a| a.stdout.contains("Controller ")) || Instant::now() > deadline {
                     break;
                 }
@@ -105,7 +105,7 @@ pub(super) fn bluetoothctl(
                 ..Default::default()
             },
         },
-        _ => run_in_machine(cid, &request.args, Duration::from_secs(60))?,
+        _ => run_in_machine(cid, &request.args, Duration::from_mins(1))?,
     };
     let mut out = serde_json::to_vec(&answer).map_err(io::Error::other)?;
     out.push(b'\n');
@@ -114,6 +114,9 @@ pub(super) fn bluetoothctl(
 
 /// The client: what the host's `bluetoothctl` is, so Settings' Bluetooth
 /// page reaches BlueZ in its machine unchanged.
+///
+/// # Errors
+/// When the router cannot be reached or gives no whole answer.
 pub fn bluetoothctl_client(control: &Path, args: Vec<String>) -> io::Result<i32> {
     let mut conn = UnixStream::connect(control)?;
     let mut line = serde_json::to_vec(&Request { args }).map_err(io::Error::other)?;
