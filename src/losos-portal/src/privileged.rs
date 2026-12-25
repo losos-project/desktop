@@ -3,11 +3,10 @@
 use std::io;
 use std::os::fd::AsRawFd;
 
+use losos_vm_call::next_ports;
 use nix::errno::Errno;
 use nix::sys::socket::{bind, connect, socket, AddressFamily, SockFlag, SockType};
 use vsock::{VsockAddr, VsockStream, VMADDR_CID_ANY};
-
-use crate::PRIVILEGED_PORTS;
 
 /// A vsock connection to `cid`:`port` from a port below 1024, which tells
 /// the other end root made it. Tries each such port until one is free.
@@ -15,7 +14,7 @@ use crate::PRIVILEGED_PORTS;
 /// # Errors
 /// If none is free, or nothing listens at the other end.
 pub fn connect_privileged(cid: u32, port: u32) -> io::Result<VsockStream> {
-    for local in PRIVILEGED_PORTS.rev() {
+    for local in next_ports() {
         let ours = socket(
             AddressFamily::Vsock,
             SockType::Stream,

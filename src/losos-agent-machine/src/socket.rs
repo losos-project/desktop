@@ -5,6 +5,7 @@ use std::io;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 
+use losos_vm_call::next_ports;
 use nix::errno::Errno;
 use nix::sys::socket::{
     bind, connect, getsockopt, socket, sockopt::PeerCredentials, AddressFamily, SockFlag, SockType,
@@ -20,7 +21,7 @@ pub(super) fn peer_uid(stream: &UnixStream) -> io::Result<u32> {
 /// A vsock connection to `cid:port` from a port under 1024, which only root
 /// can bind: how the machine's `launch` knows the host's root sent it.
 pub(super) fn connect_reserved(cid: u32, port: u32) -> io::Result<VsockStream> {
-    for local in (600..1024).rev() {
+    for local in next_ports() {
         let ours = socket(
             AddressFamily::Vsock,
             SockType::Stream,
