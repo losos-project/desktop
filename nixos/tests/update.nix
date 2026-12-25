@@ -11,6 +11,9 @@
 {
   name = "losos-desktop-update";
 
+  # losos-adblock from the OS's overlay: the derivation the image builds.
+  node.pkgsReadOnly = false;
+
   nodes.machine =
     {
       config,
@@ -31,9 +34,11 @@
         ../modules/options.nix
         ../modules/release-key.nix
         ../modules/system-control.nix
+        ../modules/adblock.nix
         ../modules/update-source.nix
         ../modules/update.nix
       ];
+      nixpkgs.overlays = [ (import ../pkgs) ];
 
       system.image = {
         id = "losos-desktop";
@@ -57,6 +62,13 @@
       environment.etc."releases".source = channel.releases;
       environment.etc."vendor.pgp".source = channel.releases.vendorKeyring;
       environment.systemPackages = [ pkgs.gnupgMinimal ];
+
+      losos.adblock.lists = lib.mkForce [ "/etc/losos-adblock/test-list" ];
+      environment.etc."losos-adblock/test-list".text = ''
+        ||github.com^
+        ||github.io^
+        ||githubusercontent.com^
+      '';
     };
 
   testScript =
@@ -120,5 +132,12 @@
           assert "3" in machine.succeed("${systemd}/systemd-sysupdate list").split()
           machine.fail("losos-system update")
           assert slot(1) == ("losos-desktop_1", True), slot(1)
+
+      with subtest("no filter list blocks where updates come from"):
+          machine.succeed("systemctl start losos-adblock-update.service")
+          assert ": blocked by" in machine.succeed("losos-adblock check someone-else.github.io")
+          for host in ["losos-project.github.io", "github.com", "release-assets.githubusercontent.com"]:
+              # Its exit status says whether any name is blocked.
+              assert ": allowed by" in machine.fail(f"losos-adblock check {host}")
     '';
 }

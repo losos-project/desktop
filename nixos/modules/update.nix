@@ -55,6 +55,9 @@ let
       exec ${config.systemd.package}/lib/systemd/systemd-sysupdate vacuum
     '';
 
+  # Where updates come from, behind losos-update-source where that serves them.
+  origin = if local then cfg.update.index else cfg.update.baseUrl;
+
   # The same partition-label contract image.nix writes: "<id>_<version>".
   #
   # The source name carries the partition's UUID (@u), and sysupdate gives the
@@ -117,6 +120,15 @@ in
       message = "losos.update.baseUrl is losos-update-source's, which needs losos.update.index (or losos.docs.url) to serve anything.";
     }
   ];
+
+  # A filter list that blocks one of these hosts would stop every update, on
+  # every machine at once. The release assets, and the proxy's files, are
+  # redirects to githubusercontent.com.
+  losos.adblock.allow = [
+    "github.com"
+    "githubusercontent.com"
+  ]
+  ++ lib.optionals (origin != null) (builtins.match "https?://([^/:]+).*" origin);
 
   systemd.sysupdate = {
     enable = true;

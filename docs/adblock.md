@@ -166,6 +166,10 @@ losos-adblock allow                                   # the domains you added
 losos-adblock allow remove shop.example.com
 ```
 
+The image allows the hosts its updates come from (`update.nix`): `github.com`,
+`githubusercontent.com` and the site with the release index. A list that
+blocks one of them therefore cannot stop updates.
+
 ## Files
 
 | Path | What |
