@@ -13,7 +13,7 @@ import { logMoves } from './evening/scene';
 import Guide from './Guide';
 import Plain from './Plain';
 import { useDrive } from './drive';
-import { brand, land, water, tone } from './palette';
+import { brand, land, water } from './palette';
 import River, { Stretch } from './river/River';
 import { weirMoves } from './river/Landmarks';
 import { courseRules } from './river/course';
@@ -25,7 +25,6 @@ const colours = {
   bed: water.bed,
   deep: water.mid,
   shallow: water.top,
-  soft: tone(brand.ink, brand.muted, 0.5),
 };
 const properties = Object.fromEntries(Object.entries(colours).map(([name, value]) => [`--${name}`, value]));
 

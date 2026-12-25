@@ -1,0 +1,56 @@
+/* Callouts (callouts.js) as derisk's striped card (Frame::striped_card): the
+   card's fill and border with a stripe of the kind's colour down its left
+   edge, and a small heading in that colour. */
+
+:root {
+  --callout-note: var(--sky);
+  --callout-tip: var(--lime);
+  --callout-important: var(--violet);
+  --callout-warning: var(--amber);
+  --callout-caution: var(--rose);
+}
+
+.theme-admonition-note { --callout: var(--callout-note); }
+.theme-admonition-tip { --callout: var(--callout-tip); }
+.theme-admonition-important { --callout: var(--callout-important); }
+.theme-admonition-warning { --callout: var(--callout-warning); }
+.theme-admonition-caution { --callout: var(--callout-caution); }
+
+.theme-admonition.alert {
+  --ifm-alert-background-color: var(--card);
+  --ifm-alert-background-color-highlight: rgba(var(--callout), 0.16);
+  --ifm-alert-border-color: rgb(var(--callout));
+  --ifm-alert-foreground-color: var(--ifm-font-color-base);
+  --ifm-alert-border-radius: var(--radius);
+  --ifm-alert-padding-vertical: 0.85rem;
+  --ifm-alert-padding-horizontal: 1.1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid rgb(var(--callout));
+  box-shadow: none;
+}
+
+.theme-admonition.alert > :first-child {
+  color: rgb(var(--callout));
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: capitalize;
+}
+
+.theme-admonition.alert > :first-child svg {
+  fill: rgb(var(--callout));
+  height: 1.35em;
+  width: 1.35em;
+}
+
+/* Links inside take the callout's colour rather than the site's teal, so a
+   link in a red warning does not read as a second, unrelated accent. */
+.theme-admonition.alert a {
+  color: rgb(var(--callout));
+  text-decoration-color: rgba(var(--callout), 0.5);
+}
+
+.theme-admonition.alert code {
+  background-color: rgba(var(--callout), 0.12);
+  border-color: transparent;
+}

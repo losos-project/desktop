@@ -1,0 +1,101 @@
+/* The frame around a page, drawn as derisk draws its apps (derisk-gpui's
+   frame/): the top bar, the sidebar and the bar along the bottom. */
+
+/* The desktop's top bar. */
+.navbar { border-bottom: 1px solid var(--border); font-size: 14px; }
+.navbar__brand { gap: 8px; margin-right: 8px; }
+.navbar__logo { height: 24px; margin: 0; }
+.navbar__title { font-weight: 600; }
+
+.navbar__link,
+.navbar__toggle {
+  border-radius: var(--radius-control);
+  font-weight: 400;
+  padding: 5px 10px;
+}
+
+.navbar__link:hover,
+.navbar__toggle:hover { background: var(--hover); }
+.navbar__link--active { background: var(--tint); }
+.navbar__link svg { opacity: 0.6; }
+
+/* The sidebar: a small grey name over each group, a tint on the open page. */
+.menu { font-size: 14px; font-weight: 400; }
+.theme-doc-sidebar-container { border-right-color: var(--border) !important; }
+.theme-doc-sidebar-menu.menu__list { padding: 4px; }
+.menu__link { border-radius: var(--radius-control); line-height: 1.35; }
+.menu__link--active:hover { background: var(--tint); }
+
+.theme-doc-sidebar-item-category-level-1 { margin-top: 14px; }
+.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible:hover { background: none; }
+
+.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link {
+  color: var(--foreground);
+  cursor: default;
+  font-size: 12px;
+  font-weight: 600;
+  padding-block: 4px;
+}
+
+.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link:hover { background: none; }
+.theme-doc-sidebar-item-category-level-1 > .menu__list { margin-top: 2px; padding-left: 0; }
+
+/* The sidebar as a drawer, on a phone. */
+.navbar-sidebar { background: var(--background); box-shadow: none; border-right: 1px solid var(--border); }
+.navbar-sidebar__brand { background: var(--card); border-bottom: 1px solid var(--border); box-shadow: none; }
+.navbar-sidebar__backdrop { background: var(--overlay); opacity: 1; }
+.navbar-sidebar__back { background: var(--card); border-radius: var(--radius-control); font-size: 13px; margin: 0 0 8px; width: 100%; }
+
+/* This page's headings, beside it. */
+.table-of-contents { font-size: 13px; padding-block: 4px; }
+.table-of-contents__link { color: var(--foreground); }
+.table-of-contents__link:hover { color: var(--link-hover); }
+.table-of-contents__link--active { color: var(--link); }
+
+/* The same list, folded over the page on a phone. */
+.theme-doc-toc-mobile.theme-doc-toc-mobile {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+}
+
+/* The bar along the bottom of an app: the pages before and after this one,
+   as its buttons. */
+.pagination-nav {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+.pagination-nav__link {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+  font-size: 14px;
+  padding: 6px 14px;
+}
+
+.pagination-nav__link:hover { background: var(--hover); color: var(--foreground); }
+.pagination-nav__sublabel { display: none; }
+.pagination-nav__label { font-weight: 500; }
+.pagination-nav__link--prev .pagination-nav__label::before { content: '← '; }
+.pagination-nav__link--next .pagination-nav__label::after { content: ' →'; }
+.pagination-nav__link--next { margin-left: auto; }
+
+.pagination-nav__link--next {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.pagination-nav__link--next:hover { background: var(--link-hover); border-color: var(--link-hover); color: var(--primary-foreground); }
+[data-theme='light'] .pagination-nav__link--next { background: var(--link); border-color: var(--link); }
+
+.footer { border-top: 1px solid var(--border); font-size: 13px; }
+.theme-back-to-top-button { background: var(--card); border: 1px solid var(--border); box-shadow: none; }

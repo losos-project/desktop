@@ -1,0 +1,68 @@
+/* derisk's theme, so the docs change with the desktop. The values are what
+   mcsapi-theme's export::css_variables prints for Theme::dark() and
+   Theme::light() (losos-project/mcsapi), under its names. To take a new
+   theme in, print them again and paste them over these. */
+
+/* Dark is derisk's default, and what a reader without JavaScript gets. */
+:root {
+  color-scheme: dark;
+  --background: #0a0e12;
+  --foreground: #e2e8f0;
+  --card: #141b22;
+  --muted: #1e2832;
+  --muted-foreground: #949ba4;
+  --primary: #48b3c0;
+  --primary-foreground: #0a0e12;
+  --secondary: #1e2832;
+  --hover: #1f2933;
+  --border: #212c36;
+  --ring: #48b3c0;
+  --overlay: #000000a0;
+  --selection: #48b3c055;
+  --field: #10161c;
+  --radius: 8px;
+  --radius-control: 6px;
+
+  /* Not in the export: the fill of the open page in a sidebar
+     (derisk-gpui's Frame::tint, 18 % of the accent), words in the accent,
+     and the accents of mcsapi_theme::ACCENTS for code and callouts. */
+  --tint: rgba(72, 179, 192, 0.18);
+  --link: #48b3c0;
+  --link-hover: #7bc8d1;
+  --thumb: #37424d;
+  --teal: 72, 179, 192;
+  --lime: 163, 230, 53;
+  --sky: 56, 189, 248;
+  --violet: 167, 139, 250;
+  --rose: 251, 113, 133;
+  --amber: 251, 191, 36;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #edf1f6;
+  --muted: #e2e8f0;
+  --muted-foreground: #5b6371;
+  --primary: #3d98a3;
+  --primary-foreground: #f8fafc;
+  --secondary: #e2e8f0;
+  --hover: #d4dce6;
+  --border: #bbc6d4;
+  --ring: #3d98a3;
+  --selection: #3d98a355;
+  --field: #f1f5f8;
+
+  /* The accents darkened until words in them read on a light page. */
+  --tint: rgba(61, 152, 163, 0.18);
+  --link: #23707a;
+  --link-hover: #174f57;
+  --thumb: #a3b0c0;
+  --teal: 35, 112, 122;
+  --lime: 77, 124, 15;
+  --sky: 3, 105, 161;
+  --violet: 109, 40, 217;
+  --rose: 190, 18, 60;
+  --amber: 146, 64, 14;
+}

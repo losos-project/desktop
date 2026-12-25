@@ -5,13 +5,14 @@
 module.exports = {
   docs: [
     'index',
+    'tour',
     'building',
     'troubleshooting',
     'reporting',
     {
       type: 'category',
       label: 'The system',
-      collapsed: false,
+      collapsible: false,
       items: [
         'systemd',
         'hypervisor',
@@ -44,7 +45,7 @@ module.exports = {
     {
       type: 'category',
       label: 'Desktop and apps',
-      collapsed: false,
+      collapsible: false,
       items: [
         'icon-theme',
         'cursor-theme',
@@ -75,13 +76,13 @@ module.exports = {
     {
       type: 'category',
       label: 'Building blocks',
-      collapsed: false,
+      collapsible: false,
       items: ['trust', 'binary-cache', 'system-control', 'privileges'],
     },
     {
       type: 'category',
       label: 'History and gaps',
-      collapsed: false,
+      collapsible: false,
       items: ['from-the-pm-tree', 'not-done', 'nixos'],
     },
   ],
