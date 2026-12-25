@@ -1,6 +1,6 @@
-//! Who is being answered at the control socket (host.rs). Anyone may
-//! connect to it, so nobody may have more of the router than a program that
-//! asks a question needs.
+//! Who is being answered at the control socket (host/bluetoothctl.rs).
+//! Anyone may connect to it, so nobody may have more of the router than a
+//! program that asks a question needs.
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read};
