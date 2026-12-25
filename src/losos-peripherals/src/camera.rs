@@ -2,7 +2,7 @@
 //! (docs/peripherals.md, "Cameras").
 //!
 //! A camera's disposable machine has its driver and turns whatever the
-//! camera gives into raw frames of one size and format (guest.rs,
+//! camera gives into raw frames of one size and format (guest/camera.rs,
 //! `camera_machine`). The router makes a socket on the host for each such
 //! machine (host.rs, bridges), and `cameras` gives each socket a camera
 //! apps can open: a v4l2loopback device, named for the camera, which it
