@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// One entry in an app's menus, in the shape derisk's global menu takes
-/// (derisk's crates/derisk/src/menu.rs), so the host can hand it on as is.
+/// (derisk's crates/derisk-actions/src/menu.rs), so the host can hand it on as is.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MenuEntry {
