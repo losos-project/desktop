@@ -30,6 +30,7 @@
   libkrun,
   passt,
   virglrenderer,
+  hugePages ? true,
 }:
 
 let
@@ -52,8 +53,8 @@ let
         patches = (old.patches or [ ]) ++ [
           ../patches/libkrun-app-machines.patch
           ../patches/libkrun-no-channels.patch
-          ../patches/libkrun-huge-pages.patch
-        ];
+        ]
+        ++ (if hugePages then [ ../patches/libkrun-huge-pages.patch ] else [ ]);
       });
   patched = (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [

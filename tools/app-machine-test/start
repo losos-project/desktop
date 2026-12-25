@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Trial only: where a start's time goes, and what shortens it.
+app=$1
+here=$(dirname "$(realpath "$0")")
+now() { date +%s%N; }
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+until_true() { for _ in $(seq 1500); do if "$@"; then return 0; fi; sleep 0.01; done; return 1; }
+no_window() { ! window; }
+guest_sh=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#bash^out)/bin/bash
+cores=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#coreutils^out)/bin
+strace=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#strace^out)/bin/strace
+export guest_sh cores TOOLS
+root=$(mktemp -d)/tools
+other=$root/bin
+mkdir -p "$other" "$root/share"
+cp -s "$TOOLS"/* "$other/"
+ln -s "$(realpath "$TOOLS/../share/losos-app-machine")" "$root/share/losos-app-machine"
+rm "$other/podman"
+cat > "$other/podman" <<'P'
+#!/usr/bin/env bash
+new=(); skip=0
+for a in "$@"; do
+  case $a in
+    krun.ram_mib=*) a=krun.ram_mib=${RAM:-${a#*=}} ;;
+    krun.cpus=*) a=krun.cpus=${CPUS:-${a#*=}} ;;
+    LOSOS_APP_MACHINE_TOOLS=*) a=LOSOS_APP_MACHINE_TOOLS=$TOOLS ;;
+  esac
+  if [ -n "${IN_GUEST:-}" ] && [ "$last" = --rootfs ]; then
+    new+=("$a" "$guest_sh" -c "read u _ < /proc/uptime; echo up \$u; $IN_GUEST"); break
+  fi
+  new+=("$a")
+  if [ -n "${WRAP:-}" ] && [ "$last" = --rootfs ]; then new+=($WRAP); fi
+  last=$a
+done
+exec "$TOOLS/podman" "${new[@]}"
+P
+chmod +x "$other/podman"
+# The bus proxy's own sandbox sees the store alone.
+new=$(nix-store --add "$root")/bin
+small=$(cd "$here/../.." && nix build -L --no-link --print-out-paths --impure --expr \
+  '(builtins.getFlake (toString ./.)).legacyPackages.x86_64-linux.callPackage ./nixos/pkgs/crun-app-machines.nix { hugePages = false; }')
+ln -sf "$small/bin/krun" "$other/krun"
+old=$(nix-store --add "$root")/bin
+ls -l "$old/krun" "$new/krun"
+inner=$(dirname "$(grep -ao '/nix/store/[^" ]*/bin/losos-app-machine' "$(command -v flatpak)" | tail -n 1)")
+wrapped=$(ls "$inner"/.losos-app-machine-wrapped)
+export wrapped old new with=$old
+flatpak() { LOSOS_APP_MACHINE_TOOLS=$with timeout -k 5 60 "$wrapped" flatpak "$@"; }
+export -f flatpak
+app_with() { flatpak run "$app"; }
+close() { swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null; }
+memory() {
+  pid=$(pgrep -n -u "$(id -u)" VM:)
+  awk '/^(Rss|AnonHugePages):/ { printf "   %s %d MiB", $1, $2 / 1024 }' "/proc/$pid/smaps_rollup" 2> /dev/null
+}
+opens() {
+  until_true no_window; sleep 1
+  t=$(now); app_with > "$OUT/start.log" 2>&1 &
+  if until_true window; then printf '%-14s %5d ms' "$1" $((($(now) - t) / 1000000)); else tail -n 5 "$OUT/start.log"; fi
+  sleep 1; memory; echo; close; wait $!
+}
+step() { echo "== steps, $1"; until_true no_window; "$here/steps" "$app"; }
+thp=/sys/kernel/mm/transparent_hugepage
+grep . $thp/enabled $thp/defrag; nproc; free -m
+opens "for the caches"
+for _ in 1 2 3 4; do
+  with=$old opens old
+  with=$new opens new
+  with=$old RAM=4096 opens old-4096
+  with=$new RAM=4096 opens new-4096
+  with=$old RAM=2048 opens old-2048
+  with=$new RAM=2048 opens new-2048
+done
+for _ in 1 2; do with=$old step old; with=$new step new; done
+echo "== the new kernel's log"
+with=$new IN_GUEST="$TOOLS/dmesg" app_with 2>&1 | grep -E '^up|Memory:|init process|smp: Br|virtiofs|TSC dead|IO TLB'
+echo "== the app twice in one machine"
+export with=$new
+flatpak run --command=sh "$app" -c '
+  for n in 1 2 3; do
+    grep virtio3 /proc/interrupts; grep -E "^(pgfault|pgmajfault)" /proc/vmstat; head -n 1 /proc/stat
+    gnome-calculator
+  done' > "$OUT/twice.txt" 2>&1 &
+t=$(now)
+for n in 1 2 3; do
+  until_true window && echo "start $n in one machine: $((($(now) - t) / 1000000)) ms"
+  sleep 2; close; until_true no_window; t=$(now)
+done
+wait $!; cat "$OUT/twice.txt"
+echo "== the programs of a start"
+WRAP="$strace -f -ttt -s 120 -e trace=execve,exit_group,mount,pivot_root" app_with > "$OUT/programs.txt" 2>&1 &
+until_true window; sleep 1; close; wait $!
+grep -aE 'execve\(.* = 0|exit_group' "$OUT/programs.txt" | cut -c1-220 | head -n 150
+echo "== the calls of a start"
+WRAP="$strace -f -c -w" app_with > "$OUT/calls.txt" 2>&1 &
+until_true window; sleep 1; close; wait $!
+grep -a -A30 '% time' "$OUT/calls.txt" | head -n 40
+echo "== the first programs in the machine"
+IN_GUEST="t() { $cores/date +%s.%N; }; t; $TOOLS/flatpak --version; t; $TOOLS/flatpak --version; t; $TOOLS/waypipe --version; t; $cores/true; t; $cores/true; t" app_with
