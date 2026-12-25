@@ -31,6 +31,7 @@
       machine.succeed("losos-machine start win")
       machine.wait_until_succeeds(f"{virsh} domstate win | grep -qx running", timeout=60)
       machine.succeed("pgrep -x swtpm")
+      assert qemu_is_unprivileged(machine) >= 1
 
   with subtest("removing it keeps the CDs another machine may share"):
       machine.succeed("losos-machine remove win")

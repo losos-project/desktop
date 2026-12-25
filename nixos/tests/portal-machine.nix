@@ -104,7 +104,8 @@
       };
     };
 
-  testScript = ''
+  testScript = builtins.readFile ./qemu-user.py + ''
+
     virsh = "virsh -c qemu:///system"
 
     def diagnose():
@@ -157,6 +158,8 @@
         )
         assert "file:///home/alice/Documents/report.txt" in out, out
         host.succeed(f"{virsh} domstate sys-portal | grep -q running")
+        assert qemu_is_unprivileged(host) == 1
+        shares_are_readable(host, "sys-portal")
         # The person picked it on the host: the title is the app's own.
         host.succeed("grep -qx Open /home/alice/.portal-test-titles")
         # Their drives' folder is root's; that alice reads it in there is the stand-in's part.

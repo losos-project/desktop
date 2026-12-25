@@ -16,7 +16,8 @@
 #
 # The image carries no part of the eID klient, whose licence lets nobody
 # pass it on: `losos-eid-signin` has the host download it when a person
-# turns eID sign-in on, and shares the copy with the machine.
+# turns eID sign-in on, and shares the copy with the machine
+# (eid-signin-machine.nix).
 {
   config,
   lib,
@@ -27,8 +28,6 @@
 let
   cfg = config.losos.eidSignin;
   name = "losos-eid";
-  # losos-eid-fetch.service's StateDirectory under DynamicUser.
-  share = "/var/lib/private/losos-eid";
   socket = "/run/losos-eid/pkcs11.sock";
 
   signin = pkgs.writeShellApplication {
@@ -50,6 +49,8 @@ let
   };
 in
 {
+  imports = [ ./eid-signin-machine.nix ];
+
   options.losos.eidSignin = {
     enable = lib.mkOption {
       type = lib.types.bool;
@@ -74,127 +75,52 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable (
-    lib.mkMerge [
-      {
-        # homed's helper reads the card at login, and homed and homectl
-        # when a person enrols it. No other program sees the card this way;
-        # Danube and the machines use the readers as they always have.
-        environment.etc."pkcs11/modules/${name}.module".text = ''
-          remote: unix:path=${socket}
-          enable-in: systemd-homed, systemd-homework, homectl
-        '';
+  config = lib.mkIf cfg.enable {
+    # homed's helper reads the card at login, and homed and homectl
+    # when a person enrols it. No other program sees the card this way;
+    # Danube and the machines use the readers as they always have.
+    environment.etc."pkcs11/modules/${name}.module".text = ''
+      remote: unix:path=${socket}
+      enable-in: systemd-homed, systemd-homework, homectl
+    '';
 
-        systemd.sockets.losos-eid-pkcs11 = {
-          description = "The eID card's PKCS#11 module, from the eID machine";
-          wantedBy = [ "sockets.target" ];
-          socketConfig = {
-            ListenStream = socket;
-            Accept = true;
-            # Every program may knock; the relay decides who is let in.
-            SocketMode = "0666";
-          };
-        };
+    systemd.sockets.losos-eid-pkcs11 = {
+      description = "The eID card's PKCS#11 module, from the eID machine";
+      wantedBy = [ "sockets.target" ];
+      socketConfig = {
+        ListenStream = socket;
+        Accept = true;
+        # Every program may knock; the relay decides who is let in.
+        SocketMode = "0666";
+      };
+    };
 
-        systemd.services."losos-eid-pkcs11@" = {
-          description = "Pass a PKCS#11 client to the eID machine";
-          serviceConfig = {
-            ExecStart = "${lib.getExe pkgs.losos-tokens} pkcs11-relay --machine-cid ${toString cfg.machineCid}";
-            StandardInput = "socket";
-            StandardOutput = "socket";
-            # Not the socket: only the RPC may be written there.
-            StandardError = "journal";
-            DynamicUser = true;
-            # A privileged vsock port is the eID machine's proof that a
-            # connection is the relay's, so the relay alone may bind one.
-            AmbientCapabilities = [ "CAP_NET_BIND_SERVICE" ];
-            CapabilityBoundingSet = [ "CAP_NET_BIND_SERVICE" ];
-            ProtectSystem = "strict";
-            ProtectHome = true;
-            PrivateTmp = true;
-            PrivateDevices = true;
-            RestrictAddressFamilies = [
-              "AF_UNIX"
-              "AF_VSOCK"
-            ];
-            NoNewPrivileges = true;
-            SystemCallArchitectures = "native";
-          };
-        };
+    systemd.services."losos-eid-pkcs11@" = {
+      description = "Pass a PKCS#11 client to the eID machine";
+      serviceConfig = {
+        ExecStart = "${lib.getExe pkgs.losos-tokens} pkcs11-relay --machine-cid ${toString cfg.machineCid}";
+        StandardInput = "socket";
+        StandardOutput = "socket";
+        # Not the socket: only the RPC may be written there.
+        StandardError = "journal";
+        DynamicUser = true;
+        # A privileged vsock port is the eID machine's proof that a
+        # connection is the relay's, so the relay alone may bind one.
+        AmbientCapabilities = [ "CAP_NET_BIND_SERVICE" ];
+        CapabilityBoundingSet = [ "CAP_NET_BIND_SERVICE" ];
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        RestrictAddressFamilies = [
+          "AF_UNIX"
+          "AF_VSOCK"
+        ];
+        NoNewPrivileges = true;
+        SystemCallArchitectures = "native";
+      };
+    };
 
-        environment.systemPackages = [ signin ];
-      }
-
-      (lib.mkIf cfg.machine {
-        losos.serviceMachines.${name} = {
-          module = ../guest/eid-machine.nix;
-          title = "The eID card's sign-in machine";
-          cid = cfg.machineCid;
-          extraDevices = ''
-            <filesystem type='mount' accessmode='squash'>
-              <source dir='${share}'/>
-              <target dir='losos-eid'/>
-              <readonly/>
-            </filesystem>
-          '';
-        };
-
-        # The eID machine runs from the first boot that has the eID klient
-        # downloaded, which is when someone turned eID sign-in on: at the
-        # first login screen after it, the card is ready to be asked.
-        systemd.paths.losos-eid-machine = {
-          description = "Start the eID machine once the eID klient is here";
-          wantedBy = [ "multi-user.target" ];
-          pathConfig = {
-            PathExists = "${share}/ready";
-            Unit = "losos-service-machine-${name}.service";
-          };
-        };
-
-        # Downloads the eID klient for the machine, when losos-eid-signin
-        # starts it through losos-system (an administrator's to allow) and weekly after, for the Ministry's updates.
-        # As nobody in particular: the download is unpacked, never run,
-        # here.
-        systemd.services.losos-eid-fetch = {
-          description = "Download the eID klient for the eID machine";
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" ];
-          serviceConfig = {
-            Type = "oneshot";
-            DynamicUser = true;
-            StateDirectory = name;
-            # -e: a download that failed is not marked as there, or the eID
-            # machine would start without the klient and the card take the
-            # blame.
-            ExecStart = pkgs.writeShellScript "losos-eid-fetch-for-machine" ''
-              set -e
-              ${lib.getExe pkgs.losos-eid-fetch} "$STATE_DIRECTORY"
-              touch "$STATE_DIRECTORY/ready"
-            '';
-            ProtectSystem = "strict";
-            ProtectHome = true;
-            PrivateTmp = true;
-            PrivateDevices = true;
-            RestrictAddressFamilies = [
-              "AF_UNIX"
-              "AF_INET"
-              "AF_INET6"
-            ];
-            NoNewPrivileges = true;
-            CapabilityBoundingSet = "";
-          };
-        };
-        systemd.timers.losos-eid-fetch = {
-          description = "Look for a new eID klient weekly";
-          wantedBy = [ "timers.target" ];
-          unitConfig.ConditionPathExists = "${share}/ready";
-          timerConfig = {
-            OnCalendar = "weekly";
-            Persistent = true;
-            RandomizedDelaySec = "6h";
-          };
-        };
-      })
-    ]
-  );
+    environment.systemPackages = [ signin ];
+  };
 }
