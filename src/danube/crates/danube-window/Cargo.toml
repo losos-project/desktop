@@ -24,7 +24,7 @@ image = { version = "0.25", default-features = false }
 # The mcsapi crates, at the revision flake.lock pins mcsapi at, so the window
 # draws with the same components and theme files as derisk.
 # tools/update-lockfiles moves both.
-mcsapi-components-gpui = { git = "https://github.com/losos-project/mcsapi", rev = "364b7e623df9a245e7af02b4d6b6c33f2fc704bb", features = ["gpui"] }
-mcsapi-theme = { git = "https://github.com/losos-project/mcsapi", rev = "364b7e623df9a245e7af02b4d6b6c33f2fc704bb" }
+mcsapi-components-gpui = { git = "https://github.com/losos-project/mcsapi", rev = "fff9f7e8211e9678a803f3507853a743bf8d7536", features = ["gpui"] }
+mcsapi-theme = { git = "https://github.com/losos-project/mcsapi", rev = "fff9f7e8211e9678a803f3507853a743bf8d7536" }
 serde_json = "1"
 tracing = "0.1.44"
