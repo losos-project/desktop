@@ -7,6 +7,11 @@ use std::{
     sync::OnceLock,
 };
 
+use nix::{
+    sys::signal::{kill, Signal},
+    unistd::Pid,
+};
+
 use crate::Error;
 
 /// Where systemd's programs are, when the PAM stack says (`bin=`): a login
@@ -126,14 +131,14 @@ pub(crate) fn homectl(args: &[String], env: &[(&str, &str)]) -> Result<(), Error
 /// Ends homectl: SIGTERM, which takes its question back off the console,
 /// then SIGKILL if it lingers.
 fn stop(child: &mut std::process::Child) {
-    let Ok(pid) = libc::pid_t::try_from(child.id()) else {
+    let Ok(pid) = i32::try_from(child.id()) else {
         let _ = child.kill();
         let _ = child.wait();
         return;
     };
-    // SAFETY: the pid is our own child's, not yet waited for, so it cannot
-    // have been reused.
-    unsafe { libc::kill(pid, libc::SIGTERM) };
+    // The pid is our own child's, not yet waited for, so it cannot have been
+    // reused.
+    let _ = kill(Pid::from_raw(pid), Signal::SIGTERM);
     for _ in 0..50 {
         if let Ok(Some(_)) = child.try_wait() {
             return;
