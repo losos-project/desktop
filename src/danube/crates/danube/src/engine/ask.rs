@@ -1,6 +1,7 @@
 //! A page asking for a camera, a location and the like.
 
-use super::{config, emit, try_with, Committed, Engine};
+use super::{emit, try_with, Committed, Engine};
+use crate::config;
 use crate::permissions::Kind;
 use crate::shared::{Event, PermissionAsk, TabId};
 use crate::webkit::{PermissionRequest, WebView};
