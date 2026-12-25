@@ -101,6 +101,20 @@ fn every_dialog_says_which_machine_asks() {
 }
 
 #[test]
+fn an_access_title_is_no_format() {
+    let titled = |interface, machine| {
+        let fields = vec![Value::from("100% %s"), options(&[])];
+        ask(interface, "AccessDialog", machine, fields)
+            .unwrap()
+            .remove(3)
+    };
+    assert_eq!(titled(ACCESS, None), Value::from("100%% %%s"));
+    assert_eq!(titled(ACCESS, Some("5%")), Value::from("5%%: 100%% %%s"));
+    // Only that dialog's.
+    assert_eq!(titled(FILE_CHOOSER, None), Value::from("100% %s"));
+}
+
+#[test]
 fn the_account_dialog_names_the_machine_in_its_reason() {
     let reason = |machine, given: &[(&str, Value<'static>)]| {
         let fields = vec![options(given)];
