@@ -120,7 +120,8 @@ in
   # virt-manager's or GNOME Boxes' has its router and DNS server at
   # 192.168.122.1, and virbr0 would take that address from them. libvirt
   # looks for such a clash before it starts a network, but only in the main
-  # routing table, and the cards' routes are in another (network-machine.nix).
+  # routing table, and the cards' routes are in another
+  # (network-machine-links.nix).
   #
   # In the file libvirt keeps the network in, before it starts and reads it,
   # so a computer installed with the old addresses moves at its next boot,
