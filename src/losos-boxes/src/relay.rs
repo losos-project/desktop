@@ -8,11 +8,12 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use losos_boxes::{hosts_file, LososBox, HOSTS_DIR, NAMES_PORT, RELAY_PORT, RESOLVE_SOCKET};
+use losos_machines::Machine;
 use miette::{IntoDiagnostic, Result, WrapErr};
 use tracing::{debug, info, warn};
 
+use super::boxes_machine::{machine_address, machine_at};
 use super::entries::remove;
-use super::libvirt::{machine_address, machine_at};
 use super::{keyring, paired};
 
 /// Lets the LosOS boxes machine browse and resolve through this host's
@@ -83,7 +84,7 @@ pub(super) fn relay() -> Result<()> {
 /// the names it sends: one per line, each list ended by an empty line.
 fn name_boxes(stream: vsock::VsockStream) -> Result<()> {
     let cid = stream.peer_addr().into_diagnostic()?.cid();
-    let Some(name) = machine_at(cid)? else {
+    let Some(Machine { name, .. }) = machine_at(cid)? else {
         info!(cid, "refused: not a LosOS boxes machine");
         return Ok(());
     };
@@ -123,7 +124,7 @@ fn name_boxes(stream: vsock::VsockStream) -> Result<()> {
 
 fn relay_one(machine: vsock::VsockStream) -> Result<()> {
     let cid = machine.peer_addr().into_diagnostic()?.cid();
-    let Some(name) = machine_at(cid)? else {
+    let Some(Machine { name, .. }) = machine_at(cid)? else {
         info!(cid, "refused: not a LosOS boxes machine");
         return Ok(());
     };

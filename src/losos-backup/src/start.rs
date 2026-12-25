@@ -60,7 +60,7 @@ impl Start {
     /// see `name`.
     pub fn machine_for(self, name: &str, hosts_dir: &Path) -> Result<(Route, String), Error> {
         let all = boxes::machines();
-        let Some(machine) = all.iter().find(|m| !boxes::machine_running(m)) else {
+        let Some(machine) = all.iter().find(|machine| !machine.running) else {
             return Err(Error::new(if all.is_empty() {
                 "This computer reaches LosOS boxes through a LosOS boxes machine, and has none. Make one in Machines from the losos-boxes template."
                     .to_owned()
@@ -68,6 +68,7 @@ impl Start {
                 format!("The LosOS boxes machine is running and does not see {name}.")
             }));
         };
+        let machine = &machine.name;
         self.may_start(machine, Self::granted)?;
         info!(%machine, "starting the LosOS boxes machine to reach the box");
         boxes::machine_command("start", machine)?;

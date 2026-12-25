@@ -31,17 +31,13 @@
   systemd.services."losos-machine-windows@" = {
     description = "Bring a machine's window to its person's desktop";
     unitConfig.CollectMode = "inactive-or-failed";
-    path = [
-      config.virtualisation.libvirtd.package
-      config.systemd.package
-    ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
+    path = [ config.systemd.package ];
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.losos-portal} windows";
       StandardInput = "socket";
       StandardOutput = "journal";
       StandardError = "journal";
-      # Root to ask libvirt whose machine it is and to become that person.
+      # Root to become the person whose machine it is.
       CapabilityBoundingSet = [
         "CAP_SETUID"
         "CAP_SETGID"

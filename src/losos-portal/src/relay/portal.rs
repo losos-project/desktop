@@ -46,13 +46,17 @@ impl Relay {
                 .is_ok_and(|line| line == person_line(person));
             if running && !ours {
                 info!(person = %person.name, "the portal machine is someone else's; starting it again");
-                systemctl(&["stop", &unit]);
+                // And the sockets of theirs, for the next person's to take
+                // their place.
+                systemctl(&["stop", &unit, "losos-portal-*@*.socket"]);
             }
             if !running || !ours {
                 self.prepare(person)?;
                 info!(person = %person.name, "starting the portal machine");
-                if !systemctl(&["start", &unit]) {
-                    return Err(io::Error::other(format!("{unit} did not start")));
+                for unit in Self::shares(person)?.iter().chain([&unit]) {
+                    if !systemctl(&["start", unit]) {
+                        return Err(io::Error::other(format!("{unit} did not start")));
+                    }
                 }
             }
         }
@@ -74,8 +78,21 @@ impl Relay {
         format!("losos-service-machine-{}.service", self.config.machine)
     }
 
-    /// What the machine needs for `person`: who they are, and their home
-    /// and drives shared into it at the same paths as here.
+    /// The sockets that serve the machine the home and the drives of
+    /// `person`, and stop with it (modules/portal-machine.nix).
+    pub(super) fn shares(person: &Person) -> io::Result<[String; 2]> {
+        let name = &person.name;
+        // They go by the person's name, as LosOS makes every home.
+        if person.home != Path::new("/home").join(name) {
+            return Err(io::Error::other(format!(
+                "the home of {name} is not /home/{name}"
+            )));
+        }
+        Ok(["home", "media"].map(|tag| format!("losos-portal-{tag}@{name}.socket")))
+    }
+
+    /// What the machine needs for `person`: who they are, and the folder
+    /// their drives are mounted in.
     fn prepare(&self, person: &Person) -> io::Result<()> {
         std::fs::create_dir_all(PERSON_DIR)?;
         std::fs::write(Path::new(PERSON_DIR).join("person"), person_line(person))?;
@@ -86,25 +103,6 @@ impl Relay {
         std::fs::create_dir_all(&media)?;
         std::os::unix::fs::chown(&media, Some(0), Some(person.gid))?;
         std::fs::set_permissions(&media, std::fs::Permissions::from_mode(0o750))?;
-        let devices = Path::new("/run/losos-service-machines")
-            .join(&self.config.machine)
-            .join("devices");
-        std::fs::create_dir_all(&devices)?;
-        std::fs::write(
-            devices.join("portal-person.xml"),
-            format!(
-                "<filesystem type='mount' accessmode='squash'>\n  <source dir='{PERSON_DIR}'/>\n  <target dir='person'/>\n  <readonly/>\n</filesystem>\n"
-            ),
-        )?;
-        for (tag, dir) in [("home", person.home.as_path()), ("media", media.as_path())] {
-            std::fs::write(
-                devices.join(format!("portal-{tag}.xml")),
-                format!(
-                    "<filesystem type='mount' accessmode='passthrough'>\n  <driver type='virtiofs'/>\n  <source dir='{}'/>\n  <target dir='{tag}'/>\n</filesystem>\n",
-                    xml_escape(&dir.to_string_lossy())
-                ),
-            )?;
-        }
         Ok(())
     }
 
@@ -138,14 +136,6 @@ pub(super) fn person_line(person: &Person) -> String {
         person.gecos.replace([':', '\n'], " "),
         person.home.display()
     )
-}
-
-fn xml_escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('\'', "&apos;")
-        .replace('"', "&quot;")
 }
 
 fn systemctl(args: &[&str]) -> bool {

@@ -2,8 +2,8 @@
 //! its DHCP addresses.
 
 use std::io::Read;
-use std::process::Command;
 
+use losos_machines::Machines;
 use miette::IntoDiagnostic;
 
 use crate::leases::Leases;
@@ -23,28 +23,14 @@ pub(super) fn locked_load() -> miette::Result<()> {
 pub(super) fn sync() -> miette::Result<()> {
     let generation = read_generation()?;
     let leases = Leases::snapshot()?;
-    let list = Command::new("virsh")
-        .args(["-r", "list", "--name"])
-        .output()
+    let definitions = Machines::look()
+        .and_then(|machines| machines.definitions())
         .into_diagnostic()?;
-    if !list.status.success() {
-        return Err(miette::miette!("cannot list libvirt's machines"));
-    }
     let mut script = nft::table();
     script.push_str(&nft::current_gateways());
     let mut ports = std::collections::BTreeMap::new();
-    for name in String::from_utf8_lossy(&list.stdout)
-        .lines()
-        .filter(|l| !l.is_empty())
-    {
-        let xml = Command::new("virsh")
-            .args(["-r", "dumpxml", name])
-            .output()
-            .into_diagnostic()?;
-        if !xml.status.success() {
-            return Err(miette::miette!("cannot read {name}'s definition"));
-        }
-        match domain::read(&String::from_utf8_lossy(&xml.stdout)) {
+    for definition in definitions {
+        match domain::read(&definition) {
             Ok(machine) => {
                 script.push_str(&nft::register(&machine));
                 ports.extend(
@@ -55,7 +41,7 @@ pub(super) fn sync() -> miette::Result<()> {
                 );
             }
             // Left red, which is what a machine nothing can be read of is.
-            Err(e) => tracing::warn!(machine = name, "{e}"),
+            Err(e) => tracing::warn!("{e}"),
         }
     }
     script.push_str(&nft::arp_owners(

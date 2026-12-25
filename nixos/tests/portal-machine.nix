@@ -104,91 +104,95 @@
       };
     };
 
-  testScript = builtins.readFile ./qemu-user.py + ''
+  testScript =
+    builtins.readFile ./qemu-user.py
+    + builtins.readFile ./unit-machine.py
+    + ''
 
-    virsh = "virsh -c qemu:///system"
+      portal = "losos-service-machine-sys-portal.service"
 
-    def diagnose():
-        for name in ("sys-portal", "app"):
-            print(host.execute(f"tail -n 150 /var/log/libvirt/qemu/{name}-console.log")[1])
-        print(host.execute("journalctl -b --no-pager -n 120 -u losos-portal-relay -u losos-service-machine-sys-portal -u libvirtd")[1])
+      def diagnose():
+          print(host.execute("tail -n 150 /var/log/libvirt/qemu/app-console.log")[1])
+          print(host.execute("journalctl -b --no-pager -n 40 -u 'losos-portal-home@*' -u 'losos-portal-media@*'")[1])
+          print(host.execute("journalctl -b --no-pager -n 120 -u losos-portal-relay -u losos-service-machine-sys-portal -u libvirtd")[1])
 
-    import contextlib
+      import contextlib
 
-    @contextlib.contextmanager
-    def step(name):
-        with subtest(name):
-            try:
-                yield
-            except Exception:
-                diagnose()
-                raise
+      @contextlib.contextmanager
+      def step(name):
+          with subtest(name):
+              try:
+                  yield
+              except Exception:
+                  diagnose()
+                  raise
 
-    host.wait_for_unit("losos-portal-relay.service")
-    host.wait_until_succeeds("loginctl show-seat seat0 -p ActiveSession --value | grep -q .")
-    host.succeed("su alice -c 'mkdir -p ~/Documents && echo hello from the host > ~/Documents/report.txt'")
-    host.succeed("su alice -c 'mkdir -p ~/Documents/project && echo project notes > ~/Documents/project/notes.txt && echo stale > ~/Documents/project/old.txt'")
-    as_alice = "su alice -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
+      host.wait_for_unit("losos-portal-relay.service")
+      host.wait_until_succeeds("loginctl show-seat seat0 -p ActiveSession --value | grep -q .")
+      host.succeed("su alice -c 'mkdir -p ~/Documents && echo hello from the host > ~/Documents/report.txt'")
+      host.succeed("su alice -c 'mkdir -p ~/Documents/project && echo project notes > ~/Documents/project/notes.txt && echo stale > ~/Documents/project/old.txt'")
+      as_alice = "su alice -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
 
-    with step("nothing runs it until something asks"):
-        host.fail(f"{virsh} domstate sys-portal 2>/dev/null | grep -q running")
+      with step("nothing runs it until something asks"):
+          host.fail(f"systemctl is-active {portal}")
 
-    losos = "org.freedesktop.impl.portal.desktop.losos"
-    opens = "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser OpenFile osssa{sv}"
+      losos = "org.freedesktop.impl.portal.desktop.losos"
+      opens = "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser OpenFile osssa{sv}"
 
-    with step("a request withdrawn while the portal machine boots leaves no dialog"):
-        host.wait_for_unit("user@1000.service")
-        request = f"{losos} /org/test/0"
-        host.fail(as_alice + f"busctl --user get-property {request} org.freedesktop.impl.portal.Request version'")
-        host.succeed(
-            as_alice + f"busctl --user --timeout=2400 call {losos} {opens} "
-            + "/org/test/0 org.example.App \"\" Cancelled 0' > /tmp/cancelled 2>&1 &"
-        )
-        host.wait_until_succeeds(as_alice + f"busctl --user get-property {request} org.freedesktop.impl.portal.Request version'")
-        host.succeed(as_alice + f"busctl --user call {request} org.freedesktop.impl.portal.Request Close'")
-        host.wait_until_succeeds("grep -qx 'Cancelled closed' /home/alice/.portal-test-titles", timeout=2500)
-        host.wait_until_succeeds("grep -q '^ua{sv} 2 ' /tmp/cancelled", timeout=60)
+      with step("a request withdrawn while the portal machine boots leaves no dialog"):
+          host.wait_for_unit("user@1000.service")
+          request = f"{losos} /org/test/0"
+          host.fail(as_alice + f"busctl --user get-property {request} org.freedesktop.impl.portal.Request version'")
+          host.succeed(
+              as_alice + f"busctl --user --timeout=2400 call {losos} {opens} "
+              + "/org/test/0 org.example.App \"\" Cancelled 0' > /tmp/cancelled 2>&1 &"
+          )
+          host.wait_until_succeeds(as_alice + f"busctl --user get-property {request} org.freedesktop.impl.portal.Request version'")
+          host.succeed(as_alice + f"busctl --user call {request} org.freedesktop.impl.portal.Request Close'")
+          host.wait_until_succeeds("grep -qx 'Cancelled closed' /home/alice/.portal-test-titles", timeout=2500)
+          host.wait_until_succeeds("grep -q '^ua{sv} 2 ' /tmp/cancelled", timeout=60)
 
-    with step("a host app's request starts the portal machine and is answered there"):
-        out = host.succeed(
-            as_alice + "busctl --user --timeout=2400 call org.freedesktop.impl.portal.desktop.losos "
-            + "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser "
-            + "OpenFile osssa{sv} /org/test/1 org.example.App \"\" Open 0'",
-            timeout=2500,
-        )
-        assert "file:///home/alice/Documents/report.txt" in out, out
-        host.succeed(f"{virsh} domstate sys-portal | grep -q running")
-        assert qemu_is_unprivileged(host) == 1
-        shares_are_readable(host, "sys-portal")
-        # The person picked it on the host: the title is the app's own.
-        host.succeed("grep -qx Open /home/alice/.portal-test-titles")
-        # Their drives' folder is root's; that alice reads it in there is the stand-in's part.
-        host.succeed("test \"$(stat -c '%U %a' /run/media/alice)\" = 'root 750'")
-        host.fail("su alice -c 'mkdir /run/media/alice/mine'")
+      with step("a host app's request starts the portal machine and is answered there"):
+          out = host.succeed(
+              as_alice + "busctl --user --timeout=2400 call org.freedesktop.impl.portal.desktop.losos "
+              + "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser "
+              + "OpenFile osssa{sv} /org/test/1 org.example.App \"\" Open 0'",
+              timeout=2500,
+          )
+          assert "file:///home/alice/Documents/report.txt" in out, out
+          host.succeed(f"systemctl is-active {portal}")
+          runs_by_itself(host, "sys-portal", 4104)
+          # The person picked it on the host: the title is the app's own.
+          host.succeed("grep -qx Open /home/alice/.portal-test-titles")
+          # Their drives' folder is root's; that alice reads it in there is the stand-in's part.
+          host.succeed("test \"$(stat -c '%U %a' /run/media/alice)\" = 'root 750'")
+          host.fail("su alice -c 'mkdir /run/media/alice/mine'")
 
-    with step("an app in a machine gets a copy, and its save reaches the host"):
-        host.succeed("systemctl start losos-service-machine-app.service")
-        # Asked for without `interactive`, and the backend is told to ask alice.
-        host.wait_until_succeeds("grep -q 'PORTAL-TEST screenshot' /var/log/libvirt/qemu/app-console.log", timeout=1500)
-        host.succeed("grep -qx 'app: org.example.App interactive True' /home/alice/.portal-test-titles")
-        host.wait_until_succeeds("grep -q 'PORTAL-TEST content: hello from the host' /var/log/libvirt/qemu/app-console.log", timeout=1500)
-        host.wait_until_succeeds("grep -q 'saved in the machine' /home/alice/Documents/report.txt", timeout=120)
-        # The dialog said which machine asked.
-        host.succeed("grep -qx 'app: Open' /home/alice/.portal-test-titles")
-        host.wait_until_succeeds("grep -q 'PORTAL-TEST done' /var/log/libvirt/qemu/app-console.log", timeout=120)
+      with step("an app in a machine gets a copy, and its save reaches the host"):
+          host.succeed("systemctl start losos-service-machine-app.service")
+          assert qemu_is_unprivileged(host) == 1
+          # Asked for without `interactive`, and the backend is told to ask alice.
+          host.wait_until_succeeds("grep -q 'PORTAL-TEST screenshot' /var/log/libvirt/qemu/app-console.log", timeout=1500)
+          host.succeed("grep -qx 'app: org.example.App interactive True' /home/alice/.portal-test-titles")
+          host.wait_until_succeeds("grep -q 'PORTAL-TEST content: hello from the host' /var/log/libvirt/qemu/app-console.log", timeout=1500)
+          host.wait_until_succeeds("grep -q 'saved in the machine' /home/alice/Documents/report.txt", timeout=120)
+          # The dialog said which machine asked.
+          host.succeed("grep -qx 'app: Open' /home/alice/.portal-test-titles")
+          host.wait_until_succeeds("grep -q 'PORTAL-TEST done' /var/log/libvirt/qemu/app-console.log", timeout=120)
 
-    with step("a folder picked for an app in a machine changes on the host as it changes there"):
-        host.wait_until_succeeds("grep -q 'PORTAL-TEST folder: project notes' /var/log/libvirt/qemu/app-console.log", timeout=600)
-        project = "/home/alice/Documents/project"
-        host.wait_until_succeeds(f"grep -q 'edited in the machine' {project}/notes.txt", timeout=120)
-        host.wait_until_succeeds(f"grep -q 'made in the machine' {project}/new/file.txt", timeout=120)
-        host.wait_until_fails(f"test -e {project}/old.txt", timeout=120)
-        # Written as alice, by the relay's helper, not as root.
-        host.succeed(f"test $(stat -c %U {project}/new/file.txt) = alice")
-        host.wait_until_succeeds("grep -q 'PORTAL-TEST folder done' /var/log/libvirt/qemu/app-console.log", timeout=120)
+      with step("a folder picked for an app in a machine changes on the host as it changes there"):
+          host.wait_until_succeeds("grep -q 'PORTAL-TEST folder: project notes' /var/log/libvirt/qemu/app-console.log", timeout=600)
+          project = "/home/alice/Documents/project"
+          host.wait_until_succeeds(f"grep -q 'edited in the machine' {project}/notes.txt", timeout=120)
+          host.wait_until_succeeds(f"grep -q 'made in the machine' {project}/new/file.txt", timeout=120)
+          host.wait_until_fails(f"test -e {project}/old.txt", timeout=120)
+          # Written as alice, by the relay's helper, not as root.
+          host.succeed(f"test $(stat -c %U {project}/new/file.txt) = alice")
+          host.wait_until_succeeds("grep -q 'PORTAL-TEST folder done' /var/log/libvirt/qemu/app-console.log", timeout=120)
 
-    with step("the portal machine stops once nothing asks"):
-        host.succeed("systemctl stop losos-service-machine-app.service")
-        host.wait_until_fails(f"{virsh} domstate sys-portal | grep -q running", timeout=300)
-  '';
+      with step("the portal machine stops once nothing asks"):
+          host.succeed("systemctl stop losos-service-machine-app.service")
+          host.wait_until_fails(f"systemctl is-active {portal}", timeout=300)
+          has_ended(host, "sys-portal")
+    '';
 }

@@ -54,13 +54,22 @@ let
         cmdline = "init=${guest.system.build.toplevel}/init ${toString guest.boot.kernelParams}";
       };
 
+  # What the desktop and the host's services know such a machine by.
+  metadata = ''
+    <metadata>
+      <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
+        <pm:label>black</pm:label>
+        <pm:service>true</pm:service>
+      </pm:machine>
+    </metadata>'';
+
   # A BusyBox machine's shares, which it mounts by tag.
   shares =
     machine:
     lib.optionals (machine.busybox != null) config.losos.busyboxGuests.${machine.busybox}.shares;
 in
 {
-  inherit system boot;
+  inherit system boot metadata;
 
   # libvirt's view of one: its kernel, initrd and command line, the host's
   # store shared read-only over 9p, its state disk and its cards. @TYPE@
@@ -76,20 +85,9 @@ in
         <name>${name}</name>
         <uuid>${uuid name}</uuid>
         <title>${machine.title}</title>
-        <metadata>
-          <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
-            <pm:label>black</pm:label>
-            <pm:service>true</pm:service>
-          </pm:machine>
-        </metadata>
+        ${metadata}
         <memory unit='MiB'>${toString machine.memory}</memory>
-        <vcpu>${toString machine.cpus}</vcpu>${lib.optionalString machine.sharedMemory ''
-
-          <!-- virtiofs' daemon reads and writes the machine's memory. -->
-          <memoryBacking>
-            <source type='memfd'/>
-            <access mode='shared'/>
-          </memoryBacking>''}
+        <vcpu>${toString machine.cpus}</vcpu>
         <os>
           <type arch='x86_64' machine='q35'>hvm</type>
           <kernel>${os.kernel}</kernel>

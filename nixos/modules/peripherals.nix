@@ -35,7 +35,6 @@
 
 let
   peripherals = lib.getExe pkgs.losos-peripherals;
-  libvirt = config.virtualisation.libvirtd.package;
   guests = config.losos.busyboxGuests;
 
   # The system bus BlueZ needs, and nothing else on it.
@@ -391,11 +390,9 @@ in
       "losos-home-disks.service"
     ];
     path = [
-      libvirt
       pkgs.kmod
       config.systemd.package
     ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
     serviceConfig = {
       ExecStart = "${peripherals} serve --config ${routerConfig}";
       Restart = "always";

@@ -60,7 +60,7 @@ pub fn status(paths: &Paths) -> Status {
         last_done: history.last_done,
         routed,
         machines: if routed {
-            boxes::machines()
+            boxes::machines().into_iter().map(|m| m.name).collect()
         } else {
             Vec::new()
         },

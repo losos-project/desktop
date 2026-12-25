@@ -12,6 +12,9 @@ name = "losos-portal"
 path = "src/main.rs"
 
 [dependencies]
+# Which machine is calling, whatever runs it: the code LosOS and LosOS
+# Desktop share.
+losos-machines = { git = "https://github.com/losos-project/common", rev = "da1b86e07cec90475145199700ec552d6047d2f1" }
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
