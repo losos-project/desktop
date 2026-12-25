@@ -1,11 +1,13 @@
-# The boot screen, as LosOS's own starts: the salmon swimming in the middle
-# of the dark ground, the system's name under it, and a line under that
-# which grows as the boot gets on.
+# The boot screen, as LosOS's own starts: LosOS Desktop's logo in the
+# middle of the dark ground, its salmon swimming in front of its monitor, the
+# system's name under it, and a line under that which grows as the boot gets
+# on.
 #
 # splash.nix puts the palette (ground, ink, muted, accent; each with .r .g
 # .b), `name` ("LosOS Desktop", or "LosOS Desktop installer") and
 # `swim_frames`, how many pictures one stroke of the salmon's tail takes
-# (losos-project/common draws them), above this file.
+# (losos-project/common draws them; logo.nix draws the monitor), above this
+# file.
 #
 # The caption follows Plymouth's mode: "<name> is starting" while it boots,
 # "is restarting" or "is shutting down" at the end, "is updating" for
@@ -74,39 +76,55 @@ fun shown (thing)
   return eased(thing.t) * eased(veil.t);
 }
 
-# ── The salmon ──────────────────────────────────────────────────────────────
+# ── The logo ────────────────────────────────────────────────────────────────
 
-# Every frame scaled once, here, rather than on every refresh.
+# The room the caption and the line are laid out from, in the middle of the
+# screen with the two of them counted in. derisk's login screen works out
+# where the line is from these same numbers (plymouth_line in
+# derisk-motion), so they stay as they are whatever is drawn here.
 first = Image("swim-00.png");
 logo.h = Math.Int(screen.h * 0.2);
 logo.w = Math.Int(first.GetWidth() * logo.h / first.GetHeight());
+logo.y = Math.Int(screen.y + (screen.h - logo.h - 4 * size) / 2);
+logo.t = 1;
+
+# The monitor stands on that room's floor and is taller than it.
+monitor.size = Math.Int(screen.h * 0.32);
+monitor.x = centred(monitor.size);
+monitor.y = logo.y + logo.h - monitor.size;
+monitor.image = Image("monitor.png").Scale(monitor.size, monitor.size);
+monitor.sprite = Sprite(monitor.image);
+monitor.sprite.SetPosition(monitor.x, monitor.y, 0);
+
+# The salmon in front of it, where logo.nix puts it: 600 of the logo's 1024
+# pixels wide, 212 from the left and 141 from the top. Every frame is scaled
+# once, here, rather than on every refresh.
+salmon.w = Math.Int(monitor.size * 600 / 1024);
+salmon.h = Math.Int(first.GetHeight() * salmon.w / first.GetWidth());
+salmon.x = monitor.x + Math.Int(monitor.size * 212 / 1024);
+salmon.y = monitor.y + Math.Int(monitor.size * 141 / 1024);
 for (i = 0; i < swim_frames; i++)
   {
     if (i < 10)
       file = "swim-0" + i + ".png";
     else
       file = "swim-" + i + ".png";
-    frames[i] = Image(file).Scale(logo.w, logo.h);
+    frames[i] = Image(file).Scale(salmon.w, salmon.h);
   }
-logo.sprite = Sprite(frames[0]);
-logo.t = 1;
-# In the middle of the screen, with the caption and the line under it
-# counted in.
-logo.y = Math.Int(screen.y + (screen.h - logo.h - 4 * size) / 2);
-logo.x = centred(logo.w);
-logo.sprite.SetPosition(logo.x, logo.y, 1);
+salmon.sprite = Sprite(frames[0]);
+salmon.sprite.SetPosition(salmon.x, salmon.y, 1);
 
 # One stroke of the tail a second, and the fish rising and sinking a little
 # in the water every four.
 swim_hold = Math.Max(1, Math.Int(50 / swim_frames));
-bob = Math.Max(2, Math.Int(logo.h * 0.03));
+bob = Math.Max(2, Math.Int(salmon.h * 0.03));
 ticks = 0;
 
 fun swim ()
 {
   local.step = Math.Int(ticks / swim_hold);
-  logo.sprite.SetImage(frames[step - swim_frames * Math.Int(step / swim_frames)]);
-  logo.sprite.SetY(logo.y + Math.Int(bob * Math.Sin(ticks * 2 * 3.14159265 / 200)));
+  salmon.sprite.SetImage(frames[step - swim_frames * Math.Int(step / swim_frames)]);
+  salmon.sprite.SetY(salmon.y + Math.Int(bob * Math.Sin(ticks * 2 * 3.14159265 / 200)));
 }
 
 # ── The caption, and what takes its place ───────────────────────────────────
@@ -216,7 +234,8 @@ fun refresh_callback ()
   global.bar.t = toward(bar.t, bar.want, 20);
   global.message.t = toward(message.t, message.want, 20);
 
-  logo.sprite.SetOpacity(shown(logo));
+  monitor.sprite.SetOpacity(shown(logo));
+  salmon.sprite.SetOpacity(shown(logo));
   caption.sprite.SetOpacity(shown(caption));
   entry.sprite.SetOpacity(shown(entry));
   if (bar.kept)

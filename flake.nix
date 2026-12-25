@@ -121,6 +121,11 @@
           # The channel URL is compiled in, as in the UKI.
           windows-installer = build.windowsInstaller;
           losos-desktop-sign = self.legacyPackages.${system}.losos-desktop-sign;
+          # logo.png, which docs/images/logo.png is a copy of.
+          logo = import ./nixos/branding/logo.nix {
+            inherit (desktop) pkgs;
+            inherit (common.lib.branding) salmon;
+          };
           uki = build.uki;
           toplevel = build.toplevel;
           # Packages of their own (derisk, ...) are reached

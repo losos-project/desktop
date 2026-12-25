@@ -1,3 +1,5 @@
+<img src="docs/images/logo.png" alt="LosOS Desktop's logo: a salmon in front of a desktop computer's monitor" width="192">
+
 # losos-desktop
 
 A desktop operating system built around the
