@@ -37,7 +37,7 @@
     # Its session bus and keychain are up without anyone logging in.
     linger = true;
   };
-  # The keychain losos keeps its key and tokens in (desktop.nix).
+  # The keychain losos keeps its key and tokens in (desktop-services.nix).
   services.gnome.gnome-keyring.enable = true;
 
   # network.nix's mDNS, as in losos-boxes.nix: resolved with MulticastDNS

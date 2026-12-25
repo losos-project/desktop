@@ -8,7 +8,7 @@
 # starts as a unit under it. First-boot setup is a system service with no PAM
 # environment and no browser to open a page in, so it gets only the published
 # site's address, which its dialogs print for reading on another device; the
-# installer's live system does the same (installer/default.nix).
+# installer's live system does the same (installer/session.nix).
 {
   config,
   lib,
