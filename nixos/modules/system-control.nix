@@ -26,6 +26,32 @@
       install = "systemd-sysupdate-update.service";
       reboot = "systemd-sysupdate-reboot.service";
     };
+    # Root shells, and the factory reset, which has a rule of its own that
+    # asks every time (disk.nix).
+    neverStart = [
+      "debug-shell.service"
+      "emergency.service"
+      "emergency.target"
+      "rescue.service"
+      "rescue.target"
+      "factory-reset.target"
+      "systemd-factory-reset-request.service"
+    ];
+    # What keeps connections inside schizo mode and the VPN. `losos-schizo
+    # off` and `losos-vpn off` are the way to turn those off, and they stop
+    # these as root. losos-schizo-identity is only there without a network
+    # machine.
+    neverStop = [
+      "losos-net-schizo.service"
+      "losos-schizo.target"
+      "losos-schizo-hold.service"
+      "losos-schizo-identity.service"
+      "losos-schizo-kill-switch.service"
+      "losos-schizo-network.service"
+      "losos-schizo-reboot.timer"
+      "losos-vpn.target"
+      "losos-vpn-hold.service"
+    ];
   };
 
   # Other services would run an administrator's own code as root, or write

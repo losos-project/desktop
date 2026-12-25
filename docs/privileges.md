@@ -20,7 +20,7 @@ that asks for an administrator, by having one type their password in
 | Reserve the graphics card for the [gaming machine](gaming-machine.md) | Terminal | `losos-system start losos-gaming-reserve@…` |
 | Add a [network share](files-machine.md#network-shares), while the machine for them is off | `losos-shares add` | `losos-system start losos-shares-wanted` |
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
-| Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
+| Start, stop, restart or reload any other system unit, [with a few exceptions](system-control.md) | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |
 | Add or remove a [block list, an exception or a DNS server](adblock.md#lists) of your own | `losos-adblock list\|allow\|server` | `losos-admin-call`, which asks every time |
 | Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call`, which asks every time |

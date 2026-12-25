@@ -30,10 +30,15 @@ systemd, and the journal records who asked for what.
 
 The `losos-system` user owns nothing and holds no capability. Everything it
 may do comes from one polkit rule, which lets it manage units without asking,
-except `debug-shell.service`. That unit is a root shell on tty9 with no
-password, so starting it would hand out a root shell by another name. The
-recovery shell starts it from the kernel's command line instead, where polkit
-has no say.
+with two exceptions:
+
+- It never starts a unit that is a root shell: `debug-shell.service`, and the
+  emergency and rescue shells. The recovery shell starts the debug shell from
+  the kernel's command line instead, where polkit has no say. Nor does it start
+  the factory reset, which Settings asks for on its own.
+- It never stops or restarts the units that keep connections inside
+  [schizo mode](schizo-mode.md) and the [VPN](vpn.md). Use `losos-schizo off`
+  and `losos-vpn off`.
 
 A second rule, evaluated last, refuses unit management to everyone else.
 Without it an administrator could still `systemctl restart` a service, or use
