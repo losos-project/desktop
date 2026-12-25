@@ -24,9 +24,9 @@
 //! the user's applications directory, which the machine's `losos-guest-run`
 //! lists for the host's desktop. `terminal` is what those entries run in
 //! derisk-terminal. The machine has no mDNS of its own, so the resolved it
-//! browses through is the host's: `LOSOS_BOXES_RESOLVE` names the socket
-//! that reaches it, and `relay`, a service on the host
-//! (nixos/modules/losos-boxes.nix), is the other end.
+//! browses through is the host's: with `LOSOS_BOXES_RESOLVE=host` it asks
+//! `relay`, a service on the host (nixos/modules/losos-boxes.nix), over
+//! vsock.
 //!
 //! The other machines reach a box through the LosOS boxes machine too.
 //! `route`, a system service there, finds the boxes the same way, tells the
