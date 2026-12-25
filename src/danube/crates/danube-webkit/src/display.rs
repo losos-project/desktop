@@ -2,9 +2,16 @@
 
 use std::ptr;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_free, g_object_ref, g_object_unref, gpointer, wpe_clipboard_content_get_text,
+    wpe_clipboard_content_new, wpe_clipboard_content_set_text, wpe_clipboard_content_unref,
+    wpe_clipboard_get_content, wpe_clipboard_set_content, wpe_display_connect,
+    wpe_display_get_clipboard, wpe_display_get_keymap, wpe_display_headless_new,
+    wpe_display_set_primary, wpe_keymap_get_entries_for_keyval, GParamSpec, WPEClipboard,
+    WPEDisplay,
+};
 
-use super::object::*;
+use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
 use super::{cstring, string, take_error, FALSE};
 
 object!(
@@ -14,11 +21,14 @@ object!(
 
 impl Display {
     /// A connected headless display, made the primary one.
+    ///
+    /// # Errors
+    /// WPE's message when the display does not connect.
     pub fn headless() -> Result<Self, String> {
         unsafe {
-            let display = Self::owned(wpe_display_headless_new()).expect("WPE allocates or aborts");
+            let display = never_null(Self::owned(wpe_display_headless_new()));
             let mut error = ptr::null_mut();
-            if wpe_display_connect(display.as_ptr(), &mut error) == FALSE {
+            if wpe_display_connect(display.as_ptr(), &raw mut error) == FALSE {
                 return Err(take_error(error));
             }
             wpe_display_set_primary(display.as_ptr());
@@ -26,13 +36,14 @@ impl Display {
         }
     }
 
+    #[must_use]
     pub fn clipboard(&self) -> Clipboard {
-        unsafe { Clipboard::borrowed(wpe_display_get_clipboard(self.as_ptr())) }
-            .expect("a display has a clipboard")
+        never_null(unsafe { Clipboard::borrowed(wpe_display_get_clipboard(self.as_ptr())) })
     }
 
     /// The hardware keycode the keymap has for `keyval`, which pages see
     /// as `KeyboardEvent.code`; 0 when it has none.
+    #[must_use]
     pub fn keycode(&self, keyval: u32) -> u32 {
         unsafe {
             let keymap = wpe_display_get_keymap(self.as_ptr());
@@ -42,7 +53,8 @@ impl Display {
             let mut entries = ptr::null_mut();
             let mut n = 0;
             // A TRUE return fills `entries` with `n` of them.
-            if wpe_keymap_get_entries_for_keyval(keymap, keyval, &mut entries, &mut n) == FALSE
+            if wpe_keymap_get_entries_for_keyval(keymap, keyval, &raw mut entries, &raw mut n)
+                == FALSE
                 || n == 0
             {
                 return 0;

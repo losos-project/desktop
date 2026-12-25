@@ -1,5 +1,6 @@
 //! The type an extension's file is served as, by the end of its name.
 
+#[must_use]
 pub fn content_type(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or("") {
         "html" | "htm" => "text/html",

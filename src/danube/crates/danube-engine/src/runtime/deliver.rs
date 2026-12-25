@@ -39,7 +39,8 @@ impl Runtime {
     /// Fires `chrome.<ns>.<event>` in every page context of `ext` (and in
     /// its content scripts too for `all`).
     pub(super) fn fire(&mut self, ext: &str, ns: &str, event: &str, args: Value, all: bool) {
-        let item = json!({"t": "event", "ns": ns, "ev": event, "args": args});
+        let mut item = json!({"t": "event", "ns": ns, "ev": event});
+        item["args"] = args;
         let tokens: Vec<String> = self
             .contexts
             .values()

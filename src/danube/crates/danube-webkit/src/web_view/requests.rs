@@ -4,7 +4,11 @@ use std::mem::ManuallyDrop;
 use std::ptr;
 
 use crate::{
-    ffi::*, gbool, FileChooserRequest, Notification, PermissionRequest, PolicyDecision, WebView,
+    ffi::{
+        gboolean, gpointer, WebKitFileChooserRequest, WebKitNavigationAction, WebKitNotification,
+        WebKitPermissionRequest, WebKitPolicyDecision, WebKitPolicyDecisionType, WebKitWebView,
+    },
+    gbool, FileChooserRequest, Notification, PermissionRequest, PolicyDecision, WebView,
 };
 
 impl WebView {

@@ -23,8 +23,11 @@ fn landlock_rules(plan: &Plan) -> impl Iterator<Item = &(String, Access)> {
     plan.landlock.iter().filter(|(path, _)| {
         let mounted = plan.ops.iter().any(|op| match op {
             Op::Bind { src, dest, .. } => dest == path && Path::new(src).exists(),
-            Op::Tmpfs(dest) | Op::Proc(dest) | Op::Dev(dest) | Op::Dir(dest) => dest == path,
-            Op::File { dest, .. } => dest == path,
+            Op::Tmpfs(dest)
+            | Op::Proc(dest)
+            | Op::Dev(dest)
+            | Op::Dir(dest)
+            | Op::File { dest, .. } => dest == path,
             Op::Symlink { .. } => false,
         });
         let kept = mounted || Path::new(path).exists();
@@ -119,8 +122,7 @@ pub(super) fn container(plan: &Plan) -> Container {
         for (path, access) in landlock_rules(plan) {
             let mode = match access {
                 Access::Read => FsAccess::R | FsAccess::X,
-                Access::Device => FsAccess::R | FsAccess::W | FsAccess::X,
-                Access::Write => FsAccess::R | FsAccess::W | FsAccess::X,
+                Access::Device | Access::Write => FsAccess::R | FsAccess::W | FsAccess::X,
             };
             ruleset.allow_path(path, mode);
         }

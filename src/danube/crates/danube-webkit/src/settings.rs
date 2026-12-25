@@ -3,9 +3,13 @@
 use std::ffi::c_char;
 use std::ptr;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_object_new, g_object_ref, g_object_unref, webkit_settings_get_type,
+    webkit_settings_get_user_agent, webkit_settings_set_user_agent,
+    webkit_settings_set_user_agent_with_application_details, WebKitSettings,
+};
 
-use super::object::*;
+use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
 use super::{cstring, gbool, string, FALSE};
 
 object!(
@@ -21,6 +25,7 @@ impl Settings {
     /// change Danube. `popups` lets a page's script open windows without
     /// a click, and `console` writes the console to stdout, which with no
     /// developer tools is the only place it is seen.
+    #[must_use]
     pub fn new(popups: bool, console: bool) -> Self {
         let settings = unsafe {
             g_object_new(
@@ -40,7 +45,7 @@ impl Settings {
                 ptr::null::<c_char>(),
             )
         };
-        unsafe { Self::owned(settings.cast()) }.expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(settings.cast()) })
     }
 
     /// Names the application in WebKit's own User-Agent string.
@@ -51,10 +56,11 @@ impl Settings {
                 self.as_ptr(),
                 name.as_ptr(),
                 version.as_ptr(),
-            )
+            );
         }
     }
 
+    #[must_use]
     pub fn user_agent(&self) -> String {
         unsafe { string(webkit_settings_get_user_agent(self.as_ptr())) }.unwrap_or_default()
     }

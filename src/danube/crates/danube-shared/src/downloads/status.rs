@@ -30,7 +30,7 @@ impl Status {
                 received,
                 total: Some(number("totalLength")).filter(|&t| t > 0),
                 speed: number("downloadSpeed"),
-                connections: number("connections") as u32,
+                connections: u32::try_from(number("connections")).unwrap_or(u32::MAX),
             }),
             "complete" => Some(Update::Done(id)),
             "removed" => Some(Update::Cancelled(id)),

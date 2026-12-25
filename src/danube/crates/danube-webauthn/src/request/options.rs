@@ -18,9 +18,9 @@ use super::Args;
 /// How long a key is waited for when the site does not say, and the
 /// bounds on what it may say: the specification's recommendation, and room
 /// to find a key in a bag.
-pub(super) const DEFAULT_TIMEOUT: Duration = Duration::from_secs(300);
+pub(super) const DEFAULT_TIMEOUT: Duration = Duration::from_mins(5);
 pub(super) const MIN_TIMEOUT: Duration = Duration::from_secs(15);
-const MAX_TIMEOUT: Duration = Duration::from_secs(600);
+const MAX_TIMEOUT: Duration = Duration::from_mins(10);
 
 pub(super) fn b64(value: Option<&Value>, what: &str) -> Result<Vec<u8>, Refusal> {
     let text = value
@@ -57,8 +57,7 @@ pub(super) fn timeout(options: &Map<String, Value>) -> Duration {
     options
         .get("timeout")
         .and_then(Value::as_u64)
-        .map(Duration::from_millis)
-        .unwrap_or(DEFAULT_TIMEOUT)
+        .map_or(DEFAULT_TIMEOUT, Duration::from_millis)
         .clamp(MIN_TIMEOUT, MAX_TIMEOUT)
 }
 
@@ -68,8 +67,7 @@ pub(super) fn create(options: &Map<String, Value>, host: &str) -> Result<(String
     let rp_id = rp
         .and_then(|rp| rp.get("id"))
         .and_then(Value::as_str)
-        .map(str::to_owned)
-        .unwrap_or_else(|| host.to_owned());
+        .map_or_else(|| host.to_owned(), str::to_owned);
     let user = options
         .get("user")
         .and_then(Value::as_object)
@@ -119,7 +117,6 @@ pub(super) fn create(options: &Map<String, Value>, host: &str) -> Result<(String
     {
         Some("required") => ResidentKeyRequirement::Required,
         Some("preferred") => ResidentKeyRequirement::Preferred,
-        Some(_) => ResidentKeyRequirement::Discouraged,
         // Level 1's boolean, which the specification still honours.
         None if selection
             .and_then(|s| s.get("requireResidentKey"))
@@ -128,7 +125,7 @@ pub(super) fn create(options: &Map<String, Value>, host: &str) -> Result<(String
         {
             ResidentKeyRequirement::Required
         }
-        None => ResidentKeyRequirement::Discouraged,
+        _ => ResidentKeyRequirement::Discouraged,
     };
     if selection
         .and_then(|s| s.get("authenticatorAttachment"))
@@ -168,8 +165,7 @@ pub(super) fn get(options: &Map<String, Value>, host: &str) -> Result<(String, A
     let rp_id = options
         .get("rpId")
         .and_then(Value::as_str)
-        .map(str::to_owned)
-        .unwrap_or_else(|| host.to_owned());
+        .map_or_else(|| host.to_owned(), str::to_owned);
     // FIDO U2F's AppID, for a key registered before WebAuthn: only
     // one under the same site, which is as far as the FIDO facet
     // rules ever let a site go.

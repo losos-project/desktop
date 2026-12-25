@@ -89,11 +89,16 @@ impl<'a> Proof<'a> {
 
 impl<'a> Signed<'a> {
     /// Whether `bytes` are a `.crx` at all.
+    #[must_use]
     pub fn is_crx(bytes: &[u8]) -> bool {
         bytes.starts_with(b"Cr24")
     }
 
     /// The package in `bytes`, once every signature on it holds.
+    ///
+    /// # Errors
+    /// When it is cut off, of another version, not signed by the key its id
+    /// comes from, or changed after it was signed.
     pub fn verify(bytes: &'a [u8]) -> Result<Self, Error> {
         let number = |at: usize| {
             let four = bytes.get(at..at + 4)?;

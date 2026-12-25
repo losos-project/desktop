@@ -46,6 +46,7 @@ impl Default for Settings {
 
 impl Settings {
     /// The settings for the person whose home is `home`.
+    #[must_use]
     pub fn load(home: &Path) -> Self {
         let mut settings = Self::default();
         let text = fs::read_to_string(home.join(".config/danube/settings.conf")).unwrap_or_default();
@@ -61,7 +62,7 @@ impl Settings {
                 "privacy.gpc" => self.gpc = value != "false",
                 "downloads.aria2" => self.aria2 = value != "false",
                 "downloads.connections" => {
-                    self.connections = value.parse().ok().filter(|&n: &usize| n > 0)
+                    self.connections = value.parse().ok().filter(|&n: &usize| n > 0);
                 }
                 _ => {}
             }
@@ -78,6 +79,7 @@ fn pairs(text: &str) -> impl Iterator<Item = (&str, &str)> {
 
 /// The host of `uri`, for permissions and the window's title; empty for a
 /// URI without one.
+#[must_use]
 pub fn host(uri: &str) -> String {
     let Some((_, rest)) = uri.split_once("://") else {
         return String::new();
@@ -93,6 +95,7 @@ pub fn host(uri: &str) -> String {
 }
 
 /// The origin of `uri`, or `None` when it has no authority.
+#[must_use]
 pub fn origin(uri: &str) -> Option<String> {
     let (scheme, rest) = uri.split_once("://")?;
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();

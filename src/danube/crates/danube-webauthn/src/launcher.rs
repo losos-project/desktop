@@ -19,7 +19,7 @@ use super::{parse, Refusal, Request, Status, KEYS_ENV};
 pub fn answer(
     message: &str,
     uri: &str,
-    request: Request,
+    request: &Request,
     status: impl Fn(Status),
     pins: &Receiver<String>,
     cancel: &Receiver<()>,
@@ -96,7 +96,7 @@ fn through(
 /// The launcher's half, outside the sandbox: each connection is one
 /// request from the browser, asked of the keys on a thread of its own.
 /// The request is checked again here, as if the browser had not.
-pub fn serve(listener: UnixListener) {
+pub fn serve(listener: &UnixListener) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let spawned = std::thread::Builder::new()
@@ -149,7 +149,7 @@ fn serve_one(stream: UnixStream) -> io::Result<()> {
             let _ = cancelled.try_send(());
         });
         let answer = run(
-            request,
+            &request,
             |now| {
                 let _ = writeln!(&out, "{}", now.to_json());
             },

@@ -67,7 +67,7 @@ pub(super) fn read_visibility(commands: &Commands, stop: &Receiver<Infallible>) 
         // write otherwise.
         let ready = if lines.buffer().is_empty() {
             // SAFETY: one pollfd that lives across the call.
-            unsafe { libc::poll(&mut poll, 1, 200) }
+            unsafe { libc::poll(&raw mut poll, 1, 200) }
         } else {
             1
         };

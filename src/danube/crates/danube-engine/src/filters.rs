@@ -79,14 +79,15 @@ pub(super) fn reload_filters(filters: &Rc<RefCell<Filters>>) {
         // changed is compiled from losos-adblock's JSON, which takes WebKit
         // a few seconds for a big list.
         let (filters, store2) = (filters.clone(), store.clone());
-        store.load(&ident.clone(), move |loaded| match loaded {
-            Ok(filter) => add_filter(&filters, &filter),
-            Err(_) => {
+        store.load(&ident.clone(), move |loaded| {
+            if let Ok(filter) = loaded {
+                add_filter(&filters, &filter);
+            } else {
                 let (filters, set) = (filters.clone(), path.clone());
                 store2.save_from_file(&ident, &set, move |saved| match saved {
                     Ok(filter) => add_filter(&filters, &filter),
                     Err(error) => {
-                        warn!(set = %path.display(), error, "WebKit refused a rule set")
+                        warn!(set = %path.display(), error, "WebKit refused a rule set");
                     }
                 });
             }

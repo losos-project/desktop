@@ -2,13 +2,19 @@
 
 use std::ptr;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_bytes_get_data, g_object_ref, g_object_unref, gpointer, wpe_buffer_get_height,
+    wpe_buffer_get_width, wpe_buffer_import_to_pixels, wpe_toplevel_resize,
+    wpe_toplevel_scale_changed, wpe_toplevel_state_changed, wpe_view_compute_press_count,
+    wpe_view_event, wpe_view_focus_in, wpe_view_focus_out, wpe_view_get_toplevel,
+    wpe_view_set_visible, WPEBuffer, WPEToplevel, WPEView, WPE_TOPLEVEL_STATE_ACTIVE,
+};
 
-use super::object::*;
+use super::object::{connect, object, ManuallyDrop, NonNull, PhantomData};
 use super::{gbool, take_error, Event};
 
 object!(
-    /// A WebKitWebView's rendering surface and input target.
+    /// A `WebKitWebView`'s rendering surface and input target.
     View(WPEView)
 );
 
@@ -20,14 +26,15 @@ impl View {
     pub fn set_focused(&self, focused: bool) {
         unsafe {
             if focused {
-                wpe_view_focus_in(self.as_ptr())
+                wpe_view_focus_in(self.as_ptr());
             } else {
-                wpe_view_focus_out(self.as_ptr())
+                wpe_view_focus_out(self.as_ptr());
             }
         }
     }
 
     /// The toplevel the view is in, once WebKit has given it one.
+    #[must_use]
     pub fn toplevel(&self) -> Option<Toplevel> {
         unsafe { Toplevel::borrowed(wpe_view_get_toplevel(self.as_ptr())) }
     }
@@ -38,6 +45,7 @@ impl View {
 
     /// How many clicks a press at `x`, `y` with `button` at `time` makes
     /// in a row: 1, 2 for a double click, and so on.
+    #[must_use]
     pub fn press_count(&self, x: f64, y: f64, button: u32, time: u32) -> u32 {
         unsafe { wpe_view_compute_press_count(self.as_ptr(), x, y, button, time) }
     }
@@ -82,29 +90,35 @@ object!(
 );
 
 impl Buffer {
+    #[must_use]
     pub fn width(&self) -> usize {
-        unsafe { wpe_buffer_get_width(self.as_ptr()) }.max(0) as usize
+        usize::try_from(unsafe { wpe_buffer_get_width(self.as_ptr()) }).unwrap_or(0)
     }
 
+    #[must_use]
     pub fn height(&self) -> usize {
-        unsafe { wpe_buffer_get_height(self.as_ptr()) }.max(0) as usize
+        usize::try_from(unsafe { wpe_buffer_get_height(self.as_ptr()) }).unwrap_or(0)
     }
 
     /// The frame's pixels, ARGB8888 rows that may be padded; they belong
     /// to the buffer.
+    ///
+    /// # Errors
+    /// WPE's message when the buffer's pixels cannot be read.
     pub fn pixels(&self) -> Result<&[u8], String> {
         unsafe {
             let mut error = ptr::null_mut();
-            let bytes = wpe_buffer_import_to_pixels(self.as_ptr(), &mut error);
+            let bytes = wpe_buffer_import_to_pixels(self.as_ptr(), &raw mut error);
             if bytes.is_null() {
                 return Err(take_error(error));
             }
             let mut len = 0;
-            let data = g_bytes_get_data(bytes, &mut len) as *const u8;
+            let data = g_bytes_get_data(bytes, &raw mut len).cast::<u8>();
             if data.is_null() {
                 return Ok(&[]);
             }
-            Ok(std::slice::from_raw_parts(data, len as usize))
+            let len = usize::try_from(len).map_err(|error| error.to_string())?;
+            Ok(std::slice::from_raw_parts(data, len))
         }
     }
 }

@@ -1,8 +1,12 @@
 //! A notification from a page.
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_object_ref, g_object_unref, gpointer, webkit_notification_clicked, webkit_notification_close,
+    webkit_notification_get_body, webkit_notification_get_tag, webkit_notification_get_title,
+    WebKitNotification,
+};
 
-use super::object::*;
+use super::object::{connect, object, ManuallyDrop, NonNull, PhantomData};
 use super::string;
 
 object!(
@@ -11,16 +15,19 @@ object!(
 );
 
 impl Notification {
+    #[must_use]
     pub fn title(&self) -> String {
         unsafe { string(webkit_notification_get_title(self.as_ptr())) }.unwrap_or_default()
     }
 
+    #[must_use]
     pub fn body(&self) -> String {
         unsafe { string(webkit_notification_get_body(self.as_ptr())) }.unwrap_or_default()
     }
 
     /// The page's tag for it: a new notification with the same tag
     /// replaces the old one.
+    #[must_use]
     pub fn tag(&self) -> Option<String> {
         unsafe { string(webkit_notification_get_tag(self.as_ptr())) }.filter(|t| !t.is_empty())
     }

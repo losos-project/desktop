@@ -135,7 +135,7 @@ impl Runtime {
                     &token,
                     json!({"t": "exec", "code": source}),
                     Some(Box::new(move |_, _, result| {
-                        finish(result.map(|v| v["value"].clone()))
+                        finish(result.map(|v| v["value"].clone()));
                     })),
                 ),
                 // The main frame through WebKit, with chrome.* first where
@@ -148,7 +148,7 @@ impl Runtime {
                     Some(Box::new(move |result| {
                         finish(
                             result.map(|json| serde_json::from_str(&json).unwrap_or(Value::Null)),
-                        )
+                        );
                     })),
                 ),
                 None => finish(Err(

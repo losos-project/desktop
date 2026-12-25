@@ -68,7 +68,7 @@ impl Engine {
                 let answer = danube_webauthn::answer(
                     &message,
                     &uri,
-                    request,
+                    &request,
                     |status| commands.send(Command::KeyStatus(id, status)),
                     &typed,
                     &cancelled,

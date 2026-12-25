@@ -1,7 +1,7 @@
 //! How a call of GIO's ends: the closure an async one calls back, the result
 //! its `_finish` function reads, and the error either kind sets.
 
-use crate::ffi::*;
+use crate::ffi::{g_error_free, gpointer, GAsyncReadyCallback, GAsyncResult, GError, GObject};
 
 use super::string;
 
@@ -14,8 +14,8 @@ unsafe extern "C" fn ready<T, F: FnOnce(T)>(
 ) where
     T: Finish,
 {
-    let f = unsafe { Box::from_raw(data as *mut F) };
-    f(unsafe { T::finish(source, result) })
+    let f = unsafe { Box::from_raw(data.cast::<F>()) };
+    f(unsafe { T::finish(source, result) });
 }
 
 /// `f` boxed as an async call's callback and data.
@@ -28,7 +28,7 @@ pub(super) trait Finish {
     unsafe fn finish(source: *mut GObject, result: *mut GAsyncResult) -> Self;
 }
 
-/// Takes a GError's message and frees it.
+/// Takes a `GError`'s message and frees it.
 pub(super) unsafe fn take_error(error: *mut GError) -> String {
     if error.is_null() {
         return "unknown error".into();

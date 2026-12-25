@@ -31,6 +31,10 @@ pub struct Wiring {
 
 impl Wiring {
     /// Runs the window until it closes.
+    ///
+    /// # Errors
+    ///
+    /// The window could not be opened.
     pub fn run(self) -> Result<(), String> {
         let failed = Rc::new(RefCell::new(None));
         let report = failed.clone();

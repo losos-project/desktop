@@ -1,14 +1,22 @@
 //! Messages from the scripts in a page, and the answers to them.
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_free, g_object_ref, g_object_unref, gboolean, gpointer, jsc_value_get_context,
+    jsc_value_new_string, jsc_value_to_string, webkit_script_message_reply_ref,
+    webkit_script_message_reply_return_error_message, webkit_script_message_reply_return_value,
+    webkit_script_message_reply_unref,
+    webkit_user_content_manager_register_script_message_handler_with_reply, JSCContext, JSCValue,
+    WebKitScriptMessageReply, WebKitUserContentManager,
+};
 
 use super::cstrings::{world, world_ptr};
-use super::object::*;
+use super::object::{NonNull, PhantomData};
 use super::{cstring, string, UserContentManager, FALSE};
 
 /// The answer to a script message, kept until there is one.
 pub struct Reply {
-    reply: NonNull<WebKitScriptMessageReply>,
+    /// WebKit's side of the promise `postMessage` returned.
+    promise: NonNull<WebKitScriptMessageReply>,
     context: NonNull<JSCContext>,
     _thread: PhantomData<*mut ()>,
 }
@@ -19,7 +27,7 @@ impl Reply {
         let json = cstring(json);
         unsafe {
             let value = jsc_value_new_string(self.context.as_ptr(), json.as_ptr());
-            webkit_script_message_reply_return_value(self.reply.as_ptr(), value);
+            webkit_script_message_reply_return_value(self.promise.as_ptr(), value);
             g_object_unref(value.cast());
         }
     }
@@ -28,7 +36,10 @@ impl Reply {
     pub fn error(self, message: &str) {
         let message = cstring(message);
         unsafe {
-            webkit_script_message_reply_return_error_message(self.reply.as_ptr(), message.as_ptr())
+            webkit_script_message_reply_return_error_message(
+                self.promise.as_ptr(),
+                message.as_ptr(),
+            );
         }
     }
 }
@@ -36,7 +47,7 @@ impl Reply {
 impl Drop for Reply {
     fn drop(&mut self) {
         unsafe {
-            webkit_script_message_reply_unref(self.reply.as_ptr());
+            webkit_script_message_reply_unref(self.promise.as_ptr());
             g_object_unref(self.context.as_ptr().cast());
         }
     }
@@ -66,15 +77,16 @@ impl UserContentManager {
                 text
             };
             let context = unsafe { jsc_value_get_context(value) };
-            let (Some(reply), Some(context)) = (NonNull::new(reply), NonNull::new(context)) else {
+            let (Some(promise), Some(context)) = (NonNull::new(reply), NonNull::new(context))
+            else {
                 return FALSE;
             };
             unsafe {
-                webkit_script_message_reply_ref(reply.as_ptr());
+                webkit_script_message_reply_ref(promise.as_ptr());
                 g_object_ref(context.as_ptr().cast());
             }
             let reply = Reply {
-                reply,
+                promise,
                 context,
                 _thread: PhantomData,
             };
@@ -94,7 +106,7 @@ impl UserContentManager {
             webkit_user_content_manager_register_script_message_handler_with_reply(
                 self.as_ptr(),
                 name.as_ptr(),
-                world_ptr(&world_name),
+                world_ptr(world_name.as_deref()),
             ) != FALSE
         }
     }

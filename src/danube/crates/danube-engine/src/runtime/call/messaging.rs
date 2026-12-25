@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use super::{fail, unavailable, value, Answer};
+use super::{done, fail, unavailable, value, Answer};
 use crate::{
     later,
     runtime::contexts::origin_of,
@@ -31,7 +31,7 @@ impl Runtime {
                     old.value("[]");
                 }
                 self.flush(&ctx.token);
-                Ok(None)
+                Answer::Later
             }
             "ack" => {
                 // Only the context it was delivered to can answer for it.
@@ -40,19 +40,19 @@ impl Runtime {
                         .get(seq)
                         .is_some_and(|(token, _)| *token == ctx.token)
                 });
-                if let Some((_, done)) = seq.and_then(|seq| self.acks.remove(&seq)) {
-                    done(self, e, Ok(a(1).clone()));
+                if let Some((_, taken)) = seq.and_then(|seq| self.acks.remove(&seq)) {
+                    taken(self, e, Ok(a(1).clone()));
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             "bye" => {
                 self.drop_context(&ctx.token);
-                Ok(Some(reply))
+                done(reply)
             }
             "ready" => {
                 self.background_ready(&ext);
                 self.first_run(&ext);
-                Ok(Some(reply))
+                done(reply)
             }
             "respond" => {
                 // Only a context the message was sent to can respond to it.
@@ -64,19 +64,19 @@ impl Runtime {
                 if let Some(id) = id {
                     self.settle(id, Some(a(1).clone()));
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             "runtime.sendMessage" => {
                 let sender = self.sender_json(ctx, e);
                 let targets = self.extension_contexts(&ext, &ctx.token);
                 self.send_message(&ext, a(0).clone(), sender, targets, reply);
-                Ok(None)
+                Answer::Later
             }
             "tabs.sendMessage" => {
                 let Some(tab) = a(0).as_u64() else {
                     return fail(reply, "tabs.sendMessage needs a tab id");
                 };
-                let frame = a(2)["frameId"].as_u64().map(|f| f as u32);
+                let frame = frame_id(&a(2)["frameId"]);
                 let sender = self.sender_json(ctx, e);
                 let targets = self.tab_contexts(&ext, tab, frame);
                 if targets.is_empty() {
@@ -86,66 +86,78 @@ impl Runtime {
                     );
                 }
                 self.send_message(&ext, a(1).clone(), sender, targets, reply);
-                Ok(None)
+                Answer::Later
             }
             "runtime.connect" => {
                 let name = a(0).as_str().unwrap_or_default().to_owned();
                 let tab = a(1).as_u64();
-                let frame = a(2).as_u64().map(|f| f as u32);
+                let frame = frame_id(a(2));
                 let port = self.connect(e, ctx, name, tab, frame);
                 value(reply, json!({"port": port}))
             }
             "port.post" => {
                 if let Some(port) = a(0).as_u64() {
-                    self.port_post(port, &ctx.token, a(1).clone());
+                    self.port_post(port, &ctx.token, a(1));
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             "port.disconnect" => {
                 if let Some(port) = a(0).as_u64() {
                     self.disconnect(port, &ctx.token);
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             "runtime.getContexts" => {
-                let filter = a(0);
-                let types: Option<Vec<&str>> = filter["contextTypes"]
-                    .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).collect());
-                let list: Vec<Value> = self
-                    .contexts
-                    .values()
-                    .filter(|c| c.ext == ext && c.kind != Kind::Content)
-                    .filter(|c| {
-                        types
-                            .as_ref()
-                            .is_none_or(|t| t.contains(&c.kind.context_type()))
-                    })
-                    .map(|c| {
-                        json!({
-                            "contextType": c.kind.context_type(),
-                            "contextId": c.public,
-                            "tabId": c.tab.map_or(-1, |t| t as i64),
-                            "windowId": if c.tab.is_some() { 1 } else { -1 },
-                            "frameId": c.frame_id,
-                            "documentId": c.public,
-                            "documentUrl": c.url,
-                            "documentOrigin": origin_of(&c.url),
-                            "incognito": false,
-                        })
-                    })
-                    .collect();
+                let list = self.contexts_json(&ext, a(0));
                 value(reply, json!(list))
             }
             "runtime.openOptionsPage" => {
                 self.open_options(e, &ext);
-                Ok(Some(reply))
+                done(reply)
             }
             "runtime.reload" => {
                 later(Command::Extensions(ExtCommand::Reload(Some(ext))));
-                Ok(Some(reply))
+                done(reply)
             }
             _ => unavailable(reply, method),
         }
     }
+
+    /// The pages of extension `ext` as chrome.runtime.ExtensionContext, of
+    /// the types `filter` names if it names any.
+    fn contexts_json(&self, ext: &str, filter: &Value) -> Vec<Value> {
+        let types: Option<Vec<&str>> = filter["contextTypes"]
+            .as_array()
+            .map(|types| types.iter().filter_map(Value::as_str).collect());
+        self.contexts
+            .values()
+            .filter(|c| c.ext == ext && c.kind != Kind::Content)
+            .filter(|c| {
+                types
+                    .as_ref()
+                    .is_none_or(|types| types.contains(&c.kind.context_type()))
+            })
+            .map(|c| {
+                json!({
+                    "contextType": c.kind.context_type(),
+                    "contextId": c.public,
+                    "tabId": c.tab.map_or(json!(-1), |tab| json!(tab)),
+                    "windowId": if c.tab.is_some() { 1 } else { -1 },
+                    "frameId": c.frame_id,
+                    "documentId": c.public,
+                    "documentUrl": c.url,
+                    "documentOrigin": origin_of(&c.url),
+                    "incognito": false,
+                })
+            })
+            .collect()
+    }
+}
+
+/// The frame a call names, or `None` for every frame. A number no frame
+/// can have stays one no frame has.
+fn frame_id(value: &Value) -> Option<u32> {
+    value
+        .as_u64()
+        .map(|id| u32::try_from(id).unwrap_or(u32::MAX))
 }

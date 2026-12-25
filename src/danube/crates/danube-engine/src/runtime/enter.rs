@@ -45,7 +45,7 @@ pub fn notify(e: &mut Engine, change: TabChange) {
 
 /// Routes a script message to the runtime; a reply the engine cannot take
 /// now is an error the page sees, rather than a promise that never settles.
-pub(super) fn message(origin: Origin, text: String, reply: Reply) {
+pub(super) fn message(origin: &Origin, text: &str, reply: Reply) {
     let taken = try_with(|e| with(e, |rt, e| rt.handle(e, origin, text, reply)));
     // `reply` moved into the closure; if the engine was busy the closure
     // never ran and the reply dropped, which WebKit reports to the page.
@@ -63,7 +63,7 @@ impl Runtime {
                 self.action(e, &ext);
             }
             ExtCommand::ClosePopup => self.close_popup(e),
-            ExtCommand::PopupInput(inputs) => self.popup_input(e, inputs),
+            ExtCommand::PopupInput(inputs) => self.popup_input(e, &inputs),
             ExtCommand::Options(ext) => self.open_options(e, &ext),
             ExtCommand::Enable(ext, enabled) => {
                 if let Err(error) = self.store.set_enabled(&ext, enabled) {

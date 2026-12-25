@@ -5,9 +5,11 @@ use std::path::{Component, Path, PathBuf};
 
 use super::Error;
 
-/// `name` as a path with no `..`, no root and no drive, or the error that
-/// says why it was refused: an archive from the web does not get to write
-/// outside its directory.
+/// `name` as a path with no `..`, no root and no drive: an archive from the
+/// web does not get to write outside its directory.
+///
+/// # Errors
+/// When `name` has one of those, or is empty.
 pub fn safe_relative(name: &str) -> Result<PathBuf, Error> {
     let path = Path::new(name);
     let mut relative = PathBuf::new();
@@ -27,6 +29,7 @@ pub fn safe_relative(name: &str) -> Result<PathBuf, Error> {
 /// The real path of `name` inside `dir`, when it is a file that stays there:
 /// no `..`, root or drive in `name`, and no link in it that leads out. An
 /// extension reaches its own files and no others.
+#[must_use]
 pub fn contained(dir: &Path, name: &str) -> Option<PathBuf> {
     let relative = safe_relative(name.trim_start_matches('/')).ok()?;
     let root = dir.canonicalize().ok()?;

@@ -50,6 +50,7 @@ pub struct Events {
 }
 
 impl Events {
+    #[must_use]
     pub fn channel(commands: Commands) -> (Self, Receiver<Event>) {
         let (tx, rx) = crossbeam_channel::bounded(EVENTS);
         (
@@ -67,6 +68,7 @@ impl Events {
     }
 
     /// The command channel, for a thread of WebKit's that reports back.
+    #[must_use]
     pub fn commands(&self) -> Commands {
         self.commands.clone()
     }
@@ -76,6 +78,11 @@ impl Events {
         self.commands.send(command);
     }
 
+    /// Queues `event` for the window and wakes it, waiting while the channel
+    /// is full; a frame is dropped instead.
+    ///
+    /// # Errors
+    /// Gives `event` back when the window has stopped.
     pub fn send(&self, event: Event) -> Result<(), SendError<Event>> {
         let sent = match event {
             // A frame the window has not drawn yet is replaced by the

@@ -62,8 +62,8 @@ pub fn menus(tabs: &[Tab], active: Option<TabId>, filters: usize, extensions: &[
     switch.push(json!({"kind": "item", "id": format!("{PREFIX}previous"), "label": "Previous Tab", "shortcut": "Ctrl+Shift+Tab", "enabled": tabs.len() > 1}));
     let can = |f: fn(&Tab) -> bool| current.is_some_and(f);
     let navigate = vec![
-        json!({"kind": "item", "id": format!("{PREFIX}back"), "label": "Back", "shortcut": "Alt+Left", "enabled": can(|t| t.can_go_back)}),
-        json!({"kind": "item", "id": format!("{PREFIX}forward"), "label": "Forward", "shortcut": "Alt+Right", "enabled": can(|t| t.can_go_forward)}),
+        json!({"kind": "item", "id": format!("{PREFIX}back"), "label": "Back", "shortcut": "Alt+Left", "enabled": can(|t| t.can_go.back)}),
+        json!({"kind": "item", "id": format!("{PREFIX}forward"), "label": "Forward", "shortcut": "Alt+Right", "enabled": can(|t| t.can_go.forward)}),
         json!({"kind": "item", "id": format!("{PREFIX}reload"), "label": "Reload", "shortcut": "Ctrl+R"}),
         json!({"kind": "item", "id": format!("{PREFIX}stop"), "label": "Stop", "enabled": can(|t| t.loading)}),
     ];

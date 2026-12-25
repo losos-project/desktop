@@ -10,6 +10,7 @@ use crate::{Op, Plan, Unshare};
 /// `bus_dir` when the bus is elsewhere, and `/.flatpak-info` saying
 /// `app_info`, which the portals read through the proxy's process to know
 /// which app is asking, and that it is sandboxed.
+#[must_use]
 pub fn bus_proxy(
     runtime_dir: &Path,
     bus_dir: Option<&Path>,

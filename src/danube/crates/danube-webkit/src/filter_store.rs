@@ -3,10 +3,19 @@
 use std::path::Path;
 use std::ptr;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_file_new_for_path, g_object_ref, g_object_unref, g_strfreev, webkit_user_content_filter_ref,
+    webkit_user_content_filter_store_fetch_identifiers,
+    webkit_user_content_filter_store_fetch_identifiers_finish,
+    webkit_user_content_filter_store_load, webkit_user_content_filter_store_load_finish,
+    webkit_user_content_filter_store_new, webkit_user_content_filter_store_remove,
+    webkit_user_content_filter_store_save_from_file,
+    webkit_user_content_filter_store_save_from_file_finish, webkit_user_content_filter_unref,
+    GAsyncResult, GError, GObject, WebKitUserContentFilter, WebKitUserContentFilterStore,
+};
 
 use super::finish::{boxed, Finish};
-use super::object::*;
+use super::object::{connect, counted, never_null, object, ManuallyDrop, NonNull, PhantomData};
 use super::{cpath, cstring, string, take_error};
 
 counted!(
@@ -44,7 +53,7 @@ unsafe fn filter_finish(
     result: *mut GAsyncResult,
 ) -> Loaded {
     let mut error = ptr::null_mut();
-    let filter = unsafe { finish(source.cast(), result, &mut error) };
+    let filter = unsafe { finish(source.cast(), result, &raw mut error) };
     match unsafe { Filter::owned(filter) } {
         Some(filter) => Ok(filter),
         None => Err(unsafe { take_error(error) }),
@@ -90,10 +99,10 @@ impl Finish for IdentifiersFinish {
 }
 
 impl FilterStore {
+    #[must_use]
     pub fn new(path: &Path) -> Self {
         let path = cpath(path);
-        unsafe { Self::owned(webkit_user_content_filter_store_new(path.as_ptr())) }
-            .expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(webkit_user_content_filter_store_new(path.as_ptr())) })
     }
 
     /// Loads the set compiled under `identifier`; `done` gets an error
@@ -108,7 +117,7 @@ impl FilterStore {
                 ptr::null_mut(),
                 callback,
                 data,
-            )
+            );
         }
     }
 
@@ -146,7 +155,7 @@ impl FilterStore {
                 ptr::null_mut(),
                 callback,
                 data,
-            )
+            );
         }
     }
 
@@ -160,7 +169,7 @@ impl FilterStore {
                 ptr::null_mut(),
                 None,
                 ptr::null_mut(),
-            )
+            );
         }
     }
 }

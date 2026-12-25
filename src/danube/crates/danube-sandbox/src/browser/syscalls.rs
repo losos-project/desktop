@@ -1,9 +1,10 @@
 //! The system calls the browser's sandbox refuses.
 
 /// System calls a browser has no use for, refused with EPERM. Flatpak's
-/// list (flatpak-run.c's syscall_blocklist), less what WebKit's own sandbox
+/// list (flatpak-run.c's `syscall_blocklist`), less what WebKit's own sandbox
 /// needs to build the per-page one inside this one: clone and unshare with
-/// new namespaces, mount, pivot_root.
+/// new namespaces, mount, `pivot_root`.
+#[must_use]
 pub fn syscall_denylist() -> Vec<&'static str> {
     vec![
         "syslog",
