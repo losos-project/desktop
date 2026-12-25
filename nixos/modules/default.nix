@@ -54,6 +54,7 @@
     ./uki-files.nix
     ./disk.nix
     ./home-disks.nix
+    ./emergency.nix
     # LosOS's layout through losos-project/common, while the switch is off
     # (losos.storage.stateless).
     ./storage-options.nix
