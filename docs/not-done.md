@@ -119,8 +119,9 @@ working part.
   been tried on a real dual-GPU machine. There is no separate CPU compositor
   renderer in pinned derisk/mcsapi: the processor draws by default, which is
   Mesa llvmpipe under the existing EGL/GBM path ([rendering](rendering.md)),
-  and no real card has run it yet; the VM tests are llvmpipe all the way. X11 apps run through xwayland-satellite, a user unit
-  started with the session. It has served an X11 client under headless weston,
+  and no real card has run it yet; the VM tests are llvmpipe all the way. Apps
+  drawing on the card meanwhile have run only with QEMU's virtual 3D card.
+  X11 apps run through xwayland-satellite, a user unit started with the session. It has served an X11 client under headless weston,
   not yet under derisk's compositor.
 - Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
   NetworkManager, which lets the `networkmanager` group change networks.
