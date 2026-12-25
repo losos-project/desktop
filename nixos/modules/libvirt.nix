@@ -67,9 +67,9 @@ in
   environment.sessionVariables.LIBVIRT_DEFAULT_URI = "qemu:///system";
 
   # virtio-vsock's host side: the device libvirt gives each machine's
-  # <vsock>, and the transport derisk's gate listens on for the guests'
-  # windows. It loads on demand when QEMU opens /dev/vhost-vsock, but the gate
-  # binds its port when the session starts, before any machine has.
+  # <vsock>, and the transport the guests' windows come in over
+  # (machine-windows.nix). It loads on demand when QEMU opens
+  # /dev/vhost-vsock, but the port is there from boot, before any machine.
   boot.kernelModules = [ "vhost_vsock" ];
 
   # Whoever opens that device picks a machine's address, and the address is

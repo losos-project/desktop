@@ -34,6 +34,7 @@ use miette::{Context, IntoDiagnostic, Result};
 use tracing::{debug, info, warn};
 use vsock::{VsockListener, VMADDR_CID_ANY};
 
+pub(crate) use as_person::as_person;
 pub use caller::active_person;
 
 use self::caller::{peer_uid, Bound, Caller};

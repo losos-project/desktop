@@ -95,6 +95,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |
 | `losos-schizo*`, `losos-net-*`, `losos-network-links`, `losos-vpn-*`, `losos-edge-*`, `losos-machine-labels*`, `losos-boxes-dns` | change routes, firewall rules and bridges |
 | `losos-vm-call-relay`, `losos-portal-relay` | call the machines from ports only root may use |
+| `losos-machine-windows@` | passes a machine's window on as the person whose desktop shows it |
 | `losos-agent-machine-tools@` | passes a request of an Agent's machine on as the person whose machine it is |
 | `losos-login-bridge*` | make and lock company accounts |
 | `losos-focus@` | freezes the system's background work |
