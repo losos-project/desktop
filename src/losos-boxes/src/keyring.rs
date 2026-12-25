@@ -22,7 +22,7 @@ use std::path::Path;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use tracing::info;
 
-use super::{machine_at, virsh};
+use super::libvirt::{machine_at, virsh};
 
 /// Where a LosOS boxes machine asks the host for its keyring's password.
 pub const KEYRING_PORT: u32 = 7353;
