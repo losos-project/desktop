@@ -36,10 +36,22 @@ fn in_use(disk: &str, why: &str) -> String {
 /// Device or resource busy" whenever the kernel still has a partition 2 from
 /// the table that was there: any disk with a table on it, not only one left
 /// by a failed install.
+///
+/// udev opens the partitions to look at them when the table changes, and the
+/// kernel rereads no table while one is open. Its lock keeps udev off them.
 pub(crate) fn forget_partitions(disk: &str, events: &Sender<Event>) -> Result<(), String> {
     let_go(disk, events)?;
     command("wipefs", &["--all", "--force", disk], false, events)?;
-    command("blockdev", &["--rereadpt", disk], false, events).map_err(|e| in_use(disk, &e))?;
+    let lock = format!("--device={disk}");
+    let reread = [
+        "lock",
+        &lock,
+        "--timeout=60",
+        "blockdev",
+        "--rereadpt",
+        disk,
+    ];
+    command("udevadm", &reread, false, events).map_err(|e| in_use(disk, &e))?;
     command("udevadm", &["settle"], false, events)?;
     Ok(())
 }
