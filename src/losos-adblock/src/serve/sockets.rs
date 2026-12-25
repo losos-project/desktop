@@ -24,15 +24,15 @@ impl Sockets {
         };
         for fd in 3..3 + count {
             let mut kind: libc::c_int = 0;
-            let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+            let mut len = libc::socklen_t::try_from(size_of::<libc::c_int>()).ok()?;
             // SAFETY: fd is one systemd passed us; SO_TYPE writes one int.
             let ok = unsafe {
                 libc::getsockopt(
                     fd,
                     libc::SOL_SOCKET,
                     libc::SO_TYPE,
-                    (&mut kind as *mut libc::c_int).cast(),
-                    &mut len,
+                    (&raw mut kind).cast(),
+                    &raw mut len,
                 )
             } == 0;
             if !ok {

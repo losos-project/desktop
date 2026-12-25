@@ -41,6 +41,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::TrySendError;
 use tracing::{debug, info};
 
+use crate::dns::framed;
 use crate::lists::Paths;
 use crate::upstreams::load_upstreams;
 use answer::answer;
@@ -74,15 +75,14 @@ fn serve_tcp_client(shared: &Shared, mut stream: TcpStream) -> io::Result<()> {
             Err(e) => return Err(e),
         };
         if let Some(reply) = answer(shared, &query, true) {
-            stream.write_all(&(reply.len() as u16).to_be_bytes())?;
-            stream.write_all(&reply)?;
+            stream.write_all(&framed(&reply)?)?;
         }
     }
 }
 
 /// Serves until the process is stopped; nothing it meets ends it, so it
 /// has nothing to return.
-pub fn run(sockets: Sockets, paths: &Paths) {
+pub fn run(sockets: &Sockets, paths: &Paths) {
     let own = sockets.local_addrs();
     let list = paths.dns();
     let switch = Switch::new(paths);
@@ -185,7 +185,7 @@ pub fn run(sockets: Sockets, paths: &Paths) {
                     match queue.try_send((buf[..n].to_vec(), from, socket)) {
                         Ok(()) => {}
                         Err(TrySendError::Full(_)) => {
-                            debug!(%from, "query dropped, every worker is busy")
+                            debug!(%from, "query dropped, every worker is busy");
                         }
                         Err(TrySendError::Disconnected(_)) => return,
                     }
