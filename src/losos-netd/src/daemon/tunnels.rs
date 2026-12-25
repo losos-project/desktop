@@ -9,7 +9,8 @@ use losos_netd::guard::Guard;
 use losos_netd::{nameservers, vpn};
 use tracing::{info, warn};
 
-use super::{ip, ip_with, run_quiet, State};
+use super::programs::{ip, ip_with, run_quiet};
+use super::State;
 
 /// The provider's servers while a VPN is set. Only a missing file means
 /// none is: one that cannot be read still holds everything to the VPN.
