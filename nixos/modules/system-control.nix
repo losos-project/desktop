@@ -72,6 +72,11 @@
   #   disks, turns on swap, builds RAID, LVM or btrfs volumes, or makes
   #   someone the owner of all of a drive's files. The rest of what
   #   removable drives need still works.
+  # - homed, where it takes a whole user record or a key that signs one: a
+  #   record says where the home goes and which groups it is in.
+  #   losos-account (accounts.nix) makes and changes accounts instead.
+  #   People still change their own name, password and security keys, and
+  #   an administrator still removes an account.
   security.polkit.extraConfig = ''
     polkit.addRule(function (action, subject) {
       var services = [
@@ -93,6 +98,9 @@
         "org.freedesktop.udisks2.manage-md-raid",
         "org.freedesktop.udisks2.lvm2.manage-lvm",
         "org.freedesktop.udisks2.btrfs.manage-btrfs",
+        "org.freedesktop.home1.create-home",
+        "org.freedesktop.home1.update-home",
+        "org.freedesktop.home1.manage-signing-keys",
       ];
       if (
         refused.indexOf(action.id) >= 0 ||

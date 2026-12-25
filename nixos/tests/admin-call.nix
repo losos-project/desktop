@@ -125,19 +125,20 @@
             "org.freedesktop.udisks2.lvm2.manage-lvm",
             "org.freedesktop.udisks2.btrfs.manage-btrfs",
         ]
+        refused += [f"org.freedesktop.home1.{a}" for a in ["create-home", "update-home", "manage-signing-keys"]]
         for service in ["machine1", "import1", "portable1"]:
             own = [a for a in actions if a.startswith(f"org.freedesktop.{service}.")]
             assert own, (service, actions)
             refused += own
         answers = {action: polkit(action) for action in refused}
         assert set(answers.values()) == {1}, answers
-        output = machine.fail("runuser -u alice -- pkexec id 2>&1")
-        assert "Not authorized" in output, output
-        output = machine.fail("runuser -u alice -- machinectl shell root@.host 2>&1")
-        assert "Access denied" in output, output
+        for command, refusal in [("pkexec id", "Not authorized"), ("machinectl shell root@.host", "Access denied")]:
+            output = machine.fail(f"runuser -u alice -- {command} 2>&1")
+            assert refusal in output, output
 
-    with subtest("a removable drive still mounts without asking"):
+    with subtest("a removable drive still mounts, and people change their own account, without asking"):
         assert polkit("org.freedesktop.udisks2.filesystem-mount") == 0
+        assert polkit("org.freedesktop.home1.update-home-by-owner") == 0
 
     with subtest("networkmanager's members change networks, not the computer's name or DNS"):
         for action in ["network-control", "settings.modify.system"]:

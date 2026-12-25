@@ -45,15 +45,15 @@ Without it an administrator could still `systemctl restart` a service, or use
 the run0 that systemd itself carries, and become root without going through
 `losos-system`. A third refuses, for the same reason, `pkexec` for everything
 but GameMode's helpers, systemd's `machinectl`, `importctl` and `portablectl`,
-and changes to the system's own disks through udisks
-([What is refused](privileges.md#what-is-refused)).
+changes to the system's own disks through udisks, and whole user records
+through homed ([What is refused](privileges.md#what-is-refused)).
 Root is never asked, so the system's own services and the test driver are
 unaffected. Narrower rules placed before it still answer first, such as the one
 in `nixos/modules/disk.nix` that lets an administrator ask for a factory reset
 from Settings. [What needs elevated privileges](privileges.md) lists every
 action that asks and how each one runs. Everything else polkit governs works as
-before: accounts through homed, the network through NetworkManager, updates
-from Settings through `sysupdated`, and Flatpak.
+before: your own account and removing someone else's through homed, the network
+through NetworkManager, updates from Settings through `sysupdated`, and Flatpak.
 
 The image's boot test, `nixos/tests/boot.nix`, runs `losos-system restart` as
 root. It checks that the daemon runs as `losos-system`, that `losos-system
