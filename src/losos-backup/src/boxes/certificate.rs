@@ -8,6 +8,7 @@ use super::{plain, Route};
 use crate::Error;
 
 /// The DER of the first certificate in `pem`.
+#[must_use]
 pub fn pem_to_der(pem: &str) -> Option<Vec<u8>> {
     let body = pem
         .split("-----BEGIN CERTIFICATE-----")
@@ -20,6 +21,7 @@ pub fn pem_to_der(pem: &str) -> Option<Vec<u8>> {
 
 /// A certificate's SHA-256 fingerprint as `openssl x509 -fingerprint
 /// -sha256` and so the box's wizard spell it: `AB:CD:…`.
+#[must_use]
 pub fn fingerprint(der: &[u8]) -> String {
     Sha256::digest(der)
         .iter()
@@ -28,12 +30,15 @@ pub fn fingerprint(der: &[u8]) -> String {
         .join(":")
 }
 
-/// Fetches the box's certificate over plain HTTP, through `route`, and
-/// checks it against the fingerprint in the box's `/setup/state.json`.
-/// Both come unauthenticated; matching each other only rules out a
-/// truncated or mixed-up answer, and the fingerprint is shown so the
-/// person can compare it with the box's own pages.
+/// Fetches the box's certificate over plain HTTP, through `route`.
+///
+/// # Errors
+/// When the box cannot be reached, sends no certificate, or states another
+/// fingerprint.
 pub fn fetch_certificate(route: &Route) -> Result<String, Error> {
+    // Both answers come unauthenticated; matching each other only rules out a
+    // truncated or mixed-up one, and the fingerprint is shown so the person
+    // can compare it with the box's own pages.
     let agent = plain(route);
     let base = format!("http://{}", route.name);
     let pem = agent

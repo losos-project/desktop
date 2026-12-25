@@ -9,6 +9,9 @@ use crate::{scratch::Scratch, walk::Repo, Error};
 impl Forge<'_> {
     /// Pushes `repo` to `name`, made first if need be. Returns whether
     /// there was anything to push: a repository with no commit has not.
+    ///
+    /// # Errors
+    /// When git fails, or the box cannot be reached or refuses it.
     pub fn push(&self, repo: &Repo, name: &str, host: &str, scratch: &Path) -> Result<bool, Error> {
         let scratch = Scratch::of(repo, scratch)?;
         let list = [

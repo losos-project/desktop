@@ -37,6 +37,9 @@ pub use upload::Index;
 
 /// Runs a backup, or with `if_due`, one when [`due`]. Returns its report,
 /// or `None` when nothing ran: not due, or a run already going.
+///
+/// # Errors
+/// When the state cannot be read or written, or no box and account are chosen.
 pub fn run(paths: &Paths, if_due: bool) -> Result<Option<Report>, Error> {
     fs::create_dir_all(&paths.state)?;
     let lock = fs::File::create(paths.lock_file())?;

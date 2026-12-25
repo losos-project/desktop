@@ -14,7 +14,7 @@ impl Forge<'_> {
     pub(super) fn env(&self) -> Vec<(String, String)> {
         let address = match self.route.address {
             std::net::IpAddr::V6(v6) => format!("[{v6}]"),
-            v4 => v4.to_string(),
+            std::net::IpAddr::V4(v4) => v4.to_string(),
         };
         let config = [
             (

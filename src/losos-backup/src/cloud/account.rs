@@ -5,10 +5,11 @@ use serde_json::Value;
 use super::basic;
 use crate::{config::Account, Error};
 
-/// Trades the person's password for an app password of its own, which
-/// LosOS cloud lists under the account's security settings and which can
-/// be revoked there without changing the password. Returns it with the
-/// account under its user ID, the only name a box takes it with.
+/// Trades the person's password for an app password of its own. Returns it
+/// with the account under its user ID, the only name a box takes it with.
+///
+/// # Errors
+/// When the box cannot be reached, or takes no such name and password.
 pub fn sign_in(
     agent: &ureq::Agent,
     base: &str,
@@ -34,6 +35,8 @@ pub fn sign_in(
         .and_then(Value::as_str)
         .unwrap_or(login)
         .to_owned();
+    // LosOS cloud lists it under the account's security settings, where it can
+    // be revoked without changing the password.
     let app_password = ask("core/getapppassword")?
         .pointer("/ocs/data/apppassword")
         .and_then(Value::as_str)
@@ -44,6 +47,9 @@ pub fn sign_in(
 }
 
 /// Revokes the app password being used.
+///
+/// # Errors
+/// When the box cannot be reached or refuses the app password.
 pub fn sign_out(
     agent: &ureq::Agent,
     base: &str,

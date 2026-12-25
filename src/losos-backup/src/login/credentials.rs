@@ -25,7 +25,9 @@ pub struct Credentials {
 }
 
 /// Trades `token` for this computer's credentials, named for `host`.
-#[allow(clippy::result_large_err)]
+///
+/// # Errors
+/// When the box cannot be reached, is too old or refuses.
 pub fn credentials(
     agent: &ureq::Agent,
     box_name: &str,
@@ -50,7 +52,7 @@ pub fn credentials(
                         .unwrap_or_else(|| crate::server_message(&body)),
                 )
             }
-            e => e.into(),
+            ureq::Error::Transport(_) => e.into(),
         })?
         .into_json()?;
     Ok(parse(&reply))
