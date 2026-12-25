@@ -14,7 +14,13 @@ impl Programs {
         Programs(
             commands
                 .iter()
-                .map(|c| (c.clone(), None, Instant::now() - Duration::from_secs(1)))
+                .map(|c| {
+                    (
+                        c.clone(),
+                        None,
+                        Instant::now().checked_sub(Duration::from_secs(1)).unwrap(),
+                    )
+                })
                 .collect(),
         )
     }

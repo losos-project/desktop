@@ -25,3 +25,6 @@ vsock = "0.5.4"
 # SO_PEERCRED on the socket people open the Agent through, and a reserved
 # source port for the host's root end, which the vsock crate cannot bind.
 libc = "0.2"
+
+[lints]
+workspace = true

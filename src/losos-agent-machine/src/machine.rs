@@ -48,8 +48,8 @@ pub(super) fn launch() -> Result<()> {
         return Ok(());
     }
     let result = (|| -> Result<()> {
-        let line = read_line(&mut host)?;
-        let link = agent_link(&line).ok_or_else(|| miette!("not a link the Agent opens"))?;
+        let request = read_line(&mut host)?;
+        let link = agent_link(&request).ok_or_else(|| miette!("not a link the Agent opens"))?;
         match call_host(&json!({"method": "theme"})) {
             Ok(theme) => {
                 let dir = runtime_dir()?.join("derisk");
@@ -77,7 +77,7 @@ pub(super) fn launch() -> Result<()> {
         result
             .as_ref()
             .map(|()| Value::Null)
-            .map_err(|r| r.to_string()),
+            .map_err(ToString::to_string),
     );
     writeln!(host, "{line}").into_diagnostic()?;
     result
@@ -100,7 +100,7 @@ pub(super) fn relay() -> Result<()> {
             match stream {
                 Ok(local) => {
                     scope.spawn(move || {
-                        if let Err(e) = splice(local) {
+                        if let Err(e) = splice(&local) {
                             warn!("{e:?}");
                         }
                     });
@@ -112,7 +112,7 @@ pub(super) fn relay() -> Result<()> {
     Ok(())
 }
 
-fn splice(local: UnixStream) -> Result<()> {
+fn splice(local: &UnixStream) -> Result<()> {
     let host = connect_tools()?;
     let (mut from_local, mut to_local) = (
         local.try_clone().into_diagnostic()?,

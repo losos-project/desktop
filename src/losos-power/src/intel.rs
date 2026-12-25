@@ -24,6 +24,7 @@ pub enum Plane {
 }
 
 impl Plane {
+    #[must_use]
     pub fn parse(name: &str) -> Option<Plane> {
         Some(match name {
             "core" => Plane::Core,
@@ -52,24 +53,30 @@ impl Plane {
 /// offset is an 11 bit two's complement number of 1/1.024 mV steps in
 /// bits 21 to 31; the high half is the command, 0x80000011 for a write
 /// with the plane in bits 8 to 11 of it.
+#[must_use]
 pub fn write_command(plane: Plane, mv: i32) -> u64 {
-    let steps = (f64::from(mv) * 1.024).round() as i64;
-    let offset = ((steps as u64) & 0xfff) << 21 & 0xffe0_0000;
+    // 1.024 is 128/125. Adding half of 125 before dividing rounds to the
+    // nearest step, and no whole millivolt is halfway between two.
+    let steps = (i64::from(mv) * 128 + 62).div_euclid(125);
+    let offset = (steps.cast_unsigned() & 0x7ff) << 21;
     ((0x8000_0011u64 | ((plane as u64) << 8)) << 32) | offset
 }
 
 /// The MSR value that asks for `plane`'s offset to be read back.
+#[must_use]
 pub fn read_command(plane: Plane) -> u64 {
     (0x8000_0010u64 | ((plane as u64) << 8)) << 32
 }
 
 /// The millivolts the offset field of a read-back MSR value holds.
+#[must_use]
 pub fn offset_mv(msr: u64) -> i32 {
-    let mut steps = ((msr >> 21) & 0x7ff) as i32;
-    if steps >= 0x400 {
-        steps -= 0x800;
-    }
-    (f64::from(steps) / 1.024).round() as i32
+    // The field ends at the low half's sign bit, so shifting the half as a
+    // signed number keeps the offset's sign.
+    let [a, b, c, d, ..] = msr.to_le_bytes();
+    let steps = i32::from_le_bytes([a, b, c, d]) >> 21;
+    // Halves round away from zero.
+    (steps * 125 + 64 * steps.signum()) / 128
 }
 
 /// Writes each plane's offset through the first CPU's MSR device and reads
@@ -140,5 +147,26 @@ mod tests {
             let value = write_command(Plane::Core, mv) & 0xffff_ffff;
             assert!((offset_mv(value) - mv).abs() <= 1, "{mv}");
         }
+    }
+
+    #[test]
+    fn every_offset_the_field_holds_reads_as_the_nearest_millivolt() {
+        for steps in -1024..1024i32 {
+            let field = u64::from(steps.cast_unsigned() & 0x7ff) << 21;
+            let nearest = (f64::from(steps) / 1.024).round();
+            // The command half and the bits under the field do not count.
+            let msr = field | 0x8000_0011_001f_ffff;
+            assert!((f64::from(offset_mv(msr)) - nearest).abs() < 0.5, "{steps}");
+        }
+    }
+
+    #[test]
+    fn an_offset_is_written_as_the_nearest_step() {
+        // 25 mV is 25.6 steps, and -25 mV as many the other way.
+        assert_eq!(write_command(Plane::Core, 25) & 0xffff_ffff, 26 << 21);
+        assert_eq!(
+            write_command(Plane::Core, -25) & 0xffff_ffff,
+            (0x800 - 26) << 21
+        );
     }
 }

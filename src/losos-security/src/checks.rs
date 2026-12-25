@@ -39,7 +39,6 @@ use kernel::{iommu, kernel_lockdown, module_signing, sysctl_at_least};
 
 /// Build one attribute. Kept as a function rather than a constructor so each
 /// check reads as a sentence.
-#[allow(clippy::too_many_arguments)]
 fn attr(
     id: &str,
     summary: &str,
@@ -61,6 +60,7 @@ fn attr(
 }
 
 /// Run every check. Order is the order they are shown.
+#[must_use]
 pub fn run(ctx: &Context) -> Vec<Attr> {
     vec![
         secure_boot(ctx),
@@ -121,6 +121,7 @@ pub fn run(ctx: &Context) -> Vec<Attr> {
 /// Deliberately the *weakest link* rather than a score or a percentage. A
 /// machine with nine passes and one failure at level 1 is a machine with a
 /// level 0 problem, and averaging that away is how a report becomes decoration.
+#[must_use]
 pub fn overall_level(attrs: &[Attr]) -> u32 {
     let mut level = 0;
     for candidate in 1..=4 {

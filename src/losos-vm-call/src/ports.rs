@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The highest port the host side calls from. Linux lets only a process with
-/// CAP_NET_BIND_SERVICE bind a vsock port below 1024, so a machine that
+/// `CAP_NET_BIND_SERVICE` bind a vsock port below 1024, so a machine that
 /// sees a call from one knows root on the host made it, and refuses any
 /// other: an unprivileged host process can open a vsock connection to any
 /// machine, but not from such a port.
@@ -12,7 +12,7 @@ pub const PRIVILEGED_PORTS: std::ops::RangeInclusive<u32> = 512..=1023;
 /// The ports to try for the next call, the first of them one further along
 /// than the last call's.
 ///
-/// Vsock has no TIME_WAIT. A port is free again as soon as a call ends on the
+/// Vsock has no `TIME_WAIT`. A port is free again as soon as a call ends on the
 /// host, while the machine may still hold that call's connection, and a new
 /// call from the same port is then taken for the old one: it is reset, or cut
 /// off by what the old one still sends. So a port rests while the others have

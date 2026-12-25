@@ -20,7 +20,7 @@
 //!   want, which systemd-modules-load loads;
 //! - `losos/hardware/flags/<flag>` exists for each flag a rule sets, which
 //!   units that only make sense on that hardware test with
-//!   ConditionPathExists;
+//!   `ConditionPathExists`;
 //! - `losos/hardware/plan.json` records what matched and why, which is also
 //!   what `losos-hardware fallback` reads after the modules were loaded.
 //!

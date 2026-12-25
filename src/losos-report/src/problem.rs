@@ -49,6 +49,9 @@ pub enum Problem {
 
 impl Problem {
     /// The problem a `report` request names in its `kind` and fields.
+    ///
+    /// # Errors
+    /// If it has no kind that is known, or lacks a field that its kind needs.
     pub fn parse(request: &Value) -> Result<Self, String> {
         let text = |key: &str| {
             request[key]

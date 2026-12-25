@@ -18,7 +18,7 @@ use crate::{answer, read_line};
 
 /// How long `serve-open` waits for a machine it started to listen. It boots
 /// in seconds with KVM; under emulation, with no KVM, it takes minutes.
-const BOOT_WAIT: Duration = Duration::from_secs(600);
+const BOOT_WAIT: Duration = Duration::from_mins(10);
 
 /// What the desktop entry runs: asks the host's root end to open the Agent
 /// in this person's machine, with `link` when there is one.
@@ -45,8 +45,8 @@ pub(super) fn serve_open() -> Result<()> {
         let uid = peer_uid(person.as_raw_fd()).into_diagnostic()?;
         let whose = Person::new(uid).ok_or_else(|| miette!("uid {uid} has no Agent machine"))?;
         let cid = whose.cid();
-        let line = read_line(&mut person)?;
-        let link = agent_link(&line).ok_or_else(|| miette!("not a link the Agent opens"))?;
+        let request = read_line(&mut person)?;
+        let link = agent_link(&request).ok_or_else(|| miette!("not a link the Agent opens"))?;
         let status = Command::new("systemctl")
             .args(["start", &whose.unit()])
             .status()
@@ -65,7 +65,7 @@ pub(super) fn serve_open() -> Result<()> {
                 Err(error) => {
                     return Err(error)
                         .into_diagnostic()
-                        .wrap_err("the Agent's machine did not start in time")
+                        .wrap_err("the Agent's machine did not start in time");
                 }
             }
         };
@@ -80,7 +80,7 @@ pub(super) fn serve_open() -> Result<()> {
         result
             .as_ref()
             .map(|()| Value::Null)
-            .map_err(|r| r.to_string()),
+            .map_err(ToString::to_string),
     );
     writeln!(person, "{line}").into_diagnostic()
 }

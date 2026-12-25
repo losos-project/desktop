@@ -86,7 +86,10 @@ fn installed_media() -> Vec<String> {
     let mut media: Vec<String> = list
         .lines()
         .map(str::trim)
-        .filter(|v| v.starts_with("losos-gaming-cd") && v.ends_with(".iso"))
+        .filter(|v| {
+            v.strip_suffix(".iso")
+                .is_some_and(|name| name.starts_with("losos-gaming-cd"))
+        })
         .map(str::to_owned)
         .collect();
     media.sort();

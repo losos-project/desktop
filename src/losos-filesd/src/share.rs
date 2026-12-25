@@ -19,6 +19,7 @@ pub struct Share {
 /// A share's URL as a person writes it, `smb://server/share/folder`,
 /// `nfs://server/export` or `davs://server/remote.php/dav/files/me` (or
 /// https://), as the filesystem and source `mount` takes.
+#[must_use]
 pub fn parse_url(url: &str) -> Option<(&'static str, String)> {
     let (scheme, rest) = url.split_once("://")?;
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
@@ -35,6 +36,7 @@ pub fn parse_url(url: &str) -> Option<(&'static str, String)> {
 }
 
 impl Share {
+    #[must_use]
     pub fn to_text(&self) -> String {
         format!(
             "name={}\nfstype={}\nsource={}\nuser={}\npassword={}\n",
@@ -42,6 +44,7 @@ impl Share {
         )
     }
 
+    #[must_use]
     pub fn from_text(text: &str) -> Option<Self> {
         let get = |key: &str| {
             text.lines().find_map(|line| {
