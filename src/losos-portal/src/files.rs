@@ -76,7 +76,7 @@ pub fn write(path: &Path) -> io::Result<()> {
     write_from(path, &mut io::stdin().lock())
 }
 
-fn write_from(path: &Path, input: &mut impl Read) -> io::Result<()> {
+pub(crate) fn write_from(path: &Path, input: &mut impl Read) -> io::Result<()> {
     let parent = path
         .parent()
         .ok_or_else(|| io::Error::other("no folder to write in"))?;
