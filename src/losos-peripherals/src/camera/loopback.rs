@@ -3,10 +3,12 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
-use std::os::fd::AsRawFd;
+use std::os::fd::{AsFd, AsRawFd};
 use std::path::PathBuf;
 use std::time::Duration;
 
+use nix::errno::Errno;
+use nix::poll::{poll, PollFd, PollFlags, PollTimeout};
 use tracing::warn;
 
 use super::v4l2::{
@@ -97,28 +99,24 @@ pub(super) fn show(mut video: &File, frame: &[u8]) -> io::Result<()> {
 /// Waits up to `wait` for the usage events, and says whether an app now
 /// streams from the device, or nothing if no event came.
 pub(super) fn used(video: &File, wait: Duration) -> io::Result<Option<bool>> {
-    let mut poll = libc::pollfd {
-        fd: video.as_raw_fd(),
-        events: libc::POLLPRI,
-        revents: 0,
+    let mut polled = [PollFd::new(video.as_fd(), PollFlags::POLLPRI)];
+    match poll(
+        &mut polled,
+        PollTimeout::try_from(wait).unwrap_or(PollTimeout::MAX),
+    ) {
+        Err(Errno::EINTR) => return Ok(None),
+        result => result?,
     };
-    let wait = libc::c_int::try_from(wait.as_millis()).unwrap_or(libc::c_int::MAX);
-    let n = unsafe { libc::poll(&raw mut poll, 1, wait) };
-    if n < 0 {
-        let e = io::Error::last_os_error();
-        return if e.kind() == io::ErrorKind::Interrupted {
-            Ok(None)
-        } else {
-            Err(e)
-        };
-    }
     let mut last = None;
-    if poll.revents & libc::POLLPRI != 0 {
+    if polled[0]
+        .revents()
+        .is_some_and(|events| events.contains(PollFlags::POLLPRI))
+    {
         // Every event queued, the newest count being the one that holds.
         // DQEVENT waits for one on a blocking file, so it stops at the
         // last, which says none are left.
         loop {
-            let mut event: Event = unsafe { std::mem::zeroed() };
+            let mut event = Event::default();
             ioctl(video, DQEVENT, &raw mut event)?;
             if event.kind == EVENT_CLIENT_USAGE {
                 last = Some(event.data[0] > 0);

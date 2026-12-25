@@ -8,6 +8,8 @@ use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
 use std::thread;
 
+use nix::sys::socket::{shutdown, Shutdown};
+
 pub fn splice<A, B>(a: &A, b: &B)
 where
     A: AsRawFd + Sync,
@@ -16,9 +18,7 @@ where
     for<'x> &'x B: Read + Write,
 {
     fn shut(fd: &impl AsRawFd) {
-        unsafe {
-            libc::shutdown(fd.as_raw_fd(), libc::SHUT_RDWR);
-        }
+        let _ = shutdown(fd.as_raw_fd(), Shutdown::Both);
     }
     thread::scope(|s| {
         s.spawn(|| {
