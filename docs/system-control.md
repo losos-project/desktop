@@ -23,10 +23,10 @@ this image's settings in `nixos/modules/system-control.nix`. The daemon asks
 polkit whether the caller is allowed. polkit asks an administrator, a member
 of `wheel`, to authenticate as themselves, either in derisk's dialog, as
 [polkit and `losos-system`](sign-in.md#polkit-and-losos-system) shows, or on
-the terminal through `pkttyagent` when the session has no agent. The password
-stays valid for a few minutes. Only then does the daemon act, as
-`losos-system` and through systemd, and the journal records who asked for
-what.
+the terminal through `pkttyagent` when the session has no agent. The answer
+counts for a few minutes, only for the same kind of command typed in the same
+terminal window. Only then does the daemon act, as `losos-system` and through
+systemd, and the journal records who asked for what.
 
 The `losos-system` user owns nothing and holds no capability. Everything it
 may do comes from one polkit rule, which lets it manage units without asking,
