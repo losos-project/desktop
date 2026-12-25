@@ -3,6 +3,9 @@ name = "losos-tokens"
 version = "0.1.0"
 edition = "2021"
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [lib]
 name = "losos_tokens"
 path = "src/lib.rs"
@@ -25,9 +28,12 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 crossbeam-channel = "0.5"
 # Machines reach the host's relays over vsock, as their windows do.
 vsock = "0.5.4"
-# Binding a privileged vsock port and reading a Unix peer's user, which
-# std cannot yet; the version vsock already brings.
+# Binding a privileged vsock port and reading who is at the other end of
+# a socket, which std cannot yet; the version vsock already brings.
 nix = { version = "0.31", default-features = false, features = ["socket"] }
 
-[lints]
-workspace = true
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
