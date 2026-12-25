@@ -377,7 +377,20 @@ in
       ) config.losos.serviceMachines
       // lib.mapAttrs' (
         name: machine: lib.nameValuePair "losos-service-machine-${name}-watch" (watch name machine)
-      ) config.losos.serviceMachines;
+      ) config.losos.serviceMachines
+      // {
+        # Its list of what ran at shutdown can still name these machines: a
+        # version before the ordering above left it, or one's unit had failed.
+        # Started from it, one fails its unit again, and so at every start.
+        libvirt-guests.preStart = ''
+          list=/var/lib/libvirt/libvirt-guests
+          [ ! -f "$list" ] || ${lib.getExe pkgs.gnused} -i ${
+            lib.concatMapStringsSep " " (name: "-e 's/ ${uuid name}//g'") (
+              lib.attrNames config.losos.serviceMachines
+            )
+          } "$list"
+        '';
+      };
 
     system.build.serviceMachines = lib.mapAttrs (
       name: machine:
