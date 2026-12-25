@@ -258,6 +258,10 @@ How an extension runs:
   call into a page's main frame, so each context collects messages and events
   by sending a request that the runtime answers once there is something to
   deliver.
+- Each extension has a secret of its own, which `api.js` carries only on that
+  extension's pages. A page has to show it to register, and a hidden view
+  registers only as the extension it was opened for, so no extension's page can
+  pass for another's and read its storage or messages.
 - A sandboxed extension page in a web page's frame, such as Bitwarden's menu in
   a login field, has an opaque origin, and WebKit won't let it load anything
   from the extension's scheme. Danube serves it with its scripts and style
