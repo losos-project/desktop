@@ -11,9 +11,9 @@
 # (docs/portal-machine.md), and never by a share of the host's own.
 # guest/agent.nix is the machine. Here is the host's half: the machine for
 # each person, `agent-<user>`, made the first time they open the Agent and
-# started whenever they do; the root end that starts it for them; the end
-# of its tools channel in their session; and the Agent's desktop entry,
-# which opens it there.
+# started whenever they do; the root end that starts it for them; and the
+# Agent's desktop entry, which opens it there. agent-tools.nix is the
+# host's half of its tools channel.
 #
 # Sonne, the project's fork of Zed with this agent inside, was here before.
 # It took half a gigabyte of /usr and is not coming back. The text files it
@@ -130,6 +130,8 @@ let
   '';
 in
 {
+  imports = [ ./agent-tools.nix ];
+
   # The machine's own closure, for `nix build` and the checks.
   system.build.agentMachine = guest.system.build.toplevel;
 
@@ -271,19 +273,5 @@ in
       virsh -q secret-undefine "$(${secret})" >/dev/null 2>&1 || true
     '';
     serviceConfig.Type = "simple";
-  };
-
-  # The person's end of their machine's tools channel, for their session:
-  # derisk's desktop tools and web links, from their machine alone.
-  systemd.user.services.losos-agent-tools = {
-    description = "Let the Agent's machine use the desktop's tools";
-    wantedBy = [ "graphical-session.target" ];
-    partOf = [ "graphical-session.target" ];
-    after = [ "graphical-session.target" ];
-    serviceConfig = {
-      ExecStart = "${channels} tools";
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
   };
 }

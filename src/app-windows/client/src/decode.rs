@@ -5,6 +5,8 @@
 use std::ffi::{c_int, CStr};
 use std::ptr;
 
+mod convert;
+
 #[allow(
     non_camel_case_types,
     non_snake_case,
@@ -16,21 +18,9 @@ mod ffi {
     include!(concat!(env!("OUT_DIR"), "/ffmpeg.rs"));
 }
 
-use ffi::{AVCodecID, AVColorRange, AVHWDeviceType, AVPixelFormat};
-
-/// libswscale's bilinear filter. FFmpeg 8's headers declare its flags as an
-/// enum, which bindgen names differently from FFmpeg 7's macros; the value
-/// is the same in both.
-const SWS_BILINEAR: c_int = 2;
-
-/// A decoded picture, rows of `stride` bytes, four per pixel in B, G, R, X
-/// order, which is wl_shm's XRGB8888 on a little-endian machine.
-pub struct Picture {
-    pub width: u32,
-    pub height: u32,
-    pub stride: usize,
-    pub pixels: Vec<u8>,
-}
+use crate::frames::memory::{Memory, Share};
+use crate::frames::Picture;
+use ffi::{AVCodecID, AVHWDeviceType, AVPixelFormat};
 
 /// One window's decoder. Every picture of a window depends on the ones
 /// before it back to a keyframe, so each window has its own.
@@ -43,6 +33,9 @@ pub struct Decoder {
     scaler: *mut ffi::SwsContext,
     scaler_for: (c_int, c_int, AVPixelFormat),
     hardware: bool,
+    memory: Memory,
+    /// What the pictures FFmpeg keeps to decode the next against take.
+    kept: Option<Share>,
 }
 
 // SAFETY: FFmpeg's decoding context may move between threads; it is only
@@ -83,7 +76,7 @@ unsafe extern "C" fn pick_format(
 
 impl Decoder {
     /// A decoder, on the GPU when `hardware` is asked for and VA-API opens.
-    pub fn new(hardware: bool) -> Result<Self, String> {
+    pub fn new(hardware: bool, memory: Memory) -> Result<Self, String> {
         unsafe {
             // FFmpeg's own chatter about every frame would drown the log.
             ffi::av_log_set_level(ffi::AV_LOG_ERROR as c_int);
@@ -132,6 +125,8 @@ impl Decoder {
                 scaler: ptr::null_mut(),
                 scaler_for: (0, 0, AVPixelFormat::AV_PIX_FMT_NONE),
                 hardware: on_gpu,
+                memory,
+                kept: None,
             })
         }
     }
@@ -144,6 +139,38 @@ impl Decoder {
     /// Decodes one message's worth of H.264, and returns the picture it
     /// completes, if it completes one.
     pub fn decode(&mut self, data: &[u8]) -> Result<Option<Picture>, String> {
+        let decoded = self.take_in(data);
+        // Also after a failure: FFmpeg may have kept a damaged picture.
+        self.count_kept()?;
+        decoded
+    }
+
+    /// Counts what FFmpeg keeps between pictures, which the stream chooses:
+    /// up to sixteen to decode against, more held back, and the one being
+    /// decoded. When there is no room for them they go, and decoding starts
+    /// again from a keyframe.
+    fn count_kept(&mut self) -> Result<(), String> {
+        let (width, height, pictures, format) = unsafe {
+            let c = &*self.context;
+            let pictures = c.refs.max(0) + c.has_b_frames.max(0) + 1;
+            (c.coded_width, c.coded_height, pictures, c.sw_pix_fmt)
+        };
+        let size = unsafe { ffi::av_image_get_buffer_size(format, width, height, 64) };
+        // Beside each FFmpeg keeps its motion, half a byte for each pixel.
+        // Nothing is kept before the stream has said a size and format.
+        let motion = i64::from(width) * i64::from(height) / 2;
+        let bytes = i64::from(size.max(0)) + motion;
+        let bytes = usize::try_from(bytes).unwrap_or(0) * pictures as usize;
+        self.kept = None;
+        self.kept = self.memory.reserve(bytes);
+        if self.kept.is_none() {
+            *self = Decoder::new(self.hardware, self.memory.clone())?;
+            return Err(format!("no memory left to decode {width}x{height}"));
+        }
+        Ok(())
+    }
+
+    fn take_in(&mut self, data: &[u8]) -> Result<Option<Picture>, String> {
         unsafe {
             // Not reference-counted, so FFmpeg copies what it keeps.
             (*self.packet).data = data.as_ptr().cast_mut();
@@ -162,98 +189,10 @@ impl Decoder {
                     // more to give either.
                     break;
                 }
-                latest = Some(self.convert()?);
+                latest = self.convert()?;
                 ffi::av_frame_unref(self.frame);
             }
             Ok(latest)
-        }
-    }
-
-    unsafe fn convert(&mut self) -> Result<Picture, String> {
-        unsafe {
-            let mut source = self.frame;
-            if AVPixelFormat((*source).format as _) == AVPixelFormat::AV_PIX_FMT_VAAPI {
-                ffi::av_frame_unref(self.transferred);
-                let status = ffi::av_hwframe_transfer_data(self.transferred, source, 0);
-                if status < 0 {
-                    return Err(format!("copying a picture from the GPU: {}", error(status)));
-                }
-                source = self.transferred;
-            }
-            let (width, height) = ((*source).width, (*source).height);
-            let format = AVPixelFormat((*source).format as _);
-            if width <= 0
-                || height <= 0
-                || width > 16384
-                || height > 16384
-                || i64::from(width) * i64::from(height) > 1 << 26
-            {
-                return Err(format!("a picture of {width}x{height} is too large"));
-            }
-            if self.scaler.is_null() || self.scaler_for != (width, height, format) {
-                ffi::sws_freeContext(self.scaler);
-                self.scaler = ffi::sws_getContext(
-                    width,
-                    height,
-                    format,
-                    width,
-                    height,
-                    AVPixelFormat::AV_PIX_FMT_BGR0,
-                    SWS_BILINEAR,
-                    ptr::null_mut(),
-                    ptr::null_mut(),
-                    ptr::null(),
-                );
-                if self.scaler.is_null() {
-                    return Err(format!("no conversion from {format:?} to BGRX"));
-                }
-                // The guest encodes in BT.709, as screens are; swscale's
-                // default would be the older BT.601's colours.
-                let full = (*source).color_range == AVColorRange::AVCOL_RANGE_JPEG;
-                let bt709 = ffi::sws_getCoefficients(ffi::SWS_CS_ITU709 as c_int);
-                ffi::sws_setColorspaceDetails(
-                    self.scaler,
-                    bt709,
-                    c_int::from(full),
-                    bt709,
-                    1,
-                    0,
-                    1 << 16,
-                    1 << 16,
-                );
-                self.scaler_for = (width, height, format);
-            }
-            // swscale's SIMD code writes whole vectors, past the end of a
-            // row whose width is not a multiple of them, and so past the
-            // end of the last row: FFmpeg 6 overran the buffer and
-            // corrupted the heap. Rows of a multiple of 64 bytes and one
-            // spare row leave it room.
-            let stride = (width as usize * 4).next_multiple_of(64);
-            let size = stride * height as usize;
-            let mut pixels = vec![0u8; size + stride];
-            let destination = [
-                pixels.as_mut_ptr(),
-                ptr::null_mut(),
-                ptr::null_mut(),
-                ptr::null_mut(),
-            ];
-            let strides = [stride as c_int, 0, 0, 0];
-            ffi::sws_scale(
-                self.scaler,
-                (*source).data.as_ptr() as *const *const u8,
-                (*source).linesize.as_ptr(),
-                0,
-                height,
-                destination.as_ptr(),
-                strides.as_ptr(),
-            );
-            pixels.truncate(size);
-            Ok(Picture {
-                width: width as u32,
-                height: height as u32,
-                stride,
-                pixels,
-            })
         }
     }
 }

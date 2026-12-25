@@ -1,0 +1,18 @@
+# Windows app support and macOS', for flake.nix's checks: their containers
+# and questions, and downloads, setups and a Windows that outlast what cuts
+# them off. The scripts' own tests need no VM.
+{ pkgs }:
+
+let
+  run = pkgs.testers.runNixOSTest;
+in
+{
+  windows-apps = run ./windows-apps.nix;
+  macos-apps = run ./macos-apps.nix;
+  container-download = run ./container-download.nix;
+  app-support-lifetime = run ./app-support-lifetime.nix;
+  app-support-screen = run ./app-support-screen.nix;
+  windows-keep = import ./windows-keep.nix { inherit pkgs; };
+  macos-shared-folder = import ./macos-shared-folder.nix { inherit pkgs; };
+  puredarwin-network = import ./puredarwin-network.nix { inherit pkgs; };
+}

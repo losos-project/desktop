@@ -47,6 +47,7 @@
     enableDefaultPath = false;
     serviceConfig = {
       Type = "oneshot";
+      ExecStartPre = "-${lib.getExe pkgs.losos-container-close} macos-app-support macOS";
       ExecStart = "${lib.getExe pkgs.losos-app-support} macos resume";
     };
   };

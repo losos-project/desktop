@@ -16,10 +16,20 @@ let
   cfg = config.losos.skydive;
 
   # Only its server is used, which reads the WAV the agent sends by itself.
-  whisper = pkgs.whisper-cpp.override {
-    withSDL = false;
-    withFFmpegSupport = false;
-  };
+  # Everyone with an account here shares it, so it can't be asked to load
+  # another model.
+  whisper =
+    (pkgs.whisper-cpp.override {
+      withSDL = false;
+      withFFmpegSupport = false;
+    }).overrideAttrs
+      (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace examples/server/server.cpp --replace-fail \
+            'svr->Post(sparams.request_path + "/load"' \
+            'if (false) svr->Post(sparams.request_path + "/load"'
+        '';
+      });
 
   # Whisper's base.en in 8 bits, pinned (docs/trust.md): it wrote down six
   # spoken requests exactly as the full one does, in 82 MB instead of 148,
@@ -126,16 +136,19 @@ in
 
     # systemd listens for the first thing said, then starts the server, which
     # takes 100 MB with its model, and stops it once nobody has spoken for a
-    # while.
+    # while. As in assistant.nix it keeps the address whatever fails, so that
+    # no other program hears what is said.
     systemd.sockets.skydive-whisper = lib.mkIf cfg.voice.enable {
       description = "Speech recognition for Skydive";
       wantedBy = [ "sockets.target" ];
       listenStreams = [ "127.0.0.1:8178" ];
+      socketConfig.TriggerLimitIntervalSec = 0;
     };
     systemd.services.skydive-whisper = lib.mkIf cfg.voice.enable {
       description = "Speech recognition for Skydive, on demand";
       requires = [ "skydive-whisper-server.service" ];
       after = [ "skydive-whisper-server.service" ];
+      startLimitIntervalSec = 0;
       unitConfig.JoinsNamespaceOf = "skydive-whisper-server.service";
       serviceConfig = whisperSandbox // {
         ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:8178";
@@ -143,6 +156,7 @@ in
     };
     systemd.services.skydive-whisper-server = lib.mkIf cfg.voice.enable {
       description = "whisper.cpp for Skydive";
+      startLimitIntervalSec = 0;
       unitConfig.StopWhenUnneeded = true;
       serviceConfig = whisperSandbox // {
         ExecStart = "${lib.getExe' whisper "whisper-server"} --no-gpu --model ${whisperModel} --port 8178";

@@ -17,11 +17,11 @@
   nodes.machine =
     { pkgs, ... }:
     let
-      # Under dockur's name, so the setup finds it downloaded. Its disk's
+      # Under a name the setup is given, and finds downloaded. Its disk's
       # folder says how many more times it fails, and counts its starts.
       image = pkgs.dockerTools.buildImage {
-        name = "ghcr.io/dockur/windows";
-        tag = "6.05";
+        name = "registry.test/windows";
+        tag = "stand-in";
         copyToRoot = [ pkgs.busybox ];
         config.Cmd = [
           "/bin/sh"
@@ -49,6 +49,7 @@
         (import ../pkgs)
         (final: prev: {
           windows-app-support = prev.windows-app-support.override {
+            image = "registry.test/windows:stand-in";
             app-windows = final.writeShellScriptBin "app-windows" "";
             libnotify = final.writeShellScriptBin "notify-send" ''echo "$@" >> "$HOME/notified"'';
             windows-app-server = final.runCommand "stand-in" { } ''
