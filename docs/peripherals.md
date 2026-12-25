@@ -121,7 +121,7 @@ joins each host connection on vsock port 3244 to that server's socket.
 
 Once the card is in the machine's PipeWire, the router creates
 `/run/losos-peripherals/sound/disposable-<cid>` and removes it when the card is
-unplugged. The signed-in user's PipeWire watches that directory
+unplugged. The PipeWire of whoever is in front watches that directory
 (`losos-peripherals-sound.path`, a user unit). For each socket it tunnels a
 sink to the machine, plus a source if the card records, so the card shows on
 the **Sound** page in Settings like any other.
@@ -177,9 +177,15 @@ As with sound cards, only plain characters of the camera's name show.
 
 Each socket under `/run/losos-peripherals` is for one program of the host's. A
 camera's is root's, for the service that makes the camera. A printer's belongs
-to CUPS. A sound card's takes connections from people who are signed in, since
-their own PipeWire plays to it, and from no service. Any other account is
-refused, so it cannot reach the machine behind the socket.
+to CUPS. A sound card's takes connections from the person in front of the
+computer, since their own PipeWire plays to it, and from no service. Any other
+account is refused, so it cannot reach the machine behind the socket.
+
+Somebody signed in but not in front, or who left programs running, gets no
+sound card and no microphone. When another person's session comes to the
+screen, the router closes what the one before had open and makes the socket
+again, which is how the next person's PipeWire learns of the card. Background
+sound on a USB card stops with that, as it does on the computer's own.
 
 ## BusyBox machines
 

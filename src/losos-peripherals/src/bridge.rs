@@ -2,14 +2,12 @@
 //! sound server, a printer's CUPS, a camera's video. Each is for one program of
 //! the host's: a microphone or a camera is not every account's to use.
 
-use std::ffi::CString;
 use std::fs;
 use std::io;
-use std::os::fd::AsRawFd as _;
-use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+use std::net::Shutdown;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::Duration;
 
@@ -19,6 +17,10 @@ use tracing::{info, warn};
 use crate::host::connect_when_up;
 use crate::splice::splice;
 use crate::vsock;
+
+pub use user::User;
+
+mod user;
 
 /// A socket on the host for a port of the machine's, one for each machine
 /// made: `<dir>/<machine>`, which appears once the machine answers on the
@@ -31,93 +33,22 @@ pub struct Bridge {
     pub user: User,
 }
 
-/// Whose program a bridge is for, besides root's.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum User {
-    /// Root's alone.
-    #[default]
-    Root,
-    /// A service's own account, by name.
-    Service(String),
-    /// Whoever is signed in, as their PipeWire is what plays.
-    Person,
-}
-
-impl User {
-    /// The first uid of a person's account; those below are the system's.
-    const FIRST_PERSON: u32 = 1000;
-
-    /// Sets who can connect to the socket at `path`.
-    fn hold(&self, path: &Path) -> io::Result<()> {
-        let mode = match self {
-            User::Root => 0o600,
-            User::Service(name) => {
-                std::os::unix::fs::chown(path, Some(Self::uid(name)?), None)?;
-                0o600
-            }
-            // People come and go while the socket is there, so each
-            // connection is looked at instead ([`Self::admits`]).
-            User::Person => 0o666,
-        };
-        fs::set_permissions(path, fs::Permissions::from_mode(mode))
-    }
-
-    /// Whether `conn` is from someone the socket is for.
-    fn admits(&self, conn: &UnixStream) -> io::Result<bool> {
-        let peer = Self::peer(conn)?;
-        Ok(match self {
-            User::Root | User::Service(_) => true,
-            User::Person => peer == 0 || Self::signed_in(Path::new("/run/user"), peer),
-        })
-    }
-
-    /// Whether `uid` is a person's and signed in: logind keeps a folder of
-    /// theirs under `runtime` for as long as they are.
-    fn signed_in(runtime: &Path, uid: u32) -> bool {
-        uid >= Self::FIRST_PERSON
-            && fs::symlink_metadata(runtime.join(uid.to_string()))
-                .is_ok_and(|dir| dir.is_dir() && dir.uid() == uid)
-    }
-
-    fn uid(name: &str) -> io::Result<u32> {
-        let wanted = CString::new(name)?;
-        // SAFETY: `wanted` ends in a NUL; the answer is read before anything
-        // else asks for an account.
-        let found = unsafe { libc::getpwnam(wanted.as_ptr()).as_ref().map(|p| p.pw_uid) };
-        found.ok_or_else(|| io::Error::other(format!("no account {name}")))
-    }
-
-    pub(crate) fn peer(conn: &UnixStream) -> io::Result<u32> {
-        let mut cred = libc::ucred {
-            pid: 0,
-            uid: 0,
-            gid: 0,
-        };
-        let mut len = size_of::<libc::ucred>() as libc::socklen_t;
-        // SAFETY: cred and len are valid for writes of the sizes given.
-        let failed = unsafe {
-            libc::getsockopt(
-                conn.as_raw_fd(),
-                libc::SOL_SOCKET,
-                libc::SO_PEERCRED,
-                (&raw mut cred).cast(),
-                &mut len,
-            )
-        };
-        if failed != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(cred.uid)
-    }
-}
-
 /// One bridge's socket for one machine.
 pub struct Bridged {
     path: PathBuf,
-    /// Set as the machine goes, under the lock the socket is made under,
-    /// so the socket is either never made or is there to be removed.
-    closed: Arc<Mutex<bool>>,
+    /// The socket is made under this lock, and as the machine goes `closed`
+    /// is set under it, so the socket is either never made or is there to
+    /// be removed.
+    held: Arc<Mutex<Held>>,
+}
+
+/// What a bridge knows of its socket's users.
+#[derive(Default)]
+struct Held {
+    closed: bool,
+    /// The account in front, as last looked up.
+    front: Option<u32>,
+    joined: Vec<Weak<UnixStream>>,
 }
 
 impl Bridged {
@@ -125,58 +56,113 @@ impl Bridged {
     pub fn open(bridge: &Bridge, cid: u32, name: &str) -> Bridged {
         let bridged = Bridged {
             path: bridge.dir.join(name),
-            closed: Arc::new(Mutex::new(false)),
+            held: Arc::default(),
         };
-        let (bridge, path, closed) = (bridge.clone(), bridged.path.clone(), bridged.closed.clone());
-        thread::spawn(move || bridge.serve(cid, &path, &closed));
+        let (bridge, path, held) = (bridge.clone(), bridged.path.clone(), bridged.held.clone());
+        thread::spawn(move || bridge.serve(cid, &path, &held));
         bridged
     }
 }
 
 impl Drop for Bridged {
     fn drop(&mut self) {
-        *self.closed.lock().expect("not poisoned") = true;
+        self.held.lock().expect("not poisoned").closed = true;
         // Wakes the listener, which sees it is closed and stops.
         let _ = UnixStream::connect(&self.path);
         let _ = fs::remove_file(&self.path);
     }
 }
 
+impl Held {
+    /// Takes `now` for the account in front. When that is another one, what
+    /// the one before had joined ends.
+    fn turn_to(&mut self, now: Option<u32>) -> bool {
+        if self.front == now {
+            return false;
+        }
+        self.front = now;
+        for conn in self.joined.drain(..).filter_map(|conn| conn.upgrade()) {
+            let _ = conn.shutdown(Shutdown::Both);
+        }
+        true
+    }
+
+    fn join(&mut self, conn: UnixStream) -> Arc<UnixStream> {
+        let conn = Arc::new(conn);
+        self.joined.retain(|conn| conn.strong_count() > 0);
+        self.joined.push(Arc::downgrade(&conn));
+        conn
+    }
+}
+
 impl Bridge {
     /// Makes `path` once machine `cid` answers on the port, however long that
     /// takes, and joins its connections to the port until the machine goes.
-    fn serve(&self, cid: u32, path: &Path, closed: &Mutex<bool>) {
-        let port = self.port;
-        while connect_when_up(cid, port, Duration::from_secs(5)).is_err() {
-            if *closed.lock().expect("not poisoned") {
+    fn serve(&self, cid: u32, path: &Path, held: &Mutex<Held>) {
+        while connect_when_up(cid, self.port, Duration::from_secs(5)).is_err() {
+            if held.lock().expect("not poisoned").closed {
                 return;
             }
         }
-        let listener = {
-            let closed = closed.lock().expect("not poisoned");
-            if *closed {
+        thread::scope(|s| {
+            if self.user == User::Person {
+                held.lock().expect("not poisoned").front = User::front();
+                s.spawn(|| Self::follow(path, held));
+            }
+            while self.listen_and_join(cid, path, held) {}
+        });
+    }
+
+    /// Sees who is in front, until the machine goes. On a change the listener
+    /// is woken to make the socket anew: that is how the PipeWire of whoever
+    /// is in front now, which watches the folder, learns of its turn.
+    fn follow(path: &Path, held: &Mutex<Held>) {
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            let mut held = held.lock().expect("not poisoned");
+            if held.closed {
                 return;
             }
+            if held.turn_to(User::front()) {
+                drop(held);
+                let _ = UnixStream::connect(path);
+            }
+        }
+    }
+
+    /// Makes the socket and joins its connections; whether it is to be made
+    /// again, for another account.
+    fn listen_and_join(&self, cid: u32, path: &Path, held: &Mutex<Held>) -> bool {
+        let port = self.port;
+        let (listener, front) = {
+            let mut held = held.lock().expect("not poisoned");
+            if held.closed {
+                return false;
+            }
             match self.listen(path) {
-                Ok(listener) => listener,
+                Ok(listener) => (listener, held.front),
                 Err(e) => {
                     warn!(path = %path.display(), error = %e, "cannot make a bridge's socket");
-                    return;
+                    held.closed = true;
+                    return false;
                 }
             }
         };
         info!(path = %path.display(), cid, port, "bridged");
         for conn in listener.incoming() {
-            if *closed.lock().expect("not poisoned") {
-                return;
+            let mut held = held.lock().expect("not poisoned");
+            if held.closed || held.front != front {
+                return !held.closed;
             }
             let Ok(conn) = conn else { continue };
-            if !self.user.admits(&conn).unwrap_or(false) {
+            if !User::peer(&conn).is_ok_and(|peer| self.user.admits(peer, front)) {
                 warn!(path = %path.display(), "refused: not who the socket is for");
                 continue;
             }
+            let conn = held.join(conn);
             thread::spawn(move || Self::join(&conn, cid, port));
         }
+        false
     }
 
     /// The socket at `path`. Until it is given away only root can connect:

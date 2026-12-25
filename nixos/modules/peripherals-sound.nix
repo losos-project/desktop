@@ -11,9 +11,11 @@
 let
   # The host's side of a sound card's machine: for each socket the router
   # has made, a sink tunnelled to the machine's sound server, and a source
-  # when the card records, in the signed-in person's PipeWire; for each
-  # socket gone, its tunnels unloaded. The card's name comes from the
-  # machine, which is the device's, so only plain characters of it show.
+  # when the card records, in the PipeWire of whoever is in front, whom
+  # alone it answers; for each socket gone, its tunnels unloaded. PipeWire
+  # unloads one by itself when the router ends its connection. The card's
+  # name comes from the machine, which is the device's, so only plain
+  # characters of it show.
   soundTunnels = pkgs.writeShellScript "losos-peripherals-sound" ''
     dir=/run/losos-peripherals/sound
     seen=$(ls -i "$dir")
@@ -46,8 +48,8 @@ let
   '';
 in
 {
-  # Sound cards' machines in the PipeWire of whoever is signed in, as the
-  # router makes and removes their sockets.
+  # As the router makes and removes the sockets, in the session of everybody
+  # signed in: it makes them again whenever somebody else comes to the front.
   systemd.user.paths.losos-peripherals-sound = lib.mkIf config.services.pipewire.pulse.enable {
     wantedBy = [ "default.target" ];
     pathConfig.PathChanged = "/run/losos-peripherals/sound";

@@ -129,8 +129,8 @@ in
       ];
       # The image's monospace font (desktop.nix): CUPS prints text with it.
       fonts.packages = [ pkgs.nerd-fonts.hack ];
-      # Someone signed in, as far as their PipeWire goes, for a sound
-      # card's machine to be played to.
+      # alice signed in at the first console, for a sound card's machine to
+      # be played to, and bob with only programs running, in front of nothing.
       services.pipewire = {
         enable = true;
         pulse.enable = true;
@@ -138,9 +138,17 @@ in
       users.users.alice = {
         isNormalUser = true;
         uid = 1000;
-        linger = true;
         # As the person at the seat reads a camera.
         extraGroups = [ "video" ];
+      };
+      users.users.bob = {
+        isNormalUser = true;
+        uid = 1001;
+        linger = true;
+      };
+      services.getty = {
+        autologinUser = "alice";
+        autologinOnce = true;
       };
     };
 

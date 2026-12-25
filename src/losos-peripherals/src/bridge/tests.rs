@@ -1,3 +1,6 @@
+use std::io::Write as _;
+use std::os::unix::fs::MetadataExt as _;
+
 use super::*;
 
 fn folder(name: &str) -> PathBuf {
@@ -24,19 +27,21 @@ fn a_socket_is_its_programs_alone() {
 }
 
 #[test]
-fn only_people_signed_in_get_through() {
-    let (near, _far) = UnixStream::pair().unwrap();
-    let me = User::peer(&near).unwrap();
-    let runtime = folder("runtime");
-    assert!(!User::signed_in(&runtime, me));
-    fs::create_dir(runtime.join(me.to_string())).unwrap();
-    // A system account has no business here even with a folder.
-    assert_eq!(User::signed_in(&runtime, me), me >= User::FIRST_PERSON);
-    // Another's folder does not count for them when it is not theirs.
-    let other = me + User::FIRST_PERSON;
-    fs::create_dir(runtime.join(other.to_string())).unwrap();
-    assert!(!User::signed_in(&runtime, other));
-    fs::remove_dir_all(&runtime).unwrap();
+fn what_was_joined_ends_when_somebody_else_comes_to_the_front() {
+    let mut held = Held {
+        front: Some(1000),
+        ..Held::default()
+    };
+    let (near, far) = UnixStream::pair().unwrap();
+    let _joined = held.join(far);
+    assert!(!held.turn_to(Some(1000)));
+    (&near).write_all(b"hello").unwrap();
+    assert!(held.turn_to(Some(1001)));
+    assert!((&near).write_all(b"hello").is_err());
+    // One that is over is forgotten.
+    drop(held.join(UnixStream::pair().unwrap().0));
+    let _still = held.join(UnixStream::pair().unwrap().0);
+    assert_eq!(held.joined.len(), 1);
 }
 
 #[test]

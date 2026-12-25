@@ -33,6 +33,21 @@ def a_sound_card_gets_a_machine():
     # And a stream plays to it.
     machine.succeed("su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 timeout 3 pacat -d $(XDG_RUNTIME_DIR=/run/user/1000 pactl list sinks short | grep -o \"losos-disposable-[0-9]*\") /dev/urandom' || [ $? = 124 ]")
     show("sound-card-in-disposable")
+
+    # It is there for whoever is in front, and for nobody else.
+    sock = machine.succeed("ls /run/losos-peripherals/sound/disposable-*").strip()
+
+    def asks(user, uid):
+        return f"su - {user} -c 'XDG_RUNTIME_DIR=/run/user/{uid} timeout 60 pactl --server=unix:{sock} info'"
+
+    machine.succeed("test -d /run/user/1001", asks("alice", 1000))
+    machine.fail(asks("bob", 1001))
+    # Off the screen alice loses it, sink and all, and it is hers again after.
+    machine.succeed("chvt 2")
+    machine.wait_until_fails(f"{pactl} | grep losos-disposable-", timeout=60)
+    machine.fail(asks("alice", 1000))
+    machine.succeed("chvt 1")
+    machine.wait_until_succeeds(f"{pactl} | grep losos-disposable-", timeout=300)
     unplug(card)
     retry(lambda _: machine.execute(f"{virsh} list --name | grep -q '^disposable-'")[0] != 0, 300)
     retry(lambda _: machine.execute(f"{pactl} | grep -q losos-disposable-")[0] != 0, 120)

@@ -77,7 +77,7 @@ let
   '';
 
   # A socket on the host for a port of a machine's, and whose program may
-  # use it: root's, a service's, or that of whoever is signed in (bridge.rs).
+  # use it: root's, a service's, or that of whoever is in front (bridge.rs).
   bridge = name: port: user: {
     dir = "/run/losos-peripherals/${name}";
     inherit port user;
