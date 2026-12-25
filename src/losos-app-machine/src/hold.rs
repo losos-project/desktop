@@ -133,6 +133,16 @@ pub struct Kept {
     waiting: PathBuf,
 }
 
+impl Kept {
+    /// What the drop does, for a launcher that was killed.
+    pub fn left_by(person: &Person, app: &AppId, launcher: u32) {
+        drop(Self {
+            pasta: Instance::pasta_of(person, launcher),
+            waiting: person.waiting(app),
+        });
+    }
+}
+
 impl Drop for Kept {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.waiting);
