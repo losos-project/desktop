@@ -20,6 +20,7 @@ use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 
 use miette::{miette, IntoDiagnostic};
+use rustix::system::{reboot, RebootCommand};
 use tracing_subscriber::EnvFilter;
 
 use client::client;
@@ -81,11 +82,8 @@ fn main() -> ExitCode {
 /// Powers the machine off, after writing out what the disks hold. libvirt
 /// sees the machine stop, which is what its shutdown waits for.
 pub fn power_off() -> ! {
-    // SAFETY: sync and reboot take no pointers; reboot only returns on
-    // failure, which leaves nothing to do but stop.
-    unsafe {
-        libc::sync();
-        libc::reboot(libc::LINUX_REBOOT_CMD_POWER_OFF);
-    }
+    rustix::fs::sync();
+    // It returns only on failure, which leaves nothing to do but stop.
+    let _ = reboot(RebootCommand::PowerOff);
     std::process::exit(1)
 }

@@ -4793,9 +4793,10 @@ dependencies = [
 name = "losos-netd"
 version = "0.1.0"
 dependencies = [
- "libc",
  "losos-edge-path",
  "miette",
+ "nix 0.31.4",
+ "rustix",
  "serde",
  "serde_json",
  "tracing",
