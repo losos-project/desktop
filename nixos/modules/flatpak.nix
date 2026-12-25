@@ -40,11 +40,16 @@ in
     description = "Add the Flathub Flatpak remote";
     wantedBy = [ "multi-user.target" ];
     # The system helper and /var/lib/flatpak's tmpfiles are both in place by
-    # then; adding a remote needs neither the network nor the helper.
+    # then.
     after = [ "systemd-tmpfiles-setup.service" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      # Once the remote and its key are saved, `remote-add` asks Flathub for
+      # what the repo file already says. Without a network it warns and is
+      # done; on one that never answers it waits for minutes, and
+      # multi-user.target with it. So it gets no network.
+      PrivateNetwork = true;
       ExecStart = "${flatpak}/bin/flatpak remote-add --system --if-not-exists flathub ${./flathub.flatpakrepo}";
     };
   };
