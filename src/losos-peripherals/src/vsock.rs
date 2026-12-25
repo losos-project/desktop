@@ -14,6 +14,8 @@ use std::io;
 use std::mem;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
+use losos_vm_call::next_ports;
+
 use crate::sockaddr::{family, length_of};
 
 /// The host's address, as a machine sees it.
@@ -54,14 +56,14 @@ fn bind(fd: &OwnedFd, a: &libc::sockaddr_vm) -> io::Result<()> {
 }
 
 /// Connects to `port` of machine `cid` from a privileged port of the
-/// host's, trying them from the top down until one is free.
+/// host's: another one each time, as `next_ports` says.
 ///
 /// # Errors
 /// When none is free, or the machine does not listen on `port`.
 pub fn connect(cid: u32, port: u32) -> io::Result<File> {
     let fd = socket()?;
     let mut bound = false;
-    for local in (600..PRIVILEGED).rev() {
+    for local in next_ports() {
         match bind(&fd, &addr(libc::VMADDR_CID_ANY, local)?) {
             Ok(()) => {
                 bound = true;

@@ -12,6 +12,8 @@ name = "losos-agent-machine"
 path = "src/main.rs"
 
 [dependencies]
+# The ports the host calls machines from, a different one each time.
+losos-vm-call = { path = "../losos-vm-call" }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }

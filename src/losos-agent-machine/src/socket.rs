@@ -4,6 +4,7 @@
 use std::io;
 use std::os::fd::{FromRawFd, RawFd};
 
+use losos_vm_call::next_ports;
 use vsock::{SockaddrLike, VsockAddr, VsockStream, VMADDR_CID_ANY};
 
 /// The uid of the process at the other end of the Unix socket `fd`, which
@@ -31,7 +32,7 @@ pub(super) fn peer_uid(fd: RawFd) -> io::Result<u32> {
 /// A vsock connection to `cid:port` from a port under 1024, which only root
 /// can bind: how the machine's `launch` knows the host's root sent it.
 pub(super) fn connect_reserved(cid: u32, port: u32) -> io::Result<VsockStream> {
-    for local in (600..1024).rev() {
+    for local in next_ports() {
         // SAFETY: plain socket calls on a descriptor this function owns
         // until it hands it to VsockStream or closes it.
         unsafe {

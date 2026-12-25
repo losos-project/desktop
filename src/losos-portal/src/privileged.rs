@@ -3,9 +3,8 @@
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
 
+use losos_vm_call::next_ports;
 use vsock::{SockaddrLike, VsockAddr};
-
-use crate::PRIVILEGED_PORTS;
 
 /// A vsock connection to `cid`:`port` from a port below 1024, which tells
 /// the other end root made it. Tries each such port until one is free.
@@ -14,7 +13,7 @@ use crate::PRIVILEGED_PORTS;
 /// If none is free, or nothing listens at the other end.
 pub fn connect_privileged(cid: u32, port: u32) -> io::Result<vsock::VsockStream> {
     let mut last = io::Error::from(io::ErrorKind::AddrInUse);
-    for local in PRIVILEGED_PORTS.rev() {
+    for local in next_ports() {
         // SAFETY: a plain socket call; the fd is owned at once.
         let fd = unsafe { libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
         if fd < 0 {

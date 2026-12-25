@@ -1,6 +1,8 @@
 //! The vsock ports the host's relay calls from.
 
+use std::process;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::LazyLock;
 
 /// The highest port the host side calls from. Linux lets only a process with
 /// `CAP_NET_BIND_SERVICE` bind a vsock port below 1024, so a machine that
@@ -9,16 +11,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 /// machine, but not from such a port.
 pub const PRIVILEGED_PORTS: std::ops::RangeInclusive<u32> = 512..=1023;
 
-/// The ports to try for the next call, the first of them one further along
-/// than the last call's.
+/// The ports to try for the next call, from one past the last call's.
 ///
-/// Vsock has no `TIME_WAIT`. A port is free again as soon as a call ends on the
-/// host, while the machine may still hold that call's connection, and a new
-/// call from the same port is then taken for the old one: it is reset, or cut
-/// off by what the old one still sends. So a port rests while the others have
-/// their turn.
+/// Vsock has no `TIME_WAIT`: a machine may still hold the last call from a
+/// port, and resets the next one from it. So a port rests while the others have
+/// their turn, and a program run for each call starts at its process ID.
 pub fn next_ports() -> impl Iterator<Item = u32> {
-    static CALLS: AtomicU32 = AtomicU32::new(0);
+    static CALLS: LazyLock<AtomicU32> = LazyLock::new(|| AtomicU32::new(process::id()));
     ports_for_call(CALLS.fetch_add(1, Ordering::Relaxed))
 }
 

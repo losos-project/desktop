@@ -4583,6 +4583,7 @@ name = "losos-agent-machine"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "losos-vm-call",
  "miette",
  "serde_json",
  "tracing",
@@ -4810,6 +4811,7 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "losos-machines",
+ "losos-vm-call",
  "miette",
  "serde",
  "serde_json",
@@ -4824,6 +4826,7 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "losos-machines",
+ "losos-vm-call",
  "miette",
  "serde",
  "serde_json",
@@ -4884,6 +4887,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "losos-machines",
+ "losos-vm-call",
  "miette",
  "nix 0.31.4",
  "tracing",
