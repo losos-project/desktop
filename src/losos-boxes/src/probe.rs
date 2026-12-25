@@ -16,11 +16,13 @@ pub fn is_box_state(body: &[u8]) -> bool {
 
 /// The request that asks a workstation for a box's state, over HTTP/1.0 so
 /// the answer comes whole, without chunks, and the connection closes after.
+#[must_use]
 pub fn state_request(host: &str) -> String {
     format!("GET /setup/state.json HTTP/1.0\r\nHost: {host}\r\nAccept: application/json\r\n\r\n")
 }
 
 /// The body of an HTTP response if its status is 200.
+#[must_use]
 pub fn ok_body(response: &[u8]) -> Option<&[u8]> {
     let end = response.windows(4).position(|w| w == b"\r\n\r\n")?;
     let status = response[..end].split(|&b| b == b'\r').next()?;

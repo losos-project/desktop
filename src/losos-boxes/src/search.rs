@@ -10,6 +10,7 @@ pub const SEARCH_LIMIT: usize = 5;
 /// The two searches inside a box's files that `losos-boxes search` makes:
 /// LosOS Cloud's files and LosOS Git's repositories, the paths
 /// `losos call GET` takes.
+#[must_use]
 pub fn text_paths(text: &str) -> [(&'static str, String); 2] {
     let q = encode(text);
     ["cloud", "git"].map(|app| (app, format!("/api/{app}/text?q={q}&limit={SEARCH_LIMIT}")))
@@ -17,16 +18,19 @@ pub fn text_paths(text: &str) -> [(&'static str, String); 2] {
 
 /// `text` as one URL component: everything but RFC 3986's unreserved
 /// characters is percent-encoded, a byte at a time.
+#[must_use]
 pub fn encode(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
-            out.push(char::from(byte));
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
+    let encoded: Vec<String> = text
+        .bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect();
+    encoded.concat()
 }
 
 /// Each segment of a `/`-separated path encoded on its own, empty ones
@@ -41,6 +45,7 @@ fn segments(path: &str) -> String {
 
 /// The box's name in a URL `losos hosts` lists: its host without `.local`,
 /// as the desktop names the box's app.
+#[must_use]
 pub fn box_name(url: &str) -> &str {
     let host = url.split_once("://").map_or(url, |(_, rest)| rest);
     let host = host.split(['/', ':']).next().unwrap_or(host);
@@ -57,6 +62,7 @@ pub fn box_name(url: &str) -> &str {
 /// and where to open it. A cloud file opens its folder in LosOS Cloud,
 /// which knows paths and not the ids its own links use; a line in Git
 /// opens the file at that line.
+#[must_use]
 pub fn text_hits(base: &str, app: &str, answer: &Value) -> Vec<Value> {
     let base = base.trim_end_matches('/');
     let name = box_name(base);

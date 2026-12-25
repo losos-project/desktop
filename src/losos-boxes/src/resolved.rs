@@ -49,6 +49,7 @@ pub fn browse_events(parameters: &Value) -> impl Iterator<Item = Seen> + '_ {
 }
 
 /// The parameters of a `ResolveService` call for one instance.
+#[must_use]
 pub fn resolve_parameters(instance: &Instance) -> Value {
     json!({
         "name": instance.name,
@@ -122,6 +123,7 @@ pub fn parse_resolved(parameters: &Value) -> Option<Resolved> {
 }
 
 /// A TXT record's value for `key`, from its `key=value` strings.
+#[must_use]
 pub fn txt_value<'a>(txt: &'a [String], key: &str) -> Option<&'a str> {
     txt.iter()
         .filter_map(|t| t.split_once('='))

@@ -28,3 +28,6 @@ crossbeam-channel = "0.5"
 # The host's end of the LosOS boxes machine's way to its resolved (`relay`),
 # as derisk-machines listens for machines' windows.
 vsock = "0.5.4"
+
+[lints]
+workspace = true
