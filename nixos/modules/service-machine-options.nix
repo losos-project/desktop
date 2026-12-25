@@ -25,13 +25,30 @@
               system, whose shares it is given; `module` is unused then.
             '';
           };
-          sharedMemory = lib.mkOption {
+          libvirt = lib.mkOption {
             type = lib.types.bool;
-            default = false;
+            default = true;
             description = ''
-              Whether its memory is shared with the host's processes, which
-              virtiofs needs: for a machine handed host directories over
-              virtiofs among the devices its unit is started with.
+              Whether libvirt runs it. Without, its unit runs QEMU itself, as
+              a user of the machine's own (service-machine-qemu.nix), which
+              can give it a vsock address and folders, and no network card,
+              disk or device.
+            '';
+          };
+          folders = lib.mkOption {
+            type = lib.types.attrsOf lib.types.path;
+            default = { };
+            description = ''
+              Host folders it may read over 9p, by tag, without libvirt. QEMU
+              opens them as the machine's user.
+            '';
+          };
+          virtiofs = lib.mkOption {
+            type = lib.types.attrsOf lib.types.path;
+            default = { };
+            description = ''
+              The sockets where virtiofsd serves it folders, by tag, without
+              libvirt.
             '';
           };
           xhci = lib.mkOption {

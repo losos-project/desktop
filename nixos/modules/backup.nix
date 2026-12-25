@@ -19,13 +19,12 @@ let
     # The login screen's own user, and any other system account that gets
     # a user manager, has no home to back up.
     unitConfig.ConditionUser = "!@system";
-    # git does the pushing. virsh, read-only, finds the LosOS boxes machine
-    # and losos-machine starts it, which pkcheck asks polkit about first.
+    # git does the pushing. losos-machine starts the LosOS boxes machine,
+    # which pkcheck asks polkit about first.
     path = [
       (lib.getBin config.security.polkit.package)
       pkgs.git
       pkgs.losos-machine
-      config.virtualisation.libvirtd.package
     ];
     serviceConfig = {
       Type = "oneshot";

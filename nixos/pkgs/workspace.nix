@@ -29,10 +29,10 @@ let
   # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
   edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
 
-  # Two revisions of losos-project/common: the report core and libvirt's
-  # protocol crate (losos-libvirt).
+  # Two revisions of losos-project/common: the report core, and the machines
+  # with libvirt's protocol (losos-machines, losos-libvirt).
   reportHash = "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
-  libvirtHash = "sha256-DUD875xe6phpxj6utKl48zpVWDfM2re8aBIm5D3zZgU=";
+  machinesHash = "sha256-Q1s87GVj8XPr85LeRNGd8Pvhh5hyUBx6TNAYUftyDik=";
 
   outputHashes = {
     "git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
@@ -40,10 +40,10 @@ let
     # The report core (src/losos-report), from losos-project/common.
     "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
       reportHash;
-    # libvirt's own protocol, from the code LosOS and Desktop share
-    # (src/losos-machine).
-    "git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1" =
-      libvirtHash;
+    # The machines and libvirt's own protocol, from the code LosOS and
+    # Desktop share.
+    "git+https://github.com/losos-project/common?rev=da1b86e07cec90475145199700ec552d6047d2f1#da1b86e07cec90475145199700ec552d6047d2f1" =
+      machinesHash;
   };
 
   common = {
@@ -122,7 +122,7 @@ in
     outputHashes = {
       "losos-edge-path-0.1.0" = edgePathHash;
       "losos-report-core-0.1.0" = reportHash;
-      "losos-libvirt-0.1.0" = libvirtHash;
+      "losos-libvirt-0.1.0" = machinesHash;
     };
     # The installer's install core (losos-project/common, pinned by rev) has
     # no hash here; crane fetches it by its locked rev, and so does this.

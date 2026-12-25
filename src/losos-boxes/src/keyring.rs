@@ -22,7 +22,7 @@ use std::path::Path;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use tracing::info;
 
-use super::libvirt::{machine_at, virsh};
+use super::boxes_machine::{machine_at, uuid};
 
 /// Where a LosOS boxes machine asks the host for its keyring's password.
 pub const KEYRING_PORT: u32 = 7353;
@@ -37,16 +37,12 @@ const PASSWORD_BYTES: usize = 32;
 /// first if it has none yet, and refuses any other machine.
 pub fn serve(mut stream: vsock::VsockStream) -> Result<()> {
     let cid = stream.peer_addr().into_diagnostic()?.cid();
-    let Some(name) = machine_at(cid)? else {
+    let Some(machine) = machine_at(cid)? else {
         info!(cid, "refused: not a LosOS boxes machine");
         return Ok(());
     };
-    let uuid = virsh(&["domuuid", &name])?.trim().to_owned();
-    // A UUID is hex and dashes, so it is a file name and nothing else.
-    if uuid.is_empty() || !uuid.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-        bail!("libvirt gave {name} the UUID {uuid:?}");
-    }
-    let password = password_for(Path::new(KEYRING_DIR), &uuid)?;
+    let password = password_for(Path::new(KEYRING_DIR), uuid(&machine)?)?;
+    let name = machine.name;
     stream
         .write_all(password.as_bytes())
         .into_diagnostic()

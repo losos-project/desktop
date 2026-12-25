@@ -1,4 +1,4 @@
-//! The machines devices go to, through libvirt's virsh.
+//! The machines devices go to, as libvirt runs them.
 //!
 //! The service machines (the USB, Bluetooth, network and files machines)
 //! are libvirt's, defined at boot from the NixOS configuration and hidden
@@ -9,40 +9,20 @@
 //! gone, and all it saw, once the device is.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
+
+use losos_machines::{Machines, Result as Asked};
 
 use crate::usb::Device;
 
-fn virsh(args: &[&str], input: Option<&str>) -> io::Result<String> {
-    let mut child = Command::new("virsh")
-        .args(["--quiet"])
-        .args(args)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    if let Some(input) = input {
-        child
-            .stdin
-            .take()
-            .expect("piped")
-            .write_all(input.as_bytes())?;
-    }
-    let out = child.wait_with_output()?;
-    if !out.status.success() {
-        return Err(io::Error::other(format!(
-            "virsh {}: {}",
-            args.first().unwrap_or(&""),
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+/// Does `what` over a connection of its own, as libvirt may have been
+/// restarted since the last device came.
+fn manage<T>(what: impl FnOnce(&Machines) -> Asked<T>) -> io::Result<T> {
+    Machines::manage()
+        .and_then(|machines| what(&machines))
+        .map_err(io::Error::other)
 }
 
 /// A device on one of the host's own ports, as libvirt passes it through:
@@ -58,23 +38,13 @@ pub fn hostdev(device: &Device) -> String {
 
 /// Plugs a host port's device into a running machine.
 pub fn attach(machine: &str, device: &Device) -> io::Result<()> {
-    virsh(
-        &["attach-device", machine, "/dev/stdin", "--live"],
-        Some(&hostdev(device)),
-    )
-    .map(drop)
+    manage(|machines| machines.plug(machine, &hostdev(device)))
 }
 
 /// Unplugs it again. A device that was pulled out is unplugged by QEMU
-/// already, and libvirt then says so; that is not a failure.
+/// already, which is not a failure.
 pub fn detach(machine: &str, device: &Device) -> io::Result<()> {
-    match virsh(
-        &["detach-device", machine, "/dev/stdin", "--live"],
-        Some(&hostdev(device)),
-    ) {
-        Err(e) if e.to_string().contains("not found") => Ok(()),
-        r => r.map(drop),
-    }
+    manage(|machines| machines.unplug(machine, &hostdev(device)))
 }
 
 /// Starts a disposable machine from `template`, a domain definition with
@@ -91,7 +61,7 @@ pub fn start_disposable(template: &Path, name: &str, cid: u32) -> io::Result<()>
         .replace("@CID@", &cid.to_string())
         .replace("@TYPE@", kind)
         .replace("@CPU@", cpu);
-    virsh(&["create", "/dev/stdin"], Some(&xml)).map(drop)
+    manage(|machines| machines.start_once(&xml))
 }
 
 /// Starts or stops a service machine's unit, without waiting for it.
@@ -110,15 +80,15 @@ pub fn unit(action: &str, unit: &str) -> io::Result<()> {
 
 /// Stops one, which libvirt then forgets.
 pub fn destroy(name: &str) -> io::Result<()> {
-    virsh(&["destroy", name], None).map(drop)
+    manage(|machines| machines.stop_now(name))
 }
 
 /// Disposable machines left from a router that stopped, by name.
 pub fn running(prefix: &str) -> io::Result<Vec<String>> {
-    Ok(virsh(&["list", "--name", "--transient"], None)?
-        .lines()
-        .map(str::trim)
-        .filter(|n| n.starts_with(prefix))
-        .map(str::to_owned)
+    let running = manage(Machines::running)?;
+    Ok(running
+        .into_iter()
+        .map(|machine| machine.name)
+        .filter(|name| name.starts_with(prefix))
         .collect())
 }
