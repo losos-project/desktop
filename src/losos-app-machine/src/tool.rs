@@ -12,7 +12,6 @@ pub enum Tool {
     BusProxy,
     Flatpak,
     Krun,
-    Mount,
     Podman,
     PortalBus,
     Setpriv,
@@ -27,7 +26,6 @@ impl Tool {
             Self::BusProxy => "xdg-dbus-proxy",
             Self::Flatpak => "flatpak",
             Self::Krun => "krun",
-            Self::Mount => "mount",
             Self::Podman => "podman",
             Self::PortalBus => "flatpak-portal-bus",
             Self::Setpriv => "setpriv",
@@ -79,15 +77,6 @@ impl Tools {
         let mut command = self.command(Tool::Setpriv);
         command.args(["--pdeathsig", "TERM"]).arg(self.path(tool));
         command
-    }
-
-    /// Mounts on `at`, in the machine.
-    pub fn mount(&self, arguments: &[&std::path::Path], at: &std::path::Path) -> Result<()> {
-        let mount = self.command(Tool::Mount).args(arguments).arg(at).status();
-        if !mount.into_diagnostic()?.success() {
-            miette::bail!("cannot mount {}", at.display());
-        }
-        Ok(())
     }
 
     /// Runs `tool` with `arguments` to its end, giving what it printed.

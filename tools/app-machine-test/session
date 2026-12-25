@@ -105,6 +105,9 @@ done
 echo "one start, step by step:"
 "$here/steps" "$app" 2> "$OUT/steps.log" | tee "$OUT/steps.txt" || wrong "the steps of a start are not known"
 
+# What the desktop does with the apps used last, and what that costs.
+"$here/ready" "$app" || status=1
+
 flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
 if wait_window "$app"; then
   sleep 2

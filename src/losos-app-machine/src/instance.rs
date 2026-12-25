@@ -63,6 +63,11 @@ impl Instance {
         self.sockets().join(port.socket())
     }
 
+    /// Where `pasta` leaves its process number, for an app that waits.
+    pub fn pasta(&self) -> PathBuf {
+        self.machine.join("pasta.pid")
+    }
+
     pub fn lock(&self) -> PathBuf {
         self.flatpak.join(".ref")
     }
@@ -74,6 +79,28 @@ impl Instance {
     /// Where bubblewrap writes which process holds the app's name.
     pub fn sandbox(&self) -> PathBuf {
         self.flatpak.join("bwrapinfo.json")
+    }
+
+    /// The running instances of `app`: their launchers' process numbers.
+    pub fn running(person: &Person, app: &AppId) -> Vec<u32> {
+        let name = format!("\nname={app}\n");
+        let folders = std::fs::read_dir(person.runtime.join(".flatpak"));
+        let id = |entry: std::io::Result<std::fs::DirEntry>| {
+            let entry = entry.ok()?;
+            let id: u32 = entry.file_name().to_str()?.parse().ok()?;
+            let info = std::fs::read_to_string(entry.path().join("info")).ok()?;
+            let runs = Path::new("/proc").join(id.to_string()).exists();
+            (runs && info.contains(&name)).then_some(id)
+        };
+        folders.into_iter().flatten().filter_map(id).collect()
+    }
+
+    /// The folders of `id`, for one that was killed and left them.
+    pub fn forget(person: &Person, id: u32) {
+        let id = id.to_string();
+        for parent in ["losos-app-machine", ".flatpak"] {
+            Self::remove_folder(&person.runtime.join(parent).join(&id));
+        }
     }
 
     fn remove(&self) {

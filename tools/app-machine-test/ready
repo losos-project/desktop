@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# An app that the desktop opens before anyone asks for it: its network is
+# held until it is shown, it goes on after it was frozen, and it makes room
+# when the app is opened another way. `session` runs this. Its desktop shows
+# every window at once, so what is measured here is the machine: the
+# compositor's part is tried in derisk.
+#
+#   tools/app-machine-test/ready APP
+set -uo pipefail
+
+app=$1
+data=$HOME/.var/app/$app/data
+waiting=$XDG_RUNTIME_DIR/losos-app-machine/waiting/$app
+group=/sys/fs/cgroup/app-machine-ready
+status=0
+ok() { printf 'ok    %s\n' "$*"; }
+wrong() {
+  printf '::error::%s\n' "$*"
+  status=1
+}
+ms() { echo $((($(date +%s%N) - $1) / 1000000)); }
+until_true() {
+  for _ in $(seq 1200); do
+    if "$@"; then return 0; fi
+    sleep 0.05
+  done
+  return 1
+}
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+no_window() { ! window; }
+says() { grep -q "$1" "$data/net.txt" 2> /dev/null; }
+# In a control group of its own, as systemd gives a unit one.
+sudo mkdir -p "$group" && sudo chown -R "$(id -u)" "$group"
+grouped() { sudo sh -c "echo $BASHPID > $group/cgroup.procs" && exec "$@"; }
+frozen() { grep -q "frozen $1" "$group/cgroup.events"; }
+shown() { python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' "$waiting"; }
+used() { echo $(($(cat "$group/memory.current") >> 20)); }
+
+# What asks a server the moment it starts.
+cat > "$data/net.py" << 'PY'
+import socket, sys, time
+with open("/var/data/net.txt", "w") as said:
+    print("starts", file=said, flush=True)
+    while True:
+        try:
+            socket.create_connection(("flathub.org", 443), 5).close()
+            print("connected", file=said, flush=True)
+            break
+        except OSError as e:
+            print(e, file=said, flush=True)
+            time.sleep(0.2)
+PY
+rm -f "$data/net.txt"
+flatpak run --ready --command=python3 "$app" /var/data/net.py > "$OUT/ready-net.log" 2>&1 &
+if until_true says starts; then
+  sleep 8
+  says connected && wrong "an app that waits reaches the network" || ok "an app that waits does not reach the network"
+  shown
+  started=$(date +%s%N)
+  until_true says connected && ok "shown, it does after $(ms "$started") ms" || wrong "shown, it has no network: $(cat "$data/net.txt")"
+else
+  wrong "an app that is to wait does not start: $(tail -n 5 "$OUT/ready-net.log")"
+fi
+wait $!
+[ ! -e "$waiting" ] && ok "it no longer waits" || wrong "it is still said to wait"
+
+# The app itself, frozen as the desktop does it.
+free=$(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)
+(grouped flatpak run --ready "$app") > "$OUT/ready.log" 2>&1 &
+if until_true window; then
+  sleep 3
+  echo 1 > "$group/cgroup.freeze"
+  until_true frozen 1 || wrong "it does not freeze"
+  took=$(((free - $(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)) / 1024))
+  ok "waiting takes $took MiB of memory, $(used) MiB by its control group"
+  before=$(awk '/^usage_usec/ { print $2 }' "$group/cpu.stat")
+  sleep 5
+  after=$(awk '/^usage_usec/ { print $2 }' "$group/cpu.stat")
+  [ "$before" = "$after" ] && ok "and no processor time" || wrong "frozen, it ran for $((after - before)) us"
+  flatpak run --ready "$app" > /dev/null 2>&1 && wrong "two of one app wait" || ok "only one of an app waits"
+  started=$(date +%s%N)
+  echo 0 > "$group/cgroup.freeze"
+  shown
+  until_true frozen 0
+  ok "it goes on within $(ms "$started") ms"
+  swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
+  wtype -s 300 12 -M ctrl a c -m ctrl && sleep 1
+  [ "$(timeout 5 wl-paste --no-newline)" = 12 ] && ok "and works" || wrong "it goes on, and does not take what is typed"
+  grim "$OUT/ready.png"
+  swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null
+  wait $! || wrong "the app that waited ended badly: $?"
+else
+  wrong "an app that is to wait has no window: $(tail -n 5 "$OUT/ready.log")"
+fi
+
+# Opened another way, while one waits.
+until_true no_window
+(grouped flatpak run --ready "$app") > "$OUT/ready-other.log" 2>&1 &
+first=$!
+if until_true window; then
+  sleep 2
+  echo 1 > "$group/cgroup.freeze"
+  said=$(flatpak run --command=echo "$app" new 2>> "$OUT/ready-other.log")
+  wait "$first"
+  [ "$said" = new ] && until_true no_window && ok "one that waits makes room for the app opened another way" ||
+    wrong "beside one that waits, the app said '$said'"
+fi
+left=$(pgrep -l -u "$(id -u)" 'VM:|pasta|conmon')
+[ -z "$left" ] && ok "nothing of them is left" || wrong "still there: $left"
+echo 0 > "$group/cgroup.freeze"
+sudo rmdir "$group"
+exit "$status"
