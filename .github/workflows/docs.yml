@@ -24,11 +24,13 @@ on:
 permissions:
   contents: read
 
-# One publish at a time, and a newer one wins: an older site or wiki has
-# nothing a newer one lacks. Pull request runs cancel their predecessors too.
+# One publish at a time. A pull request's newer run cancels the older one. On
+# main the run that is queued or running stays, and only the newest of the later
+# ones waits behind it: cancelled at each merge, a run lost its place among the
+# runs waiting for a runner, and on a busy day the site was never published.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   demo:
