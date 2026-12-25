@@ -58,11 +58,15 @@ impl Layout {
         }
         let tpm = if plain { "" } else { "auto" };
         // No --empty: the ESP and the /usr slots stay as they are, and
-        // repart adds what is missing in the free space behind them.
+        // repart adds what is missing in the free space behind them. A random
+        // seed, or a second install in one session gives /home the UUID of
+        // the first, whose disks the kernel still lists, and btrfs then
+        // takes no more disks.
         command(
             "systemd-repart",
             &[
                 "--dry-run=no",
+                "--seed=random",
                 &format!("--definitions={}", self.definitions.display()),
                 &format!("--definitions={more_text}"),
                 &format!("--tpm2-device={tpm}"),

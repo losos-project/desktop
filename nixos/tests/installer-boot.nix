@@ -30,6 +30,7 @@ let
   pin = import ./installer-pin.nix {
     inherit backend;
     inherit (installerSystem.config.systemd.services.derisk-installer.serviceConfig) ExecStart;
+    luks = lib.getExe installerSystem.pkgs.cryptsetup;
   };
   request = builtins.toJSON (
     {
@@ -98,8 +99,12 @@ in
     machine.succeed("printf 'label: gpt\\n,1M\\n,512M\\n,128M\\n' | sfdisk /dev/vdb")
     machine.succeed("test -b /dev/vdb2")
     ${import ./installer-refuses.nix { inherit install; }}
-    machine.execute(${builtins.toJSON install}, timeout=900)
-    print(machine.succeed("cat /tmp/install.log"))
+    status, _ = machine.execute(${builtins.toJSON install}, timeout=900)
+    install_log = machine.succeed("cat /tmp/install.log")
+    print(install_log)
+    # The installer exits 0 when an install fails, and says why in its log.
+    stopped = [line for line in install_log.splitlines() if '"event":"failed"' in line]
+    assert status == 0 and not stopped, f"the install stopped ({status}): {stopped}"
     machine.succeed("grep -q '\"label\":\"Downloading and writing the system\"' /tmp/install.log")
     machine.fail("grep -q 'resource busy' /tmp/install.log")
 

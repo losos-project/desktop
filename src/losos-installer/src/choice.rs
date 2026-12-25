@@ -1,5 +1,5 @@
 //! The disks picked for one install, and which of them the system goes on.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::disks::Disk;
 use crate::layout::Layout;
@@ -28,11 +28,17 @@ impl Choice {
     }
 
     /// The disks at `picked`, which have to be among those `offered`: never
-    /// the medium, never a partition.
+    /// the medium, never a partition. One that is not what was `listed` under
+    /// its name is refused: `/dev/sdb` can be another disk by now.
     ///
     /// # Errors
     /// Says, for the page, what is wrong with the pick.
-    pub fn of(picked: &[PathBuf], offered: Vec<Disk>, config: &Config) -> Result<Self, String> {
+    pub fn of(
+        picked: &[PathBuf],
+        listed: &[Disk],
+        offered: Vec<Disk>,
+        config: &Config,
+    ) -> Result<Self, String> {
         if let Some(unknown) = picked
             .iter()
             .find(|path| !offered.iter().any(|d| d.path == **path))
@@ -46,6 +52,10 @@ impl Choice {
             .into_iter()
             .filter(|d| picked.contains(&d.path))
             .collect();
+        disks
+            .iter()
+            .find(|d| d.replaces_one_of(listed))
+            .map_or(Ok(()), |other| Err(Self::changed(other)))?;
         if disks.len() > 1 && !Self::several(config) {
             return Err("This installer puts the system on one disk only.".into());
         }
@@ -63,8 +73,12 @@ impl Choice {
     /// spinning, and then the largest.
     ///
     /// # Errors
-    /// When the system fits on none of them.
+    /// When the system fits on none of them, or one is too small for a share
+    /// of `/home`.
     pub fn fit(mut disks: Vec<Disk>, smallest: Smallest) -> Result<Self, String> {
+        if disks.len() > 1 {
+            disks.iter().try_for_each(Smallest::beside)?;
+        }
         let best = (0..disks.len())
             .rev()
             .filter(|i| smallest.check(&disks[*i]).is_ok())
@@ -82,6 +96,24 @@ impl Choice {
         }
     }
 
+    /// Checks in the sysfs at `sys` that each is still the disk that was
+    /// picked: getting ready to erase them can take minutes.
+    ///
+    /// # Errors
+    /// Names one that is not.
+    pub fn unchanged(&self, sys: &Path) -> Result<(), String> {
+        self.disks()
+            .find(|disk| Disk::seq_at(&sys.join("class/block").join(&disk.name)) != disk.seq)
+            .map_or(Ok(()), |other| Err(Self::changed(other)))
+    }
+
+    fn changed(disk: &Disk) -> String {
+        format!(
+            "{} is not the disk it was in the list. Go back and pick again.",
+            disk.path.display()
+        )
+    }
+
     /// `layout` for these disks.
     #[must_use]
     pub fn layout(&self, layout: &Layout) -> Layout {
@@ -92,23 +124,21 @@ impl Choice {
         }
     }
 
+    fn disks(&self) -> impl Iterator<Item = &Disk> {
+        std::iter::once(&self.system).chain(&self.more)
+    }
+
     /// Every disk's node, the system's first.
     #[must_use]
     pub fn nodes(&self) -> Vec<PathBuf> {
-        std::iter::once(&self.system)
-            .chain(&self.more)
-            .map(|d| d.path.clone())
-            .collect()
+        self.disks().map(|d| d.path.clone()).collect()
     }
 
     /// How a report names them.
     #[must_use]
     pub fn describe(&self) -> String {
-        std::iter::once(&self.system)
-            .chain(&self.more)
-            .map(Disk::describe)
-            .collect::<Vec<_>>()
-            .join(" + ")
+        let names: Vec<String> = self.disks().map(Disk::describe).collect();
+        names.join(" + ")
     }
 }
 
@@ -126,6 +156,7 @@ mod tests {
             model: String::new(),
             removable: false,
             rotational: name.starts_with("sd"),
+            seq: 0,
         }
     }
 
