@@ -9,38 +9,29 @@
 //! they take what they name first. While sys-vpn's link is not here, the
 //! table leads nowhere: the VPN fails closed, as the edge does.
 
+use crate::own_range::OwnRange;
+
 /// The routing table: sys-vpn, or nowhere.
 pub const TABLE: u32 = 154;
 pub const PREF_LOCAL: u32 = 148;
 pub const PREF_VPN: u32 = 149;
 
 /// The `ip -4 rule add` arguments for a VPN carrying what comes in on
-/// `from`: its own networks through the main table without its default
-/// route, everything else and `dns`, this machine's forwarder's servers,
-/// into the table.
+/// `from`: the networks this machine is on through the main table, and
+/// everything else and `dns`, this machine's forwarder's servers, into the
+/// VPN's.
 #[must_use]
 pub fn rules(from: &str, dns: &[String]) -> Vec<Vec<String>> {
     let table = TABLE.to_string();
-    let mut all = vec![
-        vec![
-            "pref".into(),
-            PREF_LOCAL.to_string(),
-            "iif".into(),
-            from.to_owned(),
-            "lookup".into(),
-            "main".into(),
-            "suppress_prefixlength".into(),
-            "0".into(),
-        ],
-        vec![
-            "pref".into(),
-            PREF_VPN.to_string(),
-            "iif".into(),
-            from.to_owned(),
-            "lookup".into(),
-            table.clone(),
-        ],
-    ];
+    let mut all = OwnRange::rules(PREF_LOCAL, from);
+    all.push(vec![
+        "pref".into(),
+        PREF_VPN.to_string(),
+        "iif".into(),
+        from.to_owned(),
+        "lookup".into(),
+        table.clone(),
+    ]);
     for server in dns {
         all.push(vec![
             "pref".into(),
@@ -72,12 +63,17 @@ mod tests {
     #[test]
     fn takes_the_link_and_the_servers() {
         let r = rules("up0", &["10.64.0.1".to_owned()]);
-        assert_eq!(r.len(), 3);
-        assert_eq!(r[0][..4], ["pref", "148", "iif", "up0"]);
-        assert_eq!(r[1].last().unwrap(), "154");
-        assert_eq!(r[2][2..4], ["to", "10.64.0.1"]);
+        let (local, tunnel) = r.split_at(4);
+        assert!(local
+            .iter()
+            .all(|r| r[..4] == ["pref", "148", "iif", "up0"]));
+        assert_eq!(tunnel[0], ["pref", "149", "iif", "up0", "lookup", "154"]);
+        assert_eq!(
+            tunnel[1],
+            ["pref", "149", "to", "10.64.0.1", "lookup", "154"]
+        );
         // Schizo mode: Tor's uplink, and no servers, which are the gateway.
-        assert_eq!(rules("torext0", &[]).len(), 2);
+        assert_eq!(rules("torext0", &[]).len(), 5);
         assert_eq!(dns(&[]), ["9.9.9.9", "149.112.112.112"]);
     }
 }

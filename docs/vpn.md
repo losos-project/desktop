@@ -43,13 +43,22 @@ internet:
    sys-net as router, carries only the tunnel's packets and one DNS lookup for
    the provider's endpoint.
 
+A network counts as the PC's own only within the ranges set aside for private
+networks: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `169.254.0.0/16`.
+A network can claim any range when it gives the PC an address, so one that
+claims others is not believed, and those addresses go through the VPN. A printer
+with a public address, as some universities have, is out of reach while a VPN is
+set.
+
 It fails closed, in three places:
 
 - `losos-vpn-hold` on the host tells sys-net that a VPN is set, before sys-net
   starts and for as long as a WireGuard file is kept. No other unit has to work
   for that, and setting another provider does not interrupt it. Only
   `losos-vpn off` ends it.
-- While sys-vpn's link is missing, sys-net's table for it leads nowhere.
+- While that holds, sys-net's firewall lets nothing from the host or its machines
+  out through a card but what is for the PC's own networks, and its table for the
+  VPN leads nowhere when sys-vpn's link is missing.
 - While the tunnel is down, sys-vpn's table leads nowhere too. If the last
   handshake is more than three minutes old, sys-vpn looks the endpoint up again
   and builds a new tunnel.
@@ -115,4 +124,5 @@ It also owns VPN review sites that rank its own services
 | The command, the provider list, the file check, the tunnel | `src/losos-vpn` |
 | The host's half: the networks, the units, sys-net's link | `nixos/modules/vpn.nix`, `vpn-hold.nix`, `vpn-addresses.nix` |
 | The machine | `nixos/guest/vpn.nix` |
-| sys-net's routing to it | `src/losos-netd/src/vpn.rs`, `daemon.rs` |
+| sys-net's routing to it | `src/losos-netd/src/vpn.rs`, `own_range.rs`, `daemon/tunnels.rs` |
+| sys-net's firewall for it and for the edge | `src/losos-netd/src/guard.rs` |

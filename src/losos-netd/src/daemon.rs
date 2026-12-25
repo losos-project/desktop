@@ -3,6 +3,8 @@
 //! nmcli. One thread looks at everything once a second and acts; the
 //! control socket's connections ask it questions under the same lock.
 
+mod tunnels;
+
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -13,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use tracing::{debug, info, warn};
 
+use losos_netd::guard::Guard;
 use losos_netd::nmcli::{self, Add, Key, Request, Row};
 use losos_netd::saved::{self, Saved};
 use losos_netd::wpa::{self, AccessPoint, Control};
@@ -106,6 +109,8 @@ pub struct State {
     vpn: Option<(Vec<Vec<String>>, Vec<String>)>,
     /// Whether the VPN's table leads to sys-vpn rather than nowhere.
     vpn_routed: bool,
+    /// What the firewall holds to the tunnels, once it is loaded.
+    guard: Option<Guard>,
     upstreams: String,
     running: Vec<(Vec<String>, Option<Child>, Instant)>,
     /// Bumped on every change `nmcli monitor` would print.
@@ -147,6 +152,13 @@ pub fn run_quiet(program: &str, args: &[&str]) -> bool {
 
 fn ip(args: &[&str]) -> bool {
     run_quiet("ip", args)
+}
+
+/// `ip`, with arguments the library made.
+pub fn ip_with(verb: &[&str], args: &[String]) -> bool {
+    let mut all = verb.to_vec();
+    all.extend(args.iter().map(String::as_str));
+    ip(&all)
 }
 
 fn read(path: impl AsRef<Path>) -> Option<String> {
@@ -207,6 +219,7 @@ impl State {
             schizo: None,
             vpn: None,
             vpn_routed: false,
+            guard: None,
             edge_dns: false,
             upstreams: String::new(),
             generation: 0,
@@ -506,17 +519,19 @@ impl State {
     fn follow_host(&mut self) {
         let host = self.config.host.clone();
         let schizo = host.as_ref().is_some_and(|h| h.join("schizo").exists());
-        if self.schizo != Some(schizo) {
+        let vpn = host.as_deref().and_then(tunnels::vpn_servers);
+        let guarded = self.follow_guard(Guard {
+            vpn: vpn.is_some(),
+            edge: host.as_deref().is_some_and(tunnels::edge_set),
+            schizo,
+        });
+        if self.schizo != Some(schizo) && guarded {
             // Neither mode while it is half applied, so going back is applied too.
             self.schizo = self.apply_schizo(schizo).then_some(schizo);
             if self.schizo.is_some() {
                 self.changed(format!("schizo mode {}", if schizo { "on" } else { "off" }));
             }
         }
-        let vpn = host
-            .as_ref()
-            .and_then(|h| read(h.join("vpn")))
-            .map(|t| nameservers(&t));
         self.follow_vpn(vpn);
         let host_upstreams = host
             .as_ref()
@@ -573,81 +588,6 @@ impl State {
                 std::fs::remove_file(FORCED)
             };
         }
-    }
-
-    /// The VPN's rules and table (losos_netd::vpn), from `provider`, the
-    /// provider's servers while one is set. Only once schizo mode is known,
-    /// since it decides which link the rules take; until then the firewall
-    /// forwards nothing from the host anyway. Rules are added before the
-    /// old ones go, so a change never leaves a moment without them.
-    fn follow_vpn(&mut self, provider: Option<Vec<String>>) {
-        if self.schizo.is_none() {
-            return;
-        }
-        let schizo = self.schizo_on();
-        let from = self
-            .config
-            .link(if schizo { "torext" } else { "up" })
-            .map(|l| l.name.clone());
-        let wanted = provider.and_then(|servers| {
-            let dns = losos_netd::vpn::dns(&servers);
-            let rules = losos_netd::vpn::rules(&from?, if schizo { &[] } else { &dns });
-            Some((rules, dns))
-        });
-        let table = losos_netd::vpn::TABLE.to_string();
-        let old = self
-            .vpn
-            .as_ref()
-            .map(|(r, _)| r.clone())
-            .unwrap_or_default();
-        let new = wanted.as_ref().map(|(r, _)| r.clone()).unwrap_or_default();
-        if wanted.is_some() {
-            // sys-vpn when its link is here, nowhere until then.
-            let link = self.config.link("vpn").map(|l| l.name.clone());
-            let routed = match (&self.config.vpn_gateway, &link) {
-                (Some(gateway), Some(link)) if self.links.contains_key(link) => ip(&[
-                    "-4", "route", "replace", "default", "via", gateway, "dev", link, "table",
-                    &table,
-                ]),
-                _ => false,
-            };
-            if !routed && (self.vpn_routed || self.vpn.is_none()) {
-                ip(&[
-                    "-4",
-                    "route",
-                    "replace",
-                    "unreachable",
-                    "default",
-                    "table",
-                    &table,
-                ]);
-            }
-            if routed != self.vpn_routed {
-                self.vpn_routed = routed;
-                info!(routed, "VPN");
-            }
-        }
-        if old == new {
-            self.vpn = wanted;
-            return;
-        }
-        for rule in new.iter().filter(|r| !old.contains(r)) {
-            let mut args = vec!["-4", "rule", "add"];
-            args.extend(rule.iter().map(String::as_str));
-            ip(&args);
-        }
-        for rule in old.iter().filter(|r| !new.contains(r)) {
-            let mut args = vec!["-4", "rule", "del"];
-            args.extend(rule.iter().map(String::as_str));
-            ip(&args);
-        }
-        if wanted.is_none() {
-            ip(&["-4", "route", "flush", "table", &table]);
-            self.vpn_routed = false;
-        }
-        let on = wanted.is_some();
-        self.vpn = wanted;
-        self.changed(format!("VPN {}", if on { "on" } else { "off" }));
     }
 
     /// The firewall and routing for schizo mode on or off. False when it

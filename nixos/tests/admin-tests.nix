@@ -13,4 +13,6 @@
   eid-fetch = import ./eid-fetch.nix { inherit pkgs; };
   # The VPN's units start every time (vpn.nix).
   vpn = pkgs.testers.runNixOSTest ./vpn.nix;
+  # Nothing goes around the VPN or an edge (losos-netd's guard.rs).
+  tunnel-guard = pkgs.testers.runNixOSTest ./tunnel-guard.nix;
 }

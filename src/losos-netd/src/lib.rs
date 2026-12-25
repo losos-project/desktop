@@ -7,11 +7,14 @@
 //! The pieces that are pure text, and tested as such, are here: nmcli's
 //! language ([`nmcli`]), the saved networks ([`saved`]), wpa_supplicant's
 //! answers ([`wpa`]), the machine's configuration ([`Config`]), and the
-//! edge its traffic leaves through ([`edge`], [`dnssd`]).
+//! edge its traffic leaves through ([`edge`], [`dnssd`]) with what holds it
+//! to that edge or to a VPN ([`guard`], [`vpn`]).
 
 pub mod dnssd;
 pub mod edge;
+pub mod guard;
 pub mod nmcli;
+pub mod own_range;
 pub mod saved;
 pub mod vpn;
 pub mod wpa;

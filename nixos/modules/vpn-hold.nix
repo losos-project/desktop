@@ -1,7 +1,7 @@
 # Tells the network machine that a VPN is set (docs/vpn.md): the file `vpn`
 # in its share from the host (network-machine.nix), with the provider's DNS
-# servers in it. While the file is there, losos-netd routes every connection
-# to sys-vpn, or nowhere.
+# servers in it. While the file is there, losos-netd lets no connection out
+# but through sys-vpn, or nowhere (src/losos-netd/src/guard.rs).
 #
 # A unit of its own, which needs none of the VPN's others: the file is there
 # before the network machine starts, stays while `losos-vpn set` starts
