@@ -123,6 +123,7 @@ assert lib.all lib.id [
   (assertMsg (!stateless.boot.initrd.systemd.repart.enable) "the initrd repartitions disko's disk")
   (assertMsg (!stateless.systemd.services.losos-limine-menu.enable) "Limine's menu is written")
   (assertMsg (lib.elem "display-manager.service" gate.units) "the health gate skips the desktop")
+  (assertMsg (lib.elem "losos-login-health.service" gate.units) "the health gate skips the login")
   (assertMsg stateless.losos.common.bootAssessment.enable "new generations are not counted")
   (assertMsg (!image.config.boot.loader.grub.enable) "the image installs GRUB")
   (assertMsg (image.config.boot.initrd.systemd.root == "gpt-auto") "the image lost gpt-auto")
