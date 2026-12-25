@@ -2,16 +2,18 @@
 //! host and a machine.
 
 use std::collections::HashMap;
+use std::io::{self, Read, Write};
 
+use tracing::warn;
 use zvariant::{OwnedValue, Value};
 
 use super::request::fail;
-use super::{Place, Relay};
+use super::Place;
 use crate::files::Staging;
 use crate::picture::Picture;
 use crate::{
-    path_from_uri, response, response_body, result_uris, uri_from_path, Body, Reply, FILE_CHOOSER,
-    SCREENSHOT, WALLPAPER,
+    path_from_uri, response, response_body, result_uris, uri_from_path, Body, Reply, ACCOUNT,
+    FILE_CHOOSER, SCREENSHOT, WALLPAPER,
 };
 
 /// What leaves a machine with a request: nothing that names a path here,
@@ -50,15 +52,15 @@ pub(super) fn outgoing(
 }
 
 /// What reaches the app in a machine: its copies of the files the person
-/// picked for it, in place of the host's.
-pub(super) fn incoming(
+/// picked for it, in place of the host's, each fetched through `connect`.
+pub(super) fn incoming<S: Read + Write>(
     interface: &str,
     method: &str,
     body: Body,
     staging: &Staging,
-    place: Place,
+    connect: impl Fn() -> io::Result<S>,
 ) -> std::result::Result<Body, Box<Reply>> {
-    if interface != FILE_CHOOSER && interface != SCREENSHOT {
+    if ![FILE_CHOOSER, SCREENSHOT, ACCOUNT].contains(&interface) {
         return Ok(body);
     }
     let Some((0, mut results)) = response(&body) else {
@@ -69,19 +71,30 @@ pub(super) fn incoming(
     let mut local = Vec::new();
     for uri in result_uris(&results) {
         let host = path_from_uri(&uri).ok_or_else(|| fail("not a local file"))?;
-        let copy = staging
-            .place(&host, fetch, || Relay::connect(place))
-            .map_err(|e| fail(format!("cannot copy {} here: {e}", host.display())))?;
-        local.push(uri_from_path(&copy));
+        match staging.place(&host, fetch, &connect) {
+            Ok(copy) => local.push(uri_from_path(&copy)),
+            // The person's names are an answer without their picture too.
+            Err(e) if interface == ACCOUNT => {
+                warn!(error = %e, "the account's picture is left out");
+                local.push(String::new());
+            }
+            Err(e) => {
+                return Err(fail(format!("cannot copy {} here: {e}", host.display())));
+            }
+        }
     }
     if results.contains_key("uris") {
         let uris = OwnedValue::try_from(Value::from(local.clone())).map_err(fail)?;
         results.insert("uris".to_owned(), uris);
     } else if let Some(uri) = local.first() {
+        let key = if interface == ACCOUNT { "image" } else { "uri" };
         results.insert(
-            "uri".to_owned(),
+            key.to_owned(),
             OwnedValue::from(zvariant::Str::from(uri.clone())),
         );
     }
     response_body(0, results).map_err(fail)
 }
+
+#[cfg(test)]
+mod tests;
