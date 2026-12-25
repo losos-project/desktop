@@ -1929,29 +1929,48 @@ dependencies = [
 name = "danube"
 version = "0.1.0"
 dependencies = [
- "async-channel",
- "authenticator",
- "base64 0.22.1",
- "bindgen 0.72.1",
  "crossbeam-channel",
+ "danube-engine",
+ "danube-extensions",
  "danube-sandbox",
- "gpui",
- "gpui_platform",
- "image",
+ "danube-shared",
+ "danube-webauthn",
+ "danube-webkit",
+ "danube-window",
  "libc",
- "mcsapi-components-gpui",
- "mcsapi-theme",
  "miette",
- "pkg-config",
- "psl",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "danube-engine"
+version = "0.1.0"
+dependencies = [
+ "crossbeam-channel",
+ "danube-extensions",
+ "danube-shared",
+ "danube-webauthn",
+ "danube-webkit",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "danube-extensions"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "danube-shared",
+ "libc",
  "ring",
- "serde_cbor",
  "serde_json",
  "sha2 0.10.9",
  "spki 0.7.3",
  "thiserror 2.0.21",
  "tracing",
- "tracing-subscriber",
  "zip",
 ]
 
@@ -1974,6 +1993,59 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "danube-shared"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "crossbeam-channel",
+ "danube-webauthn",
+ "danube-webkit",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "danube-webauthn"
+version = "0.1.0"
+dependencies = [
+ "authenticator",
+ "base64 0.22.1",
+ "crossbeam-channel",
+ "psl",
+ "serde_cbor",
+ "serde_json",
+ "sha2 0.10.9",
+ "tracing",
+]
+
+[[package]]
+name = "danube-webkit"
+version = "0.1.0"
+dependencies = [
+ "bindgen 0.72.1",
+ "pkg-config",
+ "tracing",
+]
+
+[[package]]
+name = "danube-window"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "crossbeam-channel",
+ "danube-shared",
+ "danube-webauthn",
+ "danube-webkit",
+ "gpui",
+ "gpui_platform",
+ "image",
+ "mcsapi-components-gpui",
+ "mcsapi-theme",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

@@ -10,14 +10,16 @@ use std::time::Duration;
 use crossbeam_channel::Sender;
 use tracing::info;
 
-use crate::args::Args;
-use crate::config::Settings;
-use crate::instance::{listen, listener};
-use crate::shared::{Command, Commands, Events};
 use crate::{
-    background, captive, derisk, downloads, engine, extensions, lang, stopped, waker, window,
-    Error, Stop, ADBLOCK_STATE,
+    args::Args,
+    background, captive,
+    instance::{listen, listener},
+    lang, stopped, Error, Stop, ADBLOCK_STATE,
 };
+use danube_engine as engine;
+use danube_shared::{config::Settings, downloads, waker, Command, Commands, Events};
+use danube_window as window;
+use danube_window::derisk;
 
 /// One page as derisk's desktop background, until derisk stops it.
 pub(super) fn show_page(
@@ -25,7 +27,7 @@ pub(super) fn show_page(
     home: &Path,
     settings: Settings,
 ) -> Result<ExitCode, Error> {
-    let (commands, inbox) = Commands::channel();
+    let (commands, inbox) = Commands::channel(engine::wake);
     let (events, outbox) = Events::channel(commands.clone());
 
     let out = background::take_stdout()
@@ -57,7 +59,7 @@ pub(super) fn open_window(
     instance: &Path,
     settings: Settings,
 ) -> Result<ExitCode, Error> {
-    let (commands, inbox) = Commands::channel();
+    let (commands, inbox) = Commands::channel(engine::wake);
     let (mut events, outbox) = Events::channel(commands.clone());
 
     // Each event WebKit sends wakes the window, which waits on `woken`.
@@ -93,7 +95,7 @@ pub(super) fn open_window(
         aria2,
         settings,
         open,
-        extensions: full.then(|| extensions::runtime::Options {
+        extensions: full.then(|| engine::ExtensionOptions {
             home: home.to_path_buf(),
             lang: lang(),
         }),

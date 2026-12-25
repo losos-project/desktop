@@ -54,7 +54,7 @@ pub struct Session {
     /// into the sandbox as the session bus.
     pub bus_proxy: Option<PathBuf>,
     /// The socket the launcher, outside the sandbox, asks security keys
-    /// through for the browser (danube's webauthn.rs), bound in as
+    /// through for the browser (danube-webauthn), bound in as
     /// `danube-keys`. The keys' device nodes come and go as they are
     /// plugged in, which a bind made at start cannot follow, and the whole
     /// of /dev would hand the browser every device the person may open.

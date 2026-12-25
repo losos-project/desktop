@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{background, extensions, Error};
+use crate::{background, extension, Error};
 
 pub(super) struct Args {
     pub(super) captive: bool,
@@ -12,7 +12,7 @@ pub(super) struct Args {
     /// `install-extension FILE`, `uninstall-extension ID` or
     /// `list-extensions`: done here, told to the running browser, no
     /// window.
-    pub(super) extension: Option<extensions::command::Command>,
+    pub(super) extension: Option<extension::Command>,
     /// `--background URL` and its `--size` and `--scale`.
     background: Option<String>,
     size: Option<String>,
@@ -40,7 +40,7 @@ pub(super) fn args() -> Args {
             "--scale" => args.scale = rest.next(),
             "captive-watch" if args.uris.is_empty() => args.watch = true,
             "install-extension" | "uninstall-extension" | "list-extensions" if args.uris.is_empty() => {
-                args.extension = extensions::command::Command::parse(&arg, &mut rest);
+                args.extension = extension::Command::parse(&arg, &mut rest);
             }
             // A file given by path opens as a file:// URL.
             _ if Path::new(&arg).exists() && !arg.contains("://") => {

@@ -27,8 +27,7 @@ use crossbeam_channel::{Receiver, TrySendError};
 
 pub use stdio::take_stdout;
 
-use crate::frame::Frame;
-use crate::shared::{Command, Commands, Event};
+use danube_shared::{frame::Frame, Command, Commands, Event};
 use stdio::{read_visibility, write_frames};
 
 /// What to show, and at what size.
