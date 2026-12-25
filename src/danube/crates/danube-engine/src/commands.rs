@@ -1,18 +1,10 @@
 //! What the window asks of the engine, one arm a command.
 
 use super::{emit, runtime, Engine};
-use danube_shared::{input::Input, Command, Event};
-use danube_webkit::{ffi::WPE_MODIFIER_KEYBOARD_CONTROL, WebView};
+use danube_shared::{Command, Event, TabId};
+use danube_webkit::WebView;
 
-/// Pause and resume a hidden page's animations and media, keeping the
-/// ones paused here under a symbol of their own, so that only those
-/// resume. In the page's own world: an isolated one keeps no globals from
-/// one evaluation to the next.
-const PAUSE: &str = "document[Symbol.for('danube.held')] = [...document.getAnimations(), ...document.querySelectorAll('video, audio')]
-    .filter(m => m instanceof Animation ? m.playState === 'running' : !m.paused);
-for (const m of document[Symbol.for('danube.held')]) m.pause();";
-const RESUME: &str = "for (const m of document[Symbol.for('danube.held')] ?? []) m.play();
-delete document[Symbol.for('danube.held')];";
+mod window;
 
 impl Engine {
     pub(super) fn handle(&mut self, command: Command) {
@@ -29,91 +21,26 @@ impl Engine {
             Command::Forward(id) => self.page(id).map_or((), WebView::go_forward),
             Command::Reload(id) => self.page(id).map_or((), WebView::reload),
             Command::Stop(id) => self.page(id).map_or((), WebView::stop_loading),
+            Command::Load(id, uri) => self.page(id).map_or((), |page| page.load_uri(&uri)),
             Command::CopyAddress(id) => {
                 if let Some(uri) = self.page(id).map(WebView::uri).filter(|u| !u.is_empty()) {
                     emit(Event::Copied(uri));
                 }
             }
-            Command::Resize {
-                width,
-                height,
-                scale,
-            } => {
-                let width = width.max(1);
-                let height = height.max(1);
-                if self.size != (width, height, scale) {
-                    self.size = (width, height, scale);
-                    for entry in &self.tabs {
-                        self.fit(&entry.view);
-                    }
-                }
+            Command::Resize { width, height, scale } => {
+                self.resize((width.max(1), height.max(1), scale));
             }
-            Command::Focus(focused) => {
-                self.focused = focused;
-                if let Some(view) = self.active.and_then(|id| self.view(id)) {
-                    self.set_focus(&view, focused);
-                }
-            }
-            Command::Shown(shown) => {
-                self.shown = shown;
-                let Some(entry) = self.active.and_then(|id| self.entry(id)) else {
-                    return;
-                };
-                entry.view.set_visible(shown);
-                // Hidden, WebKit stops painting the page and slows its
-                // timers, but its compositor keeps running CSS animations
-                // and videos keep playing; those are paused by hand, and
-                // only those resume.
-                let script = if shown { RESUME } else { PAUSE };
-                entry.page.evaluate(script, None, None);
-            }
+            Command::Focus(focused) => self.focus_window(focused),
+            Command::Shown(shown) => self.show(shown),
             Command::Input(id, inputs) => {
                 if let Some(view) = self.view(id) {
-                    for input in inputs {
+                    for input in &inputs {
                         self.input(&view, input);
                     }
                 }
             }
-            Command::Paste(id, text) => {
-                *self.pasted.borrow_mut() = Some(text.clone());
-                self.display.clipboard().set_text(&text);
-                if let Some(view) = self.view(id) {
-                    let held = self.modifiers;
-                    self.modifiers = WPE_MODIFIER_KEYBOARD_CONTROL;
-                    self.input(
-                        &view,
-                        Input::Key {
-                            keyval: 'v' as u32,
-                            pressed: true,
-                        },
-                    );
-                    self.input(
-                        &view,
-                        Input::Key {
-                            keyval: 'v' as u32,
-                            pressed: false,
-                        },
-                    );
-                    self.modifiers = held;
-                }
-            }
-            Command::Permission {
-                id,
-                allow,
-                remember,
-            } => {
-                if let Some((request, host, kind)) = self.pending.remove(&id) {
-                    if remember {
-                        self.permissions.set(&host, kind, allow);
-                    }
-                    if allow {
-                        request.allow();
-                    } else {
-                        request.deny();
-                    }
-                }
-                emit(Event::PermissionDone(id));
-            }
+            Command::Paste(id, text) => self.paste(id, &text),
+            Command::Permission { id, allow, remember } => self.permission(id, allow, remember),
             Command::KeyPin(id, pin) => {
                 if let Some(asking) = self.keys.get(&id) {
                     let _ = asking.pins.try_send(pin.0);
@@ -135,7 +62,6 @@ impl Engine {
                 runtime::with(self, |rt, e| rt.command(e, command));
             }
             Command::Download(command) => self.download(command),
-            Command::Load(id, uri) => self.page(id).map_or((), |page| page.load_uri(&uri)),
             Command::Bookmark(id) => {
                 let Some(page) = self.page(id) else { return };
                 let changed = self.library.borrow_mut().toggle_bookmark(&page.uri(), &page.title());
@@ -148,32 +74,51 @@ impl Engine {
                 self.library_changed();
             }
             Command::ShowFind => emit(Event::ShowFind),
-            Command::Find(id, text) => {
-                if let Some(page) = self.page(id) {
-                    let finder = page.find_controller();
-                    if text.is_empty() {
-                        finder.finish();
-                    } else {
-                        finder.search(&text);
-                    }
-                }
-            }
-            Command::FindAgain(id, forward) => {
-                if let Some(page) = self.page(id) {
-                    let finder = page.find_controller();
-                    if forward {
-                        finder.next();
-                    } else {
-                        finder.previous();
-                    }
-                }
-            }
+            Command::Find(id, text) => self.find(id, &text),
+            Command::FindAgain(id, forward) => self.find_again(id, forward),
             Command::Quit => {
                 if let Some(rt) = &mut self.extensions {
                     rt.flush_storage();
                 }
-                self.main_loop.quit()
+                self.main_loop.quit();
             }
+        }
+    }
+
+    /// The person answered permission request `id`.
+    fn permission(&mut self, id: u64, allow: bool, remember: bool) {
+        if let Some((request, host, kind)) = self.pending.remove(&id) {
+            if remember {
+                self.permissions.set(&host, kind, allow);
+            }
+            if allow {
+                request.allow();
+            } else {
+                request.deny();
+            }
+        }
+        emit(Event::PermissionDone(id));
+    }
+
+    /// Searches the page for `text`; an empty one ends the search.
+    fn find(&self, id: TabId, text: &str) {
+        let Some(page) = self.page(id) else { return };
+        let finder = page.find_controller();
+        if text.is_empty() {
+            finder.finish();
+        } else {
+            finder.search(text);
+        }
+    }
+
+    /// Goes to the next match, or back to the one before.
+    fn find_again(&self, id: TabId, forward: bool) {
+        let Some(page) = self.page(id) else { return };
+        let finder = page.find_controller();
+        if forward {
+            finder.next();
+        } else {
+            finder.previous();
         }
     }
 }

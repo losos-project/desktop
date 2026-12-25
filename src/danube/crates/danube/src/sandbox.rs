@@ -27,12 +27,10 @@ use danube_window::derisk;
 /// chooser then hands over chosen files through the document portal
 /// (danube-engine) rather than as paths outside the sandbox.
 pub(super) fn sandboxed(exe: &Path, home: &Path, shown: Option<&Path>) -> Result<ExitCode, Error> {
-    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(|| {
             // SAFETY: getuid cannot fail.
             PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }))
-        });
+        }, PathBuf::from);
     let instance = format!("danube-{}", std::process::id());
     let app_info = format!(
         "[Application]\nname={}\n\n[Instance]\ninstance-id={instance}\n\n[Context]\nshared=network;ipc;\n",
@@ -92,7 +90,7 @@ fn security_keys(runtime_dir: &Path) -> Option<PathBuf> {
     let _ = std::fs::remove_file(&socket);
     match UnixListener::bind(&socket) {
         Ok(listener) => {
-            thread::spawn(move || webauthn::serve(listener));
+            thread::spawn(move || webauthn::serve(&listener));
             Some(socket)
         }
         Err(error) => {

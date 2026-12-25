@@ -6,7 +6,7 @@
 //! Danube talk to); without a server, or without a bus, Danube says what
 //! it would have in its own toasts instead.
 //!
-//! On WebKit's thread, over GDBus. One call per notification is in flight
+//! On WebKit's thread, over `GDBus`. One call per notification is in flight
 //! at a time: the id the server answers with is what the next one
 //! replaces, and a newer card for the same download waits for it (and
 //! replaces any card already waiting), so a fast download costs one call

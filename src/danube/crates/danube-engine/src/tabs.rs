@@ -29,10 +29,10 @@ impl Engine {
             .filter(|old| *old != id)
             .and_then(|old| self.view(old))
         {
-            self.set_focus(&old, false);
+            Self::set_focus(&old, false);
         }
         let view = self.view(id).expect("checked above");
-        self.set_focus(&view, self.focused);
+        Self::set_focus(&view, self.focused);
         emit(Event::Activated(id));
         runtime::notify(self, TabChange::Activated(id));
     }
@@ -77,7 +77,7 @@ impl Engine {
         }
     }
 
-    pub(crate) fn set_focus(&self, view: &View, focused: bool) {
+    pub(crate) fn set_focus(view: &View, focused: bool) {
         if let Some(toplevel) = view.toplevel() {
             toplevel.set_active(focused);
         }

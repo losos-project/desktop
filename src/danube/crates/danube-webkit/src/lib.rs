@@ -1,14 +1,14 @@
 //! WebKit's and WPE's objects as Rust types that own them: each holds one
 //! reference, takes another when cloned and gives it back when dropped,
 //! and offers the calls Danube makes as methods on `&self`. Signals take
-//! closures, which GObject frees with the connection, and hand them the
+//! closures, which `GObject` frees with the connection, and hand them the
 //! emitting object borrowed. The `unsafe` of ffi.rs ends here: the engine
 //! never sees a pointer.
 //!
 //! Every object belongs to the thread that made it, which is the GLib main
 //! loop's; none of these types is `Send`, so the compiler keeps it there.
 
-use crate::ffi::*;
+use crate::ffi::gboolean;
 
 pub mod ffi;
 
@@ -53,11 +53,11 @@ mod bus;
 mod find;
 mod notification;
 
-pub use bus::{Arg, Bus, Var};
+pub use bus::{Arg, Bus, Method, Var};
 pub use context::WebContext;
 pub use display::Display;
 pub use download::Download;
-pub use event::Event;
+pub use event::{Event, Pointer};
 pub use filter_store::{Filter, FilterStore};
 pub use find::FindController;
 pub use main_loop::{idle_add, source_remove, timeout_add, MainLoop};
@@ -80,5 +80,5 @@ const FALSE: gboolean = 0;
 const G_PRIORITY_DEFAULT: std::ffi::c_int = 0;
 
 fn gbool(b: bool) -> gboolean {
-    b as gboolean
+    gboolean::from(b)
 }

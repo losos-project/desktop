@@ -3,7 +3,7 @@
 //!
 //! A sandboxed page has an opaque origin, and WebKit lets an opaque
 //! document load nothing from a custom scheme unless the top page is of
-//! that scheme too (CachedResourceLoader's
+//! that scheme too (`CachedResourceLoader`'s
 //! isNoCorsCrossOriginRequestToURLSchemeHandler). Chrome loads them, and
 //! extensions frame such pages in web pages (Bitwarden's in-page menu is
 //! one, sandboxed by its frame's own `sandbox` attribute, which no header
@@ -29,6 +29,7 @@ use tag::{attr, attributes, escape};
 /// address starts with `base`), with each of the extension's own
 /// `<script src>` and style sheet `<link>` replaced by its contents; and
 /// the `'sha256-…'` sources its scripts need in `script-src`.
+#[must_use]
 pub fn inline(html: &str, dir: &Path, base: &str, page: &str) -> (String, Vec<String>) {
     let mut out = String::with_capacity(html.len());
     let mut deferred = String::new();
@@ -131,7 +132,7 @@ fn resolve(base: &str, from: &str, reference: &str) -> Option<String> {
     } else if let Some(path) = reference.strip_prefix('/') {
         path.to_owned()
     } else {
-        let folder = from.rsplit_once('/').map(|(f, _)| f).unwrap_or("");
+        let folder = from.rsplit_once('/').map_or("", |(f, _)| f);
         format!("{folder}/{reference}")
     };
     let mut parts: Vec<&str> = Vec::new();

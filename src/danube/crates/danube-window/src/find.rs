@@ -113,8 +113,14 @@ impl BrowserWindow {
         }
     }
 
-    pub fn find_bar(&self, tab: &Tab, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let bar = self.find.as_ref().expect("the bar is open");
+    /// `bar` drawn for `tab`.
+    pub fn find_bar(
+        &self,
+        bar: &FindBar,
+        tab: &Tab,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let empty = bar.input.read(cx).text().is_empty();
         let small = |id: &'static str, label: &'static str| {
             Button::new(label)

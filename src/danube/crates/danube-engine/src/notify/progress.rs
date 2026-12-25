@@ -3,19 +3,26 @@
 /// `n` bytes for a person: "812 kB", "12.4 MB", "1.07 GB", in the decimal
 /// units browsers and file managers use.
 fn size(n: u64) -> String {
-    const UNITS: [&str; 5] = ["bytes", "kB", "MB", "GB", "TB"];
-    let mut value = n as f64;
-    let mut unit = 0;
-    while value >= 1000.0 && unit < UNITS.len() - 1 {
-        value /= 1000.0;
-        unit += 1;
-    }
-    match unit {
-        0 => format!("{n} bytes"),
-        _ if value < 10.0 => format!("{value:.2} {}", UNITS[unit]),
-        _ if value < 100.0 => format!("{value:.1} {}", UNITS[unit]),
-        _ => format!("{value:.0} {}", UNITS[unit]),
-    }
+    let (one, unit) = match n {
+        0..1_000 => return format!("{n} bytes"),
+        1_000..1_000_000 => (1_000, "kB"),
+        1_000_000..1_000_000_000 => (1_000_000, "MB"),
+        1_000_000_000..1_000_000_000_000 => (1_000_000_000, "GB"),
+        _ => (1_000_000_000_000, "TB"),
+    };
+    // Three digits, or every one of a longer number.
+    let (parts, decimals) = match n / one {
+        0..10 => (100, 2),
+        10..100 => (10, 1),
+        _ => return format!("{} {unit}", rounded(n, one)),
+    };
+    let count = rounded(n, one / parts);
+    format!("{}.{:0decimals$} {unit}", count / parts, count % parts)
+}
+
+/// How many times `step` goes into `n`, to the nearest.
+fn rounded(n: u64, step: u64) -> u64 {
+    n.saturating_add(step / 2) / step
 }
 
 /// The running card's body: how much of how much, how fast, over how many
@@ -39,7 +46,7 @@ pub fn progress_body(received: u64, total: Option<u64>, speed: Option<u64>, conn
 /// 0 to 100, when the size is known.
 pub fn percent(received: u64, total: Option<u64>) -> Option<u8> {
     let total = total.filter(|&t| t > 0)?;
-    Some((received.min(total) * 100 / total) as u8)
+    u8::try_from(received.min(total) * 100 / total).ok()
 }
 
 #[cfg(test)]
@@ -54,6 +61,10 @@ mod tests {
         assert_eq!(size(12_400_000), "12.4 MB");
         assert_eq!(size(812_000), "812 kB");
         assert_eq!(size(1_070_000_000), "1.07 GB");
+        assert_eq!(size(9_999), "10.00 kB");
+        assert_eq!(size(99_960), "100.0 kB");
+        assert_eq!(size(999_600), "1000 kB");
+        assert_eq!(size(1_234_000_000_000_000), "1234 TB");
     }
 
     #[test]

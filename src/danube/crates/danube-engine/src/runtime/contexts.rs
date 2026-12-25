@@ -16,17 +16,17 @@ pub(super) use reach::origin_of;
 
 impl Runtime {
     /// Registers the context `hello` describes; its answer.
-    pub(super) fn hello(&mut self, origin: Origin, args: &Value) -> Result<Value, String> {
+    pub(super) fn hello(&mut self, origin: &Origin, args: &Value) -> Result<Value, String> {
         let info = &args[0];
         let claim = Claim::read(info)?;
         let loaded = self.loaded(claim.ext).ok_or("no such extension")?;
         let view = match origin {
-            Origin::View(serial) => self.view(serial).map(|v| v.ext.as_str()),
+            Origin::View(serial) => self.view(*serial).map(|v| v.ext.as_str()),
             _ => None,
         };
         let secret = self.secrets.of(claim.ext);
         claim.check(
-            &origin,
+            origin,
             &Known {
                 world: &loaded.world,
                 secret,
@@ -37,10 +37,10 @@ impl Runtime {
         let url = info["url"].as_str().unwrap_or_default().to_owned();
         let (view, tab, kind) = match origin {
             Origin::View(serial) => {
-                let v = self.view(serial).ok_or("the view is gone")?;
-                (Some(serial), None, v.kind)
+                let v = self.view(*serial).ok_or("the view is gone")?;
+                (Some(*serial), None, v.kind)
             }
-            Origin::Tab(tab) | Origin::Content(tab, _) => (None, Some(tab), kind),
+            Origin::Tab(tab) | Origin::Content(tab, _) => (None, Some(*tab), kind),
         };
         let frame_id = if info["top"].as_bool().unwrap_or(true) {
             0

@@ -23,7 +23,7 @@ use danube_window::derisk;
 
 /// One page as derisk's desktop background, until derisk stops it.
 pub(super) fn show_page(
-    page: background::Page,
+    page: &background::Page,
     home: &Path,
     settings: Settings,
 ) -> Result<ExitCode, Error> {
@@ -45,7 +45,9 @@ pub(super) fn show_page(
         muted: true,
     };
     let shown = thread::scope(|s| {
-        let pump = s.spawn(|| background::run(&commands, outbox, &page, out));
+        // The events' channel closes with this thread, not after WebKit.
+        let commands = &commands;
+        let pump = s.spawn(move || background::run(commands, &outbox, page, out));
         engine::run(inbox, events, options);
         pump.join().unwrap_or(Ok(()))
     });
@@ -154,7 +156,7 @@ pub(super) fn open_window(
         }
         if !args.captive {
             let commands = &commands;
-            s.spawn(move || derisk::run(commands, menus));
+            s.spawn(move || derisk::run(commands, &menus));
         }
         if let Some(requests) = aria2_requests {
             let commands = &commands;

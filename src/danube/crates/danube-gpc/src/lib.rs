@@ -15,7 +15,7 @@
 
 mod ffi;
 
-use std::ffi::{c_char, c_int, c_void};
+use std::ffi::{c_char, c_int, c_void, CStr};
 use std::ptr;
 
 use ffi::{
@@ -28,7 +28,7 @@ use ffi::{
 
 /// Defines the getter on `Navigator.prototype` as WebIDL does for an
 /// attribute: enumerable, configurable, and without a setter.
-const SCRIPT: &str = "Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', \
+const SCRIPT: &CStr = c"Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', \
     { get() { return true; }, enumerable: true, configurable: true });";
 
 /// `WebKitWebProcessExtension::page-created`'s handler.
@@ -54,7 +54,7 @@ impl Gpc {
     /// Connects `handler` to `signal` on `instance`.
     ///
     /// # Safety
-    /// `instance` is a live GObject and `handler` has the signal's
+    /// `instance` is a live `GObject` and `handler` has the signal's
     /// signature.
     unsafe fn connect(instance: *mut c_void, signal: &'static [u8], handler: GCallback) {
         // SAFETY: the caller's; `signal` ends in NUL.
@@ -115,15 +115,12 @@ impl Gpc {
             if context.is_null() {
                 return;
             }
-            let value =
-                jsc_context_evaluate(context, SCRIPT.as_ptr().cast::<c_char>(), SCRIPT.len() as _);
+            // -1: as long as its NUL says.
+            let value = jsc_context_evaluate(context, SCRIPT.as_ptr(), -1);
             let exception = jsc_context_get_exception(context);
             if !exception.is_null() {
                 let message = jsc_exception_get_message(exception);
-                eprintln!(
-                    "danube-gpc: {}",
-                    std::ffi::CStr::from_ptr(message).to_string_lossy()
-                );
+                eprintln!("danube-gpc: {}", CStr::from_ptr(message).to_string_lossy());
             }
             if !value.is_null() {
                 g_object_unref(value.cast());

@@ -28,9 +28,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The request's kind from its GObject type name (WebKit has one
+    /// The request's kind from its `GObject` type name (WebKit has one
     /// request class per kind); camera and microphone are told apart by the
     /// caller, which asks the request.
+    #[must_use]
     pub fn from_type_name(name: &str) -> Option<Self> {
         Some(match name {
             "WebKitGeolocationPermissionRequest" => Self::Location,
@@ -80,6 +81,7 @@ impl Kind {
     }
 
     /// What the prompt says the site wants.
+    #[must_use]
     pub fn describe(self) -> &'static str {
         match self {
             Self::Camera => "use your camera",
@@ -107,6 +109,7 @@ pub struct Store {
 impl Store {
     /// The answers in `path`; none when it is missing or unreadable. A
     /// `None` path remembers nothing past this run (captive portal).
+    #[must_use]
     pub fn open(path: Option<PathBuf>) -> Self {
         let text = path
             .as_ref()
@@ -118,6 +121,7 @@ impl Store {
         }
     }
 
+    #[must_use]
     pub fn get(&self, host: &str, kind: Kind) -> Option<bool> {
         self.answers.get(&(host.to_owned(), kind)).copied()
     }

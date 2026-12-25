@@ -3,9 +3,20 @@
 use std::ffi::{c_char, CStr, CString};
 use std::ptr;
 
-use crate::{cstring, ffi::*, gbool, string};
+use crate::{
+    cstring,
+    cstrings::signed_len,
+    ffi::{
+        g_variant_get_child_value, g_variant_get_string, g_variant_get_type_string,
+        g_variant_get_uint32, g_variant_get_variant, g_variant_n_children, g_variant_new_array,
+        g_variant_new_boolean, g_variant_new_dict_entry, g_variant_new_int32, g_variant_new_string,
+        g_variant_new_strv, g_variant_new_tuple, g_variant_new_uint32, g_variant_new_variant,
+        g_variant_unref, gsize, GVariant,
+    },
+    gbool, string,
+};
 
-/// A D-Bus value to send, as GVariant takes it.
+/// A D-Bus value to send, as `GVariant` takes it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Var {
     Str(String),
@@ -24,7 +35,7 @@ pub enum Var {
 }
 
 impl Var {
-    /// A floating GVariant, which whatever takes it consumes.
+    /// A floating `GVariant`, which whatever takes it consumes.
     pub(super) unsafe fn to_gvariant(&self) -> *mut GVariant {
         unsafe {
             match self {
@@ -36,7 +47,7 @@ impl Var {
                     let owned: Vec<CString> = list.iter().map(|s| cstring(s)).collect();
                     let pointers: Vec<*const c_char> = owned.iter().map(|s| s.as_ptr()).collect();
                     // Copies the strings.
-                    g_variant_new_strv(pointers.as_ptr(), pointers.len() as gssize)
+                    g_variant_new_strv(pointers.as_ptr(), signed_len(pointers.len()))
                 }
                 Var::Dict(entries) => {
                     let children: Vec<*mut GVariant> = entries
@@ -90,6 +101,7 @@ pub enum Arg {
 
 impl Arg {
     /// The value under `key` in a [`Arg::Dict`].
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&Arg> {
         match self {
             Arg::Dict(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
@@ -98,7 +110,7 @@ impl Arg {
     }
 }
 
-/// One GVariant as an [`Arg`]; `value` stays the caller's.
+/// One `GVariant` as an [`Arg`]; `value` stays the caller's.
 unsafe fn arg(value: *mut GVariant) -> Arg {
     unsafe {
         let kind = CStr::from_ptr(g_variant_get_type_string(value)).to_bytes();
@@ -149,7 +161,7 @@ unsafe fn arg(value: *mut GVariant) -> Arg {
     }
 }
 
-/// The children of a tuple GVariant (a reply's or a signal's arguments).
+/// The children of a tuple `GVariant` (a reply's or a signal's arguments).
 pub(super) unsafe fn args(tuple: *mut GVariant) -> Vec<Arg> {
     if tuple.is_null() {
         return Vec::new();

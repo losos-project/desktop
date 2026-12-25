@@ -26,6 +26,13 @@ pub use event::{Event, ExtensionInfo, Shortcut};
 /// A tab, as long as it is open. Never reused.
 pub type TabId = u64;
 
+/// Whether a tab's history has a page before and after this one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CanGo {
+    pub back: bool,
+    pub forward: bool,
+}
+
 /// What the window shows for one tab.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tab {
@@ -35,8 +42,7 @@ pub struct Tab {
     /// 0 to 1 while loading.
     pub progress: f64,
     pub loading: bool,
-    pub can_go_back: bool,
-    pub can_go_forward: bool,
+    pub can_go: CanGo,
     /// An https page whose certificate checked out.
     pub secure: bool,
     /// Its web process died; the page shows nothing until reloaded.
@@ -46,6 +52,7 @@ pub struct Tab {
 impl Tab {
     /// What the window and its title call the tab: its title, else its
     /// host, else "New tab".
+    #[must_use]
     pub fn label(&self) -> String {
         if !self.title.is_empty() {
             self.title.clone()

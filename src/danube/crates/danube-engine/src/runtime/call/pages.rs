@@ -2,8 +2,9 @@
 
 use serde_json::{json, Value};
 
-use super::{fail, unavailable, value, Answer};
+use super::{done, fail, unavailable, value, Answer};
 use crate::runtime::{Context, Engine, Kind, Reply, Runtime};
+use danube_extensions::manifest::{strings, Manifest};
 
 impl Runtime {
     /// chrome.downloads, offscreen, permissions and webNavigation.
@@ -18,31 +19,7 @@ impl Runtime {
         let a = |n: usize| &args[n];
         let ext = ctx.ext.clone();
         match method {
-            "downloads.download" => {
-                let options = a(0);
-                let Some(url) = options["url"].as_str() else {
-                    return fail(reply, "downloads.download needs a url");
-                };
-                let page = match ctx.view {
-                    Some(serial) => self.view(serial).map(|v| v.page.clone()),
-                    None => ctx
-                        .tab
-                        .and_then(|id| e.tabs.iter().find(|t| t.id == id))
-                        .map(|t| t.page.clone()),
-                };
-                let Some(page) = page else {
-                    return fail(reply, "the context's page is gone");
-                };
-                if let Some(name) = options["filename"].as_str() {
-                    self.download_names.insert(url.to_owned(), name.to_owned());
-                }
-                let id = self.next_download;
-                self.next_download += 1;
-                page.download_uri(url);
-                let item = json!({"id": id, "url": url, "filename": options["filename"].as_str().unwrap_or(""), "state": "in_progress", "paused": false, "canResume": false, "bytesReceived": 0, "totalBytes": -1, "fileSize": -1, "exists": true, "incognito": false, "danger": "safe", "mime": "", "startTime": "", "referrer": ""});
-                self.fire(&ext, "downloads", "onCreated", json!([item]), false);
-                value(reply, json!(id))
-            }
+            "downloads.download" => self.start_download(e, ctx, a(0), reply),
             "offscreen.createDocument" => {
                 if self.loaded(&ext).and_then(|l| l.offscreen).is_some() {
                     return fail(reply, "Only a single offscreen document may be created.");
@@ -50,7 +27,7 @@ impl Runtime {
                 let Some(url) = a(0)["url"].as_str() else {
                     return fail(reply, "offscreen.createDocument needs a url");
                 };
-                let url = self.absolute(&ext, url);
+                let url = Self::absolute(&ext, url);
                 let serial = self.open_view(&ext, Kind::Offscreen, &url);
                 if let Some(loaded) = self.loaded_mut(&ext) {
                     loaded.offscreen = Some(serial);
@@ -58,14 +35,14 @@ impl Runtime {
                 if let Some(view) = self.views.iter_mut().find(|v| v.serial == serial) {
                     view.waiting = Some(reply);
                 }
-                Ok(None)
+                Answer::Later
             }
             "offscreen.closeDocument" => {
                 match self.loaded(&ext).and_then(|l| l.offscreen) {
                     Some(serial) => self.close_view(serial),
                     None => return fail(reply, "No current offscreen document."),
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             "offscreen.hasDocument" => value(
                 reply,
@@ -75,21 +52,7 @@ impl Runtime {
                 let Some(loaded) = self.loaded(&ext) else {
                     return fail(reply, "no such extension");
                 };
-                let perms = a(0)["permissions"].as_array().cloned().unwrap_or_default();
-                let origins = a(0)["origins"].as_array().cloned().unwrap_or_default();
-                let has = perms
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .all(|p| loaded.manifest.has_permission(p))
-                    && origins.iter().filter_map(Value::as_str).all(|o| {
-                        loaded
-                            .manifest
-                            .host_permissions
-                            .iter()
-                            .chain(loaded.manifest.optional_permissions.iter())
-                            .any(|h| h == o)
-                            || loaded.manifest.allows_host(o)
-                    });
+                let has = grants(&loaded.manifest, a(0));
                 value(reply, json!(has))
             }
             "permissions.getAll" => {
@@ -121,4 +84,46 @@ impl Runtime {
             _ => unavailable(reply, method),
         }
     }
+
+    /// Starts the download `options` ask for, from the context's own page.
+    fn start_download(
+        &mut self,
+        e: &Engine,
+        ctx: &Context,
+        options: &Value,
+        reply: Reply,
+    ) -> Answer {
+        let Some(url) = options["url"].as_str() else {
+            return fail(reply, "downloads.download needs a url");
+        };
+        let page = match ctx.view {
+            Some(serial) => self.view(serial).map(|v| v.page.clone()),
+            None => ctx.tab.and_then(|id| e.page(id)).cloned(),
+        };
+        let Some(page) = page else {
+            return fail(reply, "the context's page is gone");
+        };
+        if let Some(name) = options["filename"].as_str() {
+            self.download_names.insert(url.to_owned(), name.to_owned());
+        }
+        let id = self.next_download;
+        self.next_download += 1;
+        // WebKit holds the download while it runs; run.rs hears of it.
+        drop(page.download_uri(url));
+        let item = json!({"id": id, "url": url, "filename": options["filename"].as_str().unwrap_or(""), "state": "in_progress", "paused": false, "canResume": false, "bytesReceived": 0, "totalBytes": -1, "fileSize": -1, "exists": true, "incognito": false, "danger": "safe", "mime": "", "startTime": "", "referrer": ""});
+        self.fire(&ctx.ext, "downloads", "onCreated", json!([item]), false);
+        value(reply, json!(id))
+    }
+}
+
+/// Whether `manifest` has every permission and host `asked` for.
+fn grants(manifest: &Manifest, asked: &Value) -> bool {
+    let permissions = strings(&asked["permissions"]);
+    let origins = strings(&asked["origins"]);
+    permissions.iter().all(|p| manifest.has_permission(p))
+        && origins.iter().all(|origin| {
+            manifest.host_permissions.contains(origin)
+                || manifest.optional_permissions.contains(origin)
+                || manifest.allows_host(origin)
+        })
 }

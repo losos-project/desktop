@@ -1,6 +1,7 @@
 //! The API calls: who may make one, and which file under call/ answers it,
 //! by the call's namespace as in api.js.
 
+mod alarms;
 mod interface;
 mod messaging;
 mod pages;
@@ -14,18 +15,25 @@ use serde_json::Value;
 use super::{Context, Engine, Kind, Reply, Runtime};
 use crate::runtime::context::Origin;
 
-/// The reply is handed back when the call has no answer of its own
-/// (`Ok(Some)`), kept by what will answer later (`Ok(None)`), or returned
-/// with the error to reject it with.
-type Answer = Result<Option<Reply>, (Reply, String)>;
+/// How a call is answered: now, with a value or an error, or later, by
+/// whatever kept its reply.
+enum Answer {
+    Value(Reply, Value),
+    Error(Reply, String),
+    Later,
+}
 
 fn value(reply: Reply, v: Value) -> Answer {
-    reply.value(&v.to_string());
-    Ok(None)
+    Answer::Value(reply, v)
+}
+
+/// The answer of a call that has none of its own.
+fn done(reply: Reply) -> Answer {
+    Answer::Value(reply, Value::Null)
 }
 
 fn fail(reply: Reply, msg: impl Into<String>) -> Answer {
-    Err((reply, msg.into()))
+    Answer::Error(reply, msg.into())
 }
 
 fn unavailable(reply: Reply, method: &str) -> Answer {
@@ -51,8 +59,8 @@ fn content_may(method: &str) -> bool {
 impl Runtime {
     /// Handles one script message: `hello`, or a call from a registered
     /// context.
-    pub(super) fn handle(&mut self, e: &mut Engine, origin: Origin, text: String, reply: Reply) {
-        let Ok(request) = serde_json::from_str::<Value>(&text) else {
+    pub(super) fn handle(&mut self, e: &mut Engine, origin: &Origin, text: &str, reply: Reply) {
+        let Ok(request) = serde_json::from_str::<Value>(text) else {
             reply.error("not JSON");
             return;
         };
@@ -74,7 +82,7 @@ impl Runtime {
             return;
         };
         // The token counts only from the view that registered it.
-        let world_matches = match &origin {
+        let world_matches = match origin {
             Origin::Content(_, named) => {
                 self.loaded(&context.ext).is_some_and(|l| l.world == *named)
             }
@@ -89,9 +97,9 @@ impl Runtime {
             return;
         }
         match self.call(e, &context, &method, &args, reply) {
-            Ok(Some(reply)) => reply.value("null"),
-            Ok(None) => {}
-            Err((reply, error)) => reply.error(&error),
+            Answer::Value(reply, value) => reply.value(&value.to_string()),
+            Answer::Error(reply, error) => reply.error(&error),
+            Answer::Later => {}
         }
     }
 
@@ -122,7 +130,8 @@ impl Runtime {
             }
             "storage" => self.storage_call(ctx, method, args, reply),
             "scripting" => self.scripting_call(e, ctx, method, args, reply),
-            "alarms" | "notifications" | "commands" | "action" => {
+            "alarms" => self.alarms_call(ctx, method, args, reply),
+            "notifications" | "commands" | "action" => {
                 self.interface_call(e, ctx, method, args, reply)
             }
             "downloads" | "offscreen" | "permissions" | "webNavigation" => {

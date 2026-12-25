@@ -3,9 +3,13 @@
 use std::ffi::c_char;
 use std::path::Path;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_object_ref, g_object_unref, gboolean, gpointer, webkit_download_get_destination,
+    webkit_download_get_request, webkit_download_get_web_view, webkit_download_set_destination,
+    webkit_uri_request_get_uri, GError, WebKitDownload,
+};
 
-use super::object::*;
+use super::object::{connect, object, ManuallyDrop, NonNull, PhantomData};
 use super::{cpath, gbool, string, WebView};
 
 mod handover;
@@ -21,6 +25,7 @@ impl Download {
         unsafe { webkit_download_set_destination(self.as_ptr(), path.as_ptr()) }
     }
 
+    #[must_use]
     pub fn destination(&self) -> Option<String> {
         unsafe { string(webkit_download_get_destination(self.as_ptr())) }
     }
@@ -66,13 +71,14 @@ impl Download {
                 }
             };
             unsafe {
-                (*(data as *const F))(&Download::passing(download), message.unwrap_or_default())
+                (*(data as *const F))(&Download::passing(download), message.unwrap_or_default());
             }
         }
         self.connect("failed", trampoline::<F> as *const (), f);
     }
 
     /// The address being saved.
+    #[must_use]
     pub fn uri(&self) -> String {
         unsafe {
             let request = webkit_download_get_request(self.as_ptr());
@@ -84,6 +90,7 @@ impl Download {
     }
 
     /// The view whose page started it, if a page did.
+    #[must_use]
     pub fn web_view(&self) -> Option<WebView> {
         unsafe { WebView::borrowed(webkit_download_get_web_view(self.as_ptr())) }
     }

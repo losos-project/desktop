@@ -42,7 +42,7 @@ impl Runtime {
         };
         let content = UserContentManager::new();
         content.register_message_handler("danube", None, move |text, reply| {
-            message(Origin::View(serial), text, reply);
+            message(&Origin::View(serial), &text, reply);
         });
         let api = self.api_source(loaded, kind);
         let origin = vec![format!("chrome-extension://{id}/*")];
@@ -152,7 +152,7 @@ impl Runtime {
     }
 
     /// A URL as an extension gives it: its own file by path, or absolute.
-    pub(super) fn absolute(&self, ext: &str, url: &str) -> String {
+    pub(super) fn absolute(ext: &str, url: &str) -> String {
         if url.contains("://")
             || url.starts_with("about:")
             || url.starts_with("data:")

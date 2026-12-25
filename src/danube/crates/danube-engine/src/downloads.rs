@@ -1,5 +1,5 @@
 //! The downloads under way: which program fetches each, aria2
-//! (danube_shared::downloads) or WebKit, and what its file is called.
+//! (`danube_shared::downloads`) or WebKit, and what its file is called.
 
 use std::cell::Cell;
 use std::collections::HashMap;

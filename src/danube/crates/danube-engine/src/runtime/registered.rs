@@ -57,7 +57,7 @@ impl Runtime {
         let Some(loaded) = self.loaded(ext) else {
             return;
         };
-        let (scripts, sheets) = self.content_script(loaded, &cs, Some(main_world));
+        let (scripts, sheets) = Self::content_script(loaded, &cs, Some(main_world));
         self.add_everywhere(&scripts, &sheets);
         if let Some(loaded) = self.loaded_mut(ext) {
             loaded.registered.insert(id, (spec, scripts, sheets));

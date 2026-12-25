@@ -140,7 +140,7 @@ fn run(args: Args) -> Result<ExitCode, Error> {
     }
 
     match background {
-        Some(page) => start::show_page(page, &home, settings),
+        Some(page) => start::show_page(&page, &home, settings),
         None => start::open_window(&args, &home, &instance, settings),
     }
 }

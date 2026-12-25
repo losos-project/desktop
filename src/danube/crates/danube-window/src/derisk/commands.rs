@@ -5,6 +5,7 @@ use danube_shared::{Command, ExtCommand, ExtensionInfo, Tab, TabId};
 
 /// The tab after (or before) `tab` in the strip's order, wrapping round;
 /// `None` when it is the only one or unknown.
+#[must_use]
 pub fn neighbour(tabs: &[Tab], tab: TabId, forward: bool) -> Option<TabId> {
     let at = tabs.iter().position(|t| t.id == tab)?;
     if tabs.len() < 2 {

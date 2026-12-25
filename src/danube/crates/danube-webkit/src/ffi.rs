@@ -1,5 +1,5 @@
-//! The C API Danube links: GLib, GObject and GIO's handful of calls, WPE
-//! WebKit's WebKitWebView and friends, and WPEPlatform's display, view,
+//! The C API Danube links: GLib, `GObject` and GIO's handful of calls, WPE
+//! WebKit's `WebKitWebView` and friends, and `WPEPlatform`'s display, view,
 //! toplevel, events and clipboard. bindgen writes every declaration here
 //! from the installed headers when the crate builds (build.rs), so a
 //! signature or enum value is always the library's own; nothing is copied
@@ -12,7 +12,8 @@
     non_snake_case,
     dead_code,
     unsafe_op_in_unsafe_fn,
-    clippy::all
+    clippy::all,
+    clippy::pedantic
 )]
 
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));

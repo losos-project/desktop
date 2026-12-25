@@ -14,6 +14,7 @@ impl Frame {
     /// WPE's buffer of `width` by `height` pixels, copied without the
     /// padding at the end of each row; `None` when the buffer is too short
     /// for its size.
+    #[must_use]
     pub fn from_buffer(pixels: &[u8], width: usize, height: usize) -> Option<Self> {
         let stride = pixels.len().checked_div(height)?;
         if stride < width * 4 {
@@ -30,15 +31,18 @@ impl Frame {
         })
     }
 
+    #[must_use]
     pub fn width(&self) -> u32 {
         self.width
     }
 
+    #[must_use]
     pub fn height(&self) -> u32 {
         self.height
     }
 
     /// The bytes as they came, B, G, R, A.
+    #[must_use]
     pub fn into_bgra(self) -> Vec<u8> {
         self.bgra
     }
@@ -46,9 +50,10 @@ impl Frame {
     /// The pixels as R, G, B, A with the colour still multiplied by the
     /// alpha, which is what derisk reads from a page shown as the
     /// background.
+    #[must_use]
     pub fn rgba(&self) -> Vec<u8> {
         let mut out = self.bgra.clone();
-        for pixel in out.chunks_exact_mut(4) {
+        for pixel in out.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
         }
         out

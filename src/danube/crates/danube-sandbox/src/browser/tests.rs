@@ -88,7 +88,7 @@ fn home_holds_only_danubes_directories() {
     assert!(plan.ops.contains(&Op::Tmpfs(s(&session.home))));
     assert!(plan.no_inherited_fds);
     // WebKit's page sandboxes could not be built under Landlock.
-    assert!(plan.landlock.is_empty());
+    assert_eq!(plan.landlock, []);
     // A background page's folder shows, read-only, after the home's
     // tmpfs that would hide it.
     let page = s(&session.read_only[0]);

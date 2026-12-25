@@ -67,7 +67,7 @@ pub fn folder(uri: &str) -> Option<&Path> {
 /// refused. Returns why the page could not be shown, if it could not.
 pub fn run(
     commands: &Commands,
-    events: Receiver<Event>,
+    events: &Receiver<Event>,
     page: &Page,
     out: File,
 ) -> Result<(), String> {
@@ -89,7 +89,7 @@ pub fn run(
         s.spawn(|| read_visibility(commands, &stop));
         let mut first = None;
         let mut failure = None;
-        for event in &events {
+        for event in events {
             match event {
                 Event::Opened(tab) => {
                     // The page's own popups have nowhere to show.

@@ -4,10 +4,18 @@
 use std::path::Path;
 use std::ptr;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_list_free, g_object_ref, g_object_unref, gpointer, soup_cookie_free, soup_cookie_get_name,
+    soup_cookie_get_value, webkit_cookie_manager_get_cookies,
+    webkit_cookie_manager_get_cookies_finish, webkit_network_session_download_uri,
+    webkit_network_session_get_cookie_manager, webkit_network_session_new,
+    webkit_network_session_new_ephemeral, webkit_network_session_set_itp_enabled,
+    webkit_network_session_set_persistent_credential_storage_enabled, GAsyncResult, GObject,
+    SoupCookie, WebKitDownload, WebKitNetworkSession,
+};
 
 use super::finish::{boxed, Finish};
-use super::object::*;
+use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
 use super::{cpath, cstring, gbool, string, take_error, Download};
 
 object!(
@@ -17,16 +25,18 @@ object!(
 
 impl NetworkSession {
     /// A session whose data outlives the process, in `data` and `cache`.
+    #[must_use]
     pub fn persistent(data: &Path, cache: &Path) -> Self {
         let (data, cache) = (cpath(data), cpath(cache));
-        unsafe { Self::owned(webkit_network_session_new(data.as_ptr(), cache.as_ptr())) }
-            .expect("WebKit allocates or aborts")
+        never_null(unsafe {
+            Self::owned(webkit_network_session_new(data.as_ptr(), cache.as_ptr()))
+        })
     }
 
     /// A session that forgets everything with the process.
+    #[must_use]
     pub fn ephemeral() -> Self {
-        unsafe { Self::owned(webkit_network_session_new_ephemeral()) }
-            .expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(webkit_network_session_new_ephemeral()) })
     }
 
     /// Intelligent Tracking Prevention: third-party cookies and storage
@@ -40,7 +50,7 @@ impl NetworkSession {
             webkit_network_session_set_persistent_credential_storage_enabled(
                 self.as_ptr(),
                 gbool(enabled),
-            )
+            );
         }
     }
 
@@ -55,13 +65,13 @@ impl NetworkSession {
                 (*(data as *const F))(
                     &NetworkSession::passing(session),
                     &Download::passing(download),
-                )
+                );
             }
         }
         self.connect("download-started", trampoline::<F> as *const (), f);
     }
 
-    /// The cookies WebKit would send to `uri`, HttpOnly ones included.
+    /// The cookies WebKit would send to `uri`, `HttpOnly` ones included.
     pub fn cookies<F: FnOnce(Vec<(String, String)>) + 'static>(&self, uri: &str, done: F) {
         let uri = cstring(uri);
         let (callback, data) = boxed(move |CookiesFinish(cookies)| done(cookies));
@@ -78,15 +88,15 @@ impl NetworkSession {
     }
 
     /// Starts saving `uri` with WebKit, outside any page.
+    #[must_use]
     pub fn download_uri(&self, uri: &str) -> Download {
         let uri = cstring(uri);
-        unsafe {
+        never_null(unsafe {
             Download::owned(webkit_network_session_download_uri(
                 self.as_ptr(),
                 uri.as_ptr(),
             ))
-        }
-        .expect("WebKit allocates or aborts")
+        })
     }
 }
 
@@ -96,8 +106,9 @@ struct CookiesFinish(Vec<(String, String)>);
 impl Finish for CookiesFinish {
     unsafe fn finish(source: *mut GObject, result: *mut GAsyncResult) -> Self {
         let mut error = ptr::null_mut();
-        let list =
-            unsafe { webkit_cookie_manager_get_cookies_finish(source.cast(), result, &mut error) };
+        let list = unsafe {
+            webkit_cookie_manager_get_cookies_finish(source.cast(), result, &raw mut error)
+        };
         if list.is_null() {
             // No cookies and an error look the same to a download: it is
             // asked for without any.
@@ -110,7 +121,7 @@ impl Finish for CookiesFinish {
         let mut at = list;
         unsafe {
             while !at.is_null() {
-                let cookie = (*at).data as *mut SoupCookie;
+                let cookie = (*at).data.cast::<SoupCookie>();
                 cookies.push((
                     string(soup_cookie_get_name(cookie)).unwrap_or_default(),
                     string(soup_cookie_get_value(cookie)).unwrap_or_default(),

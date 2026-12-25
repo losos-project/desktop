@@ -5,7 +5,10 @@ use std::ptr;
 
 use super::value::{args, Arg};
 use super::Bus;
-use crate::ffi::*;
+use crate::ffi::{
+    g_dbus_connection_signal_subscribe, gpointer, GDBusConnection, GVariant,
+    G_DBUS_SIGNAL_FLAGS_NONE,
+};
 use crate::{cstring, string};
 
 impl Bus {
@@ -19,7 +22,7 @@ impl Bus {
         f: F,
     ) {
         self.subscribe(sender, interface, Some(path), move |_, signal, args| {
-            f(signal, args)
+            f(signal, args);
         });
     }
 
@@ -55,7 +58,7 @@ impl Bus {
             unsafe { (*(data as *const F))(&path, &signal, args(parameters)) }
         }
         unsafe extern "C" fn free<F>(data: gpointer) {
-            drop(unsafe { Box::from_raw(data as *mut F) });
+            drop(unsafe { Box::from_raw(data.cast::<F>()) });
         }
         let (sender, interface) = (cstring(sender), cstring(interface));
         let path = path.map(cstring);

@@ -7,7 +7,7 @@ fn the_launcher_checks_requests_again() {
     let socket = dir.join("keys");
     let _ = std::fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket).unwrap();
-    std::thread::spawn(move || serve(listener));
+    std::thread::spawn(move || serve(&listener));
     let (_typed, pins) = crossbeam_channel::bounded(1);
     let (_cancelled, cancel) = crossbeam_channel::bounded(1);
     let message = json!({

@@ -2,9 +2,12 @@
 
 use std::ptr;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_idle_add_full, g_main_loop_new, g_main_loop_quit, g_main_loop_ref, g_main_loop_run,
+    g_main_loop_unref, g_source_remove, g_timeout_add_full, gboolean, gpointer, GMainLoop,
+};
 
-use super::object::*;
+use super::object::{counted, never_null, NonNull, PhantomData};
 use super::{gbool, FALSE, G_PRIORITY_DEFAULT};
 
 counted!(
@@ -19,9 +22,9 @@ impl Default for MainLoop {
 }
 
 impl MainLoop {
+    #[must_use]
     pub fn new() -> Self {
-        unsafe { Self::owned(g_main_loop_new(ptr::null_mut(), FALSE)) }
-            .expect("GLib allocates or aborts")
+        never_null(unsafe { Self::owned(g_main_loop_new(ptr::null_mut(), FALSE)) })
     }
 
     pub fn run(&self) {
@@ -34,11 +37,11 @@ impl MainLoop {
 }
 
 unsafe extern "C" fn source<F: FnMut() -> bool>(data: gpointer) -> gboolean {
-    gbool(unsafe { (*(data as *mut F))() })
+    gbool(unsafe { (*data.cast::<F>())() })
 }
 
 unsafe extern "C" fn free_source<F>(data: gpointer) {
-    drop(unsafe { Box::from_raw(data as *mut F) });
+    drop(unsafe { Box::from_raw(data.cast::<F>()) });
 }
 
 /// Runs `f` on the main loop's thread as soon as it is idle, and again

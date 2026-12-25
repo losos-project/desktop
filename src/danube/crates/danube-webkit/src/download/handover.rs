@@ -1,9 +1,19 @@
 //! What handing a download to aria2 needs (danube-engine): the response's
 //! final address and size, the request's method and Referer, and a way to
 //! stop WebKit's own transfer. The cookies WebKit would send are the
-//! session's (network_session.rs).
+//! session's (`network_session.rs`).
 
-use crate::{cstring, ffi::*, string, Download};
+use crate::{
+    cstring,
+    ffi::{
+        gpointer, soup_message_headers_get_one, webkit_download_cancel,
+        webkit_download_get_received_data_length, webkit_download_get_request,
+        webkit_download_get_response, webkit_uri_request_get_http_headers,
+        webkit_uri_request_get_http_method, webkit_uri_response_get_content_length,
+        webkit_uri_response_get_uri, WebKitDownload,
+    },
+    string, Download,
+};
 
 impl Download {
     /// Stops it; WebKit then emits `failed` (cancelled) and `finished`.
@@ -13,6 +23,7 @@ impl Download {
 
     /// The address the response came from, after any redirects; empty
     /// before there is a response.
+    #[must_use]
     pub fn response_uri(&self) -> String {
         unsafe {
             let response = webkit_download_get_response(self.as_ptr());
@@ -24,6 +35,7 @@ impl Download {
     }
 
     /// The size the server gave, if it gave one.
+    #[must_use]
     pub fn content_length(&self) -> Option<u64> {
         let length = unsafe {
             let response = webkit_download_get_response(self.as_ptr());
@@ -36,6 +48,7 @@ impl Download {
     }
 
     /// The request's HTTP method; WebKit leaves it unset for a plain GET.
+    #[must_use]
     pub fn method(&self) -> String {
         let method = unsafe {
             let request = webkit_download_get_request(self.as_ptr());
@@ -51,6 +64,7 @@ impl Download {
     }
 
     /// One of the headers the request was sent with.
+    #[must_use]
     pub fn request_header(&self, name: &str) -> Option<String> {
         let name = cstring(name);
         unsafe {
@@ -67,6 +81,7 @@ impl Download {
     }
 
     /// Bytes saved so far.
+    #[must_use]
     pub fn received(&self) -> u64 {
         unsafe { webkit_download_get_received_data_length(self.as_ptr()) }
     }

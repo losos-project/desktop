@@ -5,6 +5,8 @@ use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
 use std::ptr;
 
+use crate::ffi::gssize;
+
 /// A borrowed C string as an owned Rust one; `None` for NULL.
 pub(super) unsafe fn string(s: *const c_char) -> Option<String> {
     if s.is_null() {
@@ -66,11 +68,17 @@ impl StringList {
     }
 }
 
+/// A length as GLib takes it, where a negative one means "up to the NUL".
+/// Nothing in memory is longer than `gssize::MAX`.
+pub(super) fn signed_len(len: usize) -> gssize {
+    gssize::try_from(len).unwrap_or(gssize::MAX)
+}
+
 /// A world name as WebKit takes it: NULL for the page's own.
 pub(super) fn world(name: Option<&str>) -> Option<CString> {
     name.map(cstring)
 }
 
-pub(super) fn world_ptr(name: &Option<CString>) -> *const c_char {
-    name.as_ref().map_or(ptr::null(), |n| n.as_ptr())
+pub(super) fn world_ptr(name: Option<&CStr>) -> *const c_char {
+    name.map_or(ptr::null(), CStr::as_ptr)
 }

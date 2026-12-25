@@ -42,6 +42,7 @@ impl Page {
     }
 
     /// What a menu shows for it: its title, or its address without one.
+    #[must_use]
     pub fn label(&self) -> &str {
         if self.title.is_empty() {
             &self.uri
@@ -109,7 +110,7 @@ impl Library {
         let mut changed = false;
         for page in self.history.iter_mut().chain(self.bookmarks.iter_mut()) {
             if page.uri == uri && page.title != title && !title.is_empty() {
-                page.title = title.to_owned();
+                title.clone_into(&mut page.title);
                 changed = true;
             }
         }
@@ -125,6 +126,7 @@ impl Library {
         self.save("history.json", &self.history);
     }
 
+    #[must_use]
     pub fn is_bookmarked(&self, uri: &str) -> bool {
         self.bookmarks.iter().any(|p| p.uri == uri)
     }
