@@ -62,6 +62,8 @@ let
         container_name = "Windows";
         environment = {
           VERSION = "11";
+          # Or dockur takes whatever a mirror gives it for Windows.
+          VERIFY = "Y";
           DISK_SIZE = "64G";
           NETWORK = "user";
           USER_PORTS = guestPort;

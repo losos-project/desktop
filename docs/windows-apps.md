@@ -17,12 +17,35 @@ shows macOS's apps. It runs on x86-64 only, and it needs KVM.
 | Who shows them | `app-windows`, with the prefix `windows`, which writes an app grid entry for every Windows app |
 | Who starts the container | the setup, with the person's own `podman` and `podman-compose`, never Docker |
 
-dockur downloads Windows from Microsoft, in the person's language, and
-installs it unattended with an answer file. When Microsoft's servers refuse
-the download, dockur tries mirrors of the same ISO. At Windows' first
+dockur downloads Windows [from Microsoft](#where-windows-comes-from), in the
+person's language, and installs it unattended with an answer file. At Windows' first
 sign-in it runs `C:\OEM\install.bat`, which the setup put there with the
 server and its token. The person's home is shared with Windows as a network
 drive.
+
+## Where Windows comes from
+
+dockur asks Microsoft first, for the ISO its download page gives at that
+moment. dockur carries no checksum for that one, so a newer Windows than it
+knows installs as well: it is Microsoft's own over HTTPS. When Microsoft's
+servers refuse, dockur goes on by itself, and the setup has it check each
+file (`VERIFY=Y`) before anything is made of it:
+
+1. the English ISO at a fixed address of Microsoft's, against the SHA-256 in dockur's
+   image;
+2. an installer from Microsoft's own catalogue, against the checksum in that
+   catalogue, which is often a SHA-1. If Microsoft does not give the
+   catalogue either, dockur asks worproject.com for one, and then the file is
+   only as good as that site's word;
+3. mirrors that are not Microsoft's, in English only, each against the
+   SHA-256 in dockur's image. They are other Windows 11 ISOs than
+   Microsoft's page gives, so the edition or its month can differ.
+
+A file that fails its check is deleted and the next source is tried. When
+none is left, the app says "All download methods failed for Windows 11!", and
+**Try again** starts over. That is on purpose: a Windows nobody can vouch for
+is not installed. The image itself is named by its digest
+([What this trusts from outside](trust.md)).
 
 ## The first time
 
