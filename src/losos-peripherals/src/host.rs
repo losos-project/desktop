@@ -47,6 +47,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 use crate::bridge::{Bridge, Bridged};
+use crate::control::{Caller, Callers};
 use crate::guest::{Answer, Report, Request, ATTACH, COMMAND, EVENTS, EXPORT};
 use crate::keep::mounted_disks;
 use crate::machines;
@@ -286,14 +287,20 @@ pub fn serve(config: Config) -> io::Result<()> {
         let shared = router.bluetooth.clone();
         let cid = router.config.bluetooth.cid;
         thread::spawn(move || {
+            let callers = Callers::default();
             for conn in listener.incoming().flatten() {
                 let c = c.clone();
                 let shared = shared.clone();
-                thread::spawn(move || {
-                    if let Err(e) = bluetoothctl(conn, cid, &shared, &c) {
-                        warn!(error = %e, "cannot answer bluetoothctl");
-                    }
+                let answered = callers.admit(conn).and_then(|caller| {
+                    thread::Builder::new().spawn(move || {
+                        if let Err(e) = bluetoothctl(&caller, cid, &shared, &c) {
+                            warn!(error = %e, "cannot answer bluetoothctl");
+                        }
+                    })
                 });
+                if let Err(e) = answered {
+                    warn!(error = %e, "refused bluetoothctl");
+                }
             }
         });
     }
@@ -1065,15 +1072,12 @@ fn run_in_machine(cid: u32, args: &[String], wait: Duration) -> io::Result<Answe
 /// the machine is not running, so what Settings reads is answered here:
 /// the radio, off, and no devices.
 fn bluetoothctl(
-    conn: UnixStream,
+    caller: &Caller,
     cid: u32,
     shared: &Mutex<Bluetooth>,
     router: &Sender<Msg>,
 ) -> io::Result<()> {
-    let mut reader = BufReader::new(conn.try_clone()?);
-    let mut line = String::new();
-    reader.read_line(&mut line)?;
-    let request: Request = serde_json::from_str(&line).map_err(io::Error::other)?;
+    let request = caller.request()?;
     let words: Vec<&str> = request
         .args
         .iter()
@@ -1126,8 +1130,7 @@ fn bluetoothctl(
     };
     let mut out = serde_json::to_vec(&answer).map_err(io::Error::other)?;
     out.push(b'\n');
-    let mut conn = conn;
-    conn.write_all(&out)
+    (&caller.conn).write_all(&out)
 }
 
 /// The client: what the host's `bluetoothctl` is, so Settings' Bluetooth

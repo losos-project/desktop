@@ -88,7 +88,7 @@ impl User {
         found.ok_or_else(|| io::Error::other(format!("no account {name}")))
     }
 
-    fn peer(conn: &UnixStream) -> io::Result<u32> {
+    pub(crate) fn peer(conn: &UnixStream) -> io::Result<u32> {
         let mut cred = libc::ucred {
             pid: 0,
             uid: 0,

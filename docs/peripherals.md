@@ -239,4 +239,5 @@ runs BlueZ's `bluetoothctl` in sys-bluetooth with them.
   any, is off, with no devices.
 
 Anyone signed in may use the control socket, just as BlueZ lets anyone on the
-system bus use Bluetooth.
+system bus use Bluetooth. The router answers a few connections of an account at a
+time and closes one that asks nothing for ten seconds.
