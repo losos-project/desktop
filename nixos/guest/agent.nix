@@ -12,7 +12,7 @@
 # SUID bubblewrap, making do with user namespaces.
 # Unlike the others it has a screen's worth of userland, the Agent's window
 # drawn in software and carried to the desktop by waypipe as any machine's
-# are (common.nix, "The guest's display"), and a home of its own, on the
+# are (agent/window.nix), and a home of its own, on the
 # encrypted disk agent.nix gives each person's machine. Nothing of the
 # host's is shared with it: the person's files, their drives' and their
 # network shares' come as they come to every machine, a copy of what they
@@ -42,8 +42,11 @@ let
   '';
 in
 {
-  # The portals' dialogs, from the portal machine.
-  imports = [ ../modules/portal-backend.nix ];
+  imports = [
+    ./agent/window.nix
+    ./agent/portals.nix
+    ./agent/idle.nix
+  ];
 
   # Its root is a tmpfs as every service machine's, here as large as half
   # its memory: /tmp, and what the Agent's previews build there.
@@ -82,63 +85,6 @@ in
   };
   services.resolved.enable = true;
 
-  # The guest's display, as common.nix's: a waypipe server whose socket
-  # every app here takes for a compositor, each connection a vsock stream to
-  # the host's desktop, which frames the Agent's window as this machine's.
-  systemd.user.services.waypipe = {
-    description = "Show this machine's windows on the host's desktop";
-    wantedBy = [ "default.target" ];
-    serviceConfig = {
-      ExecStart = lib.escapeShellArgs [
-        (lib.getExe pkgs.waypipe)
-        "--vsock"
-        "--socket"
-        "2:7350"
-        "--no-gpu"
-        "--display"
-        "wayland-0"
-        "server"
-        "--"
-        "${pkgs.coreutils}/bin/sleep"
-        "infinity"
-      ];
-      Restart = "always";
-    };
-  };
-  systemd.user.settings.Manager.DefaultEnvironment =
-    "WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland";
-
-  # Portals, as common.nix's. Opening and saving a file, and picking a
-  # folder for a project, are the portal machine's dialogs, through the
-  # host's relay, which hands this machine a copy of what the person
-  # picked and takes it back when the Agent saves it, and only while the
-  # person whose machine this is (agent.nix's <pm:person>) is in front.
-  # Nothing else here is a portal's: the Agent's links go through
-  # xdg-open above, and it reads the desktop's theme itself.
-  losos.portalBackend = {
-    enable = true;
-    inMachine = true;
-  };
-  # What xdg.portal.enable would install, without the xdg-utils it adds:
-  # its scripts are Perl, which service.nix's perlless profile refuses, and
-  # xdg-open here is the one above.
-  # No FUSE, whose fusermount3 would be another SUID program: its document
-  # portal shares files with sandboxed apps, and the Agent and its tools
-  # are not one.
-  services.dbus.packages = [ pkgs.xdg-desktop-portal ];
-  systemd.packages = [ pkgs.xdg-desktop-portal ];
-  environment.pathsToLink = [ "/share/xdg-desktop-portal" ];
-  environment.etc."xdg/xdg-desktop-portal/portals.conf".text = lib.generators.toINI { } {
-    preferred = {
-      default = "none";
-      "org.freedesktop.impl.portal.FileChooser" = "losos";
-      "org.freedesktop.impl.portal.Access" = "losos";
-      "org.freedesktop.impl.portal.Account" = "losos";
-      "org.freedesktop.impl.portal.Screenshot" = "losos";
-      "org.freedesktop.impl.portal.Wallpaper" = "losos";
-    };
-  };
-
   # derisk's agent socket, where `derisk mcp` and the Agent look for it,
   # carried to the host's tools channel.
   systemd.user.services.losos-agent-relay = {
@@ -172,39 +118,6 @@ in
     };
   };
 
-  # Lazy: the machine powers off once nothing has needed it for ten
-  # minutes. It is needed while the Agent's window or a routine's run is
-  # open, which are both derisk-agent, and while a routine is scheduled,
-  # since its timer is this machine's: a person with routines keeps it.
-  # agent.nix starts it again on the next open.
-  systemd.services.losos-agent-idle = {
-    description = "Power off the Agent's machine when nothing needs it";
-    path = [
-      pkgs.procps
-      pkgs.coreutils
-      pkgs.systemd
-    ];
-    script = ''
-      mark=/run/losos-agent-idle
-      if pgrep -u ${user} -x derisk-agent >/dev/null ||
-        compgen -G '/home/${user}/.config/systemd/user/timers.target.wants/derisk-agent-routine-*.timer' >/dev/null; then
-        rm -f "$mark"
-      elif [ ! -e "$mark" ]; then
-        touch "$mark"
-      elif [ -n "$(find "$mark" -mmin +10)" ]; then
-        systemctl poweroff
-      fi
-    '';
-    serviceConfig.Type = "oneshot";
-  };
-  systemd.timers.losos-agent-idle = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnBootSec = "1min";
-      OnUnitActiveSec = "1min";
-    };
-  };
-
   # perlless.nix, through service.nix, refuses Perl anywhere in the
   # closure. Here it came with `derisk mcp`, when derisk linked libvirt
   # for its machines and libvirt's Xen support carried syslinux's Perl
@@ -212,21 +125,6 @@ in
   # no longer be needed: dropping it is a change to try on its own,
   # with the machine's VM test.
   system.forbiddenDependenciesRegexes = lib.mkForce [ ];
-
-  # Mesa's software renderers, as in common.nix: no GPU here, and the
-  # Agent draws with GPUI.
-  hardware.graphics.enable = true;
-  # service.nix's minimal profile goes without fonts' configuration and
-  # the icon and MIME databases, which a window needs.
-  fonts.fontconfig.enable = true;
-  xdg.icons.enable = true;
-  xdg.mime.enable = true;
-  fonts.enableDefaultPackages = true;
-  fonts.packages = [
-    pkgs.inter
-    pkgs.nerd-fonts.hack
-  ];
-  fonts.fontconfig.defaultFonts.sansSerif = [ "Inter" ];
 
   # Claude Code is not in the image (docs/agent.md, "Where it ships"); a
   # person who installs it here with Anthropic's installer gets it in
