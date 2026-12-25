@@ -12,6 +12,7 @@ use tracing::{debug, info, warn};
 use vsock::{VsockAddr, VsockStream, VMADDR_CID_ANY, VMADDR_CID_HOST};
 
 use losos_tokens::{active_uid, PKCS11_PORT, PRIVILEGED_PORTS};
+use losos_vm_call::next_ports;
 
 use crate::options::cid;
 use crate::splice::splice;
@@ -51,9 +52,8 @@ fn connect_privileged(cid: u32, port: u32) -> Result<VsockStream> {
     use nix::errno::Errno;
     use nix::sys::socket::{bind, connect, socket, AddressFamily, SockFlag, SockType};
 
-    // From the top, as the kernel's own privileged binds go, so a free one
-    // is usually the first.
-    for local in (PRIVILEGED_PORTS / 2..PRIVILEGED_PORTS).rev() {
+    // Another port than the client before this one had.
+    for local in next_ports() {
         let fd: OwnedFd = socket(
             AddressFamily::Vsock,
             SockType::Stream,

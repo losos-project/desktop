@@ -12,6 +12,8 @@ name = "losos-portal"
 path = "src/main.rs"
 
 [dependencies]
+# The ports the host calls machines from, a different one each time.
+losos-vm-call = { path = "../losos-vm-call" }
 # Which machine is calling, whatever runs it: the code LosOS and LosOS
 # Desktop share.
 losos-machines = { git = "https://github.com/losos-project/common", rev = "da1b86e07cec90475145199700ec552d6047d2f1" }
