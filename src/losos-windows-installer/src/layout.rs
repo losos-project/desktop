@@ -51,10 +51,12 @@ pub struct Region {
 }
 
 impl Region {
+    #[must_use]
     pub fn len(&self) -> u64 {
         self.end.saturating_sub(self.start)
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -79,6 +81,7 @@ pub struct NewPartition {
 }
 
 impl NewPartition {
+    #[must_use]
     pub fn end(&self) -> u64 {
         self.start + self.size
     }
@@ -94,6 +97,7 @@ pub struct Plan {
 }
 
 impl Plan {
+    #[must_use]
     pub fn partitions(&self) -> [&NewPartition; 3] {
         [&self.boot, &self.verity, &self.usr]
     }
@@ -110,6 +114,7 @@ fn swap_size(ram: u64) -> u64 {
 
 /// The least space LosOS can be given on a machine with `ram` bytes of RAM:
 /// the three partitions written here and everything first boot adds.
+#[must_use]
 pub fn required(usr_size: u64, ram: u64) -> u64 {
     BOOT_SIZE + 2 * (VERITY_SIZE + usr_size) + ROOT_MIN + HOME_MIN + swap_size(ram) + SLACK
 }
@@ -118,6 +123,10 @@ fn align_up(value: u64, to: u64) -> u64 {
     value.div_ceil(to) * to
 }
 
+/// Where the three partitions of `release` go in `region`.
+///
+/// # Errors
+/// Says how much space is missing when `region` is too small.
 pub fn plan(
     region: Region,
     release: &Release,
@@ -176,6 +185,9 @@ pub fn plan(
 
 /// Bytes as a person reads them on a disk: GB, one decimal, base 1024 as
 /// Windows' own tools count.
+#[must_use]
 pub fn size_text(bytes: u64) -> String {
-    format!("{:.1} GB", bytes as f64 / GIB as f64)
+    // Tenths of a GB, rounded to the nearest.
+    let tenths = bytes / GIB * 10 + (bytes % GIB * 10 + GIB / 2) / GIB;
+    format!("{}.{} GB", tenths / 10, tenths % 10)
 }

@@ -7,7 +7,7 @@ use losos_windows_installer::windows::{self as win, BitLocker, Disk, Layout};
 use miette::{Result, bail, miette};
 use windows_sys::Win32::System::Ioctl::PARTITION_INFORMATION_EX;
 
-use crate::options::Options;
+use crate::options::{Options, Task};
 
 mod install;
 mod size;
@@ -16,7 +16,7 @@ mod uninstall;
 use install::install;
 use uninstall::uninstall;
 
-/// How many Windows starts BitLocker stays suspended for (suspend_bitlocker).
+/// How many Windows starts `BitLocker` stays suspended for (`suspend_bitlocker`).
 const BITLOCKER_REBOOTS: u32 = 2;
 
 fn cache() -> PathBuf {
@@ -32,7 +32,7 @@ fn system_disk() -> Result<(String, Disk, Layout, PARTITION_INFORMATION_EX)> {
     let disk = Disk::open(extent.DiskNumber)?;
     let table = disk.read_layout()?;
     let windows = *table
-        .at(extent.StartingOffset as u64)
+        .at(extent.StartingOffset.cast_unsigned())
         .ok_or_else(|| miette!("{drive} is not a partition of disk {}", disk.number))?;
     Ok((drive, disk, table, windows))
 }
@@ -41,10 +41,10 @@ pub fn run(o: &Options) -> Result<()> {
     if !win::ensure_admin()? {
         return Ok(());
     }
-    if o.uninstall {
-        return uninstall(o);
+    match o.task {
+        Task::Install => install(o),
+        Task::Uninstall => uninstall(o),
     }
-    install(o)
 }
 
 fn check(m: &win::Machine, arch: &Arch) -> Result<()> {

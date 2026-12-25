@@ -49,6 +49,7 @@ pub const X86_64: Arch = Arch {
 };
 
 impl Arch {
+    #[must_use]
     pub fn named(name: &str) -> Option<Arch> {
         (name == X86_64.name).then_some(X86_64)
     }
@@ -78,16 +79,19 @@ pub struct Release {
 impl Release {
     /// The partition label sysupdate reads a slot's version from, as
     /// image.nix writes it.
+    #[must_use]
     pub fn label(&self, id: &str) -> String {
         format!("{id}_{}", self.version)
     }
 
     /// The UKI's name in `/EFI/Linux`: the image's own, uncounted form
     /// (boot.nix says why the first kernel carries no boot counter).
+    #[must_use]
     pub fn uki_name(&self, id: &str) -> String {
         format!("{id}_{}.efi", self.version)
     }
 
+    #[must_use]
     pub fn files(&self) -> [&File; 3] {
         [&self.uki, &self.verity.file, &self.usr.file]
     }

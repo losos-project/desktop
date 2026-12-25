@@ -41,11 +41,15 @@ pub const MIN_PIN: usize = 6;
 /// Whether this PC can have its root encrypted with a PIN: it has a TPM
 /// 2.0 and starts from UEFI, where the installed system's boot measures
 /// itself and so unlocks root through the TPM.
+#[must_use]
 pub fn possible(sys: &Path, dev: &Path) -> bool {
     dev.join("tpmrm0").exists() && sys.join("firmware/efi").is_dir()
 }
 
-/// Why `pin` cannot be the PIN, if it cannot.
+/// Whether `pin` can be the PIN.
+///
+/// # Errors
+/// Says, for the page, what is wrong with it.
 pub fn check_pin(pin: &str) -> Result<(), String> {
     if pin.chars().count() < MIN_PIN {
         return Err(format!("The PIN needs at least {MIN_PIN} characters."));
@@ -58,6 +62,9 @@ pub fn check_pin(pin: &str) -> Result<(), String> {
 
 /// Makes root, /home and swap on `disk`, root encrypted with `pin`, and
 /// returns the recovery key.
+///
+/// # Errors
+/// When the PIN cannot be one, or repart or systemd-cryptenroll fails.
 pub fn run(
     layout: &Layout,
     disk: &str,
@@ -141,6 +148,7 @@ fn recovery_key(node: &str, events: &Sender<Event>) -> Result<String, String> {
 
 /// Whether `key` looks like systemd's recovery keys: eight groups of eight
 /// modhex characters.
+#[must_use]
 pub fn is_recovery_key(key: &str) -> bool {
     let groups: Vec<&str> = key.split('-').collect();
     groups.len() == 8
@@ -150,6 +158,9 @@ pub fn is_recovery_key(key: &str) -> bool {
 }
 
 /// Root's device node, from repart's JSON summary of the table.
+///
+/// # Errors
+/// When it is not JSON, or has no root partition.
 pub fn root_node(json: &str) -> Result<PathBuf, String> {
     let table: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("systemd-repart's output: {e}"))?;

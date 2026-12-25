@@ -6,6 +6,7 @@ use super::{Config, encryption, release, report_target};
 use crate::choice::Choice;
 use crate::install::Step;
 
+#[must_use]
 pub fn hello(config: &Config) -> Value {
     let mut hello = json!({"event": "hello", "name": config.name, "source": config.index.as_ref().or(config.source.as_ref())});
     if let Some(dir) = release(config) {
@@ -28,6 +29,7 @@ pub fn hello(config: &Config) -> Value {
     hello
 }
 
+#[must_use]
 pub fn steps_event(steps: &[Step]) -> Value {
     let labels: Vec<&str> = steps.iter().map(|s| s.title()).collect();
     json!({"event": "steps", "labels": labels})
@@ -35,6 +37,7 @@ pub fn steps_event(steps: &[Step]) -> Value {
 
 /// A `step` event, among an install's `steps`, with how far a download is
 /// when `percent` has a reading from sysupdate's output.
+#[must_use]
 pub fn step_event(steps: &[Step], step: Step, fraction: Option<f32>) -> Value {
     let index = steps.iter().position(|s| *s == step).unwrap_or(0);
     json!({

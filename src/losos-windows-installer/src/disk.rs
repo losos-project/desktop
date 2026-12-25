@@ -28,6 +28,7 @@ pub struct Device {
 }
 
 impl Device {
+    #[must_use]
     pub fn new(file: File, sector: u64) -> Device {
         Device { file, sector }
     }
@@ -45,10 +46,15 @@ impl Device {
         Ok(())
     }
 
+    #[must_use]
     pub fn sector_size(&self) -> u64 {
         self.sector
     }
 
+    /// Fills `buf` from the disk at `offset`.
+    ///
+    /// # Errors
+    /// When the access is not whole sectors, or the disk fails or ends.
     pub fn read_at(&mut self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
         self.check(offset, buf.len())?;
         #[cfg(unix)]
@@ -73,6 +79,10 @@ impl Device {
         }
     }
 
+    /// Writes `buf` to the disk at `offset`.
+    ///
+    /// # Errors
+    /// When the access is not whole sectors, or the disk fails or is full.
     pub fn write_at(&mut self, offset: u64, buf: &[u8]) -> io::Result<()> {
         self.check(offset, buf.len())?;
         #[cfg(unix)]
@@ -97,6 +107,10 @@ impl Device {
         }
     }
 
+    /// Waits until everything written is on the disk.
+    ///
+    /// # Errors
+    /// When the disk fails.
     pub fn flush(&mut self) -> io::Result<()> {
         self.file.sync_all()
     }

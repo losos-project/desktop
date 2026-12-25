@@ -14,6 +14,7 @@ pub const SCRATCH_LABEL: &str = "losos-download";
 
 /// How big a scratch partition must be to hold `files`: their bytes, ext4's
 /// inode tables and reserved blocks, and some room on top, in whole MiB.
+#[must_use]
 pub fn scratch_size(files: &BTreeMap<String, File>) -> u64 {
     const MIB: u64 = 1 << 20;
     let bytes: u64 = files.values().map(|f| f.size).sum();
@@ -39,15 +40,19 @@ pub fn partition_number(node: &Path) -> Option<u32> {
 
 impl Scratch {
     /// Adds an ext4 partition of `size` bytes to `disk` and mounts it under
-    /// `work`. repart makes it, from a definition of its own: it leaves the
-    /// partitions it has no definition for as they are, tells the kernel
-    /// about the new one and formats it, as it did the ESP.
+    /// `work`.
+    ///
+    /// # Errors
+    /// When repart cannot make it or it cannot be mounted.
     pub fn create(
         disk: &str,
         size: u64,
         work: &Path,
         events: &Sender<Event>,
     ) -> Result<Self, String> {
+        // repart makes it from a definition of its own. It leaves the partitions
+        // it has no definition for as they are, tells the kernel about the new
+        // one and formats it, as it did the ESP.
         let definitions = work.join("scratch.repart.d");
         let fail = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
         fs::create_dir_all(&definitions).map_err(|e| fail(&definitions, e))?;
@@ -95,12 +100,14 @@ impl Scratch {
         })
     }
 
-    /// Unmounts the partition and takes it off `disk` again, its ext4
-    /// signature wiped first so nothing later mistakes the space for a
-    /// filesystem.
+    /// Unmounts the partition and takes it off `disk` again.
+    ///
+    /// # Errors
+    /// When a tool fails, which leaves the partition there.
     pub fn remove(self, disk: &str, events: &Sender<Event>) -> Result<(), String> {
         command("umount", &[&self.mount.to_string_lossy()], false, events)?;
         let node = self.node.to_string_lossy();
+        // So nothing later mistakes the space for a filesystem.
         command("wipefs", &["--all", &node], false, events)?;
         // The ESP is still mounted, so the kernel will not reread the whole
         // table; sfdisk only writes it, and partx drops the one partition.
@@ -119,6 +126,9 @@ impl Scratch {
 }
 
 /// The scratch partition's node, from repart's JSON summary of the table.
+///
+/// # Errors
+/// When it is not JSON, or has no scratch partition.
 pub fn scratch_node(json: &str) -> Result<PathBuf, String> {
     let table: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("systemd-repart's output: {e}"))?;

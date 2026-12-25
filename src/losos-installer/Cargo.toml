@@ -25,3 +25,6 @@ losos-install-core = { git = "https://github.com/losos-project/common", rev = "0
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds:
 # the release binary is the one on the installer ISO, so it trades some build
 # time for inlining across crates and a smaller binary.
+
+[lints]
+workspace = true

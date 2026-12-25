@@ -1,4 +1,4 @@
-//! Whether BitLocker protects a drive, and suspending it while the boot
+//! Whether `BitLocker` protects a drive, and suspending it while the boot
 //! chain changes, through its WMI class.
 use miette::{Result, bail};
 
@@ -11,13 +11,14 @@ pub enum BitLocker {
     /// Encrypting or decrypting: the volume cannot be shrunk until it is
     /// done.
     Converting,
-    /// The BitLocker WMI class is not there (an edition without it).
+    /// The `BitLocker` WMI class is not there (an edition without it).
     Absent,
 }
 
 const BITLOCKER: &str = "Get-CimInstance -Namespace root/CIMV2/Security/MicrosoftVolumeEncryption \
      -ClassName Win32_EncryptableVolume";
 
+#[must_use]
 pub fn bitlocker(drive: &str) -> BitLocker {
     let Ok(v) = powershell(&format!(
         "{BITLOCKER} -Filter \"DriveLetter='{drive}'\" | \
@@ -34,13 +35,17 @@ pub fn bitlocker(drive: &str) -> BitLocker {
     }
 }
 
-/// Suspends BitLocker's TPM protector until Windows has started `reboots`
-/// times. The firmware now starts Limine, which starts Windows' boot
-/// manager, so the TPM measures a different chain than the one BitLocker
-/// sealed its key to; while suspended the key is readable, and when the
-/// count runs out BitLocker seals it again to the chain it then boots
-/// through. Without this, the next Windows boot asks for the recovery key.
+/// Suspends `BitLocker`'s TPM protector until Windows has started `reboots`
+/// times.
+///
+/// # Errors
+/// When `BitLocker` refuses, or `PowerShell` fails.
 pub fn suspend_bitlocker(drive: &str, reboots: u32) -> Result<()> {
+    // The firmware now starts Limine, which starts Windows' boot manager, so
+    // the TPM measures a different chain than the one BitLocker sealed its key
+    // to. While suspended the key is readable, and when the count runs out
+    // BitLocker seals it again to the chain it then boots through. Without
+    // this, the next Windows boot asks for the recovery key.
     let v = powershell(&format!(
         "{BITLOCKER} -Filter \"DriveLetter='{drive}'\" | \
          Invoke-CimMethod -MethodName DisableKeyProtectors -Arguments @{{DisableCount=[uint32]{reboots}}} | \

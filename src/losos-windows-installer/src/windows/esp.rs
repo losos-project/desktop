@@ -16,6 +16,11 @@ pub struct MountedEsp {
 }
 
 impl MountedEsp {
+    /// Mounts the ESP.
+    ///
+    /// # Errors
+    /// When no drive letter is free, `mountvol` fails, or the ESP Windows
+    /// booted from is not the one at `esp_offset` on `disk`.
     pub fn mount(disk: u32, esp_offset: u64) -> Result<MountedEsp> {
         // SAFETY: no arguments.
         let used = unsafe { GetLogicalDrives() };
@@ -39,7 +44,7 @@ impl MountedEsp {
         // on the disk LosOS goes on, since that is where Limine looks for
         // LosOS and for Windows' boot manager.
         let extent = volume_extent(&drive)?;
-        if extent.DiskNumber != disk || extent.StartingOffset as u64 != esp_offset {
+        if extent.DiskNumber != disk || extent.StartingOffset.cast_unsigned() != esp_offset {
             bail!(
                 "Windows boots from an EFI system partition on another disk than the one it is installed on"
             );

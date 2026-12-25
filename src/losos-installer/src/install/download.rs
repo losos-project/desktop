@@ -30,8 +30,8 @@ pub(super) fn download(plan: &Plan, disk: &str, events: &Sender<Event>) -> Resul
             let (image, current) = ghcr_refs(release);
             let exact =
                 github::release_tag(&release.channel, &release.version).map(|_| image.as_str());
-            let (reference, manifest, version) = match exact {
-                Some(reference) => match oci_manifest(reference, events) {
+            let (reference, manifest, version) = if let Some(reference) = exact {
+                match oci_manifest(reference, events) {
                     Ok(manifest) => (
                         reference.to_owned(),
                         manifest,
@@ -46,26 +46,25 @@ pub(super) fn download(plan: &Plan, disk: &str, events: &Sender<Event>) -> Resul
                             Ok(manifest) => (current.clone(), manifest, None),
                             Err(e2) => {
                                 let _ = events.send(Event::Line(format!(
-                                    "No registry image for this installer ({e2}); trying the update index"
-                                )));
+                                "No registry image for this installer ({e2}); trying the update index"
+                            )));
                                 return channel(plan, disk, url, events);
                             }
                         }
                     }
-                },
-                None => {
-                    let _ = events.send(Event::Line(format!(
-                        "{} is not a published release version; pulling the current {} image",
-                        release.version, release.channel
-                    )));
-                    match oci_manifest(&current, events) {
-                        Ok(manifest) => (current.clone(), manifest, None),
-                        Err(e) => {
-                            let _ = events.send(Event::Line(format!(
-                                "No registry image for this installer ({e}); trying the update index"
-                            )));
-                            return channel(plan, disk, url, events);
-                        }
+                }
+            } else {
+                let _ = events.send(Event::Line(format!(
+                    "{} is not a published release version; pulling the current {} image",
+                    release.version, release.channel
+                )));
+                match oci_manifest(&current, events) {
+                    Ok(manifest) => (current.clone(), manifest, None),
+                    Err(e) => {
+                        let _ = events.send(Event::Line(format!(
+                            "No registry image for this installer ({e}); trying the update index"
+                        )));
+                        return channel(plan, disk, url, events);
                     }
                 }
             };

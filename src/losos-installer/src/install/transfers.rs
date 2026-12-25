@@ -25,6 +25,9 @@ pub enum Source<'a> {
 
 /// Copies every transfer in `templates` into `out`, naming `disk` as the
 /// partition target, and reading from `source`.
+///
+/// # Errors
+/// When there are no transfers, or a file cannot be read or written.
 pub fn render_transfers(
     templates: &Path,
     out: &Path,

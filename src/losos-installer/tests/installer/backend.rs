@@ -28,21 +28,9 @@ fn an_install_is_refused_for_a_disk_not_offered() {
         encryption: None,
     };
     let input = "{\"method\":\"install\",\"disk\":\"/dev/not-a-disk\"}\nbogus\n";
-    let (tx, rx) = std::sync::mpsc::channel();
-    struct Sink(std::sync::mpsc::Sender<u8>);
-    impl std::io::Write for Sink {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            buf.iter().for_each(|b| {
-                let _ = self.0.send(*b);
-            });
-            Ok(buf.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    serve::run(&config, input.as_bytes(), Sink(tx));
-    let out = String::from_utf8(rx.iter().collect()).unwrap();
+    let sink = SharedSink::default();
+    serve::run(&config, input.as_bytes(), sink.clone());
+    let out = String::from_utf8(sink.0.lock().unwrap().clone()).unwrap();
     let events: Vec<serde_json::Value> = out
         .lines()
         .map(|l| serde_json::from_str(l).unwrap())

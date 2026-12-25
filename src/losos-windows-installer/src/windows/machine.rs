@@ -1,7 +1,6 @@
 //! What the running machine is: its firmware, processor, RAM and power
 //! settings, and whether this program has administrator rights on it.
 use std::io;
-use std::mem::size_of;
 
 use miette::{IntoDiagnostic, Result, WrapErr, bail};
 use windows_sys::Win32::System::Registry::{
@@ -15,11 +14,13 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcess, IsWow64Process2};
 use windows_sys::Win32::UI::Shell::{IsUserAnAdmin, SHELLEXECUTEINFOW, ShellExecuteExW};
 
 use super::bitlocker::{BitLocker, bitlocker};
-use super::{last_error, wide};
+use super::{last_error, size_of_u32, wide};
 
 /// Asks for administrator rights by starting this program again through
-/// UAC, the way a double-clicked installer is expected to. Returns false in
-/// the process that did the asking, which then has nothing more to do.
+/// UAC. False in the process that asked, which has nothing more to do.
+///
+/// # Errors
+/// When they are not given.
 pub fn ensure_admin() -> Result<bool> {
     // SAFETY: no arguments, no preconditions.
     if unsafe { IsUserAnAdmin() } != 0 {
@@ -33,13 +34,13 @@ pub fn ensure_admin() -> Result<bool> {
     let (verb, file, params) = (wide("runas"), wide(&exe), wide(args.join(" ")));
     // SAFETY: zeroed is this struct's documented default.
     let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
-    info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.cbSize = size_of_u32::<SHELLEXECUTEINFOW>();
     info.lpVerb = verb.as_ptr();
     info.lpFile = file.as_ptr();
     info.lpParameters = params.as_ptr();
     info.nShow = 1; // SW_SHOWNORMAL
     // SAFETY: every pointer in info outlives the call.
-    if unsafe { ShellExecuteExW(&mut info) } == 0 {
+    if unsafe { ShellExecuteExW(&raw mut info) } == 0 {
         bail!("LosOS's installer needs administrator rights, and they were not given");
     }
     Ok(false)
@@ -56,6 +57,7 @@ pub struct Machine {
 }
 
 impl Machine {
+    #[must_use]
     pub fn arch(&self) -> Option<&'static str> {
         match self.native {
             IMAGE_FILE_MACHINE_AMD64 => Some("x86_64"),
@@ -71,7 +73,7 @@ const POWER_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Power
 fn registry_dword(key: &str, value: &str) -> Option<u32> {
     let (key, value) = (wide(key), wide(value));
     let mut data = 0u32;
-    let mut size = size_of::<u32>() as u32;
+    let mut size = size_of_u32::<u32>();
     // SAFETY: data and size are valid for the call.
     let status = unsafe {
         RegGetValueW(
@@ -80,8 +82,8 @@ fn registry_dword(key: &str, value: &str) -> Option<u32> {
             value.as_ptr(),
             RRF_RT_REG_DWORD,
             std::ptr::null_mut(),
-            (&mut data as *mut u32).cast(),
-            &mut size,
+            (&raw mut data).cast(),
+            &raw mut size,
         )
     };
     (status == 0).then_some(data)
@@ -96,37 +98,42 @@ fn set_registry_dword(key: &str, value: &str, data: u32) -> Result<()> {
             key.as_ptr(),
             value.as_ptr(),
             REG_DWORD,
-            (&data as *const u32).cast(),
-            size_of::<u32>() as u32,
+            (&raw const data).cast(),
+            size_of_u32::<u32>(),
         )
     };
     if status != 0 {
         bail!(
             "could not set {value:?}: {}",
-            io::Error::from_raw_os_error(status as i32)
+            io::Error::from_raw_os_error(status.cast_signed())
         );
     }
     Ok(())
 }
 
+#[must_use]
 pub fn system_drive() -> String {
     std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())
 }
 
+/// What this machine is.
+///
+/// # Errors
+/// When the RAM size cannot be read.
 pub fn machine() -> Result<Machine> {
     let mut firmware: FIRMWARE_TYPE = 0;
     // SAFETY: firmware is valid for the call.
-    let uefi = unsafe { GetFirmwareType(&mut firmware) } != 0 && firmware == FirmwareTypeUefi;
+    let uefi = unsafe { GetFirmwareType(&raw mut firmware) } != 0 && firmware == FirmwareTypeUefi;
     let (mut process, mut native) = (0, 0);
     // SAFETY: both outputs are valid for the call.
-    if unsafe { IsWow64Process2(GetCurrentProcess(), &mut process, &mut native) } == 0 {
+    if unsafe { IsWow64Process2(GetCurrentProcess(), &raw mut process, &raw mut native) } == 0 {
         native = IMAGE_FILE_MACHINE_AMD64;
     }
     // SAFETY: zeroed with dwLength set is how the call is made.
     let mut memory: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
-    memory.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
+    memory.dwLength = size_of_u32::<MEMORYSTATUSEX>();
     // SAFETY: memory is valid for the call.
-    if unsafe { GlobalMemoryStatusEx(&mut memory) } == 0 {
+    if unsafe { GlobalMemoryStatusEx(&raw mut memory) } == 0 {
         return Err(last_error())
             .into_diagnostic()
             .wrap_err("reading the RAM size");
@@ -142,10 +149,14 @@ pub fn machine() -> Result<Machine> {
     })
 }
 
-/// Turns fast startup off. With it on, "Shut down" hibernates the kernel
-/// with every disk's partition table in memory, and LosOS's first boot adds
-/// partitions to this one; a Windows that resumed from that would write
-/// back a table that no longer exists. Hibernate itself stays as it was.
+/// Turns fast startup off. Hibernate itself stays as it was.
+///
+/// # Errors
+/// When the registry does not take the setting.
 pub fn disable_fast_startup() -> Result<()> {
+    // With it on, "Shut down" hibernates the kernel with every disk's
+    // partition table in memory, and LosOS's first boot adds partitions to
+    // this one; a Windows that resumed from that would write back a table
+    // that no longer exists.
     set_registry_dword(POWER_KEY, "HiberbootEnabled", 0)
 }

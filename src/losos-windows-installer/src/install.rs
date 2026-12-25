@@ -1,8 +1,6 @@
 //! The install, once there is room for it: the same steps whether the disk
 //! is the running Windows machine's (windows.rs) or an image file
 //! (image.rs), with [`Target`] standing for what differs.
-use std::path::{Path, PathBuf};
-
 use miette::{Result, WrapErr};
 
 use crate::disk::{self, Device};
@@ -11,14 +9,17 @@ use crate::layout::Plan;
 use crate::release::{Arch, Release};
 
 mod console;
+mod files;
 
 pub use console::Console;
+pub use files::{Files, fetch_files};
 
 /// Where Limine goes on the ESP, beside Windows' own boot manager rather
 /// than over the removable-media path, which is Windows' fallback.
 /// limine.nix puts the same file at the same path on an ESP of LosOS's own.
 /// The name is `grub<arch>.efi` because that is the file Fedora's shim loads
 /// from beside itself (nixos/modules/shim.nix); the bytes are Limine.
+#[must_use]
 pub fn loader_path(arch: &Arch) -> String {
     format!("EFI/losos/grub{}.efi", arch.efi)
 }
@@ -61,127 +62,113 @@ pub struct EspFile<'a> {
 
 /// What differs between installing onto Windows' disk and onto an image.
 pub trait Target {
+    /// The disk the partitions are on.
     fn device(&mut self) -> &mut Device;
     /// Adds the plan's partitions to the partition table.
+    ///
+    /// # Errors
+    /// When the table cannot be read or written.
     fn add_partitions(&mut self, plan: &Plan) -> Result<()>;
     /// Writes files onto the ESP and returns the paths that were not there
     /// before.
+    ///
+    /// # Errors
+    /// When the ESP cannot be reached or written.
     fn put_esp(&mut self, files: &[EspFile]) -> Result<Vec<String>>;
     /// Registers `loader` on the ESP with the firmware, first in the order.
+    ///
+    /// # Errors
+    /// When the firmware does not take the entry.
     fn add_boot_entry(&mut self, description: &str, loader: &str) -> Result<()>;
     /// Takes back whatever the calls above did, as far as it can.
+    ///
+    /// # Errors
+    /// When some of it could not be taken back.
     fn undo(&mut self) -> Result<()>;
 }
 
-/// The release's files, checked and on local disk.
-pub struct Files {
-    pub uki: PathBuf,
-    pub usr: PathBuf,
-    pub verity: PathBuf,
-}
-
-pub struct Boot<'a> {
+/// One install: the release, and where it goes.
+pub struct Install<'a> {
+    pub plan: &'a Plan,
+    pub release: &'a Release,
+    pub files: &'a Files,
+    pub arch: &'a Arch,
+    /// The image's id, which the release's files are named after.
+    pub id: &'a str,
     /// Limine's EFI program. Its menu is [`limine_conf`], written beside it.
     pub loader: &'a [u8],
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn run(
-    target: &mut dyn Target,
-    plan: &Plan,
-    release: &Release,
-    files: &Files,
-    arch: &Arch,
-    id: &str,
-    boot: &Boot,
-    report: &mut Console,
-) -> Result<()> {
-    report.step("Adding LosOS's partitions");
-    target.add_partitions(plan)?;
+impl Install<'_> {
+    /// Carries it out on `target`, saying each step in `report`.
+    ///
+    /// # Errors
+    /// When a step fails. What was done until then is [`Target::undo`]'s.
+    pub fn run(&self, target: &mut dyn Target, report: &mut Console) -> Result<()> {
+        let Install {
+            plan,
+            release,
+            files,
+            ..
+        } = *self;
+        report.step("Adding LosOS's partitions");
+        target.add_partitions(plan)?;
 
-    for (title, part, path) in [
-        (
-            "Writing the system's hash tree",
-            &plan.verity,
-            &files.verity,
-        ),
-        ("Writing the system", &plan.usr, &files.usr),
-    ] {
-        report.step(title);
-        disk::write_xz(
-            target.device(),
-            part.start,
-            part.size,
-            path,
-            |done, total| report.progress(done, total),
-        )?;
-    }
-
-    report.step("Writing the boot partition");
-    let uki = format!("EFI/Linux/{}", release.uki_name(id));
-    fat::format(
-        target.device(),
-        plan.boot.start,
-        plan.boot.size,
-        *b"LOSOS BOOT ",
-        &[(uki.as_str(), files.uki.as_path())],
-    )?;
-
-    report.step("Adding Limine to the EFI system partition");
-    let loader = loader_path(arch);
-    let conf = limine_conf(&release.uki_name(id), &plan.boot.uuid);
-    let mut created = target.put_esp(&[
-        EspFile {
-            path: loader.clone(),
-            bytes: boot.loader,
-            replace: true,
-        },
-        EspFile {
-            path: "EFI/losos/limine.conf".into(),
-            bytes: conf.as_bytes(),
-            replace: true,
-        },
-    ])?;
-    created.push(MARKER.to_owned());
-    let marker = created.join("\n") + "\n";
-    target
-        .put_esp(&[EspFile {
-            path: MARKER.into(),
-            bytes: marker.as_bytes(),
-            replace: true,
-        }])
-        .wrap_err("recording what was added to the ESP")?;
-
-    report.step("Adding LosOS to the firmware's boot menu");
-    target.add_boot_entry("LosOS", &format!("\\{}", loader.replace('/', "\\")))?;
-    Ok(())
-}
-
-/// The local copies of a release's three files, each checked against its
-/// line in the signed SHA256SUMS before it is used.
-pub fn fetch_files(
-    source: &crate::release::Source,
-    release: &Release,
-    cache: &Path,
-    report: &mut Console,
-) -> Result<Files> {
-    let mut get = |file: &crate::release::File| -> Result<PathBuf> {
-        report.step(&format!("Getting {}", file.name));
-        let path = source.fetch(&file.name, cache)?;
-        let total = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-        let hash = crate::release::sha256_file(&path, |done| report.progress(done, total))?;
-        if !hash.eq_ignore_ascii_case(&file.sha256) {
-            // A bad download is not kept to be resumed from.
-            if source.downloads() {
-                let _ = std::fs::remove_file(&path);
-            }
-            miette::bail!("{} does not match the release's SHA256SUMS", file.name);
+        for (title, part, path) in [
+            (
+                "Writing the system's hash tree",
+                &plan.verity,
+                &files.verity,
+            ),
+            ("Writing the system", &plan.usr, &files.usr),
+        ] {
+            report.step(title);
+            disk::write_xz(
+                target.device(),
+                part.start,
+                part.size,
+                path,
+                |done, total| report.progress(done, total),
+            )?;
         }
-        Ok(path)
-    };
-    Ok(Files {
-        uki: get(&release.uki)?,
-        verity: get(&release.verity.file)?,
-        usr: get(&release.usr.file)?,
-    })
+
+        report.step("Writing the boot partition");
+        let uki = format!("EFI/Linux/{}", release.uki_name(self.id));
+        fat::format(
+            target.device(),
+            plan.boot.start,
+            plan.boot.size,
+            *b"LOSOS BOOT ",
+            &[(uki.as_str(), files.uki.as_path())],
+        )?;
+
+        report.step("Adding Limine to the EFI system partition");
+        let loader = loader_path(self.arch);
+        let conf = limine_conf(&release.uki_name(self.id), &plan.boot.uuid);
+        let mut created = target.put_esp(&[
+            EspFile {
+                path: loader.clone(),
+                bytes: self.loader,
+                replace: true,
+            },
+            EspFile {
+                path: "EFI/losos/limine.conf".into(),
+                bytes: conf.as_bytes(),
+                replace: true,
+            },
+        ])?;
+        created.push(MARKER.to_owned());
+        let marker = created.join("\n") + "\n";
+        target
+            .put_esp(&[EspFile {
+                path: MARKER.into(),
+                bytes: marker.as_bytes(),
+                replace: true,
+            }])
+            .wrap_err("recording what was added to the ESP")?;
+
+        report.step("Adding LosOS to the firmware's boot menu");
+        target.add_boot_entry("LosOS", &format!("\\{}", loader.replace('/', "\\")))?;
+        Ok(())
+    }
 }

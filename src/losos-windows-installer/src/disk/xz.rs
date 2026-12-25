@@ -21,9 +21,11 @@ impl<R: Read> Read for Counted<R> {
     }
 }
 
-/// Decompresses the `.raw.xz` at `path` into the partition at `start`, which
-/// is `capacity` bytes long, and returns how many bytes it wrote. Progress is
-/// reported as compressed bytes read out of the file's size.
+/// Decompresses the `.raw.xz` at `path` into the `capacity` bytes at `start`
+/// and returns how many it wrote. `progress` gets compressed bytes: read, all.
+///
+/// # Errors
+/// When the file is damaged or larger than the partition, or the disk fails.
 pub fn write_xz(
     device: &mut Device,
     start: u64,
@@ -41,7 +43,8 @@ pub fn write_xz(
     };
     // Every release file is xz's default multi-block form (image.nix runs
     // xz --threads), so liblzma can decode its blocks in parallel.
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u32);
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX));
     let stream = liblzma::stream::MtStreamBuilder::new()
         .threads(threads)
         // Threads only while their buffers fit in 1 GiB; past that liblzma
@@ -52,7 +55,7 @@ pub fn write_xz(
         .into_diagnostic()?;
     let mut decoder = liblzma::read::XzDecoder::new_stream(&mut input, stream);
 
-    let sector = device.sector_size() as usize;
+    let sector = usize::try_from(device.sector_size()).into_diagnostic()?;
     let chunk = 4 << 20;
     let mut buffer = AlignedBuf::new(chunk);
     let mut written = 0u64;

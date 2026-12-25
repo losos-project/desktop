@@ -23,6 +23,7 @@ pub enum Source {
 }
 
 /// The asset URLs that make up `name`, from an index's text.
+#[must_use]
 pub fn index_urls<'a>(index: &'a str, name: &str) -> Option<Vec<&'a str>> {
     index
         .lines()
@@ -34,6 +35,7 @@ pub fn index_urls<'a>(index: &'a str, name: &str) -> Option<Vec<&'a str>> {
 }
 
 impl Source {
+    #[must_use]
     pub fn describe(&self) -> String {
         match self {
             Source::Channel(url) | Source::Index(url) => url.clone(),
@@ -43,13 +45,16 @@ impl Source {
 
     /// Whether files come over the network into the cache, where a bad one
     /// is deleted rather than kept to resume from.
+    #[must_use]
     pub fn downloads(&self) -> bool {
         !matches!(self, Source::Directory(_))
     }
 
-    /// `name` from the source, as a local file. A directory's files are used
-    /// where they are; the channel's are downloaded into `cache`, resuming
-    /// whatever an earlier attempt left there.
+    /// `name` as a local file: a directory's where it is, or one downloaded
+    /// into `cache`, going on from what an earlier attempt left.
+    ///
+    /// # Errors
+    /// When a directory lacks the file, or its download fails.
     pub fn fetch(&self, name: &str, cache: &Path) -> Result<PathBuf> {
         match self {
             Source::Directory(dir) => {
@@ -113,11 +118,17 @@ impl Source {
 
     /// SHA256SUMS and its GPG signature. Always fetched afresh: an old
     /// manifest would name a release the channel may no longer serve.
+    ///
+    /// # Errors
+    /// When a file cannot be fetched, or no release key signed the manifest.
     pub fn manifest(&self, cache: &Path) -> Result<Manifest> {
         self.manifest_signed_by(cache, ReleaseKeys::built_in()?.as_ref())
     }
 
     /// The same, refusing a manifest none of `keys` signed.
+    ///
+    /// # Errors
+    /// When a file cannot be fetched, or none of `keys` signed the manifest.
     pub fn manifest_signed_by(&self, cache: &Path, keys: Option<&ReleaseKeys>) -> Result<Manifest> {
         let read = |path: PathBuf| {
             fs::read(&path)
