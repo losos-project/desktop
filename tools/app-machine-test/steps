@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# When each step of one start happens, in milliseconds since the launcher.
+# Every step leaves a file behind it, on the host or in the machine, so
+# nothing measures itself. `session` runs this once the app has opened.
+#
+#   tools/app-machine-test/steps APP
+set -euo pipefail
+
+app=$1
+said=$(mktemp)
+trap 'rm -f "$said"' EXIT
+started=$(date +%s.%N)
+flatpak run --command=sh "$app" -c '
+  echo "$(date +%s.%N) app: its first program runs"
+  read -r up _ < /proc/uptime
+  echo "$(date +%s.%N) - $up"
+  cd "$XDG_RUNTIME_DIR/app/$FLATPAK_ID"
+  stat -c "%.9Y guest: folders mounted, runtime found" flatpak-spawn.sh
+  stat -c "%.9Y guest: waypipe and the sandbox bus run" portal-bus
+  sed -n "s/^ *[0-9]*:/0 interrupts/; /virtio/p" /proc/interrupts
+  echo end
+  sleep 1' > "$said" &
+for _ in $(seq 300); do
+  if grep -qx end "$said"; then break; fi
+  sleep 0.1
+done
+cd "$XDG_RUNTIME_DIR/losos-app-machine/"[0-9]*
+{
+  stat -c '%.9Y host: the bus proxy listens' sockets/bus
+  stat -c '%.9Y host: waypipe listens' sockets/windows
+  stat -c '%.9Y host: the root is made, Podman starts' root/etc/group
+  stat -c '%.9Y host: crun starts' root/.krun_config.json
+} >> "$said" || true
+cd /
+wait $!
+echo "$(date +%s.%N) host: the machine has ended (after a second's sleep)" >> "$said"
+
+# The kernel started its uptime before the time it was read at.
+awk '$2 == "-" { $0 = sprintf("%.3f guest: the kernel starts", $1 - $3) } { print }' "$said" |
+  sort -n | awk -v started="$started" '
+    $1 == 0 { $1 = ""; print; next }
+    /^[0-9]/ { at = $1; $1 = ""; printf "%6d ms %s\n", (at - started) * 1000, $0 }'

@@ -8,6 +8,7 @@ use std::process::Stdio;
 use miette::{IntoDiagnostic, Result};
 
 use crate::background::Background;
+use crate::names::AppId;
 use crate::tool::{Reason, Tool, Tools};
 
 /// What an app starts its own sandboxed programs with: Chromium its tabs,
@@ -17,7 +18,6 @@ use crate::tool::{Reason, Tool, Tools};
 #[derive(Debug)]
 pub struct Spawner {
     tools: Tools,
-    app: String,
     /// The folder Flatpak shares with the app, at the same path in both.
     folder: PathBuf,
 }
@@ -36,24 +36,31 @@ impl Spawner {
             tools: Tools::from_environment()?,
             folder: Path::new(&variable("XDG_RUNTIME_DIR")?)
                 .join("app")
-                .join(&app),
-            app,
+                .join(app),
         })
+    }
+
+    /// Where the runtime of `app` has its `flatpak-spawn`. The host asks:
+    /// the machine has it at the same path, and Flatpak takes ten times as
+    /// long to start there.
+    pub(crate) fn of_runtime(tools: &Tools, app: &AppId) -> Result<PathBuf> {
+        let info = |what: &str, of: &str| {
+            let text = tools.output(Tool::Flatpak, &["info", what, "--", of]);
+            text.map(|text| text.trim().to_owned())
+        };
+        let runtime = info("--show-runtime", app.as_str())?;
+        Ok(Path::new(&info("--show-location", &runtime)?).join("files/bin/flatpak-spawn"))
     }
 
     /// Puts a script in the place of the runtime's `flatpak-spawn` that
     /// starts it with the machine's bus. A runtime without one is left be.
     ///
     /// # Errors
-    /// When Flatpak does not know the app, or a file cannot be written.
+    /// When the host did not find the runtime, or a file cannot be written.
     pub fn install(&self) -> Result<()> {
-        let info = |what: &str, of: &str| {
-            let text = self.tools.output(Tool::Flatpak, &["info", what, of]);
-            text.map(|text| text.trim().to_owned())
-        };
-        let runtime = info("--show-runtime", &self.app)?;
-        let program =
-            Path::new(&info("--show-location", &runtime)?).join("files/bin/flatpak-spawn");
+        let program = std::env::var_os("LOSOS_APP_MACHINE_SPAWN")
+            .into_diagnostic_or("LOSOS_APP_MACHINE_SPAWN is not set")?;
+        let program = PathBuf::from(program);
         if !program.exists() {
             return Ok(());
         }
@@ -79,7 +86,10 @@ impl Spawner {
         let mut flatpak = self.tools.command(Tool::Flatpak);
         // The bus here is the host's proxy, which already keeps the app to
         // its part, and which refuses a second proxy's messages.
+        // GTK would load Mesa and LLVM to find out that there is no graphics
+        // card: half of what a window waits for. An app's own setting wins.
         flatpak
+            .env("GSK_RENDERER", "cairo")
             .args(["run", "--socket=session-bus"])
             .args(arguments);
         Err(flatpak.exec()).into_diagnostic()
@@ -135,7 +145,6 @@ mod tests {
         let folder = "/run/user/1000/app/org.gimp.GIMP";
         let spawner = Spawner {
             tools: Tools::at("/nix/store/tools/bin"),
-            app: "org.gimp.GIMP".into(),
             folder: folder.into(),
         };
         assert_eq!(
