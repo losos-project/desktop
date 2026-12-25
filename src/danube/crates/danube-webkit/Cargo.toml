@@ -11,4 +11,4 @@ tracing = "0.1.44"
 [build-dependencies]
 pkg-config = "0.3"
 # Writes ffi.rs's declarations from WPE WebKit's headers at build time.
-bindgen = "0.72"
+bindgen = "0.73"
