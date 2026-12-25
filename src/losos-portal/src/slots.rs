@@ -29,7 +29,7 @@ impl Slots {
     #[must_use]
     pub fn take(&self) -> Option<Slot> {
         self.free
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |free| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |free| {
                 free.checked_sub(1)
             })
             .ok()

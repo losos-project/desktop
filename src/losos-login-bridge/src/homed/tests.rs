@@ -101,7 +101,10 @@ fn updates_only_what_changed_and_keeps_other_groups() {
         member_of: vec!["networkmanager".into(), "wheel".into()],
         locked: false,
     };
-    assert!(update_args(&record, &ada(&[BOX_ADMINS]), &joined()).is_empty());
+    assert_eq!(
+        update_args(&record, &ada(&[BOX_ADMINS]), &joined()),
+        [""; 0]
+    );
     assert_eq!(
         update_args(&record, &ada(&["staff"]), &joined()),
         ["update", "ada", "--offline", "--member-of=networkmanager"]
@@ -131,5 +134,5 @@ fn finds_the_device_groups_the_system_has() {
         device_groups("wheel:x:1:\nnetworkmanager:x:57:\n"),
         ["networkmanager"]
     );
-    assert!(device_groups("wheel:x:1:\n").is_empty());
+    assert_eq!(device_groups("wheel:x:1:\n"), [""; 0]);
 }

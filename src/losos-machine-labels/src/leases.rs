@@ -70,21 +70,15 @@ mod tests {
         assert_eq!(
             leases.0,
             [
-                (
-                    "52:54:00:00:00:0a".to_string(),
-                    [192, 168, 122, 11].into()
-                ),
-                (
-                    "52:54:00:00:00:03".to_string(),
-                    [192, 168, 122, 13].into()
-                ),
+                ("52:54:00:00:00:0a".to_string(), [192, 168, 122, 11].into()),
+                ("52:54:00:00:00:03".to_string(), [192, 168, 122, 13].into()),
             ]
         );
     }
 
     #[test]
     fn an_empty_record_has_no_leases() {
-        assert!(Leases::at(b"\n", 0).expect("nothing to read").0.is_empty());
+        assert_eq!(Leases::at(b"\n", 0).expect("nothing to read").0, []);
         assert!(Leases::at(b"not libvirt's", 0).is_err());
     }
 }

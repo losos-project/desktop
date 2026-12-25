@@ -1,7 +1,7 @@
 //! The searches a box is asked for, and the rows its answers become.
 
 use losos_boxes::{box_name, text_hits, text_paths};
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[test]
 fn asks_both_apps_with_the_text_encoded() {
@@ -81,6 +81,12 @@ fn a_git_hit_opens_the_line() {
 #[test]
 fn an_unavailable_search_has_no_hits() {
     let off = json!({"available": false, "reason": "noGit"});
-    assert!(text_hits("http://mattbox.local", "git", &off).is_empty());
-    assert!(text_hits("http://mattbox.local", "cloud", &json!("not json")).is_empty());
+    assert_eq!(
+        text_hits("http://mattbox.local", "git", &off),
+        [Value::Null; 0]
+    );
+    assert_eq!(
+        text_hits("http://mattbox.local", "cloud", &json!("not json")),
+        [Value::Null; 0]
+    );
 }
