@@ -8,7 +8,7 @@ use std::path::Path;
 
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
-use super::{machine_at, virsh};
+use super::libvirt::{machine_at, virsh};
 
 /// Where the machine reports that it has boxes reachable through their edge.
 pub const PAIRED_PORT: u32 = 7354;

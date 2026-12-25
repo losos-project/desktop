@@ -13,7 +13,7 @@ use tracing::info;
 
 use losos_boxes::Change;
 
-use super::run;
+use super::discover::run;
 
 /// Starts a machine with remembered away boxes immediately; otherwise browses
 /// until a box shows up. Does nothing if it is gone or already running.

@@ -1,3 +1,8 @@
+use std::collections::HashMap;
+use std::io;
+
+use zvariant::{OwnedValue, Value};
+
 use super::*;
 
 #[test]
