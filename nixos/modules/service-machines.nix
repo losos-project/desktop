@@ -135,7 +135,7 @@ let
     preStop = ''
       virsh -q shutdown ${name} || true
       for _ in $(seq 30); do
-        [ "$(virsh -q domstate ${name})" = running ] || exit 0
+        [ "$(virsh -q domstate ${name} || echo running)" = running ] || exit 0
         sleep 1
       done
       virsh -q destroy ${name} || true

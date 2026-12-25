@@ -16,7 +16,9 @@ name: machine: {
   serviceConfig.Restart = "on-failure";
   script = ''
     while :; do
-      while [ "$(virsh -q domstate ${name} 2>/dev/null)" = running ]; do
+      # No answer means that libvirtd is starting again, not that the machine
+      # has stopped.
+      while [ "$(virsh -q domstate ${name} 2>/dev/null || echo running)" = running ]; do
         sleep 2
       done
       ${
