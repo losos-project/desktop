@@ -6,6 +6,7 @@
   imports = [
     ./base.nix
     ./boot.nix
+    ./login-health.nix
     ./limine.nix
     ./limine-release.nix
     ./uki-files.nix
