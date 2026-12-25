@@ -56,8 +56,8 @@ impl Encoder {
     ) -> Option<Self> {
         let sink = Box::into_raw(Box::new(Sink {
             window,
-            width: width as u32,
-            height: height as u32,
+            width: u32::try_from(width).unwrap_or(u32::MAX),
+            height: u32::try_from(height).unwrap_or(u32::MAX),
             hub,
             keyframe,
             sent: AtomicBool::new(false),

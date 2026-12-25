@@ -6,6 +6,7 @@ use app_server_core::{Hub, Tracked};
 use app_windows_protocol::WindowInfo;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchRetained};
+use num_traits::ToPrimitive;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{sel, AllocAnyThread};
@@ -23,7 +24,7 @@ use super::FPS;
 
 /// One window's stream and what encodes it.
 pub(super) struct Stream {
-    stream: Retained<SCStream>,
+    capture: Retained<SCStream>,
     pub(super) output: Retained<WindowOutput>,
     /// The size in pixels the stream was last configured for.
     pub(super) width: usize,
@@ -45,9 +46,9 @@ impl Stream {
             self.source = source;
             let config = configuration(width, height, source);
             unsafe {
-                self.stream
-                    .updateConfiguration_completionHandler(&config, None)
-            };
+                self.capture
+                    .updateConfiguration_completionHandler(&config, None);
+            }
         }
     }
 }
@@ -69,7 +70,10 @@ fn cut(info: &WindowInfo, display: CGRect) -> CGRect {
 
 /// A window's size in pixels, even, as 4:2:0 video needs.
 fn pixel_size(info: &WindowInfo) -> (usize, usize) {
-    let even = |v: f64| ((v * info.scale).round() as usize + 1) & !1;
+    let even = |v: f64| {
+        let pixels = (v * info.scale).round().to_usize().unwrap_or(0);
+        pixels.saturating_add(1) & !1
+    };
     (even(info.width).max(2), even(info.height).max(2))
 }
 
@@ -156,7 +160,7 @@ pub(super) fn start(
         });
         stream.startCaptureWithCompletionHandler(Some(&started));
         Ok(Stream {
-            stream,
+            capture: stream,
             output,
             width,
             height,
@@ -167,7 +171,7 @@ pub(super) fn start(
 }
 
 pub(super) fn stop(stream: &Stream) {
-    unsafe { stream.stream.stopCaptureWithCompletionHandler(None) };
+    unsafe { stream.capture.stopCaptureWithCompletionHandler(None) };
     stream.output.close();
 }
 

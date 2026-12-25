@@ -106,7 +106,7 @@ fn icon(path: &Path) -> Option<String> {
             height: ICON,
         },
     };
-    let cg = unsafe { image.CGImageForProposedRect_context_hints(&mut rect, None, None) }?;
+    let cg = unsafe { image.CGImageForProposedRect_context_hints(&raw mut rect, None, None) }?;
     let rep = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), &cg);
     let png = unsafe {
         rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())

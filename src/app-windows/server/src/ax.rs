@@ -4,7 +4,7 @@
 //! Accessibility knows windows as elements of their app, not by the window
 //! server's numbers; `_AXUIElementGetWindow` gives an element's number. It
 //! is private, and every window manager for macOS (Rectangle, yabai,
-//! AltTab) relies on it, for want of any public way to do the same.
+//! `AltTab`) relies on it, for want of any public way to do the same.
 
 mod menu;
 
@@ -30,7 +30,7 @@ fn attribute(element: &AXUIElement, name: &str) -> Option<CFRetained<CFType>> {
     if error != AXError::Success || value.is_null() {
         return None;
     }
-    Some(unsafe { CFRetained::from_raw(NonNull::new_unchecked(value as *mut CFType)) })
+    Some(unsafe { CFRetained::from_raw(NonNull::new_unchecked(value.cast_mut())) })
 }
 
 fn children(element: &AXUIElement, name: &str) -> Vec<CFRetained<AXUIElement>> {
@@ -47,14 +47,14 @@ fn children(element: &AXUIElement, name: &str) -> Vec<CFRetained<AXUIElement>> {
 fn string(element: &AXUIElement, name: &str) -> Option<String> {
     attribute(element, name)?
         .downcast_ref::<CFString>()
-        .map(|s| s.to_string())
+        .map(ToString::to_string)
 }
 
 fn window(pid: i32, id: u32) -> Option<CFRetained<AXUIElement>> {
     let app = unsafe { AXUIElement::new_application(pid) };
     children(&app, "AXWindows").into_iter().find(|w| {
         let mut number = 0u32;
-        let found = unsafe { _AXUIElementGetWindow(w, &mut number) };
+        let found = unsafe { _AXUIElementGetWindow(w, &raw mut number) };
         found == AXError::Success && number == id
     })
 }

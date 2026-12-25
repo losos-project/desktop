@@ -10,7 +10,7 @@
 //! captured alone with ScreenCaptureKit, whatever covers it on macOS's own
 //! screen, and encoded to H.264 by VideoToolbox, on the Mac's media engine
 //! where it has one. Input comes back as Linux key codes and pointer
-//! positions in the window, and goes in through CGEvent; windows are raised,
+//! positions in the window, and goes in through `CGEvent`; windows are raised,
 //! resized and closed, and their menus read and picked, through
 //! Accessibility. A file the host sends, such as an installer downloaded
 //! there, lands in Downloads and opens.
