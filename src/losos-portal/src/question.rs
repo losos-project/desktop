@@ -50,7 +50,12 @@ impl Question<'_> {
     fn asked_by(&self, machine: &str, fields: &mut [Value<'static>]) -> zbus::Result<()> {
         match (self.interface, self.method) {
             // (handle, app_id, parent_window, title, and so on)
-            (FILE_CHOOSER | ACCESS, _) => Self::name(machine, fields, 3),
+            (ACCESS, _) => Self::name(machine, fields, 3),
+            // The same, then options.
+            (FILE_CHOOSER, _) => {
+                Self::name(machine, fields, 3)?;
+                Self::files(fields)
+            }
             // (handle, app_id, parent_window, options)
             (ACCOUNT, _) => Self::account(machine, fields),
             (SCREENSHOT, method) => {
@@ -95,6 +100,37 @@ impl Question<'_> {
         fields[1] = Value::from("");
         fields[3] = Value::from(options);
         Ok(())
+    }
+
+    /// A file dialog opens where the person left it, not where a machine
+    /// says, and a name a machine gives is a name and no way elsewhere.
+    fn files(fields: &mut [Value<'static>]) -> zbus::Result<()> {
+        let mut options = Self::options(fields, 4)?;
+        options.remove("current_folder");
+        options.remove("current_file");
+        let named = match options.get("current_name") {
+            Some(Value::Str(name)) => name.is_empty() || Self::plain(name.as_bytes()),
+            other => other.is_none(),
+        };
+        // The dialog asks only for a folder and never shows these, so a
+        // hidden file is refused as well.
+        let hidden = match options.get("files") {
+            Some(files) => Vec::<Vec<u8>>::try_from(files.try_clone()?)?
+                .iter()
+                .map(|name| name.split(|byte| *byte == 0).next().unwrap_or_default())
+                .any(|name| name.starts_with(b".") || !Self::plain(name)),
+            None => false,
+        };
+        if !named || hidden {
+            return Err(Self::refused("not a file name a machine may give"));
+        }
+        fields[4] = Value::from(options);
+        Ok(())
+    }
+
+    /// Whether `name` is one part of a path.
+    fn plain(name: &[u8]) -> bool {
+        !matches!(name, b"" | b"." | b"..") && !name.contains(&b'/')
     }
 
     /// Puts the machine's name before the text in field `at`.
