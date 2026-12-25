@@ -80,7 +80,7 @@ fn leaves_local_and_already_locked_accounts_alone() {
         ("me".into(), home("elsewhere", &["wheel"], false)),
         ("dan".into(), home("office", &[], true)),
     ];
-    assert!(plan(&joined(), &[], &homes).is_empty());
+    assert_eq!(plan(&joined(), &[], &homes), []);
 }
 
 #[test]

@@ -154,7 +154,7 @@ mod tests {
         assert_eq!(kept("other"), ["sea.png"]);
         // One without end leaves nothing, not even a part of it.
         assert!(Picture::receive(&home, "work", "c.png", &mut io::repeat(0)).is_err());
-        assert!(kept("work").is_empty());
+        assert_eq!(kept("work"), [""; 0]);
         std::fs::remove_dir_all(&home).unwrap();
     }
 }

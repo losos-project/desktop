@@ -74,7 +74,7 @@ fn ignores_questions_and_garbage() {
     let mut cut = response();
     cut.truncate(cut.len() - 3);
     answers.read(&cut);
-    assert!(answers.adverts().is_empty());
+    assert_eq!(answers.adverts(), []);
 }
 
 #[test]

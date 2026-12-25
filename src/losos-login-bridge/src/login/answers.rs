@@ -123,7 +123,7 @@ mod tests {
         assert_eq!(person_from_headers(|_| None), None);
         let bare = person_from_headers(|n| (n == "remote-user").then_some("bob")).unwrap();
         assert_eq!(bare.display_name, "bob");
-        assert!(bare.groups.is_empty());
+        assert_eq!(bare.groups, [""; 0]);
     }
 
     #[test]

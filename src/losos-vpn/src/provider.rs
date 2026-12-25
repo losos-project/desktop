@@ -163,7 +163,7 @@ mod tests {
         for p in Provider::ALL {
             assert_eq!(p.id().parse::<Provider>(), Ok(p));
             assert!(p.config_page().starts_with("https://"));
-            assert!(!p.sources().is_empty());
+            assert_ne!(p.sources(), [""; 0]);
         }
         assert_eq!(" Mullvad ".parse(), Ok(Provider::Mullvad));
         assert!("expressvpn".parse::<Provider>().is_err());

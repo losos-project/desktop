@@ -68,7 +68,7 @@ fn ports_that_could_inject_are_left_out() {
         "",
         "<interface type='network'><target dev='vnet0 } ; flush ruleset'/></interface><interface type='user'/>",
     );
-    assert!(read(&xml).unwrap().ports.is_empty());
+    assert_eq!(read(&xml).unwrap().ports, [""; 0]);
     assert!(is_port("vnet12"));
     assert!(!is_port("a-very-long-name0"));
     assert!(!is_port("\"vnet\""));

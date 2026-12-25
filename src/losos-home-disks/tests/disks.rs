@@ -28,7 +28,7 @@ fn only_this_systems_disks_are_joined() {
     assert_eq!(Blocks::tag(ESP).as_deref(), Some(TAG));
     assert!(TAG.len() <= 36);
     assert_eq!(names("nvme0n1"), ["sda1", "sdb1"]);
-    assert!(names("sdc").is_empty());
+    assert_eq!(names("sdc"), [""; 0]);
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn repart_is_told_only_when_there_are_more_disks() {
         layout(disk).write(&others, &out).unwrap();
         others
     };
-    assert!(write("sdc").is_empty());
+    assert_eq!(write("sdc"), [""; 0]);
     assert!(!out.exists());
 
     assert_eq!(write("nvme0n1"), ["sda", "sdb"]);

@@ -73,6 +73,6 @@ mod tests {
 
     #[test]
     fn nothing_listed_is_nothing_running() {
-        assert!(running("").is_empty());
+        assert_eq!(running(""), [""; 0]);
     }
 }
