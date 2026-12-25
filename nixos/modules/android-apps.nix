@@ -55,7 +55,7 @@
       wants = [ "android-app-support-apps.service" ];
       # The emulator draws on the GPU through Xwayland's GLX, so it starts
       # once xwayland-satellite has put DISPLAY into the user manager's
-      # environment (android-app-support.sh, cmd_emulator).
+      # environment (pixel.sh, cmd_emulator).
       after = [ "xwayland-satellite.service" ];
       serviceConfig = {
         Type = "exec";
