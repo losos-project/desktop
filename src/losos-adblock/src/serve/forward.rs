@@ -7,6 +7,7 @@ use std::time::Duration;
 use tracing::debug;
 
 use super::state::Shared;
+use crate::dns::framed;
 use crate::upstreams::forced;
 
 /// How long one upstream gets before the next is tried.
@@ -60,8 +61,7 @@ fn forward_tcp(upstream: SocketAddr, query: &[u8]) -> io::Result<Vec<u8>> {
     let mut stream = TcpStream::connect_timeout(&upstream, UPSTREAM_TIMEOUT)?;
     stream.set_read_timeout(Some(UPSTREAM_TIMEOUT))?;
     stream.set_write_timeout(Some(UPSTREAM_TIMEOUT))?;
-    stream.write_all(&(query.len() as u16).to_be_bytes())?;
-    stream.write_all(query)?;
+    stream.write_all(&framed(query)?)?;
     read_tcp_message(&mut stream)
 }
 

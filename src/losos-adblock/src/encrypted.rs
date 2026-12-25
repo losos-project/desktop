@@ -45,7 +45,7 @@ const IDLE: usize = 8;
 /// How long a server that failed is asked only after the others: a
 /// network that blocks port 853 would otherwise cost every query the
 /// connect timeout before the next server is tried.
-const REST: Duration = Duration::from_secs(60);
+const REST: Duration = Duration::from_mins(1);
 
 /// How a server is spoken to.
 #[derive(Debug, PartialEq, Eq)]
@@ -116,19 +116,18 @@ impl Server {
         wire[0] = 0;
         wire[1] = 0;
         let kept = self.idle.lock().ok().and_then(|mut idle| idle.pop());
-        let mut reply = match kept {
-            Some(mut tls) => match self.exchange(&mut tls, &wire) {
+        let mut reply = if let Some(mut tls) = kept {
+            match self.exchange(&mut tls, &wire) {
                 Ok(reply) => Ok((reply, tls)),
                 Err(error) => {
                     debug!(url = %self.url, %error, "kept connection failed; reconnecting");
                     let mut tls = self.connect()?;
                     self.exchange(&mut tls, &wire).map(|reply| (reply, tls))
                 }
-            },
-            None => {
-                let mut tls = self.connect()?;
-                self.exchange(&mut tls, &wire).map(|reply| (reply, tls))
             }
+        } else {
+            let mut tls = self.connect()?;
+            self.exchange(&mut tls, &wire).map(|reply| (reply, tls))
         }
         .map(|((reply, keep), tls)| {
             if keep {

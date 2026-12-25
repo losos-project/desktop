@@ -3,12 +3,13 @@
 use serde_json::{json, Value};
 
 /// One Varlink call: its JSON and the NUL that ends a message.
-pub fn frame(method: &str, parameters: Value, more: bool) -> Vec<u8> {
+#[must_use]
+pub fn frame(method: &str, parameters: &Value, more: bool) -> Vec<u8> {
     let mut call = json!({ "method": method, "parameters": parameters });
     if more {
         call["more"] = Value::Bool(true);
     }
-    let mut bytes = serde_json::to_vec(&call).expect("a JSON value serializes");
+    let mut bytes = call.to_string().into_bytes();
     bytes.push(0);
     bytes
 }
@@ -22,6 +23,10 @@ pub struct Reply {
 
 /// Parses one message, without its NUL. A Varlink error becomes `Err` with
 /// its name and parameters, so the caller can say what resolved refused.
+///
+/// # Errors
+///
+/// When the message is a Varlink error, or not JSON.
 pub fn parse_reply(message: &[u8]) -> Result<Reply, String> {
     let value: Value =
         serde_json::from_slice(message).map_err(|e| format!("not a Varlink reply: {e}"))?;
@@ -48,7 +53,7 @@ mod tests {
     fn frames_a_call_with_more() {
         let bytes = frame(
             "io.systemd.Resolve.BrowseServices",
-            json!({"type": BOX_TYPE, "domain": DOMAIN}),
+            &json!({"type": BOX_TYPE, "domain": DOMAIN}),
             true,
         );
         assert_eq!(bytes.last(), Some(&0));
@@ -56,7 +61,7 @@ mod tests {
         assert_eq!(call["method"], "io.systemd.Resolve.BrowseServices");
         assert_eq!(call["parameters"]["type"], "_losos._tcp");
         assert_eq!(call["more"], true);
-        let once = frame("io.systemd.Resolve.ResolveService", json!({}), false);
+        let once = frame("io.systemd.Resolve.ResolveService", &json!({}), false);
         let call: Value = serde_json::from_slice(&once[..once.len() - 1]).unwrap();
         assert!(call.get("more").is_none());
     }

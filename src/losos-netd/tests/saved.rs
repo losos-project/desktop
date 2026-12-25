@@ -1,4 +1,4 @@
-//! Saved networks, kept, imported and handed to wpa_supplicant.
+//! Saved networks, kept, imported and handed to `wpa_supplicant`.
 
 use losos_netd::saved::*;
 

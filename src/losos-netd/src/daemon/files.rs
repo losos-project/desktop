@@ -2,6 +2,7 @@
 //! first look, and the networks the host had saved.
 
 use std::io;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use losos_netd::saved::{self, Saved};
@@ -17,11 +18,10 @@ pub(super) fn read(path: impl AsRef<Path>) -> Option<String> {
 }
 
 pub(super) fn state_dir(config: &Config) -> PathBuf {
-    config
-        .state_disk
-        .as_ref()
-        .map(|(_, path)| path.join("connections"))
-        .unwrap_or_else(|| PathBuf::from("/run/losos-netd/connections"))
+    config.state_disk.as_ref().map_or_else(
+        || PathBuf::from("/run/losos-netd/connections"),
+        |(_, path)| path.join("connections"),
+    )
 }
 
 /// The files and setup the daemon needs before its first look.
@@ -40,7 +40,6 @@ pub fn prepare() -> io::Result<()> {
         hook,
         format!("#!/bin/sh\nexec {} dhcp \"$@\"\n", exe.display()),
     )?;
-    use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(hook, std::fs::Permissions::from_mode(0o755))?;
     std::fs::write(
         "/run/losos-netd/wpa_supplicant.conf",

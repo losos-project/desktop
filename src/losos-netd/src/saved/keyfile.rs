@@ -13,7 +13,7 @@ impl Saved {
         for line in text.lines() {
             let line = line.trim();
             if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-                section = name.to_owned();
+                name.clone_into(&mut section);
             } else if let Some((k, v)) = line.split_once('=') {
                 get.insert(format!("{section}.{}", k.trim()), v.to_owned());
             }
@@ -38,7 +38,7 @@ impl Saved {
         Some(Self {
             uuid: get.get("connection.uuid")?.clone(),
             name: get.get("connection.id").cloned().unwrap_or_default(),
-            ssid: keyfile_ssid(get.get("wifi.ssid")?)?,
+            ssid: keyfile_ssid(get.get("wifi.ssid")?),
             key_mgmt,
             pmf: pmf.into(),
             psk: get.get("wifi-security.psk").cloned().unwrap_or_default(),
@@ -47,20 +47,10 @@ impl Saved {
 }
 
 /// A keyfile's SSID: the text itself, or `a;b;c;` decimal bytes.
-fn keyfile_ssid(value: &str) -> Option<Vec<u8>> {
-    if value.ends_with(';')
-        && value
-            .split(';')
-            .filter(|p| !p.is_empty())
-            .all(|p| p.parse::<u8>().is_ok())
-    {
-        return Some(
-            value
-                .split(';')
-                .filter(|p| !p.is_empty())
-                .map(|p| p.parse().unwrap())
-                .collect(),
-        );
+fn keyfile_ssid(value: &str) -> Vec<u8> {
+    let numbers = value.split(';').filter(|p| !p.is_empty());
+    match numbers.map(str::parse).collect::<Result<Vec<u8>, _>>() {
+        Ok(bytes) if value.ends_with(';') => bytes,
+        _ => value.as_bytes().to_vec(),
     }
-    Some(value.as_bytes().to_vec())
 }

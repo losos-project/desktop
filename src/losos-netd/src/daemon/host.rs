@@ -9,7 +9,7 @@ use tracing::info;
 use super::dhcp::DHCP_DIR;
 use super::files::read;
 use super::link::Kind;
-use super::{tunnels, State};
+use super::{tunnels, State, Way};
 
 /// The forwarder's servers (losos-adblock serve's override).
 const UPSTREAMS: &str = "/run/losos-adblock/upstreams";
@@ -36,7 +36,7 @@ impl State {
                 self.changed(format!("schizo mode {}", if schizo { "on" } else { "off" }));
             }
         }
-        self.tor_routed = schizo && self.route_schizo();
+        self.tor = Way::new(schizo && self.route_schizo());
         self.follow_vpn(vpn);
         let host_upstreams = host
             .as_ref()
@@ -72,7 +72,7 @@ impl State {
         };
         let text: String = servers
             .iter()
-            .map(|s| format!("nameserver {s}\n"))
+            .flat_map(|s| ["nameserver ", s, "\n"])
             .collect();
         if text != self.upstreams {
             let _ = std::fs::create_dir_all("/run/losos-adblock");

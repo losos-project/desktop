@@ -102,7 +102,8 @@ fn password_for(dir: &Path, uuid: &str) -> Result<String> {
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    let digits: Vec<String> = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    digits.concat()
 }
 
 /// In the LosOS boxes machine: asks the host for the keyring's password and

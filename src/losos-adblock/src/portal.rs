@@ -20,6 +20,8 @@ use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::time::Duration;
 
+use crate::dns;
+
 /// GNOME's connectivity check: the host, the path, and the body it serves
 /// when nothing is in the way.
 pub const CHECK_HOST: &str = "nmcheck.gnome.org";
@@ -55,12 +57,8 @@ pub fn check(servers: &[SocketAddr]) -> Network {
 
 /// The first IPv4 address `server` gives for `name`, over plain UDP.
 fn lookup(server: SocketAddr, name: &str) -> io::Result<Option<Ipv4Addr>> {
-    let mut query = vec![0x4c, 0x6f, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
-    for label in name.split('.') {
-        query.push(label.len() as u8);
-        query.extend_from_slice(label.as_bytes());
-    }
-    query.extend_from_slice(&[0, 0, 1, 0, 1]);
+    let query = dns::query([0x4c, 0x6f], name, dns::TYPE_A)
+        .ok_or_else(|| io::Error::other("a label of the name is too long"))?;
     let bind: SocketAddr = if server.is_ipv4() {
         "0.0.0.0:0".parse().unwrap()
     } else {

@@ -32,7 +32,7 @@ impl State {
                     if !ip(&["link", "set", "dev", &name, "name", &link.name]) {
                         continue;
                     }
-                    name = link.name.clone();
+                    name.clone_from(&link.name);
                 }
                 present.push(name.clone());
                 if !self.links.contains_key(&name) {

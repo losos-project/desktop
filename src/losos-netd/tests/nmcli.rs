@@ -145,7 +145,7 @@ fn prints_like_nmcli() {
             ("DEVICE", "eth0".into()),
             ("TYPE", "ethernet".into()),
             ("STATE", "unavailable".into()),
-            ("CONNECTION", "".into()),
+            ("CONNECTION", String::new()),
         ],
     ];
     let terse = Output {

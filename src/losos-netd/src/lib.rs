@@ -5,7 +5,7 @@
 //! programs it starts.
 //!
 //! The pieces that are pure text, and tested as such, are here: nmcli's
-//! language ([`nmcli`]), the saved networks ([`saved`]), wpa_supplicant's
+//! language ([`nmcli`]), the saved networks ([`saved`]), `wpa_supplicant`'s
 //! answers ([`wpa`]), the machine's configuration ([`Config`]), and the
 //! edge its traffic leaves through ([`edge`], [`dnssd`]) with what holds it
 //! to that edge or to a VPN ([`guard`], [`vpn`]).
@@ -70,6 +70,10 @@ pub struct Config {
 }
 
 impl Config {
+    /// Reads the configuration's text.
+    ///
+    /// # Errors
+    /// Names the line that is not understood.
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut config = Config {
             schizo_table: 152,
@@ -93,14 +97,14 @@ impl Config {
                 ["gateway", address] => config.gateway = Some((*address).into()),
                 ["vpn-gateway", address] => config.vpn_gateway = Some((*address).into()),
                 ["schizo-table", table] => {
-                    config.schizo_table = table.parse().map_err(|_| bad())?
+                    config.schizo_table = table.parse().map_err(|_| bad())?;
                 }
                 ["nft-base", path] => config.nft_base = Some(path.into()),
                 ["nft-on", path] => config.nft_on = Some(path.into()),
                 ["nft-off", path] => config.nft_off = Some(path.into()),
                 ["host", path] => config.host = Some(path.into()),
                 ["state-disk", device, path] => {
-                    config.state_disk = Some((device.into(), path.into()))
+                    config.state_disk = Some((device.into(), path.into()));
                 }
                 ["share", tag, path] => config.shares.push(Share {
                     tag: (*tag).into(),
@@ -116,12 +120,14 @@ impl Config {
     }
 
     /// The link with `role`.
+    #[must_use]
     pub fn link(&self, role: &str) -> Option<&StaticLink> {
         self.links.iter().find(|l| l.role == role)
     }
 }
 
 /// The DNS servers in resolv.conf-style `nameserver` lines.
+#[must_use]
 pub fn nameservers(text: &str) -> Vec<String> {
     text.lines()
         .filter_map(|line| line.trim().strip_prefix("nameserver"))

@@ -5,7 +5,7 @@ use crate::rules::{self, Blocklist};
 #[test]
 fn slugs_are_safe_and_distinct() {
     let a = slug("https://easylist.to/easylist/easylist.txt");
-    assert!(a.starts_with("easylist-to-easylist-easylist-txt-"));
+    assert_eq!(a, "easylist-to-easylist-easylist-txt-733860e3");
     assert!(a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
     assert_ne!(a, slug("https://easylist.to/easylist/easylist.txt?x"));
 }

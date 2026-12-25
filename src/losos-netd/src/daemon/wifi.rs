@@ -1,7 +1,8 @@
-//! A Wi-Fi card's look: scanning, joining the strongest saved network in reach,
-//! and noticing when a join fails or a network goes.
+//! A Wi-Fi card's look: scanning, its MAC address and its association. The
+//! networks it joins and loses are `join`'s.
 
-use std::io;
+mod join;
+
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -11,39 +12,35 @@ use losos_netd::wpa::{self, Control};
 use tracing::warn;
 
 use super::dhcp::{spawn_dhcp, DHCP_DIR};
+use super::link::Link;
 use super::programs::{ip, stop};
 use super::State;
+pub(super) use join::join;
+use join::Change;
 
-/// How long a Wi-Fi join gets before it counts as failed: association, the
-/// handshake, DHCP. A wrong passphrase is a handshake that never ends.
-const JOIN_TIME: Duration = Duration::from_secs(40);
 /// How long a network that failed to join is left out of joining by
 /// itself, so a wrong saved passphrase is not retried in a loop.
-const FAILED_PAUSE: Duration = Duration::from_secs(120);
+const FAILED_PAUSE: Duration = Duration::from_mins(2);
 /// How often a Wi-Fi card that is not connected is asked to scan.
 const SCAN_EVERY: Duration = Duration::from_secs(30);
 
 impl State {
     pub(super) fn wifi(&mut self, name: &str) {
-        let radio = self.radio;
         let schizo = self.schizo_on();
-        let saved: Vec<Saved> = self.all_saved().cloned().collect();
         let now = Instant::now();
         self.failed
             .retain(|_, at| now.duration_since(*at) < FAILED_PAUSE);
-        let failed: Vec<String> = self.failed.keys().cloned().collect();
+        // The networks to join by itself, without those that just failed.
+        let saved: Vec<Saved> = self
+            .all_saved()
+            .filter(|s| !self.failed.contains_key(&s.uuid))
+            .cloned()
+            .collect();
         let Some(link) = self.links.get_mut(name) else {
             return;
         };
-        if !radio {
-            if link.wpa.is_some() {
-                stop(&mut link.dhcp);
-                stop(&mut link.wpa);
-                ip(&["-4", "addr", "flush", "dev", name]);
-                ip(&["link", "set", "dev", name, "down"]);
-                link.wifi = None;
-                link.scan.clear();
-            }
+        if !self.radio {
+            link.radio_off(name);
             return;
         }
         if link.wpa.is_none() {
@@ -55,97 +52,77 @@ impl State {
             return;
         };
         if link.random_mac != schizo {
-            let flag = if schizo { "1" } else { "0" };
-            let _ = control.ok(&format!("SET preassoc_mac_addr {flag}"));
-            let _ = control.ok(&format!("SET mac_addr {flag}"));
-            link.random_mac = schizo;
-            // The join in progress, if any, starts again with the address.
-            if link.wifi.is_some() {
-                let _ = control.ok("DISCONNECT");
-                let _ = control.ok("RECONNECT");
-            }
+            link.set_random_mac(&control, schizo);
         }
         if let Ok(results) = control.request("SCAN_RESULTS") {
             link.scan = wpa::parse_scan(&results);
         }
         let status = control.request("STATUS").unwrap_or_default();
         let completed = wpa::status_value(&status, "wpa_state") == Some("COMPLETED");
-        let mut events = Vec::new();
-        if completed != link.carrier {
-            link.carrier = completed;
-            if completed {
-                link.dhcp = spawn_dhcp(name);
-            } else {
-                stop(&mut link.dhcp);
-                ip(&["-4", "addr", "flush", "dev", name]);
-                let _ = std::fs::remove_file(Path::new(DHCP_DIR).join(name));
-            }
-            events.push(format!(
-                "{name}: {}",
-                if completed {
-                    "associated"
-                } else {
-                    "disassociated"
-                }
-            ));
+        let associated = (completed != link.carrier).then(|| link.set_associated(name, completed));
+        let change = if link.wifi.is_some() {
+            link.follow_join(&control, completed)
+        } else if link.held {
+            None
+        } else {
+            link.join_best(&control, &saved, schizo)
+        };
+        link.scan_when_due(&control);
+        if let Some(Change::Failed(uuid)) = &change {
+            self.failed.insert(uuid.clone(), Instant::now());
         }
-        match &mut link.wifi {
-            Some((uuid, since, joined)) => {
-                if completed && link.ipv4.is_some() {
-                    link.lost = None;
-                    if !*joined {
-                        *joined = true;
-                        events.push(format!("{name}: joined"));
-                    }
-                } else if !*joined && since.elapsed() > JOIN_TIME {
-                    let uuid = uuid.clone();
-                    let _ = control.ok("DISCONNECT");
-                    let _ = control.request("REMOVE_NETWORK all");
-                    link.wifi = None;
-                    self.failed.insert(uuid, Instant::now());
-                    events.push(format!("{name}: could not join"));
-                } else if *joined && !completed {
-                    // Lost: wpa_supplicant looks for it again by itself, and
-                    // if it has not found it in a join's time, the next look
-                    // picks the best network there is. Not a failure, so it
-                    // is not left out.
-                    if link.lost.get_or_insert_with(Instant::now).elapsed() > JOIN_TIME {
-                        let _ = control.request("REMOVE_NETWORK all");
-                        link.wifi = None;
-                        link.lost = None;
-                        events.push(format!("{name}: lost the network"));
-                    }
-                }
-            }
-            None if !link.held => {
-                // Joins the strongest saved network in reach by itself.
-                let best = link
-                    .scan
-                    .iter()
-                    .filter_map(|ap| {
-                        let s = saved
-                            .iter()
-                            .find(|s| s.ssid == ap.ssid && !failed.contains(&s.uuid))?;
-                        Some((ap.signal, s.clone()))
-                    })
-                    .max_by_key(|(signal, _)| *signal);
-                if let Some((_, network)) = best {
-                    if join(&control, &network, schizo).is_ok() {
-                        link.wifi = Some((network.uuid.clone(), Instant::now(), false));
-                        events.push(format!("{name}: joining {}", network.name));
-                    }
-                }
-            }
-            None => {}
+        for event in associated.into_iter().chain(change.map(|c| c.text())) {
+            self.changed(format!("{name}: {event}"));
         }
-        if link.wifi.as_ref().is_none_or(|(_, _, joined)| !*joined)
-            && link.last_scan.is_none_or(|t| t.elapsed() > SCAN_EVERY)
-        {
+    }
+}
+
+impl Link {
+    /// Stops everything on the card, while the radio is off.
+    fn radio_off(&mut self, name: &str) {
+        if self.wpa.is_some() {
+            stop(&mut self.dhcp);
+            stop(&mut self.wpa);
+            ip(&["-4", "addr", "flush", "dev", name]);
+            ip(&["link", "set", "dev", name, "down"]);
+            self.wifi = None;
+            self.scan.clear();
+        }
+    }
+
+    /// Has `wpa_supplicant` use a random MAC address, or the card's own.
+    fn set_random_mac(&mut self, control: &Control, random: bool) {
+        let flag = if random { "1" } else { "0" };
+        let _ = control.ok(&format!("SET preassoc_mac_addr {flag}"));
+        let _ = control.ok(&format!("SET mac_addr {flag}"));
+        self.random_mac = random;
+        // The join in progress, if any, starts again with the address.
+        if self.wifi.is_some() {
+            let _ = control.ok("DISCONNECT");
+            let _ = control.ok("RECONNECT");
+        }
+    }
+
+    /// Asks for an address once the card is associated, and gives up the one
+    /// it had once it is not. What it returns is for `nmcli monitor`.
+    fn set_associated(&mut self, name: &str, associated: bool) -> String {
+        self.carrier = associated;
+        if associated {
+            self.dhcp = spawn_dhcp(name);
+            return "associated".to_owned();
+        }
+        stop(&mut self.dhcp);
+        ip(&["-4", "addr", "flush", "dev", name]);
+        let _ = std::fs::remove_file(Path::new(DHCP_DIR).join(name));
+        "disassociated".to_owned()
+    }
+
+    /// Scans now and then while no network is joined.
+    fn scan_when_due(&mut self, control: &Control) {
+        let joined = matches!(self.wifi, Some((_, _, true)));
+        if !joined && self.last_scan.is_none_or(|t| t.elapsed() > SCAN_EVERY) {
             let _ = control.request("SCAN");
-            link.last_scan = Some(Instant::now());
-        }
-        for event in events {
-            self.changed(event);
+            self.last_scan = Some(Instant::now());
         }
     }
 }
@@ -164,20 +141,4 @@ fn spawn_wpa(name: &str) -> Option<Child> {
         .spawn()
         .map_err(|e| warn!(name, error = %e, "cannot start wpa_supplicant"))
         .ok()
-}
-
-/// Has wpa_supplicant join `network`, and nothing else.
-pub(super) fn join(control: &Control, network: &Saved, schizo: bool) -> io::Result<()> {
-    let _ = control.request("REMOVE_NETWORK all");
-    let id = control.request("ADD_NETWORK")?.trim().to_owned();
-    if id.parse::<u32>().is_err() {
-        return Err(io::Error::other(format!("wpa_supplicant: {id}")));
-    }
-    for (key, value) in network.wpa_settings() {
-        control.ok(&format!("SET_NETWORK {id} {key} {value}"))?;
-    }
-    if schizo {
-        control.ok(&format!("SET_NETWORK {id} mac_addr 1"))?;
-    }
-    control.ok(&format!("SELECT_NETWORK {id}"))
 }

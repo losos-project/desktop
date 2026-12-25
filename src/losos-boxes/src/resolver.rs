@@ -37,7 +37,7 @@ impl Varlink {
         self.reader.get_ref().try_clone().into_diagnostic()
     }
 
-    pub(super) fn send(&mut self, method: &str, parameters: Value, more: bool) -> Result<()> {
+    pub(super) fn send(&mut self, method: &str, parameters: &Value, more: bool) -> Result<()> {
         self.reader
             .get_mut()
             .write_all(&frame(method, parameters, more))
@@ -56,7 +56,7 @@ impl Varlink {
     }
 
     /// One call and its one reply.
-    pub(super) fn call(&mut self, method: &str, parameters: Value) -> Result<Value> {
+    pub(super) fn call(&mut self, method: &str, parameters: &Value) -> Result<Value> {
         self.send(method, parameters, false)?;
         match self.receive()? {
             Some(reply) => Ok(reply.parameters),

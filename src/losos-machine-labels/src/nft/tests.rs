@@ -73,8 +73,7 @@ fn nft_accepts_the_table_and_every_element_it_writes() {
     let have_nft = Command::new("nft")
         .args(["--version"])
         .output()
-        .map(|output| output.status.success())
-        .unwrap_or(false);
+        .is_ok_and(|output| output.status.success());
     if !have_nft {
         return;
     }
@@ -98,17 +97,14 @@ fn nft_accepts_the_table_and_every_element_it_writes() {
             .collect::<Vec<_>>(),
         &leases,
     ));
-    let mut forgotten = String::new();
-    forget(
-        &mut forgotten,
+    script.push_str(&forget(
         &machine.ports,
         &machine
             .macs
             .iter()
             .map(|(mac, port)| (port.clone(), mac.clone()))
             .collect::<Vec<_>>(),
-    );
-    script.push_str(&forgotten);
+    ));
     let mut nft = Command::new("nft")
         .args(["-c", "-f", "-"])
         .stdin(Stdio::piped())

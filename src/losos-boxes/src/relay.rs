@@ -132,10 +132,7 @@ fn relay_one(machine: vsock::VsockStream) -> Result<()> {
     let socket = UnixStream::connect(RESOLVE_SOCKET)
         .into_diagnostic()
         .wrap_err_with(|| format!("cannot reach systemd-resolved at {RESOLVE_SOCKET}"))?;
-    let (mut from_machine, mut to_machine) = (
-        machine.try_clone().into_diagnostic()?,
-        machine.try_clone().into_diagnostic()?,
-    );
+    let (mut from_machine, mut to_machine) = (machine.try_clone().into_diagnostic()?, machine);
     let (mut from_resolved, mut to_resolved) = (socket.try_clone().into_diagnostic()?, socket);
     // Either side hanging up ends both: a browse lasts until the machine
     // closes it, and resolved ends one when it restarts.
@@ -143,7 +140,7 @@ fn relay_one(machine: vsock::VsockStream) -> Result<()> {
         scope.spawn(|| {
             let _ = io::copy(&mut from_machine, &mut to_resolved);
             let _ = to_resolved.shutdown(Shutdown::Both);
-            let _ = machine.shutdown(Shutdown::Both);
+            let _ = from_machine.shutdown(Shutdown::Both);
         });
         let _ = io::copy(&mut from_resolved, &mut to_machine);
         let _ = to_machine.shutdown(Shutdown::Both);

@@ -34,8 +34,7 @@ pub(super) fn kill_switch(view: &View, schizo: bool) {
     let rules_present = Command::new("ip")
         .args(["-4", "rule", "show", "pref", &PREF_EDGE.to_string()])
         .output()
-        .map(|o| !o.stdout.is_empty())
-        .unwrap_or(false);
+        .is_ok_and(|o| !o.stdout.is_empty());
     if rules_present {
         return;
     }
@@ -60,7 +59,7 @@ pub(super) fn kill_switch(view: &View, schizo: bool) {
 }
 
 /// Everything of the edge's undone: the rules, the table and the tunnel.
-pub fn teardown(_up: &Option<String>) {
+pub fn teardown() {
     for pref in [PREF_LOCAL, PREF_EDGE] {
         let pref = pref.to_string();
         while ip(&["-4", "rule", "del", "pref", &pref]) {}

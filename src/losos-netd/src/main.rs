@@ -53,7 +53,7 @@ fn main() -> ExitCode {
         .without_time()
         .init();
 
-    let config_path = || args.get(1).map(String::as_str).unwrap_or(CONFIG);
+    let config_path = || args.get(1).map_or(CONFIG, String::as_str);
     let result = match command {
         Some("init") => init(config_path()),
         Some("daemon") => run_daemon(config_path()),

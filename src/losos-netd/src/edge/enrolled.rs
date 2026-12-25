@@ -24,7 +24,11 @@ impl Enrolled {
     /// "Through an edge"), when the edge has an onion to reach it by.
     #[must_use]
     pub fn chain_file(&self) -> Option<serde_json::Value> {
-        let onion = self.onion.as_deref().filter(|o| o.ends_with(".onion"))?;
+        let onion = self.onion.as_deref()?;
+        let (_, last) = onion.rsplit_once('.')?;
+        if last != "onion" {
+            return None;
+        }
         Some(serde_json::json!({
             "onion": onion,
             "port": self.onion_port,

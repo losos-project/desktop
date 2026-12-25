@@ -15,6 +15,7 @@ impl LososBox {
     /// A box at `host`, if `host` is a host name. Anything on the LAN can
     /// answer mDNS, and the name ends up on an `Exec` line, so only the
     /// characters a DNS name has get that far.
+    #[must_use]
     pub fn new(host: &str, port: u16, version: Option<&str>) -> Option<LososBox> {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
         let valid = !host.is_empty()
@@ -44,6 +45,7 @@ impl LososBox {
     /// The address of its admin pages, and of the box for `losos`, which
     /// pins whatever certificate the box serves there. By name rather than
     /// by address, as the handbook's links are, so it survives a new lease.
+    #[must_use]
     pub fn url(&self) -> String {
         match self.port {
             80 => format!("http://{}", self.host),
@@ -52,6 +54,7 @@ impl LososBox {
     }
 
     /// What the box calls itself: the name without `.local`.
+    #[must_use]
     pub fn name(&self) -> &str {
         self.host
             .strip_suffix(".local")
@@ -61,6 +64,7 @@ impl LososBox {
 
     /// The box at `url`, the address `losos hosts` lists for it, when its
     /// host is a host name.
+    #[must_use]
     pub fn at(url: &str) -> Option<LososBox> {
         let rest = url
             .strip_prefix("http://")
