@@ -91,17 +91,23 @@ also stops when you sign out, before homed locks your home.
 
 In the machine, `losos-agent-machine relay` serves derisk's agent socket,
 `$XDG_RUNTIME_DIR/derisk/agent.sock`, where `derisk mcp` and the Agent expect
-it. Each connection goes to the host over vsock, to a port numbered after the
-machine's address. There, `losos-agent-machine tools` runs in your session and
-accepts connections from your machine alone, by the kernel-stamped address. It
+it. Each connection carries one request to the host, over vsock port 365. A
+port below 1024 is root's alone, so no other account on the computer can listen
+there and answer your Agent in your place. systemd holds the port from boot and
+starts `losos-agent-machine deliver` for each connection. It finds out whose
+machine is asking from the kernel-stamped address, becomes that person, and
+passes the request to `losos-agent-tools.sock` in their runtime folder. A
+machine gets 16 connections at a time.
+
+`losos-agent-machine tools` listens on that socket in your session. It
 passes `state`, `dispatch`, `ask`, `tree`, `find`, `act`, `screenshot` and
 `input` to derisk, which still asks you on screen before anything destructive.
 It refuses menus, widgets, palette data and `choose`, which would let the
 machine put things on the desktop that look like the system's own.
 
 `src/losos-agent-machine` is both ends of all three channels.
-`nixos/guest/agent.nix` is the machine and `nixos/modules/agent.nix` the
-host's half.
+`nixos/guest/agent.nix` is the machine. `nixos/modules/agent.nix` is the host's
+half, with the tools channel in `agent-tools.nix`.
 
 ## Where it ships
 

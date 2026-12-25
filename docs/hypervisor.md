@@ -32,6 +32,11 @@ virt-manager all talk to `qemu:///system` and see the same machines.
   An installed computer that still has libvirt's range moves at its next boot.
   The firewall accepts only DHCP and DNS from machines on `virbr0`, and
   libvirt's nftables table masquerades their traffic.
+- Machines that still run when the PC shuts down are asked to shut down too, and
+  get two minutes for it. They start again with the PC. Their memory is never
+  written to disk, which is libvirt's default on NixOS: it holds sign-ins and
+  the keys of open disks, and root is only encrypted with a
+  [PIN](installer.md#asking-for-a-pin-at-startup).
 - `vhost_vsock` loads at boot. It is the host's end of each machine's
   virtio-vsock device, which carries the machines' windows.
 - waypipe is installed. The desktop runs `waypipe client` for each running

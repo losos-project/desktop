@@ -258,12 +258,44 @@ How an extension runs:
   call into a page's main frame, so each context collects messages and events
   by sending a request that the runtime answers once there is something to
   deliver.
+- Each extension has a secret of its own, which `api.js` carries only on that
+  extension's pages. A page has to show it to register, and a hidden view
+  registers only as the extension it was opened for, so no extension's page can
+  pass for another's and read its storage or messages.
 - A sandboxed extension page in a web page's frame, such as Bitwarden's menu in
   a login field, has an opaque origin, and WebKit won't let it load anything
   from the extension's scheme. Danube serves it with its scripts and style
   sheets inlined and adds the script hashes to its policy. When the page
   switches style sheet, for example to a theme, Danube swaps in that file
   inlined.
+
+What an extension may reach, which `access.rs` decides:
+
+- To run a script or add CSS in a page (`scripting.executeScript`, or Manifest
+  V2's `tabs.executeScript`), it needs a host permission for that page, or
+  `activeTab` and you pressing its button or shortcut there. That press covers
+  one tab at one site, and ends when the tab goes to another site or closes, or
+  the extension reloads. An extension that opens its own popup gets nothing
+  from it. The pages in `content_scripts` don't count. Only `http`, `https` and
+  `file` pages do, never an extension's, and Danube checks the page that runs,
+  not one still loading. A frame of a site the extension can't reach is left
+  out, or refuses the call that names it.
+- In Manifest V3, `scripting.*` needs the `scripting` permission too.
+  Registering a content script needs that permission in both versions, and a
+  host permission that covers every page the script is for. No content script
+  runs in an extension's pages.
+- It sees a tab's address and title only with the `tabs` permission, for pages
+  it can reach, or for its own pages. That holds for `tabs`, `windows`, events
+  and the sender of a message. In other tabs `url` and `title` are missing, as
+  in Chrome.
+- `webNavigation` and `downloads`, their events included, need the permission
+  of that name.
+- It can't open a `javascript:` address in a tab.
+
+Permissions the manifest calls optional count as given from the start.
+`permissions.request` never asks you: it answers whether the manifest lists
+what was asked for, optional or not. So read an extension's optional
+permissions as part of what you agree to by installing it.
 
 What an extension can't do here:
 
@@ -289,6 +321,12 @@ that site, once or remembered. Remembered answers are lines in
 `~/.config/danube/permissions` in the form `host kind allow|deny`, which you
 can edit or delete.
 
+A page that is on its way out can't ask. While the next address loads, the old
+page still runs, and Danube refuses its requests rather than put them under the
+next site's name. Its notifications keep the name of the site that sent them.
+When WebKit leaves it unclear which page a tab has, Danube refuses until the
+next load.
+
 ## Security keys
 
 WebKit builds Web Authentication only for Apple's ports, so on Linux a page
@@ -302,12 +340,14 @@ such as Proton, GitHub or your bank can register and use a security key:
 - `webauthn-bridge.js` runs in Danube's own world in the same frame, the only
   place the message handler exists, and relays calls and answers. Frames inside
   the page have no bridge, so an embedded site can't ask in the top site's
-  name.
-- `webauthn.rs` checks each call against the tab's address as WebKit knows it,
-  never what the page claims. The relying party must be the page's host or a
-  parent domain, never a public suffix such as `co.uk` or `github.io`. Then
-  Danube builds the client data and talks CTAP2, or CTAP1 for old U2F keys, to
-  every USB key, using Mozilla's `authenticator` crate from Firefox.
+  name. The bridge adds the origin of the page it is in; a page can't write
+  another there.
+- `webauthn.rs` compares that origin with the tab's address as WebKit knows it,
+  so a page that asks while the tab is already going elsewhere is refused. The
+  relying party must be the page's host or a parent domain, never a public
+  suffix such as `co.uk` or `github.io`. Then Danube builds the client data and
+  talks CTAP2, or CTAP1 for old U2F keys, to every USB key, using Mozilla's
+  `authenticator` crate from Firefox.
 
 A bar names the site and asks you to touch your key. If the key wants its PIN,
 the bar has a field and shows the remaining tries. **Cancel**, closing the tab

@@ -36,6 +36,15 @@ in
     # Windows 11 will not install without: libvirt runs an swtpm for each
     # such machine and keeps its state beside the machine's.
     qemu.swtpm.enable = true;
+    # Machines still running when the PC goes off are asked to shut down.
+    # NixOS has libvirt-guests write their memory to /var/lib/libvirt
+    # instead, on a root that only a PIN encrypts: a browser's sessions and
+    # the keys of open disks. All at once, and two minutes for those that do
+    # not listen, such as one still at its installer. They are started
+    # again with the PC, as before.
+    onShutdown = "shutdown";
+    parallelShutdown = 32;
+    shutdownTimeout = 120;
   };
 
   # libvirtd starts at boot, as NixOS has it, rather than only on its socket

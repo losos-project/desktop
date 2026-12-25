@@ -23,7 +23,7 @@ fn main() {
              #include <libswscale/swscale.h>\n",
         )
         .clang_args(includes.iter().map(|p| format!("-I{}", p.display())))
-        .allowlist_function("avcodec_.*|av_packet_.*|av_frame_.*|av_hwdevice_ctx_create|av_hwframe_transfer_data|av_buffer_(ref|unref)|av_log_set_level|av_strerror|sws_.*")
+        .allowlist_function("avcodec_.*|av_packet_.*|av_frame_.*|av_hwdevice_ctx_create|av_hwframe_transfer_data|av_buffer_(ref|unref)|av_image_get_buffer_size|av_log_set_level|av_strerror|sws_.*")
         .allowlist_type("AVCodecContext|AVPacket|AVFrame|AVPixelFormat|AVHWDeviceType|AVColorRange|SwsContext")
         .allowlist_var("AV_.*|SWS_.*|AVERROR_.*|FF_THREAD_.*")
         .newtype_enum("AVPixelFormat|AVHWDeviceType|AVCodecID|AVColorRange")

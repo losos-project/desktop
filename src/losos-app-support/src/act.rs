@@ -7,7 +7,7 @@ use std::{
 
 use crate::{
     choice::Choice, guest::Guest, monitor::Monitor, places::Places, puredarwin::PureDarwin,
-    room::Room, server::Server, tool::Tool,
+    room::Room, screen::Screen, server::Server, tool::Tool,
 };
 
 /// An order to a guest.
@@ -60,7 +60,10 @@ impl Act {
             Self::Screen => Self::screen(guest),
             Self::Ready if Server(guest).answers() => Ok(()),
             Self::Ready => Err(format!("{} is not ready", guest.name())),
-            Self::Wait => Self::wait(guest, Duration::from_secs(10), Duration::MAX),
+            Self::Wait => {
+                let answers = || Server(guest).answers();
+                Self::wait(guest, answers, Duration::from_secs(10), Duration::MAX)
+            }
             Self::Room => Room::check(guest),
         }
     }
@@ -91,15 +94,26 @@ impl Act {
     /// unit runs too: it hands the guest what a newer image brought.
     fn start(guest: Guest) -> Result<(), String> {
         Self::set_up(guest)?;
-        Self::wait(guest, Duration::from_secs(1), Duration::from_mins(5))
+        let answers = || Server(guest).answers();
+        Self::wait(
+            guest,
+            answers,
+            Duration::from_secs(1),
+            Duration::from_mins(5),
+        )
     }
 
-    /// Waits until the guest answers, looking every `pause`. One that fails
+    /// Waits until the guest is `there`, looking every `pause`. One that fails
     /// at once may never be seen running, only started once more.
-    fn wait(guest: Guest, pause: Duration, patience: Duration) -> Result<(), String> {
+    fn wait(
+        guest: Guest,
+        there: impl Fn() -> bool,
+        pause: Duration,
+        patience: Duration,
+    ) -> Result<(), String> {
         let began = Instant::now();
         let (mut up, mut last) = (began, None);
-        while !Server(guest).answers() {
+        while !there() {
             let now = Self::inspect(guest, "{{.State.Status}} {{.RestartCount}}");
             let running = now.as_ref().is_some_and(|now| now.starts_with("running"));
             if running || now != last {
@@ -127,15 +141,17 @@ impl Act {
         Tool::new("podman", ["container", "stop", "--", guest.name()]).run()
     }
 
-    /// The guest's own screen, from dockur's web viewer, whose port here
-    /// Podman chose.
+    /// Shows the guest's own screen, once there is one: a guest that is
+    /// still being downloaded has none.
     fn screen(guest: Guest) -> Result<(), String> {
-        let viewer = Tool::new("podman", ["port", "--", guest.name(), "8006/tcp"])
-            .read()
-            .and_then(|ports| Some(ports.lines().next()?.trim().to_owned()))
-            .filter(|address| !address.is_empty())
-            .ok_or_else(|| format!("{} is not running", guest.name()))?;
-        Tool::new("xdg-open", [format!("http://{viewer}/")]).run()
+        let state = Self::inspect(guest, "{{.State.Status}}");
+        if state.as_deref() != Some("running") {
+            return Err(format!("{} is not running", guest.name()));
+        }
+        let screen = Screen(guest);
+        let is_up = || screen.is_up();
+        Self::wait(guest, is_up, Duration::from_secs(2), Duration::MAX)?;
+        screen.show()
     }
 
     /// Starts the container in a scope of its own: Podman leaves what

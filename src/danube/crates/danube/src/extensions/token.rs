@@ -1,5 +1,7 @@
 //! Names no page can guess.
 
+use std::collections::HashMap;
+
 /// Makes them: 128 random bits as hex.
 pub struct Token;
 
@@ -14,5 +16,42 @@ impl Token {
         let filled = unsafe { libc::getrandom(bytes.as_mut_ptr().cast(), bytes.len(), 0) };
         assert_eq!(filled, bytes.len() as isize, "getrandom fills 16 bytes");
         bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+}
+
+/// Each extension's secret, by the extension's id: its own, so that one
+/// extension's pages cannot pass for another's. It is kept when the
+/// extension reloads, or its pages still open could not register again.
+#[derive(Default)]
+pub(super) struct Secrets(HashMap<String, String>);
+
+impl Secrets {
+    /// Gives extension `id` a secret, unless it has one.
+    pub(super) fn make(&mut self, id: &str) {
+        self.0.entry(id.to_owned()).or_insert_with(Token::random);
+    }
+
+    /// Extension `id`'s secret; empty, which proves nothing, before
+    /// [`Self::make`].
+    pub(super) fn of(&self, id: &str) -> &str {
+        self.0.get(id).map_or("", String::as_str)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_extension_has_a_secret_of_its_own_and_keeps_it() {
+        let mut secrets = Secrets::default();
+        assert_eq!(secrets.of("a"), "");
+        secrets.make("a");
+        secrets.make("b");
+        let first = secrets.of("a").to_owned();
+        assert_eq!(first.len(), 32);
+        assert_ne!(first, secrets.of("b"));
+        secrets.make("a");
+        assert_eq!(first, secrets.of("a"));
     }
 }

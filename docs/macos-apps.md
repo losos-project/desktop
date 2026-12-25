@@ -44,7 +44,7 @@ For macOS, the unit then goes on:
    container, Apple's recovery and installer, macOS, and the tools the app
    server is built with. A disk that fills later pauses macOS, [as it does
    Windows](windows-apps.md#the-first-time).
-5. macOS's own screen opens in the browser, for its Setup Assistant.
+5. macOS's own screen opens in a window, for its Setup Assistant.
 
 A setup that a restart or signing out cuts off goes on at the next sign-in,
 [as Windows' does](windows-apps.md#the-first-time), and opens macOS's screen
@@ -62,8 +62,12 @@ installs the app server:
 sudo mount_9p shared && /Volumes/shared/install
 ```
 
-The shared folder holds the installer, the token and the source of
-`macos-app-server` from this image. The installer installs Apple's command
+The shared folder, `~/.local/state/macos-app-support/shared`, holds the
+installer, the token and the source of `macos-app-server` from this image.
+macOS can write to it, so the setup only ever moves finished files into it by
+name, and keeps its own note of what is in there, `shared-from`, outside. The
+setup empties the folder when the image brings another server, so it is no
+place to keep files. The installer installs Apple's command
 line tools and Rust if macOS lacks them, and builds the server. It then
 starts the server at every login as a launch agent. macOS asks once to
 allow Screen Recording and Accessibility for it.
@@ -106,8 +110,10 @@ decodes it here through VA-API where it can.
 The container uses QEMU's user network. Only the server's port, 7180, goes
 into macOS, and it is bound here on 127.0.0.1, so nothing else on the
 network reaches the server. The token keeps out anything else on this
-computer. The web viewer, on port 8006 inside the container, goes to a free
-port on 127.0.0.1.
+computer. macOS's screen is on no port here: its window reaches it inside
+Podman's own network, [as Windows' does](windows-apps.md#its-screen), and a
+container that still has the port is made again without it the same way, with
+macOS's disk kept.
 
 ## PureDarwin
 
@@ -136,7 +142,11 @@ screen for it.
 
 Closing the window leaves PureDarwin running. Shut it down from its own
 menu, with `puredarwin stop`, or by logging out. It reaches the network
-through QEMU's user network, and nothing reaches it.
+through [passt](https://passt.top/), and nothing reaches it. It does not reach
+the services this PC keeps to itself on 127.0.0.1, such as the assistant's
+model; only its DNS questions go to the PC's own resolver. A service that
+listens on all of the PC's addresses is still open to it, as to any program
+here, because the firewall only stops other computers.
 
 Mac apps go in the way they do on a Mac: download one in PureDarwin's
 browser, open the `.dmg` or `.pkg`, and drag it to Applications. Its apps do

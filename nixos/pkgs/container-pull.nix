@@ -39,7 +39,8 @@ writeShellApplication {
       *) host=$registry port=443 ;;
     esac
     reachable() {
-      timeout 10 bash -c ": < /dev/tcp/$host/$port" 2> /dev/null
+      # shellcheck disable=SC2016 # the inner shell reads them
+      timeout 10 bash -c ': < "/dev/tcp/$1/$2"' _ "$host" "$port" 2> /dev/null
     }
     give_up() {
       echo "$1" | tee "$state/problem" >&2

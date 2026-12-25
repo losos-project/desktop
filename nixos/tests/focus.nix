@@ -5,7 +5,8 @@
 # frozen while the game runs, the timers and the service focus stops are
 # stopped, and all of it carries on when the game exits or the person logs
 # out. polkit lets the person on the seat start their own focus unit and
-# nobody else's.
+# nobody else's. Ollama (stand-in-model.py) stops too, and nobody can take
+# its address meanwhile.
 { lib, ... }:
 
 {
@@ -23,7 +24,10 @@
       };
     in
     {
-      imports = [ ../modules/focus.nix ];
+      imports = [
+        ../modules/assistant.nix
+        ../modules/focus.nix
+      ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
       users.users.alice = {
@@ -53,13 +57,12 @@
           ExecStart = "${pkgs.coreutils}/bin/true";
         };
       };
-      # Ollama's part: stopped in focus, started again after.
-      systemd.services.hog = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
-      };
+      services.ollama.package = lib.mkForce (
+        pkgs.writers.writePython3Bin "ollama" { } (builtins.readFile ./stand-in-model.py)
+      );
+      environment.systemPackages = [ pkgs.netcat ];
       systemd.services."losos-focus@".serviceConfig.ExecStartPre =
-        lib.mkForce "${lib.getExe pkgs.losos-focus} system pause hog.service late.timer";
+        lib.mkForce "${lib.getExe pkgs.losos-focus} system pause ollama.service late.timer";
       systemd.user.services.ticker = ticker "$XDG_RUNTIME_DIR/ticker" // {
         wantedBy = [ "default.target" ];
         serviceConfig.Slice = "background.slice";
@@ -89,7 +92,7 @@
 
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("ticker.service")
-    machine.wait_for_unit("hog.service")
+    machine.wait_for_unit("ollama.service")
     machine.wait_for_unit("late.timer")
     machine.wait_until_succeeds("pgrep -u alice -t tty1 bash")
     machine.wait_for_unit("ticker.service", "alice")
@@ -104,7 +107,7 @@
         assert may("losos-focus@alice.service", "stop")
         assert not may("losos-focus@alice.service", "restart")
         assert not may("losos-focus@bob.service")
-        assert not may("hog.service", "stop")
+        assert not may("ollama.service", "stop")
         assert may("-", "-", action="com.feralinteractive.GameMode.governor-helper")
         assert not may("-", "-", action="com.feralinteractive.GameMode.gpu-helper")
         # bob has no session on the seat.
@@ -129,9 +132,17 @@
         time.sleep(1)
         machine.screenshot("focus-on")
         assert not moving("/run/ticker") and not moving("/run/user/1000/ticker")
-        machine.fail("systemctl is-active hog.service")
+        machine.fail("systemctl is-active ollama.service")
         machine.fail("systemctl is-active late.timer")
         assert not user_active("systemd-tmpfiles-clean.timer")
+
+    with subtest("nobody can stand in for the model server while it is stopped"):
+        for host in ["127.0.0.1", "::1"]:
+            taken = machine.fail(f"su bob -c 'timeout 5 nc -l {host} 11434' 2>&1")
+            assert "in use" in taken, taken
+        for host in ["127.0.0.1", "[::1]"]:
+            answer = machine.succeed(f"su bob -c 'curl -s http://{host}:11434/v1/models'")
+            assert "focus mode" in answer, answer
 
     with subtest("the game exiting turns it off"):
         machine.send_chars("kill %1\n")
@@ -139,7 +150,7 @@
         machine.wait_until_fails("systemctl is-active losos-focus@alice.service", timeout=60)
         machine.wait_until_succeeds(f"grep -qx 'frozen 0' {system}")
         machine.wait_until_succeeds(f"grep -qx 'frozen 0' {person}")
-        machine.wait_for_unit("hog.service")
+        machine.wait_for_unit("ollama.service")
         machine.wait_for_unit("late.timer")
         assert user_active("systemd-tmpfiles-clean.timer")
         assert moving("/run/ticker") and moving("/run/user/1000/ticker")
@@ -152,7 +163,7 @@
         machine.succeed("loginctl terminate-user alice")
         machine.wait_until_fails("systemctl is-active losos-focus@alice.service", timeout=60)
         machine.wait_until_succeeds(f"grep -qx 'frozen 0' {system}")
-        machine.wait_for_unit("hog.service")
+        machine.wait_for_unit("ollama.service")
         assert moving("/run/ticker")
   '';
 }

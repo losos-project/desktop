@@ -30,22 +30,23 @@
   writeShellApplication,
   writeText,
   symlinkJoin,
+  callPackage,
   coreutils,
   gawk,
   jq,
   libnotify,
+  losos-container-close,
   losos-container-download,
   losos-container-pull,
   podman-compose,
   puredarwin,
   systemd,
-  xdg-utils,
+  image ? (import ./container-images.nix { inherit lib; }).macos,
 }:
 
 let
-  # dockur/macos 3.12, which takes VERSION, GPU and USER_PORTS
+  # `image` is dockur/macos 3.12, which takes VERSION, GPU and USER_PORTS
   # (docs/environment.md in dockur/macos).
-  image = "ghcr.io/dockur/macos:3.12";
 
   # The server's port, inside macOS and here. app-windows uses it unless
   # told otherwise, so the entries it writes need no address.
@@ -114,8 +115,8 @@ let
       losos-app-support
       losos-container-pull
       puredarwin
+      share
       systemd
-      xdg-utils
       # Podman is the person's own, from the image's PATH, beside the
       # setuid newuidmap it needs.
       podman-compose
@@ -156,17 +157,12 @@ let
       fi
 
       # The folder macOS mounts with mount_9p: the installer, the token and
-      # the app server's source. Filled again, in place as the container has
-      # it mounted, whenever this image brings another server. Only the
-      # server's own version talks to app-windows, so a macOS that is set up
-      # has to take it too.
-      if [ "$(cat "$shared/from" 2> /dev/null)" != ${app-windows.src} ]; then
-        mkdir -p "$shared"
-        rm -rf "''${shared:?}"/*
-        cp -r --no-preserve=mode ${app-windows.src} "$shared/app-windows"
-        install -m 0755 ${install} "$shared/install"
-        install -m 0600 "$token" "$shared/token"
-        printf %s ${app-windows.src} > "$shared/from"
+      # the app server's source. Filled again whenever this image brings
+      # another server. Only the server's own version talks to app-windows, so
+      # a macOS that is set up has to take it too.
+      if [ "$(cat "$state/shared-from" 2> /dev/null)" != ${app-windows.src} ]; then
+        macos-app-support-share ${app-windows.src} ${install} "$token" "$shared"
+        printf %s ${app-windows.src} > "$state/shared-from"
         if exists; then
           notify "Update macOS's app server" "In macOS, open Terminal and run: sudo mount_9p shared && /Volumes/shared/install"
         fi
@@ -201,7 +197,7 @@ let
           ${compose} > "$compose.new"
         mv "$compose.new" "$compose"
 
-        notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in the browser for its Setup Assistant."
+        notify "Setting up macOS" "macOS is downloading from Apple. Its own screen opens in a window for its Setup Assistant."
         losos-container-pull ${image} "$state"
         # A copy, as the container outlives this image's store.
         install -m 0755 ${losos-container-download} "$state/download"
@@ -216,10 +212,7 @@ let
       # Until it is set up, macOS's own screen, for its Setup Assistant and
       # the one command that installs the app server.
       if [ -e "$state/unfinished" ]; then
-        until viewer=$(podman port -- macOS 2> /dev/null | awk '$1 == "8006/tcp" { print $3 }') && [ -n "$viewer" ]; do
-          sleep 2
-        done
-        xdg-open "http://$viewer/" || true
+        systemd-run --user --collect --quiet --slice=app.slice -- losos-app-support macos screen || true
         notify "Finish setting up macOS" "When macOS's Setup Assistant is done, open Terminal there and run: sudo mount_9p shared && /Volumes/shared/install"
       fi
 
@@ -236,6 +229,8 @@ let
       fi
     '';
   };
+
+  share = callPackage ./macos-app-support-share.nix { };
 
   choose = writeShellApplication {
     name = "macos-app-support-choose";
@@ -254,10 +249,13 @@ let
       losos-app-support
       choose
       puredarwin
+      losos-container-close
       # Podman comes from the image's PATH, as above.
       podman-compose
     ];
     text = ''
+      # Before anything that may start its container.
+      [[ ''${1:-} =~ ^(status|stop|screen)$ ]] || losos-container-close macos-app-support macOS || true
       case ''${1:-} in
         choose) macos-app-support-choose forget && exec losos-app-support macos setup ;;
         status | setup | start | stop | screen) exec losos-app-support macos "$1" ;;
@@ -269,7 +267,7 @@ let
       # setup unit so it carries on while nothing here is open; then
       # app-windows, whose entries for macOS's apps run this again.
       # The setup also runs for a new image, whose server macOS needs.
-      from=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support/shared/from
+      from=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support/shared-from
       if [ "$(cat "$from" 2> /dev/null)" != ${app-windows.src} ] ||
         ! losos-app-support macos ready 2> /dev/null; then
         losos-app-support macos setup
@@ -290,7 +288,7 @@ symlinkJoin {
     puredarwin
   ];
   passthru = {
-    inherit setup install;
+    inherit setup install share;
   };
   meta = {
     description = "macOS apps as windows of their own, from macOS in a container";
