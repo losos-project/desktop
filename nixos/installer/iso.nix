@@ -5,7 +5,7 @@
 # Written to a stick, the ISO reads as a GPT disk with that FAT partition as
 # its ESP; burnt to a disc, El Torito points the firmware at the same
 # partition. UEFI firmware starts Limine, which shows the installed system's
-# salmon and chainloads the UKI from the FAT. nixpkgs' iso-image.nix is not
+# logo and chainloads the UKI from the FAT. nixpkgs' iso-image.nix is not
 # used because it is built around a GRUB menu generated per kernel and
 # syslinux, and around a Nix that registers the store at boot, none of
 # which is here.
@@ -41,7 +41,7 @@ let
     comp = "zstd -Xcompression-level 19";
   };
 
-  # The salmon Limine centres on the dark ground (losos-project/common).
+  # The logo Limine centres on the dark ground (losos-project/common).
   salmon = config.losos.common.branding.art.framed "640x420";
   # Limine's menus for the medium, one per firmware.
   conf = import ./iso/limine-conf.nix {

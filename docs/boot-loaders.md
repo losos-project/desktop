@@ -26,7 +26,7 @@ the two `/usr` slots and rollback work the same way on both.
 Limine draws its own menu. The `limine.conf` that `losos-limine-menu` writes
 asks for:
 
-- the salmon, `limine/salmon.png` on the ESP, centred
+- the logo, `limine/salmon.png` on the ESP, centred
   (`wallpaper_style: centered`) on the dark ground (`backdrop: 0a0e12`);
 - the terminal and interface colours of the same palette, with "LosOS
   Desktop" as the branding line at the top;
@@ -44,29 +44,32 @@ UEFI Limine reads `EFI/BOOT/limine.conf` or `EFI/losos/limine.conf`, the
 file beside the EFI program it was started from, and those copies do not
 set `serial: yes`. On UEFI that option skips the graphical terminal whenever
 the firmware has a serial port, which is every QEMU OVMF run and many
-servers, and the menu is then text with no salmon. BIOS Limine does not
+servers, and the menu is then text with no logo. BIOS Limine does not
 look beside the EFI program. It reads `/limine.conf`, where serial stays
 on, and it still draws the graphical menu.
 
 The menu, the splash systemd-stub shows while the kernel loads, and the
-Plymouth splash all come from one picture: the coho salmon that LosOS itself
-boots behind, cut out of a NOAA Fisheries photo. It lives in
-[losos-project/common](https://github.com/losos-project/common)
-(`modules/branding/art/`, with its credit), the flake's `common` input, whose
-branding module draws every picture from it at build time, on the dark
-palette that derisk and LosOS's WebUI share. Replace that one file and all
-of them change, on both systems.
+Plymouth splash all show the logo: the 🖥️ emoji with a coho salmon in front
+of the monitor. `nixos/branding/logo.nix` puts it together at build time from
+Noto's drawing of the emoji (`monitor.svg` beside it) and the salmon that
+LosOS itself boots behind, cut out of a NOAA Fisheries photo. The salmon
+lives in [losos-project/common](https://github.com/losos-project/common)
+(`modules/branding/art/`, with its credit), the flake's `common` input. Its
+branding module takes the logo as `losos.common.branding.mark` and draws the
+still pictures from it, on the dark palette that derisk and LosOS's WebUI
+share. LosOS keeps the salmon alone.
 
-- **Limine**'s wallpaper is `limine/salmon.png`, the salmon common fits into
-  a 640x420 box (`art.framed`).
-- **systemd-stub** shows the UKI's `.splash`, the salmon and the name on
+- **Limine**'s wallpaper is `limine/salmon.png`, the logo common fits into a
+  640x420 box (`art.framed`). The file is still named after the logo's
+  salmon, so that an update replaces the picture on a disk installed before.
+- **systemd-stub** shows the UKI's `.splash`, the logo and the name on
   black, centred while the kernel and initrd load. That keeps the screen
   from going dark between the boot loader and Plymouth. `nixos/modules/splash.nix` sets
   it up.
-- **Plymouth**, scripted in `nixos/branding/splash.script`, shows the salmon
-  swimming in the middle of the screen, with "LosOS Desktop is starting"
-  under it and a line that grows as the boot goes on. The swim is 16 frames
-  drawn at build time from the same picture. A wave runs from head to tail,
+- **Plymouth**, scripted in `nixos/branding/splash.script`, shows the logo
+  in the middle of the screen, its salmon swimming in front of its monitor,
+  with "LosOS Desktop is starting" under it and a line that grows as the boot
+  goes on. The swim is 16 frames drawn at build time from the same salmon. A wave runs from head to tail,
   one stroke a second, and the fish rises and sinks a little. A password
   prompt or a question takes the caption's place. At shutdown the caption
   says "is restarting" or "is shutting down". Plymouth runs from the initrd
@@ -78,12 +81,12 @@ of them change, on both systems.
   it into a dot that opens the screen, as the launch film shows. Esc shows
   the boot log.
 
-![Plymouth while the system starts: the salmon, "LosOS Desktop is starting" and the progress line in the accent colour under it](images/boot-splash.png)
+![Plymouth while the system starts: the salmon swimming in front of the monitor, "LosOS Desktop is starting" and the progress line in the accent colour under it](images/boot-splash.png)
 
 The start has a sound too, the launch film's closing three seconds, which
 are the two bars under its end card, in `nixos/branding/end-track.flac`. It
 plays as soon as the kernel finds a sound card, while Plymouth still shows
-the salmon. At shutdown or restart it plays backwards, after the sessions
+the logo. At shutdown or restart it plays backwards, after the sessions
 and the login screen have closed, under Plymouth's "is shutting down"
 screen. `nixos/modules/boot-sound.nix` does this. No PipeWire runs at either
 moment, so the sound goes straight to ALSA's default card at whatever volume
