@@ -306,7 +306,7 @@ fn job(link: &BoxLink, joined: &Joined, work: &Work) -> bool {
                     link,
                     &work.id,
                     deadline,
-                    Command::new("systemctl").args(["start", "systemd-sysupdate.service"]),
+                    Command::new("systemctl").args(["start", "systemd-sysupdate-update.service"]),
                     &mut log,
                 );
                 // systemctl says only that it failed; the why is in the
@@ -315,7 +315,7 @@ fn job(link: &BoxLink, joined: &Joined, work: &Work) -> bool {
                     if let Ok(out) = Command::new("journalctl")
                         .args([
                             "-u",
-                            "systemd-sysupdate.service",
+                            "systemd-sysupdate-update.service",
                             "-n",
                             "20",
                             "--no-pager",

@@ -5,3 +5,4 @@
 //! testing without a process boundary in the way.
 pub mod attr;
 pub mod checks;
+pub mod context;

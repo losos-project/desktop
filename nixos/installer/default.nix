@@ -33,12 +33,11 @@ let
     }
   ];
 
-  # The backend, with what it runs on PATH. This was the service's `path`,
-  # but derisk starts in the session PAMName= opens, and pam_env sets that
-  # session's PATH to the system profile's: neither gpg nor mcopy is in the
-  # profile, and a release-disk install stopped at "gpg: No such file or
-  # directory". So the backend puts them back itself, and everything it runs
-  # inherits them.
+  # The backend, with what it runs on PATH, and LosOS's keyring as the only
+  # one systemd-pull accepts (modules/update.nix). Not the service's `path`:
+  # derisk starts in the session PAMName= opens, whose pam_env sets PATH to
+  # the system profile's, and a release-disk install stopped at "gpg: No such
+  # file or directory". Everything the backend runs inherits these.
   backend = pkgs.writeShellScript "losos-installer-serve" ''
     export PATH=${
       lib.makeBinPath [
@@ -71,6 +70,7 @@ let
         pkgs.cryptsetup
       ]
     }:$PATH
+    export SYSTEMD_OPENPGP_KEYRING=/etc/systemd/import-pubring.pgp
     exec ${lib.getExe pkgs.losos-installer} "$@"
   '';
 

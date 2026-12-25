@@ -72,14 +72,28 @@
           machine.succeed(f"systemctl show -p LoadState {unit}.service | grep -qx LoadState=loaded")
       # No agent answers for runuser's process, so being asked reads as
       # "needs an administrator to authenticate"; being refused does not.
-      for command in ["losos-schizo on", "losos-system start losos-schizo@on"]:
+      for command in [
+          "losos-schizo on",
+          "losos-system start losos-schizo@on",
+          "losos-update-channel set weekly",
+          "losos-secure-boot enroll",
+      ]:
           status, output = machine.execute(f"runuser -u alice -- {command} 2>&1")
           assert status != 0 and "needs an administrator to authenticate" in output, output
-      for action in ["losos-vpn", "losos-edge"]:
+      for action in ["losos-vpn", "losos-edge", "losos-adblock", "losos-account"]:
           status, _ = machine.execute(
               f"pkcheck --action-id org.losos.admin-call.{action} --process {alice}"
           )
           assert status == 2, (action, status)
       machine.fail("runuser -u alice -- losos-vpn off")
       machine.fail("runuser -u alice -- losos-edge off")
+      machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")
+
+  with subtest("anyone is told whether an edge is set"):
+      # Together and again, as losos-edge-chain clears the file (edge-exit.nix).
+      machine.wait_until_succeeds(
+          "install -m 600 /dev/null /run/losos-schizo/edge/edge.json"
+          " && runuser -u alice -- losos-schizo status | grep -x edge=set"
+      )
+      machine.succeed("rm -f /run/losos-schizo/edge/edge.json")
 ''

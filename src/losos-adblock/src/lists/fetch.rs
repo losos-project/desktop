@@ -5,8 +5,10 @@ use std::io::Read;
 use std::time::Duration;
 
 use tracing::{info, warn};
+use ureq::tls::{RootCerts, TlsConfig};
 
 use super::{compile, entries, slug, write_atomic, Paths};
+use crate::own::Own;
 use crate::Error;
 
 /// A list is never trusted to be larger than this; EasyList is about 2 MB.
@@ -20,10 +22,16 @@ pub fn update(paths: &Paths) -> Result<usize, Error> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(60)))
         .user_agent("losos-adblock")
+        // The system's certificates, not the ones ureq brings.
+        .tls_config(
+            TlsConfig::builder()
+                .root_certs(RootCerts::PlatformVerifier)
+                .build(),
+        )
         .build()
         .into();
     let mut failed = 0;
-    for source in entries(paths, "lists") {
+    for source in entries(paths, "lists", Own::List) {
         if let Err(error) = fetch(&agent, paths, &source) {
             warn!(%source, %error, "keeping the last copy of this list");
             failed += 1;

@@ -95,7 +95,6 @@ in
     # hang up leaves a partial slot, which update.nix's vacuum clears
     # before the next try.
     (lib.mkIf config.systemd.sysupdate.enable {
-      systemd-sysupdate = background;
       systemd-sysupdate-update = background;
     })
     {

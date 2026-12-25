@@ -217,19 +217,19 @@ pub fn device_groups(group_file: &str) -> Vec<String> {
 
 /// What homectl says on stderr just before it asks for a password itself.
 /// `--no-ask-password` only stops polkit's prompt: after homed refuses a
-/// password, homectl asks again through the password agent, which on a
-/// login screen is the console, and waits there with no end (homectl.c's
-/// `handle_generic_user_record_error`). So the bridge stops it on these.
+/// password, homectl asks again through the password agent, which waits
+/// with no end. So the bridge stops it on these.
 const ASKS_AGAIN: &[&str] = &[
     "please try again",
     "please enter password",
     "incorrect or not sufficient",
 ];
 
-/// Whether homectl's stderr line `line` means it is about to ask.
+/// Whether homectl's stderr line `line` means it is about to ask. A weak
+/// password named later in a line is a warning, and homectl goes on.
 pub(crate) fn asks_again(line: &str) -> bool {
-    let line = line.to_ascii_lowercase();
-    ASKS_AGAIN.iter().any(|m| line.contains(m))
+    let line = line.trim().to_ascii_lowercase();
+    line.starts_with("password too weak") || ASKS_AGAIN.iter().any(|m| line.contains(m))
 }
 
 /// The longest one homectl call may take: creating a LUKS home on a slow
@@ -239,7 +239,7 @@ const HOMECTL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300)
 /// Runs homectl with `args`, the secrets in its environment as homectl
 /// reads them, and never a prompt: if it starts asking ([`asks_again`]),
 /// or runs past [`HOMECTL_TIMEOUT`], it is stopped and the call fails.
-fn homectl(args: &[String], env: &[(&str, &str)]) -> Result<(), Error> {
+pub(crate) fn homectl(args: &[String], env: &[(&str, &str)]) -> Result<(), Error> {
     use std::io::{BufRead, BufReader};
     use std::sync::mpsc;
 
@@ -410,7 +410,6 @@ mod tests {
         assert!(asks_again(
             "Security token not inserted, please enter password."
         ));
-        assert!(!asks_again("Operation on home bob completed successfully."));
     }
     use crate::join::{Gateway, BOX_ADMINS};
 

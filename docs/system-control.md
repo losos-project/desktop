@@ -7,7 +7,7 @@ There is no sudo, su or run0. An administrator changes the system with
 | Command | What it does |
 | --- | --- |
 | `losos-system start\|stop\|restart\|reload <unit>` | the same to a system unit; a bare name is a service |
-| `losos-system update [--reboot]` | installs the newest version for the next boot (`systemd-sysupdate.service`), and reboots into it if asked and there was one |
+| `losos-system update [--reboot]` | installs the newest version for the next boot (`systemd-sysupdate-update.service`), returns when that has ended, and reboots into it if asked and there was one |
 
 That is all. It runs no command as root and opens no shell, so an
 administrator's session, or malware that takes it over, can only start and

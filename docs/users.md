@@ -49,6 +49,18 @@ setup's, such as `networkmanager` for Wi-Fi, under the same
 [password age](sign-in.md#password-age) policy, so its first login has nothing
 to update.
 
+`losos-account` makes the same changes from a user name and at most a full
+name, a password and a role. Where the home goes, how it is encrypted and which
+device groups the account is in are the computer's to say. Settings still runs
+`homectl` itself. An administrator can run `losos-account` from a terminal, with
+the full name and the password on standard input, a line each:
+
+```sh
+losos-admin-call call losos-account create <user> administrator|standard
+losos-admin-call call losos-account rename <user>
+losos-admin-call call losos-account administrator|standard <user> < /dev/null
+```
+
 New passwords are checked as in setup: libpwquality runs as you type and
 **Add** stays disabled until homed would accept it. If homed refuses anyway,
 the page cancels homectl's request for another password and shows homed's

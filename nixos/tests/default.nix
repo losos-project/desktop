@@ -13,6 +13,7 @@ import ./program-tests.nix { inherit self pkgs common; }
 // import ./boot-tests.nix { inherit self pkgs; }
 // import ./libvirt-tests.nix { inherit pkgs; }
 // import ./system-tests.nix { inherit pkgs common; }
+// import ./admin-tests.nix { inherit pkgs common; }
 // import ./machine-tests.nix {
   inherit pkgs;
   templates = self.nixosConfigurations.losos-desktop-x86_64.config.system.build.machineTemplates;

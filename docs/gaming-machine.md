@@ -147,7 +147,7 @@ Device names such as "QEMU HARDDISK" also remain.
 
 | | |
 | --- | --- |
-| `losos-gaming gpus [--json]` | the cards, which can go, and the suggestion; `--json` is what Settings reads |
+| `losos-gaming gpus [--json]` | the cards, which can go, and the suggestion; `--json` for another program to read |
 | `losos-gaming reserve <address>` | records the choice, or with `none` drops it; root, through `losos-gaming-reserve@.service` |
 | `losos-gaming bind` | moves the reserved card to vfio-pci; root, at boot |
 | `losos-gaming create --cd <iso>` | defines the machine; `--cd` again for more CDs, `--disk-gib <n>` for the disk's size, `--screen monitor` for a screen on the card |
