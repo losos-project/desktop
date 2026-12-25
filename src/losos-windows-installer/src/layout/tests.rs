@@ -103,3 +103,13 @@ fn refuses_too_little_space() {
         .is_err()
     );
 }
+
+#[test]
+fn sizes_read_to_a_tenth() {
+    assert_eq!(size_text(0), "0.0 GB");
+    assert_eq!(size_text(100 * MIB), "0.1 GB");
+    assert_eq!(size_text(20 * GIB), "20.0 GB");
+    assert_eq!(size_text(20 * GIB - 1), "20.0 GB");
+    assert_eq!(size_text(31 * GIB + 600 * MIB), "31.6 GB");
+    assert_eq!(size_text(u64::MAX), "17179869184.0 GB");
+}

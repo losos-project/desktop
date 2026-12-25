@@ -14,7 +14,7 @@ fn formats_and_fills_a_partition() {
     fs::create_dir_all(&dir).unwrap();
     let image = dir.join("disk.img");
     let uki = dir.join("uki.efi");
-    let payload: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 256) as u8).collect();
+    let payload: Vec<u8> = (0..300_000u32).map(|i| (i * 7).to_le_bytes()[0]).collect();
     fs::write(&uki, &payload).unwrap();
     let file = fs::File::options()
         .read(true)
@@ -57,7 +57,7 @@ fn formats_and_fills_a_partition() {
         &[esp("loader/loader.conf", b"timeout 9\n", false)],
     )
     .unwrap();
-    assert!(created.is_empty());
+    assert_eq!(created, [""; 0]);
 
     let fs = FileSystem::new(Window::new(&mut device, start, len), FsOptions::new()).unwrap();
     assert_eq!(fs.fat_type(), FatType::Fat32);

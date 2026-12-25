@@ -39,6 +39,10 @@ pub struct Image {
 }
 
 impl Image {
+    /// Opens the disk image at `path` and reads its partition table.
+    ///
+    /// # Errors
+    /// When the image cannot be read or written, or has no GPT.
     pub fn open(path: &Path) -> Result<Image> {
         let json = sfdisk(&["--json"], path, None)?;
         let value: serde_json::Value = serde_json::from_str(&json).into_diagnostic()?;
@@ -81,6 +85,9 @@ impl Image {
 
     /// The free space directly behind the largest Microsoft basic data
     /// partition, which is where shrinking C: leaves it.
+    ///
+    /// # Errors
+    /// When there is no such partition.
     pub fn free_behind_windows(&self) -> Result<Region> {
         let windows = self
             .entries
@@ -116,7 +123,7 @@ impl Target for Image {
     fn add_partitions(&mut self, plan: &Plan) -> Result<()> {
         self.saved = Some(sfdisk(&["--dump"], &self.path, None)?);
         let s = self.sector;
-        let script: String = plan
+        let script = plan
             .partitions()
             .iter()
             .map(|p| {
@@ -134,7 +141,8 @@ impl Target for Image {
                     bits.join(",")
                 )
             })
-            .collect();
+            .collect::<Vec<_>>()
+            .concat();
         sfdisk(
             &["--append", "--no-reread", "--no-tell-kernel", "-q"],
             &self.path,

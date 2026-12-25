@@ -13,6 +13,15 @@ pub struct Window<'a> {
     pos: u64,
 }
 
+/// The whole sectors around some bytes of a partition.
+struct Span {
+    /// Where the first sector starts on the disk.
+    first: u64,
+    /// How far into it the bytes start.
+    skip: usize,
+    len: usize,
+}
+
 impl<'a> Window<'a> {
     pub fn new(device: &'a mut Device, start: u64, len: u64) -> Window<'a> {
         Window {
@@ -23,16 +32,23 @@ impl<'a> Window<'a> {
         }
     }
 
-    /// The sector-aligned span around `n` bytes at the current position.
-    fn span(&self, n: usize) -> (u64, usize) {
+    /// The sectors around `n` bytes at the current position.
+    fn span(&self, n: usize) -> io::Result<Span> {
         let sector = self.device.sector_size();
-        let first = (self.start + self.pos) / sector * sector;
-        let end = (self.start + self.pos + n as u64).div_ceil(sector) * sector;
-        (first, (end - first) as usize)
+        let at = self.start + self.pos;
+        let first = at / sector * sector;
+        let end = (at + n as u64).div_ceil(sector) * sector;
+        let bytes = |n: u64| usize::try_from(n).map_err(io::Error::other);
+        Ok(Span {
+            first,
+            skip: bytes(at - first)?,
+            len: bytes(end - first)?,
+        })
     }
 
+    /// `n`, or what is left of the partition when that is less.
     fn clamp(&self, n: usize) -> usize {
-        n.min((self.len.saturating_sub(self.pos)) as usize)
+        usize::try_from(self.len.saturating_sub(self.pos)).map_or(n, |left| n.min(left))
     }
 }
 
@@ -42,10 +58,9 @@ impl Read for Window<'_> {
         if n == 0 {
             return Ok(0);
         }
-        let (first, span) = self.span(n);
-        let mut sectors = AlignedBuf::new(span);
+        let Span { first, skip, len } = self.span(n)?;
+        let mut sectors = AlignedBuf::new(len);
         self.device.read_at(first, &mut sectors)?;
-        let skip = (self.start + self.pos - first) as usize;
         buf[..n].copy_from_slice(&sectors[skip..skip + n]);
         self.pos += n as u64;
         Ok(n)
@@ -65,12 +80,10 @@ impl Write for Window<'_> {
                 ))
             };
         }
-        let (first, span) = self.span(n);
-        let mut sectors = AlignedBuf::new(span);
-        let skip = (self.start + self.pos - first) as usize;
-        let sector = self.device.sector_size() as usize;
+        let Span { first, skip, len } = self.span(n)?;
+        let mut sectors = AlignedBuf::new(len);
         // Only the first and last sector can be partly covered.
-        if skip != 0 || !n.is_multiple_of(sector) {
+        if skip != 0 || !(n as u64).is_multiple_of(self.device.sector_size()) {
             self.device.read_at(first, &mut sectors)?;
         }
         sectors[skip..skip + n].copy_from_slice(&buf[..n]);

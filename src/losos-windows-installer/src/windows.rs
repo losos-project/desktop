@@ -3,7 +3,7 @@
 //! Everything here asks Windows itself: the partition table through the
 //! disk driver's layout calls, C:'s size through the Storage module's
 //! `Resize-Partition` (which moves NTFS's own structures out of the way, as
-//! Disk Management's "Shrink Volume" does), BitLocker through its WMI class,
+//! Disk Management's "Shrink Volume" does), `BitLocker` through its WMI class,
 //! the firmware's boot entries through the UEFI variable calls. PowerShell
 //! is used only where Windows offers no call a program can make without
 //! COM, and only for numbers, read back as JSON, so nothing depends on the
@@ -45,6 +45,11 @@ pub use volume::{free_space, resize, supported_size, volume_extent};
 
 fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
+}
+
+/// The size of a `T`, as the Windows calls take it.
+fn size_of_u32<T>() -> u32 {
+    u32::try_from(size_of::<T>()).unwrap_or(u32::MAX)
 }
 
 fn last_error() -> io::Error {

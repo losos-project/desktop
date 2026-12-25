@@ -80,9 +80,7 @@ fn window_writes_bytes_through_whole_sectors() {
 #[test]
 fn writes_an_xz_image_into_its_partition() {
     let dir = tempdir::Dir::new();
-    let raw: Vec<u8> = (0..3 * 1024 * 1024 + 100)
-        .map(|i| (i % 251) as u8)
-        .collect();
+    let raw: Vec<u8> = (0..=250).cycle().take(3 * 1024 * 1024 + 100).collect();
     let xz = dir.0.join("part.raw.xz");
     let mut encoder = liblzma::write::XzEncoder::new(File::create(&xz).unwrap(), 1);
     std::io::Write::write_all(&mut encoder, &raw).unwrap();
@@ -93,7 +91,7 @@ fn writes_an_xz_image_into_its_partition() {
     let written = write_xz(&mut dev, 1 << 20, 4 << 20, &xz, |a, b| last = (a, b)).unwrap();
     assert_eq!(written, (raw.len() as u64).div_ceil(512) * 512);
     assert_eq!(last.0, last.1);
-    let mut full = vec![0u8; written as usize];
+    let mut full = vec![0u8; usize::try_from(written).unwrap()];
     dev.read_at(1 << 20, &mut full).unwrap();
     assert_eq!(&full[..raw.len()], &raw[..]);
     assert!(full[raw.len()..].iter().all(|&b| b == 0));

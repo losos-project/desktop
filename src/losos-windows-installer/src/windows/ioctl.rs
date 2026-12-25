@@ -7,6 +7,8 @@ use windows_sys::Win32::System::IO::DeviceIoControl;
 use super::last_error;
 
 pub(super) fn ioctl(handle: HANDLE, code: u32, input: &[u8], output: &mut [u8]) -> io::Result<u32> {
+    let input_len = u32::try_from(input.len()).map_err(io::Error::other)?;
+    let output_len = u32::try_from(output.len()).map_err(io::Error::other)?;
     let mut returned = 0u32;
     // SAFETY: the buffers are valid for their lengths for the call.
     let ok = unsafe {
@@ -18,14 +20,14 @@ pub(super) fn ioctl(handle: HANDLE, code: u32, input: &[u8], output: &mut [u8]) 
             } else {
                 input.as_ptr().cast()
             },
-            input.len() as u32,
+            input_len,
             if output.is_empty() {
                 std::ptr::null_mut()
             } else {
                 output.as_mut_ptr().cast()
             },
-            output.len() as u32,
-            &mut returned,
+            output_len,
+            &raw mut returned,
             std::ptr::null_mut(),
         )
     };
