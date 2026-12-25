@@ -31,6 +31,7 @@ pub mod relay;
 pub mod serve;
 pub mod slots;
 mod stream;
+mod target;
 mod uri;
 pub mod windows;
 mod wire;

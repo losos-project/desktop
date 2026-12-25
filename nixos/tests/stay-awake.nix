@@ -1,5 +1,6 @@
 # Work that needs the PC and not the person (stay-awake.nix): a session
-# nobody uses locks while the work goes on, and suspends once it is done.
+# nobody uses locks while the work goes on, and suspends once it is done. An
+# app that asks for the screen to stay on, as a film does, stops the lock too.
 #
 # derisk suspends after a minute here, and the suspend itself is written down
 # instead: a machine in a test has nobody to wake it. cage stands in for a
@@ -42,6 +43,17 @@
         };
       };
 
+      # A Flatpak app's film: the portal's frontend asks derisk's backend.
+      systemd.user.services.film.serviceConfig = {
+        Type = "exec";
+        ExecStart = pkgs.writers.writePython3 "film" {
+          libraries = [ pkgs.python3Packages.dbus-python ];
+          flakeIgnore = [ "E501" ];
+        } (builtins.readFile ./stay-awake-film.py);
+      };
+      services.dbus.packages = [ pkgs.derisk ];
+      systemd.packages = [ pkgs.derisk ];
+
       # Something the person waits for, as Windows' setup is.
       systemd.user.services.work = {
         wants = [ "losos-stay-awake@work.service" ];
@@ -75,6 +87,17 @@
     machine.succeed("udevadm settle")
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_for_unit("user@1000.service", timeout=600)
+
+    with subtest("the screen stays on while an app asks for it"):
+        alice("start film.service")
+        machine.wait_until_succeeds(f"{LOCKS} | grep block-weak | grep -q org.example.Film", timeout=600)
+        # Twice what the lock takes.
+        machine.sleep(120)
+        machine.screenshot("film")
+        machine.fail(LOCKED)
+        alice("stop film.service")
+        machine.wait_until_fails(f"{LOCKS} | grep -q org.example.Film", timeout=60)
+
     alice("start work.service")
     machine.wait_until_succeeds(f"{LOCKS} | grep block-weak | grep -q 'work is at work'", timeout=120)
 
