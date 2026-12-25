@@ -49,11 +49,12 @@ pub struct Evidence {
 /// The unit a process runs in, from its `/proc/<pid>/cgroup` text: the last
 /// `.service` or `.scope` on its path, and whether that is under a user's
 /// manager (`user@1000.service`).
+#[must_use]
 pub fn unit_of(cgroup: &str) -> Option<Unit> {
     let path = cgroup.lines().find_map(|l| l.strip_prefix("0::"))?;
     let name = path
         .rsplit('/')
-        .find(|c| c.ends_with(".service") || c.ends_with(".scope"))?;
+        .find(|c| matches!(c.rsplit_once('.'), Some((_, "service" | "scope"))))?;
     // The manager itself is a unit too, but a process under it is in one of
     // its units, which is further along the path.
     Some(Unit {
@@ -127,6 +128,7 @@ fn threads(pid: u32) -> Vec<Thread> {
 
 /// Reads what `problem` needs from this machine: its unit's state and
 /// journal, and its process's threads.
+#[must_use]
 pub fn gather(problem: &Problem) -> Evidence {
     let (unit, pid) = match problem {
         Problem::Failed { unit, user } => (

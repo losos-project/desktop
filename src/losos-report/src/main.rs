@@ -62,8 +62,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> miette::Result<Config> {
     // Private to this user: curl reads the request bodies from here, and
     // they are the person's to read before anyone else.
     let scratch = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
+        .map_or_else(std::env::temp_dir, PathBuf::from)
         .join(format!(
             "losos-report-{}-{:x}",
             std::process::id(),

@@ -37,6 +37,7 @@ pub struct Config {
 }
 
 /// The `hello` that starts the conversation.
+#[must_use]
 pub fn hello(config: &Config) -> Value {
     json!({
         "event": "hello",
