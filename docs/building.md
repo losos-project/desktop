@@ -78,8 +78,11 @@ The programs under `src/` (`losos-*`, the Windows installer and app-windows) are
 `Cargo.lock` at the root. `cargo build -p losos-netd` and `cargo test
 --workspace` work from the root as in any workspace, and
 [`nixos/pkgs/workspace.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace.nix)
-builds them with crane: every dependency once, then each program on top of
-it, so `nix build .#losos-netd` does not compile tokio again. A new program
+builds them with crane: the dependencies first, then each program on top of
+them, so `nix build .#losos-netd` does not compile tokio again. The
+dependencies are compiled with `-p` for one program after another, because
+Cargo picks their features from the packages it is given; a build of the whole
+workspace at once would match none of them. A new program
 goes into `members` and gets a recipe that calls `losos-workspace.member`.
 The Windows-only programs (the Windows installer, `windows-app-server`) are
 members too, built from the same source and lock by nixpkgs' cross-compiling
