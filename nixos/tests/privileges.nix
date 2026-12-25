@@ -16,6 +16,9 @@
       machine.fail("losos-system start debug-shell")
       machine.fail("systemctl is-active debug-shell.service")
       machine.succeed("ps -o user= -C losos-systemd | grep -qx losos-system")
+      # Nor does root touch files in wpa_supplicant's folder (network.nix).
+      machine.succeed("systemctl cat wpa_supplicant.service")
+      machine.fail("systemctl cat wpa_supplicant.service | grep ^ExecStartPre")
       # pkcheck: 0 authorized, 1 refused, 2 needs authentication. The
       # service may manage units unasked; alice, an administrator, may not
       # herself, which is what kept run0 and `systemctl restart` from her,
