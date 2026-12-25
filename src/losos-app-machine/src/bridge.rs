@@ -9,8 +9,8 @@ use std::thread;
 use miette::{Context, IntoDiagnostic, Result};
 use vsock::{VMADDR_CID_HOST, VsockStream};
 
-use crate::auth::Auth;
 use crate::port::Port;
+use crate::session::Session;
 
 /// A Unix socket in the machine whose every connection goes to the host's
 /// socket at `port`.
@@ -39,38 +39,35 @@ impl Bridge {
 
     fn connect(self, app: &UnixStream) -> std::io::Result<()> {
         let host = VsockStream::connect_with_cid_port(VMADDR_CID_HOST, self.port.number())?;
-        let (from_host, to_app) = (host.try_clone()?, app.try_clone()?);
-        thread::scope(|scope| {
-            scope.spawn(|| {
-                let _ = Self::copy(&from_host, &to_app, <[u8]>::to_vec);
-                let _ = to_app.shutdown(Shutdown::Write);
-            });
-            let mut auth = Auth::default();
-            let is_bus = self.port == Port::Bus;
-            let _ = Self::copy(app, &host, |bytes| {
-                if is_bus {
-                    auth.pass(bytes)
-                } else {
-                    bytes.to_vec()
-                }
-            });
+        let end = || {
             // libkrun closes the host's side on either half, so the app's
             // end is the connection's.
             let _ = host.shutdown(Shutdown::Both);
+        };
+        if self.port == Port::Bus {
+            let dial =
+                || VsockStream::connect_with_cid_port(VMADDR_CID_HOST, Port::Secret.number());
+            Session::with(app, dial).run(&host, &host, end);
+            return Ok(());
+        }
+        let (from_host, to_app) = (host.try_clone()?, app.try_clone()?);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let _ = Self::copy(&from_host, &to_app);
+                let _ = to_app.shutdown(Shutdown::Write);
+            });
+            let _ = Self::copy(app, &host);
+            end();
         });
         Ok(())
     }
 
-    fn copy(
-        mut from: impl Read,
-        mut to: impl Write,
-        mut change: impl FnMut(&[u8]) -> Vec<u8>,
-    ) -> std::io::Result<()> {
+    fn copy(mut from: impl Read, mut to: impl Write) -> std::io::Result<()> {
         let mut buffer = vec![0; 64 * 1024];
         loop {
             match from.read(&mut buffer) {
                 Ok(0) => return Ok(()),
-                Ok(read) => to.write_all(&change(&buffer[..read]))?,
+                Ok(read) => to.write_all(&buffer[..read])?,
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }

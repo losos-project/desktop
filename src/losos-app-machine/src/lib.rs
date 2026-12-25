@@ -8,21 +8,27 @@
 //! vsock port of the machine's ([`Port`]): its windows, its part of the
 //! session bus and, if it may, sound.
 
+mod answer;
 mod auth;
 mod background;
 mod bridge;
 mod bus;
 mod documents;
+mod files;
 mod flatpak;
 mod guest;
 mod instance;
 mod machine;
+mod message;
 mod names;
 mod permissions;
 mod person;
 mod port;
 mod request;
+mod retrieval;
 mod root;
+mod secrets;
+mod session;
 mod size;
 mod spawner;
 mod tool;
