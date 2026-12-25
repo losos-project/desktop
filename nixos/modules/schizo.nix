@@ -114,8 +114,10 @@ in
         }
       ];
     };
-    # `losos-schizo status` looks for the file, which is 0600: credentials.
-    systemd.tmpfiles.rules = [ "d ${edge.hostDir} 0711 root root -" ];
+    # `losos-schizo status` looks for the file, which holds credentials, so
+    # only root and QEMU, which reads it for the gateway, may open it. What
+    # is made in here gets QEMU's group from the folder.
+    systemd.tmpfiles.rules = [ "d ${edge.hostDir} 2751 root qemu-libvirtd -" ];
     systemd.services."losos-service-machine-${name}" = lib.recursiveUpdate partOf {
       requires = [ "losos-schizo-network.service" ];
       after = [ "losos-schizo-network.service" ];

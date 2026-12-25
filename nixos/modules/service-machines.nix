@@ -83,7 +83,9 @@ let
       Type = "oneshot";
       RemainAfterExit = true;
       StateDirectory = "losos-service-machines/${name}";
-      StateDirectoryMode = "0700";
+      # QEMU, as libvirt's own user, opens the disk inside, which is that
+      # user's alone.
+      StateDirectoryMode = "0711";
     };
     # Defined again at every start from this image's definition, so an
     # update's machine is the one that starts. KVM when the host has it;
@@ -96,7 +98,10 @@ let
       run=${runDir name}
       mkdir -p "$run/devices"
       ${lib.optionalString (machine.stateSize != null) ''
-        [ -e ${stateDir name}/state.qcow2 ] || qemu-img create -q -f qcow2 ${stateDir name}/state.qcow2 ${machine.stateSize}
+        disk=${stateDir name}/state.qcow2
+        [ -e "$disk" ] || qemu-img create -q -f qcow2 "$disk" ${machine.stateSize}
+        # qemu-img lets everyone read it, and the folder is not closed.
+        chmod 0600 "$disk"
       ''}
       if [ -e /dev/kvm ]; then
         type=kvm cpu="<cpu mode='host-passthrough'/>"
