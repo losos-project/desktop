@@ -19,7 +19,12 @@ in
   # read-only package set would refuse.
   node.pkgsReadOnly = false;
 
-  nodes.machine = image.node;
+  nodes.machine = {
+    imports = [ image.node ];
+    # Test machines have Wi-Fi off, and with it wpa_supplicant, whose unit
+    # privileges.nix looks at. The image has it on.
+    networking.wireless.enable = lib.mkOverride 5 true;
+  };
 
   testScript =
     { nodes, ... }:
