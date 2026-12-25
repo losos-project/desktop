@@ -13,7 +13,7 @@ impl App {
             Event::Message(Message::WindowOpened(info) | Message::WindowChanged(info))
                 if !self.acceptable(&info) => {}
             Event::Message(Message::WindowOpened(info)) => self.open(info),
-            Event::Message(Message::WindowChanged(info)) => self.changed(info),
+            Event::Message(Message::WindowChanged(info)) => self.changed(&info),
             Event::Message(Message::WindowClosed(WindowRef { window })) => self.close(window),
             Event::Message(Message::Menus(menus)) => {
                 if let (Some(bridge), Some(shown)) = (&self.bridge, self.windows.get(&menus.window))
@@ -33,7 +33,7 @@ impl App {
             }
             Event::Message(Message::Apps(apps)) => (self.options.on_apps)(&apps),
             Event::Message(Message::Error(e)) => {
-                eprintln!("app-windows: the guest says: {}", e.message)
+                eprintln!("app-windows: the guest says: {}", e.message);
             }
             Event::Message(_) => {}
             Event::Picture(window) => self.draw(window),
@@ -68,7 +68,10 @@ impl App {
             && place(info.y)
             && (known || self.windows.len() < 512);
         if !ok {
-            eprintln!("app-windows: window {} has no usable size or place, or there are too many; ignored", info.window);
+            eprintln!(
+                "app-windows: window {} has no usable size or place, or there are too many; ignored",
+                info.window
+            );
         }
         ok
     }

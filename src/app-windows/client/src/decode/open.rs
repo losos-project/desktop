@@ -1,6 +1,5 @@
 //! Opening FFmpeg's decoder, on the GPU where it can.
 
-use std::ffi::c_int;
 use std::ptr;
 
 use super::ffi::{self, AVCodecID, AVHWDeviceType, AVPixelFormat};
@@ -34,7 +33,7 @@ impl Decoder {
     pub fn new(hardware: bool, memory: Memory) -> Result<Self, String> {
         unsafe {
             // FFmpeg's own chatter about every frame would drown the log.
-            ffi::av_log_set_level(ffi::AV_LOG_ERROR as c_int);
+            ffi::av_log_set_level(ffi::AV_LOG_ERROR.cast_signed());
             let codec = ffi::avcodec_find_decoder(AVCodecID::AV_CODEC_ID_H264);
             if codec.is_null() {
                 return Err("this FFmpeg has no H.264 decoder".into());
@@ -45,8 +44,8 @@ impl Decoder {
             }
             // Each picture as soon as it is in, no frame held back to look
             // ahead: the stream has no reordered frames to wait for.
-            (*context).flags |= ffi::AV_CODEC_FLAG_LOW_DELAY as c_int;
-            (*context).thread_type = ffi::FF_THREAD_SLICE as c_int;
+            (*context).flags |= ffi::AV_CODEC_FLAG_LOW_DELAY.cast_signed();
+            (*context).thread_type = ffi::FF_THREAD_SLICE.cast_signed();
             // A window is never more than 64 megapixels; a stream that says
             // it is gets nothing decoded, however small it is on the wire.
             (*context).max_pixels = 1 << 26;
@@ -54,7 +53,7 @@ impl Decoder {
             if hardware {
                 let mut device = ptr::null_mut();
                 let status = ffi::av_hwdevice_ctx_create(
-                    &mut device,
+                    &raw mut device,
                     AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
                     ptr::null(),
                     ptr::null_mut(),
@@ -69,7 +68,7 @@ impl Decoder {
             let status = ffi::avcodec_open2(context, codec, ptr::null_mut());
             if status < 0 {
                 let mut context = context;
-                ffi::avcodec_free_context(&mut context);
+                ffi::avcodec_free_context(&raw mut context);
                 return Err(format!("opening the H.264 decoder: {}", error(status)));
             }
             Ok(Decoder {

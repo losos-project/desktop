@@ -12,7 +12,7 @@ use smithay_client_toolkit::{
     },
 };
 
-use super::shown::rounded;
+use super::shown::{rounded, Turn};
 use super::App;
 use crate::derisk::Place;
 use crate::entries;
@@ -40,7 +40,6 @@ impl WindowHandler for App {
         let Some(shown) = self.windows.get_mut(&id) else {
             return;
         };
-        shown.configured = true;
         if let (Some(w), Some(h)) = configure.new_size {
             let size = (w.get(), h.get());
             let first = !std::mem::replace(&mut shown.placed, true);
@@ -87,7 +86,7 @@ impl WindowHandler for App {
         } else {
             shown.sized_here = false;
         }
-        shown.drawing = false;
+        shown.turn = Turn::Ready;
         self.draw(id);
     }
 }
@@ -104,8 +103,7 @@ impl PopupHandler for App {
             return;
         };
         if let Some(shown) = self.windows.get_mut(&id) {
-            shown.configured = true;
-            shown.drawing = false;
+            shown.turn = Turn::Ready;
         }
         self.draw(id);
     }

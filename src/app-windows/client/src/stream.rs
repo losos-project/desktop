@@ -71,9 +71,9 @@ pub fn run(
     mut reader: impl Read,
     link: Link,
     options: Options,
-    frames: Arc<Frames>,
+    frames: &Arc<Frames>,
     stats: Stats,
-    sink: Sink,
+    sink: &Sink,
 ) {
     let mut recording = options.recording.map(BufWriter::new);
     let started = Instant::now();
@@ -102,7 +102,7 @@ pub fn run(
         // What the guest's clipboard held is the person's, not a test's to
         // keep: a recording gets everything but that.
         if let (Some(out), false) = (recording.as_mut(), matches!(message, Message::Clipboard(_))) {
-            let at = started.elapsed().as_micros() as u64;
+            let at = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
             // A full disk ends the recording, not the session.
             if out
                 .write_all(&at.to_le_bytes())

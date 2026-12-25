@@ -1,6 +1,7 @@
 //! A guest window as it is shown here, and where its picture goes in it.
 
 use app_windows_protocol::WindowInfo;
+use num_traits::ToPrimitive;
 use smithay_client_toolkit::{
     reexports::{
         client::protocol::wl_surface::WlSurface,
@@ -20,11 +21,23 @@ pub(super) enum Role {
     Popup(Popup),
 }
 
+/// Whether a window may be drawn, which the compositor decides.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Turn {
+    /// The compositor has not configured the window yet.
+    Unconfigured,
+    /// The next picture is drawn as soon as it comes.
+    Ready,
+    /// A picture is on screen, and the compositor has not yet said when to
+    /// draw the next.
+    Drawing,
+}
+
 pub(super) struct Shown {
     pub(super) info: WindowInfo,
     pub(super) role: Role,
     pub(super) viewport: Option<WpViewport>,
-    pub(super) configured: bool,
+    pub(super) turn: Turn,
     /// Its size here, in logical pixels: the guest's own unless the desktop
     /// gave it another.
     pub(super) size: (u32, u32),
@@ -44,9 +57,6 @@ pub(super) struct Shown {
     pub(super) placing: Option<(u32, u32)>,
     /// Its first size here came, so it is placed only once.
     pub(super) placed: bool,
-    /// A picture is on screen and the compositor has not yet said when to
-    /// draw the next.
-    pub(super) drawing: bool,
 }
 
 impl Shown {
@@ -91,8 +101,38 @@ impl Shown {
 }
 
 pub(super) fn rounded(width: f64, height: f64) -> (u32, u32) {
-    (
-        width.round().max(1.0) as u32,
-        height.round().max(1.0) as u32,
-    )
+    (pixels(width.max(1.0)), pixels(height.max(1.0)))
+}
+
+/// `length` in whole pixels; none for one below nothing, or no number.
+pub(super) fn pixels(length: f64) -> u32 {
+    let most = f64::from(u32::MAX);
+    length.round().clamp(0.0, most).to_u32().unwrap_or(0)
+}
+
+/// `length` in whole pixels, which may lie to the left or above.
+pub(super) fn offset(length: f64) -> i32 {
+    let (least, most) = (f64::from(i32::MIN), f64::from(i32::MAX));
+    length.round().clamp(least, most).to_i32().unwrap_or(0)
+}
+
+/// A size as Wayland's requests take it, which refuse one below nothing.
+pub(super) fn wayland_size((width, height): (u32, u32)) -> (i32, i32) {
+    let signed = |length: u32| i32::try_from(length).unwrap_or(i32::MAX);
+    (signed(width), signed(height))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lengths_become_whole_pixels() {
+        assert_eq!(rounded(0.2, 99.5), (1, 100));
+        assert_eq!((pixels(-3.0), pixels(f64::NAN)), (0, 0));
+        assert_eq!(pixels(1.0e300), u32::MAX);
+        assert_eq!((offset(-2.5), offset(2.4)), (-3, 2));
+        assert_eq!((offset(-1.0e300), offset(f64::NAN)), (i32::MIN, 0));
+        assert_eq!(wayland_size((640, u32::MAX)), (640, i32::MAX));
+    }
 }

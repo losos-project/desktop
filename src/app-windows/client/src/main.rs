@@ -93,7 +93,10 @@ fn main() -> ExitCode {
         }
         ["watch", folder, extensions @ ..] => {
             let extensions: Vec<String> = if extensions.is_empty() {
-                files::MAC_PACKAGES.iter().map(|x| x.to_string()).collect()
+                files::MAC_PACKAGES
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect()
             } else {
                 extensions
                     .iter()

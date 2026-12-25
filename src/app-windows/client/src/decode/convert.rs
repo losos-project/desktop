@@ -28,11 +28,12 @@ impl Decoder {
             }
             let (width, height) = ((*source).width, (*source).height);
             let format = AVPixelFormat((*source).format as _);
-            if width <= 0
-                || height <= 0
-                || width > 16384
-                || height > 16384
-                || i64::from(width) * i64::from(height) > 1 << 26
+            // A size below nothing counts as none.
+            let columns = u32::try_from(width).unwrap_or(0);
+            let rows = u32::try_from(height).unwrap_or(0);
+            if !(1..=16384).contains(&columns)
+                || !(1..=16384).contains(&rows)
+                || columns * rows > 1 << 26
             {
                 return Err(format!("a picture of {width}x{height} is too large"));
             }
@@ -56,7 +57,7 @@ impl Decoder {
                 // The guest encodes in BT.709, as screens are; swscale's
                 // default would be the older BT.601's colours.
                 let full = (*source).color_range == AVColorRange::AVCOL_RANGE_JPEG;
-                let bt709 = ffi::sws_getCoefficients(ffi::SWS_CS_ITU709 as c_int);
+                let bt709 = ffi::sws_getCoefficients(ffi::SWS_CS_ITU709.cast_signed());
                 ffi::sws_setColorspaceDetails(
                     self.scaler,
                     bt709,
@@ -74,8 +75,9 @@ impl Decoder {
             // end of the last row: FFmpeg 6 overran the buffer and
             // corrupted the heap. Rows of a multiple of 64 bytes and one
             // spare row leave it room.
-            let stride = (width as usize * 4).next_multiple_of(64);
-            let size = stride * height as usize;
+            let row_bytes = (columns * 4).next_multiple_of(64);
+            let stride = row_bytes as usize;
+            let size = stride * rows as usize;
             let Some(share) = self.memory.reserve(size + stride) else {
                 eprintln!("app-windows: no memory left for a picture of {width}x{height}");
                 return Ok(None);
@@ -87,10 +89,10 @@ impl Decoder {
                 ptr::null_mut(),
                 ptr::null_mut(),
             ];
-            let strides = [stride as c_int, 0, 0, 0];
+            let strides = [row_bytes.cast_signed(), 0, 0, 0];
             ffi::sws_scale(
                 self.scaler,
-                (*source).data.as_ptr() as *const *const u8,
+                (*source).data.as_ptr().cast::<*const u8>(),
                 (*source).linesize.as_ptr(),
                 0,
                 height,
@@ -99,8 +101,8 @@ impl Decoder {
             );
             pixels.truncate(size);
             Ok(Some(Picture {
-                width: width as u32,
-                height: height as u32,
+                width: columns,
+                height: rows,
                 stride,
                 pixels,
                 _share: share,

@@ -46,7 +46,8 @@ pub(super) fn write(
 ) -> Result<(), String> {
     let mut latency = run.latencies.clone();
     latency.sort_by(f64::total_cmp);
-    let at = |q: f64| latency[((latency.len() - 1) as f64 * q).round() as usize];
+    // The sample nearest to so many percent of the way through.
+    let at = |percent: usize| latency[((latency.len() - 1) * percent + 50) / 100];
     let report = Report {
         welcome,
         passed,
@@ -60,8 +61,8 @@ pub(super) fn write(
             .collect(),
         latency_ms: (!latency.is_empty()).then(|| Latency {
             samples: latency.len(),
-            median: at(0.5),
-            p90: at(0.9),
+            median: at(50),
+            p90: at(90),
             max: *latency.last().unwrap(),
         }),
         guest_errors: &run.world.errors,

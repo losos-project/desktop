@@ -41,7 +41,7 @@ pub fn parse(args: &mut Vec<String>) -> Result<Options, String> {
     let mut prefix = "macos".to_owned();
     let mut name = "macOS".to_owned();
     let mut exec = None;
-    let mut wait = Duration::from_secs(120);
+    let mut wait = Duration::from_mins(2);
     let mut hardware = true;
     let mut rest = Vec::new();
     let mut it = std::mem::take(args).into_iter();
@@ -54,7 +54,7 @@ pub fn parse(args: &mut Vec<String>) -> Result<Options, String> {
             "--name" => name = value()?,
             "--exec" => exec = Some(value()?.split_whitespace().map(str::to_owned).collect()),
             "--wait" => {
-                wait = Duration::from_secs(value()?.parse().map_err(|e| format!("--wait: {e}"))?)
+                wait = Duration::from_secs(value()?.parse().map_err(|e| format!("--wait: {e}"))?);
             }
             "--software" => hardware = false,
             _ => rest.push(arg),
@@ -77,22 +77,21 @@ pub fn parse(args: &mut Vec<String>) -> Result<Options, String> {
             .join(&prefix)
             .join("token")
     });
-    let exec = match exec {
-        Some(e) => e,
-        None => {
-            let me = std::env::current_exe().map_err(|e| e.to_string())?;
-            vec![
-                me.to_string_lossy().into_owned(),
-                "--server".into(),
-                server.clone(),
-                "--token-file".into(),
-                token_file.to_string_lossy().into_owned(),
-                "--prefix".into(),
-                prefix.clone(),
-                "--name".into(),
-                name.clone(),
-            ]
-        }
+    let exec = if let Some(e) = exec {
+        e
+    } else {
+        let me = std::env::current_exe().map_err(|e| e.to_string())?;
+        vec![
+            me.to_string_lossy().into_owned(),
+            "--server".into(),
+            server.clone(),
+            "--token-file".into(),
+            token_file.to_string_lossy().into_owned(),
+            "--prefix".into(),
+            prefix.clone(),
+            "--name".into(),
+            name.clone(),
+        ]
     };
     Ok(Options {
         target: Target { server, token_file },

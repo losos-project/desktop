@@ -45,7 +45,7 @@ fn derisk_window(
     }
     let end = Instant::now() + Duration::from_secs(10);
     while Instant::now() < end {
-        let state = request(stream, answers, json!({"method": "state"}))?;
+        let state = request(stream, answers, &json!({"method": "state"}))?;
         if let Some(found) = find(&state, app_id, title) {
             windows.lock().unwrap().insert(found, window);
             return Ok(Some(found));
@@ -57,8 +57,8 @@ fn derisk_window(
 
 pub(super) fn send(
     mut stream: UnixStream,
-    rx: Receiver<Job>,
-    answers: Receiver<Value>,
+    rx: &Receiver<Job>,
+    answers: &Receiver<Value>,
     windows: &Mutex<HashMap<u64, u32>>,
 ) {
     while let Ok(first) = rx.recv() {
@@ -74,7 +74,7 @@ pub(super) fn send(
                 Job::Place(p) => (p.window, p.app_id.clone(), p.title.clone()),
             };
             let found =
-                match derisk_window(&mut stream, &answers, windows, (window, &app_id, &title)) {
+                match derisk_window(&mut stream, answers, windows, (window, &app_id, &title)) {
                     Ok(found) => found,
                     // One slow answer drops only this job, not the jobs
                     // that come after it.
@@ -97,7 +97,7 @@ pub(super) fn send(
                     if place.tile { "tiling" } else { "floating" },
                 ),
             };
-            if let Err(e) = request(&mut stream, &answers, asked) {
+            if let Err(e) = request(&mut stream, answers, &asked) {
                 eprintln!("app-windows: derisk refused {app_id}'s {what}: {e}");
             }
         }

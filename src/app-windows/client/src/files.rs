@@ -50,8 +50,7 @@ pub fn send_with(
     mut saved_one: impl FnMut(usize, &str),
 ) -> Result<Vec<String>, String> {
     let mut saved = Vec::new();
-    for (n, path) in paths.iter().enumerate() {
-        let file = n as u32 + 1;
+    for (file, (n, path)) in (1..).zip(paths.iter().enumerate()) {
         send_one(link, file, path, open)?;
         loop {
             match protocol::read(reader).map_err(|e| format!("the guest hung up: {e}"))? {
@@ -99,7 +98,8 @@ pub fn send_one(link: &Link, file: u32, path: &Path, open: bool) -> Result<(), S
         while link.backlog() > PIECES_AHEAD {
             thread::sleep(Duration::from_millis(5));
         }
-        let mut piece = vec![0; protocol::FILE_PIECE.min((size - sent) as usize)];
+        let left = usize::try_from(size - sent).unwrap_or(usize::MAX);
+        let mut piece = vec![0; protocol::FILE_PIECE.min(left)];
         input
             .read_exact(&mut piece)
             .map_err(|e| format!("{}: {e}", path.display()))?;

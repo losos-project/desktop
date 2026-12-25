@@ -25,7 +25,7 @@ pub(super) fn look(folder: &Path, extensions: &[String]) -> HashMap<PathBuf, Sta
                 })
         })
         .filter_map(|e| {
-            let meta = e.metadata().ok().filter(|m| m.is_file())?;
+            let meta = e.metadata().ok().filter(std::fs::Metadata::is_file)?;
             Some((e.path(), (meta.len(), meta.modified().ok()?)))
         })
         .collect()
@@ -90,20 +90,24 @@ mod tests {
 
     #[test]
     fn hands_over_new_downloads_once_settled() {
+        let nothing: Vec<PathBuf> = Vec::new();
         let mut d = Downloads::new(files(&[("old.dmg", at(5, 1))]));
         // Still growing.
-        assert!(d
-            .settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(1, 2))]))
-            .is_empty());
-        assert!(d
-            .settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(9, 3))]))
-            .is_empty());
+        assert_eq!(
+            d.settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(1, 2))])),
+            nothing
+        );
+        assert_eq!(
+            d.settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(9, 3))])),
+            nothing
+        );
         let ready = d.settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(9, 3))]));
         assert_eq!(ready, [PathBuf::from("new.dmg")]);
         d.sent(&ready);
-        assert!(d
-            .settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(9, 3))]))
-            .is_empty());
+        assert_eq!(
+            d.settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(9, 3))])),
+            nothing
+        );
         // Downloaded again under the same name.
         d.settled(files(&[("old.dmg", at(5, 1))]));
         d.settled(files(&[("old.dmg", at(5, 1)), ("new.dmg", at(9, 8))]));
@@ -133,7 +137,7 @@ mod tests {
         ] {
             std::fs::write(dir.join(name), b"x").unwrap();
         }
-        let extensions: Vec<String> = MAC_PACKAGES.iter().map(|x| x.to_string()).collect();
+        let extensions: Vec<String> = MAC_PACKAGES.iter().map(ToString::to_string).collect();
         let mut found: Vec<String> = look(&dir, &extensions)
             .into_keys()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
