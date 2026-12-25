@@ -1,0 +1,37 @@
+//! A caller's connection, whichever listener it came to.
+
+use std::io::{self, Read, Write};
+use std::os::unix::net::UnixStream;
+use std::time::Duration;
+
+/// A stream either listener gives.
+pub(super) trait Stream: Read + Write + Send + Sized + 'static {
+    fn try_clone(&self) -> io::Result<Self>;
+    fn shutdown(&self);
+    /// How long a read waits; `None` for as long as it takes.
+    fn wait_at_most(&self, time: Option<Duration>);
+}
+
+impl Stream for UnixStream {
+    fn try_clone(&self) -> io::Result<Self> {
+        UnixStream::try_clone(self)
+    }
+    fn shutdown(&self) {
+        let _ = UnixStream::shutdown(self, std::net::Shutdown::Both);
+    }
+    fn wait_at_most(&self, time: Option<Duration>) {
+        let _ = self.set_read_timeout(time);
+    }
+}
+
+impl Stream for vsock::VsockStream {
+    fn try_clone(&self) -> io::Result<Self> {
+        vsock::VsockStream::try_clone(self)
+    }
+    fn shutdown(&self) {
+        let _ = vsock::VsockStream::shutdown(self, std::net::Shutdown::Both);
+    }
+    fn wait_at_most(&self, time: Option<Duration>) {
+        let _ = self.set_read_timeout(time);
+    }
+}

@@ -1,4 +1,8 @@
+use zvariant::{OwnedValue, Value};
+
+use super::handover::outgoing;
 use super::*;
+use crate::{FILE_CHOOSER, SCREENSHOT, WALLPAPER};
 
 #[test]
 fn a_machine_sends_no_paths_of_its_own() {

@@ -10,27 +10,28 @@
 //! picture for the wallpaper goes the other way. On the host none of that
 //! is needed: the portal machine sees the person's home at the same paths.
 
+mod connection;
+mod describe;
+mod handover;
+mod request;
+
 use std::collections::HashMap;
-use std::io::{self, Read, Write};
-use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use crossbeam_channel::{bounded, Sender};
+use crossbeam_channel::Sender;
 use miette::{Context, IntoDiagnostic, Result};
 use tracing::{debug, info, warn};
 use zbus::blocking::{Connection, MessageIterator};
 use zbus::message::Type;
-use zvariant::{OwnedValue, Value};
 
+pub use connection::Relay;
+
+use self::describe::{introspection, properties};
+use self::request::request;
 use crate::files::Staging;
-use crate::picture::Picture;
 use crate::slots::Slots;
-use crate::{
-    backend, path_from_uri, read_json, response, response_body, result_uris, uri_from_path,
-    write_frame, write_json, Body, Reply, Request, BUS_NAME, CLOSE, FILE_CHOOSER, HOST_CID, PATH,
-    PORTALS, RELAY_PORT, RELAY_SOCKET, REQUEST, SCREENSHOT, WALLPAPER,
-};
+use crate::{backend, BUS_NAME, PATH, REQUEST};
 
 /// Where `forward` runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,54 +40,6 @@ pub enum Place {
     Host,
     /// In a machine, reaching it over vsock.
     Machine,
-}
-
-/// A connection to the relay.
-pub enum Relay {
-    Unix(UnixStream),
-    Vsock(vsock::VsockStream),
-}
-
-impl Relay {
-    pub fn connect(place: Place) -> io::Result<Relay> {
-        Ok(match place {
-            Place::Host => Relay::Unix(UnixStream::connect(RELAY_SOCKET)?),
-            Place::Machine => Relay::Vsock(vsock::VsockStream::connect_with_cid_port(
-                HOST_CID, RELAY_PORT,
-            )?),
-        })
-    }
-
-    fn try_clone(&self) -> io::Result<Relay> {
-        Ok(match self {
-            Relay::Unix(s) => Relay::Unix(s.try_clone()?),
-            Relay::Vsock(s) => Relay::Vsock(s.try_clone()?),
-        })
-    }
-}
-
-impl Read for Relay {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        match self {
-            Relay::Unix(s) => s.read(buf),
-            Relay::Vsock(s) => s.read(buf),
-        }
-    }
-}
-
-impl Write for Relay {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        match self {
-            Relay::Unix(s) => s.write(buf),
-            Relay::Vsock(s) => s.write(buf),
-        }
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        match self {
-            Relay::Unix(s) => s.flush(),
-            Relay::Vsock(s) => s.flush(),
-        }
-    }
 }
 
 /// The requests running now, by their object path, each with the way to
@@ -197,201 +150,6 @@ pub fn run(place: Place) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// The properties of an interface, answered here so the frontend's start,
-/// which reads them all, does not start the portal machine.
-fn properties(interface: &str) -> HashMap<&'static str, OwnedValue> {
-    let mut properties = HashMap::new();
-    // derisk's Screenshot is version 2, with PickColor.
-    if interface == SCREENSHOT {
-        properties.insert("version", OwnedValue::from(2u32));
-    }
-    properties
-}
-
-fn introspection(path: &str) -> String {
-    let mut xml = String::from(
-        "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\" \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n<node>\n",
-    );
-    if path == PATH {
-        for (interface, _) in PORTALS {
-            xml.push_str(&format!("  <interface name=\"{interface}\"/>\n"));
-        }
-    }
-    xml.push_str("</node>\n");
-    xml
-}
-
-/// One request, from the frontend to the relay and back.
-fn request(
-    bus: &Connection,
-    message: &zbus::Message,
-    place: Place,
-    staging: Option<&Staging>,
-    running: &Running,
-) {
-    let header = message.header();
-    let interface = header
-        .interface()
-        .map(|i| i.to_string())
-        .unwrap_or_default();
-    let method = header.member().map(|m| m.to_string()).unwrap_or_default();
-    let reply = (|| -> std::result::Result<Body, Box<Reply>> {
-        let body = Body::of(message).map_err(fail)?;
-        let mut fields: Vec<Value> = body
-            .fields()
-            .map_err(fail)?
-            .into_iter()
-            .map(Value::from)
-            .collect();
-        let handle = match fields.first() {
-            Some(Value::ObjectPath(path)) => Some(path.to_string()),
-            _ => None,
-        };
-        outgoing(&interface, &method, &mut fields, place)?;
-        let body = Body::from_fields(fields).map_err(fail)?;
-
-        let mut relay = Relay::connect(place)
-            .map_err(|e| fail(format!("cannot reach the portal relay: {e}")))?;
-        write_json(
-            &mut relay,
-            &Request::Call {
-                interface: interface.clone(),
-                method: method.clone(),
-                signature: body.signature.clone(),
-                caller: None,
-            },
-        )
-        .and_then(|_| write_frame(&mut relay, &body.bytes))
-        .map_err(fail)?;
-
-        // Withdrawn by the frontend: say so to the relay.
-        let (close, closed) = bounded::<()>(1);
-        if let Some(handle) = &handle {
-            running.lock().unwrap().insert(handle.clone(), close);
-        }
-        let mut closer = relay.try_clone().map_err(fail)?;
-        thread::spawn(move || {
-            if closed.recv().is_ok() {
-                let _ = write_frame(&mut closer, CLOSE);
-            }
-        });
-        let answer: std::result::Result<Reply, io::Error> = read_json(&mut relay);
-        if let Some(handle) = &handle {
-            running.lock().unwrap().remove(handle);
-        }
-        let answer = answer.map_err(fail)?;
-        if !answer.ok {
-            return Err(Box::new(answer));
-        }
-        let body = Body {
-            signature: answer.signature.unwrap_or_default(),
-            bytes: crate::expect_frame(&mut relay).map_err(fail)?,
-        };
-        match staging {
-            Some(staging) => incoming(&interface, &method, body, staging, place),
-            None => Ok(body),
-        }
-    })();
-    let sent = match reply {
-        Ok(body) if body.signature.is_empty() => bus.reply(&header, &()),
-        Ok(body) => match body.structure() {
-            Ok(structure) => bus.reply(&header, &structure),
-            Err(e) => bus.reply_dbus_error(&header, zbus::fdo::Error::Failed(e.to_string())),
-        },
-        Err(reply) => {
-            let reply = *reply;
-            let name = reply
-                .error
-                .unwrap_or_else(|| "org.freedesktop.DBus.Error.Failed".to_owned());
-            let text = reply.message.unwrap_or_default();
-            warn!(%interface, %method, error = %name, message = %text, "request failed");
-            match zbus::Message::error(&header, name.as_str()).and_then(|b| b.build(&(text,))) {
-                Ok(error) => bus.send(&error),
-                Err(e) => Err(e),
-            }
-        }
-    };
-    if let Err(e) = sent {
-        debug!(error = %e, "reply");
-    }
-}
-
-fn fail(error: impl std::fmt::Display) -> Box<Reply> {
-    Box::new(Reply::failed(error))
-}
-
-/// What leaves a machine with a request: nothing that names a path here,
-/// which the portal machine cannot see, and a wallpaper's picture itself.
-fn outgoing(
-    interface: &str,
-    method: &str,
-    fields: &mut [Value<'static>],
-    place: Place,
-) -> std::result::Result<(), Box<Reply>> {
-    if place == Place::Machine && interface == WALLPAPER && method == "SetWallpaperURI" {
-        // (handle, app_id, parent_window, uri, options)
-        if let Some(Value::Str(uri)) = fields.get(3) {
-            let local = path_from_uri(uri).ok_or_else(|| fail("not a local file"))?;
-            let uploaded = Picture::open(&local)
-                .and_then(|picture| picture.upload(place))
-                .map_err(fail)?;
-            fields[3] = Value::from(uri_from_path(&uploaded));
-        }
-        return Ok(());
-    }
-    if place == Place::Machine && interface == FILE_CHOOSER {
-        // (handle, app_id, parent_window, title, options)
-        if let Some(Value::Dict(options)) = fields.get(4) {
-            let options: HashMap<String, OwnedValue> =
-                HashMap::try_from(Value::Dict(options.try_clone().map_err(fail)?)).map_err(fail)?;
-            let kept: HashMap<String, Value> = options
-                .into_iter()
-                .filter(|(key, _)| !matches!(key.as_str(), "current_folder" | "current_file"))
-                .map(|(k, v)| (k, Value::from(v)))
-                .collect();
-            fields[4] = Value::from(kept);
-        }
-    }
-    Ok(())
-}
-
-/// What reaches the app in a machine: its copies of the files the person
-/// picked for it, in place of the host's.
-fn incoming(
-    interface: &str,
-    method: &str,
-    body: Body,
-    staging: &Staging,
-    place: Place,
-) -> std::result::Result<Body, Box<Reply>> {
-    if interface != FILE_CHOOSER && interface != SCREENSHOT {
-        return Ok(body);
-    }
-    let Some((0, mut results)) = response(&body) else {
-        return Ok(body);
-    };
-    // A file about to be saved has nothing to fetch yet.
-    let fetch = !(interface == FILE_CHOOSER && method != "OpenFile");
-    let mut local = Vec::new();
-    for uri in result_uris(&results) {
-        let host = path_from_uri(&uri).ok_or_else(|| fail("not a local file"))?;
-        let copy = staging
-            .place(&host, fetch, || Relay::connect(place))
-            .map_err(|e| fail(format!("cannot copy {} here: {e}", host.display())))?;
-        local.push(uri_from_path(&copy));
-    }
-    if results.contains_key("uris") {
-        let uris = OwnedValue::try_from(Value::from(local.clone())).map_err(fail)?;
-        results.insert("uris".to_owned(), uris);
-    } else if let Some(uri) = local.first() {
-        results.insert(
-            "uri".to_owned(),
-            OwnedValue::from(zvariant::Str::from(uri.clone())),
-        );
-    }
-    response_body(0, results).map_err(fail)
 }
 
 #[cfg(test)]
