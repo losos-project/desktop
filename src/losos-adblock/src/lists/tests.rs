@@ -1,4 +1,6 @@
+use super::compile::content_blockers;
 use super::*;
+use crate::rules::{self, Blocklist};
 
 #[test]
 fn slugs_are_safe_and_distinct() {
