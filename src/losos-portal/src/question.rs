@@ -42,6 +42,10 @@ impl Question<'_> {
         if let Some(machine) = self.machine {
             self.asked_by(machine, &mut fields)?;
         }
+        if let (ACCESS, Some(Value::Str(title))) = (self.interface, fields.get(3)) {
+            // GTK's backend takes this title as a printf format.
+            fields[3] = Value::from(title.replace('%', "%%"));
+        }
         Body::from_fields(fields)
     }
 
