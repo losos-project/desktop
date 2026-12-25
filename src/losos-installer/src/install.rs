@@ -44,7 +44,8 @@ use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::busy::forget_partitions;
+use crate::busy::{forget_partitions, let_go};
+use crate::choice::Choice;
 use crate::encrypt;
 use crate::github;
 use crate::held::Held;
@@ -63,7 +64,8 @@ const MANIFEST: [&str; 3] = ["SHA256SUMS", "SHA256SUMS.gpg", SIGNATURE];
 
 #[derive(Debug, Clone)]
 pub struct Plan {
-    pub disk: PathBuf,
+    /// The disks, all of them to be erased.
+    pub disks: Choice,
     pub repart_definitions: PathBuf,
     pub sysupdate_templates: PathBuf,
     pub esp: PathBuf,
@@ -308,11 +310,11 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
     confirm_source(plan, events)?;
 
     step(Step::Partition);
-    let disk = plan.disk.to_string_lossy().into_owned();
-    // Before this one is erased, so another that is in use leaves it as it was.
-    if let Some(spread) = &plan.spread {
-        spread.let_go(events)?;
-    }
+    let disk = plan.disks.system.path.to_string_lossy().into_owned();
+    // Every disk before the first is erased, so that one that is in use, or
+    // is another disk by now, leaves them all as they were.
+    plan.disks.unchanged(Path::new("/sys"))?;
+    let_go(&plan.disks.nodes(), events)?;
     forget_partitions(&disk, events)?;
     let definitions = format!("--definitions={}", plan.repart_definitions.display());
     // --empty=force writes a fresh partition table whatever was there; the

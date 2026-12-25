@@ -11,7 +11,7 @@ use std::sync::mpsc::Sender;
 
 use losos_home_disks::Blocks;
 
-use crate::busy::{self, forget_partitions};
+use crate::busy::forget_partitions;
 use crate::choice::Choice;
 use crate::encrypt::Layout;
 use crate::install::{Event, command};
@@ -48,13 +48,6 @@ impl Spread {
             .find(|p| p["type"] == "esp")
             .and_then(|p| Blocks::tag(p["uuid"].as_str()?))
             .ok_or_else(|| "systemd-repart gave the ESP no UUID".to_owned())
-    }
-
-    /// Checks that nothing uses the other disks, before any is erased.
-    pub(crate) fn let_go(&self, events: &Sender<Event>) -> Result<(), String> {
-        self.more
-            .iter()
-            .try_for_each(|disk| busy::let_go(&disk.to_string_lossy(), events))
     }
 
     /// Erases the other disks and gives each its partition.

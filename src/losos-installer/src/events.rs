@@ -41,6 +41,7 @@ pub fn disks_event(disks: &[Disk]) -> Value {
                 "model": d.model,
                 "size": d.size,
                 "removable": d.removable,
+                "seq": d.seq,
             })
         })
         .collect();

@@ -4,28 +4,63 @@ use std::collections::BTreeSet;
 use std::fs::OpenOptions;
 use std::io::ErrorKind;
 use std::os::unix::fs::OpenOptionsExt;
+use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
 use crate::install::{Event, command};
 
-/// Lets go of `disk` and checks that nothing has a hold of it or of a
+/// Lets go of `disks` and checks that nothing has a hold of one or of a
 /// partition on it any more. Nothing is written, so an install asks this of
-/// every disk before it erases the first.
+/// every disk before it erases the first. All are released before any is
+/// checked: a file system over several is mounted from just one of them.
+pub(crate) fn let_go(disks: &[PathBuf], events: &Sender<Event>) -> Result<(), String> {
+    for disk in disks {
+        release_disk(&disk.to_string_lossy(), events);
+    }
+    disks
+        .iter()
+        .try_for_each(|disk| claim(&disk.to_string_lossy(), events))
+}
+
+/// Fails when `disk` is in use, and has the kernel forget its partitions.
 ///
 /// Having the kernel reread the table would check that as well, but udev then
 /// sees the partitions anew, and LVM starts the volume groups on them again.
-pub(crate) fn let_go(disk: &str, events: &Sender<Event>) -> Result<(), String> {
-    release_disk(disk, events);
+/// `udevadm lock` has udev do so too, for it opens the disk for writing.
+fn claim(disk: &str, events: &Sender<Event>) -> Result<(), String> {
     // O_EXCL, which on a block device is a claim to all of it.
     let claim = OpenOptions::new().read(true).custom_flags(0o200).open(disk);
-    claim.map(|_| ()).map_err(|e| match e.kind() {
+    claim.map_err(|e| match e.kind() {
         ErrorKind::ResourceBusy => in_use(disk, "something else holds it"),
         _ => format!("{disk}: {e}"),
-    })
+    })?;
+    // That does not see a partition someone only reads, which the kernel
+    // does not let go of either.
+    let forget = [
+        "--timeout",
+        "60",
+        disk,
+        "partx",
+        "--delete",
+        "--nr",
+        "1:256",
+        disk,
+    ];
+    command("flock", &forget, false, events).map_err(|e| in_use(disk, &e))?;
+    Ok(())
 }
 
 fn in_use(disk: &str, why: &str) -> String {
     format!("{disk} has a partition in use, so it cannot be erased: {why}")
+}
+
+/// Runs `program` with udev kept off `disk` and its partitions, which it
+/// opens to look at them whenever something wrote there.
+pub(crate) fn locked(disk: &str, program: &[&str], events: &Sender<Event>) -> Result<(), String> {
+    let device = format!("--device={disk}");
+    let mut args = vec!["lock", &device, "--timeout=60"];
+    args.extend(program);
+    command("udevadm", &args, false, events).map(|_| ())
 }
 
 /// Erases `disk`'s partition table and has the kernel drop the partitions it
@@ -40,18 +75,9 @@ fn in_use(disk: &str, why: &str) -> String {
 /// udev opens the partitions to look at them when the table changes, and the
 /// kernel rereads no table while one is open. Its lock keeps udev off them.
 pub(crate) fn forget_partitions(disk: &str, events: &Sender<Event>) -> Result<(), String> {
-    let_go(disk, events)?;
+    let_go(&[disk.into()], events)?;
     command("wipefs", &["--all", "--force", disk], false, events)?;
-    let lock = format!("--device={disk}");
-    let reread = [
-        "lock",
-        &lock,
-        "--timeout=60",
-        "blockdev",
-        "--rereadpt",
-        disk,
-    ];
-    command("udevadm", &reread, false, events).map_err(|e| in_use(disk, &e))?;
+    locked(disk, &["blockdev", "--rereadpt", disk], events).map_err(|e| in_use(disk, &e))?;
     command("udevadm", &["settle"], false, events)?;
     Ok(())
 }

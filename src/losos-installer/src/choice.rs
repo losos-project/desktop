@@ -1,5 +1,5 @@
 //! The disks picked for one install, and which of them the system goes on.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::disks::Disk;
 use crate::layout::Layout;
@@ -52,12 +52,10 @@ impl Choice {
             .into_iter()
             .filter(|d| picked.contains(&d.path))
             .collect();
-        if let Some(other) = disks.iter().find(|d| d.replaces_one_of(listed)) {
-            return Err(format!(
-                "{} is not the disk it was in the list. Go back and pick again.",
-                other.path.display()
-            ));
-        }
+        disks
+            .iter()
+            .find(|d| d.replaces_one_of(listed))
+            .map_or(Ok(()), |other| Err(Self::changed(other)))?;
         if disks.len() > 1 && !Self::several(config) {
             return Err("This installer puts the system on one disk only.".into());
         }
@@ -98,6 +96,24 @@ impl Choice {
         }
     }
 
+    /// Checks in the sysfs at `sys` that each is still the disk that was
+    /// picked: getting ready to erase them can take minutes.
+    ///
+    /// # Errors
+    /// Names one that is not.
+    pub fn unchanged(&self, sys: &Path) -> Result<(), String> {
+        self.disks()
+            .find(|disk| Disk::seq_at(&sys.join("class/block").join(&disk.name)) != disk.seq)
+            .map_or(Ok(()), |other| Err(Self::changed(other)))
+    }
+
+    fn changed(disk: &Disk) -> String {
+        format!(
+            "{} is not the disk it was in the list. Go back and pick again.",
+            disk.path.display()
+        )
+    }
+
     /// `layout` for these disks.
     #[must_use]
     pub fn layout(&self, layout: &Layout) -> Layout {
@@ -108,23 +124,21 @@ impl Choice {
         }
     }
 
+    fn disks(&self) -> impl Iterator<Item = &Disk> {
+        std::iter::once(&self.system).chain(&self.more)
+    }
+
     /// Every disk's node, the system's first.
     #[must_use]
     pub fn nodes(&self) -> Vec<PathBuf> {
-        std::iter::once(&self.system)
-            .chain(&self.more)
-            .map(|d| d.path.clone())
-            .collect()
+        self.disks().map(|d| d.path.clone()).collect()
     }
 
     /// How a report names them.
     #[must_use]
     pub fn describe(&self) -> String {
-        std::iter::once(&self.system)
-            .chain(&self.more)
-            .map(Disk::describe)
-            .collect::<Vec<_>>()
-            .join(" + ")
+        let names: Vec<String> = self.disks().map(Disk::describe).collect();
+        names.join(" + ")
     }
 }
 
