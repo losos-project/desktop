@@ -6,7 +6,7 @@
 # user's home and the current month, so the proxy can count a user once per
 # month and cannot follow anyone from one month to the next. No account, no
 # hardware id, no version, nothing about the machine but its architecture.
-# The proxy (proxy/src/lib.rs) adds the id to the month's HyperLogLog, and
+# The proxy (proxy/src/ping.rs) adds the id to the month's HyperLogLog, and
 # to the EU's when the edge network places the request in the EU, and
 # answers with a policy: whether the browser and search engine choice
 # screens are on. Those are the EU's Digital Markets Act rules, so they
