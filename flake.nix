@@ -174,7 +174,6 @@
       devShells = forSystem (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [
-            nixfmt
             bun
             qemu
             jq
@@ -186,7 +185,5 @@
           ];
         };
       });
-
-      formatter = forSystem (pkgs: pkgs.nixfmt-tree);
     };
 }

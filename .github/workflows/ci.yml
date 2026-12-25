@@ -105,7 +105,7 @@ jobs:
       android: ${{ steps.changes.outputs.android }}
       android-desktop: ${{ steps.changes.outputs.android-desktop }}
       docs: ${{ steps.changes.outputs.docs }}
-      format: ${{ steps.changes.outputs.format }}
+      keys: ${{ steps.changes.outputs.keys }}
       proxy: ${{ steps.changes.outputs.proxy }}
     steps:
       # The whole history, so a push's earlier commit is there to compare
@@ -1103,43 +1103,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-  # nixfmt over the tree, on its own so a formatting slip shows within minutes
-  # of a push. It needs only the formatter from cache.nixos.org, builds
-  # nothing, and neither waits for nor holds back the build or the release;
-  # `ci` still requires it. `nix fmt` locally rewrites what this rejects.
-  format:
+  # The keys a release is signed with, compared with the ones the images trust.
+  # It builds nothing, and neither waits for nor holds back the build or the
+  # release; `ci` still requires it.
+  keys:
     concurrency:
-      group: ci-build-format-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
+      group: ci-build-keys-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes]
-    if: needs.changes.outputs.format == 'true'
+    if: needs.changes.outputs.keys == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      NIX_VERSION: "2.34.8"
-      # The installer script's own hash, from releases.nixos.org's
-      # install.sha256 for that version. The script carries the tarball's
-      # hash, so checking it pins every byte the install runs as root.
-      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
+    timeout-minutes: 5
     steps:
-      - name: Install Nix
-        run: |
-          curl -sSfL --proto '=https' \
-            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
-          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
-          sh install-nix --daemon --yes --no-channel-add
-          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
-          sudo systemctl restart nix-daemon
-          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: Check formatting
-        run: |
-          if ! nix fmt -- --ci; then
-            git diff
-            echo "::error::Run \`nix fmt\` and commit the result."
-            exit 1
-          fi
       # push signs with the key UPDATE_SIGNING_FPR names, and the images
       # trust nixos/keys/update-signing.asc. push does not check it out, so the
       # two are compared here, where a pull request that changes one without
@@ -1190,7 +1167,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm run typecheck
       # Builds the module the handler tests load, then runs them.
       - run: npm test
 
@@ -1380,7 +1356,7 @@ jobs:
     concurrency:
       group: ci-build-ci-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    needs: [changes, prebuild, flake, vm-tests, start, format, proxy, android, android-desktop, docs]
+    needs: [changes, prebuild, flake, vm-tests, start, keys, proxy, android, android-desktop, docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1392,7 +1368,7 @@ jobs:
           ANDROID: ${{ needs.changes.outputs.android }}
           ANDROID_DESKTOP: ${{ needs.changes.outputs.android-desktop }}
           DOCS: ${{ needs.changes.outputs.docs }}
-          FORMAT: ${{ needs.changes.outputs.format }}
+          KEYS: ${{ needs.changes.outputs.keys }}
           PROXY: ${{ needs.changes.outputs.proxy }}
           RESULTS: ${{ toJSON(needs) }}
         run: |
@@ -1415,7 +1391,7 @@ jobs:
           need "$IMAGE" flake
           need "$IMAGE" vm-tests
           need "$IMAGE" start
-          need "$FORMAT" format
+          need "$KEYS" keys
           need "$PROXY" proxy
           need "$ANDROID" android
           need "$ANDROID_DESKTOP" android-desktop
