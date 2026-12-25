@@ -102,9 +102,9 @@ in
       # Each network is defined from the image's definition every time, so
       # an update that changes it is taken.
       script = ''
-        for net in ${bridge inside} ${bridge uplink}; do
-          virsh -q net-define "$net" >/dev/null
-        done
+        ${builtins.readFile ./define-network.sh}
+        define_network ${bridge inside}
+        define_network ${bridge uplink}
         for name in ${inside.bridge} ${uplink.bridge}; do
           [ "$(virsh -q net-info "$name" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$name"
         done

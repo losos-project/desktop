@@ -92,7 +92,7 @@ assert lib.all lib.id [
   (assertMsg ((luks tpm).crypttabExtraOpts == [ "tpm2-device=auto" ]) "the TPM2 token is not used")
   (assertMsg (tpm.boot.initrd.secrets == { }) "the TPM2 path puts the key on the ESP")
   (assertMsg (tpm.disko.devices.disk.drive1.content.partitions ? pv) "the second drive is not pooled")
-  (assertMsg ((parts tpm).swap.label == "losos-swap") "disk.nix's crypttab cannot find swap")
+  (assertMsg ((parts tpm).swap.label == "losos-swap") "swap.nix's crypttab cannot find swap")
   (assertMsg ((parts tpm).ESP.size == "1G") "the ESP's size is lost")
   (assertMsg (lib.all (p: lib.elem p persisted) [
     "/nix"
