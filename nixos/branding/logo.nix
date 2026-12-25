@@ -1,7 +1,6 @@
 # LosOS Desktop's logo: the 🖥️ emoji with LosOS's salmon in front of the
-# monitor. The salmon is smaller than the monitor: its tail and its head reach
-# onto the frame, so it reads as in front of the screen and not as a picture
-# on it, and nothing of it leaves the monitor.
+# monitor. The whole salmon is inside the screen, with room on every side, and
+# never touches the monitor's frame. Its shadow shows that it is in front.
 # The emoji is Noto's drawing (monitor.svg), the salmon losos-project/common's
 # (CREDITS.md credits both).
 #
@@ -27,8 +26,8 @@ pkgs.runCommand "losos-desktop-logo"
     # The salmon where it lies on the square (splash.script has the same
     # numbers), and its shadow.
     magick -size 1024x1024 xc:none \
-      \( ${salmon} -trim +repage -filter Lanczos -resize 800x \) \
-      -geometry +112+78 -composite PNG32:salmon.png
+      \( ${salmon} -trim +repage -filter Lanczos -resize 600x \) \
+      -geometry +212+141 -composite PNG32:salmon.png
     magick salmon.png -channel A -evaluate multiply 0.6 +channel \
       -fill black -colorize 100 -background none -virtual-pixel transparent \
       -distort SRT '0,0 1 0 0,14' -blur 0x18 PNG32:shadow.png

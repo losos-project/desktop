@@ -96,13 +96,13 @@ monitor.image = Image("monitor.png").Scale(monitor.size, monitor.size);
 monitor.sprite = Sprite(monitor.image);
 monitor.sprite.SetPosition(monitor.x, monitor.y, 0);
 
-# The salmon in front of it, where logo.nix puts it: 800 of the logo's 1024
-# pixels wide, 112 from the left and 78 from the top. Every frame is scaled
+# The salmon in front of it, where logo.nix puts it: 600 of the logo's 1024
+# pixels wide, 212 from the left and 141 from the top. Every frame is scaled
 # once, here, rather than on every refresh.
-salmon.w = Math.Int(monitor.size * 800 / 1024);
+salmon.w = Math.Int(monitor.size * 600 / 1024);
 salmon.h = Math.Int(first.GetHeight() * salmon.w / first.GetWidth());
-salmon.x = monitor.x + Math.Int(monitor.size * 112 / 1024);
-salmon.y = monitor.y + Math.Int(monitor.size * 78 / 1024);
+salmon.x = monitor.x + Math.Int(monitor.size * 212 / 1024);
+salmon.y = monitor.y + Math.Int(monitor.size * 141 / 1024);
 for (i = 0; i < swim_frames; i++)
   {
     if (i < 10)
