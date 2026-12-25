@@ -303,7 +303,7 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                 *failure.lock().expect("never poisoned") = None;
                 let plan = Plan {
                     spread: Spread::over(config, &choice),
-                    disk: choice.system.path,
+                    disks: choice,
                     repart_definitions: config.repart_definitions.clone(),
                     sysupdate_templates: config.sysupdate_templates.clone(),
                     esp: config.esp.clone(),

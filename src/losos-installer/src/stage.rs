@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::thread;
 
+use crate::busy::locked;
 use crate::github::File;
 use crate::install::{Event, command};
 
@@ -374,12 +375,8 @@ impl Scratch {
     /// filesystem.
     pub fn remove(self, disk: &str, events: &Sender<Event>) -> Result<(), String> {
         command("umount", &[&self.mount.to_string_lossy()], false, events)?;
-        command(
-            "wipefs",
-            &["--all", &self.node.to_string_lossy()],
-            false,
-            events,
-        )?;
+        let node = self.node.to_string_lossy();
+        command("wipefs", &["--all", &node], false, events)?;
         // The ESP is still mounted, so the kernel will not reread the whole
         // table; sfdisk only writes it, and partx drops the one partition.
         let number = self.number.to_string();
@@ -389,7 +386,8 @@ impl Scratch {
             false,
             events,
         )?;
-        command("partx", &["--delete", "--nr", &number, disk], false, events)?;
+        let partx = ["partx", "--delete", "--nr", &number, disk];
+        locked(disk, &partx, events)?;
         command("udevadm", &["settle"], false, events)?;
         Ok(())
     }

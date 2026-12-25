@@ -42,6 +42,20 @@ fn a_name_that_went_to_another_disk_is_noticed() {
     assert!(!listed[1].replaces_one_of(&listed));
     // Nothing is refused where no list was asked for.
     assert!(!other.replaces_one_of(&[]));
+
+    // And once more before the first is erased.
+    let sys = std::env::temp_dir().join(format!("losos-changed-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&sys);
+    for disk in &listed {
+        let dir = sys.join("class/block").join(&disk.name);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("diskseq"), "1\n").unwrap();
+    }
+    let picked = Choice::fit(listed.to_vec(), Smallest::default()).unwrap();
+    assert_eq!(picked.unchanged(&sys), Ok(()));
+    fs::write(sys.join("class/block/sdb/diskseq"), "9\n").unwrap();
+    assert!(picked.unchanged(&sys).unwrap_err().starts_with("/dev/sdb "));
+    fs::remove_dir_all(&sys).unwrap();
 }
 
 #[test]

@@ -28,6 +28,13 @@ impl Disk {
             .any(|disk| disk.path == self.path && disk.seq != self.seq)
     }
 
+    /// The number of the disk at `dir` in sysfs, 0 when there is none.
+    pub fn seq_at(dir: &Path) -> u64 {
+        read_trimmed(&dir.join("diskseq"))
+            .and_then(|seq| seq.parse().ok())
+            .unwrap_or_default()
+    }
+
     /// How the disk list names it.
     pub fn describe(&self) -> String {
         let size = self.size as f64 / 1e9;
@@ -97,9 +104,7 @@ pub fn list(sys: &Path, exclude: Option<&str>) -> Vec<Disk> {
                 path: PathBuf::from("/dev").join(&name),
                 removable: unplugs(&dir),
                 rotational: flag("queue/rotational"),
-                seq: read_trimmed(&dir.join("diskseq"))
-                    .and_then(|seq| seq.parse().ok())
-                    .unwrap_or_default(),
+                seq: Disk::seq_at(&dir),
                 name,
                 size,
                 model,

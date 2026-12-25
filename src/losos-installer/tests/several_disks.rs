@@ -13,13 +13,16 @@ use losos_installer::install::{self, Event, Plan};
 use losos_installer::serve::Config;
 use losos_installer::spread::Spread;
 
-/// Every stand-in. repart lays out an ESP at the file `esp`.
+/// Every stand-in. repart lays out an ESP at the file `esp`, the system disk
+/// has swap and a mount on it, and someone reads a partition of `busy`.
 const PROGRAM: &str = r#"#!/bin/sh
 dir=${0%/*}
 echo "${0##*/} $*" >> "$dir/../log"
 case "${0##*/} $*" in
 "systemd-repart "*--json*)
     echo "[{\"type\":\"esp\",\"node\":\"$dir/../esp\",\"uuid\":\"f4535585-242a-489b-b85a-bcd198765e76\"}]" ;;
+"lsblk "*PATH,MOUNTPOINTS*/system) printf '%s\n' "/dev/one [SWAP]" "/dev/two /mnt/a\\x0a/mnt/b" ;;
+"flock "*/busy) exit 1 ;;
 "systemd-sysupdate "*) : > "$dir/../mnt/EFI/Linux/one.efi" ;;
 "lsblk "*PATH,PARTTYPE*)
     echo "/dev/home 933ac7e1-2eb4-4f13-b844-0e14e2aef915" ;;
@@ -76,7 +79,7 @@ fn an_install_among_stand_ins() {
     };
     let plan = Plan {
         spread: Spread::over(&config, &choice),
-        disk: choice.system.path,
+        disks: choice,
         repart_definitions: config.repart_definitions,
         sysupdate_templates: config.sysupdate_templates,
         esp: config.esp,
@@ -105,12 +108,13 @@ fn install_beside(other: &str) -> (bool, Vec<String>) {
         fs::create_dir_all(dir.join(folder)).unwrap();
     }
     fs::write(dir.join("defs/10-usr.transfer"), "Path=@TARGET@\n").unwrap();
-    for file in ["esp", "system", "there"] {
+    for file in ["esp", "system", "there", "busy"] {
         fs::write(dir.join(file), "").unwrap();
     }
-    for program in "blockdev btrfs cryptsetup findmnt losos-swap lsblk mount pvs swapoff sync \
+    for program in
+        "blockdev btrfs cryptsetup findmnt flock losos-swap lsblk mount pvs swapoff sync \
                     systemd-repart systemd-sysupdate udevadm umount vgchange wipefs"
-        .split_whitespace()
+            .split_whitespace()
     {
         let path = dir.join("bin").join(program);
         fs::write(&path, PROGRAM).unwrap();
@@ -132,13 +136,26 @@ fn install_beside(other: &str) -> (bool, Vec<String>) {
 
 #[test]
 fn no_disk_is_erased_when_another_cannot_be() {
-    let (installed, log) = install_beside("gone");
-    assert!(!installed);
     let erased = |line: &String| line.starts_with("wipefs") || line.starts_with("systemd-repart");
-    assert!(!log.iter().any(erased), "{log:#?}");
+    for other in ["gone", "busy"] {
+        let (installed, log) = install_beside(other);
+        assert!(!installed);
+        assert!(!log.iter().any(erased), "{log:#?}");
+        // The system's disk was let go of all the same.
+        for line in ["swapoff /dev/one", "umount -R -A /dev/two"] {
+            assert!(log.iter().any(|said| said == line), "{log:#?}");
+        }
+    }
 
     let (installed, log) = install_beside("there");
     assert!(installed, "{log:#?}");
+    // udev is kept off a disk while the kernel rereads its table.
+    let reread: Vec<&String> = log.iter().filter(|l| l.contains("--rereadpt")).collect();
+    assert_eq!(reread.len(), 2, "{log:#?}");
+    assert!(
+        reread.iter().all(|l| l.starts_with("udevadm lock")),
+        "{log:#?}"
+    );
     // Every partition's and file system's UUID is its own, in the second
     // install of a session too.
     let repart: Vec<&String> = log
