@@ -42,7 +42,6 @@
   "nixos/tests/machine-labels.nix": 410,
   "nixos/tests/machines.nix": 500,
   "nixos/tests/peripherals.nix": 378,
-  "nixos/tests/portal-machine.nix": 238,
   "nixos/tests/schizo.nix": 331,
   "nixos/tests/service-machines.nix": 233,
   "nixos/tests/tokens.nix": 248,

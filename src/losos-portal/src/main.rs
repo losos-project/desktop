@@ -7,6 +7,7 @@
 //!     losos-portal agent                 in the portal machine, for derisk's portal
 //!     losos-portal read|write|remove PATH
 //!                                        the relay's helpers, as the person
+//!     losos-portal upload MACHINE NAME
 //!     losos-portal screenshot
 
 use std::io::IsTerminal;
@@ -14,6 +15,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use losos_portal::picture::Picture;
 use losos_portal::{agent, files, forward, relay, serve};
 use miette::{miette, IntoDiagnostic, Result};
 use tracing_subscriber::EnvFilter;
@@ -22,7 +24,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let helper = matches!(
         args.first().map(String::as_str),
-        Some("read" | "write" | "remove" | "screenshot")
+        Some("read" | "write" | "remove" | "upload" | "screenshot")
     );
     if !helper {
         tracing_subscriber::fmt()
@@ -53,6 +55,11 @@ fn run(args: &[String]) -> Result<()> {
         ["read", path] => files::read(Path::new(path)).into_diagnostic(),
         ["write", path] => files::write(Path::new(path)).into_diagnostic(),
         ["remove", path] => files::remove(Path::new(path)).into_diagnostic(),
+        ["upload", machine, name] => {
+            let home = std::env::var_os("HOME").ok_or_else(|| miette!("HOME is not set"))?;
+            let mut input = std::io::stdin().lock();
+            Picture::receive(Path::new(&home), machine, name, &mut input).into_diagnostic()
+        }
         ["screenshot"] => files::screenshot().into_diagnostic(),
         _ => Err(miette!(
             "usage: losos-portal forward [--machine] | relay [--machine NAME] [--idle SECONDS] [--boot SECONDS] | serve | agent"

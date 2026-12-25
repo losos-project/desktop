@@ -24,6 +24,17 @@ fn frames_round_trip() {
 }
 
 #[test]
+fn a_frame_too_large_is_refused_by_its_length() {
+    let most = u32::try_from(MAX_FRAME).unwrap();
+    let error = read_frame(&mut &(most + 1).to_be_bytes()[..]).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    let mut wire = most.to_be_bytes().to_vec();
+    wire.resize(4 + MAX_FRAME, 0);
+    let frame = read_frame(&mut wire.as_slice()).unwrap().unwrap();
+    assert_eq!(frame.len(), MAX_FRAME);
+}
+
+#[test]
 fn requests_are_tagged() {
     assert_eq!(
         serde_json::to_string(&Request::Fetch { path: "/a".into() }).unwrap(),

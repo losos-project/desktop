@@ -29,6 +29,7 @@ pub mod forward;
 pub mod grants;
 pub mod machines;
 pub mod picture;
+pub mod question;
 pub mod relay;
 pub mod serve;
 pub mod slots;
@@ -92,6 +93,8 @@ pub fn backend(interface: &str) -> Option<&'static str> {
         .map(|(_, backend)| *backend)
 }
 
+pub const ACCESS: &str = "org.freedesktop.impl.portal.Access";
+pub const ACCOUNT: &str = "org.freedesktop.impl.portal.Account";
 pub const FILE_CHOOSER: &str = "org.freedesktop.impl.portal.FileChooser";
 pub const SCREENSHOT: &str = "org.freedesktop.impl.portal.Screenshot";
 pub const WALLPAPER: &str = "org.freedesktop.impl.portal.Wallpaper";
@@ -104,7 +107,7 @@ pub enum Request {
     /// encoding, follows. While it runs the caller may send a `"close"`
     /// frame, which withdraws it; then a [`Reply`] comes back, and on
     /// success a frame with the reply's body. `caller` is the relay's, on
-    /// its way to the portal machine: the machine that asked, or `host`.
+    /// its way to the portal machine: the machine that asked, if one did.
     Call {
         interface: String,
         method: String,
@@ -179,8 +182,9 @@ impl Reply {
 /// A withdrawn request, sent while a call runs.
 pub const CLOSE: &[u8] = b"{\"op\":\"close\"}";
 
-/// The most one frame carries: a D-Bus message's largest body.
-pub const MAX_FRAME: usize = 128 << 20;
+/// The most one frame carries, kept whole in memory until its last byte:
+/// far more than any dialog's body, and a file goes in many frames.
+pub const MAX_FRAME: usize = 4 << 20;
 
 /// Writes one frame.
 pub fn write_frame(out: &mut impl Write, payload: &[u8]) -> io::Result<()> {

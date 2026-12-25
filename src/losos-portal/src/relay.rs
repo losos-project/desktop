@@ -32,7 +32,8 @@ use vsock::{VsockListener, VMADDR_CID_ANY};
 
 use crate::grants::{Grants, Holder};
 use crate::machines::Machine;
-use crate::slots::Slots;
+use crate::picture::Picture;
+use crate::slots::{Shares, Slots};
 use crate::{
     connect_privileged, expect_frame, read_frame, read_json, receive_stream, safe_name,
     send_stream, write_frame, write_json, Body, Person, Reply, Request, CLOSE, PORTAL_CID,
@@ -130,15 +131,18 @@ pub fn run(config: Config) -> Result<()> {
     );
 
     // Connections being served: a peer that opens them without end gets no
-    // more threads than this.
+    // more threads than this, and a machine only a small part of them. The
+    // host's own dialogs have places no machine can take.
+    let own = Slots::new(64);
     let slots = Slots::new(128);
+    let shares = Shares::new(16);
     thread::scope(|scope| {
-        let (relay, slots) = (&relay, &slots);
+        let (relay, own, slots) = (&relay, &own, &slots);
         scope.spawn(move || relay.idle());
         scope.spawn(move || {
             for stream in local.incoming() {
                 let Ok(stream) = stream else { continue };
-                let Some(slot) = slots.take() else {
+                let Some(slot) = own.take() else {
                     warn!("refused: too many connections");
                     continue;
                 };
@@ -164,16 +168,23 @@ pub fn run(config: Config) -> Result<()> {
         });
         for stream in machines.incoming() {
             let Ok(stream) = stream else { continue };
-            let Some(slot) = slots.take() else {
-                warn!("refused: too many connections");
+            let cid = match stream.peer_addr() {
+                Ok(peer) => peer.cid(),
+                Err(e) => {
+                    warn!(error = %e, "refused: no peer address");
+                    continue;
+                }
+            };
+            let (Some(share), Some(slot)) = (shares.take(cid), slots.take()) else {
+                warn!(cid, "refused: too many connections");
                 continue;
             };
             scope.spawn(move || {
-                let _slot = slot;
+                let _slots = (share, slot);
                 let mut bound = Bound::Anyone;
-                let caller = match stream.peer_addr().map(|a| a.cid()) {
-                    Ok(PORTAL_CID) => Caller::Portal,
-                    Ok(cid) => match Machine::at(cid) {
+                let caller = match cid {
+                    PORTAL_CID => Caller::Portal,
+                    cid => match Machine::at(cid) {
                         Some(found) if found.name != relay.config.machine => {
                             if let Some(owner) = &found.person {
                                 if active_person().is_none_or(|p| &p.name != owner) {
@@ -189,10 +200,6 @@ pub fn run(config: Config) -> Result<()> {
                             return;
                         }
                     },
-                    Err(e) => {
-                        warn!(error = %e, "refused: no peer address");
-                        return;
-                    }
                 };
                 if let Err(e) = relay.one(caller, bound, stream) {
                     debug!(error = %e, "machine request");
@@ -262,7 +269,10 @@ impl Relay {
         // comes is the business of whoever the connection was let in for.
         stream.wait_at_most(Some(Duration::from_secs(30)));
         let request: Request = read_json(&mut stream)?;
-        stream.wait_at_most(None);
+        // A call's body is a part of the request, and comes with it.
+        if !matches!(request, Request::Call { .. }) {
+            stream.wait_at_most(None);
+        }
         let person = match active_person() {
             Some(person) if bound.holds(&person) => person,
             Some(_) => {
@@ -289,6 +299,7 @@ impl Relay {
                     signature,
                     bytes: expect_frame(&mut stream)?,
                 };
+                stream.wait_at_most(None);
                 self.call(&caller, &person, &interface, &method, body, stream)
             }
             (Caller::Machine(machine), Request::Fetch { path }) => {
@@ -314,7 +325,7 @@ impl Relay {
                     );
                 }
                 info!(machine = %machine.name, path = %path.display(), "written back");
-                let reply = store(&person, &path, &mut stream);
+                let reply = store(&person, &["write".as_ref(), path.as_os_str()], &mut stream);
                 write_json(&mut stream, &reply)
             }
             (Caller::Machine(machine), Request::Remove { path }) => {
@@ -339,13 +350,14 @@ impl Relay {
                 write_json(&mut stream, &reply)
             }
             (Caller::Machine(machine), Request::Upload { name }) => {
-                let path = person
-                    .home
-                    .join(".cache/losos-portal/uploads")
-                    .join(safe_name(&machine.name))
-                    .join(safe_name(&name));
-                let mut reply = store(&person, &path, &mut stream);
+                let name = safe_name(&name);
+                let mut reply = store(
+                    &person,
+                    &["upload".as_ref(), machine.name.as_ref(), name.as_ref()],
+                    &mut stream,
+                );
                 if reply.ok {
+                    let path = Picture::uploads(&person.home, &machine.name).join(name);
                     reply.path = Some(path.to_string_lossy().into_owned());
                 }
                 write_json(&mut stream, &reply)
@@ -386,11 +398,27 @@ impl Relay {
                 interface: interface.to_owned(),
                 method: method.to_owned(),
                 signature: body.signature.clone(),
-                caller: Some(caller.name().to_owned()),
+                caller: match caller {
+                    Caller::Machine(machine) => Some(machine.name.clone()),
+                    _ => None,
+                },
             },
         )?;
         write_frame(&mut portal, &body.bytes)?;
 
+        self.answer(caller, person, interface, portal, &mut stream)
+    }
+
+    /// Passes the portal machine's answer on to the caller, and ends both
+    /// connections.
+    fn answer<S: Stream, P: Stream>(
+        &self,
+        caller: &Caller,
+        person: &Person,
+        interface: &str,
+        mut portal: P,
+        stream: &mut S,
+    ) -> io::Result<()> {
         // The caller withdraws the request with `close`, or by going away.
         let mut from_caller = stream.try_clone()?;
         let mut to_portal = portal.try_clone()?;
@@ -400,22 +428,35 @@ impl Relay {
                 let _ = write_frame(&mut to_portal, CLOSE);
             }
         });
+        let answered = self.pass_on(caller, person, interface, &mut portal, stream);
+        // Ends the thread that waits for the caller to withdraw as well,
+        // which would hold both connections for as long as the caller likes.
+        stream.shutdown();
+        portal.shutdown();
+        answered
+    }
 
-        let reply: Reply = read_json(&mut portal)?;
+    fn pass_on(
+        &self,
+        caller: &Caller,
+        person: &Person,
+        interface: &str,
+        portal: &mut impl Stream,
+        stream: &mut impl Stream,
+    ) -> io::Result<()> {
+        let reply: Reply = read_json(portal)?;
         if !reply.ok {
-            return write_json(&mut stream, &reply);
+            return write_json(stream, &reply);
         }
         let body = Body {
             signature: reply.signature.clone().unwrap_or_default(),
-            bytes: expect_frame(&mut portal)?,
+            bytes: expect_frame(portal)?,
         };
         if let Caller::Machine(machine) = caller {
             self.grants.grant(person.holds(machine), interface, &body);
         }
-        write_json(&mut stream, &reply)?;
-        write_frame(&mut stream, &body.bytes)?;
-        Stream::shutdown(&portal);
-        Ok(())
+        write_json(stream, &reply)?;
+        write_frame(stream, &body.bytes)
     }
 
     /// Runs a helper as the person and passes on what it prints: its
@@ -495,11 +536,12 @@ impl Relay {
         std::fs::create_dir_all(PERSON_DIR)?;
         std::fs::write(Path::new(PERSON_DIR).join("person"), person_line(person))?;
         let media = Path::new("/run/media").join(&person.name);
-        if !media.exists() {
-            std::fs::create_dir_all(&media)?;
-            std::os::unix::fs::chown(&media, Some(person.uid), Some(person.gid))?;
-            std::fs::set_permissions(&media, std::fs::Permissions::from_mode(0o750))?;
-        }
+        // Root's, for the person to go through and not to change, as root
+        // mounts drives in it by their path. Set each time: udisks may have
+        // made it, readable by an ACL that the portal machine does not see.
+        std::fs::create_dir_all(&media)?;
+        std::os::unix::fs::chown(&media, Some(0), Some(person.gid))?;
+        std::fs::set_permissions(&media, std::fs::Permissions::from_mode(0o750))?;
         let devices = Path::new("/run/losos-service-machines")
             .join(&self.config.machine)
             .join("devices");
@@ -542,11 +584,9 @@ impl Relay {
     }
 }
 
-/// Writes what the caller sends into `path` as the person.
-fn store(person: &Person, path: &Path, stream: &mut impl Read) -> Reply {
-    let child = as_person(person, &["write".as_ref(), path.as_os_str()])
-        .stdin(Stdio::piped())
-        .spawn();
+/// Hands what the caller sends to the helper `args` name, as the person.
+fn store(person: &Person, args: &[&std::ffi::OsStr], stream: &mut impl Read) -> Reply {
+    let child = as_person(person, args).stdin(Stdio::piped()).spawn();
     let mut child = match child {
         Ok(child) => child,
         Err(e) => {
@@ -564,7 +604,7 @@ fn store(person: &Person, path: &Path, stream: &mut impl Read) -> Reply {
     match (sent, child.wait()) {
         (Ok(_), Ok(status)) if status.success() => Reply::ok(),
         (Err(e), _) => Reply::failed(e),
-        _ => Reply::failed(format!("cannot write {}", path.display())),
+        _ => Reply::failed("cannot write it"),
     }
 }
 
@@ -675,18 +715,46 @@ impl Person {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_person_line_has_no_stray_separators() {
-        let person = Person {
+    fn person() -> Person {
+        Person {
             name: "alice".into(),
             uid: 1000,
             gid: 100,
             home: "/home/alice".into(),
             gecos: "Alice: B\nC".into(),
-        };
+        }
+    }
+
+    #[test]
+    fn the_person_line_has_no_stray_separators() {
         assert_eq!(
-            person_line(&person),
+            person_line(&person()),
             "alice:1000:100:Alice  B C:/home/alice\n"
         );
+    }
+
+    #[test]
+    fn an_answered_caller_that_stays_holds_nothing() {
+        let (mut stream, mut caller) = UnixStream::pair().unwrap();
+        let (portal, mut machine) = UnixStream::pair().unwrap();
+        let relay = Relay {
+            config: Config {
+                machine: "sys-portal".into(),
+                idle: Duration::ZERO,
+                boot: Duration::ZERO,
+            },
+            grants: Grants::open(Path::new("/nonexistent")),
+            busy: AtomicUsize::new(0),
+            last: Mutex::new(Instant::now()),
+            starting: Mutex::new(()),
+        };
+        write_json(&mut machine, &Reply::failed("no")).unwrap();
+        relay
+            .answer(&Caller::Host, &person(), "", portal, &mut stream)
+            .unwrap();
+        assert!(!read_json::<Reply>(&mut caller).unwrap().ok);
+        // Both connections are over while the caller still holds its own.
+        assert_eq!(caller.read(&mut [0]).unwrap(), 0);
+        machine.read_to_end(&mut Vec::new()).unwrap();
     }
 }

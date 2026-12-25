@@ -92,6 +92,22 @@ fn a_screenshot_is_only_read() {
 }
 
 #[test]
+fn a_file_opened_read_only_is_only_read() {
+    let home = Home::new("read-only");
+    let grants = home.grants();
+    let doc = Path::new("/home/a/Doc.odt");
+    for (writable, written) in [(true, true), (false, false)] {
+        let uris = Value::from(vec!["file:///home/a/Doc.odt"]);
+        let results = [("uris", uris), ("writable", Value::from(writable))]
+            .map(|(key, value)| (key.to_owned(), OwnedValue::try_from(value).unwrap()));
+        let body = crate::response_body(0, results.into()).unwrap();
+        grants.grant(alice("work"), FILE_CHOOSER, &body);
+        assert!(grants.allowed(alice("work"), doc, |a| a.read));
+        assert_eq!(grants.allowed(alice("work"), doc, |a| a.write), written);
+    }
+}
+
+#[test]
 fn a_cancelled_dialog_grants_nothing() {
     let home = Home::new("cancelled");
     let grants = home.grants();

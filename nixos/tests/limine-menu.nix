@@ -87,6 +87,12 @@ pkgs.runCommand "limine-menu-check"
     grep -qF 'path: boot():/EFI/Linux/losos-desktop_20261126.123456+3-0.efi' "$scratch/a-boot.conf"
     grep -qF 'path: boot():/EFI/Linux/losos-desktop_20261126.123456+3-0.efi' "$scratch/a-root.conf"
 
+    # The UEFI menu gives the picture's hash, which Limine asks for under
+    # Secure Boot. The BIOS menu does without.
+    hash=$(b2sum < salmon.png | cut -d ' ' -f 1)
+    grep -qxF "wallpaper: boot():/limine/salmon.png#$hash" "$scratch/a-boot.conf"
+    grep -qxF 'wallpaper: boot():/limine/salmon.png' "$scratch/a-root.conf"
+
     # Case b: an uncounted UKI, with no +left-done suffix, yields an entry
     # naming that file.
     disk_b=$scratch/disk-b.img

@@ -1,5 +1,5 @@
 # Swap, from the partition losos-swap describes to systemd-repart (disk.nix),
-# on a disk that has room for one.
+# on a disk that has room for one, and which disks are the system's.
 {
   config,
   lib,
@@ -69,12 +69,17 @@ in
   # the boot loader started from (gpt-auto, or bios.nix's rule), so swap
   # does too: the rule below links only the losos-swap partition that sits
   # beside the mounted root.
+  #
+  # The two rules after it tell udisks which disks are the system's. By itself
+  # it takes one on USB or an SD card for a removable drive.
   environment.etc.crypttab.text = ''
     swap ${swapLink} /dev/urandom swap,nofail
   '';
 
   services.udev.extraRules = ''
     SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_NAME}=="losos-swap", PROGRAM="${besideRoot} $parent", SYMLINK+="${lib.removePrefix "/dev/" swapLink}"
+    SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL!="loop*|zram*|dm-*", PROGRAM="${besideRoot} %k", ENV{UDISKS_SYSTEM}="1"
+    SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", PROGRAM="${besideRoot} $parent", ENV{UDISKS_SYSTEM}="1"
   '';
 
   # udev probes /dev/mapper/swap when the mapping appears, before

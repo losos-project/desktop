@@ -201,11 +201,11 @@
         host.succeed("systemctl start losos-service-machine-sys-files.service")
         for cycle in range(3):
             for n in (1, 2):
-                host.succeed(
-                    f"{virsh} attach-disk sys-files /tmp/stick{n}.img sd{chr(ord('a') + n)} --targetbus usb --live"
-                )
+                host.succeed(f"{virsh} attach-disk sys-files /tmp/stick{n}.img sd{chr(ord('a') + n)} --targetbus usb --live")
             for n in (1, 2):
                 host.wait_until_succeeds(f"mountpoint -q /run/media/alice/STICK{n}", timeout=600)
+            host.succeed("test \"$(stat -c '%U %a' /run/media/alice)\" = 'root 750'", "findmnt -no OPTIONS /run/media/alice/STICK1 | grep -qw noexec")
+            host.fail("su alice -c 'mkdir /run/media/alice/mine'")  # the folder is root's
             # Copied in by the person, several at once, and read back.
             host.succeed(
                 "for n in 1 2; do su alice -c \"head -c 8M /dev/urandom > /run/media/alice/STICK$n/f$((RANDOM))\" & done; wait"

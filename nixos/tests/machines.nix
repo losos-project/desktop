@@ -152,6 +152,9 @@
       # box answers, and the LAN's box answers from the start. Started by
       # hand here instead, so it does not boot beside `work` under TCG.
       systemd.services.losos-boxes-wake.wantedBy = lib.mkForce [ ];
+
+      # What the relay's account could leave for root to follow.
+      systemd.tmpfiles.rules = [ "L /run/losos-boxes/network.xml - - - - /etc/followed" ];
     };
 
   testScript = ''
@@ -212,7 +215,9 @@
         machine.succeed(f"{virsh} net-info default | grep -E '^Active: +yes'")
         machine.succeed(f"{virsh} net-info default | grep -E '^Autostart: +yes'")
         machine.succeed("bash -lc 'test \"$LIBVIRT_DEFAULT_URI\" = qemu:///system'")
-        machine.succeed("test -c /dev/vhost-vsock")
+        root_only = "test \"$(stat -c %a:%U /dev/vhost-vsock)\" = 600:root"
+        machine.succeed(root_only, "udevadm trigger --settle /dev/vhost-vsock", root_only)
+        machine.fail("runuser -u nobody -- sh -c ': < /dev/vhost-vsock'")
         machine.succeed("test -f /run/current-system/sw/share/losos/machines/losos-guest.qcow2")
         machine.fail("test -e /dev/kvm")
 
@@ -312,6 +317,7 @@
         machine.wait_for_unit("losos-boxes-relay.service")
         machine.wait_for_unit("losos-boxes-dns.service")
         machine.succeed(f"{virsh} net-dumpxml default | grep -q hostsdir=/run/losos-boxes/hosts")
+        machine.succeed("test -L /run/losos-boxes/network.xml", "test ! -e /etc/followed")
         # Made at boot, as the system makes its machines, and not started.
         machine.wait_for_unit("losos-system-machines.service")
         assert machine.succeed(f"{virsh} domstate boxes").strip() == "shut off"
