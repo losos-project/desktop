@@ -18,7 +18,12 @@ losos-desktop_<v>_x86_64-windows-installer.exe      the installer for Windows
 SHA256SUMS
 ```
 
-CI pushes it to GHCR with `oras`, as one OCI artifact.
+CI builds `.#release.handover` instead: the same files, but with the disk
+image uncompressed and without `SHA256SUMS`. Signing changes the image, so the
+`push` job signs it, then compresses it and writes `SHA256SUMS`. That way the
+image is compressed once, not twice.
+
+CI pushes the folder to GHCR with `oras`, as one OCI artifact.
 Alongside the individual files, the OCI artifact carries
 `initial-update.tar.xz`: the signed manifest and only the files named by
 the sysupdate transfers, with update payloads individually XZ-compressed
