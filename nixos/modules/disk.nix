@@ -4,7 +4,7 @@
 # systemd-repart runs in the initrd on every boot and makes the disk match the
 # definitions below: on the first boot that means growing /usr to its slot
 # size, creating the second slot sysupdate will write into, the root partition,
-# /home and swap. On every later boot it finds nothing to do.
+# /home and swap (swap.nix opens it). On every later boot it finds nothing to do.
 #
 # The pm tree kept its root partition for the operating system and marked only
 # /home for a factory reset, and docs/factory-reset.md said why that was the
@@ -22,24 +22,6 @@
 let
   cfg = config.losos;
   inherit (cfg) arch;
-
-  # The swap partition on the disk root was mounted from.
-  swapLink = "/dev/disk/by-loader/swap";
-
-  # Succeeds when the disk named $1, without /dev/, holds the mounted root,
-  # or /persist under a tmpfs root (losos.storage.stateless). udev runs it
-  # from the main system's coldplug, after the initrd mounted both, so it
-  # never asks before they are known.
-  besideRoot = pkgs.writeScript "losos-beside-root" ''
-    #!/bin/sh
-    PATH=${lib.makeBinPath [ pkgs.util-linux ]}
-    root=$(findmnt --noheadings --output SOURCE --nofsroot /persist || findmnt --noheadings --output SOURCE --nofsroot /) || exit 1
-    target=$1
-    devices=$(lsblk --inverse --list --noheadings --output NAME "$root") || exit 1
-    [ -n "$devices" ] || exit 1
-    for root_disk in $devices; do :; done
-    [ "$root_disk" = "$target" ]
-  '';
 in
 {
   boot.initrd.systemd.repart = {
@@ -165,51 +147,6 @@ in
       Weight = 1000;
     };
   };
-
-  # The swap partition losos-swap describes is encrypted with a fresh random
-  # key every boot rather than exposing raw swap blocks on disk. nofail, so a
-  # boot that finds no swap partition does not wait for one.
-  #
-  # It was /dev/disk/by-partlabel/losos-swap, but every LosOS disk has a
-  # partition by that label, and with two in a machine udev links whichever
-  # it saw last: swap could come from the disk that did not boot, and the
-  # other system's swap was overwritten. root and /home come from the disk
-  # the boot loader started from (gpt-auto, or bios.nix's rule), so swap
-  # does too: the rule below links only the losos-swap partition that sits
-  # beside the mounted root.
-  environment.etc.crypttab.text = ''
-    swap ${swapLink} /dev/urandom swap,nofail
-  '';
-
-  services.udev.extraRules = ''
-    SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_NAME}=="losos-swap", PROGRAM="${besideRoot} $parent", SYMLINK+="${lib.removePrefix "/dev/" swapLink}"
-  '';
-
-  # udev probes /dev/mapper/swap when the mapping appears, before
-  # systemd-makefs has written the swap signature, and on systemd 261 no
-  # change event follows the mkswap. A CRYPT- device with no filesystem on
-  # record is SYSTEMD_READY=0 by 99-systemd.rules, so dev-mapper-swap.device
-  # never came up and swap timed out. Asking udev to look again once the
-  # signature is there is the event that went missing. A drop-in shipped as a
-  # package, because a whole unit here would shadow the one
-  # systemd-cryptsetup-generator writes, and systemd.services would also set
-  # PATH and hide the mkswap systemd-makefs runs.
-  systemd.packages = [
-    (pkgs.writeTextDir "lib/systemd/system/systemd-cryptsetup@swap.service.d/udev-change.conf" ''
-      [Service]
-      ExecStartPost=${config.systemd.package}/bin/udevadm trigger --settle --action=change /dev/mapper/swap
-    '')
-  ];
-
-  # Naming the mapping here does two things: it activates /dev/mapper/swap, and
-  # a swap line in fstab is what stops systemd-gpt-auto-generator activating
-  # the raw partition underneath it.
-  swapDevices = [
-    {
-      device = "/dev/mapper/swap";
-      options = [ "nofail" ];
-    }
-  ];
 
   # systemd-gpt-auto-generator mounts /home and the ESP (at /boot, since systemd 254) from the disk
   # the system booted from, by partition type, which is why neither appears in

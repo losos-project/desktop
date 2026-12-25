@@ -4,9 +4,11 @@
 //! processor.
 //!
 //! gpu.rs picks the card and moves it to vfio-pci at boot, domain.rs writes
-//! the machine's libvirt definition, host.rs reads what the host has to
-//! give it, and linux.rs makes the Ubuntu flavour.
+//! the machine's libvirt definition, defined.rs the one that replaces it,
+//! host.rs reads what the host has to give it, and linux.rs makes the
+//! Ubuntu flavour.
 
+pub mod defined;
 pub mod domain;
 pub mod gpu;
 pub mod host;

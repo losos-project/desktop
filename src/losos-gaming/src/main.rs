@@ -28,7 +28,7 @@ use miette::{bail, miette, IntoDiagnostic, WrapErr};
 use tracing_subscriber::EnvFilter;
 
 use losos_gaming::domain::{self, Os, Screen, Spec};
-use losos_gaming::{gpu, host, linux};
+use losos_gaming::{defined, gpu, host, linux};
 
 /// Which card goes, kept across boots.
 const RESERVED: &str = "/var/lib/losos-gaming/gpu";
@@ -455,12 +455,12 @@ fn spec(
     })
 }
 
-/// Defines the machine from `spec`, replacing its definition; a running
-/// machine takes it at its next start.
+/// Defines the machine from `spec`, over the one there is, for its next start.
 fn define(spec: &Spec) -> miette::Result<()> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_else(|| std::env::temp_dir().into());
     let path = Path::new(&dir).join("losos-gaming.xml");
-    std::fs::write(&path, domain::xml(spec)).into_diagnostic()?;
+    let uuid = virsh(&["domuuid", domain::NAME]).ok();
+    std::fs::write(&path, defined::xml(spec, uuid.as_deref())).into_diagnostic()?;
     let defined = virsh(&["define", "--validate", &path.to_string_lossy()]);
     let _ = std::fs::remove_file(&path);
     defined.map(drop)
