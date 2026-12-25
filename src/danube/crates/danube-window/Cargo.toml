@@ -28,3 +28,6 @@ mcsapi-components-gpui = { git = "https://github.com/losos-project/mcsapi", rev 
 mcsapi-theme = { git = "https://github.com/losos-project/mcsapi", rev = "fff9f7e8211e9678a803f3507853a743bf8d7536" }
 serde_json = "1"
 tracing = "0.1.44"
+
+[lints]
+workspace = true

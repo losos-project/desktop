@@ -113,7 +113,7 @@ impl Runtime {
         loaded.scripts.push(script);
 
         for cs in loaded.manifest.content_scripts.clone() {
-            let (scripts, sheets) = self.content_script(&loaded, &cs, None);
+            let (scripts, sheets) = Self::content_script(&loaded, &cs, None);
             loaded.scripts.extend(scripts);
             loaded.sheets.extend(sheets);
         }
@@ -169,15 +169,14 @@ impl Runtime {
     /// Loads, unloads or reloads what the store says: everything when
     /// `which` is `None`, else that one extension.
     pub(super) fn reload(&mut self, which: Option<&str>) {
-        let ids: Vec<String> = match which {
-            Some(id) => vec![id.to_owned()],
-            None => {
-                let mut ids: Vec<String> = self.loaded.iter().map(|l| l.id.clone()).collect();
-                ids.extend(self.store.list(&self.lang).into_iter().map(|i| i.id));
-                ids.sort();
-                ids.dedup();
-                ids
-            }
+        let ids: Vec<String> = if let Some(id) = which {
+            vec![id.to_owned()]
+        } else {
+            let mut ids: Vec<String> = self.loaded.iter().map(|l| l.id.clone()).collect();
+            ids.extend(self.store.list(&self.lang).into_iter().map(|i| i.id));
+            ids.sort();
+            ids.dedup();
+            ids
         };
         for id in ids {
             self.unload(&id);

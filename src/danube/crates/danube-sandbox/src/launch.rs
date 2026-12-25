@@ -4,7 +4,7 @@
 //! program starts, and a sandboxed web process needs its IPC socket, which
 //! WebKit names by number on its command line. So the container's stdin is
 //! one end of a socket pair: once the container is up, the launcher sends
-//! every descriptor it was given over it (SCM_RIGHTS), and the first thing
+//! every descriptor it was given over it (`SCM_RIGHTS`), and the first thing
 //! that runs inside puts each back at its own number, restores the real
 //! stdin, loads WebKit's seccomp program if there is one, and execs.
 
@@ -19,6 +19,7 @@ use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::process::ExitCode;
 
 use hakoniwa::Stdio;
+use libc::sock_filter;
 use nix::sys::socket::{
     sendmsg, socketpair, AddressFamily, ControlMessage, MsgFlags, SockFlag, SockType,
 };
@@ -29,7 +30,7 @@ use container::container;
 use enter::enter;
 
 /// At most this many descriptors go in one message (the kernel's
-/// SCM_MAX_FD is 253).
+/// `SCM_MAX_FD` is 253).
 const MAX_FDS: usize = 250;
 
 /// Every descriptor this process has open from 3 up, but `skip`.
@@ -49,8 +50,28 @@ fn open_fds(skip: &[RawFd]) -> Vec<RawFd> {
     fds.into_iter().collect()
 }
 
+/// The instructions of a compiled seccomp program, which WebKit hands over
+/// as the bytes of `struct sock_filter`s.
+fn instructions(program: &[u8]) -> Vec<sock_filter> {
+    program
+        .as_chunks::<{ size_of::<sock_filter>() }>()
+        .0
+        .iter()
+        .map(|bytes| sock_filter {
+            code: u16::from_ne_bytes([bytes[0], bytes[1]]),
+            jt: bytes[2],
+            jf: bytes[3],
+            k: u32::from_ne_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
+        })
+        .collect()
+}
+
 /// Runs `plan`'s program in its sandbox and waits for it, exiting as it
 /// does.
+///
+/// # Errors
+/// When the sandbox cannot be started, or the open descriptors cannot be
+/// passed into it.
 pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     // The launcher dies with whoever started it (WebKit, or the desktop
     // for the whole browser), and Hakoniwa makes the container die with
@@ -81,7 +102,7 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
         .iter()
         .map(|a| CString::new(a.as_str()).unwrap_or_default())
         .collect();
-    let seccomp = plan.seccomp_bpf.clone();
+    let seccomp = plan.seccomp_bpf.as_deref().map(instructions);
     let count = carried.len();
 
     let c = container(&plan);
@@ -90,10 +111,10 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     let mut command =
         unsafe { c.command_from_closure(move || enter(count, seccomp.as_deref(), &program)) };
     let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
-    for (key, value) in &plan.env {
+    for (key, value) in plan.env {
         match value {
-            Some(v) => env.insert(key.clone(), v.clone()),
-            None => env.remove(key),
+            Some(value) => env.insert(key, value),
+            None => env.remove(&key),
         };
     }
     // Not WebKit's business inside: the launcher's own switch.
@@ -111,11 +132,11 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     let mut numbers: Vec<u8> = Vec::with_capacity(4 * (count + 1));
     let mut fds: Vec<RawFd> = Vec::with_capacity(count + 1);
     for fd in &carried {
-        numbers.extend_from_slice(&(*fd as u32).to_le_bytes());
+        numbers.extend_from_slice(&fd.to_le_bytes());
         fds.push(*fd);
     }
-    numbers.extend_from_slice(&0u32.to_le_bytes());
-    fds.push(0);
+    numbers.extend_from_slice(&libc::STDIN_FILENO.to_le_bytes());
+    fds.push(libc::STDIN_FILENO);
     let iov = [IoSlice::new(&numbers)];
     let rights = [ControlMessage::ScmRights(&fds)];
     sendmsg::<()>(ours.as_raw_fd(), &iov, &rights, MsgFlags::empty(), None)
@@ -142,5 +163,29 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     if !status.success() {
         debug!(code = status.code, reason = %status.reason, "sandboxed program ended");
     }
-    Ok(ExitCode::from(status.code.clamp(0, 255) as u8))
+    Ok(ExitCode::from(
+        u8::try_from(status.code.max(0)).unwrap_or(u8::MAX),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_seccomp_program_is_read_as_the_kernel_reads_it() {
+        // BPF_RET | BPF_K, SECCOMP_RET_ALLOW, with a byte too many.
+        let mut bytes = Vec::new();
+        bytes.extend(0x06u16.to_ne_bytes());
+        bytes.extend([1, 2]);
+        bytes.extend(libc::SECCOMP_RET_ALLOW.to_ne_bytes());
+        bytes.push(9);
+        let read = instructions(&bytes);
+        assert_eq!(read.len(), 1);
+        let only = &read[0];
+        assert_eq!(
+            (only.code, only.jt, only.jf, only.k),
+            (6, 1, 2, libc::SECCOMP_RET_ALLOW)
+        );
+    }
 }

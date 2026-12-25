@@ -3,9 +3,17 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_object_ref, g_object_unref, gpointer,
+    webkit_security_manager_register_uri_scheme_as_cors_enabled,
+    webkit_security_manager_register_uri_scheme_as_secure, webkit_web_context_add_path_to_sandbox,
+    webkit_web_context_get_default, webkit_web_context_get_security_manager,
+    webkit_web_context_register_uri_scheme,
+    webkit_web_context_set_web_process_extensions_directory, WebKitSecurityManager,
+    WebKitURISchemeRequest, WebKitWebContext,
+};
 
-use super::object::*;
+use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
 use super::{cpath, cstring, gbool, URISchemeRequest};
 
 object!(
@@ -15,14 +23,16 @@ object!(
 );
 
 impl WebContext {
+    #[must_use]
     pub fn global() -> Self {
-        unsafe { Self::borrowed(webkit_web_context_get_default()) }
-            .expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::borrowed(webkit_web_context_get_default()) })
     }
 
+    #[must_use]
     pub fn security_manager(&self) -> SecurityManager {
-        unsafe { SecurityManager::borrowed(webkit_web_context_get_security_manager(self.as_ptr())) }
-            .expect("a context has a security manager")
+        never_null(unsafe {
+            SecurityManager::borrowed(webkit_web_context_get_security_manager(self.as_ptr()))
+        })
     }
 
     /// Serves `scheme` from `f`, which answers each request with
@@ -32,12 +42,12 @@ impl WebContext {
             request: *mut WebKitURISchemeRequest,
             data: gpointer,
         ) {
-            let request = unsafe { URISchemeRequest::borrowed(request) }
-                .expect("WebKit never passes NULL");
+            let request =
+                unsafe { URISchemeRequest::borrowed(request) }.expect("WebKit never passes NULL");
             unsafe { (*(data as *const F))(request) }
         }
         unsafe extern "C" fn free<F>(data: gpointer) {
-            drop(unsafe { Box::from_raw(data as *mut F) });
+            drop(unsafe { Box::from_raw(data.cast::<F>()) });
         }
         let scheme = cstring(scheme);
         let data = Box::into_raw(Box::new(f)) as gpointer;
@@ -48,7 +58,7 @@ impl WebContext {
                 Some(trampoline::<F>),
                 data,
                 Some(free::<F>),
-            )
+            );
         }
     }
 
@@ -57,7 +67,7 @@ impl WebContext {
     pub fn add_path_to_sandbox(&self, path: &Path, read_only: bool) {
         let path = cpath(path);
         unsafe {
-            webkit_web_context_add_path_to_sandbox(self.as_ptr(), path.as_ptr(), gbool(read_only))
+            webkit_web_context_add_path_to_sandbox(self.as_ptr(), path.as_ptr(), gbool(read_only));
         }
     }
 
@@ -66,7 +76,7 @@ impl WebContext {
     pub fn set_extensions_directory(&self, dir: &Path) {
         let dir = cpath(dir);
         unsafe {
-            webkit_web_context_set_web_process_extensions_directory(self.as_ptr(), dir.as_ptr())
+            webkit_web_context_set_web_process_extensions_directory(self.as_ptr(), dir.as_ptr());
         }
     }
 
@@ -92,7 +102,9 @@ impl SecurityManager {
     /// Pages of `scheme` count as secure contexts, as https does.
     pub fn register_uri_scheme_as_secure(&self, scheme: &str) {
         let scheme = cstring(scheme);
-        unsafe { webkit_security_manager_register_uri_scheme_as_secure(self.as_ptr(), scheme.as_ptr()) }
+        unsafe {
+            webkit_security_manager_register_uri_scheme_as_secure(self.as_ptr(), scheme.as_ptr());
+        }
     }
 
     /// Other origins may fetch from `scheme` when its responses allow it.
@@ -102,7 +114,7 @@ impl SecurityManager {
             webkit_security_manager_register_uri_scheme_as_cors_enabled(
                 self.as_ptr(),
                 scheme.as_ptr(),
-            )
+            );
         }
     }
 }

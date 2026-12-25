@@ -53,9 +53,10 @@ impl PageInput {
     /// The page area is now `bounds`; `WebKit` is told when its size changed.
     pub fn layout(&mut self, bounds: Bounds<Pixels>, scale: f32) {
         self.page = bounds;
+        let whole = |side: Pixels| i32::try_from(u32::from(side.round())).unwrap_or(i32::MAX);
         let size = (
-            bounds.size.width.as_f32().round() as i32,
-            bounds.size.height.as_f32().round() as i32,
+            whole(bounds.size.width),
+            whole(bounds.size.height),
             f64::from(scale),
         );
         if self.size != Some(size) {

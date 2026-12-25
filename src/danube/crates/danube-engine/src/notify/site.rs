@@ -45,12 +45,12 @@ impl Notifier {
         // server answers with is closed as soon as it comes.
         let shown: Rc<Cell<Option<u32>>> = Rc::default();
         let closed = Rc::new(Cell::new(false));
-        let closer = self.me.clone();
+        let me = self.me.clone();
         let (on_shown, on_closed) = (shown.clone(), closed.clone());
         notification.on_closed(move |_| {
             on_closed.set(true);
             let Some(id) = on_shown.get() else { return };
-            let Some(me) = closer.upgrade() else { return };
+            let Some(me) = me.upgrade() else { return };
             let Ok(mut me) = me.try_borrow_mut() else { return };
             if me.sites.remove(&id).is_some() {
                 me.close(id);

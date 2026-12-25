@@ -1,9 +1,14 @@
 //! Finding text in a page.
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_object_ref, g_object_unref, gpointer, guint, webkit_find_controller_search,
+    webkit_find_controller_search_finish, webkit_find_controller_search_next,
+    webkit_find_controller_search_previous, WebKitFindController,
+    WEBKIT_FIND_OPTIONS_CASE_INSENSITIVE, WEBKIT_FIND_OPTIONS_WRAP_AROUND,
+};
 
 use super::cstring;
-use super::object::*;
+use super::object::{connect, object, ManuallyDrop, NonNull, PhantomData};
 
 object!(
     /// Finding text in a page: one search at a time, highlighted in it.

@@ -15,3 +15,6 @@ pkg-config = "0.3"
 # Writes ffi.rs's declarations from WPE WebKit's headers, as the browser's
 # own build.rs does, so a signature that changes fails to compile.
 bindgen = "0.73"
+
+[lints]
+workspace = true

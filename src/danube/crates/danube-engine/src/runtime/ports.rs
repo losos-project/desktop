@@ -45,7 +45,7 @@ impl Runtime {
                 }
             }
         }
-        self.offer_port(port, name, sender, targets);
+        self.offer_port(port, &name, &sender, targets);
         port
     }
 
@@ -54,8 +54,8 @@ impl Runtime {
     pub(super) fn offer_port(
         &mut self,
         port: u64,
-        name: String,
-        sender: Value,
+        name: &str,
+        sender: &Value,
         targets: Vec<Context>,
     ) {
         if targets.is_empty() {
@@ -105,7 +105,7 @@ impl Runtime {
         }
     }
 
-    pub(super) fn port_post(&mut self, port: u64, from: &str, message: Value) {
+    pub(super) fn port_post(&mut self, port: u64, from: &str, message: &Value) {
         let Some(p) = self.ports.get(&port) else {
             return;
         };

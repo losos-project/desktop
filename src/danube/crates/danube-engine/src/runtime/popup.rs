@@ -28,7 +28,7 @@ impl Runtime {
         let Some(path) = self.popup_path(ext) else {
             return;
         };
-        let url = self.absolute(ext, &path);
+        let url = Self::absolute(ext, &path);
         let serial = self.open_view(ext, Kind::Popup, &url);
         self.popup = Some(serial);
         let Some(view) = self.view(serial) else {
@@ -43,9 +43,9 @@ impl Runtime {
         view.view
             .on_buffer_rendered(move |_, buffer| popup_frame(buffer));
         view.view.set_visible(true);
-        e.set_focus(&view.view, true);
+        Engine::set_focus(&view.view, true);
         if let Some(tab) = e.active.and_then(|id| e.view(id)) {
-            e.set_focus(&tab, false);
+            Engine::set_focus(&tab, false);
         }
         emit(Event::PopupOpened {
             ext: ext.to_owned(),
@@ -61,11 +61,11 @@ impl Runtime {
         self.close_view(serial);
         emit(Event::PopupClosed);
         if let Some(tab) = e.active.and_then(|id| e.view(id)) {
-            e.set_focus(&tab, e.focused);
+            Engine::set_focus(&tab, e.focused);
         }
     }
 
-    pub(super) fn popup_input(&mut self, e: &mut Engine, inputs: Vec<Input>) {
+    pub(super) fn popup_input(&mut self, e: &mut Engine, inputs: &[Input]) {
         let Some(view) = self
             .popup
             .and_then(|s| self.view(s))

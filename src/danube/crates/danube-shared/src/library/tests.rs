@@ -22,7 +22,7 @@ fn history_is_newest_first_once_each() {
     let again = Library::open(Some(&dir));
     assert_eq!(again.history, lib.history);
     lib.clear_history();
-    assert!(Library::open(Some(&dir)).history.is_empty());
+    assert_eq!(Library::open(Some(&dir)).history, []);
     std::fs::remove_dir_all(dir).unwrap();
 }
 

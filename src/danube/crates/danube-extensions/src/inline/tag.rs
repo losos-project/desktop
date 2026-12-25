@@ -49,10 +49,10 @@ pub(super) fn attributes(s: &str) -> Vec<(String, String)> {
                 }
             }
         }
-        if !name.is_empty() {
-            out.push((name, value));
-        } else {
+        if name.is_empty() {
             chars.next();
+        } else {
+            out.push((name, value));
         }
     }
     out

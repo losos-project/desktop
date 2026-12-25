@@ -22,3 +22,6 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 serde_json = "1"
 crossbeam-channel = "0.5"
+
+[lints]
+workspace = true

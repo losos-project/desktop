@@ -3,10 +3,19 @@
 use std::ffi::c_char;
 use std::ptr;
 
-use crate::ffi::*;
+use crate::ffi::{
+    g_object_new, g_object_ref, g_object_unref, webkit_web_view_can_go_back,
+    webkit_web_view_can_go_forward, webkit_web_view_download_uri,
+    webkit_web_view_get_estimated_load_progress, webkit_web_view_get_find_controller,
+    webkit_web_view_get_title, webkit_web_view_get_tls_info, webkit_web_view_get_type,
+    webkit_web_view_get_wpe_view, webkit_web_view_go_back, webkit_web_view_go_forward,
+    webkit_web_view_is_loading, webkit_web_view_load_uri, webkit_web_view_reload,
+    webkit_web_view_set_cors_allowlist, webkit_web_view_set_is_muted, webkit_web_view_stop_loading,
+    GTlsCertificateFlags, WebKitWebView,
+};
 
 use super::cstrings::StringList;
-use super::object::*;
+use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
 use super::{
     cstring, gbool, string, Display, Download, FindController, NetworkSession, Settings,
     UserContentManager, View, FALSE,
@@ -24,6 +33,7 @@ object!(
 impl WebView {
     /// A view on `display`, with `session`'s cookies, `settings` and
     /// `content`'s filters.
+    #[must_use]
     pub fn new(
         display: &Display,
         session: &NetworkSession,
@@ -50,11 +60,12 @@ impl WebView {
                 ptr::null::<c_char>(),
             )
         };
-        unsafe { Self::owned(view.cast()) }.expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(view.cast()) })
     }
 
     /// A popup's view, which shares `related`'s process, display and
     /// session, and loads by itself.
+    #[must_use]
     pub fn related(related: &WebView, settings: &Settings, content: &UserContentManager) -> Self {
         let (p_related, p_settings, p_content) =
             (c"related-view", c"settings", c"user-content-manager");
@@ -70,12 +81,12 @@ impl WebView {
                 ptr::null::<c_char>(),
             )
         };
-        unsafe { Self::owned(view.cast()) }.expect("WebKit allocates or aborts")
+        never_null(unsafe { Self::owned(view.cast()) })
     }
 
+    #[must_use]
     pub fn view(&self) -> View {
-        unsafe { View::borrowed(webkit_web_view_get_wpe_view(self.as_ptr())) }
-            .expect("a web view has a WPE view")
+        never_null(unsafe { View::borrowed(webkit_web_view_get_wpe_view(self.as_ptr())) })
     }
 
     pub fn load_uri(&self, uri: &str) {
@@ -99,28 +110,34 @@ impl WebView {
         unsafe { webkit_web_view_stop_loading(self.as_ptr()) }
     }
 
+    #[must_use]
     pub fn title(&self) -> String {
         unsafe { string(webkit_web_view_get_title(self.as_ptr())) }.unwrap_or_default()
     }
 
     /// 0 to 1 while loading.
+    #[must_use]
     pub fn estimated_load_progress(&self) -> f64 {
         unsafe { webkit_web_view_get_estimated_load_progress(self.as_ptr()) }
     }
 
+    #[must_use]
     pub fn is_loading(&self) -> bool {
         unsafe { webkit_web_view_is_loading(self.as_ptr()) != FALSE }
     }
 
+    #[must_use]
     pub fn can_go_back(&self) -> bool {
         unsafe { webkit_web_view_can_go_back(self.as_ptr()) != FALSE }
     }
 
+    #[must_use]
     pub fn can_go_forward(&self) -> bool {
         unsafe { webkit_web_view_can_go_forward(self.as_ptr()) != FALSE }
     }
 
     /// Loaded over https with a certificate that checked out.
+    #[must_use]
     pub fn is_secure(&self) -> bool {
         // WebKit reports the last connection, not the page's address: a
         // page that moved from https to http keeps its info.
@@ -129,8 +146,9 @@ impl WebView {
         }
         let mut certificate = ptr::null_mut();
         let mut errors: GTlsCertificateFlags = 0;
-        let https =
-            unsafe { webkit_web_view_get_tls_info(self.as_ptr(), &mut certificate, &mut errors) };
+        let https = unsafe {
+            webkit_web_view_get_tls_info(self.as_ptr(), &raw mut certificate, &raw mut errors)
+        };
         https != FALSE && errors == 0
     }
 
@@ -147,18 +165,23 @@ impl WebView {
     }
 
     /// Starts saving `uri`, as a page's own link would.
+    #[must_use]
     pub fn download_uri(&self, uri: &str) -> Download {
         let uri = cstring(uri);
-        unsafe { Download::owned(webkit_web_view_download_uri(self.as_ptr(), uri.as_ptr())) }
-            .expect("WebKit allocates or aborts")
+        never_null(unsafe {
+            Download::owned(webkit_web_view_download_uri(self.as_ptr(), uri.as_ptr()))
+        })
     }
 
+    #[must_use]
     pub fn find_controller(&self) -> FindController {
-        unsafe { FindController::borrowed(webkit_web_view_get_find_controller(self.as_ptr())) }
-            .expect("a web view has a find controller")
+        never_null(unsafe {
+            FindController::borrowed(webkit_web_view_get_find_controller(self.as_ptr()))
+        })
     }
 
     /// Whether `other` is this same view.
+    #[must_use]
     pub fn is(&self, other: &WebView) -> bool {
         self.as_ptr() == other.as_ptr()
     }

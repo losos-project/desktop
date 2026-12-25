@@ -44,18 +44,18 @@ impl Notifier {
         note.sent = Some(Instant::now());
         note.ended = !card.running;
         let me = self.me.clone();
-        let shown = card.clone();
-        bus.call(SERVER, PATH, SERVER, "Notify", &notify_args(note.id, &card), move |reply| {
+        let args = notify_args(note.id, &card);
+        bus.call(SERVER, PATH, SERVER, "Notify", &args, move |reply| {
             let Some(me) = me.upgrade() else { return };
             let Ok(mut me) = me.try_borrow_mut() else { return };
             me.answered(download, reply.map(|args| match args.first() {
                 Some(Arg::U32(id)) => *id,
                 _ => 0,
-            }), shown);
+            }), &card);
         });
     }
 
-    fn answered(&mut self, download: DownloadId, reply: Result<u32, String>, card: Card) {
+    fn answered(&mut self, download: DownloadId, reply: Result<u32, String>, card: &Card) {
         let id = match reply {
             Ok(id) => id,
             Err(error) => {
@@ -63,7 +63,7 @@ impl Notifier {
                 warn!(error, "nothing shows notifications; downloads are shown as toasts");
                 self.served = Some(false);
                 self.notes.clear();
-                return toast(&card);
+                return toast(card);
             }
         };
         self.served = Some(true);

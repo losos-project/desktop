@@ -18,12 +18,12 @@ impl Aria2 {
     pub(super) fn call(&self, method: &str, params: Vec<Value>) -> Result<Value, String> {
         let mut all = vec![json!(self.token())];
         all.extend(params);
-        self.call_bare(method, Value::Array(all))
+        self.call_bare(method, &Value::Array(all))
     }
 
     /// Calls `method` with `params` as they are (`system.multicall`
     /// carries the secret in each call it holds).
-    pub(super) fn call_bare(&self, method: &str, params: Value) -> Result<Value, String> {
+    pub(super) fn call_bare(&self, method: &str, params: &Value) -> Result<Value, String> {
         let body = json!({"jsonrpc": "2.0", "id": "danube", "method": method, "params": params}).to_string();
         let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, self.port)).map_err(|e| e.to_string())?;
         stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;

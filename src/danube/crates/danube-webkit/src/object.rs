@@ -1,14 +1,14 @@
 //! Owning an object of C's by one reference, and connecting closures to a
-//! GObject's signals. The `use` lines are what the macros' expansions name.
+//! `GObject`'s signals. The `use` lines are what the macros' expansions name.
 
 use std::ffi::CString;
 pub(super) use std::marker::PhantomData;
 pub(super) use std::mem::ManuallyDrop;
 pub(super) use std::ptr::NonNull;
 
-use crate::ffi::*;
+use crate::ffi::{gpointer, GClosure, GCallback, g_signal_connect_data};
 
-/// A GObject, held by one reference.
+/// A `GObject`, held by one reference.
 macro_rules! object {
     ($(#[$doc:meta])* $name:ident($raw:ty)) => {
         $(#[$doc])*
@@ -67,7 +67,7 @@ macro_rules! object {
     };
 }
 
-/// A reference-counted type of WPE's or WebKit's that is not a GObject.
+/// A reference-counted type of WPE's or WebKit's that is not a `GObject`.
 macro_rules! counted {
     ($(#[$doc:meta])* $name:ident($raw:ty, $ref:ident, $unref:ident)) => {
         $(#[$doc])*
@@ -105,17 +105,25 @@ macro_rules! counted {
 
 pub(super) use {counted, object};
 
+/// The object behind a call that never returns NULL: a constructor, which
+/// aborts the process when memory runs out, or a getter for a part its
+/// owner always has.
+#[track_caller]
+pub(super) fn never_null<T>(object: Option<T>) -> T {
+    object.expect("WebKit, WPE and GLib never return NULL here")
+}
+
 /// Connects `f` to `signal` on `instance`. `f` is boxed as the handler's
-/// data and freed by GObject when the signal is disconnected, which is
+/// data and freed by `GObject` when the signal is disconnected, which is
 /// when the object dies.
 ///
 /// # Safety
 /// `trampoline` must be an `unsafe extern "C"` function of the signal's
 /// signature that reads its data as `*const F`, and `instance` a live
-/// GObject.
+/// `GObject`.
 pub(super) unsafe fn connect<F: 'static>(instance: gpointer, signal: &str, trampoline: *const (), f: F) {
     unsafe extern "C" fn free<F>(data: gpointer, _: *mut GClosure) {
-        drop(unsafe { Box::from_raw(data as *mut F) });
+        drop(unsafe { Box::from_raw(data.cast::<F>()) });
     }
     let signal = CString::new(signal).expect("signal names have no NUL");
     let data = Box::into_raw(Box::new(f)) as gpointer;

@@ -3,7 +3,7 @@
 use super::commands::{command, ADDRESS};
 use super::menus::menus;
 use super::palette::palette_data;
-use danube_shared::{Command, ExtCommand, ExtensionInfo, Tab};
+use danube_shared::{CanGo, Command, ExtCommand, ExtensionInfo, Tab};
 
 #[test]
 fn items_round_trip() {
@@ -11,7 +11,10 @@ fn items_round_trip() {
         id: 4,
         title: "Example".into(),
         uri: "http://example.com/".into(),
-        can_go_back: true,
+        can_go: CanGo {
+            back: true,
+            forward: false,
+        },
         ..Tab::default()
     }];
     let menus = menus(&tabs, Some(4), 3, &[]);

@@ -39,7 +39,7 @@ impl Command {
             .change(&Store::new(home), lang)
             .map_err(|e| Error::Extension(e.to_string()))?;
         if let Some(id) = changed {
-            if !crate::tell_instance(instance, serde_json::json!({"reload_extensions": id})) {
+            if !crate::tell_instance(instance, &serde_json::json!({"reload_extensions": id})) {
                 info!("no Danube is running; the change applies at the next start");
             }
         }

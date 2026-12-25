@@ -14,11 +14,9 @@ use danube_extensions::{
 use danube_webkit::{Frames, UserScript, UserStyleSheet};
 
 impl Runtime {
-    /// Registers the script message handler in `world` on the tabs'
-    /// content manager, once per world: a registration cannot be taken
-    /// back, and a second one of the same name is refused.
     /// Gives tab `tab`'s content manager the script message handler in
-    /// `world` ("" for the page's own), once.
+    /// `world` ("" for the page's own), once per world: a registration
+    /// cannot be taken back, and a second one of the same name is refused.
     pub(super) fn ensure_world(&mut self, tab: TabId, world: &str) {
         let Some((manager, worlds)) = self.managers.get_mut(&tab) else {
             return;
@@ -34,7 +32,7 @@ impl Runtime {
             } else {
                 Origin::Content(tab, world.clone())
             };
-            message(origin, text, reply);
+            message(&origin, &text, reply);
         });
     }
 
@@ -87,7 +85,6 @@ impl Runtime {
     /// caller to add to the tabs. `main_world` runs the scripts in the
     /// page's own world instead (chrome.scripting's "MAIN").
     pub(super) fn content_script(
-        &self,
         loaded: &Loaded,
         cs: &manifest::ContentScript,
         main_world: Option<bool>,
@@ -122,10 +119,7 @@ impl Runtime {
             };
             // A source map comment would point WebKit at a file it cannot
             // fetch; the name helps a stack trace instead.
-            source.push_str(&format!(
-                "\n//# sourceURL=chrome-extension://{}/{}",
-                loaded.id, file
-            ));
+            source.extend(["\n//# sourceURL=chrome-extension://", &loaded.id, "/", file]);
             let script = UserScript::new(&source, frames, cs.at_start, world, &allow, &block);
             scripts.push(script);
         }

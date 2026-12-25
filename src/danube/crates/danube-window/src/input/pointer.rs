@@ -145,7 +145,7 @@ mod tests {
         assert!(pointer
             .button(page(), MouseButton::Left, true, outside, none)
             .is_none());
-        assert!(pointer.moved(page(), outside).is_empty());
+        assert_eq!(pointer.moved(page(), outside), []);
         pointer.button(
             page(),
             MouseButton::Left,

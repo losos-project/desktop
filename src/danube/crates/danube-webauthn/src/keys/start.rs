@@ -30,7 +30,7 @@ pub(super) fn start(
     done_tx: Sender<Done>,
 ) -> Result<(), Refusal> {
     let hash: [u8; 32] = Sha256::digest(request.client_data_json.as_bytes()).into();
-    let timeout_ms = request.timeout.as_millis() as u64;
+    let timeout_ms = u64::try_from(request.timeout.as_millis()).unwrap_or(u64::MAX);
     let origin = request.origin.clone();
 
     match &request.args {

@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use super::{fail, unavailable, value, Answer};
+use super::{done, fail, unavailable, value, Answer};
 use crate::runtime::{Context, Engine, Reply, Runtime};
 
 impl Runtime {
@@ -20,7 +20,7 @@ impl Runtime {
         let ext = ctx.ext.clone();
         match method {
             "windows.get" | "windows.getCurrent" => {
-                let id = a(0).as_i64();
+                let own = a(0).as_u64().filter(|id| *id >= 1000);
                 let populate = a(0)["populate"]
                     .as_bool()
                     .or(a(1)["populate"].as_bool())
@@ -31,9 +31,9 @@ impl Runtime {
                         .map(|t| self.tab_json(&ext, t, e.active == Some(t.id)))
                         .collect()
                 });
-                match id {
-                    Some(id) if id >= 1000 => {
-                        let tab = id as u64 - 1000;
+                match own {
+                    Some(id) => {
+                        let tab = id - 1000;
                         let Some(entry) = e.tabs.iter().find(|t| t.id == tab) else {
                             return fail(reply, format!("No tab with id: {tab}."));
                         };
@@ -41,14 +41,14 @@ impl Runtime {
                             reply,
                             Self::window_json(
                                 e,
-                                Some(id as u64),
+                                Some(id),
                                 populate.then(|| {
                                     vec![self.tab_json(&ext, entry, e.active == Some(tab))]
                                 }),
                             ),
                         )
                     }
-                    _ => value(reply, Self::window_json(e, None, tabs)),
+                    None => value(reply, Self::window_json(e, None, tabs)),
                 }
             }
             "windows.getAll" => {
@@ -72,7 +72,7 @@ impl Runtime {
                 if let Some(id) = a(0).as_u64().filter(|id| *id >= 1000) {
                     e.close(id - 1000);
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             _ => unavailable(reply, method),
         }

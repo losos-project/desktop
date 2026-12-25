@@ -92,7 +92,7 @@ fn virtio_3d_features(node: &Path) -> Option<libc::c_int> {
     let mut features: libc::c_int = 0;
     let mut param = VirtgpuGetparam {
         param: VIRTGPU_PARAM_3D_FEATURES,
-        value: &mut features as *mut libc::c_int as u64,
+        value: &raw mut features as u64,
     };
     // SAFETY: the kernel writes one int to `features`.
     (unsafe { libc::ioctl(file.as_raw_fd(), DRM_IOCTL_VIRTGPU_GETPARAM, &mut param) } == 0)

@@ -80,6 +80,7 @@ pub struct Store {
 }
 
 impl Store {
+    #[must_use]
     pub fn new(home: &Path) -> Self {
         Self {
             root: home.join(".local/share/danube/extensions"),
@@ -118,6 +119,10 @@ impl Store {
     }
 
     /// Removes an extension's files and its state line.
+    ///
+    /// # Errors
+    /// When it is not installed, or its files or the list of what is off
+    /// cannot be written.
     pub fn uninstall(&self, id: &str) -> Result<(), Error> {
         let dir = self.root.join(id);
         if !dir.is_dir() {
@@ -129,6 +134,10 @@ impl Store {
         self.write_state(&state)
     }
 
+    /// Turns an extension on or off.
+    ///
+    /// # Errors
+    /// When the list of what is off cannot be written.
     pub fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), Error> {
         let mut state = self.read_state();
         if enabled {

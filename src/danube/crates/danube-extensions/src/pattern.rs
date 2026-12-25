@@ -47,6 +47,7 @@ impl<'a> Pattern<'a> {
     }
 
     /// `patterns` as user content lists take them, less those naming no page.
+    #[must_use]
     pub fn for_webkit(patterns: &[String]) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for page in patterns.iter().flat_map(|p| Pattern::pages(p)) {

@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use super::{fail, unavailable, value, Answer};
+use super::{done, fail, unavailable, value, Answer};
 use crate::runtime::{Context, Engine, Reply, Runtime};
 
 impl Runtime {
@@ -21,13 +21,13 @@ impl Runtime {
         match method {
             "scripting.executeScript" => {
                 self.execute_script(e, ctx, a(0), reply);
-                Ok(None)
+                Answer::Later
             }
             "scripting.insertCSS" => {
                 self.insert_css(e, ctx, a(0), reply);
-                Ok(None)
+                Answer::Later
             }
-            "scripting.removeCSS" => Ok(Some(reply)),
+            "scripting.removeCSS" => done(reply),
             "scripting.registerContentScripts" | "scripting.updateContentScripts" => {
                 let Some(list) = a(0).as_array() else {
                     return fail(reply, format!("{method} takes a list"));
@@ -37,7 +37,7 @@ impl Runtime {
                     list,
                     method == "scripting.updateContentScripts",
                 ) {
-                    Ok(()) => Ok(Some(reply)),
+                    Ok(()) => done(reply),
                     Err(error) => fail(reply, error),
                 }
             }
@@ -56,7 +56,7 @@ impl Runtime {
                 for id in ids {
                     self.unregister_content_script(&ext, &id);
                 }
-                Ok(Some(reply))
+                done(reply)
             }
             "scripting.getRegisteredContentScripts" => {
                 let ids: Option<Vec<&str>> = a(0)["ids"]

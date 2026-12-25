@@ -3,8 +3,11 @@
 use std::ptr;
 
 use crate::{
-    cstrings::{world, world_ptr},
-    ffi::*,
+    cstrings::{signed_len, world, world_ptr},
+    ffi::{
+        g_free, g_object_unref, jsc_value_to_json, webkit_web_view_evaluate_javascript,
+        webkit_web_view_evaluate_javascript_finish, GAsyncResult, GObject,
+    },
     finish::{boxed, Finish},
     string, take_error, WebView,
 };
@@ -18,7 +21,7 @@ impl Finish for EvaluateFinish {
     unsafe fn finish(source: *mut GObject, result: *mut GAsyncResult) -> Self {
         let mut error = ptr::null_mut();
         let value = unsafe {
-            webkit_web_view_evaluate_javascript_finish(source.cast(), result, &mut error)
+            webkit_web_view_evaluate_javascript_finish(source.cast(), result, &raw mut error)
         };
         if value.is_null() {
             return Self(Err(unsafe { take_error(error) }));
@@ -52,13 +55,13 @@ impl WebView {
             webkit_web_view_evaluate_javascript(
                 self.as_ptr(),
                 script.as_ptr().cast(),
-                script.len() as gssize,
-                world_ptr(&world_name),
+                signed_len(script.len()),
+                world_ptr(world_name.as_deref()),
                 ptr::null(),
                 ptr::null_mut(),
                 callback,
                 data,
-            )
+            );
         }
     }
 }

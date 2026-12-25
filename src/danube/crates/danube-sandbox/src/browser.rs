@@ -22,7 +22,7 @@
 //! A seccomp filter refuses the system calls a browser never needs.
 //! Network access is shared: it is a browser. There is no Landlock ruleset
 //! here: Landlock forbids a confined process to mount or to write its
-//! user namespace's uid_map, and WebKit builds each page's sandbox inside
+//! user namespace's `uid_map`, and WebKit builds each page's sandbox inside
 //! this one with both. The page sandboxes carry the Landlock rules instead
 //! ([`Plan::from_bwrap_args`]), around the web content itself.
 
@@ -76,8 +76,22 @@ fn s(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+impl Plan {
+    /// Shows `path` inside, where it is outside.
+    fn bind(&mut self, path: &Path, access: Access, optional: bool) {
+        self.ops.push(Op::Bind {
+            src: s(path),
+            dest: s(path),
+            ro: access == Access::Read,
+            dev: access == Access::Device,
+            optional,
+        });
+    }
+}
+
 /// The browser's sandbox for `session`. Danube's own directories are
 /// created first, so they can be bound.
+#[must_use]
 pub fn plan(session: &Session) -> Plan {
     plan_with_gpu(session, gpu_draws(Path::new("/dev/dri")))
 }
@@ -94,15 +108,6 @@ fn plan_with_gpu(session: &Session, gpu_can_draw: bool) -> Plan {
         chdir: Some(s(home)),
         ..Plan::default()
     };
-    fn bind(plan: &mut Plan, src: &Path, access: Access, optional: bool) {
-        plan.ops.push(Op::Bind {
-            src: s(src),
-            dest: s(src),
-            ro: access == Access::Read,
-            dev: access == Access::Device,
-            optional,
-        });
-    }
 
     // The system, read-only: every program and library, the configuration
     // they read (fonts, certificates, resolv.conf, time zone, passwd), the
@@ -121,10 +126,10 @@ fn plan_with_gpu(session: &Session, gpu_can_draw: bool) -> Plan {
         // Danube reads the compiled filter lists.
         &s(&session.adblock_state),
     ] {
-        bind(&mut plan, Path::new(path), Access::Read, true);
+        plan.bind(Path::new(path), Access::Read, true);
     }
     if gpu_can_draw {
-        bind(&mut plan, Path::new("/dev/dri"), Access::Device, true);
+        plan.bind(Path::new("/dev/dri"), Access::Device, true);
     } else {
         info!("the GPU cannot draw; pages render in software");
     }
@@ -146,7 +151,7 @@ fn plan_with_gpu(session: &Session, gpu_can_draw: bool) -> Plan {
     ] {
         let path = home.join(dir);
         let _ = std::fs::create_dir_all(&path);
-        bind(&mut plan, &path, Access::Write, false);
+        plan.bind(&path, Access::Write, false);
     }
     for dir in [
         ".local/share/fonts",
@@ -158,11 +163,11 @@ fn plan_with_gpu(session: &Session, gpu_can_draw: bool) -> Plan {
         // Theme and settings files derisk writes for other toolkits.
         ".config/derisk",
     ] {
-        bind(&mut plan, &home.join(dir), Access::Read, true);
+        plan.bind(&home.join(dir), Access::Read, true);
     }
     // After the home's tmpfs, so that a folder in it shows through.
     for path in &session.read_only {
-        bind(&mut plan, path, Access::Read, true);
+        plan.bind(path, Access::Read, true);
     }
 
     if let Some(keys) = &session.keys {

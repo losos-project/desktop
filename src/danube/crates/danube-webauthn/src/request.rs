@@ -65,6 +65,9 @@ fn client_data_json(op: Op, challenge: &[u8], origin: &str) -> String {
 /// Checks the bridge's `message` from the tab whose address is `uri`.
 /// `message` is `{"op": "create"|"get", "origin": ..., "publicKey": {...}}`
 /// with every buffer in base64url; the origin it names must be the tab's.
+///
+/// # Errors
+/// The refusal to show the page when the request may not be made.
 pub fn parse(message: &str, uri: &str) -> Result<Request, Refusal> {
     let message: Value = serde_json::from_str(message)
         .map_err(|_| Refusal::new("TypeError", "The request is not JSON."))?;

@@ -6,7 +6,7 @@
 //! through the document portal: the sandbox sees only those, under
 //! `$XDG_RUNTIME_DIR/doc` (sandbox.rs in danube, "the document portal").
 //!
-//! On WebKit's thread, over GDBus. A portal call answers with the path of
+//! On WebKit's thread, over `GDBus`. A portal call answers with the path of
 //! a request object, and the person's choice comes later as that object's
 //! `Response` signal, so each WebKit request is kept by the path it will
 //! be answered on until then.
@@ -20,7 +20,7 @@ use tracing::{debug, warn};
 
 use crate::emit;
 use danube_shared::Event;
-use danube_webkit::{Arg, Bus, FileChooserRequest, Var};
+use danube_webkit::{Arg, Bus, FileChooserRequest, Method, Var};
 use message::{file_path, options, request_path};
 
 const PORTAL: &str = "org.freedesktop.portal.Desktop";
@@ -71,7 +71,8 @@ impl FileChooser {
         // The portal is often not running yet, and D-Bus starts it (and
         // its backends) for this call, which takes a machine without a GPU
         // most of a minute.
-        bus.call_waiting(PORTAL, PATH, CHOOSER, "OpenFile", &args, 120_000, move |reply| {
+        let open_file = Method { dest: PORTAL, path: PATH, interface: CHOOSER, name: "OpenFile" };
+        bus.call_waiting(&open_file, &args, 120_000, move |reply| {
             let Some(me) = me.upgrade() else { return };
             let Ok(mut me) = me.try_borrow_mut() else { return };
             match reply {

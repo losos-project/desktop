@@ -2,7 +2,18 @@
 
 use std::ffi::c_char;
 
-use crate::{ffi::*, object::*, string, WebView, FALSE};
+use crate::{
+    ffi::{
+        g_object_ref, g_object_unref, gboolean, gpointer, guint,
+        webkit_hit_test_result_context_is_link, webkit_hit_test_result_get_link_uri,
+        webkit_network_error_quark, webkit_policy_error_quark, GError, GParamSpec,
+        WebKitHitTestResult, WebKitLoadEvent, WebKitWebProcessTerminationReason, WebKitWebView,
+        WEBKIT_NETWORK_ERROR_CANCELLED,
+        WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE,
+    },
+    object::{connect, object, ManuallyDrop, NonNull, PhantomData},
+    string, WebView, FALSE,
+};
 
 impl WebView {
     /// `notify::<property>`: `property` changed.
@@ -53,17 +64,22 @@ impl WebView {
                     ((*error).domain, (*error).code, string((*error).message))
                 }
             };
+            // WebKit's codes are declared unsigned, and GLib's error holds an int.
+            let code = u32::try_from(code);
             let superseded = unsafe {
                 (domain == webkit_network_error_quark()
-                    && code == WEBKIT_NETWORK_ERROR_CANCELLED as i32)
+                    && code == Ok(WEBKIT_NETWORK_ERROR_CANCELLED))
                     || (domain == webkit_policy_error_quark()
-                        && code
-                            == WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE as i32)
+                        && code == Ok(WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE))
             };
             if !superseded {
                 let uri = unsafe { string(uri) }.unwrap_or_default();
                 unsafe {
-                    (*(data as *const F))(&WebView::passing(view), uri, message.unwrap_or_default())
+                    (*(data as *const F))(
+                        &WebView::passing(view),
+                        uri,
+                        message.unwrap_or_default(),
+                    );
                 }
             }
             FALSE
@@ -102,7 +118,7 @@ impl WebView {
             data: gpointer,
         ) {
             unsafe {
-                (*(data as *const F))(&WebView::passing(view), &HitTestResult::passing(result))
+                (*(data as *const F))(&WebView::passing(view), &HitTestResult::passing(result));
             }
         }
         self.connect("mouse-target-changed", trampoline::<F> as *const (), f);

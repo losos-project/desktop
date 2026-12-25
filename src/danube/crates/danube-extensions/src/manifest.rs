@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 
 mod locale;
 mod parse;
+mod parts;
 mod patterns;
 #[cfg(test)]
 mod tests;
@@ -122,12 +123,14 @@ impl Manifest {
     }
 
     /// Whether `path` is one of the manifest's sandboxed pages.
+    #[must_use]
     pub fn is_sandboxed(&self, path: &str) -> bool {
         self.sandbox_pages.iter().any(|p| p.trim_start_matches('/') == path)
     }
 
     /// Whether the extension asked for `permission` (`tabs`, `storage`,
     /// ...), as required or optional.
+    #[must_use]
     pub fn has_permission(&self, permission: &str) -> bool {
         self.permissions.iter().any(|p| p == permission)
             || self.optional_permissions.iter().any(|p| p == permission)
@@ -135,6 +138,7 @@ impl Manifest {
 
     /// Whether the extension may reach `url` from its own pages: a host
     /// permission matches it.
+    #[must_use]
     pub fn allows_host(&self, url: &str) -> bool {
         self.host_permissions
             .iter()
@@ -144,6 +148,7 @@ impl Manifest {
 
     /// Whether a page at `page_url` may load the extension's `path`
     /// (`web_accessible_resources`); the extension's own pages always may.
+    #[must_use]
     pub fn is_accessible(&self, path: &str, page_url: &str) -> bool {
         self.accessible.iter().any(|entry| {
             entry.resources.iter().any(|r| glob_matches(r, path))
@@ -158,6 +163,7 @@ impl Manifest {
 
     /// Every match pattern the content scripts cover, which the isolated
     /// world's api.js is injected on.
+    #[must_use]
     pub fn content_script_patterns(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for cs in &self.content_scripts {

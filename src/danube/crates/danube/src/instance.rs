@@ -14,12 +14,12 @@ use danube_shared::{Command, Commands, ExtCommand};
 /// Hands `uris` to a Danube already running on this profile; `false` when
 /// there is none.
 pub(super) fn hand_over(socket: &Path, uris: &[String]) -> bool {
-    tell_instance(socket, serde_json::json!(uris))
+    tell_instance(socket, &serde_json::json!(uris))
 }
 
 /// Sends `line` to the running Danube's instance socket; `false` when
 /// there is none.
-pub(super) fn tell_instance(socket: &Path, line: serde_json::Value) -> bool {
+pub(super) fn tell_instance(socket: &Path, line: &serde_json::Value) -> bool {
     let Ok(mut stream) = UnixStream::connect(socket) else {
         return false;
     };

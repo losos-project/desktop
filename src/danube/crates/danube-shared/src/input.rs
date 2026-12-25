@@ -35,6 +35,7 @@ pub enum Input {
 impl Input {
     /// Ctrl and the letter `c`, pressed and released: what Copy, Cut and
     /// Paste are to a page that has no clipboard command.
+    #[must_use]
     pub fn ctrl_key(c: char) -> Vec<Self> {
         let keyval = c as u32;
         vec![

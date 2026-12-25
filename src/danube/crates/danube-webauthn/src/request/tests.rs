@@ -22,9 +22,10 @@ fn create(origin: &str, extra: Value) -> String {
         "challenge": b(&[7; 32]),
         "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }, { "type": "public-key", "alg": -257 }],
     });
-    for (k, v) in extra.as_object().unwrap() {
-        options[k] = v.clone();
-    }
+    let Value::Object(extra) = extra else {
+        panic!("extra options are an object");
+    };
+    options.as_object_mut().unwrap().extend(extra);
     json!({ "op": "create", "origin": origin, "publicKey": options }).to_string()
 }
 

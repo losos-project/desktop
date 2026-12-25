@@ -28,7 +28,7 @@ pub(super) fn urls(css: &str, dir: &Path, base: &str, sheet: &str) -> String {
             Some(data_url(content_type(&path), &bytes))
         });
         match inlined {
-            Some(url) => out.push_str(&format!("\"{url}\"")),
+            Some(url) => out.extend(["\"", &url, "\""]),
             None => out.push_str(&rest[..end]),
         }
         rest = &rest[end..];
@@ -62,11 +62,12 @@ fn data_url(mime: &str, bytes: &[u8]) -> String {
 /// The script that swaps a `<link>` to one of the style sheets beside
 /// `page` for its `data:` copy, or `None` when there are none.
 pub(super) fn sheets_script(dir: &Path, base: &str, page: &str) -> Option<String> {
-    let folder = page.rsplit_once('/').map(|(f, _)| f).unwrap_or("");
+    let folder = page.rsplit_once('/').map_or("", |(f, _)| f);
     let mut sheets = serde_json::Map::new();
     for entry in fs::read_dir(dir.join(folder)).ok()?.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.ends_with(".css") || !entry.file_type().is_ok_and(|t| t.is_file()) {
+        let is_sheet = Path::new(&name).extension().is_some_and(|e| e == "css");
+        if !is_sheet || !entry.file_type().is_ok_and(|t| t.is_file()) {
             continue;
         }
         let path = if folder.is_empty() {

@@ -8,7 +8,7 @@ pub struct Signer {
 }
 
 impl Signer {
-    /// What comes before a P-256 point in its SubjectPublicKeyInfo.
+    /// What comes before a P-256 point in its `SubjectPublicKeyInfo`.
     const PREFIX: [u8; 26] = [
         0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08,
         0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
@@ -21,11 +21,13 @@ impl Signer {
         Signer { pair }
     }
 
+    #[must_use]
     pub fn key(&self) -> Vec<u8> {
         [&Self::PREFIX, self.pair.public_key().as_ref()].concat()
     }
 
     /// The id's bytes for this signer's key.
+    #[must_use]
     pub fn id(&self) -> Vec<u8> {
         Sha256::digest(self.key())[..16].to_vec()
     }
@@ -39,6 +41,7 @@ impl Signer {
     }
 
     /// `zip` as this signer's package.
+    #[must_use]
     pub fn package(&self, zip: &[u8]) -> Vec<u8> {
         package(&self.id(), &[self], zip)
     }
@@ -62,10 +65,10 @@ fn field(number: u64, value: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     for mut n in [number << 3 | 2, value.len() as u64] {
         while n >= 0x80 {
-            out.push(n as u8 | 0x80);
+            out.push(n.to_le_bytes()[0] | 0x80);
             n >>= 7;
         }
-        out.push(n as u8);
+        out.push(n.to_le_bytes()[0]);
     }
     out.extend_from_slice(value);
     out
