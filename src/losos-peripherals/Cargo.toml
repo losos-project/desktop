@@ -27,7 +27,11 @@ serde_json = "1"
 # Events from the kernel, the USB machine and the relays reach the router's
 # one loop through a bounded channel.
 crossbeam-channel = "0.5"
-# vsock, netlink and usbfs have no wrappers in std.
+# The calls std has no wrappers for: vsock and the kernel's netlink events,
+# polling a camera, and whose a Unix peer is.
+nix = { version = "0.31", default-features = false, features = ["poll", "socket", "user"] }
+vsock = "0.5.4"
+# The ioctls of usbfs, V4L2 and v4l2loopback, which nothing wraps.
 libc = "0.2"
 
 [lints]

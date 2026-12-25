@@ -4811,10 +4811,12 @@ dependencies = [
  "libc",
  "losos-machines",
  "miette",
+ "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
  "tracing-subscriber",
+ "vsock",
 ]
 
 [[package]]
