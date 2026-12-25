@@ -31,6 +31,7 @@ pub mod relay;
 pub mod serve;
 pub mod slots;
 mod uri;
+pub mod windows;
 mod wire;
 
 pub use body::{response, response_body, result_uris, Body};

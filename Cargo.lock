@@ -2479,7 +2479,7 @@ version = "0.1.0"
 [[package]]
 name = "losos-install-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=879a1ec7d569be09c35f1520a1d8424ac9639bf4#879a1ec7d569be09c35f1520a1d8424ac9639bf4"
+source = "git+https://github.com/losos-project/common?rev=0e32906a79c6c36681571aa7afa8763af1021a17#0e32906a79c6c36681571aa7afa8763af1021a17"
 dependencies = [
  "serde",
  "serde_json",

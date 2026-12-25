@@ -15,6 +15,13 @@
       machine.fail("losos-system run id")
       machine.fail("losos-system start debug-shell")
       machine.fail("systemctl is-active debug-shell.service")
+      # Nor may it stop what keeps schizo mode and the VPN closed.
+      units = [("start", "emergency.target"), ("start", "rescue.service")]
+      units += [("start", "factory-reset.target"), ("stop", "losos-schizo.target")]
+      units += [("stop", "losos-vpn-hold.service"), ("restart", "losos-net-schizo.service")]
+      for verb, unit in units:
+          machine.succeed(f"systemctl show -P LoadState {unit} | grep -qx loaded")
+          machine.fail(f"losos-system {verb} {unit}")
       machine.succeed("ps -o user= -C losos-systemd | grep -qx losos-system")
       # Nor does root touch files in wpa_supplicant's folder (network.nix).
       machine.succeed("systemctl cat wpa_supplicant.service")

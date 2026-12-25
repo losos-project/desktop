@@ -219,12 +219,16 @@ came in, never by anything the guest says:
 
 1. In the guest, the app runs under `waypipe --vsock -s 2:7350 server`, which
    carries its Wayland connection to the host (vsock address 2), port 7350.
-2. The desktop session listens on that port. The kernel stamps each connection
-   with the sender's vsock address, and the session asks libvirt which machine
-   has that address now.
-3. The session hands the connection to that machine's `waypipe client`, which
-   connects to a Wayland socket the compositor opened for that machine alone,
-   under `$XDG_RUNTIME_DIR/derisk/machines`.
+2. systemd listens on that port from boot (`losos-machine-windows.socket`), so
+   no account can take it. The kernel stamps each connection with the sender's
+   vsock address, and `losos-portal windows` asks libvirt which machine has that
+   address now.
+3. It carries on as the person the machine was made for, or as the person in
+   front when the machine is nobody's, and hands the connection to the machine's
+   `waypipe client` in their session. That connects to a Wayland socket the
+   compositor opened for that machine alone, under
+   `$XDG_RUNTIME_DIR/derisk/machines`. The windows of a machine whose person is
+   not signed in are refused.
 4. The compositor tags every client of that socket with the machine's name,
    through the same security-context mechanism as Flatpak's sandbox. The
    machine's windows get none of the privileged protocols, such as reading

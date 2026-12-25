@@ -42,15 +42,16 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crossbeam_channel::{bounded, select, tick, Sender};
+use crossbeam_channel::{bounded, select, tick, unbounded, Sender};
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 use crate::bridge::{Bridge, Bridged};
+use crate::control::{Caller, Callers};
 use crate::guest::{Answer, Report, Request, ATTACH, COMMAND, EVENTS, EXPORT};
 use crate::keep::mounted_disks;
 use crate::machines;
-use crate::ports::{self, Claim};
+use crate::ports::{self, Ports};
 use crate::route::{route, Route};
 use crate::splice::splice;
 use crate::uevent;
@@ -150,6 +151,8 @@ struct Bluetooth {
 
 enum Msg {
     Kernel(uevent::Event),
+    /// Some of the kernel's events were lost.
+    KernelLost,
     Usb(Report),
     UsbUp,
     UsbGone,
@@ -159,15 +162,13 @@ enum Msg {
     /// A device's relay ended: pulled out, or its machine went away or
     /// never listened, so it is tried again while it is still plugged in.
     RelayEnded(String),
-    /// The kernel's events stopped, which ends the router.
-    KernelGone,
 }
 
 struct Router {
     config: Config,
     /// For the threads the router starts, to say how they went.
     events: Sender<Msg>,
-    claims: HashMap<String, Claim>,
+    ports: Ports,
     disks: Vec<PathBuf>,
     placed: HashMap<(Source, String), Placed>,
     free_cids: BTreeSet<u32>,
@@ -200,7 +201,7 @@ pub fn serve(config: Config) -> io::Result<()> {
     let mut router = Router {
         events: events.clone(),
         disks: mounted_disks(Path::new("/sys"), &mountinfo),
-        claims: HashMap::new(),
+        ports: Ports::default(),
         placed: HashMap::new(),
         free_cids: (first..=last).collect(),
         modules: HashMap::new(),
@@ -234,25 +235,38 @@ pub fn serve(config: Config) -> io::Result<()> {
         let _ = machines::destroy(&name);
     }
 
+    // On a channel of its own with no end to it, so that nothing the router
+    // is busy with, nor what the USB machine sends, keeps this from hearing.
+    let (heard, told) = unbounded::<Msg>();
+    let ports = router.ports.clone();
+    thread::spawn(move || loop {
+        let msg = match kernel.next() {
+            Ok(ev) => {
+                let Some(name) = ev.usb_device() else {
+                    continue;
+                };
+                // Before the router hears of it, which may be a minute with
+                // libvirt: whatever comes next into that port waits for it.
+                if ev.get("ACTION") == "remove" {
+                    ports.gone(name);
+                }
+                Msg::Kernel(ev)
+            }
+            Err(e) if uevent::Event::lost(&e) => Msg::KernelLost,
+            Err(e) => {
+                warn!(error = %e, "cannot read device events");
+                return;
+            }
+        };
+        if heard.send(msg).is_err() {
+            return;
+        }
+    });
+
     // The ports first, so nothing plugged in from now on is configured
     // behind the router's back; then what was there before.
-    // A machine with no USB at all has no such directory, and still has
-    // Bluetooth's page to answer.
-    let mut present: Vec<PathBuf> = fs::read_dir("/sys/bus/usb/devices")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .collect();
-    present.sort_by_key(|p| {
-        let name = p
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        (!name.starts_with("usb"), name.matches('.').count(), name)
-    });
-    for dir in &present {
-        router.host_add(dir);
+    for dir in Router::present() {
+        router.host_add(&dir);
     }
     // Controllers bound for passthrough at boot are no use to the host:
     // their machine runs from the start.
@@ -263,21 +277,6 @@ pub fn serve(config: Config) -> io::Result<()> {
         router.start(&router.config.bluetooth.unit.clone());
     }
 
-    let k = events.clone();
-    thread::spawn(move || loop {
-        match kernel.next() {
-            Ok(ev) => {
-                if k.send(Msg::Kernel(ev)).is_err() {
-                    return;
-                }
-            }
-            Err(e) => {
-                warn!(error = %e, "cannot read device events");
-                let _ = k.send(Msg::KernelGone);
-                return;
-            }
-        }
-    });
     if let Some(usb) = router.config.usb.clone() {
         let u = events.clone();
         thread::spawn(move || listen_to_usb_machine(usb.machine.cid, u));
@@ -288,14 +287,20 @@ pub fn serve(config: Config) -> io::Result<()> {
         let shared = router.bluetooth.clone();
         let cid = router.config.bluetooth.cid;
         thread::spawn(move || {
+            let callers = Callers::default();
             for conn in listener.incoming().flatten() {
                 let c = c.clone();
                 let shared = shared.clone();
-                thread::spawn(move || {
-                    if let Err(e) = bluetoothctl(conn, cid, &shared, &c) {
-                        warn!(error = %e, "cannot answer bluetoothctl");
-                    }
+                let answered = callers.admit(conn).and_then(|caller| {
+                    thread::Builder::new().spawn(move || {
+                        if let Err(e) = bluetoothctl(&caller, cid, &shared, &c) {
+                            warn!(error = %e, "cannot answer bluetoothctl");
+                        }
+                    })
                 });
+                if let Err(e) = answered {
+                    warn!(error = %e, "refused bluetoothctl");
+                }
             }
         });
     }
@@ -304,27 +309,30 @@ pub fn serve(config: Config) -> io::Result<()> {
     let every = tick(Duration::from_secs(5));
     router.save();
     loop {
-        select! {
-            recv(received) -> msg => {
-                match msg {
-                    Ok(Msg::Kernel(ev)) => router.kernel(&ev),
-                    Ok(Msg::Usb(Report::Add(device))) => router.usb_add(device),
-                    Ok(Msg::Usb(Report::Remove(busid))) => router.remove(Source::UsbMachine, &busid),
-                    Ok(Msg::UsbUp) => router.usb_up(),
-                    Ok(Msg::UsbGone) => router.usb_gone(),
-                    Ok(Msg::SetBluetooth(on)) => router.set_bluetooth(on),
-                    Ok(Msg::Relayed(busid)) => router.relayed(&busid),
-                    Ok(Msg::RelayEnded(busid)) => router.relay_ended(&busid),
-                    Ok(Msg::KernelGone) | Err(_) => return Ok(()),
-                }
-                router.save();
-            }
+        let msg = select! {
+            recv(told) -> msg => msg,
+            recv(received) -> msg => msg,
             recv(every) -> _ => {
                 router.retry();
                 router.stop_usb_if_idle();
                 router.save();
+                continue;
             }
+        };
+        match msg {
+            Ok(Msg::Kernel(ev)) => router.kernel(&ev),
+            Ok(Msg::KernelLost) => router.look_again(),
+            Ok(Msg::Usb(Report::Add(device))) => router.usb_add(device),
+            Ok(Msg::Usb(Report::Remove(busid))) => router.remove(Source::UsbMachine, &busid),
+            Ok(Msg::UsbUp) => router.usb_up(),
+            Ok(Msg::UsbGone) => router.usb_gone(),
+            Ok(Msg::SetBluetooth(on)) => router.set_bluetooth(on),
+            Ok(Msg::Relayed(busid)) => router.relayed(&busid),
+            Ok(Msg::RelayEnded(busid)) => router.relay_ended(&busid),
+            // The kernel's events stopped.
+            Err(_) => return Ok(()),
         }
+        router.save();
     }
 }
 
@@ -408,29 +416,61 @@ fn listen_to_usb_machine(cid: u32, to: Sender<Msg>) {
 
 impl Router {
     fn kernel(&mut self, ev: &uevent::Event) {
-        if ev.get("SUBSYSTEM") != "usb" || ev.get("DEVTYPE") != "usb_device" {
-            return;
-        }
         let dir = Path::new("/sys").join(ev.get("DEVPATH").trim_start_matches('/'));
-        match ev.get("ACTION") {
-            "add" => self.host_add(&dir),
-            "remove" => {
-                let name = dir
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                self.claims.remove(&name);
-                self.remove(Source::Host, &name);
-                // Whatever comes next into that port waits for the router.
-                if let Some((hub, port)) = ports::parent_port(&name) {
-                    if let Some(claim) = self.claims.get(&hub) {
-                        if let Err(e) = claim.take(port) {
-                            warn!(hub, port, error = %e, "cannot hold a port again");
-                        }
-                    }
-                }
-            }
+        match (ev.get("ACTION"), ev.usb_device()) {
+            ("add", Some(_)) => self.host_add(&dir),
+            ("remove", Some(name)) => self.remove(Source::Host, name),
             _ => {}
+        }
+    }
+
+    /// Everything on the host's own ports, hubs before what is behind them.
+    /// A machine with no USB at all has no such directory, and still has
+    /// Bluetooth's page to answer.
+    fn present() -> Vec<PathBuf> {
+        let mut present: Vec<PathBuf> = fs::read_dir("/sys/bus/usb/devices")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        present.sort_by_key(|p| {
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            (!name.starts_with("usb"), name.matches('.').count(), name)
+        });
+        present
+    }
+
+    /// Catches up after lost events: what went is removed, every port is held
+    /// again, and what came, or the host keeps, is looked at as when the
+    /// router starts. A device in a machine stays there.
+    fn look_again(&mut self) {
+        warn!("missed device events, so looking at every device again");
+        let present = Self::present();
+        let there = |name: &str, device: &Device| {
+            present
+                .iter()
+                .any(|dir| dir.ends_with(name) && ports::is_still(dir, device))
+        };
+        let gone: Vec<String> = self
+            .placed
+            .iter()
+            .filter(|((source, name), p)| *source == Source::Host && !there(name, &p.device))
+            .map(|((_, name), _)| name.clone())
+            .collect();
+        for name in gone {
+            self.remove(Source::Host, &name);
+        }
+        for dir in present {
+            let moved = self.placed.iter().any(|((source, name), p)| {
+                *source == Source::Host && p.route != Route::Host && dir.ends_with(name)
+            });
+            if !moved {
+                self.host_add(&dir);
+            }
         }
     }
 
@@ -441,7 +481,7 @@ impl Router {
             return;
         };
         if name.starts_with("usb") {
-            self.claim(dir, &name);
+            self.ports.claim(dir, &name);
             return;
         }
         if !is_busid(&name) {
@@ -466,11 +506,12 @@ impl Router {
             .as_ref()
             .is_some_and(|c| self.usb_controllers.contains(c));
         if matches!(route, Route::Hub | Route::Host) {
-            self.give_back(&name);
+            self.ports.give_back(&name);
         }
         if route == Route::Hub {
-            if let Err(e) = ports::configure(dir, device.configuration) {
+            if let Err(e) = ports::configure(dir, &device) {
                 warn!(busid = %name, error = %e, "cannot configure a hub");
+                self.ports.hold(&name);
                 return;
             }
             // Its ports, once its driver has it.
@@ -478,7 +519,7 @@ impl Router {
             while !dir.join("maxchild").exists() && Instant::now() < deadline {
                 thread::sleep(Duration::from_millis(20));
             }
-            self.claim(dir, &name);
+            self.ports.claim(dir, &name);
             return;
         }
         if on_usb_machine && route != Route::Host {
@@ -502,8 +543,9 @@ impl Router {
             return;
         }
         if route == Route::Host {
-            if let Err(e) = ports::configure(dir, device.configuration) {
+            if let Err(e) = ports::configure(dir, &device) {
                 warn!(busid = %name, error = %e, "cannot configure a device for the host");
+                self.ports.hold(&name);
             }
             info!(busid = %name, name = %device.name, "kept on the host");
             self.placed.insert(
@@ -521,29 +563,8 @@ impl Router {
             );
             return;
         }
+        self.ports.hold(&name);
         self.place(Source::Host, device, route);
-    }
-
-    /// Gives a device's port back to the kernel for a device the host
-    /// keeps.
-    fn give_back(&self, busid: &str) {
-        let Some((hub, port)) = ports::parent_port(busid) else {
-            return;
-        };
-        if let Some(claim) = self.claims.get(&hub) {
-            if let Err(e) = claim.give_back(port) {
-                warn!(hub, port, error = %e, "cannot give a port back");
-            }
-        }
-    }
-
-    fn claim(&mut self, dir: &Path, name: &str) {
-        match ports::claim(dir) {
-            Ok(claim) => {
-                self.claims.insert(name.to_owned(), claim);
-            }
-            Err(e) => warn!(hub = %name, error = %e, "cannot hold a hub's ports"),
-        }
     }
 
     /// A device the USB machine reports. What it says is the USB machine's
@@ -1051,15 +1072,12 @@ fn run_in_machine(cid: u32, args: &[String], wait: Duration) -> io::Result<Answe
 /// the machine is not running, so what Settings reads is answered here:
 /// the radio, off, and no devices.
 fn bluetoothctl(
-    conn: UnixStream,
+    caller: &Caller,
     cid: u32,
     shared: &Mutex<Bluetooth>,
     router: &Sender<Msg>,
 ) -> io::Result<()> {
-    let mut reader = BufReader::new(conn.try_clone()?);
-    let mut line = String::new();
-    reader.read_line(&mut line)?;
-    let request: Request = serde_json::from_str(&line).map_err(io::Error::other)?;
+    let request = caller.request()?;
     let words: Vec<&str> = request
         .args
         .iter()
@@ -1112,8 +1130,7 @@ fn bluetoothctl(
     };
     let mut out = serde_json::to_vec(&answer).map_err(io::Error::other)?;
     out.push(b'\n');
-    let mut conn = conn;
-    conn.write_all(&out)
+    (&caller.conn).write_all(&out)
 }
 
 /// The client: what the host's `bluetoothctl` is, so Settings' Bluetooth

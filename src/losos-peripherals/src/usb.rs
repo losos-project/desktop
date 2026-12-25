@@ -41,7 +41,8 @@ pub struct Device {
     pub class: u8,
     pub subclass: u8,
     pub protocol: u8,
-    /// Its first configuration's interfaces, in order.
+    /// The interfaces of the configuration it is in, or of its first while
+    /// it is in none, in order.
     pub interfaces: Vec<Interface>,
     /// That configuration's bConfigurationValue, which the router writes
     /// to configure the device on the host.
@@ -74,8 +75,11 @@ impl Device {
                 .unwrap_or_default()
         };
         let hex16 = |name: &str| u16::from_str_radix(&attr(name), 16).unwrap_or(0);
+        // First, so that nothing after it is another's (ports.rs, `configure`).
+        let devnum = attr("devnum").parse().unwrap_or(0);
         let raw = fs::read(dir.join("descriptors"))?;
-        let parsed = Descriptors::parse(&raw)
+        let active = attr("bConfigurationValue").parse().ok();
+        let parsed = Descriptors::parse(&raw, active)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "unreadable descriptors"))?;
         let name = [attr("manufacturer"), attr("product")]
             .into_iter()
@@ -86,7 +90,7 @@ impl Device {
         Ok(Device {
             busid,
             busnum: attr("busnum").parse().unwrap_or(0),
-            devnum: attr("devnum").parse().unwrap_or(0),
+            devnum,
             vendor: hex16("idVendor"),
             product: hex16("idProduct"),
             release: hex16("bcdDevice"),
@@ -193,45 +197,4 @@ pub fn pci_functions(path: &Path) -> impl Iterator<Item = String> + '_ {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn busids() {
-        assert!(is_busid("1-2"));
-        assert!(is_busid("3-1.4.2"));
-        assert!(!is_busid("usb1"));
-        assert!(!is_busid("1-2:1.0"));
-        assert!(!is_busid("1-"));
-    }
-
-    #[test]
-    fn the_controller_is_the_function_before_the_root_hub() {
-        let p = Path::new("/sys/devices/pci0000:00/0000:00:1c.0/0000:03:00.0/usb3/3-1/3-1.2");
-        assert_eq!(controller_of(p).as_deref(), Some("0000:03:00.0"));
-        assert_eq!(
-            pci_functions(p).collect::<Vec<_>>(),
-            ["0000:00:1c.0", "0000:03:00.0"]
-        );
-    }
-
-    #[test]
-    fn modalias_matches_the_kernels() {
-        let d = Device {
-            vendor: 0x0781,
-            product: 0x5581,
-            release: 0x0100,
-            interfaces: vec![Interface {
-                number: 0,
-                class: 8,
-                subclass: 6,
-                protocol: 0x50,
-            }],
-            ..Default::default()
-        };
-        assert_eq!(
-            d.modaliases().collect::<Vec<_>>(),
-            ["usb:v0781p5581d0100dc00dsc00dp00ic08isc06ip50in00"]
-        );
-    }
-}
+mod tests;
