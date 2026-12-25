@@ -18,7 +18,7 @@ name: opencode autofix
 # The agent talks to OpenCode Zen's Go gateway
 # (https://opencode.ai/inference/go/openai/v1) with the repository's
 # OPENCODE_API_KEY actions secret, on the same models the tinycode
-# autofix workflow (CI fixing and main-merging) uses. Until the secret
+# autofix workflow (CI fixing) uses. Until the secret
 # exists the workflow is inert — the gate skips with a notice.
 #
 # Triggers and guards:
