@@ -32,7 +32,7 @@ in
     description = "LosOS Desktop installer";
     wantedBy = [ "graphical.target" ];
     # After Plymouth has let go of the display, as the login screen is on
-    # the installed system (desktop.nix).
+    # the installed system (display-manager.nix).
     after = [
       "systemd-user-sessions.service"
       "systemd-logind.service"
