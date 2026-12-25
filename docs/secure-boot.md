@@ -13,6 +13,16 @@ UEFI  firmware (Microsoft's keys) -> ESP: shim, signed by Microsoft
         -> systemd-stub -> the kernel and initrd inside the UKI
 ```
 
+On an installed system the signature reaches the programs too: the UKI's
+command line holds the dm-verity root hash of `/usr`, so a changed `/usr` does
+not start. On the [installer ISO](installer.md) it ends at the kernel and
+initrd. The initrd finds the medium by its volume label and mounts the
+installer's programs from a squashfs on it, and nothing checks that file. A
+stick someone has altered, or a second one with the same label, can run other
+programs under the signed kernel, and Secure Boot still reports as on. Write
+the ISO yourself, check it against the release's signed `SHA256SUMS` first,
+and leave other sticks out while it starts.
+
 Settings' [security report](security-report.md) counts Secure Boot as passed
 once the firmware says it is on. A BIOS boot has no Secure Boot, and the
 [boot loader](boot-loaders.md) page describes everything that is the same

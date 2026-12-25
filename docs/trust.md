@@ -61,6 +61,15 @@ input is pinned.
   image from PureDarwin's GitHub releases, at the version and checksum in
   `nixos/pkgs/puredarwin.nix`. It runs in a virtual machine of that person's
   own, and nothing of it is in the image.
+- dockur's container images, only for a person who sets up
+  [Windows](windows-apps.md) or [macOS](macos-apps.md) app support:
+  `dockur/windows` 6.05 and `dockur/macos` 3.12, prebuilt, from `ghcr.io`,
+  each at the digest in `nixos/pkgs/container-images.nix`. Podman refuses
+  anything else under that name. Their QEMU and scripts run in that person's
+  own rootless container, which has the person's home for Windows and a folder
+  of its own for macOS. A new version is a hand decision. What they download
+  in turn, [Windows](windows-apps.md#where-windows-comes-from) and macOS, is
+  not pinned here.
 - Flathub, for apps installed later. Its repo file, with the signing key every
   install is checked against, is `nixos/modules/flathub.flatpakrepo` in this
   tree. The image adds the remote from that copy at boot and never fetches the

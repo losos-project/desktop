@@ -17,12 +17,35 @@ shows macOS's apps. It runs on x86-64 only, and it needs KVM.
 | Who shows them | `app-windows`, with the prefix `windows`, which writes an app grid entry for every Windows app |
 | Who starts the container | the setup, with the person's own `podman` and `podman-compose`, never Docker |
 
-dockur downloads Windows from Microsoft, in the person's language, and
-installs it unattended with an answer file. When Microsoft's servers refuse
-the download, dockur tries mirrors of the same ISO. At Windows' first
+dockur downloads Windows [from Microsoft](#where-windows-comes-from), in the
+person's language, and installs it unattended with an answer file. At Windows' first
 sign-in it runs `C:\OEM\install.bat`, which the setup put there with the
 server and its token. The person's home is shared with Windows as a network
 drive.
+
+## Where Windows comes from
+
+dockur asks Microsoft first, for the ISO its download page gives at that
+moment. dockur carries no checksum for that one, so a newer Windows than it
+knows installs as well: it is Microsoft's own over HTTPS. When Microsoft's
+servers refuse, dockur goes on by itself, and the setup has it check each
+file (`VERIFY=Y`) before anything is made of it:
+
+1. the English ISO at a fixed address of Microsoft's, against the SHA-256 in dockur's
+   image;
+2. an installer from Microsoft's own catalogue, against the checksum in that
+   catalogue, which is often a SHA-1. If Microsoft does not give the
+   catalogue either, dockur asks worproject.com for one, and then the file is
+   only as good as that site's word;
+3. mirrors that are not Microsoft's, in English only, each against the
+   SHA-256 in dockur's image. They are other Windows 11 ISOs than
+   Microsoft's page gives, so the edition or its month can differ.
+
+A file that fails its check is deleted and the next source is tried. When
+none is left, the app says "All download methods failed for Windows 11!", and
+**Try again** starts over. That is on purpose: a Windows nobody can vouch for
+is not installed. The image itself is named by its digest
+([What this trusts from outside](trust.md)).
 
 ## The first time
 
@@ -146,7 +169,7 @@ keeps no record of its own, so it is right after a restart too:
   dockur writes for its web page;
 - the installation, from how much is on Windows' disk, because Windows'
   installer reports no percentage outside Windows. **Show screen** opens
-  its screen;
+  [its screen](#its-screen);
 - a full disk, from QEMU's monitor, which says that the guest is paused, or
   from Podman, which can run nothing in the container by then, and `df`;
 - running, only once `windows-app-server` answers `app-windows`' handshake.
@@ -156,12 +179,33 @@ keeps no record of its own, so it is right after a restart too:
 `windows-app-support setup`, `start`, `stop` and `screen` are the page's
 buttons. [macOS app support](macos-apps.md) has the same commands.
 
+## Its screen
+
+**Show screen** opens Windows' own screen in a window, with virt-viewer. The
+same command, `losos-app-support windows screen`, works in a terminal. It
+waits until the virtual machine runs, so while Windows still downloads, the
+Home page is the place that shows how far it is.
+
+The screen has no password, so it is not published on any port of this PC,
+not even on 127.0.0.1, which every account here can reach. The viewer goes
+inside the network that rootless Podman keeps for this person's containers
+(`podman unshare --rootless-netns`) and connects to the container there.
+Other accounts cannot enter that network. The person's own programs can, as
+they can use the person's containers in any other way.
+
+A container from an earlier version published its screen on a free port of
+127.0.0.1. The next time it is started after having been stopped, it is made
+again without that port. Windows' disk stays where it is, and Windows starts
+from it. A container that is running keeps the port until then. So does one
+whose Windows never finished installing, because a new container would start
+that installation over and empty the disk.
+
 ## A new server
 
 `app-windows` talks only to a server of its own protocol version. When the
 image brings another server, opening a Windows app or pressing Start fills the `oem` folder
-again and a notification asks for one thing in Windows. On its screen, in the
-browser at the address the notification gives, run this as administrator:
+again and a notification asks for one thing in Windows. On
+[its screen](#its-screen), run this as administrator:
 
 ```bat
 \\host.lan\Data\.local\state\windows-app-support\oem\install.bat

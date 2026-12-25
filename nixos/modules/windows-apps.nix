@@ -110,6 +110,8 @@ in
     enableDefaultPath = false;
     serviceConfig = {
       Type = "oneshot";
+      # It starts the container itself, so its screen loses its port here.
+      ExecStartPre = "-${lib.getExe pkgs.losos-container-close} windows-app-support Windows";
       ExecStart = "${lib.getExe pkgs.losos-app-support} windows resume";
     };
   };

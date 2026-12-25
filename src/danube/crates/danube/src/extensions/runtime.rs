@@ -31,21 +31,23 @@
 //! views of their own; the popup's frames go to the window, which draws
 //! them over the page.
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Map, Value};
 use tracing::{debug, info, trace, warn};
 
+use super::access::Access;
+use super::context::{Claim, Context, Kind, Known, Origin};
+use super::grants::Grants;
 use super::inline;
 use super::manifest::{self, Background, Manifest, pattern_matches, webkit_patterns};
+use super::pattern::Pattern;
 use super::store::{Installed, Store};
-use super::token::Token;
+use super::token::{Secrets, Token};
 use crate::engine::{emit, later, try_with, Engine, TabChange};
-use crate::ffi::{WEBKIT_LOAD_COMMITTED, WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED};
+use crate::ffi::{WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED};
 use crate::frame::Frame;
 use crate::input::Input;
 use crate::shared::{Command, Event, ExtCommand, ExtensionInfo, Shortcut, TabId};
@@ -54,6 +56,11 @@ use crate::webkit::{
     UserContentManager, UserScript, UserStyleSheet, View, WebContext, WebView,
 };
 
+mod frames;
+mod registered;
+mod scripting;
+mod tabs;
+
 const API: &str = include_str!("api.js");
 
 /// The User-Agent an extension's pages and content scripts see: Chrome's,
@@ -61,70 +68,6 @@ const API: &str = include_str!("api.js");
 /// this runtime provides.
 const CHROME_UA: &str =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
-
-/// Where a context runs, which decides what it receives.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
-    /// A content script's isolated world in a tab's frame.
-    Content,
-    /// An extension page in a tab: an options page, or an iframe of the
-    /// extension's in a web page.
-    Tab,
-    Background,
-    Popup,
-    Offscreen,
-}
-
-impl Kind {
-    fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "content" => Kind::Content,
-            "tab" => Kind::Tab,
-            "background" => Kind::Background,
-            "popup" => Kind::Popup,
-            "offscreen" => Kind::Offscreen,
-            _ => return None,
-        })
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Kind::Content => "content",
-            Kind::Tab => "tab",
-            Kind::Background => "background",
-            Kind::Popup => "popup",
-            Kind::Offscreen => "offscreen",
-        }
-    }
-
-    /// chrome.runtime.getContexts's name for it.
-    fn context_type(self) -> &'static str {
-        match self {
-            Kind::Content | Kind::Tab => "TAB",
-            Kind::Background => "BACKGROUND",
-            Kind::Popup => "POPUP",
-            Kind::Offscreen => "OFFSCREEN_DOCUMENT",
-        }
-    }
-}
-
-/// One place api.js runs: a frame of a page, in one world.
-#[derive(Clone, Debug)]
-struct Context {
-    /// What it shows for every call it makes; no one else is told.
-    token: String,
-    /// What others may know it by: Chrome's `documentId`.
-    public: String,
-    ext: String,
-    kind: Kind,
-    /// The hidden view it is in, if not a tab.
-    view: Option<u64>,
-    tab: Option<TabId>,
-    /// Chrome's frame id: 0 for the main frame, a number of its own for
-    /// each other context (worlds cannot see each other to agree on one).
-    frame_id: u32,
-    url: String,
-}
 
 /// A hidden web view of an extension's: its background, popup or
 /// offscreen document.
@@ -230,9 +173,10 @@ pub struct Runtime {
     pages: HashMap<TabId, WebView>,
     /// Kept for the scheme handler it holds.
     _context: WebContext,
-    /// Proves a main-world context is an extension page: api.js carries it
-    /// only where it is injected, the extension's own origin.
-    secret: String,
+    /// Proves a main-world context is a page of the extension it names:
+    /// api.js carries it only on that extension's own origin.
+    secrets: Secrets,
+    grants: Grants,
     loaded: Vec<Loaded>,
     views: Vec<ExtView>,
     next_view: u64,
@@ -264,29 +208,6 @@ pub struct Runtime {
     next_notification: u64,
     popup: Option<u64>,
     first_views_before: bool,
-}
-
-/// Which content manager, and which script world of it, a script message
-/// came through. WebKit decides that, not the script.
-#[derive(Clone)]
-enum Origin {
-    /// The page's own world in a tab, which any web page can reach.
-    Tab(TabId),
-    /// An extension's isolated world in a tab (its content scripts), by the
-    /// world's name.
-    Content(TabId, String),
-    View(u64),
-}
-
-impl Origin {
-    /// Whether `context` is the one this origin registered.
-    fn owns(&self, context: &Context) -> bool {
-        match self {
-            Origin::Tab(tab) => context.tab == Some(*tab) && context.kind != Kind::Content,
-            Origin::Content(tab, _) => context.tab == Some(*tab) && context.kind == Kind::Content,
-            Origin::View(serial) => context.view == Some(*serial),
-        }
-    }
 }
 
 /// Runs `f` with the engine's runtime taken out, so both can be borrowed;
@@ -422,7 +343,8 @@ impl Runtime {
             managers: HashMap::new(),
             pages: HashMap::new(),
             _context: context,
-            secret: Token::random(),
+            secrets: Secrets::default(),
+            grants: Grants::default(),
             loaded: Vec::new(),
             views: Vec::new(),
             next_view: 1,
@@ -516,6 +438,11 @@ impl Runtime {
         self.loaded.iter_mut().find(|l| l.id == id)
     }
 
+    /// What extension `id` may reach and be told.
+    fn access(&self, id: &str) -> Option<Access<'_>> {
+        self.loaded(id).map(|l| Access::new(&l.id, &l.manifest, &self.grants))
+    }
+
     fn view(&self, serial: u64) -> Option<&ExtView> {
         self.views.iter().find(|v| v.serial == serial)
     }
@@ -530,7 +457,7 @@ impl Runtime {
             "id": loaded.id,
             "manifest": loaded.manifest.raw,
             "messages": serde_json::from_str::<Value>(&loaded.messages).unwrap_or(Value::Object(Map::new())),
-            "secret": if kind == Kind::Content { "" } else { self.secret.as_str() },
+            "secret": if kind == Kind::Content { "" } else { self.secrets.of(&loaded.id) },
             "world": if kind == Kind::Content { loaded.world.as_str() } else { "" },
             "kind": kind.name(),
             "lang": self.lang,
@@ -605,6 +532,7 @@ impl Runtime {
             id, dir, manifest, ..
         } = installed;
         info!(extension = %id, name = %manifest.name, "loading an extension");
+        self.secrets.make(&id);
         let messages = manifest::Locale::load(&dir, &self.lang, manifest.default_locale.as_deref()).json();
         let world = format!("ext-{id}");
         let mut loaded = Loaded {
@@ -640,7 +568,7 @@ impl Runtime {
         );
         // api.js goes first: WebKit runs a world's scripts in the order
         // they were added.
-        let allow = webkit_patterns(&hosts);
+        let allow = Pattern::for_webkit(&hosts);
         if !allow.is_empty() {
             let api = self.api_source(&loaded, Kind::Content);
             let script = UserScript::new(&api, Frames::All, true, Some(&world), &allow, &[]);
@@ -678,7 +606,12 @@ impl Runtime {
         cs: &manifest::ContentScript,
         main_world: Option<bool>,
     ) -> (Vec<UserScript>, Vec<UserStyleSheet>) {
-        let allow = webkit_patterns(&cs.matches);
+        let allow = Pattern::for_webkit(&cs.matches);
+        if allow.is_empty() {
+            // WebKit takes an empty list for every page there is.
+            warn!(extension = %loaded.id, matches = ?cs.matches, "a content script names no web page");
+            return (Vec::new(), Vec::new());
+        }
         let block = webkit_patterns(&cs.exclude_matches);
         let frames = if cs.all_frames {
             Frames::All
@@ -750,7 +683,7 @@ impl Runtime {
         content.add_script(&UserScript::new(&api, Frames::All, true, None, &origin, &sandboxed));
         let page = WebView::new(&self.display, &self.session, &self.settings, &content);
         // Its host permissions, without CORS: that is what they are for.
-        page.set_cors_allowlist(&webkit_patterns(&loaded.manifest.host_permissions));
+        page.set_cors_allowlist(&Pattern::for_webkit(&loaded.manifest.host_permissions));
         let ext = id.to_owned();
         page.on_load_changed(move |_, event| {
             if try_with(|e| with(e, |rt, _| rt.view_load(serial, event))).is_none() {
@@ -844,6 +777,7 @@ impl Runtime {
             self.close_view(serial);
         }
         self.drop_contexts(|c| c.ext == id);
+        self.grants.unload(id);
         let alarms: Vec<(String, String)> = self.alarms.keys().filter(|k| k.0 == id).cloned().collect();
         for key in alarms {
             if let Some(alarm) = self.alarms.remove(&key) {
@@ -1001,22 +935,15 @@ impl Runtime {
     /// Registers the context `hello` describes; its answer.
     fn hello(&mut self, origin: Origin, args: &Value) -> Result<Value, String> {
         let info = &args[0];
-        let ext = info["ext"].as_str().unwrap_or_default().to_owned();
-        let world = info["world"].as_str().unwrap_or_default();
-        let kind = Kind::from_name(info["kind"].as_str().unwrap_or_default()).ok_or("unknown context kind")?;
-        let loaded = self.loaded(&ext).ok_or("no such extension")?;
-        if let Origin::Content(_, named) = &origin {
-            // An isolated world is reachable only by what was injected
-            // into it, and WebKit says which world this message came from:
-            // not the page, whatever world the message claims.
-            if world != loaded.world || world != named || kind != Kind::Content {
-                return Err("wrong world".into());
-            }
-        } else if !world.is_empty() || kind == Kind::Content {
-            return Err("wrong world".into());
-        } else if info["secret"].as_str() != Some(self.secret.as_str()) {
-            return Err("not an extension page".into());
-        }
+        let claim = Claim::read(info)?;
+        let loaded = self.loaded(claim.ext).ok_or("no such extension")?;
+        let view = match origin {
+            Origin::View(serial) => self.view(serial).map(|v| v.ext.as_str()),
+            _ => None,
+        };
+        let secret = self.secrets.of(claim.ext);
+        claim.check(&origin, &Known { world: &loaded.world, secret, view })?;
+        let (ext, kind) = (claim.ext.to_owned(), claim.kind);
         let url = info["url"].as_str().unwrap_or_default().to_owned();
         let (view, tab, kind) = match origin {
             Origin::View(serial) => {
@@ -1115,7 +1042,7 @@ impl Runtime {
         let mut sender = json!({"id": context.ext, "url": context.url, "origin": origin_of(&context.url)});
         if let Some(tab) = context.tab {
             if let Some(entry) = e.tabs.iter().find(|t| t.id == tab) {
-                sender["tab"] = tab_json(entry, e.active == Some(tab));
+                sender["tab"] = self.tab_json(&context.ext, entry, e.active == Some(tab));
                 sender["frameId"] = json!(context.frame_id);
             }
         }
@@ -1161,13 +1088,6 @@ impl Runtime {
             .collect();
         for token in tokens {
             self.deliver(&token, item.clone(), None);
-        }
-    }
-
-    fn fire_all(&mut self, ns: &str, event: &str, args: Value) {
-        let ids: Vec<String> = self.loaded.iter().map(|l| l.id.clone()).collect();
-        for id in ids {
-            self.fire(&id, ns, event, args.clone(), false);
         }
     }
 
@@ -1464,6 +1384,9 @@ impl Runtime {
                 }
             };
         }
+        if let Some(permission) = self.access(&ext).and_then(|access| access.missing(method)) {
+            fail!(format!("{method} needs the '{permission}' permission"));
+        }
         match method {
             "wait" => {
                 // A second wait from the same context replaces the first,
@@ -1569,7 +1492,6 @@ impl Runtime {
             }
             "tabs.query" => {
                 let q = a(0);
-                let manifest = self.loaded(&ext).map(|l| &l.manifest);
                 let list: Vec<Value> = e
                     .tabs
                     .iter()
@@ -1581,28 +1503,30 @@ impl Runtime {
                             _ => Vec::new(),
                         };
                         // Matching an address tells it, so only an extension
-                        // with the `tabs` permission or access to the site
-                        // may ask about it.
+                        // that may know it may ask about it.
                         let uri = t.page.uri();
-                        let may = manifest.is_some_and(|m| m.has_permission("tabs") || m.allows_host(&uri));
+                        let may = self.access(&ext).is_some_and(|access| access.may_know(t.id, &uri));
                         patterns.is_empty() || (may && patterns.iter().any(|p| pattern_matches(p, &uri)))
                     })
                     .filter(|t| q["status"].as_str().is_none_or(|s| (s == "loading") == t.page.is_loading()))
-                    .map(|t| tab_json(t, e.active == Some(t.id)))
+                    .map(|t| self.tab_json(&ext, t, e.active == Some(t.id)))
                     .collect();
                 value!(json!(list))
             }
             "tabs.get" => {
                 let Some(id) = a(0).as_u64() else { fail!("tabs.get needs a tab id") };
                 let entry = tab_entry!(id);
-                value!(tab_json(entry, e.active == Some(id)))
+                value!(self.tab_json(&ext, entry, e.active == Some(id)))
             }
             "tabs.getCurrent" => match ctx.tab.and_then(|id| e.tabs.iter().find(|t| t.id == id)) {
-                Some(entry) => value!(tab_json(entry, e.active == Some(entry.id))),
+                Some(entry) => value!(self.tab_json(&ext, entry, e.active == Some(entry.id))),
                 None => value!(Value::Null),
             },
             "tabs.create" | "windows.create" => {
                 let props = a(0);
+                if props["url"].as_str().is_some_and(Access::is_script) {
+                    fail!("A tab cannot open a javascript: address.");
+                }
                 let url = props["url"].as_str().map(|u| self.absolute(&ext, u));
                 let id = e.open(url.as_deref(), None);
                 let active = props["active"].as_bool().unwrap_or(true) && props["focused"].as_bool().unwrap_or(true);
@@ -1610,9 +1534,9 @@ impl Runtime {
                     e.activate(id);
                 }
                 let entry = tab_entry!(id);
-                let tab = tab_json(entry, active);
+                let tab = self.tab_json(&ext, entry, active);
                 if method == "windows.create" {
-                    value!(window_json(e, Some(1000 + id), Some(vec![tab])))
+                    value!(Self::window_json(e, Some(1000 + id), Some(vec![tab])))
                 }
                 value!(tab)
             }
@@ -1620,6 +1544,9 @@ impl Runtime {
                 let Some(id) = a(0).as_u64().or(ctx.tab).or(e.active) else { fail!("no active tab") };
                 let props = a(1);
                 if let Some(url) = props["url"].as_str() {
+                    if Access::is_script(url) {
+                        fail!("A tab cannot open a javascript: address.");
+                    }
                     let url = self.absolute(&ext, url);
                     tab_entry!(id).page.load_uri(&url);
                 }
@@ -1627,7 +1554,7 @@ impl Runtime {
                     e.activate(id);
                 }
                 let entry = tab_entry!(id);
-                value!(tab_json(entry, e.active == Some(id)))
+                value!(self.tab_json(&ext, entry, e.active == Some(id)))
             }
             "tabs.remove" => {
                 let ids: Vec<u64> = match a(0) {
@@ -1659,27 +1586,27 @@ impl Runtime {
             "windows.get" | "windows.getCurrent" => {
                 let id = a(0).as_i64();
                 let populate = a(0)["populate"].as_bool().or(a(1)["populate"].as_bool()).unwrap_or(false);
-                let tabs = populate.then(|| e.tabs.iter().map(|t| tab_json(t, e.active == Some(t.id))).collect());
+                let tabs = populate.then(|| e.tabs.iter().map(|t| self.tab_json(&ext, t, e.active == Some(t.id))).collect());
                 match id {
                     Some(id) if id >= 1000 => {
                         let tab = id as u64 - 1000;
                         let entry = tab_entry!(tab);
-                        value!(window_json(e, Some(id as u64), populate.then(|| vec![tab_json(entry, e.active == Some(tab))])))
+                        value!(Self::window_json(e, Some(id as u64), populate.then(|| vec![self.tab_json(&ext, entry, e.active == Some(tab))])))
                     }
-                    _ => value!(window_json(e, None, tabs)),
+                    _ => value!(Self::window_json(e, None, tabs)),
                 }
             }
             "windows.getAll" => {
                 let populate = a(0)["populate"].as_bool().unwrap_or(false);
-                let tabs = populate.then(|| e.tabs.iter().map(|t| tab_json(t, e.active == Some(t.id))).collect());
-                value!(json!([window_json(e, None, tabs)]))
+                let tabs = populate.then(|| e.tabs.iter().map(|t| self.tab_json(&ext, t, e.active == Some(t.id))).collect());
+                value!(json!([Self::window_json(e, None, tabs)]))
             }
             "windows.update" => {
                 let id = a(0).as_u64().unwrap_or(1);
                 if id >= 1000 && a(1)["focused"].as_bool() == Some(true) {
                     e.activate(id - 1000);
                 }
-                value!(window_json(e, Some(id), None))
+                value!(Self::window_json(e, Some(id), None))
             }
             "windows.remove" => {
                 if let Some(id) = a(0).as_u64().filter(|id| *id >= 1000) {
@@ -1768,56 +1695,16 @@ impl Runtime {
                 Ok(None)
             }
             "scripting.insertCSS" => {
-                let injection = a(0);
-                let mut css = injection["css"].as_str().unwrap_or_default().to_owned();
-                if let Some(files) = injection["files"].as_array() {
-                    let dir = self.loaded(&ext).map(|l| l.dir.clone()).unwrap_or_default();
-                    for file in files.iter().filter_map(Value::as_str) {
-                        let Some(text) = super::store::contained(&dir, file).and_then(|p| std::fs::read_to_string(p).ok()) else {
-                            reply.error(&format!("Could not load file: '{file}'."));
-                            return Ok(None);
-                        };
-                        css.push_str(&text);
-                        css.push('\n');
-                    }
-                }
-                let script = format!(
-                    "(function(){{var s=document.createElement('style');s.textContent={};(document.head||document.documentElement).appendChild(s);}})()",
-                    json!(css)
-                );
-                let injection = json!({"target": injection["target"], "code": script});
-                self.execute_script(e, ctx, &injection, reply);
+                self.insert_css(e, ctx, a(0), reply);
                 Ok(None)
             }
             "scripting.removeCSS" => Ok(Some(reply)),
-            "scripting.registerContentScripts" => {
-                let Some(list) = a(0).as_array() else { fail!("registerContentScripts takes a list") };
-                for spec in list {
-                    self.register_content_script(&ext, spec.clone());
+            "scripting.registerContentScripts" | "scripting.updateContentScripts" => {
+                let Some(list) = a(0).as_array() else { fail!(format!("{method} takes a list")) };
+                match self.register_content_scripts(&ext, list, method == "scripting.updateContentScripts") {
+                    Ok(()) => Ok(Some(reply)),
+                    Err(error) => fail!(error),
                 }
-                Ok(Some(reply))
-            }
-            "scripting.updateContentScripts" => {
-                let Some(list) = a(0).as_array() else { fail!("updateContentScripts takes a list") };
-                for spec in list {
-                    if let Some(id) = spec["id"].as_str() {
-                        let merged = match self.loaded(&ext).and_then(|l| l.registered.get(id)) {
-                            Some((old, _, _)) => {
-                                let mut merged = old.clone();
-                                if let (Value::Object(m), Value::Object(n)) = (&mut merged, spec) {
-                                    for (k, v) in n {
-                                        m.insert(k.clone(), v.clone());
-                                    }
-                                }
-                                merged
-                            }
-                            None => spec.clone(),
-                        };
-                        self.unregister_content_script(&ext, id);
-                        self.register_content_script(&ext, merged);
-                    }
-                }
-                Ok(Some(reply))
             }
             "scripting.unregisterContentScripts" => {
                 let ids: Vec<String> = match a(0)["ids"].as_array() {
@@ -1997,20 +1884,6 @@ impl Runtime {
         }
     }
 
-    fn frames_json(&self, e: &Engine, ext: &str, tab: TabId) -> Vec<Value> {
-        let mut frames: Vec<Value> = Vec::new();
-        if let Some(entry) = e.tabs.iter().find(|t| t.id == tab) {
-            frames.push(json!({"frameId": 0, "parentFrameId": -1, "tabId": tab, "url": entry.page.uri(), "processId": 0, "errorOccurred": false, "documentId": format!("main-{tab}"), "frameType": "outermost_frame", "documentLifecycle": "active"}));
-        }
-        for c in self.contexts.values().filter(|c| c.ext == ext && c.tab == Some(tab) && c.frame_id != 0) {
-            if frames.iter().any(|f| f["frameId"].as_u64() == Some(c.frame_id as u64)) {
-                continue;
-            }
-            frames.push(json!({"frameId": c.frame_id, "parentFrameId": 0, "tabId": tab, "url": c.url, "processId": 0, "errorOccurred": false, "documentId": c.public, "frameType": "sub_frame", "documentLifecycle": "active"}));
-        }
-        frames
-    }
-
     fn popup_path(&self, ext: &str) -> Option<String> {
         let loaded = self.loaded(ext)?;
         match &loaded.popup {
@@ -2033,12 +1906,23 @@ impl Runtime {
         e.activate(id);
     }
 
+    /// The person pressed the extension's button or shortcut, which lets it
+    /// into the page in front of them if it has `activeTab`. An extension that
+    /// opens its own popup is let into nothing.
+    fn pressed(&mut self, e: &Engine, ext: &str) {
+        let Some(entry) = e.tabs.iter().find(|t| e.active == Some(t.id)) else { return };
+        let Some(address) = entry.committed.address(&entry.page.uri()) else { return };
+        if let Some(loaded) = self.loaded.iter().find(|l| l.id == ext) {
+            self.grants.give(ext, &loaded.manifest, entry.id, &address);
+        }
+    }
+
     /// The toolbar button was pressed: the popup opens, or onClicked fires.
     fn action(&mut self, e: &mut Engine, ext: &str) {
         if self.popup_path(ext).is_some() {
             self.open_popup(e, ext);
         } else {
-            let tab = e.active.and_then(|id| e.tabs.iter().find(|t| t.id == id)).map(|t| tab_json(t, true)).unwrap_or(Value::Null);
+            let tab = e.active.and_then(|id| e.tabs.iter().find(|t| t.id == id)).map(|t| self.tab_json(ext, t, true)).unwrap_or(Value::Null);
             let item = json!({"t": "command", "name": "_execute_action", "tab": tab});
             self.tell_pages(ext, &item);
         }
@@ -2057,7 +1941,7 @@ impl Runtime {
             self.action(e, ext);
             return;
         }
-        let tab = e.active.and_then(|id| e.tabs.iter().find(|t| t.id == id)).map(|t| tab_json(t, true)).unwrap_or(Value::Null);
+        let tab = e.active.and_then(|id| e.tabs.iter().find(|t| t.id == id)).map(|t| self.tab_json(ext, t, true)).unwrap_or(Value::Null);
         let item = json!({"t": "command", "name": command, "tab": tab});
         self.tell_pages(ext, &item);
     }
@@ -2108,129 +1992,6 @@ impl Runtime {
         };
         for input in inputs {
             e.input(&view, input);
-        }
-    }
-
-    // --- Scripting --------------------------------------------------------
-
-    fn execute_script(&mut self, e: &Engine, ctx: &Context, injection: &Value, reply: Reply) {
-        let ext = ctx.ext.clone();
-        let target = &injection["target"];
-        let Some(tab) = target["tabId"].as_u64().or(ctx.tab) else {
-            reply.error("executeScript needs a tab id");
-            return;
-        };
-        let Some(page) = e.tabs.iter().find(|t| t.id == tab).map(|t| t.page.clone()) else {
-            reply.error(&format!("No tab with id: {tab}."));
-            return;
-        };
-        let main_world = injection["world"].as_str() == Some("MAIN");
-        let Some(loaded) = self.loaded(&ext) else {
-            reply.error("no such extension");
-            return;
-        };
-        let mut source = String::new();
-        if let Some(files) = injection["files"].as_array() {
-            for file in files.iter().filter_map(Value::as_str) {
-                match super::store::contained(&loaded.dir, file).ok_or(()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ())) {
-                    Ok(text) => {
-                        source.push_str(&text);
-                        source.push_str(&format!("\n//# sourceURL=chrome-extension://{ext}/{file}\n"));
-                    }
-                    Err(_) => {
-                        reply.error(&format!("Could not load file: '{file}'."));
-                        return;
-                    }
-                }
-            }
-        } else if let Some(func) = injection["func"].as_str() {
-            let args: Vec<String> = injection["args"].as_array().map(|a| a.iter().map(Value::to_string).collect()).unwrap_or_default();
-            source = format!("({func})({})", args.join(","));
-        } else if let Some(code) = injection["code"].as_str() {
-            source = code.to_owned();
-        }
-        let world = (!main_world).then(|| loaded.world.clone());
-        let api = self.api_source(loaded, Kind::Content);
-
-        // Which frames: the ones named, or the main one and, for allFrames,
-        // every frame the extension's world has reached.
-        let content_in = |frame: u32| {
-            self.contexts
-                .values()
-                .find(|c| c.ext == ext && c.tab == Some(tab) && c.frame_id == frame && c.kind == Kind::Content)
-                .map(|c| c.token.clone())
-        };
-        let mut frames: Vec<u32> = match target["frameIds"].as_array() {
-            Some(ids) => ids.iter().filter_map(Value::as_u64).map(|id| id as u32).collect(),
-            None => {
-                let mut frames = vec![0];
-                if target["allFrames"].as_bool() == Some(true) {
-                    frames.extend(self.contexts.values().filter(|c| c.ext == ext && c.tab == Some(tab) && c.kind == Kind::Content).map(|c| c.frame_id));
-                }
-                frames
-            }
-        };
-        frames.sort_unstable();
-        frames.dedup();
-        let plan: Vec<(u32, Option<String>)> = frames.into_iter().map(|f| (f, (!main_world).then(|| content_in(f)).flatten())).collect();
-
-        let gather = Rc::new(RefCell::new(Gather { results: Vec::new(), left: plan.len(), reply: Some(reply) }));
-        for (frame_id, token) in plan {
-            let gather = gather.clone();
-            let finish = move |result: Result<Value, String>| {
-                let value = result.unwrap_or_else(|error| {
-                    debug!(error, frame_id, "executeScript failed in a frame");
-                    Value::Null
-                });
-                gather.borrow_mut().add(json!({"frameId": frame_id, "result": value, "documentId": ""}));
-            };
-            match token {
-                // The extension's world is already in that frame: it runs
-                // the code itself, and awaits what it returns.
-                Some(token) => self.deliver(
-                    &token,
-                    json!({"t": "exec", "code": source}),
-                    Some(Box::new(move |_, _, result| finish(result.map(|v| v["value"].clone())))),
-                ),
-                // The main frame through WebKit, with chrome.* first where
-                // the extension's world has not run yet.
-                None if frame_id == 0 => {
-                    let script = if main_world { source.clone() } else { format!("{api}\n{source}") };
-                    page.evaluate(
-                        &script,
-                        world.as_deref(),
-                        Some(Box::new(move |result| finish(result.map(|json| serde_json::from_str(&json).unwrap_or(Value::Null))))),
-                    );
-                }
-                None => finish(Err("the extension's world has not reached that frame".into())),
-            }
-        }
-    }
-
-    fn register_content_script(&mut self, ext: &str, spec: Value) {
-        let Some(id) = spec["id"].as_str().map(str::to_owned) else { return };
-        let strings = |v: &Value| v.as_array().map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>()).unwrap_or_default();
-        let cs = manifest::ContentScript {
-            matches: strings(&spec["matches"]),
-            exclude_matches: strings(&spec["excludeMatches"]),
-            js: strings(&spec["js"]),
-            css: strings(&spec["css"]),
-            at_start: spec["runAt"].as_str() == Some("document_start"),
-            all_frames: spec["allFrames"].as_bool().unwrap_or(false),
-        };
-        let main_world = spec["world"].as_str() == Some("MAIN");
-        let Some(loaded) = self.loaded(ext) else { return };
-        let (scripts, sheets) = self.content_script(loaded, &cs, Some(main_world));
-        self.add_everywhere(&scripts, &sheets);
-        if let Some(loaded) = self.loaded_mut(ext) {
-            loaded.registered.insert(id, (spec, scripts, sheets));
-        }
-    }
-
-    fn unregister_content_script(&mut self, ext: &str, id: &str) {
-        let Some(loaded) = self.loaded_mut(ext) else { return };
-        if let Some((_, scripts, sheets)) = loaded.registered.remove(id) {
-            self.remove_everywhere(&scripts, &sheets);
         }
     }
 
@@ -2325,53 +2086,6 @@ impl Runtime {
 
     // --- What the engine tells the runtime -------------------------------
 
-    /// A load event in tab `id`.
-    pub fn tab_load(&mut self, e: &Engine, id: TabId, event: u32) {
-        let Some(entry) = e.tabs.iter().find(|t| t.id == id) else { return };
-        let url = entry.page.uri();
-        let time = now_ms();
-        // The old document's contexts say `bye` as it goes, and the sweep
-        // finds those that could not; dropping them here could drop the new
-        // document's too, should this event come late.
-        if event == WEBKIT_LOAD_STARTED {
-            self.fire_all("webNavigation", "onBeforeNavigate", json!([{"tabId": id, "url": url, "frameId": 0, "parentFrameId": -1, "timeStamp": time, "processId": 0, "documentLifecycle": "active", "frameType": "outermost_frame"}]));
-            self.fire_all("tabs", "onUpdated", json!([id, {"status": "loading", "url": url}, tab_json(entry, e.active == Some(id))]));
-        } else if event == WEBKIT_LOAD_COMMITTED {
-            self.fire_all("webNavigation", "onCommitted", json!([{"tabId": id, "url": url, "frameId": 0, "parentFrameId": -1, "timeStamp": time, "processId": 0, "transitionType": "link", "transitionQualifiers": [], "documentLifecycle": "active", "frameType": "outermost_frame"}]));
-        } else if event == WEBKIT_LOAD_FINISHED {
-            let details = json!({"tabId": id, "url": url, "frameId": 0, "parentFrameId": -1, "timeStamp": time, "processId": 0, "documentLifecycle": "active", "frameType": "outermost_frame"});
-            self.fire_all("webNavigation", "onDOMContentLoaded", json!([details]));
-            self.fire_all("webNavigation", "onCompleted", json!([details]));
-            self.fire_all("tabs", "onUpdated", json!([id, {"status": "complete", "url": url, "title": entry.page.title()}, tab_json(entry, e.active == Some(id))]));
-        }
-    }
-
-    /// A tab opened, closed or came to the front.
-    fn tab_change(&mut self, e: &Engine, change: TabChange) {
-        match change {
-            TabChange::Opened(id) => {
-                let Some(entry) = e.tabs.iter().find(|t| t.id == id) else { return };
-                self.managers.insert(id, (entry.content.clone(), HashSet::new()));
-                self.pages.insert(id, entry.page.clone());
-                self.allow_accessible();
-                self.ensure_world(id, "");
-                for at in 0..self.loaded.len() {
-                    self.install_into(id, at);
-                }
-                self.fire_all("tabs", "onCreated", json!([tab_json(entry, false)]));
-            }
-            TabChange::Closed(id) => {
-                self.managers.remove(&id);
-                self.pages.remove(&id);
-                self.drop_contexts(|c| c.tab == Some(id));
-                self.fire_all("tabs", "onRemoved", json!([id, {"windowId": 1, "isWindowClosing": false}]));
-            }
-            TabChange::Activated(id) => {
-                self.fire_all("tabs", "onActivated", json!([{"tabId": id, "windowId": 1}]));
-            }
-        }
-    }
-
     /// Drops the contexts that have had something waiting for them, and
     /// no `wait` of theirs held, since the last sweep: their page went
     /// without saying `bye` (it crashed, or was torn down mid-script), and
@@ -2449,13 +2163,16 @@ impl Runtime {
     }
 
     pub fn download_finished(&mut self, uri: &str, path: &str) {
-        self.fire_all("downloads", "onChanged", json!([{"id": 0, "url": uri, "filename": {"current": path}, "state": {"current": "complete", "previous": "in_progress"}}]));
+        self.fire_all("downloads", "onChanged", &json!([{"id": 0, "url": uri, "filename": {"current": path}, "state": {"current": "complete", "previous": "in_progress"}}]));
     }
 
     /// A command from the window, derisk, or a later `danube` run.
     pub fn command(&mut self, e: &mut Engine, command: ExtCommand) {
         match command {
-            ExtCommand::Action(ext) => self.action(e, &ext),
+            ExtCommand::Action(ext) => {
+                self.pressed(e, &ext);
+                self.action(e, &ext);
+            }
             ExtCommand::ClosePopup => self.close_popup(e),
             ExtCommand::PopupInput(inputs) => self.popup_input(e, inputs),
             ExtCommand::Options(ext) => self.open_options(e, &ext),
@@ -2469,7 +2186,10 @@ impl Runtime {
                 self.first_views_before = true;
                 self.reload(which.as_deref());
             }
-            ExtCommand::Shortcut { ext, command } => self.shortcut(e, &ext, &command),
+            ExtCommand::Shortcut { ext, command } => {
+                self.pressed(e, &ext);
+                self.shortcut(e, &ext, &command);
+            }
             ExtCommand::ViewLoad(serial, event) => self.view_load(serial, event),
             ExtCommand::ViewClosed(serial) => {
                 if self.popup == Some(serial) {
@@ -2479,25 +2199,6 @@ impl Runtime {
                 }
             }
             ExtCommand::TabLoad(id, event) => self.tab_load(e, id, event),
-        }
-    }
-}
-
-/// executeScript's results, one per frame, answered once all are in.
-struct Gather {
-    results: Vec<Value>,
-    left: usize,
-    reply: Option<Reply>,
-}
-
-impl Gather {
-    fn add(&mut self, result: Value) {
-        self.results.push(result);
-        self.left = self.left.saturating_sub(1);
-        if self.left == 0 {
-            if let Some(reply) = self.reply.take() {
-                reply.value(&Value::Array(std::mem::take(&mut self.results)).to_string());
-            }
         }
     }
 }
@@ -2529,48 +2230,6 @@ fn origin_of(url: &str) -> String {
         Some((scheme, rest)) => format!("{scheme}://{}", rest.split('/').next().unwrap_or("")),
         None => "null".to_owned(),
     }
-}
-
-fn tab_json(entry: &crate::engine::Entry, active: bool) -> Value {
-    json!({
-        "id": entry.id,
-        "index": entry.id.saturating_sub(1),
-        "windowId": 1,
-        "active": active,
-        "highlighted": active,
-        "selected": active,
-        "pinned": false,
-        "url": entry.page.uri(),
-        "pendingUrl": Value::Null,
-        "title": entry.page.title(),
-        "status": if entry.page.is_loading() { "loading" } else { "complete" },
-        "incognito": false,
-        "audible": false,
-        "discarded": false,
-        "autoDiscardable": true,
-        "groupId": -1,
-        "frozen": false,
-    })
-}
-
-fn window_json(e: &Engine, id: Option<u64>, tabs: Option<Vec<Value>>) -> Value {
-    let (width, height, _) = e.size;
-    let mut window = json!({
-        "id": id.unwrap_or(1),
-        "focused": e.focused,
-        "type": if id.is_some_and(|id| id >= 1000) { "popup" } else { "normal" },
-        "state": "normal",
-        "alwaysOnTop": false,
-        "incognito": false,
-        "left": 0,
-        "top": 0,
-        "width": width,
-        "height": height,
-    });
-    if let Some(tabs) = tabs {
-        window["tabs"] = json!(tabs);
-    }
-    window
 }
 
 fn alarm_json(name: &str, alarm: &Alarm) -> Value {

@@ -23,6 +23,7 @@
   lib,
   app-windows,
   losos-app-support,
+  losos-container-close,
   windows-app-server,
   writeShellApplication,
   writeText,
@@ -37,13 +38,13 @@
   podman,
   podman-compose,
   systemd,
+  image ? (import ./container-images.nix { inherit lib; }).windows,
 }:
 
 let
-  # dockur/windows 6.05, which takes VERSION, USERNAME, PASSWORD, LANGUAGE,
-  # RAM_SIZE, CPU_CORES, DISK_SIZE and USER_PORTS (README in dockur/windows),
+  # `image` is dockur/windows 6.05, which takes VERSION, USERNAME, PASSWORD,
+  # LANGUAGE, RAM_SIZE, CPU_CORES, DISK_SIZE and USER_PORTS (its README),
   # and runs C:\OEM\install.bat after its installation.
-  image = "ghcr.io/dockur/windows:6.05";
 
   # The server's port inside Windows, and here: macOS's container binds 7180
   # on this PC, so Windows' is a port beside it. app-windows is told which.
@@ -52,8 +53,7 @@ let
 
   # The container, less what the setup fills in per person. The server's
   # port goes into Windows over QEMU's user network (USER_PORTS) and is bound
-  # here on 127.0.0.1 only; the web viewer, which shows Windows' own screen
-  # while it installs, goes to any free port, read back from Podman.
+  # here on 127.0.0.1 only. Windows' screen has none (container-close.nix).
   compose = builtins.toFile "windows-compose.json" (
     builtins.toJSON {
       name = "windows-app-support";
@@ -62,15 +62,13 @@ let
         container_name = "Windows";
         environment = {
           VERSION = "11";
+          VERIFY = "Y"; # Or dockur takes whatever a mirror gives it.
           DISK_SIZE = "64G";
           NETWORK = "user";
           USER_PORTS = guestPort;
         };
         cap_add = [ "NET_ADMIN" ];
-        ports = [
-          "127.0.0.1::8006"
-          "127.0.0.1:${port}:${guestPort}"
-        ];
+        ports = [ "127.0.0.1:${port}:${guestPort}" ];
         stop_grace_period = "120s";
         # A few times only: one that always fails is then over, and said to be.
         restart = "on-failure:5";
@@ -145,7 +143,7 @@ let
         install -m 0600 "$token" "$oem/token"
         printf %s ${windows-app-server} > "$oem/from"
         if exists; then
-          notify "Update Windows' app server" "On Windows' screen, http://$(podman port -- Windows 8006/tcp || true), run this as administrator: "'\\host.lan\Data\.local\state\windows-app-support\oem\install.bat'
+          notify "Update Windows' app server" "On Windows' own screen (Show screen in the Windows app), run this as administrator: "'\\host.lan\Data\.local\state\windows-app-support\oem\install.bat'
         fi
       fi
 
@@ -204,6 +202,11 @@ let
              ($download + ("aria2c", "wget") + ":ro")
            ]' \
           ${compose} > "$compose.new"
+        # Installed, it keeps its answers: for another language, dockur
+        # would put it aside and install a new one.
+        if [ -e "$storage/windows.boot" ] && [ -s "$compose" ]; then
+          jq '.services.windows.image = "${image}"' "$compose" > "$compose.new"
+        fi
         chmod 600 "$compose.new"
         mv "$compose.new" "$compose"
 
@@ -246,12 +249,16 @@ let
       app-windows
       keep
       losos-app-support
+      losos-container-close
       podman
       podman-compose
     ];
     text = ''
-      # Before anything that may start its container.
-      [[ ''${1:-} =~ ^(status|stop|screen)$ ]] || windows-app-support-keep if-answered
+      if ! [[ ''${1:-} =~ ^(status|stop|screen)$ ]]; then
+        # Before anything that may start its container, in this order.
+        windows-app-support-keep if-answered
+        losos-container-close windows-app-support Windows || true
+      fi
       case ''${1:-} in
         status | setup | start | stop | screen) exec losos-app-support windows "$1" ;;
       esac

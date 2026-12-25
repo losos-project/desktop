@@ -21,6 +21,7 @@
 
 pub mod bridge;
 pub mod camera;
+pub mod descriptors;
 pub mod guest;
 pub mod host;
 pub mod keep;

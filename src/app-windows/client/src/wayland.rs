@@ -52,7 +52,7 @@ use smithay_client_toolkit::{
             protocol::{
                 wl_data_device::WlDataDevice, wl_data_device_manager::DndAction,
                 wl_data_source::WlDataSource, wl_keyboard::WlKeyboard, wl_output,
-                wl_pointer::WlPointer, wl_seat::WlSeat, wl_shm, wl_surface::WlSurface,
+                wl_pointer::WlPointer, wl_seat::WlSeat, wl_surface::WlSurface,
             },
             Connection, Dispatch, QueueHandle,
         },
@@ -81,17 +81,18 @@ use smithay_client_toolkit::{
         },
         WaylandSurface,
     },
-    shm::{
-        slot::{Buffer, SlotPool},
-        Shm, ShmHandler,
-    },
+    shm::{slot::SlotPool, Shm, ShmHandler},
 };
 
-use crate::decode::Picture;
 use crate::derisk::{self, Bridge, Place, Register};
 use crate::entries;
+use crate::frames::{Frames, Picture};
 use crate::link::Link;
-use crate::stream::{Event, Frames};
+use crate::stream::Event;
+
+use buffers::Buffers;
+
+mod buffers;
 
 /// Linux's mouse button codes, which Wayland passes on.
 const BTN_LEFT: u32 = 0x110;
@@ -136,7 +137,7 @@ struct Shown {
     sized_here: bool,
     /// The last size asked of the guest, so it is asked once.
     asked: Option<(u32, u32)>,
-    buffers: Vec<Buffer>,
+    buffers: Buffers,
     /// The picture on screen, drawn again when the desktop resizes the
     /// window and the guest sends no new one, as a window that will not
     /// take the size never does.
@@ -492,7 +493,7 @@ impl App {
                 size,
                 sized_here: stretched,
                 asked: None,
-                buffers: Vec::new(),
+                buffers: Buffers::default(),
                 last: None,
                 resized: false,
                 placing: None,
@@ -631,6 +632,8 @@ impl App {
 
     fn draw(&mut self, window: u32) {
         let Some(shown) = self.windows.get_mut(&window) else {
+            // Not a window here, or no longer one: nothing will ask again.
+            self.frames.take(window);
             return;
         };
         if !shown.configured || shown.drawing {
@@ -671,26 +674,11 @@ impl App {
         } else {
             picture.stride as i32
         };
-        let pool = &mut self.pool;
-        // A buffer the compositor is done with, of this size, or a new one;
-        // buffers of an old size go.
-        shown
-            .buffers
-            .retain(|b| b.height() == height && b.stride() == stride);
-        let free = shown.buffers.iter().position(|b| b.canvas(pool).is_some());
-        let index = match free {
-            Some(i) => i,
-            None => match pool.create_buffer(width, height, stride, wl_shm::Format::Xrgb8888) {
-                Ok((buffer, _)) => {
-                    shown.buffers.push(buffer);
-                    shown.buffers.len() - 1
-                }
-                Err(e) => return eprintln!("app-windows: no memory for a picture: {e}"),
-            },
-        };
-        let buffer = &shown.buffers[index];
-        let Some(canvas) = buffer.canvas(pool) else {
-            return;
+        let surface = shown.surface().clone();
+        let (pool, memory) = (&mut self.pool, &self.frames.memory);
+        let (buffer, canvas) = match shown.buffers.free(pool, memory, width, height, stride) {
+            Ok(free) => free,
+            Err(e) => return eprintln!("app-windows: no memory for a picture: {e}"),
         };
         if barred {
             canvas.fill(0);
@@ -704,7 +692,6 @@ impl App {
             canvas[..n].copy_from_slice(&picture.pixels[..n]);
         }
 
-        let surface = shown.surface().clone();
         if buffer.attach_to(&surface).is_err() {
             return;
         }

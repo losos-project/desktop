@@ -2,10 +2,10 @@
 //! order they came, and each window's latest picture.
 //!
 //! One thread reads the connection. Each window's video goes to a decoding
-//! thread of its own, so a big window does not hold up a small one, and its
-//! pictures land in a mailbox that keeps only the newest: whoever shows them
-//! takes one when it can draw, and pictures it had no time for are skipped
-//! rather than queued behind.
+//! thread of its own (stream/decoding.rs), and its pictures land in a mailbox that
+//! keeps only the newest (frames.rs): whoever shows them takes one when it
+//! can draw, and pictures it had no time for are skipped rather than queued
+//! behind.
 //!
 //! Everything read can also be written to a recording, which `replay` plays
 //! back without a guest, timed as it came.
@@ -14,16 +14,17 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use app_windows_protocol::{self as protocol, Message, Video, WindowRef};
-use crossbeam_channel::{bounded, Sender, TrySendError};
+use app_windows_protocol::{self as protocol, Message, WindowRef};
 
-use crate::decode::{Decoder, Picture};
+use crate::frames::Frames;
 use crate::link::Link;
+use decoding::{Decoders, Shared};
+
+mod decoding;
 
 pub enum Event {
     /// Anything but video, as it came.
@@ -35,22 +36,6 @@ pub enum Event {
 }
 
 pub type Sink = Arc<dyn Fn(Event) + Send + Sync>;
-
-/// Pictures to show, the newest for each window.
-#[derive(Default)]
-pub struct Frames(Mutex<HashMap<u32, Picture>>);
-
-impl Frames {
-    /// The window's newest picture, if one came since the last take.
-    pub fn take(&self, window: u32) -> Option<Picture> {
-        self.0.lock().unwrap().remove(&window)
-    }
-
-    /// Whether the mailbox was empty, so whoever shows it needs telling.
-    fn put(&self, window: u32, picture: Picture) -> bool {
-        self.0.lock().unwrap().insert(window, picture).is_none()
-    }
-}
 
 /// What a window's video has cost, for `record`'s report.
 #[derive(Clone, Debug, Default, serde::Serialize)]
@@ -68,10 +53,6 @@ pub struct WindowStats {
 }
 
 pub type Stats = Arc<Mutex<HashMap<u32, WindowStats>>>;
-
-/// Pictures waiting to be decoded per window. Two is enough to keep a
-/// decoder busy; more is only latency.
-const DECODE_QUEUE: usize = 2;
 
 pub struct Options {
     pub hardware: bool,
@@ -94,7 +75,16 @@ pub fn run(
 ) {
     let mut recording = options.recording.map(BufWriter::new);
     let started = Instant::now();
-    let mut decoders: HashMap<u32, (Sender<Video>, Arc<AtomicBool>)> = HashMap::new();
+    let mut decoders = Decoders::new(
+        options.hardware,
+        options.every_picture,
+        Shared {
+            link,
+            frames: frames.clone(),
+            stats,
+            sink: sink.clone(),
+        },
+    );
     loop {
         let message = match protocol::read(&mut reader) {
             Ok(m) => m,
@@ -123,119 +113,19 @@ pub fn run(
             }
         }
         match message {
-            Message::Video(video) => {
-                let window = video.window;
-                // Window numbers are the guest's to choose, a thread and a
-                // decoder each: there is a limit to how many are kept.
-                if !decoders.contains_key(&window) {
-                    let made = (decoders.len() < 64)
-                        .then(|| {
-                            decoder(
-                                window,
-                                options.hardware,
-                                link.clone(),
-                                frames.clone(),
-                                stats.clone(),
-                                sink.clone(),
-                            )
-                        })
-                        .flatten();
-                    let Some(made) = made else {
-                        eprintln!(
-                            "app-windows: no decoder for window {window}; its pictures are dropped"
-                        );
-                        continue;
-                    };
-                    decoders.insert(window, made);
-                }
-                let (tx, lost) = &decoders[&window];
-                if options.every_picture {
-                    // Only fails once the decoder has given up.
-                    let _ = tx.send(video);
-                } else if let Err(TrySendError::Full(video)) = tx.try_send(video) {
-                    // Every picture after this one depends on it, so the
-                    // decoder waits for the keyframe asked for here.
-                    if !video.keyframe {
-                        lost.store(true, Ordering::Relaxed);
-                        link.send(Message::Keyframe(WindowRef { window }));
-                    }
-                    stats.lock().unwrap().entry(window).or_default().skipped += 1;
-                }
+            Message::Video(video) => decoders.video(video),
+            Message::WindowOpened(ref info) => {
+                frames.open(info.window);
+                sink(Event::Message(message));
             }
             Message::WindowClosed(WindowRef { window }) => {
-                // Dropping its sender ends the window's decoding thread.
-                decoders.remove(&window);
-                frames.take(window);
+                decoders.close(window);
+                frames.close(window);
                 sink(Event::Message(message));
             }
             other => sink(Event::Message(other)),
         }
     }
-}
-
-fn decoder(
-    window: u32,
-    hardware: bool,
-    link: Link,
-    frames: Arc<Frames>,
-    stats: Stats,
-    sink: Sink,
-) -> Option<(Sender<Video>, Arc<AtomicBool>)> {
-    let (tx, rx) = bounded::<Video>(DECODE_QUEUE);
-    // Until a keyframe comes there is nothing to decode against.
-    let lost = Arc::new(AtomicBool::new(true));
-    let waiting = lost.clone();
-    thread::Builder::new()
-        .name(format!("decode {window}"))
-        .spawn(move || {
-            let mut decoder = match Decoder::new(hardware) {
-                Ok(d) => d,
-                Err(e) => {
-                    eprintln!("app-windows: window {window}: {e}");
-                    return;
-                }
-            };
-            stats.lock().unwrap().entry(window).or_default().on_gpu = decoder.on_gpu();
-            for video in rx {
-                if video.keyframe {
-                    waiting.store(false, Ordering::Relaxed);
-                } else if waiting.load(Ordering::Relaxed) {
-                    stats.lock().unwrap().entry(window).or_default().skipped += 1;
-                    continue;
-                }
-                let started = Instant::now();
-                let picture = decoder.decode(&video.data);
-                let took = started.elapsed().as_micros() as u64;
-                let mut all = stats.lock().unwrap();
-                let s = all.entry(window).or_default();
-                s.bytes += video.data.len() as u64;
-                s.decode_micros += took;
-                match picture {
-                    Ok(Some(picture)) => {
-                        if s.pictures == 0 {
-                            s.first_micros = video.micros;
-                        }
-                        s.pictures += 1;
-                        s.keyframes += u64::from(video.keyframe);
-                        s.last_micros = video.micros;
-                        drop(all);
-                        if frames.put(window, picture) {
-                            sink(Event::Picture(window));
-                        }
-                    }
-                    Ok(None) => {}
-                    Err(e) => {
-                        s.skipped += 1;
-                        drop(all);
-                        eprintln!("app-windows: window {window}: {e}; asking for a keyframe");
-                        waiting.store(true, Ordering::Relaxed);
-                        link.send(Message::Keyframe(WindowRef { window }));
-                    }
-                }
-            }
-        })
-        .ok()?;
-    Some((tx, lost))
 }
 
 /// A recording read back at the pace it was made, as if from the guest.

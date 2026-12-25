@@ -1,10 +1,10 @@
 # Skydive (modules/skydive.nix) in a real session of derisk's, with a server
-# that stands in for Ollama and answers with the same steps every time.
+# (stand-in-model.py) that runs as Ollama does (assistant.nix).
 #
 # A request typed into the pill has to reach that server and its steps the
 # desktop, Stop has to end the agent in the middle of a request, guide mode
 # has to refuse input, and Whisper has to write down speech without the
-# network.
+# network. An account may ask both models and change neither.
 #
 # cage stands in for a seat and a login, as in terminal.nix: derisk runs as a
 # window of it, the way it runs nested during development.
@@ -17,48 +17,6 @@
   nodes.machine =
     { pkgs, ... }:
     let
-      # Answers the first request at once and the second never, so that Stop
-      # finds the agent waiting for it.
-      model = pkgs.writers.writePython3Bin "stand-in-model" { } ''
-        import json
-        import pathlib
-        import time
-        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-        ASKED = pathlib.Path("/tmp/asked")
-        STEPS = [
-            {"step": "overlay_set", "status": "Looking", "primitives": [
-                {"kind": "circle", "x": 500, "y": 500, "radius": 30}
-            ]},
-            {"step": "done", "summary": "Finished"},
-        ]
-
-
-        class Model(BaseHTTPRequestHandler):
-            def answer(self, body):
-                body = json.dumps(body).encode()
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def do_GET(self):
-                self.answer({"data": [{"id": "qwen3-vl:4b-instruct"}]})
-
-            def do_POST(self):
-                size = int(self.headers["Content-Length"])
-                asked = self.rfile.read(size).decode()
-                with ASKED.open("a") as log:
-                    log.write(asked + "\n")
-                if "wait for me" in asked:
-                    time.sleep(600)
-                steps = json.dumps({"steps": STEPS})
-                self.answer({"choices": [{"message": {"content": steps}}]})
-
-
-        ThreadingHTTPServer(("127.0.0.1", 11434), Model).serve_forever()
-      '';
       # One request to derisk's socket, its answer printed.
       ask = pkgs.writers.writePython3Bin "ask-derisk" { } ''
         import socket
@@ -72,7 +30,10 @@
       '';
     in
     {
-      imports = [ ../modules/skydive.nix ];
+      imports = [
+        ../modules/assistant.nix
+        ../modules/skydive.nix
+      ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
       users.users.alice = {
@@ -85,10 +46,9 @@
         program = "${lib.getExe pkgs.derisk} session";
         environment.WLR_RENDERER = "pixman";
       };
-      systemd.services.stand-in-model = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = lib.getExe model;
-      };
+      services.ollama.package = lib.mkForce (
+        pkgs.writers.writePython3Bin "ollama" { } (builtins.readFile ./stand-in-model.py)
+      );
       environment.etc."jfk.wav".source = "${pkgs.whisper-cpp.src}/samples/jfk.wav";
       environment.systemPackages = [
         ask
@@ -115,7 +75,7 @@
     # Typed again until it arrives: keys pressed before the pill is drawn go
     # nowhere, and the tree leaves it out, so nothing says when that is.
     def ask(request):
-        arrived = f"grep -q '{request}' /tmp/asked"
+        arrived = f"grep -q '{request}' /var/lib/ollama/asked"
         for _ in range(20):
             machine.send_chars(f"{request}\n", delay=0.1)
             try:
@@ -145,8 +105,24 @@
 
     with subtest("a request typed into the pill reaches the model with a picture"):
         ask("draw a circle")
-        machine.succeed("grep -q 'data:image/png;base64' /tmp/asked")
+        machine.succeed("grep -q 'data:image/png;base64' /var/lib/ollama/asked")
         machine.screenshot("skydive")
+
+    with subtest("an account may ask the model, and change no model"):
+        def status(request, port=11434):
+            return machine.succeed(
+                "runuser -u alice -- curl -s -o /dev/null -w '%{http_code}'"
+                f" --max-time 800 http://localhost:{port}{request}"
+            )
+        assert status("/v1/models") == "200"
+        assert status("/v1/chat/completions -d '{}'") == "200"
+        for change in ["create", "copy", "delete -X DELETE"]:
+            refused = status(f"/api/{change} -d '{{}}'")
+            assert refused == "403", f"{change}: {refused}"
+        machine.fail("grep -E '/api/(create|copy|delete)' /var/lib/ollama/asked")
+        # A download goes on with the model's name and nothing else.
+        status("/api/pull -d '{\"model\":\"qwen3:4b\",\"insecure\":true}'")
+        machine.succeed("grep -Fx '/api/pull {\"model\":\"qwen3:4b\"}' /var/lib/ollama/asked")
 
     with subtest("Stop ends the agent while the model is still thinking"):
         machine.send_key("meta_l-shift-spc")
@@ -179,5 +155,6 @@
         )
         assert "what you can do for your country" in said, said
         machine.succeed("systemctl is-active skydive-whisper-server.service")
+        assert status("/load -F model=/etc/passwd", port=8178) == "404"
   '';
 }

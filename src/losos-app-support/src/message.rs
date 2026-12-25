@@ -32,7 +32,8 @@ impl Message {
     }
 
     /// Whether the guest's installer is still coming down, or being asked
-    /// for, rather than being unpacked and changed.
+    /// for or checked, rather than being unpacked and changed. One that
+    /// fails the check is followed by the next download.
     pub fn downloads(&self) -> bool {
         [
             "Downloading",
@@ -41,6 +42,7 @@ impl Message {
             "Requesting",
             "Retrying",
             "Starting",
+            "Verifying",
         ]
         .iter()
         .any(|start| self.text.starts_with(start))
@@ -74,8 +76,9 @@ mod tests {
     use super::Message;
 
     #[test]
-    fn a_retry_is_still_the_download() {
+    fn a_retry_and_a_check_are_still_the_download() {
         assert!(Message::parse("<p>Retrying failed download in 4 seconds...</p>").downloads());
+        assert!(Message::parse("<p>Verifying downloaded ISO...</p>").downloads());
         assert!(!Message::parse("<p>Adding drivers...</p>").downloads());
     }
 
