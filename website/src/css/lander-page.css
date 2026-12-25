@@ -1,0 +1,12 @@
+/* The front page (lander/) is drawn in the OS's own dark colours in either
+   colour mode, so its navbar and footer are too. */
+:root:root.lander-page {
+  --ifm-navbar-background-color: #0a0e12;
+  --ifm-navbar-link-color: #e2e8ee;
+  --ifm-navbar-link-hover-color: #7bc8d1;
+  --ifm-navbar-shadow: none;
+  --ifm-footer-background-color: #0a0e12;
+}
+
+.lander-page .navbar__title,
+.lander-page .navbar .clean-btn { color: #e2e8ee; }

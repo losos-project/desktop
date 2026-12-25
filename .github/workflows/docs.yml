@@ -4,7 +4,9 @@
 # builds both to prove they still build, publishing neither.
 #
 # It shares nothing with ci.yml: no Nix, no runner time taken from the image
-# build, and a failure here never holds up a release.
+# build, and a failure here never holds up a release. The site also carries
+# derisk's own apps, built for WebAssembly from the revision flake.lock pins;
+# when that build fails, the site goes out without them.
 name: docs
 
 on:
@@ -29,7 +31,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: derisk
+        run: echo "rev=$(jq -er .nodes.derisk.locked.rev flake.lock)" >> "$GITHUB_OUTPUT"
+      # One build per derisk revision: every other run takes it from here.
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: derisk-web
+          key: derisk-web-${{ steps.derisk.outputs.rev }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/derisk
+          ref: ${{ steps.derisk.outputs.rev }}
+          path: derisk
+          persist-credentials: false
+      # wasm-bindgen's tool has to be the version derisk's Cargo.lock pins.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          version=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/[^0-9.]/, ""); print }' derisk/Cargo.lock)
+          cargo install wasm-bindgen-cli --locked --version "$version"
+          derisk/scripts/build-web.sh "$PWD/derisk-web"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: derisk-web
+          path: derisk-web
+          retention-days: 1
+
   build:
+    # Without the demo when it did not build.
+    needs: demo
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       # Publishing happens only from the default branch, read from the
@@ -55,11 +93,18 @@ jobs:
       # The release index, the callouts and the offline copy's sections.
       - run: npm test
         working-directory: website
+      - if: needs.demo.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: derisk-web
+          path: ${{ runner.temp }}/derisk-web
       # Docusaurus fails the build on a link to a page or file that is not
       # there, so a page renamed in docs/ without its links breaks here.
       - run: npm run build
         working-directory: website
         env:
+          # The "Try it" page and its link are there only with this (demo.js).
+          DERISK_WEB: ${{ needs.demo.result == 'success' && format('{0}/derisk-web', runner.temp) || '' }}
           DOCS_URL: ${{ steps.pages.outputs.origin }}
           DOCS_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           DOCS_EDIT_BRANCH: ${{ github.event.repository.default_branch }}
