@@ -56,9 +56,11 @@ in
           machine.${if bios then "fail" else "succeed"}("test -d /sys/firmware/efi")
 
       with subtest("With a user, the next start shows the login screen"):
+          # A directory, as an encrypted home can take a busy runner longer
+          # than the two minutes homectl waits. boot.nix makes one of those.
           machine.succeed(
-              "NEWPASSWORD=correct-horse homectl create alice --storage=luks "
-              "--disk-size=256M --member-of=wheel --enforce-password-policy=no"
+              "NEWPASSWORD=correct-horse homectl create alice --storage=directory "
+              "--member-of=wheel --enforce-password-policy=no"
           )
           machine.shutdown()
           machine.start()
