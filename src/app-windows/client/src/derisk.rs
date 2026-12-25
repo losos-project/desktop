@@ -95,11 +95,11 @@ fn connect_to(path: &std::path::Path, link: Link) -> Option<Bridge> {
     let picked = windows.clone();
     thread::Builder::new()
         .name("derisk events".into())
-        .spawn(move || listen(reader, answers_tx, &picked, &link))
+        .spawn(move || listen(reader, &answers_tx, &picked, &link))
         .ok()?;
     thread::Builder::new()
         .name("derisk menus".into())
-        .spawn(move || send(stream, rx, answers, &windows))
+        .spawn(move || send(stream, &rx, &answers, &windows))
         .ok()?;
     Some(Bridge { tx })
 }

@@ -1,5 +1,5 @@
 //! Input from the host, posted into macOS as if from its own keyboard and
-//! mouse (CGEvent), and the permissions that takes.
+//! mouse (`CGEvent`), and the permissions that takes.
 
 mod keyboard;
 mod permissions;

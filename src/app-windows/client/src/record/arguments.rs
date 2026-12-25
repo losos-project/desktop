@@ -1,5 +1,7 @@
 //! Reading what follows a step's name on its line.
 
+use std::fmt::Display;
+use std::str::FromStr;
 use std::time::Duration;
 
 /// How long a step waits when its line does not say.
@@ -13,7 +15,11 @@ pub(super) fn seconds(arg: Option<&str>) -> Result<Duration, String> {
     Ok(Duration::from_secs_f64(s.unwrap_or(DEFAULT_WAIT)))
 }
 
-pub(super) fn number(arg: Option<&str>) -> Result<f64, String> {
+/// The number `arg` says, of the kind that is asked for.
+pub(super) fn number<T>(arg: Option<&str>) -> Result<T, String>
+where
+    T: FromStr<Err: Display>,
+{
     arg.ok_or("a number is missing")?
         .parse()
         .map_err(|e| format!("not a number: {e}"))
@@ -53,6 +59,14 @@ pub(super) fn trailing_seconds(rest: &str) -> (String, Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_step_s_number_is_of_the_kind_it_takes() {
+        assert_eq!(number::<u64>(Some("1500")), Ok(1500));
+        assert_eq!(number::<f64>(Some("0.5")), Ok(0.5));
+        assert!(number::<u64>(Some("0.5")).is_err());
+        assert!(number::<f64>(None).is_err());
+    }
 
     #[test]
     fn steps_name_environment_variables() {

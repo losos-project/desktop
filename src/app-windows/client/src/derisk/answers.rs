@@ -15,13 +15,13 @@ use crate::link::Link;
 /// Sorts what derisk says into answers to requests and menu picks.
 pub(super) fn listen(
     reader: BufReader<UnixStream>,
-    answers: Sender<Value>,
+    answers: &Sender<Value>,
     windows: &Mutex<HashMap<u64, u32>>,
     link: &Link,
 ) {
-    for line in reader.lines() {
-        let Ok(line) = line else { return };
-        let Ok(value) = serde_json::from_str::<Value>(&line) else {
+    for said in reader.lines() {
+        let Ok(said) = said else { return };
+        let Ok(value) = serde_json::from_str::<Value>(&said) else {
             continue;
         };
         if value.get("event").and_then(Value::as_str) == Some("menu") {
@@ -46,7 +46,7 @@ pub(super) fn listen(
 pub(super) fn request(
     stream: &mut UnixStream,
     answers: &Receiver<Value>,
-    request: Value,
+    request: &Value,
 ) -> Result<Value, String> {
     // An answer that came after its request gave up would otherwise be
     // taken for this one's.

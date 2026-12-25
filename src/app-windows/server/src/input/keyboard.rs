@@ -1,5 +1,6 @@
 //! The keyboard: keys by their place, and text typed as it is.
 
+use app_windows_protocol::modifiers::{ALT, CAPS_LOCK, CONTROL, SHIFT, SUPER};
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventType};
 
 use super::{post, source};
@@ -59,17 +60,19 @@ pub fn key(code: u32, pressed: bool, modifiers: u32, text: Option<&str>, repeat:
     // The character the person's own layout gives, so a guest set to
     // another layout types what they meant. Not with Command or Control
     // held: shortcuts go by the key's place, as they do on a Mac.
-    let shortcut = modifiers
-        & (app_windows_protocol::modifiers::CONTROL | app_windows_protocol::modifiers::SUPER)
-        != 0;
+    let shortcut = modifiers & (CONTROL | SUPER) != 0;
     if let (Some(text), false) = (
         text.filter(|t| !t.is_empty() && !t.chars().any(char::is_control)),
         shortcut,
     ) {
         let units: Vec<u16> = text.encode_utf16().take(20).collect();
         unsafe {
-            CGEvent::keyboard_set_unicode_string(event.as_deref(), units.len() as _, units.as_ptr())
-        };
+            CGEvent::keyboard_set_unicode_string(
+                event.as_deref(),
+                units.len() as _,
+                units.as_ptr(),
+            );
+        }
     }
     if repeat {
         CGEvent::set_integer_value_field(
@@ -83,7 +86,6 @@ pub fn key(code: u32, pressed: bool, modifiers: u32, text: Option<&str>, repeat:
 }
 
 fn modifier_bit(code: u32) -> u32 {
-    use app_windows_protocol::modifiers::*;
     match code {
         29 | 97 => CONTROL,
         42 | 54 => SHIFT,
@@ -107,8 +109,8 @@ pub fn text(text: &str) {
                     event.as_deref(),
                     chunk.len() as _,
                     chunk.as_ptr(),
-                )
-            };
+                );
+            }
             post(event);
         }
     }

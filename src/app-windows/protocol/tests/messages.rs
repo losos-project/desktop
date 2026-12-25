@@ -2,30 +2,30 @@
 
 use app_windows_protocol::*;
 
-fn round_trip(m: Message) {
+fn round_trip(m: &Message) {
     let bytes = m.encode();
     let back = read(&mut &bytes[..]).unwrap();
-    assert_eq!(back, m);
+    assert_eq!(&back, m);
 }
 
 #[test]
 fn every_kind_round_trips() {
-    round_trip(Message::Hello(Hello { version: VERSION }));
-    round_trip(Message::Welcome(Welcome {
+    round_trip(&Message::Hello(Hello { version: VERSION }));
+    round_trip(&Message::Welcome(Welcome {
         version: VERSION,
         name: "Mac".into(),
         system: "macOS 15.1".into(),
         missing: vec!["Screen Recording".into()],
         encoder: "hardware".into(),
     }));
-    round_trip(Message::ListApps);
-    round_trip(Message::Watch);
-    round_trip(Message::Apps(vec![AppInfo {
+    round_trip(&Message::ListApps);
+    round_trip(&Message::Watch);
+    round_trip(&Message::Apps(vec![AppInfo {
         id: "com.apple.TextEdit".into(),
         name: "TextEdit".into(),
         icon: None,
     }]));
-    round_trip(Message::WindowOpened(WindowInfo {
+    round_trip(&Message::WindowOpened(WindowInfo {
         window: 7,
         app: "com.apple.TextEdit".into(),
         title: "Untitled".into(),
@@ -37,7 +37,7 @@ fn every_kind_round_trips() {
         kind: WindowKind::Popup,
         parent: Some(3),
     }));
-    round_trip(Message::Video(Video {
+    round_trip(&Message::Video(Video {
         window: 7,
         width: 1200,
         height: 800,
@@ -45,30 +45,30 @@ fn every_kind_round_trips() {
         micros: 1 << 40,
         data: vec![0, 0, 0, 1, 0x67],
     }));
-    round_trip(Message::FileStart(FileStart {
+    round_trip(&Message::FileStart(FileStart {
         file: 1,
         name: "Rectangle.dmg".into(),
         size: 3 << 20,
         open: true,
     }));
-    round_trip(Message::FileData(FileData {
+    round_trip(&Message::FileData(FileData {
         file: 1,
         data: vec![0x78, 0x01, 0x73],
     }));
-    round_trip(Message::FileEnd(FileRef { file: 1 }));
-    round_trip(Message::FileSaved(FileSaved {
+    round_trip(&Message::FileEnd(FileRef { file: 1 }));
+    round_trip(&Message::FileSaved(FileSaved {
         file: 1,
         path: "/Users/admin/Downloads/Rectangle.dmg".into(),
         opened: true,
     }));
-    round_trip(Message::Key(Key {
+    round_trip(&Message::Key(Key {
         window: 7,
         code: 30,
         pressed: true,
         modifiers: modifiers::SUPER,
         text: Some("a".into()),
     }));
-    round_trip(Message::Menus(Menus {
+    round_trip(&Message::Menus(Menus {
         window: 7,
         menus: vec![Menu {
             title: "File".into(),
@@ -87,7 +87,7 @@ fn every_kind_round_trips() {
             ],
         }],
     }));
-    round_trip(Message::Clipboard(Clipboard {
+    round_trip(&Message::Clipboard(Clipboard {
         text: "héllo".into(),
     }));
 }

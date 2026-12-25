@@ -80,9 +80,9 @@ impl Guest {
             Cursor::new(std::mem::take(&mut self.messages)),
             shared.link,
             options,
-            shared.frames,
+            &shared.frames,
             shared.stats,
-            shared.sink,
+            &shared.sink,
         );
     }
 

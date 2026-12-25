@@ -47,7 +47,7 @@ impl Dispatch<WpViewport, ()> for App {
         _: &mut App,
         _: &WpViewport,
         _: wp_viewport::Event,
-        _: &(),
+        (): &(),
         _: &Connection,
         _: &QueueHandle<App>,
     ) {

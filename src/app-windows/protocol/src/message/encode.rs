@@ -6,6 +6,7 @@ use super::{kind, Message, VIDEO_HEADER};
 
 impl Message {
     /// The whole message as it goes on the wire, length first.
+    #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         fn json(kind: u8, value: &impl Serialize) -> Vec<u8> {
             // Plain structs of strings and numbers always serialize.
@@ -60,7 +61,9 @@ impl Message {
 
 fn frame(kind: u8, body: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(5 + body.len());
-    out.extend_from_slice(&(body.len() as u32 + 1).to_le_bytes());
+    // A length past a u32 is past what any reader takes, so it is refused.
+    let length = u32::try_from(body.len() + 1).unwrap_or(u32::MAX);
+    out.extend_from_slice(&length.to_le_bytes());
     out.push(kind);
     out.extend_from_slice(body);
     out

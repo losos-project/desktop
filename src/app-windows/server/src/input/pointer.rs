@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use app_server_core::Tracked;
+use num_traits::ToPrimitive;
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventType, CGMouseButton, CGScrollEventUnit};
 
@@ -33,6 +34,15 @@ fn mouse_button(button: u8) -> CGMouseButton {
         2 => CGMouseButton::Center,
         _ => CGMouseButton::Left,
     }
+}
+
+/// A scroll distance to the nearest pixel.
+fn whole(distance: f64) -> i32 {
+    distance
+        .round()
+        .clamp(f64::from(i32::MIN), f64::from(i32::MAX))
+        .to_i32()
+        .unwrap_or(0)
 }
 
 impl PointerState {
@@ -77,9 +87,8 @@ impl PointerState {
             {
                 n + 1
             }
-            (true, _) => 1,
             (false, Some((b, _, _, _, n))) if b == button => n,
-            (false, _) => 1,
+            _ => 1,
         };
         if pressed {
             self.last_click = Some((button, Instant::now(), point.x, point.y, clicks));
@@ -103,8 +112,8 @@ impl PointerState {
             source().as_deref(),
             CGScrollEventUnit::Pixel,
             2,
-            (-dy).round() as i32,
-            (-dx).round() as i32,
+            whole(-dy),
+            whole(-dx),
             0,
         );
         post(event);

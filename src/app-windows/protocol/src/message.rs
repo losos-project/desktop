@@ -68,6 +68,7 @@ const VIDEO_HEADER: usize = 4 + 4 + 4 + 1 + 8;
 impl Message {
     /// Whether this is a picture, which a sender may drop when the other
     /// end falls behind, as long as the next one it sends is a keyframe.
+    #[must_use]
     pub fn is_video(&self) -> bool {
         matches!(self, Message::Video(_))
     }
