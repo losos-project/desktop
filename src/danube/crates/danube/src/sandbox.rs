@@ -10,7 +10,10 @@ use std::time::Duration;
 
 use tracing::warn;
 
-use crate::{derisk, webauthn, webkit, Error, ADBLOCK_STATE};
+use crate::{Error, ADBLOCK_STATE};
+use danube_webauthn as webauthn;
+use danube_webkit as webkit;
+use danube_window::derisk;
 
 /// Runs Danube again inside its sandbox, with a filtered session bus, the
 /// files chosen for uploads, and `shown` (a background page's folder)
@@ -22,7 +25,7 @@ use crate::{derisk, webauthn, webkit, Error, ADBLOCK_STATE};
 /// `$XDG_RUNTIME_DIR/.flatpak` names the sandbox's process, which is how
 /// xdg-desktop-portal finds an app's sandbox from its proxy. The file
 /// chooser then hands over chosen files through the document portal
-/// (portal.rs) rather than as paths outside the sandbox.
+/// (danube-engine) rather than as paths outside the sandbox.
 pub(super) fn sandboxed(exe: &Path, home: &Path, shown: Option<&Path>) -> Result<ExitCode, Error> {
     let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
@@ -82,7 +85,7 @@ pub(super) fn sandboxed(exe: &Path, home: &Path, shown: Option<&Path>) -> Result
 }
 
 /// Listens for the sandboxed browser's security key requests, which this
-/// process asks the keys for (webauthn.rs), on a thread that ends with it.
+/// process asks the keys for (danube-webauthn), on a thread that ends with it.
 /// `None` when the socket cannot be made; the browser then finds no keys.
 fn security_keys(runtime_dir: &Path) -> Option<PathBuf> {
     let socket = runtime_dir.join(format!("danube-keys-{}", std::process::id()));

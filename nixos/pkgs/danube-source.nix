@@ -1,4 +1,4 @@
-# What Danube is built from: its three crates of the root Cargo workspace and
+# What Danube is built from: its crates of the root Cargo workspace and
 # the crates they need, as a workspace of their own (workspace-part.nix), so
 # that nothing of the other programs' rides along. Read by the Danube machine
 # (../modules/danube-machine-cd.nix) and by danube.nix.
