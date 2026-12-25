@@ -12,15 +12,17 @@
 use std::{fs, io::Read, path::Path};
 
 use base64::Engine;
-use serde_json::Value;
 
-use crate::{config::Account, encode_path, encode_segment, Error};
+use crate::{encode_path, encode_segment, Error};
+
+mod account;
+mod chunked;
+
+pub use account::{sign_in, sign_out};
+pub use chunked::CHUNK;
 
 /// Files larger than this are uploaded in chunks.
 pub const CHUNKED_ABOVE: u64 = 128 << 20;
-
-/// The size of each chunk; Nextcloud wants at least 5 MiB but for the last.
-pub const CHUNK: u64 = 64 << 20;
 
 /// The folder in the person's files that backups go into.
 pub const FOLDER: &str = "Backups";
@@ -36,59 +38,6 @@ pub fn basic(login: &str, secret: &str) -> String {
 /// LosOS cloud's address on `box_name`.
 pub fn base(box_name: &str) -> String {
     format!("https://{box_name}/nextcloud")
-}
-
-/// Trades the person's password for an app password of its own, which
-/// LosOS cloud lists under the account's security settings and which can
-/// be revoked there without changing the password. Returns it with the
-/// account under its user ID, the only name a box takes it with.
-pub fn sign_in(
-    agent: &ureq::Agent,
-    base: &str,
-    login: &str,
-    password: &str,
-) -> Result<(String, Account), Error> {
-    let ask = |path: &str| -> Result<Value, Error> {
-        let reply = agent
-            .get(&format!("{base}/ocs/v2.php/{path}"))
-            .set("Authorization", &basic(login, password))
-            .set("OCS-APIRequest", "true")
-            .set("Accept", "application/json")
-            .call();
-        match reply {
-            Err(ureq::Error::Status(401, _)) => Err(Error::new(
-                "LosOS cloud did not accept that name and password.",
-            )),
-            reply => Ok(reply?.into_json()?),
-        }
-    };
-    let user = ask("cloud/user")?
-        .pointer("/ocs/data/id")
-        .and_then(Value::as_str)
-        .unwrap_or(login)
-        .to_owned();
-    let app_password = ask("core/getapppassword")?
-        .pointer("/ocs/data/apppassword")
-        .and_then(Value::as_str)
-        .ok_or_else(|| Error::new("LosOS cloud gave no app password."))?
-        .to_owned();
-    let login = user.clone();
-    Ok((app_password, Account { login, user }))
-}
-
-/// Revokes the app password being used.
-pub fn sign_out(
-    agent: &ureq::Agent,
-    base: &str,
-    login: &str,
-    app_password: &str,
-) -> Result<(), Error> {
-    agent
-        .delete(&format!("{base}/ocs/v2.php/core/apppassword"))
-        .set("Authorization", &basic(login, app_password))
-        .set("OCS-APIRequest", "true")
-        .call()?;
-    Ok(())
 }
 
 /// A person's files in LosOS cloud, under `Backups/<computer>`.
@@ -188,56 +137,6 @@ impl<'a> Cloud<'a> {
             .send(file.take(size))?;
         Ok(())
     }
-
-    /// Nextcloud's chunked upload, version 2: a folder under `uploads`
-    /// naming where the file goes, the chunks numbered from 1, then a MOVE
-    /// of its `.file` there, which assembles them.
-    fn put_chunked(&self, rel: &str, path: &Path, size: u64, mtime: i64) -> Result<(), Error> {
-        let destination = self.url(rel);
-        let id = format!("losos-backup-{:016x}-{}", crate::now(), fnv(rel));
-        let uploads = format!(
-            "{}/remote.php/dav/uploads/{}/{id}",
-            self.base,
-            encode_segment(&self.user)
-        );
-        self.request("MKCOL", &uploads)
-            .set("Destination", &destination)
-            .call()?;
-        let result = (|| -> Result<(), Error> {
-            let mut file = fs::File::open(path)?;
-            let mut sent = 0;
-            let mut number = 1;
-            while sent < size {
-                let len = CHUNK.min(size - sent);
-                self.request("PUT", &format!("{uploads}/{number:05}"))
-                    .set("Destination", &destination)
-                    .set("OC-Total-Length", &size.to_string())
-                    .set("Content-Length", &len.to_string())
-                    .send((&mut file).take(len))?;
-                sent += len;
-                number += 1;
-            }
-            self.request("MOVE", &format!("{uploads}/.file"))
-                .set("Destination", &destination)
-                .set("OC-Total-Length", &size.to_string())
-                .set("X-OC-MTime", &mtime.to_string())
-                .set("Overwrite", "T")
-                .call()?;
-            Ok(())
-        })();
-        if result.is_err() {
-            let _ = self.request("DELETE", &uploads).call();
-        }
-        result
-    }
-}
-
-/// FNV-1a of `s`, which with the time makes an upload's folder name
-/// unique enough.
-fn fnv(s: &str) -> u64 {
-    s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-    })
 }
 
 #[cfg(test)]
