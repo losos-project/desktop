@@ -7,19 +7,21 @@
 # (busybox-guests.nix) booted from its initrd; either way it needs no disk
 # image and is updated with the OS.
 #
-# Each is a libvirt domain like any other, defined again from this image
-# at every start of its unit, losos-service-machine-<name>.service, which
-# nothing starts by itself: the module that declares one says when it runs,
-# with wantedBy, partOf and the like on that unit. They are the OS's, not
-# a person's, so the Machines app does not show them: their pm metadata
-# says `service`, which derisk-machines skips.
+# Each, unless it says `libvirt = false` (service-machine-qemu.nix), is a
+# libvirt domain like any other, defined again from this image at every
+# start of its unit, losos-service-machine-<name>.service. Nothing starts
+# that unit by itself: the module that declares one says when it runs, with
+# wantedBy, partOf and the like on it. They are the OS's, not a person's, so
+# the Machines app does not show them: their pm metadata says `service`,
+# which derisk-machines skips.
 #
 # They are lazy: nothing starts one before it is needed, its state disk is
 # made the first time it starts, and its balloon reports the pages it
 # frees, which the host takes back, so an idle one holds little memory.
 #
-# service-machine-options.nix is what a module says of a machine, and
-# service-machine-domain.nix what one boots and its libvirt domain.
+# service-machine-options.nix is what a module says of a machine,
+# service-machine-domain.nix what one boots and its libvirt domain, and
+# service-machine-qemu.nix the unit of one that runs without libvirt.
 {
   config,
   lib,
@@ -58,7 +60,12 @@ let
     system
     boot
     domain
+    metadata
     ;
+
+  # libvirt's, and those whose unit runs QEMU itself.
+  ofLibvirt = lib.filterAttrs (_: machine: machine.libvirt) config.losos.serviceMachines;
+  ofUnits = lib.filterAttrs (_: machine: !machine.libvirt) config.losos.serviceMachines;
 
   unit = name: machine: {
     description = machine.title;
@@ -136,16 +143,26 @@ let
   };
 in
 {
-  imports = [ ./service-machine-options.nix ];
+  imports = [
+    ./service-machine-options.nix
+    (import ./service-machine-qemu.nix {
+      inherit
+        boot
+        metadata
+        ofUnits
+        uuid
+        ;
+    })
+  ];
 
   config = {
     systemd.services =
       lib.mapAttrs' (
         name: machine: lib.nameValuePair "losos-service-machine-${name}" (unit name machine)
-      ) config.losos.serviceMachines
+      ) ofLibvirt
       // lib.mapAttrs' (
         name: machine: lib.nameValuePair "losos-service-machine-${name}-watch" (watch name machine)
-      ) config.losos.serviceMachines
+      ) ofLibvirt
       // {
         # Its list of what ran at shutdown can still name these machines: a
         # version before the ordering above left it, or one's unit had failed.

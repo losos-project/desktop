@@ -24,6 +24,22 @@ fn the_person_line_has_no_stray_separators() {
 }
 
 #[test]
+fn a_persons_home_is_shared_by_their_name() {
+    assert_eq!(
+        Relay::shares(&person()).unwrap(),
+        [
+            "losos-portal-home@alice.socket",
+            "losos-portal-media@alice.socket"
+        ]
+    );
+    let elsewhere = Person {
+        home: "/srv/alice".into(),
+        ..person()
+    };
+    assert!(Relay::shares(&elsewhere).is_err());
+}
+
+#[test]
 fn an_answered_caller_that_stays_holds_nothing() {
     let (mut stream, mut caller) = UnixStream::pair().unwrap();
     let (portal, mut machine) = UnixStream::pair().unwrap();
