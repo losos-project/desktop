@@ -11,9 +11,10 @@ use losos_edge_path::Net;
 pub fn public(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => public_v4(v4),
-        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
-            Some(v4) => public_v4(v4),
-            None => {
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                public_v4(v4)
+            } else {
                 let s = v6.segments();
                 !(v6.is_loopback()
                     || v6.is_unspecified()
@@ -23,7 +24,7 @@ pub fn public(ip: IpAddr) -> bool {
                     || (s[0] == 0x2001 && s[1] == 0x0db8)
                     || (s[0] == 0x64 && s[1] == 0xff9b))
             }
-        },
+        }
     }
 }
 
@@ -43,9 +44,11 @@ fn public_v4(ip: Ipv4Addr) -> bool {
         || o[0] >= 240)
 }
 
-/// Whether an exit's addresses may carry the PC's traffic: there are some,
-/// and every one is public and on none of `nets`, the networks this machine
-/// is on. `Err` says why not, for the status.
+/// Whether an exit's addresses may carry the PC's traffic.
+///
+/// # Errors
+/// Says why not: there is no address, or one is not public or is on one of
+/// `nets`, the networks this machine is on.
 pub fn exit_addresses_ok(what: &str, addrs: &[IpAddr], nets: &[Net]) -> Result<(), String> {
     if addrs.is_empty() {
         return Err(format!("{what} has no address"));

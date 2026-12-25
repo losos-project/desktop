@@ -64,11 +64,12 @@ impl Guard {
         let mut links = vec!["lo"];
         links.extend(config.links.iter().map(|l| l.name.as_str()));
         let links = quoted(links);
-        let own: String = config
+        let own = config
             .links
             .iter()
             .map(|l| format!("oifname != {{ {links} }} ip daddr {} drop\n", l.address))
-            .collect();
+            .collect::<Vec<_>>()
+            .concat();
         // The host's own cards are behind `wan`, so it is a way out too.
         let mut ways = vec![edge::LINK];
         ways.extend(
@@ -80,7 +81,7 @@ impl Guard {
         );
         let ways = quoted(ways);
         let ranges = OwnRange::ALL.map(OwnRange::range).join(", ");
-        let held: String = self
+        let held = self
             .held()
             .into_iter()
             .filter_map(|role| config.link(role))
@@ -90,7 +91,8 @@ impl Guard {
                     l.name
                 )
             })
-            .collect();
+            .collect::<Vec<_>>()
+            .concat();
         format!(
             "table inet network-guard\n\
              delete table inet network-guard\n\

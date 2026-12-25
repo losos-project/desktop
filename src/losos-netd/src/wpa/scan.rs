@@ -1,4 +1,4 @@
-//! What wpa_supplicant found on the air, in nmcli's words.
+//! What `wpa_supplicant` found on the air, in nmcli's words.
 
 /// An access point from `SCAN_RESULTS`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,16 +15,20 @@ pub struct AccessPoint {
 
 /// NetworkManager's quality for a signal level in dBm: -40 or better is
 /// 100, -100 or worse is 0.
+#[must_use]
 pub fn quality(dbm: i32) -> u8 {
-    if dbm >= 0 {
-        return dbm.min(100) as u8;
-    }
-    let below = (dbm.clamp(-100, -40) + 40).abs();
-    (100 - (100 * below) / 60) as u8
+    let quality = if dbm >= 0 {
+        dbm.min(100)
+    } else {
+        let below = -40 - dbm.clamp(-100, -40);
+        100 - (100 * below) / 60
+    };
+    u8::try_from(quality).unwrap_or(0)
 }
 
-/// nmcli's SECURITY words for wpa_supplicant's flags, such as
+/// nmcli's SECURITY words for `wpa_supplicant`'s flags, such as
 /// `[WPA2-PSK+SAE-CCMP][ESS]`.
+#[must_use]
 pub fn security(flags: &str) -> String {
     let mut words: Vec<&str> = Vec::new();
     let mut add = |w: &'static str| {
@@ -66,57 +70,40 @@ pub fn security(flags: &str) -> String {
     words.join(" ")
 }
 
-/// wpa_supplicant's escaped SSID text (`\xNN`, `\\`, `\"`, `\e`, `\n`,
+/// `wpa_supplicant`'s escaped SSID text (`\xNN`, `\\`, `\"`, `\e`, `\n`,
 /// `\r`, `\t`) back to its bytes.
+#[must_use]
 pub fn unescape(text: &str) -> Vec<u8> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'\\' && i + 1 < bytes.len() {
-            match bytes[i + 1] {
-                b'x' if i + 3 < bytes.len() => {
-                    if let Ok(b) = u8::from_str_radix(&text[i + 2..i + 4], 16) {
-                        out.push(b);
-                        i += 4;
-                        continue;
-                    }
-                }
-                b'n' => {
-                    out.push(b'\n');
-                    i += 2;
-                    continue;
-                }
-                b'r' => {
-                    out.push(b'\r');
-                    i += 2;
-                    continue;
-                }
-                b't' => {
-                    out.push(b'\t');
-                    i += 2;
-                    continue;
-                }
-                b'e' => {
-                    out.push(0x1b);
-                    i += 2;
-                    continue;
-                }
-                c @ (b'\\' | b'"') => {
-                    out.push(c);
-                    i += 2;
-                    continue;
-                }
-                _ => {}
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
+    let mut out = Vec::with_capacity(text.len());
+    let mut left = text.as_bytes();
+    while let Some((&first, after)) = left.split_first() {
+        let (byte, rest) = escaped(left).unwrap_or((first, after));
+        out.push(byte);
+        left = rest;
     }
     out
 }
 
+/// The byte that the escape at the start of `text` stands for, and what comes
+/// after it; None when no escape is there.
+fn escaped(text: &[u8]) -> Option<(u8, &[u8])> {
+    match text {
+        [b'\\', b'x', high, low, rest @ ..] => {
+            let digits = [*high, *low];
+            let digits = std::str::from_utf8(&digits).ok()?;
+            Some((u8::from_str_radix(digits, 16).ok()?, rest))
+        }
+        [b'\\', b'n', rest @ ..] => Some((b'\n', rest)),
+        [b'\\', b'r', rest @ ..] => Some((b'\r', rest)),
+        [b'\\', b't', rest @ ..] => Some((b'\t', rest)),
+        [b'\\', b'e', rest @ ..] => Some((0x1b, rest)),
+        [b'\\', c @ (b'\\' | b'"'), rest @ ..] => Some((*c, rest)),
+        _ => None,
+    }
+}
+
 /// `SCAN_RESULTS`: a header, then a tab-separated line per access point.
+#[must_use]
 pub fn parse_scan(text: &str) -> Vec<AccessPoint> {
     text.lines()
         .skip(1)
@@ -139,6 +126,7 @@ pub fn parse_scan(text: &str) -> Vec<AccessPoint> {
 }
 
 /// The channel for a frequency in MHz, as nmcli's CHAN shows it.
+#[must_use]
 pub fn channel(frequency: u32) -> u32 {
     match frequency {
         2484 => 14,
@@ -168,6 +156,15 @@ mod tests {
         assert_eq!(aps[1].security, "WPA2 WPA3");
         assert_eq!(aps[2].security, "");
         assert!(aps[2].ssid.is_empty());
+    }
+
+    #[test]
+    fn unescapes_only_what_is_escaped() {
+        assert_eq!(unescape("\\x41\\n\\r\\t\\e\\\\"), b"A\n\r\t\x1b\\");
+        // No two hex digits: the text stays as it is, whatever follows.
+        for text in ["\\xa\u{e9}", "\\x\u{20ac}", "\\\u{e9}", "\\x4", "\\x", "\\"] {
+            assert_eq!(unescape(text), text.as_bytes(), "{text}");
+        }
     }
 
     #[test]

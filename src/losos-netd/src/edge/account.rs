@@ -11,6 +11,11 @@ pub struct Account {
 }
 
 impl Account {
+    /// Reads the file's text.
+    ///
+    /// # Errors
+    /// When a line is not understood, the id or the token is missing, or the
+    /// URL is not a plain http(s) one.
     pub fn parse(text: &str) -> Result<Self, String> {
         let (mut id, mut token, mut url) = (None, None, None);
         for line in text.lines().map(str::trim) {

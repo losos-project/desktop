@@ -27,14 +27,20 @@ const AAAA: u16 = 28;
 #[must_use]
 pub fn query() -> Vec<u8> {
     let mut packet = vec![0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
-    for label in SERVICE.split('.') {
-        packet.push(label.len() as u8);
-        packet.extend_from_slice(label.as_bytes());
-    }
-    packet.push(0);
+    push_name(&mut packet, SERVICE);
     packet.extend_from_slice(&PTR.to_be_bytes());
     packet.extend_from_slice(&0x8001u16.to_be_bytes());
     packet
+}
+
+/// Writes `name` as a packet holds it: each label after its length, which is
+/// 63 at most, then an empty one.
+fn push_name(packet: &mut Vec<u8>, name: &str) {
+    for label in name.split('.') {
+        packet.push(u8::try_from(label.len()).unwrap_or(u8::MAX));
+        packet.extend_from_slice(label.as_bytes());
+    }
+    packet.push(0);
 }
 
 /// What the answers said so far, across every packet of one browse.
