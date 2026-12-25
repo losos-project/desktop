@@ -38,7 +38,7 @@ in
       with subtest("swap comes from the disk that booted, beside a second LosOS disk"):
           # vdb stands in for another LosOS disk in the same PC: a partition
           # labelled losos-swap, as first boot would have made there.
-          # by-partlabel would now name either disk; disk.nix's link names
+          # by-partlabel would now name either disk; swap.nix's link names
           # only the one root was mounted from.
           machine.succeed(
               "printf 'label: gpt\\nsize=32M, type=0657FD6D-A4AB-43C4-84E5-0933C84B4F4F, name=losos-swap\\n'"
