@@ -104,13 +104,16 @@ instead of `ld.bfd`: derisk, `losos-installer`,
 `callWithMold`, which gives a package nixpkgs' stdenv and a `rustPlatform`
 built on it, both through `stdenvAdapters.useMoldLinker`, so the C compiler and
 the `cc` that rustc links with both pass `-fuse-ld=mold`. A new package gets
-mold by being called through the helper, with no list to maintain. Packages
+mold by being called through the helper, with no list to maintain. Each of
+these builds runs one Cargo job, to keep memory down. derisk's five run four
+(`callWithJobs 4`) and need up to 4 GB each, so on a computer with little
+memory build with `--max-jobs 1`, as CI does. Packages
 taken unchanged from nixpkgs keep its linker, because a different stdenv would
 stop them substituting from cache.nixos.org.
 
 ## Building on a host running systemd-oomd
 
-The heavy derivations, such as the derisk LTO link, image assembly and
+The heavy derivations, such as derisk, image assembly and
 the VM test guests, need more memory than a desktop keeps free. On a multi-user
 Nix install they all run inside `nix-daemon.service` in `system.slice`. Desktop
 distributions often have systemd-oomd watch `system.slice` (Fedora kills at 80%

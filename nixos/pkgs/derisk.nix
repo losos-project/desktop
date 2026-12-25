@@ -90,12 +90,12 @@ let
   # mold with undefined symbols, because the rlibs contain no object code.
   # These override the release profile, and the wasm-plugin profile that
   # inherits it, so the crates ship ordinary object code. More codegen
-  # units and fewer parallel jobs keep peak RSS down on memory-tight hosts.
+  # units keep peak RSS down. The number of jobs is the overlay's
+  # (default.nix).
   cargoEnv = {
     CARGO_PROFILE_RELEASE_LTO = "off";
     CARGO_PROFILE_WASM_PLUGIN_LTO = "off";
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
-    CARGO_BUILD_JOBS = "1";
   };
 
   # rten-gemm (rten 0.26.0) does not compile against nixpkgs rustc 1.98 on
