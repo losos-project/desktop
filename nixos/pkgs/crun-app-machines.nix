@@ -24,14 +24,13 @@ let
   libkrun' = (libkrun.override { withNet = true; }).overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ../patches/libkrun-app-machines.patch ];
   });
-  patched =
-    (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ [ ../patches/crun-app-machines.patch ];
-      postPatch = (old.postPatch or "") + ''
-        substituteInPlace src/libcrun/handlers/krun.c \
-          --replace-fail '"/usr/bin/passt"' '"${passt}/bin/passt"'
-      '';
-    });
+  patched = (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../patches/crun-app-machines.patch ];
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace src/libcrun/handlers/krun.c \
+        --replace-fail '"/usr/bin/passt"' '"${passt}/bin/passt"'
+    '';
+  });
 in
 runCommand "krun-app-machines" { meta.mainProgram = "krun"; } ''
   mkdir -p $out/bin
