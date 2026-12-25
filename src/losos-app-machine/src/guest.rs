@@ -156,7 +156,8 @@ impl Guest {
             command = Command::new(unshare);
             command.args(rest);
         }
-        command.env(
+        // The host's drivers, for the card's side there. An app has its own.
+        command.env_remove("VK_DRIVER_FILES").env(
             "DBUS_SESSION_BUS_ADDRESS",
             format!("unix:path={}/bus", self.runtime.display()),
         );

@@ -54,6 +54,11 @@ impl Instance {
         self.machine.join("root")
     }
 
+    /// What the machine's container has for `/sys`, with a graphics card.
+    pub fn card(&self) -> PathBuf {
+        self.machine.join("card")
+    }
+
     /// The folder of the sockets the machine's ports lead to.
     pub fn sockets(&self) -> PathBuf {
         self.machine.join("sockets")

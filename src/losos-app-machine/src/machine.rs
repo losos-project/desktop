@@ -7,6 +7,7 @@ use miette::{Context, IntoDiagnostic, Result};
 
 use crate::background::Background;
 use crate::bus::Bus;
+use crate::card::Card;
 use crate::hold::Hold;
 use crate::instance::Instance;
 use crate::names::AppId;
@@ -39,6 +40,7 @@ impl Machine<'_> {
     pub fn run(&self, arguments: &[String]) -> Result<ExitStatus> {
         let permissions = Permissions::of(self.tools, self.app)?;
         let instance = Instance::create(self.person, self.app, &permissions)?;
+        let card = permissions.graphics().then(Card::find).flatten();
         let mut background = Background::default();
         let mut ports = vec![Port::Bus];
         let bus = Bus::start(self.tools, self.person, &instance, self.app, &permissions)?;
@@ -70,7 +72,17 @@ impl Machine<'_> {
         background.ready()?;
 
         let network = permissions.network();
-        let mut podman = self.podman(network, hold.as_ref(), &ports);
+        let walls = Walls {
+            tools: self.tools,
+            network,
+            card: card.is_some(),
+            hold: hold.as_ref().map(Hold::pasta),
+        };
+        let mut podman = self.podman(walls, &ports);
+        if let Some(card) = card {
+            card.describe(&instance.card())?;
+            podman.args(card.options(&instance.card()));
+        }
         for (host, inside, mode) in self.folders(&instance, &sound, &ports)? {
             let volume = format!("{}:{}:{mode}", host.display(), inside.display());
             podman.args(["--volume", &volume]);
@@ -98,13 +110,8 @@ impl Machine<'_> {
         status
     }
 
-    fn podman(&self, network: bool, hold: Option<&Hold>, ports: &[Port]) -> Command {
+    fn podman(&self, walls: Walls, ports: &[Port]) -> Command {
         let Size { cpus, mebibytes } = Size::for_an_app();
-        let walls = Walls {
-            tools: self.tools,
-            network,
-            hold: hold.map(Hold::pasta),
-        };
         let mut podman = self.tools.companion(Tool::Podman);
         podman
             .arg("--runtime")

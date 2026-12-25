@@ -13,6 +13,7 @@ mod auth;
 mod background;
 mod bridge;
 mod bus;
+mod card;
 mod documents;
 mod earlier;
 mod files;
