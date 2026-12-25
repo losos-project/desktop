@@ -63,9 +63,10 @@ permissions:
 # later, finished and took its place. The run's own group below ends it
 # when the newer run is queued. It is a pull request's alone: every other
 # event's group is the run's own id, so a push never queues behind or
-# cancels another run.
+# cancels another run. cancel-closed.yml enters the same group when the pull
+# request closes, so change the name in both.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The cadence the images are built for, `losos.channel` (flake.nix reads
