@@ -105,8 +105,9 @@ if until_true window; then
   [ "$said" = new ] && until_true no_window && ok "one that waits makes room for the app opened another way" ||
     wrong "beside one that waits, the app said '$said'"
 fi
-left=$(pgrep -l -u "$(id -u)" 'VM:|pasta|conmon')
-[ -z "$left" ] && ok "nothing of them is left" || wrong "still there: $left"
+# pasta runs under the name of the passt it is a link to.
+nothing_left() { left=$(pgrep -l -u "$(id -u)" 'VM:|passt|pasta|conmon'); [ -z "$left" ]; }
+until_true nothing_left && ok "nothing of them is left" || wrong "still there: $left"
 echo 0 > "$group/cgroup.freeze"
 sudo rmdir "$group"
 exit "$status"

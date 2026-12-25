@@ -1,10 +1,57 @@
-//! What the web context is told before its first web process starts.
+//! The web context: the schemes Danube serves in it, its security manager, and
+//! what it is told before its first web process starts.
 
 use std::path::{Path, PathBuf};
 
-use super::*;
+use crate::ffi::*;
+
+use super::object::*;
+use super::{cpath, cstring, gbool, URISchemeRequest};
+
+object!(
+    /// The web context every view shares: its URI schemes, its security
+    /// policy and the web process extension it loads.
+    WebContext(WebKitWebContext)
+);
 
 impl WebContext {
+    pub fn default() -> Self {
+        unsafe { Self::borrowed(webkit_web_context_get_default()) }
+            .expect("WebKit allocates or aborts")
+    }
+
+    pub fn security_manager(&self) -> SecurityManager {
+        unsafe { SecurityManager::borrowed(webkit_web_context_get_security_manager(self.as_ptr())) }
+            .expect("a context has a security manager")
+    }
+
+    /// Serves `scheme` from `f`, which answers each request with
+    /// [`URISchemeRequest::finish`] or [`URISchemeRequest::finish_error`].
+    pub fn register_uri_scheme<F: Fn(URISchemeRequest) + 'static>(&self, scheme: &str, f: F) {
+        unsafe extern "C" fn trampoline<F: Fn(URISchemeRequest)>(
+            request: *mut WebKitURISchemeRequest,
+            data: gpointer,
+        ) {
+            let request = unsafe { URISchemeRequest::borrowed(request) }
+                .expect("WebKit never passes NULL");
+            unsafe { (*(data as *const F))(request) }
+        }
+        unsafe extern "C" fn free<F>(data: gpointer) {
+            drop(unsafe { Box::from_raw(data as *mut F) });
+        }
+        let scheme = cstring(scheme);
+        let data = Box::into_raw(Box::new(f)) as gpointer;
+        unsafe {
+            webkit_web_context_register_uri_scheme(
+                self.as_ptr(),
+                scheme.as_ptr(),
+                Some(trampoline::<F>),
+                data,
+                Some(free::<F>),
+            )
+        }
+    }
+
     /// Lets every web process see `path`, read-only or not. Only before
     /// the first one starts.
     pub fn add_path_to_sandbox(&self, path: &Path, read_only: bool) {
@@ -33,6 +80,30 @@ impl WebContext {
             .filter(|doc| doc.is_dir())
         {
             self.add_path_to_sandbox(&doc, true);
+        }
+    }
+}
+
+object!(
+    /// How the context treats URI schemes it does not know.
+    SecurityManager(WebKitSecurityManager)
+);
+
+impl SecurityManager {
+    /// Pages of `scheme` count as secure contexts, as https does.
+    pub fn register_uri_scheme_as_secure(&self, scheme: &str) {
+        let scheme = cstring(scheme);
+        unsafe { webkit_security_manager_register_uri_scheme_as_secure(self.as_ptr(), scheme.as_ptr()) }
+    }
+
+    /// Other origins may fetch from `scheme` when its responses allow it.
+    pub fn register_uri_scheme_as_cors_enabled(&self, scheme: &str) {
+        let scheme = cstring(scheme);
+        unsafe {
+            webkit_security_manager_register_uri_scheme_as_cors_enabled(
+                self.as_ptr(),
+                scheme.as_ptr(),
+            )
         }
     }
 }

@@ -76,7 +76,7 @@ rustPlatform.buildRustPackage {
   doCheck = true;
 
   # gpui dlopens the windowing and GL libraries rather than
-  # linking them, as derisk.nix explains; X11's for a session without
+  # linking them, as derisk/shell.nix explains; X11's for a session without
   # Wayland. xdg-dbus-proxy filters the session bus the sandbox sees, and
   # aria2c fetches downloads (src/danube's downloads.rs); the sandbox
   # keeps PATH, so both are found from inside it too.

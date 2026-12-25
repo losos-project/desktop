@@ -68,6 +68,12 @@ impl Instance {
         self.machine.join("pasta.pid")
     }
 
+    /// The same, of another launcher's instance.
+    pub fn pasta_of(person: &Person, launcher: u32) -> PathBuf {
+        let machines = person.runtime.join("losos-app-machine");
+        machines.join(launcher.to_string()).join("pasta.pid")
+    }
+
     pub fn lock(&self) -> PathBuf {
         self.flatpak.join(".ref")
     }

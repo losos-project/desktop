@@ -20,8 +20,8 @@
 }:
 
 let
-  # schizo.nix's own flag and target. Kept in step with it by hand; both
-  # are stable parts of that module's contract.
+  # schizo-host.nix's flag and schizo.nix's target. Kept in step with them by
+  # hand; both are stable parts of that module's contract.
   flag = "/var/lib/losos/schizo";
   # How often to reboot while schizo mode is on.
   every = "4h";

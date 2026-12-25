@@ -9,6 +9,8 @@
 //!                                        the relay's helpers, as the person
 //!     losos-portal upload MACHINE NAME
 //!     losos-portal screenshot
+//!     losos-portal windows               one connection with a machine's windows, as root
+//!     losos-portal window MACHINE        and the rest of its way, as the person
 
 use std::io::IsTerminal;
 use std::path::Path;
@@ -16,7 +18,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use losos_portal::picture::Picture;
-use losos_portal::{agent, files, forward, relay, serve};
+use losos_portal::{agent, files, forward, relay, serve, windows::Window};
 use miette::{miette, IntoDiagnostic, Result};
 use tracing_subscriber::EnvFilter;
 
@@ -61,6 +63,8 @@ fn run(args: &[String]) -> Result<()> {
             Picture::receive(Path::new(&home), machine, name, &mut input).into_diagnostic()
         }
         ["screenshot"] => files::screenshot().into_diagnostic(),
+        ["windows"] => Window::from_stdin()?.route(),
+        ["window", machine] => Window::from_stdin()?.carry(machine),
         _ => Err(miette!(
             "usage: losos-portal forward [--machine] | relay [--machine NAME] [--idle SECONDS] [--boot SECONDS] | serve | agent"
         )),

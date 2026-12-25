@@ -79,7 +79,7 @@ in
 
   config = {
     # The wrapper that starts the greeter and each session sources this
-    # (desktop.nix), as it does the card losos-kms picked.
+    # (display-manager.nix), as it does the card losos-kms picked.
     environment.etc."losos/renderer.env" = lib.mkIf cfg.gpuRendering {
       text = "export MCSAPI_RENDERER=gpu\n";
     };

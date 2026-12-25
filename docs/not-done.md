@@ -110,7 +110,7 @@ working part.
   offloads apps to the other.
 - More than one display. `derisk display-manager` starts `derisk greeter` (the
   lock screen as login screen) and, after login, `derisk session --execute`
-  (`nixos/modules/desktop.nix`). Each takes the seat from logind and scans out
+  (`nixos/modules/display-manager.nix`). Each takes the seat from logind and scans out
   through DRM/KMS. mcsapi drives every connector on the card it opens and
   follows displays plugged in or out of that card, but all of them show the
   same frame: there is no extended desktop, and a display on another card
@@ -125,8 +125,9 @@ working part.
 - Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
   NetworkManager, which lets the `networkmanager` group change networks.
   First-boot setup adds its account to that group. An older account isn't in
-  it, and its Network page says so until
-  `homectl update --member-of=wheel,networkmanager <user>` adds it. The
+  it, and its Network page says so until an administrator runs
+  `losos-admin-call call losos-account administrator <user> < /dev/null`, or
+  `standard` for someone who isn't one, which adds it. The
   **Bluetooth** page pairs without prompting, so devices that need a passkey
   typed or compared don't pair. None of the three pages has run against a real
   adapter or `power-profiles-daemon` on hardware. The palette's Power Mode rows
@@ -225,6 +226,9 @@ working part.
   - Only the files and screenshot portals copy files. Other portals that pass a
     file, such as the Account portal's picture, give a machine's app a path it
     can't open.
+  - An app's request to keep the screen on through the Inhibit portal does
+    nothing, and some portals have no backend. [Portal backends](portal-backends.md#gaps)
+    lists each gap.
 - The LosOS boxes machine routes other machines' connections to a box only on
   ports 80 and 443, by name. An app's own port on a box is reached directly,
   and a machine that knows a box's address can bypass the

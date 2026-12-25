@@ -38,6 +38,7 @@ use std::thread;
 
 use serde_json::{Value, json};
 
+use crate::catalogue::Catalogue;
 use crate::choice::Choice;
 use crate::disks::{self, Disk};
 use crate::encrypt;
@@ -314,6 +315,7 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
                     release: github(config),
                     bios_boot: config.bios_boot.clone(),
                     encrypt,
+                    catalogue: Catalogue::of(config),
                 };
                 let events = events.clone();
                 let failure = Arc::clone(&failure);

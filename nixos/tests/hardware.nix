@@ -36,7 +36,7 @@
       # hardware.nix asserts zswap has a swap device, which this VM lacks
       # and which is not what it tests.
       boot.zswap.enable = lib.mkForce false;
-      # desktop.nix's, which /run/opengl-driver needs.
+      # desktop-services.nix's, which /run/opengl-driver needs.
       hardware.graphics.enable = true;
 
       environment.systemPackages = [
