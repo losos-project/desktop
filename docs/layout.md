@@ -135,6 +135,12 @@ all of its disks gets no other, and if too many claim to belong to it when a
 factory reset makes it again, it takes none of them and the journal says so.
 It takes its own at the first start without the others.
 
+Two gaps are left. While one of the system's own disks is away, a disk
+someone labelled fits the count: it is erased and takes the place, at a
+factory reset or at the first start after one, and the real disk cannot join
+any more. And the UUID is no secret on a disk the raw image was written to,
+where it is the same as in the image. The installer gives each system its own.
+
 Only a system that has no `/home` yet has no count to go by, on its first
 boot or after a reset the power went out on. It takes every disk with its
 label, and does not wait for one that is slow. If that one is missed, the
