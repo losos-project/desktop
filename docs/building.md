@@ -64,6 +64,11 @@ nix eval --raw .#nixosConfigurations.losos-desktop-x86_64.config.system.build.to
 
 `nix fmt` formats the Nix files. CI runs `nix fmt -- --ci`.
 
+CI also runs `cargo clippy --workspace --all-targets --locked` with the rules in
+the root `Cargo.toml`. Danube's crates need WPE WebKit's headers for it; on a
+system without them, name the crates you changed with `-p`. A newer Clippy can
+find more, so CI uses the version in `.github/workflows/clippy.yml`.
+
 No source file may pass 200 lines, so a person can still read the code without
 help. `just check-lines` (the `line-limit` flake check) fails a new file over
 the limit and any file in `tools/check-lines/line-limit.json` that grows. After

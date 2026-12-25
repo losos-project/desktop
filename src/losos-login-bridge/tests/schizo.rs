@@ -115,5 +115,5 @@ fn apply_reports_a_failing_switch() {
         "/does/not/exist",
     )
     .unwrap_err();
-    assert!(!err.message.is_empty());
+    assert_ne!(err.message, "");
 }

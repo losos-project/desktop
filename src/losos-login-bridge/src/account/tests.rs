@@ -34,7 +34,7 @@ fn a_new_account_has_the_computers_groups_and_password_age() {
     assert_eq!(args, expected);
     let args = homectl(&["create", "bob", "administrator"], "Bob\nsecret", &[]);
     assert!(args.contains(&"--member-of=wheel,networkmanager".to_owned()));
-    assert!(PasswordAge::parse("").homectl_args().is_empty());
+    assert_eq!(PasswordAge::parse("").homectl_args(), [""; 0]);
 }
 
 #[test]

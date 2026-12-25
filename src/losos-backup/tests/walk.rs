@@ -117,7 +117,7 @@ fn walks_the_home_as_files_and_repositories() {
             repos_as_files: true,
         },
     );
-    assert!(tree.repos.is_empty());
+    assert_eq!(tree.repos, []);
     assert!(tree.files.iter().any(|f| f.rel == "src/project/README.md"));
     assert!(tree.files.iter().any(|f| f.rel == "src/worktree/.git"));
     fs::remove_dir_all(home).unwrap();

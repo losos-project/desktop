@@ -79,7 +79,7 @@ mod tests {
             panic!("a join");
         };
         assert_eq!(request.code.as_deref(), Some("123456"));
-        assert!(request.admin_groups.is_empty());
+        assert_eq!(request.admin_groups, [""; 0]);
         assert_eq!(
             serde_json::from_str::<Request>(r#"{"leave":{}}"#).unwrap(),
             Request::Leave {}

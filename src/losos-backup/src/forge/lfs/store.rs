@@ -66,7 +66,7 @@ mod tests {
     fn lists_lfs_objects_and_fails_on_a_store_it_cannot_read() {
         let store = std::env::temp_dir().join(format!("losos-backup-lfs-{}", std::process::id()));
         let _ = fs::remove_dir_all(&store);
-        assert!(lfs_objects(&store).unwrap().is_empty());
+        assert_eq!(lfs_objects(&store).unwrap(), []);
 
         let oid = "a".repeat(64);
         fs::create_dir_all(store.join("aa/aa")).unwrap();
