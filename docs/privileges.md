@@ -99,7 +99,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-focus@` | freezes the system's background work |
 | `ollama-way-out` | carries the model server's downloads out of the network it is alone in |
 | `losos-security` | reads the firmware's and kernel's settings, with no capabilities |
-| `losos-admin-call-*` | run `losos-vpn`, `losos-edge` and `losos-adblock` for an administrator |
+| `losos-admin-call-*` | run `losos-vpn`, `losos-edge`, `losos-adblock` and `losos-account` for an administrator |
 
 These programs carry root or one of its capabilities whoever starts them:
 `mount`, `umount`, `fusermount3`, `newgrp`, `sg`, `unix_chkpwd`, `pkexec` and

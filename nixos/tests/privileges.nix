@@ -80,7 +80,7 @@
       ]:
           status, output = machine.execute(f"runuser -u alice -- {command} 2>&1")
           assert status != 0 and "needs an administrator to authenticate" in output, output
-      for action in ["losos-vpn", "losos-edge", "losos-adblock"]:
+      for action in ["losos-vpn", "losos-edge", "losos-adblock", "losos-account"]:
           status, _ = machine.execute(
               f"pkcheck --action-id org.losos.admin-call.{action} --process {alice}"
           )

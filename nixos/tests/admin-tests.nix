@@ -15,6 +15,8 @@
   vpn = pkgs.testers.runNixOSTest ./vpn.nix;
   # Nothing goes around the VPN or an edge (losos-netd's guard.rs).
   tunnel-guard = pkgs.testers.runNixOSTest ./tunnel-guard.nix;
+  # losos-account adds and changes accounts, for an administrator alone.
+  accounts = pkgs.testers.runNixOSTest ./accounts.nix;
   # losos-system update waits for the update and fails when it does.
   update = pkgs.testers.runNixOSTest (import ./update.nix { inherit common; });
 }

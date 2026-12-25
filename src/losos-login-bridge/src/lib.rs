@@ -19,7 +19,11 @@
 //! homed keeps each home a LUKS volume whose key is the password, so the
 //! password has to reach homed as the person types it; nothing here keeps
 //! a copy.
+//!
+//! `losos-account` makes and changes the other accounts through the same
+//! homed code ([`account`], docs/users.md).
 
+pub mod account;
 pub mod homed;
 pub mod join;
 pub mod login;
