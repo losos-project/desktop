@@ -93,10 +93,12 @@
     # As signing in and out does, short of the desktop: homed's home and the
     # user manager, which ends with every process of alice's.
     def sign_in():
+        # At boot, lingering waits for the home's password. systemctl would
+        # ask for it too, on the terminal the driver reads its answers from.
+        machine.succeed("systemctl --no-ask-password stop user@60001.service")
         machine.succeed("PASSWORD=correct-horse homectl activate alice")
         machine.succeed("loginctl enable-linger alice")
-        # Lingering fails at boot, before there is a home.
-        machine.succeed("systemctl start user@60001.service")
+        machine.succeed("systemctl --no-ask-password start user@60001.service")
         machine.wait_until_succeeds(RUN.format("systemctl --user is-active graphical-session.target"))
 
     def sign_out():
