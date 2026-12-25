@@ -77,6 +77,7 @@ fn a_driver_finds_what_it_reads() {
     let vendor = std::fs::read_to_string(device.join("vendor")).unwrap();
     assert_eq!(vendor, "0x1002\n");
     assert!(device.join("drm/renderD129").is_dir());
+    assert!(folder.join("fs/cgroup").is_dir());
     assert!(
         device
             .join("subsystem")

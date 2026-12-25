@@ -10,6 +10,8 @@ use crate::tool::Tools;
 enum Hidden {
     /// The computer's devices.
     Devices,
+    /// Its services and programs, which Podman puts in every `/sys`.
+    Groups,
     /// libkrun's memory, as files: writing to one is running on the host.
     Memory,
     /// The same, by its threads.
@@ -20,6 +22,7 @@ impl Hidden {
     const fn path(self) -> &'static str {
         match self {
             Self::Devices => "/sys",
+            Self::Groups => "/sys/fs",
             Self::Memory => "/proc/1/mem",
             Self::Threads => "/proc/1/task",
         }
@@ -29,7 +32,7 @@ impl Hidden {
     /// which hides the computer's (`Card::describe`).
     fn list(card: bool) -> String {
         let hidden: &[Self] = if card {
-            &[Self::Memory, Self::Threads]
+            &[Self::Groups, Self::Memory, Self::Threads]
         } else {
             &[Self::Devices, Self::Memory, Self::Threads]
         };
@@ -104,5 +107,11 @@ mod tests {
         for network in [false, true] {
             assert!(options(network).contains(&format!("--security-opt=seccomp={calls}")));
         }
+    }
+
+    #[test]
+    fn a_machine_never_sees_the_computers_devices_or_services() {
+        assert_eq!(Hidden::list(false), "/sys:/proc/1/mem:/proc/1/task");
+        assert_eq!(Hidden::list(true), "/sys/fs:/proc/1/mem:/proc/1/task");
     }
 }
