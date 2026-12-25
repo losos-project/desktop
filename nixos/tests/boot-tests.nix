@@ -19,4 +19,6 @@ in
   secure-boot = run ./secure-boot.nix { };
   # /home over two disks through a factory reset (home-disks.nix).
   home-disks = run ./home-disks.nix { };
+  # And with one of the two missing, on a small machine of its own.
+  home-disks-missing = pkgs.testers.runNixOSTest ./home-disks-missing.nix;
 }
