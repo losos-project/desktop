@@ -5,6 +5,7 @@
 //! "Extensions", is the overview; each module here says its part.
 
 pub mod command;
+mod context;
 pub mod crx;
 pub mod inline;
 pub mod manifest;

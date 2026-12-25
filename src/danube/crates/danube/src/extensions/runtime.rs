@@ -40,10 +40,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{json, Map, Value};
 use tracing::{debug, info, trace, warn};
 
+use super::context::{Claim, Context, Kind, Known, Origin};
 use super::inline;
 use super::manifest::{self, Background, Manifest, pattern_matches, webkit_patterns};
 use super::store::{Installed, Store};
-use super::token::Token;
+use super::token::{Secrets, Token};
 use crate::engine::{emit, later, try_with, Engine, TabChange};
 use crate::ffi::{WEBKIT_LOAD_COMMITTED, WEBKIT_LOAD_FINISHED, WEBKIT_LOAD_STARTED};
 use crate::frame::Frame;
@@ -61,70 +62,6 @@ const API: &str = include_str!("api.js");
 /// this runtime provides.
 const CHROME_UA: &str =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
-
-/// Where a context runs, which decides what it receives.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
-    /// A content script's isolated world in a tab's frame.
-    Content,
-    /// An extension page in a tab: an options page, or an iframe of the
-    /// extension's in a web page.
-    Tab,
-    Background,
-    Popup,
-    Offscreen,
-}
-
-impl Kind {
-    fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "content" => Kind::Content,
-            "tab" => Kind::Tab,
-            "background" => Kind::Background,
-            "popup" => Kind::Popup,
-            "offscreen" => Kind::Offscreen,
-            _ => return None,
-        })
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Kind::Content => "content",
-            Kind::Tab => "tab",
-            Kind::Background => "background",
-            Kind::Popup => "popup",
-            Kind::Offscreen => "offscreen",
-        }
-    }
-
-    /// chrome.runtime.getContexts's name for it.
-    fn context_type(self) -> &'static str {
-        match self {
-            Kind::Content | Kind::Tab => "TAB",
-            Kind::Background => "BACKGROUND",
-            Kind::Popup => "POPUP",
-            Kind::Offscreen => "OFFSCREEN_DOCUMENT",
-        }
-    }
-}
-
-/// One place api.js runs: a frame of a page, in one world.
-#[derive(Clone, Debug)]
-struct Context {
-    /// What it shows for every call it makes; no one else is told.
-    token: String,
-    /// What others may know it by: Chrome's `documentId`.
-    public: String,
-    ext: String,
-    kind: Kind,
-    /// The hidden view it is in, if not a tab.
-    view: Option<u64>,
-    tab: Option<TabId>,
-    /// Chrome's frame id: 0 for the main frame, a number of its own for
-    /// each other context (worlds cannot see each other to agree on one).
-    frame_id: u32,
-    url: String,
-}
 
 /// A hidden web view of an extension's: its background, popup or
 /// offscreen document.
@@ -230,9 +167,9 @@ pub struct Runtime {
     pages: HashMap<TabId, WebView>,
     /// Kept for the scheme handler it holds.
     _context: WebContext,
-    /// Proves a main-world context is an extension page: api.js carries it
-    /// only where it is injected, the extension's own origin.
-    secret: String,
+    /// Proves a main-world context is a page of the extension it names:
+    /// api.js carries it only on that extension's own origin.
+    secrets: Secrets,
     loaded: Vec<Loaded>,
     views: Vec<ExtView>,
     next_view: u64,
@@ -264,29 +201,6 @@ pub struct Runtime {
     next_notification: u64,
     popup: Option<u64>,
     first_views_before: bool,
-}
-
-/// Which content manager, and which script world of it, a script message
-/// came through. WebKit decides that, not the script.
-#[derive(Clone)]
-enum Origin {
-    /// The page's own world in a tab, which any web page can reach.
-    Tab(TabId),
-    /// An extension's isolated world in a tab (its content scripts), by the
-    /// world's name.
-    Content(TabId, String),
-    View(u64),
-}
-
-impl Origin {
-    /// Whether `context` is the one this origin registered.
-    fn owns(&self, context: &Context) -> bool {
-        match self {
-            Origin::Tab(tab) => context.tab == Some(*tab) && context.kind != Kind::Content,
-            Origin::Content(tab, _) => context.tab == Some(*tab) && context.kind == Kind::Content,
-            Origin::View(serial) => context.view == Some(*serial),
-        }
-    }
 }
 
 /// Runs `f` with the engine's runtime taken out, so both can be borrowed;
@@ -422,7 +336,7 @@ impl Runtime {
             managers: HashMap::new(),
             pages: HashMap::new(),
             _context: context,
-            secret: Token::random(),
+            secrets: Secrets::default(),
             loaded: Vec::new(),
             views: Vec::new(),
             next_view: 1,
@@ -530,7 +444,7 @@ impl Runtime {
             "id": loaded.id,
             "manifest": loaded.manifest.raw,
             "messages": serde_json::from_str::<Value>(&loaded.messages).unwrap_or(Value::Object(Map::new())),
-            "secret": if kind == Kind::Content { "" } else { self.secret.as_str() },
+            "secret": if kind == Kind::Content { "" } else { self.secrets.of(&loaded.id) },
             "world": if kind == Kind::Content { loaded.world.as_str() } else { "" },
             "kind": kind.name(),
             "lang": self.lang,
@@ -605,6 +519,7 @@ impl Runtime {
             id, dir, manifest, ..
         } = installed;
         info!(extension = %id, name = %manifest.name, "loading an extension");
+        self.secrets.make(&id);
         let messages = manifest::Locale::load(&dir, &self.lang, manifest.default_locale.as_deref()).json();
         let world = format!("ext-{id}");
         let mut loaded = Loaded {
@@ -1001,22 +916,15 @@ impl Runtime {
     /// Registers the context `hello` describes; its answer.
     fn hello(&mut self, origin: Origin, args: &Value) -> Result<Value, String> {
         let info = &args[0];
-        let ext = info["ext"].as_str().unwrap_or_default().to_owned();
-        let world = info["world"].as_str().unwrap_or_default();
-        let kind = Kind::from_name(info["kind"].as_str().unwrap_or_default()).ok_or("unknown context kind")?;
-        let loaded = self.loaded(&ext).ok_or("no such extension")?;
-        if let Origin::Content(_, named) = &origin {
-            // An isolated world is reachable only by what was injected
-            // into it, and WebKit says which world this message came from:
-            // not the page, whatever world the message claims.
-            if world != loaded.world || world != named || kind != Kind::Content {
-                return Err("wrong world".into());
-            }
-        } else if !world.is_empty() || kind == Kind::Content {
-            return Err("wrong world".into());
-        } else if info["secret"].as_str() != Some(self.secret.as_str()) {
-            return Err("not an extension page".into());
-        }
+        let claim = Claim::read(info)?;
+        let loaded = self.loaded(claim.ext).ok_or("no such extension")?;
+        let view = match origin {
+            Origin::View(serial) => self.view(serial).map(|v| v.ext.as_str()),
+            _ => None,
+        };
+        let secret = self.secrets.of(claim.ext);
+        claim.check(&origin, &Known { world: &loaded.world, secret, view })?;
+        let (ext, kind) = (claim.ext.to_owned(), claim.kind);
         let url = info["url"].as_str().unwrap_or_default().to_owned();
         let (view, tab, kind) = match origin {
             Origin::View(serial) => {
