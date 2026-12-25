@@ -69,7 +69,9 @@ Speech goes to Whisper's `base.en` model in
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp), which is in the image
 and understands English. It starts when you first say something and stops ten
 minutes after the last time. The microphone is only on while the button says
-**Mic On**.
+**Mic On**. Every account can have speech written down by it. None can make it
+load another model, because its request for that is taken out of the build, and
+systemd holds its address whether it runs or not.
 
 ## Using another server
 

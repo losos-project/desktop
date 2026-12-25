@@ -4,7 +4,7 @@
 # A request typed into the pill has to reach that server and its steps the
 # desktop, Stop has to end the agent in the middle of a request, guide mode
 # has to refuse input, and Whisper has to write down speech without the
-# network. An account may ask the model and change none.
+# network. An account may ask both models and change neither.
 #
 # cage stands in for a seat and a login, as in terminal.nix: derisk runs as a
 # window of it, the way it runs nested during development.
@@ -109,10 +109,10 @@
         machine.screenshot("skydive")
 
     with subtest("an account may ask the model, and change no model"):
-        def status(request):
+        def status(request, port=11434):
             return machine.succeed(
                 "runuser -u alice -- curl -s -o /dev/null -w '%{http_code}'"
-                f" --max-time 800 http://localhost:11434{request}"
+                f" --max-time 800 http://localhost:{port}{request}"
             )
         assert status("/v1/models") == "200"
         assert status("/v1/chat/completions -d '{}'") == "200"
@@ -155,5 +155,6 @@
         )
         assert "what you can do for your country" in said, said
         machine.succeed("systemctl is-active skydive-whisper-server.service")
+        assert status("/load -F model=/etc/passwd", port=8178) == "404"
   '';
 }
