@@ -7,11 +7,11 @@
 //! into, so the install that follows is an ordinary update: sysupdate reads
 //! SHA256SUMS from the channel, downloads the newest UKI and both /usr halves,
 //! writes the halves into one slot, relabels them with the version, and puts
-//! the UKI on the ESP. Everything else -- root, /home, swap -- is made by the
-//! installed system's first boot, as it is for an image written with dd,
-//! unless the person asked for a PIN at startup: then the installer makes
-//! them itself once the download is done, root encrypted
-//! ([`crate::encrypt`]).
+//! the UKI on the ESP. Everything else -- root, /home, swap -- the installer
+//! makes once the download is done, with Flathub's catalogue in root
+//! ([`crate::catalogue`]), root encrypted when the person asked for a PIN
+//! ([`crate::encrypt`]). With none of these, the installed system's first
+//! boot makes them, as it does for an image written with dd.
 //!
 //! Online, the installer pulls the release artifact for the ISO's version
 //! directly from GHCR with oras. The artifact carries the signed manifest and
@@ -45,6 +45,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::busy::{forget_partitions, let_go};
+use crate::catalogue::Catalogue;
 use crate::choice::Choice;
 use crate::encrypt;
 use crate::github;
@@ -92,6 +93,8 @@ pub struct Plan {
     pub encrypt: Option<(encrypt::Layout, Pin)>,
     /// The other disks `/home` is spread over, when more than one was picked.
     pub spread: Option<Spread>,
+    /// Flathub's catalogue, for the new system's root.
+    pub catalogue: Option<Catalogue>,
 }
 
 /// A PIN, kept out of every `{:?}` a plan is printed with.
@@ -110,6 +113,7 @@ impl Plan {
         Step::ALL
             .into_iter()
             .filter(|s| match s {
+                Step::Catalogue => self.catalogue.is_some(),
                 Step::Encrypt => self.encrypt.is_some(),
                 Step::Spread => self.spread.is_some(),
                 _ => true,
@@ -144,6 +148,7 @@ pub enum Step {
     Partition,
     Mount,
     Download,
+    Catalogue,
     Encrypt,
     Spread,
     Finish,
@@ -151,10 +156,11 @@ pub enum Step {
 
 impl Step {
     /// Every step there is; [`Plan::steps`] says which an install takes.
-    pub const ALL: [Step; 6] = [
+    pub const ALL: [Step; 7] = [
         Step::Partition,
         Step::Mount,
         Step::Download,
+        Step::Catalogue,
         Step::Encrypt,
         Step::Spread,
         Step::Finish,
@@ -166,6 +172,7 @@ impl Step {
             Step::Partition => "Partitioning the disk",
             Step::Mount => "Mounting the new boot partition",
             Step::Download => "Downloading and writing the system",
+            Step::Catalogue => "Fetching the Store's catalogue",
             Step::Encrypt => "Encrypting the system's data",
             Step::Spread => "Joining the disks",
             Step::Finish => "Finishing",
@@ -314,6 +321,8 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
     // Every disk before the first is erased, so that one that is in use, or
     // is another disk by now, leaves them all as they were.
     plan.disks.unchanged(Path::new("/sys"))?;
+    // What an installer that crashed left has the disk's new /usr mounted.
+    Catalogue::clear(&plan.work, events);
     let_go(&plan.disks.nodes(), events)?;
     forget_partitions(&disk, events)?;
     let definitions = format!("--definitions={}", plan.repart_definitions.display());
@@ -380,8 +389,13 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
         let program = program.to_string_lossy().into_owned();
         command(&program, &[disk.as_str()], false, events)?;
     }
-    // After the download, whose scratch partition is in the space root,
-    // /home and swap are about to take, and is gone by now.
+    // From here on, after the download, whose scratch partition is in the
+    // space root, /home and swap are about to take, and is gone by now.
+    if let Some(catalogue) = &plan.catalogue {
+        step(Step::Catalogue);
+        let alone = plan.encrypt.is_none() && plan.spread.is_none();
+        catalogue.seed(&disk, &plan.work, alone, events);
+    }
     if let Some((layout, pin)) = &plan.encrypt {
         step(Step::Encrypt);
         let key = encrypt::run(layout, &disk, &plan.work, &pin.0, events)?;
@@ -392,6 +406,7 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
         spread.join(&disk, &table, &plan.work, plan.encrypt.is_none(), events)?;
     }
     step(Step::Finish);
+    Catalogue::clear(&plan.work, events);
     command("sync", &[], false, events)?;
     Ok(())
 }

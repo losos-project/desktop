@@ -291,8 +291,8 @@ in
           losos.baseUrl
           "--local-source"
           releaseDisk
-          # Root, /home and swap, for an install that asks for a PIN at
-          # startup (docs/installer.md, "Asking for a PIN at startup").
+          # Root, /home and swap, for an install that makes them itself
+          # (docs/installer.md, "The Store's catalogue").
           "--root-definitions"
           losos.rootDefinitions
           "--swap"

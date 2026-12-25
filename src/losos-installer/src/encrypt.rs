@@ -1,10 +1,11 @@
 //! Root, encrypted, unlocked by the PC's TPM once the person types a PIN at
 //! every start (docs/installer.md, "Asking for a PIN at startup").
 //!
-//! Without it, the installed system's first boot makes root, /home and swap
-//! from its own repart definitions, and root is plain ext4: a person's home
-//! is encrypted by systemd-homed, but /var is not, and the machines' disks
-//! are in it. With it, the installer makes those three partitions itself,
+//! Without it, root is plain ext4, which the installer makes with /home and
+//! swap when it has a catalogue for it ([`crate::catalogue`]) and the first
+//! boot otherwise: a person's home is encrypted by systemd-homed, but /var is
+//! not, and the machines' disks are in it. With it, the installer always
+//! makes those three partitions,
 //! once the download is done and its scratch partition is gone, from the
 //! same definitions plus one drop-in that makes root LUKS2 locked to the
 //! TPM, and swap from the same losos-swap. First boot then finds every

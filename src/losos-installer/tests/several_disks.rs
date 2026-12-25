@@ -90,6 +90,7 @@ fn an_install_among_stand_ins() {
         local: None,
         bios_boot: None,
         encrypt: None,
+        catalogue: None,
     };
     let (events, said) = mpsc::channel();
     install::run(&plan, &events);
