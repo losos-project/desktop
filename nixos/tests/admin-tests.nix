@@ -7,4 +7,6 @@
   shares-add = pkgs.testers.runNixOSTest (import ./shares-add.nix { inherit common; });
   # losos-adblock takes lists, exceptions and DNS servers of one's own.
   adblock-own = pkgs.testers.runNixOSTest ./adblock-own.nix;
+  # Schizo mode's reboot waits for root's shutdown locks, and no one else's.
+  schizo-reboot = pkgs.testers.runNixOSTest ./schizo-reboot.nix;
 }
