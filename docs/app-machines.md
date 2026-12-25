@@ -174,14 +174,21 @@ contents to the host:
 - The apps are installed again from Flathub. They are not copied, because
   their launchers would run on the host, and nothing in a machine is trusted
   with that. Any that Flathub no longer has are listed in
-  `~/.local/state/losos/flatpak-not-installed`.
+  `~/.local/state/losos/flatpak-not-on-flathub`.
 - Each app's data goes to `~/.var/app`, along with the permissions you
   changed. Data the host already had for the app moves to `~/.var/app.before`.
 - Files in the machine's home folder go to `~/From the Flatpak machine`.
 
 The machine then leaves the Machines app, but its disk stays in libvirt's
-`default` pool until you delete it. If the machine is running at sign-in, all
-of this waits for the next one.
+`default` pool until you delete it. If the machine is running at sign-in, or
+Flathub does not answer, all of this waits for the next one, and the machine
+is left as it is.
+
+If the network goes away half way, your data still comes over. The apps that
+could not be installed are listed in
+`~/.local/state/losos/flatpak-not-installed` and tried again at every later
+sign-in, until each is installed or turns out to be gone from Flathub. If you
+have Flathub disabled, that is all of them, and they come once you enable it.
 
 ## Testing
 
@@ -193,4 +200,5 @@ is killed.
 `.github/workflows/app-machines.yml` runs it on a runner with KVM.
 `nixos/tests/flatpak-apps.nix` opens an app the way the image does, and
 `nixos/tests/flatpak-leave-machine.nix` moves apps out of a stand-in for the
-Flatpak machine.
+Flatpak machine. `nixos/tests/flatpak-leave-offline.nix` tries the same without
+a network and with one that goes away, and needs no virtual machine.

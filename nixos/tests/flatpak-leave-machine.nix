@@ -6,7 +6,8 @@
 # The machine is a stand-in, a BusyBox with QEMU's agent and a home folder,
 # made from the same template as far as its description says. It runs under
 # TCG (machines.nix says why). There is no Flathub, so `flatpak` on both
-# sides is a stand-in too, and records what it is asked to install.
+# sides is a stand-in too, and records what it is asked to install. A network
+# that goes away half way is flatpak-leave-offline.nix's.
 { ... }:
 
 {
@@ -82,6 +83,8 @@
         (final: _: {
           losos-app-machine.flatpak = final.writeShellScriptBin "flatpak" ''
             case $1 in
+              remotes) echo flathub ;;
+              remote-ls) [ ! -e ~/offline ] && echo org.example.One ;;
               info) grep -qx "$2" ~/installed 2> /dev/null ;;
               install) echo "''${@: -1}" >> ~/installed ;;
             esac
@@ -151,6 +154,12 @@
         "echo older > /home/alice/.var/app/org.example.One/older",
         "chown -R alice:users /home/alice/.var",
     )
+
+    with subtest("without Flathub the machine is left as it is"):
+        machine.succeed("touch /home/alice/offline", leave)
+        assert "shut off" in machine.succeed(f"{virsh} domstate flatpak")
+        machine.fail("test -e /home/alice/installed")
+        machine.succeed("rm /home/alice/offline")
 
     with subtest("the apps, their data and the person's files come over"):
         try:

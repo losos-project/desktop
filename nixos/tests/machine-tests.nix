@@ -27,9 +27,10 @@ in
   # it back to the host, and it stops when idle (portal-machine.nix).
   portal-machine = run ./portal-machine.nix;
   # A Flatpak app opened by its launcher runs in a libkrun machine of
-  # its own, and what the Flatpak machine had comes to the host once
-  # (flatpak-apps.nix).
+  # its own, and what the Flatpak machine had comes to the host once, after
+  # an offline sign-in too (flatpak-apps.nix).
   flatpak-apps = run ./flatpak-apps.nix;
+  flatpak-leave-offline = import ./flatpak-leave-offline.nix { inherit pkgs; };
   flatpak-leave-machine = run ./flatpak-leave-machine.nix;
   # The games machine's template lists both launchers, so the palette
   # offers them before the machine has ever run (games-machine.nix).
