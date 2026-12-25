@@ -3,7 +3,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- Joining this computer to a company's LosOS Login, or taking it out,
      changes who may log in to it, so it asks an administrator of the
-     computer every time (src/service.rs). -->
+     computer every time (src/service/caller.rs). -->
 <policyconfig>
   <vendor>LosOS</vendor>
   <action id="org.losos.login-bridge.join">
