@@ -14,6 +14,8 @@
 # libraries crossed into the machine again for every program that loads them.
 # Another patch has the host give a machine its memory 2 MiB at a time, not
 # 4 KiB. A kernel that starts fills 16 MiB for each GiB of memory it has.
+# The last one has a machine wait until its kernel knows its input and output
+# by name. One that starts fast was sooner, and what its app said was lost.
 #
 # A machine may be given the graphics card (docs/app-machines.md), whose
 # commands virglrenderer takes from it: Venus alone, which passes Vulkan on.
@@ -53,6 +55,7 @@ let
           ../patches/libkrun-app-machines.patch
           ../patches/libkrun-no-channels.patch
           ../patches/libkrun-huge-pages.patch
+          ../patches/libkrun-early-output.patch
         ];
       });
   patched = (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {
