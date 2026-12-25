@@ -9,29 +9,10 @@
 }:
 
 let
-  # The component sources, at the commits flake.lock pins (sources.nix).
-  sources = import ../pkgs/sources.nix;
-
-  # Danube's sources as the machine builds them, laid out as the paths in
-  # Cargo.toml expect: the browser at src/danube, the mcsapi crates it
-  # reaches by path at components/mcsapi, and the crates of Cargo.lock
+  # Danube's sources as the machine builds them, and the crates they need
   # vendored, so the build needs no network and is the release's own pins.
-  danubeSrc = lib.fileset.toSource {
-    root = ../..;
-    fileset = ../../src/danube;
-  };
-  vendor = pkgs.rustPlatform.importCargoLock {
-    lockFile = ../../src/danube/Cargo.lock;
-    # The window is gpui, which Cargo.lock takes from a pinned git revision
-    # of Zed rather than from crates.io. allowBuiltinFetchGit fetches the
-    # other git pins with Nix's own fetcher; Zed gets a hash, so that
-    # fetchgit takes the one commit with depth 1 rather than every branch,
-    # tag and pull request of a repository that is most of a gigabyte.
-    # One crate's name stands for the repository, and a new Zed revision
-    # in Cargo.lock moves the hash (the build prints the one it got).
-    allowBuiltinFetchGit = true;
-    outputHashes."gpui-0.2.2" = "sha256-qllXMPGCBVKY14MwcClqGEVAB36nJY+3/CF2MBe2IRw=";
-  };
+  danube = import ../pkgs/danube-source.nix { inherit (pkgs) lib runCommand; };
+  vendor = pkgs.rustPlatform.importCargoLock danube.cargoLock;
 
   # losos-guest-run for this machine: the one script the LosOS guest and the
   # tools CD install, with the user and the waypipe socket named. The socket
@@ -77,18 +58,18 @@ let
     # again.
     build=/var/lib/losos-danube
     mkdir -p "$build"
-    cp -a "$cdpath/src" "$cdpath/components" "$cdpath/vendor" "$build/"
-    mkdir -p "$build/src/danube/.cargo"
+    cp -a "$cdpath/workspace" "$cdpath/vendor" "$build/"
+    mkdir -p "$build/workspace/.cargo"
     # The vendored sources name the crates.io mirror and each git revision
     # (Zed's gpui) as replaced by one directory: the one config nix wrote
     # for them, with its placeholder directory pointed at the CD's copy.
     sed "s|cargo-vendor-dir|$build/vendor|g" "$build/vendor/.cargo/config.toml" \
-      > "$build/src/danube/.cargo/config.toml"
-    CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --release \
-      --manifest-path "$build/src/danube/Cargo.toml"
-    install -m 0755 "$build/target/release/danube" /usr/local/bin/danube
+      > "$build/workspace/.cargo/config.toml"
+    CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR="$build/target" cargo build --offline --profile danube \
+      --manifest-path "$build/workspace/Cargo.toml"
+    install -m 0755 "$build/target/danube/danube" /usr/local/bin/danube
     # The Global Privacy Control extension, alone in WebKit's extension directory.
-    install -Dm 0755 "$build/target/release/libdanube_gpc.so" /usr/local/lib/danube/libdanube_gpc.so
+    install -Dm 0755 "$build/target/danube/libdanube_gpc.so" /usr/local/lib/danube/libdanube_gpc.so
     install -Dm 0644 "$cdpath/org.losos.Danube.desktop" /usr/local/share/applications/org.losos.Danube.desktop
     install -Dm 0644 "$cdpath/org.losos.Danube.svg" /usr/local/share/icons/hicolor/scalable/apps/org.losos.Danube.svg
 
@@ -120,14 +101,13 @@ let
   # vendored crates the browser builds from. Attached once; cloud-init
   # runs this CD's user-data once per instance-id.
   cdTree = pkgs.runCommand "losos-danube-cd-tree" { } ''
-    mkdir -p $out/src $out/components
+    mkdir $out
     install -m 0644 ${userData} $out/user-data
     install -m 0644 ${metaData} $out/meta-data
     install -m 0755 ${guestRun} $out/losos-guest-run
     install -m 0644 ${../pkgs/danube/org.losos.Danube.desktop} $out/org.losos.Danube.desktop
     install -m 0644 ${../pkgs/danube/danube.svg} $out/org.losos.Danube.svg
-    cp -r ${danubeSrc}/src/danube $out/src/danube
-    cp -r ${sources.mcsapi} $out/components/mcsapi
+    cp -r ${danube.src} $out/workspace
     cp -r ${vendor} $out/vendor
   '';
 in

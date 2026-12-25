@@ -6,12 +6,14 @@ description = "The LosOS web browser: WPE WebKit drawn inside an mcsapi window"
 license = "AGPL-3.0-or-later"
 
 [dependencies]
-danube-sandbox.workspace = true
-libc.workspace = true
-miette.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
+danube-sandbox = { path = "../danube-sandbox" }
+libc = "0.2"
+# Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
+# failures are reported by miette, as in every LosOS program.
+miette = { version = "7.6.0", features = ["fancy"] }
+thiserror = "2"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 serde_json = "1"
 # Extensions: a Chrome-style id is the SHA-256 of the manifest's key (or
 # name), and a zip's entries are deflated. Only the zip crate's deflate,
@@ -48,13 +50,11 @@ async-channel = { version = "2", default-features = false }
 authenticator = { version = "0.5", default-features = false, features = ["crypto_rust"] }
 serde_cbor = "0.11"
 psl = "2"
-# The mcsapi crates, in the mcsapi repository: a checkout of it at
-# components/mcsapi is what this relative path reaches when danube is built
-# by cargo here. The flake's own build (nixos/pkgs/danube.nix) substitutes
-# the store path the mcsapi flake input fetched to before cargo reads this
-# manifest.
-mcsapi-components-gpui = { path = "../../../../components/mcsapi/crates/mcsapi-components-gpui", features = ["gpui"] }
-mcsapi-theme = { path = "../../../../components/mcsapi/crates/mcsapi-theme" }
+# The mcsapi crates, at the revision flake.lock pins mcsapi at, so the window
+# draws with the same components and theme files as derisk.
+# tools/update-lockfiles moves both.
+mcsapi-components-gpui = { git = "https://github.com/losos-project/mcsapi", rev = "364b7e623df9a245e7af02b4d6b6c33f2fc704bb", features = ["gpui"] }
+mcsapi-theme = { git = "https://github.com/losos-project/mcsapi", rev = "364b7e623df9a245e7af02b4d6b6c33f2fc704bb" }
 
 [build-dependencies]
 pkg-config = "0.3"
