@@ -31,7 +31,7 @@ done
 exec "$TOOLS/podman" "${new[@]}"
 P
 chmod +x "$other/podman"
-inner=$(dirname "$(sed -n 's/^exec "\?\([^" ]*\)"\?.*/\1/p' "$(command -v flatpak)" | tail -n 1)")
+inner=$(dirname "$(grep -ao '/nix/store/[^" ]*/bin/losos-app-machine' "$(command -v flatpak)" | tail -n 1)")
 echo "launcher in $inner"; ls -A "$inner"
 wrapped=$(ls "$inner"/.losos-app-machine-wrapped)
 app_with() { LOSOS_APP_MACHINE_TOOLS=$other "$wrapped" flatpak run "$app"; }
