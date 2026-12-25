@@ -830,9 +830,12 @@ jobs:
       # Never cancel. A newer commit may cancel the build; an upload that
       # has already started still publishes that commit.
       # A push's run is a nightly too, so it and the day's nightly wait for
-      # each other: both may be publishing the same commit.
+      # each other: both may be publishing the same commit. `queue: max` keeps
+      # everyone waiting in the queue. Without it only the last to come waits:
+      # a run's `publish` cancelled the `push` of the day's nightly.
       group: ci-publish-${{ github.ref }}-${{ inputs.cadence || 'nightly' }}
       cancel-in-progress: false
+      queue: max
     needs: [flake, start]
     if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped' && needs.start.result == 'success' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
     runs-on: ubuntu-24.04
