@@ -1,0 +1,80 @@
+diff --git a/src/vmm/src/builder.rs b/src/vmm/src/builder.rs
+index 72831f1..028d52f 100644
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -90,7 +90,7 @@ use polly::event_manager::{Error as EventManagerError, EventManager};
+ use utils::eventfd::EventFd;
+ use utils::worker_message::WorkerMessage;
+ #[cfg(all(target_arch = "x86_64", not(feature = "efi"), not(feature = "tee")))]
+-use vm_memory::mmap::MmapRegion;
++use vm_memory::mmap::{FromRangesError, MmapRegion, MmapRegionError};
+ use vm_memory::Address;
+ use vm_memory::Bytes;
+ #[cfg(not(feature = "aws-nitro"))]
+@@ -1433,6 +1433,46 @@ pub struct PayloadConfig {
+     kernel_cmdline: Option<String>,
+ }
+ 
++/// Maps `ram` so that the host can back it with huge pages, and `shm` as it
++/// comes. KVM maps a huge page as one only where its address on the host and
++/// in the guest are equally far from a multiple of its size.
++fn with_huge_pages(
++    ram: &[(GuestAddress, usize)],
++    shm: &[(GuestAddress, usize)],
++) -> std::result::Result<GuestMemoryMmap, FromRangesError> {
++    const HUGE: usize = 2 << 20;
++    let prot = libc::PROT_READ | libc::PROT_WRITE;
++    let flags = libc::MAP_ANONYMOUS | libc::MAP_NORESERVE | libc::MAP_PRIVATE;
++
++    let mut regions = Vec::new();
++    for &(guest, size) in ram {
++        // Safe because this maps new memory and gives back only what is
++        // outside of the region.
++        let region = unsafe {
++            let start = libc::mmap(std::ptr::null_mut(), size + HUGE, prot, flags, -1, 0);
++            if start == libc::MAP_FAILED {
++                return Err(MmapRegionError::Mmap(io::Error::last_os_error()).into());
++            }
++            let before = (guest.raw_value() as usize).wrapping_sub(start as usize) % HUGE;
++            let host = start.cast::<u8>().add(before);
++            if before > 0 {
++                libc::munmap(start, before);
++            }
++            libc::munmap(host.add(size).cast(), HUGE - before);
++            // Without huge pages the machine is only slower.
++            libc::madvise(host.cast(), size, libc::MADV_HUGEPAGE);
++            MmapRegion::build_raw(host, size, prot, flags)?
++        };
++        regions.push(GuestRegionMmap::new(region, guest));
++    }
++    for &(guest, size) in shm {
++        regions.push(GuestRegionMmap::new(MmapRegion::new(size)?, guest));
++    }
++    let regions: Option<Vec<_>> = regions.into_iter().collect();
++    let regions = regions.ok_or(FromRangesError::InvalidGuestRegion)?;
++    Ok(GuestMemoryMmap::from_regions(regions)?)
++}
++
+ pub fn create_guest_memory(
+     mem_size: usize,
+     vm_resources: &VmResources,
+@@ -1455,7 +1495,7 @@ pub fn create_guest_memory(
+     let (firmware_data, firmware_size) = (Some(EDK2_BINARY), Some(EDK2_BINARY.len()));
+ 
+     #[cfg(target_arch = "x86_64")]
+-    let (mut arch_mem_info, mut arch_mem_regions) = match payload {
++    let (mut arch_mem_info, arch_mem_regions) = match payload {
+         #[cfg(not(feature = "tee"))]
+         Payload::KernelMmap => {
+             let (kernel_guest_addr, kernel_size) =
+@@ -1512,9 +1552,7 @@ pub fn create_guest_memory(
+             .map_err(StartMicrovmError::ShmCreate)?;
+     }
+ 
+-    arch_mem_regions.extend(shm_manager.regions());
+-
+-    let guest_mem = GuestMemoryMmap::from_ranges(&arch_mem_regions)
++    let guest_mem = with_huge_pages(&arch_mem_regions, &shm_manager.regions())
+         .map_err(|e| StartMicrovmError::GuestMemoryMmap(format!("{e:?}")))?;
+ 
+     let (guest_mem, entry_addr, initrd_config, cmdline) =
