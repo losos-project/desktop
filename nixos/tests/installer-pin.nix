@@ -29,6 +29,7 @@ let
 in
 {
   testScript = ''
+    import json
     import re
 
     with subtest("a PC with a TPM is offered a PIN at startup"):
@@ -44,11 +45,15 @@ in
         root = machine.succeed("blkid -t TYPE=crypto_LUKS -o device /dev/vdb*").strip()
         machine.succeed("blkid -t TYPE=swap -o device /dev/vdb* | grep -q .")
         machine.succeed("lsblk -no PARTTYPENAME /dev/vdb | grep -qi 'linux home'")
-        dump = machine.succeed(f"${luks} luksDump {root}")
+        # The raw header, since the text luksDump prints leaves out a token's
+        # PIN when cryptsetup cannot find systemd's token plugins.
+        dump = machine.succeed(f"${luks} luksDump --dump-json-metadata {root}")
         print(dump)
-        assert dump.count("systemd-tpm2") == 1, "repart's slot without a PIN is still there"
-        assert re.search(r"tpm2-pin:\s+true", dump), dump
-        assert "systemd-recovery" in dump, dump
+        tokens = list(json.loads(dump)["tokens"].values())
+        tpm = [token for token in tokens if token["type"] == "systemd-tpm2"]
+        assert len(tpm) == 1, "repart's slot without a PIN is still there"
+        assert tpm[0].get("tpm2-pin") is True, dump
+        assert any(token["type"] == "systemd-recovery" for token in tokens), dump
 
     cryptsetup = "/run/current-system/systemd/lib/systemd/systemd-cryptsetup"
 
