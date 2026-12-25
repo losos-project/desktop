@@ -49,13 +49,18 @@ permissions:
 
 # Concurrency is per job as well as per run. One workflow group queued every
 # main run behind the previous one, so a superseded build held the next
-# commit for hours. A newer push or pull request cancels the build jobs it
-# replaces. The group is per job, so one run's jobs still run together. A run cadence.yml starts, the day's nightly among
-# them, is a different group and is not cancelled: a build takes about five
-# hours, and on a day with merges closer together than that no push's run
-# lives to publish one. push and publish never cancel: an upload already
-# going is left to finish, and a weekly, a monthly and a yearly promotion can
-# upload at once.
+# commit for hours. The group is per job, so one run's jobs still run together.
+#
+# On main a job that has started finishes. A newer push's waits for it, and
+# takes the place of an older one's that was still waiting, so merges close
+# together leave one job waiting and not one each. When a push cancelled the
+# older run instead, a day of merges let hardly any build reach the end of its
+# VM tests: 39 of 43 runs on 25 December were cancelled. Only a pull request's
+# newer push cancels.
+#
+# A run cadence.yml starts, the day's nightly among them, is a different
+# group, so it waits for no push. push and publish have groups of their own:
+# a weekly, a monthly and a yearly promotion can upload at once.
 #
 # A job's group is only entered when the job starts, and `flake` starts after
 # `prebuild`, so a pull request's older run kept its flake check (up to six
@@ -92,7 +97,7 @@ jobs:
     # `android-desktop` and `docs` on every run and turned `ci` red.
     concurrency:
       group: ci-build-changes-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -150,7 +155,7 @@ jobs:
   prebuild:
     concurrency:
       group: ci-build-prebuild-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes]
     if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-24.04
@@ -391,7 +396,7 @@ jobs:
   flake:
     concurrency:
       group: ci-build-flake-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes, prebuild]
     # A `changes` a newer push cancelled can still have set its outputs. That
     # skipped `prebuild` and ran this job alone, which compiled everything
@@ -683,7 +688,7 @@ jobs:
         half: [0, 1]
     concurrency:
       group: ci-build-vm-tests-${{ matrix.half }}-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes, prebuild]
     if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-24.04
@@ -786,7 +791,7 @@ jobs:
   start:
     concurrency:
       group: ci-build-start-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes, prebuild]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
     runs-on: ubuntu-24.04
@@ -1105,7 +1110,7 @@ jobs:
   format:
     concurrency:
       group: ci-build-format-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes]
     if: needs.changes.outputs.format == 'true'
     runs-on: ubuntu-24.04
@@ -1165,7 +1170,7 @@ jobs:
   proxy:
     concurrency:
       group: ci-build-proxy-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes]
     if: needs.changes.outputs.proxy == 'true'
     runs-on: ubuntu-24.04
@@ -1198,7 +1203,7 @@ jobs:
   android:
     concurrency:
       group: ci-build-android-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes]
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-24.04
@@ -1261,7 +1266,7 @@ jobs:
   android-desktop:
     concurrency:
       group: ci-build-android-desktop-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes]
     if: needs.changes.outputs.android-desktop == 'true'
     runs-on: ubuntu-24.04
@@ -1334,7 +1339,7 @@ jobs:
   docs:
     concurrency:
       group: ci-build-docs-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes]
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-24.04
@@ -1374,7 +1379,7 @@ jobs:
   ci:
     concurrency:
       group: ci-build-ci-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
-      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes, prebuild, flake, vm-tests, start, format, proxy, android, android-desktop, docs]
     if: always()
     runs-on: ubuntu-24.04
