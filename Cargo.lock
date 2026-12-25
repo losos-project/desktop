@@ -4668,8 +4668,8 @@ dependencies = [
 name = "losos-filesd"
 version = "0.1.0"
 dependencies = [
- "libc",
  "miette",
+ "rustix",
  "tracing",
  "tracing-subscriber",
 ]
