@@ -245,17 +245,17 @@ fi
 # /limine.conf. BIOS does not look there; it reads /limine.conf, where
 # serial stays on and the graphical menu still starts.
 header() {
-  local serial=$1
+  local serial=$1 picture='boot():/limine/salmon.png'
   printf 'timeout: 3\n'
   if [ "$serial" = 1 ]; then
     printf 'serial: yes\n'
     printf 'serial_baudrate: 115200\n'
+  elif [ -n "$wallpaper_hash" ]; then
+    # Under Secure Boot Limine skips a picture that has no hash.
+    picture=$picture#$wallpaper_hash
   fi
   printf 'editor_enabled: yes\n'
-  if [ -n "$wallpaper_hash" ]; then
-    printf '# wallpaper %s\n' "$wallpaper_hash"
-  fi
-  printf 'wallpaper: boot():/limine/salmon.png\n'
+  printf 'wallpaper: %s\n' "$picture"
   printf 'wallpaper_style: centered\n'
   printf 'backdrop: 0a0e12\n'
   printf 'term_background: 800a0e12\n'

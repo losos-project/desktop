@@ -26,8 +26,15 @@ derisk's own, and they show on the desktop as windows like any machine's.
    from the person whose session is in front. It starts sys-portal if it
    is not running and passes the request on.
 4. In sys-portal, `losos-portal serve` puts the request to GTK's or
-   derisk's backend. A file chooser for a machine says which machine
-   asks in its title.
+   derisk's backend. When a machine asks, every dialog says which one,
+   before the app's name or in its title, as in `work: org.example.App`.
+
+An app in a machine gets a screenshot only when the person frames it, and
+changes the wallpaper only when they agree, each time. The machine's own
+frontend may have asked already, and may remember a yes for the app, but
+the host cannot take a machine's word for that. So the first screenshot of
+such an app can ask twice. A machine can make only a picture it sent the
+wallpaper, not one of the person's.
 
 The portals without a dialog stay where they were: the theme, which apps
 run in the background, and screen sharing's chooser, which needs the
@@ -39,6 +46,9 @@ sys-portal runs for the person in front. The relay shares their home and
 the folder their drives are mounted in into it, at the same paths as on
 the host. A file picked for an app on the host is just that file.
 
+So sys-portal can read and change everything in that home, and counts as
+the person. What it protects is the host and the other people on it.
+
 A machine sees none of the host's files. When the person picks a file
 for an app in a machine, the relay records that the machine may have it,
 and the machine's backend copies it in before the app hears of it. The
@@ -49,6 +59,13 @@ picked for it, and the relay does both as the person, so the kernel checks
 their own access. What one person picked for a machine counts only while
 that person is in front, and only for that machine: the relay knows it by
 its libvirt UUID, so a new machine under an old name starts with nothing.
+
+A file opened with **Open files read-only** ticked can be read by the
+machine and not written back. The last pick of a file counts, so an app that
+could write it before can't after that. When an app saves several files at once, the
+dialog asks only for the folder, so the names a machine gives for them must
+be plain names of files that are not hidden, or the request is refused. A
+machine cannot choose the folder a dialog opens in.
 
 A folder picked for an app in a machine is copied in whole, and it goes
 back the same way. A file the app saves or adds anywhere in the copy is
@@ -62,7 +79,11 @@ that person is the one in front.
 
 A picture an app in a machine makes the wallpaper goes the other way:
 the relay copies it to `~/.cache/losos-portal/uploads` on the host, where
-derisk takes it from.
+derisk takes it from. It takes up to 256 MiB, and keeps only the last
+picture of each machine.
+
+A machine can have 16 requests at the relay at once, which leaves room for
+the host's own and the other machines'.
 
 ## Lazy
 

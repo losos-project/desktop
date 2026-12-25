@@ -51,6 +51,10 @@ in
           machine.succeed("udevadm settle")
           machine.succeed("test -e /dev/vdb1")
           machine.succeed('test "$(lsblk --noheadings --nodeps --output PKNAME "$(readlink -f /dev/disk/by-loader/swap)")" = vda')
+          # udisks is told the same, and leaves the other disk alone.
+          for disk in ["vda", "vda1"]:
+              machine.succeed(f"udevadm info --query=property --name=/dev/{disk} | grep -qx UDISKS_SYSTEM=1")
+          machine.fail("udevadm info --query=property --name=/dev/vdb | grep -q UDISKS_SYSTEM")
           # The boot that matters is the next one, with both disks there from
           # the start; the last subtest checks it.
 

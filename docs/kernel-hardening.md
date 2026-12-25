@@ -62,7 +62,8 @@ no word a boot loader could add to undo it. `sig_enforce` is an enable-only
 switch: once on, nothing turns it off. And the command line is built into
 the UKI, which Limine's menu entries start without arguments ([Boot
 loader](boot-loaders.md#the-menu)), so the menu as written puts no other one
-in its place. Its editor can, as Not done below says. Confidentiality mode would also stop root from reading
+in its place. With Secure Boot off its editor can, as Not done below says.
+Confidentiality mode would also stop root from reading
 kernel memory through perf, kprobes, tracefs and BPF. That takes profilers
 and tracing away from anyone developing on the machine, and the gain only
 matters once root is the attacker and the boot chain is signed.
@@ -131,8 +132,9 @@ Linux privilege escalation bugs have gone through it.
   a command line of anyone's choosing. A BIOS machine has no Secure Boot to
   turn on, so there the editor is always this open. With [Secure
   Boot](secure-boot.md) on and LosOS's key enrolled, the firmware and shim
-  refuse a boot loader or UKI that key did not sign; whether Limine also
-  refuses an unsigned kernel from an edited entry has not been checked yet.
+  refuse a boot loader or UKI that no trusted key signed, and
+  [Limine](secure-boot.md#while-secure-boot-is-on) has no editor and starts
+  nothing but EFI programs, which they check.
 - **The pre-boot DMA window.** `efi=disable_early_pci_dma` would clear bus
   mastering on PCI bridges before the kernel's IOMMU takes over. It is left
   off because the kernel's own help for it warns that it breaks some

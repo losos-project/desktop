@@ -14,11 +14,32 @@
 #   which makes it a key slot of the home area: it logs in and unlocks;
 # - a fingerprint yields no key, so it unlocks the lock screen and answers
 #   polkit, but never logs anyone in;
-# - a verification code is a second step after the password at login.
+# - a verification code is a second step after the password at login, on
+#   derisk's login screen and on a text console alike.
 { config, lib, ... }:
 
 let
   fprintd = config.services.fprintd.package;
+
+  # Verification codes at login, for whoever turned them on in Settings
+  # (~/.google_authenticator); nobody else is asked (allowNullOTP). NixOS
+  # runs pam_systemd_home once early when this is on, so the home area is
+  # open by the time the module reads the file inside it. Unlocking a
+  # session already running does not ask again.
+  codes = {
+    googleAuthenticator = {
+      enable = true;
+      allowNullOTP = true;
+    };
+    # A wrong or empty password ends the login there. Without this it went
+    # on to ask for a code, of people who never turned codes on, too.
+    rules.auth.systemd_home-early.control = lib.mkForce "requisite";
+    # With codes on, NixOS also runs pam_unix early, without try_first_pass,
+    # and it would ask a homed user for their password a second time. Every
+    # person here is a homed record, which pam_systemd_home authenticates;
+    # pam_unix has nobody left to log in.
+    unixAuth = false;
+  };
 in
 {
   # fprintd and its PAM module. NixOS then puts pam_fprintd first in every
@@ -31,8 +52,12 @@ in
   security.pam.services = {
     # Logins: the console's and derisk's. derisk-setup and the greeter's own
     # session authenticate nobody.
-    login.fprintAuth = false;
-    derisk-login.fprintAuth = false;
+    login = codes // {
+      fprintAuth = false;
+    };
+    derisk-login = codes // {
+      fprintAuth = false;
+    };
     derisk-setup.fprintAuth = false;
     derisk-greeter.fprintAuth = false;
 
@@ -49,21 +74,6 @@ in
       auth     required  ${fprintd}/lib/security/pam_fprintd.so
       account  include   derisk
     '';
-
-    # Verification codes at login, for whoever turned them on in Settings
-    # (~/.google_authenticator); nobody else is asked (allowNullOTP). NixOS
-    # runs pam_systemd_home once early when this is on, so the home area is
-    # open by the time the module reads the file inside it. Unlocking a
-    # session already running does not ask again.
-    derisk-login.googleAuthenticator = {
-      enable = true;
-      allowNullOTP = true;
-    };
-    # With codes on, NixOS also runs pam_unix early, without try_first_pass,
-    # and it would ask a homed user for their password a second time. Every
-    # person here is a homed record, which pam_systemd_home authenticates;
-    # pam_unix has nobody left to log in.
-    derisk-login.unixAuth = false;
   };
 
   # The password age derisk writes into homed records: at first-boot setup

@@ -1,0 +1,40 @@
+--- a/common/lib/config.c
++++ b/common/lib/config.c
+@@ -488,9 +488,7 @@
+ int init_config(size_t config_size) {
+     config_b2sum += sizeof(CONFIG_B2SUM_SIGNATURE) - 1;
+ 
+-    if (memcmp((void *)config_b2sum, CONFIG_B2SUM_EMPTY, 128) == 0) {
+-        secure_boot_active = false;
+-    } else {
++    if (memcmp((void *)config_b2sum, CONFIG_B2SUM_EMPTY, 128) != 0) {
+         editor_enabled = false;
+ 
+         uint8_t out_buf[BLAKE2B_OUT_BYTES];
+--- a/common/menu.c
++++ b/common/menu.c
+@@ -1719,9 +1719,6 @@
+ #if defined (UEFI)
+     char *measured_boot_str = config_get_value(NULL, 0, "MEASURED_BOOT");
+     measured_boot = measured_boot_str != NULL && strcmp(measured_boot_str, "yes") == 0;
+-    if (secure_boot_active) {
+-        measured_boot = true;
+-    }
+     // Cannot do measured boot without a TPM/CC interface.
+     if (!tpm_present()) {
+         measured_boot = false;
+@@ -2431,6 +2428,14 @@
+         panic(true, "Boot protocol not specified for this entry");
+     }
+ 
++    // Nothing signs limine.conf, a hash written in it included. What `efi`
++    // starts is checked by LoadImage(). The protocols that load a kernel here
++    // check nothing, and LosOS uses none of the others.
++    if (secure_boot_active
++     && strcmp(proto, "efi") && strcmp(proto, "uefi") && strcmp(proto, "efi_chainload")) {
++        panic(true, "Secure Boot is on: only protocol `efi` can start, not `%s`.", proto);
++    }
++
+     if (!strcmp(proto, "limine")) {
+         limine_load(config, cmdline);
+     } else if (!strcmp(proto, "linux")) {
