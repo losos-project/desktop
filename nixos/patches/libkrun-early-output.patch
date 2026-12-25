@@ -1,0 +1,72 @@
+diff --git a/src/init_blob/init/init.c b/src/init_blob/init/init.c
+index 1d61ae8..03fa0c6 100644
+--- a/src/init_blob/init/init.c
++++ b/src/init_blob/init/init.c
+@@ -1104,8 +1104,52 @@ int reopen_fd(int fd, char *path, int flags)
+     return 0;
+ }
+ 
++// The ports that have the name of an output or the input.
++static int count_ports()
++{
++    DIR *ports_dir = opendir("/sys/class/virtio-ports");
++    if (ports_dir == NULL) {
++        return 0;
++    }
++
++    int ports = 0;
++    char path[512];
++    char name[16];
++    struct dirent *entry = NULL;
++    while ((entry = readdir(ports_dir))) {
++        snprintf(path, sizeof(path), "/sys/class/virtio-ports/%s/name",
++                 entry->d_name);
++        FILE *file = fopen(path, "r");
++        if (file == NULL) {
++            continue;
++        }
++        if (fgets(name, sizeof(name), file) != NULL &&
++            strncmp(name, "krun-std", 8) == 0) {
++            ports++;
++        }
++        fclose(file);
++    }
++    closedir(ports_dir);
++    return ports;
++}
++
++// The kernel learns the names from the host while it goes on, so a machine
++// that starts fast gets here first. What the program writes would be lost.
++static void wait_for_ports()
++{
++    const char *pipes = getenv("KRUN_PIPES");
++    int wanted = pipes ? atoi(pipes) : 0;
++
++    for (int i = 0; i < 5000 && count_ports() < wanted; i++) {
++        usleep(1000);
++    }
++    unsetenv("KRUN_PIPES");
++}
++
+ int setup_redirects()
+ {
++    wait_for_ports();
++
+     DIR *ports_dir = opendir("/sys/class/virtio-ports");
+     if (ports_dir == NULL) {
+         printf("Unable to open ports directory!\n");
+diff --git a/src/vmm/src/builder.rs b/src/vmm/src/builder.rs
+index 028d52f..15e571e 100644
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -2094,6 +2094,10 @@ fn autoconfigure_console_ports(
+             ));
+         }
+ 
++        // How many ports the first program in the machine waits for.
++        vmm.kernel_cmdline
++            .insert_str(format!("KRUN_PIPES={}", ports.len() - 1))?;
++
+         Ok(ports)
+     }
+ }
