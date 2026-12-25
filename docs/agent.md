@@ -95,9 +95,15 @@ it. Each connection goes to the host over vsock, to a port numbered after the
 machine's address. There, `losos-agent-machine tools` runs in your session and
 accepts connections from your machine alone, by the kernel-stamped address. It
 passes `state`, `dispatch`, `ask`, `tree`, `find`, `act`, `screenshot` and
-`input` to derisk, which still asks you on screen before anything destructive.
-It refuses menus, widgets, palette data and `choose`, which would let the
-machine put things on the desktop that look like the system's own.
+`input` to derisk. While your session is unlocked, the Agent can therefore see
+your screen, and click and type in your windows, a terminal included. derisk
+asks you on screen only before logging out, restarting or powering off. It
+does not ask before other actions, such as deleting a file. Each request's
+method, though not its contents, is in your journal, under
+`losos-agent-tools.service`.
+
+The channel refuses menus, widgets, palette data and `choose`, which would let
+the machine put things on the desktop that look like the system's own.
 
 `src/losos-agent-machine` is both ends of all three channels.
 `nixos/guest/agent.nix` is the machine and `nixos/modules/agent.nix` the

@@ -54,9 +54,9 @@ pub fn tools_port(cid: u32) -> u32 {
 /// The requests the machine may send derisk's agent socket: the ones
 /// `derisk mcp` offers as tools. Looking at the desktop and its
 /// accessibility tree, pointer and keyboard input, and actions, of which
-/// derisk has the person confirm any destructive one on screen. Not menus,
-/// widgets, palette data or `choose`, which would let the machine put
-/// things on the desktop that look like the system's.
+/// derisk has the person confirm logging out, restarting and powering off
+/// alone. Not menus, widgets, palette data or `choose`, which would let the
+/// machine put things on the desktop that look like the system's.
 pub const DESKTOP_METHODS: &[&str] = &[
     "state",
     "dispatch",
