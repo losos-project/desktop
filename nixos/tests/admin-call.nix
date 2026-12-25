@@ -50,10 +50,11 @@
         script = "echo $1 > /run/switch";
       };
 
-      # As vpn.nix has it, with a stand-in for sys-vpn behind the target.
+      # As vpn.nix has it, with a stand-in for sys-vpn and the hold.
       environment.systemPackages = [ pkgs.losos-vpn ];
       systemd.targets.losos-vpn.unitConfig.ConditionPathExists = "/var/lib/losos-vpn/tunnel.conf";
       systemd.services.losos-service-machine-sys-vpn = {
+        aliases = [ "losos-vpn-hold.service" ];
         partOf = [ "losos-vpn.target" ];
         wantedBy = [ "losos-vpn.target" ];
         serviceConfig = {
@@ -189,8 +190,7 @@
 
     with subtest("losos-vpn off takes the file away"):
         machine.succeed("runuser -u alice -- losos-vpn off")
-        machine.fail("test -e /var/lib/losos-vpn/tunnel.conf")
-        machine.fail("systemctl is-active losos-vpn.target")
+        machine.fail("test -e /var/lib/losos-vpn/tunnel.conf", "systemctl is-active losos-vpn.target")
 
     with subtest("the journal says who asked, and never what they handed over"):
         journal = machine.succeed("journalctl -b --no-pager -o cat -u 'losos-admin-call-losos-vpn@*'")
