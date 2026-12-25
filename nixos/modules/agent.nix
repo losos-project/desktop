@@ -16,7 +16,8 @@
 # which opens it there.
 #
 # Sonne, the project's fork of Zed with this agent inside, was here before.
-# It took half a gigabyte of /usr and is not coming back.
+# It took half a gigabyte of /usr and is not coming back. The text files it
+# claimed are derisk's Text Editor's now (desktop.nix).
 {
   config,
   lib,
@@ -166,11 +167,11 @@ in
     };
   };
 
-  # The machine of the person with this uid. Bound to their own systemd,
-  # so it runs only while they are signed in, which is while their home and
-  # the disk's key in it are open, and stops before homed locks it again.
-  # Its main process watches the machine, so the unit ends when the machine
-  # powers itself off.
+  # The machine of the person with this uid. Bound to their own systemd, so
+  # it runs only while their home, and the disk's key in it, is open. Its
+  # main process watches the machine, so the unit ends when the machine
+  # powers itself off. At shutdown it stops before libvirt-guests, which
+  # writes the memory of any machine still running, unencrypted, to disk.
   systemd.services."losos-agent-machine@" = {
     description = "The Agent's machine for uid %i";
     bindsTo = [ "user@%i.service" ];
@@ -178,6 +179,7 @@ in
     after = [
       "user@%i.service"
       "libvirtd.service"
+      "libvirt-guests.service"
     ];
     path = [
       libvirt
@@ -243,7 +245,8 @@ in
         -e "s|@CID@|$((${toString cidBase} + uid))|" -e "s|@DISK@|$disk|" \
         -e "s|@SECRET@|$secret|" ${domain} > "$run/domain.xml"
       virsh -q define "$run/domain.xml" >/dev/null
-      [ "$(virsh -q domstate "$name")" = running ] || virsh -q start "$name"
+      # Never from memory saved at a shutdown: --force-boot deletes that.
+      [ "$(virsh -q domstate "$name")" = running ] || virsh -q start --force-boot "$name"
       virsh -q secret-undefine "$secret" >/dev/null
     '';
     script = ''
@@ -283,7 +286,4 @@ in
       RestartSec = 5;
     };
   };
-
-  # Sonne also claimed text and source files; derisk's Text Editor does now
-  # (desktop.nix).
 }

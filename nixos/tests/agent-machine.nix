@@ -153,6 +153,24 @@
         machine.succeed(f"{virsh} domstate agent-alex | grep -q 'shut off'")
         machine.succeed("systemctl start losos-agent-machine@1000.service")
         machine.succeed(f"{virsh} domstate agent-alex | grep -q running")
-        machine.succeed("systemctl stop losos-agent-machine@1000.service")
+
+    with subtest("the computer's shutdown stops the machine, and never saves its memory to disk"):
+        machine.shutdown()
+        machine.start()
+        machine.wait_for_unit("libvirtd.service")
+        journal = machine.succeed("journalctl -b -1 --no-pager -u libvirt-guests.service")
+        assert "Stopped libvirt guests" in journal, journal
+        assert "agent-alex" not in journal, journal
+        machine.succeed("test -z \"$(ls -A /var/lib/libvirt/qemu/save)\"")
+
+    with subtest("memory saved all the same is deleted, not started from"):
+        machine.wait_for_unit("user@1000.service")
+        machine.succeed("systemctl start losos-agent-machine@1000.service")
+        machine.succeed(f"{virsh} managedsave agent-alex")
+        machine.succeed("test -e /var/lib/libvirt/qemu/save/agent-alex.save")
+        machine.wait_until_succeeds("systemctl show -P ActiveState losos-agent-machine@1000.service | grep -qx inactive")
+        machine.succeed("systemctl start losos-agent-machine@1000.service")
+        machine.succeed(f"{virsh} domstate agent-alex | grep -q running")
+        machine.fail("test -e /var/lib/libvirt/qemu/save/agent-alex.save")
   '';
 }
