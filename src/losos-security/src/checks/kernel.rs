@@ -16,7 +16,7 @@ pub(super) fn kernel_lockdown(ctx: &Context) -> Attr {
     });
 
     let (result, success) = match active.as_deref() {
-        Some("integrity") | Some("confidentiality") => (AttrResult::Locked, true),
+        Some("integrity" | "confidentiality") => (AttrResult::Locked, true),
         Some(_) => (AttrResult::NotLocked, false),
         None => (AttrResult::NotFound, false),
     };
@@ -93,7 +93,7 @@ pub(super) fn sysctl_at_least(
         .read(&path)
         .or_else(|| ctx.read(&format!("/run/losos-security/{knob}")));
     let value: Option<i64> = raw.as_deref().and_then(|t| t.parse().ok());
-    let ok = value.map(|v| v >= minimum).unwrap_or(false);
+    let ok = value.is_some_and(|v| v >= minimum);
 
     attr(
         id,
