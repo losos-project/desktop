@@ -84,6 +84,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-agent-machine-tools@` | passes a request of an Agent's machine on as the person whose machine it is |
 | `losos-login-bridge*` | make and lock company accounts |
 | `losos-focus@` | freezes the system's background work |
+| `ollama-way-out` | carries the model server's downloads out of the network it is alone in |
 | `losos-security` | reads the firmware's and kernel's settings, with no capabilities |
 | `losos-admin-call-*` | run `losos-vpn` and `losos-edge` for an administrator |
 
