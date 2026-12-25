@@ -16,6 +16,13 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Matus Mastena"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# The 🖥️ emoji of Noto Emoji (https://github.com/googlefonts/noto-emoji),
+# which the logo puts the salmon in front of.
+[[annotations]]
+path = "nixos/branding/monitor.svg"
+SPDX-FileCopyrightText = "Google Inc."
+SPDX-License-Identifier = "Apache-2.0"
+
 # Inter, by The Inter Project Authors (https://github.com/rsms/inter), as the
 # Latin subset Google Fonts serves.
 [[annotations]]
