@@ -6,15 +6,14 @@
 //! video waiting to be decoded, what a decoder keeps to decode the next
 //! picture against, and the pictures and buffers that are shown.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Memory for pictures, shared by everything that keeps one.
 #[derive(Clone)]
 pub struct Memory(Arc<Taken>);
 
 struct Taken {
-    bytes: AtomicUsize,
+    bytes: Mutex<usize>,
     limit: usize,
 }
 
@@ -30,7 +29,7 @@ impl Default for Memory {
 impl Memory {
     pub fn of(limit: usize) -> Self {
         Memory(Arc::new(Taken {
-            bytes: AtomicUsize::new(0),
+            bytes: Mutex::new(0),
             limit,
         }))
     }
@@ -38,11 +37,10 @@ impl Memory {
     /// Room for `bytes` more, until the share is dropped, or nothing when
     /// they do not fit.
     pub fn reserve(&self, bytes: usize) -> Option<Share> {
-        let more = |taken: usize| taken.checked_add(bytes).filter(|all| *all <= self.0.limit);
-        self.0
-            .bytes
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, more)
-            .ok()?;
+        let mut taken = self.0.bytes.lock().unwrap();
+        *taken = taken
+            .checked_add(bytes)
+            .filter(|all| *all <= self.0.limit)?;
         Some(Share {
             memory: self.clone(),
             bytes,
@@ -51,7 +49,7 @@ impl Memory {
 
     #[cfg(test)]
     pub fn taken(&self) -> usize {
-        self.0.bytes.load(Ordering::Relaxed)
+        *self.0.bytes.lock().unwrap()
     }
 }
 
@@ -64,7 +62,7 @@ pub struct Share {
 
 impl Drop for Share {
     fn drop(&mut self) {
-        self.memory.0.bytes.fetch_sub(self.bytes, Ordering::Relaxed);
+        *self.memory.0.bytes.lock().unwrap() -= self.bytes;
     }
 }
 
