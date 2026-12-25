@@ -46,7 +46,7 @@ impl Streams {
         if !missing.is_empty() {
             self.start(hub, missing);
         }
-        for (id, stream) in self.running.iter_mut() {
+        for (id, stream) in &mut self.running {
             stream.output.still();
             let Some((info, _)) = current.get(id) else {
                 continue;

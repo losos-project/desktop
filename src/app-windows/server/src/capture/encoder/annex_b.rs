@@ -37,7 +37,7 @@ pub(super) fn annex_b(sample: &CMSampleBuffer) -> Option<(Vec<u8>, bool)> {
                 0,
                 ptr::null_mut(),
                 ptr::null_mut(),
-                &mut count,
+                &raw mut count,
                 ptr::null_mut(),
             );
         }
@@ -48,8 +48,8 @@ pub(super) fn annex_b(sample: &CMSampleBuffer) -> Option<(Vec<u8>, bool)> {
                 CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
                     &description,
                     i,
-                    &mut set,
-                    &mut size,
+                    &raw mut set,
+                    &raw mut size,
                     ptr::null_mut(),
                     ptr::null_mut(),
                 )

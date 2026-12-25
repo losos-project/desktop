@@ -15,7 +15,7 @@ use super::{Last, WindowOutput};
 use crate::capture::encoder::Encoder;
 use crate::capture::toll_free;
 
-/// SCStreamFrameStatus values that carry a picture.
+/// `SCStreamFrameStatus` values that carry a picture.
 const FRAME_COMPLETE: i64 = 0;
 const FRAME_STARTED: i64 = 4;
 
@@ -117,12 +117,12 @@ impl WindowOutput {
             return;
         };
         let keyframe = ivars.keyframe.swap(false, Ordering::Relaxed);
-        let micros = ivars.epoch.elapsed().as_micros() as i64;
+        let micros = i64::try_from(ivars.epoch.elapsed().as_micros()).unwrap_or(i64::MAX);
         encoder.encode(image, micros, keyframe);
     }
 }
 
-/// SCStreamFrameInfoStatus of a sample: 0 complete, 1 idle, 2 blank, ...
+/// `SCStreamFrameInfoStatus` of a sample: 0 complete, 1 idle, 2 blank, ...
 fn frame_status(sample: &CMSampleBuffer) -> Option<i64> {
     let attachments = unsafe { sample.sample_attachments_array(false) }?;
     let attachments: &NSArray<NSDictionary<NSString, AnyObject>> = toll_free(&*attachments);

@@ -1,5 +1,6 @@
 //! What the window server lists on the screen, and how fine its pixels are.
 
+use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_core_foundation::CFString;
 use objc2_core_graphics::{
@@ -23,11 +24,9 @@ pub(super) struct Listed {
     pub(super) title: String,
 }
 
-fn number(dict: &NSDictionary<NSString, AnyObject>, key: &CFString) -> Option<f64> {
+fn number(dict: &NSDictionary<NSString, AnyObject>, key: &CFString) -> Option<Retained<NSNumber>> {
     let key: &NSString = toll_free(key);
-    let value = dict.objectForKey(key)?;
-    let number = value.downcast_ref::<NSNumber>()?;
-    Some(number.doubleValue())
+    dict.objectForKey(key)?.downcast::<NSNumber>().ok()
 }
 
 /// The on-screen windows, front to back.
@@ -39,7 +38,7 @@ pub(super) fn list() -> Vec<Listed> {
     };
     let array: &NSArray<NSDictionary<NSString, AnyObject>> = toll_free(&*array);
     let mut out = Vec::new();
-    for dict in array.iter() {
+    for dict in array {
         let (Some(id), Some(pid), Some(layer)) = (
             number(&dict, unsafe { kCGWindowNumber }),
             number(&dict, unsafe { kCGWindowOwnerPID }),
@@ -49,7 +48,8 @@ pub(super) fn list() -> Vec<Listed> {
         };
         // A window made fully transparent is there to catch the pointer,
         // not to be seen.
-        if number(&dict, unsafe { kCGWindowAlpha }).unwrap_or(1.0) <= 0.0 {
+        let alpha = number(&dict, unsafe { kCGWindowAlpha });
+        if alpha.is_some_and(|a| a.doubleValue() <= 0.0) {
             continue;
         }
         let bounds: &NSString = toll_free(unsafe { kCGWindowBounds });
@@ -63,18 +63,18 @@ pub(super) fn list() -> Vec<Listed> {
         let field = |name: &str| {
             bounds
                 .objectForKey(&NSString::from_str(name))
-                .and_then(|v| v.downcast_ref::<NSNumber>().map(|n| n.doubleValue()))
+                .and_then(|v| v.downcast_ref::<NSNumber>().map(NSNumber::doubleValue))
                 .unwrap_or(0.0)
         };
         let title_key: &NSString = toll_free(unsafe { kCGWindowName });
         let title = dict
             .objectForKey(title_key)
-            .and_then(|v| v.downcast_ref::<NSString>().map(|s| s.to_string()))
+            .and_then(|v| v.downcast_ref::<NSString>().map(ToString::to_string))
             .unwrap_or_default();
         out.push(Listed {
-            id: id as u32,
-            pid: pid as i32,
-            layer: layer as i64,
+            id: id.unsignedIntValue(),
+            pid: pid.intValue(),
+            layer: layer.longLongValue(),
             x: field("X"),
             y: field("Y"),
             width: field("Width"),
@@ -89,11 +89,10 @@ pub(super) fn list() -> Vec<Listed> {
 /// machine's virtual display.
 pub(super) fn scale() -> f64 {
     let mode = CGDisplayCopyDisplayMode(CGMainDisplayID());
-    let points = CGDisplayMode::width(mode.as_deref());
-    let pixels = CGDisplayMode::pixel_width(mode.as_deref());
-    if points == 0 || pixels == 0 {
-        1.0
-    } else {
-        pixels as f64 / points as f64
+    let points = u32::try_from(CGDisplayMode::width(mode.as_deref()));
+    let pixels = u32::try_from(CGDisplayMode::pixel_width(mode.as_deref()));
+    match (points, pixels) {
+        (Ok(points @ 1..), Ok(pixels @ 1..)) => f64::from(pixels) / f64::from(points),
+        _ => 1.0,
     }
 }

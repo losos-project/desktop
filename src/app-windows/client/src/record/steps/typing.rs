@@ -76,7 +76,7 @@ impl Run {
     pub(super) fn hold(&mut self, args: &[&str]) -> Result<(), String> {
         let window = self.current()?.window;
         let (mods, code) = combo(args.first().ok_or("which key?")?)?;
-        let length = Duration::from_millis(number(args.get(1).copied())? as u64);
+        let length = Duration::from_millis(number(args.get(1).copied())?);
         let before = self.pictures(window);
         let started = Instant::now();
         // What a host's own key repeat does: the press again and
@@ -92,9 +92,10 @@ impl Run {
     }
 
     pub(super) fn expect_rate(&self, args: &[&str]) -> Result<(), String> {
-        let wanted = number(args.first().copied())?;
+        let wanted: f64 = number(args.first().copied())?;
         let (pictures, took) = self.last_hold.ok_or("no `hold` to measure")?;
-        let rate = pictures as f64 / took.as_secs_f64();
+        let counted = f64::from(u32::try_from(pictures).unwrap_or(u32::MAX));
+        let rate = counted / took.as_secs_f64();
         eprintln!(
             "          {pictures} pictures in {:.2} s: {rate:.1} a second",
             took.as_secs_f64()
@@ -107,7 +108,7 @@ impl Run {
 
     pub(super) fn time_keys(&mut self, args: &[&str]) -> Result<(), String> {
         let window = self.current()?.window;
-        let times = number(args.first().copied())? as usize;
+        let times: usize = number(args.first().copied())?;
         for _ in 0..times {
             // Settle, so the picture waited for is this key's.
             self.pump(Duration::from_millis(250), |_| false);

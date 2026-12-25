@@ -42,7 +42,7 @@ pub fn show(options: &Options) -> Result<(), String> {
                     recording: None,
                     every_picture: false,
                 };
-                stream::run(reader, reading, options, frames, Arc::default(), sink);
+                stream::run(reader, reading, options, &frames, Arc::default(), &sink);
             })
             .expect("spawning the reader");
     });
@@ -71,7 +71,7 @@ pub fn replay(options: &Options, file: &Path, speed: f64) -> Result<(), String> 
                 recording: None,
                 every_picture: true,
             };
-            stream::run(source, reading, options, frames, Arc::default(), sink);
+            stream::run(source, reading, options, &frames, Arc::default(), &sink);
         });
     })
 }

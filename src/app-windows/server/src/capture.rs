@@ -1,7 +1,7 @@
 //! Which windows there are, and a video stream of each.
 //!
 //! Ten times a second the window thread asks the window server which windows
-//! are on screen (CGWindowListCopyWindowInfo, cheap and in front-to-back
+//! are on screen (`CGWindowListCopyWindowInfo`, cheap and in front-to-back
 //! order) and tells watching clients what opened, moved, changed or closed.
 //! A window it has not seen before gets a ScreenCaptureKit stream of its
 //! own (`SCContentFilter(desktopIndependentWindow:)`), which sees the window
@@ -23,6 +23,7 @@ mod streams;
 mod windows;
 
 use std::collections::HashMap;
+use std::ptr;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -47,7 +48,7 @@ fn toll_free<C: ?Sized, F>(cf: &C) -> &F {
     // SAFETY: only used between toll-free bridged pairs (CFString and
     // NSString, CFDictionary and NSDictionary, CFArray and NSArray), which
     // are the same object.
-    unsafe { &*(cf as *const C as *const F) }
+    unsafe { &*ptr::from_ref(cf).cast::<F>() }
 }
 
 /// The window thread: forever, the window list, its changes, the streams.

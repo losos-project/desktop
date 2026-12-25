@@ -12,8 +12,13 @@ base64 = "0.23"
 png = "0.18"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# A guest's sizes and places, which are fractions, in this desktop's pixels.
+num-traits = "0.2"
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
 
 [build-dependencies]
 bindgen = "0.73"
 pkg-config = "0.3"
+
+[lints]
+workspace = true

@@ -105,10 +105,10 @@ impl PointerHandler for App {
                     // A wheel's notch is 15 pixels where only steps are
                     // given.
                     let amount = |a: &smithay_client_toolkit::seat::pointer::AxisScroll| {
-                        if a.absolute != 0.0 {
-                            a.absolute
-                        } else {
+                        if a.absolute == 0.0 {
                             f64::from(a.discrete) * 15.0
+                        } else {
+                            a.absolute
                         }
                     };
                     let (dx, dy) = (amount(&horizontal), amount(&vertical));

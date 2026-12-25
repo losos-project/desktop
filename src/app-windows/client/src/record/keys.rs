@@ -52,30 +52,24 @@ fn named_key(name: &str) -> Option<u32> {
 
 /// The key a US keyboard types a character with, and whether with Shift.
 pub(super) fn us_key(c: char) -> Option<(u32, bool)> {
-    const ROWS: [(&str, &str, u32); 4] = [
-        ("`1234567890-=", "~!@#$%^&*()_+", 0),
-        ("qwertyuiop[]\\", "QWERTYUIOP{}|", 1),
-        ("asdfghjkl;'", "ASDFGHJKL:\"", 2),
-        ("zxcvbnm,./", "ZXCVBNM<>?", 3),
+    // Each row, and the code of its first key: Linux numbers a row's keys in
+    // order, but for the backquote and the backslash.
+    const ROWS: [(&str, &str, u32); 6] = [
+        ("`", "~", 41),
+        ("1234567890-=", "!@#$%^&*()_+", 2),
+        ("qwertyuiop[]", "QWERTYUIOP{}", 16),
+        ("\\", "|", 43),
+        ("asdfghjkl;'", "ASDFGHJKL:\"", 30),
+        ("zxcvbnm,./", "ZXCVBNM<>?", 44),
     ];
-    // Where each row starts among Linux's key codes; the backquote sits
-    // apart from the rest of its row.
-    const STARTS: [u32; 4] = [1, 16, 30, 44];
-    if c == ' ' {
-        return Some((57, false));
+    match c {
+        ' ' => return Some((57, false)),
+        '\n' => return Some((28, false)),
+        _ => {}
     }
-    if c == '\n' {
-        return Some((28, false));
-    }
-    for (plain, shifted, row) in ROWS {
+    for (plain, shifted, first) in ROWS {
         for (shift, keys) in [(false, plain), (true, shifted)] {
-            if let Some(i) = keys.chars().position(|k| k == c) {
-                let code = match (row, i) {
-                    (0, 0) => 41,
-                    (0, i) => i as u32 + STARTS[0],
-                    (1, 12) => 43,
-                    (r, i) => i as u32 + STARTS[r as usize],
-                };
+            if let Some((code, _)) = (first..).zip(keys.chars()).find(|(_, key)| *key == c) {
                 return Some((code, shift));
             }
         }
@@ -95,7 +89,11 @@ mod tests {
         assert_eq!(us_key('0'), Some((11, false)));
         assert_eq!(us_key('!'), Some((2, true)));
         assert_eq!(us_key('`'), Some((41, false)));
+        assert_eq!(us_key('~'), Some((41, true)));
+        assert_eq!(us_key('='), Some((13, false)));
+        assert_eq!(us_key(']'), Some((27, false)));
         assert_eq!(us_key('\\'), Some((43, false)));
+        assert_eq!(us_key('|'), Some((43, true)));
         assert_eq!(us_key(','), Some((51, false)));
         assert_eq!(us_key('?'), Some((53, true)));
         assert_eq!(us_key('"'), Some((40, true)));
