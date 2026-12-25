@@ -16,7 +16,7 @@ use super::paired;
 
 /// How often `watch` reads which boxes `losos` remembers: a sign-in or a
 /// sign-out shows within a minute.
-const REMEMBER_EVERY: Duration = Duration::from_secs(60);
+const REMEMBER_EVERY: Duration = Duration::from_mins(1);
 
 /// Writes an entry for each box `losos` remembers an edge address for
 /// while it is not on this network, and removes it once `losos` forgets
@@ -34,8 +34,7 @@ pub(super) fn remembered(
         .ok()
         .and_then(|seconds| seconds.parse().ok())
         .filter(|seconds| *seconds > 0)
-        .map(Duration::from_secs)
-        .unwrap_or(REMEMBER_EVERY);
+        .map_or(REMEMBER_EVERY, Duration::from_secs);
     loop {
         if keyring_unlocked() {
             match Command::new("losos")

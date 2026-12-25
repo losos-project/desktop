@@ -25,6 +25,7 @@ pub struct Saved {
 impl Saved {
     /// The file's text: `key=value` lines, the SSID in hex so any byte
     /// survives.
+    #[must_use]
     pub fn to_text(&self) -> String {
         format!(
             "uuid={}\nname={}\nssid={}\nkey-mgmt={}\npmf={}\npsk={}\n",
@@ -38,6 +39,7 @@ impl Saved {
     }
 
     /// Reads a file written by [`Saved::to_text`].
+    #[must_use]
     pub fn from_text(text: &str) -> Option<Self> {
         let get = |key: &str| {
             text.lines().find_map(|line| {
@@ -55,9 +57,10 @@ impl Saved {
         })
     }
 
-    /// The `network={...}` block wpa_supplicant would read for it, as the
+    /// The `network={...}` block `wpa_supplicant` would read for it, as the
     /// `SET_NETWORK` pairs that build the same: each a field and its value
-    /// in wpa_supplicant's syntax.
+    /// in `wpa_supplicant`'s syntax.
+    #[must_use]
     pub fn wpa_settings(&self) -> Vec<(&'static str, String)> {
         let mut out = vec![("ssid", crate::nmcli::hex(&self.ssid).to_lowercase())];
         match self.key_mgmt.as_str() {
@@ -95,14 +98,15 @@ fn psk_value(psk: &str) -> String {
     }
 }
 
-/// A string in wpa_supplicant's quotes. A passphrase is printable ASCII
-/// (derisk checks it), and wpa_supplicant ends a quoted value at its last
+/// A string in `wpa_supplicant`'s quotes. A passphrase is printable ASCII
+/// (derisk checks it), and `wpa_supplicant` ends a quoted value at its last
 /// quote, so one inside needs no escaping.
 fn quote(text: &str) -> String {
     format!("\"{text}\"")
 }
 
 /// Hex digits to bytes.
+#[must_use]
 pub fn unhex(text: &str) -> Option<Vec<u8>> {
     if !text.len().is_multiple_of(2) {
         return None;

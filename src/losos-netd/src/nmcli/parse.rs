@@ -2,7 +2,10 @@
 
 use super::{Add, Command, Key, Output, Request};
 
-/// Reads nmcli's arguments. The error is nmcli's sentence for them.
+/// Reads nmcli's arguments.
+///
+/// # Errors
+/// nmcli's sentence for arguments that are wrong or not available here.
 pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut output = Output {
         terse: false,
@@ -18,7 +21,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "-f" | "--fields" => {
                 output.fields = Some(split_fields(
                     it.next().ok_or("option '-f' requires an argument")?,
-                ))
+                ));
             }
             "-g" | "--get-values" => {
                 output.fields = Some(split_fields(
@@ -32,7 +35,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
                     it.next()
                         .and_then(|w| w.parse().ok())
                         .ok_or("option '--wait' requires a number of seconds")?,
-                )
+                );
             }
             // Accepted and without effect here: colours, pretty tables, and
             // the default of asking nothing.
@@ -169,12 +172,11 @@ fn parse_request(words: &[&str]) -> Result<Request, String> {
 }
 
 /// The secret in a passwd-file's text: the value of its `...psk:` line.
+#[must_use]
 pub fn passwd_file_psk(text: &str) -> Option<String> {
     text.lines().find_map(|line| {
         let (key, value) = line.split_once(':')?;
-        key.trim()
-            .ends_with(".psk")
-            .then(|| value.to_owned())
-            .or_else(|| (key.trim() == "psk").then(|| value.to_owned()))
+        let property = key.trim().rsplit('.').next();
+        (property == Some("psk")).then(|| value.to_owned())
     })
 }

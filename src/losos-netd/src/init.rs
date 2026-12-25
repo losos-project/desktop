@@ -27,7 +27,7 @@ pub fn init(config: &str) -> Result<()> {
         loop {
             let mut status = 0;
             // SAFETY: status is a valid int for waitpid to write.
-            let reaped = unsafe { libc::waitpid(-1, &mut status, 0) };
+            let reaped = unsafe { libc::waitpid(-1, &raw mut status, 0) };
             if reaped == pid {
                 warn!(status, "the daemon exited");
                 break;

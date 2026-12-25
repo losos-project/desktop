@@ -48,7 +48,7 @@ pub fn run_daemon(config_path: &str) -> Result<()> {
     {
         let shared = shared.clone();
         std::thread::spawn(move || {
-            if let Err(e) = daemon::serve(shared) {
+            if let Err(e) = daemon::serve(&shared) {
                 warn!(error = %e, "the control socket");
                 std::process::exit(1);
             }
@@ -56,18 +56,17 @@ pub fn run_daemon(config_path: &str) -> Result<()> {
     }
     {
         let shared = shared.clone();
-        std::thread::spawn(move || daemon::power_button(shared));
+        std::thread::spawn(move || daemon::power_button(&shared));
     }
     {
         let shared = shared.clone();
-        std::thread::spawn(move || mdns::reflect(shared));
+        std::thread::spawn(move || mdns::reflect(&shared));
     }
     {
         let shared = shared.clone();
-        let edge = shared.edge.clone();
-        std::thread::spawn(move || edge_run::run(shared, edge));
+        std::thread::spawn(move || edge_run::run(&shared));
     }
-    daemon::run_loop(shared);
+    daemon::run_loop(&shared);
     Ok(())
 }
 

@@ -28,7 +28,7 @@ impl State {
             // The edge's rules come ahead of these and would send the
             // host's traffic around Tor; its thread sees the mode next and
             // keeps them off (the firewall drops that path meanwhile too).
-            crate::edge_run::teardown(&up);
+            crate::edge_run::teardown();
             ip_with(&[], &Guard::nowhere(self.config.schizo_table));
             if let Some(up) = up {
                 ip(&[

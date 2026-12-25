@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use super::Saved;
 
 /// The saved networks in `dir`.
+#[must_use]
 pub fn load(dir: &Path) -> Vec<Saved> {
     let mut all: Vec<Saved> = std::fs::read_dir(dir)
         .into_iter()
@@ -24,6 +25,9 @@ fn path(dir: &Path, uuid: &str) -> PathBuf {
 
 /// Writes `saved` to `dir`, durably: a network that was just joined is
 /// there after the machine is switched off.
+///
+/// # Errors
+/// When the file cannot be written, put in place or synced.
 pub fn store(dir: &Path, saved: &Saved) -> io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let target = path(dir, &saved.uuid);
@@ -44,6 +48,9 @@ pub fn store(dir: &Path, saved: &Saved) -> io::Result<()> {
 }
 
 /// Removes the saved network `uuid` from `dir`.
+///
+/// # Errors
+/// When a file that is there cannot be removed, or `dir` cannot be synced.
 pub fn remove(dir: &Path, uuid: &str) -> io::Result<()> {
     match std::fs::remove_file(path(dir, uuid)) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),

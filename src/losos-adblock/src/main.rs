@@ -104,7 +104,7 @@ fn run() -> miette::Result<ExitCode> {
                         .ok_or_else(|| miette::miette!(USAGE))?
                         .parse()
                         .into_diagnostic()?,
-                )
+                );
             }
             "-h" | "--help" => {
                 println!("{USAGE}");
@@ -135,7 +135,7 @@ fn run() -> miette::Result<ExitCode> {
                     Error::Listen(std::io::Error::other("no sockets from systemd"))
                 })?,
             };
-            serve::run(sockets, &paths);
+            serve::run(&sockets, &paths);
             Ok(ExitCode::SUCCESS)
         }
         Some("check") if words.len() > 1 => {
@@ -183,11 +183,10 @@ fn encrypted_dns(paths: &Paths, verb: Option<&str>) -> miette::Result<ExitCode> 
     let mut out = std::io::stdout().lock();
     let _ = match switch.read() {
         Some(encrypted) => {
-            let mut text = format!("{}\n", if encrypted.strict { "strict" } else { "on" });
-            for server in encrypted.servers {
-                text.push_str(&format!("{server:?}\n"));
-            }
-            out.write_all(text.as_bytes())
+            let mode = if encrypted.strict { "strict" } else { "on" };
+            let mut lines = vec![mode.to_owned()];
+            lines.extend(encrypted.servers.iter().map(|s| format!("{s:?}")));
+            out.write_all((lines.join("\n") + "\n").as_bytes())
         }
         None if switch.overridden() => {
             out.write_all(b"off\nforced to /run/losos-adblock/upstreams\n")

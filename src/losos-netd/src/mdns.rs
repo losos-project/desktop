@@ -8,11 +8,11 @@
 mod socket;
 
 use std::io;
-use std::sync::Arc;
 
 use tracing::{debug, warn};
 
 use crate::daemon::Shared;
+pub use socket::set_option;
 use socket::{membership, receive, send_on, socket};
 
 fn index_of(name: &str) -> Option<i32> {
@@ -25,7 +25,7 @@ fn index_of(name: &str) -> Option<i32> {
 
 /// Reflects mDNS between the host's link and the cards for as long as the
 /// machine runs, following the cards as they come and go.
-pub fn reflect(shared: Arc<Shared>) {
+pub fn reflect(shared: &Shared) {
     let socket = match socket() {
         Ok(s) => s,
         Err(e) => {

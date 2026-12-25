@@ -31,7 +31,7 @@ pub(super) struct Link {
     pub(super) ipv4: Option<String>,
     /// Wi-Fi: the saved network it is on or joining, and since when.
     pub(super) wifi: Option<(String, Instant, bool)>,
-    /// Wi-Fi: when the joined network went, while wpa_supplicant looks for
+    /// Wi-Fi: when the joined network went, while `wpa_supplicant` looks for
     /// it again.
     pub(super) lost: Option<Instant>,
     /// Wi-Fi: the last scan's access points.

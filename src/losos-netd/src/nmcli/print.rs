@@ -6,6 +6,7 @@ use super::Output;
 pub type Row = Vec<(&'static str, String)>;
 
 /// Escapes a value for terse output: colons and backslashes get a backslash.
+#[must_use]
 pub fn escape(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for c in value.chars() {
@@ -19,6 +20,9 @@ pub fn escape(value: &str) -> String {
 
 /// Prints `rows` as nmcli would: the fields asked for (or `default`), terse
 /// as colon-separated values, otherwise as a table with a header.
+///
+/// # Errors
+/// When the rows have no field of a name asked for.
 pub fn format(rows: &[Row], output: &Output, default: &[&str]) -> Result<String, String> {
     let fields: Vec<String> = match &output.fields {
         Some(fields) if fields.iter().any(|f| f == "all") => rows
@@ -76,6 +80,7 @@ pub fn format(rows: &[Row], output: &Output, default: &[&str]) -> Result<String,
 }
 
 /// nmcli's BARS for a signal from 0 to 100.
+#[must_use]
 pub fn bars(signal: u8) -> &'static str {
     match signal {
         76.. => "▂▄▆█",
@@ -87,6 +92,8 @@ pub fn bars(signal: u8) -> &'static str {
 }
 
 /// An SSID's bytes as nmcli's SSID-HEX prints them.
+#[must_use]
 pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02X}")).collect()
+    let digits: Vec<String> = bytes.iter().map(|b| format!("{b:02X}")).collect();
+    digits.concat()
 }

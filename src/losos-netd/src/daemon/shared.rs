@@ -16,12 +16,12 @@ const TICK: Duration = Duration::from_secs(1);
 pub struct Shared {
     pub(super) state: Mutex<State>,
     pub(super) changed: Condvar,
-    /// The edge thread's answers (edge_run.rs).
-    pub edge: Arc<crate::edge_run::Edge>,
+    /// The edge thread's answers (`edge_run.rs`).
+    pub edge: crate::edge_run::Edge,
 }
 
 /// The daemon's loop: a look every second, or sooner when asked.
-pub fn run_loop(shared: Arc<Shared>) {
+pub fn run_loop(shared: &Shared) {
     loop {
         {
             let mut state = shared.state.lock().unwrap();
@@ -53,15 +53,13 @@ impl Shared {
         (up, cards)
     }
 
-    /// What the edge thread works from (edge_run.rs).
+    /// What the edge thread works from (`edge_run.rs`).
     pub fn edge_view(&self) -> crate::edge_run::View {
         let state = self.state.lock().unwrap();
-        let state_dir = state
-            .config
-            .state_disk
-            .as_ref()
-            .map(|(_, path)| path.clone())
-            .unwrap_or_else(|| PathBuf::from("/run/losos-netd"));
+        let state_dir = state.config.state_disk.as_ref().map_or_else(
+            || PathBuf::from("/run/losos-netd"),
+            |(_, path)| path.clone(),
+        );
         crate::edge_run::View {
             known: state.schizo.is_some(),
             host: state.config.host.clone(),
@@ -94,7 +92,7 @@ pub fn shared(config: Config) -> Arc<Shared> {
     Arc::new(Shared {
         state: Mutex::new(State::new(config)),
         changed: Condvar::new(),
-        edge: Arc::default(),
+        edge: crate::edge_run::Edge::default(),
     })
 }
 

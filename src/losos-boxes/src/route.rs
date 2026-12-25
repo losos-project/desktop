@@ -5,6 +5,7 @@ use std::net::IpAddr;
 
 /// The host an HTTP request is for, from its `Host` header, without a port
 /// and in lower case; `None` until `head` holds every header line.
+#[must_use]
 pub fn http_host(head: &[u8]) -> Option<String> {
     let end = head.windows(4).position(|w| w == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&head[..end]).ok()?;
@@ -24,12 +25,14 @@ pub fn http_host(head: &[u8]) -> Option<String> {
 /// How many bytes the TLS record that `start` begins holds, header and all,
 /// once its header is there: what has to be read before
 /// [`tls_server_name`] can look.
+#[must_use]
 pub fn tls_record_len(start: &[u8]) -> Option<usize> {
     (start.len() >= 5).then(|| 5 + usize::from(u16::from_be_bytes([start[3], start[4]])))
 }
 
-/// The name a TLS client asked for in its ClientHello's server_name
+/// The name a TLS client asked for in its `ClientHello`'s `server_name`
 /// extension, in lower case. `hello` is the first record the client sent.
+#[must_use]
 pub fn tls_server_name(hello: &[u8]) -> Option<String> {
     let take = |data: &mut &[u8], n: usize| -> Option<Vec<u8>> {
         let (head, rest) = (data.get(..n)?, data.get(n..)?);
@@ -81,15 +84,22 @@ pub fn tls_server_name(hello: &[u8]) -> Option<String> {
 
 /// A hosts file for libvirt's dnsmasq: each of `names` at `address`.
 pub fn hosts_file<'a>(address: IpAddr, names: impl IntoIterator<Item = &'a str>) -> String {
-    names
+    let lines: Vec<String> = names
         .into_iter()
         .map(|name| format!("{address} {name}\n"))
-        .collect()
+        .collect();
+    lines.concat()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `data` after its length in two bytes, as TLS writes most fields.
+    fn sized(data: &[u8]) -> Vec<u8> {
+        let len = u16::try_from(data.len()).unwrap();
+        [&len.to_be_bytes(), data].concat()
+    }
 
     #[test]
     fn reads_the_host_a_request_is_for() {
@@ -108,27 +118,14 @@ mod tests {
         // fields the parser walks: one cipher suite, no session, and the
         // server_name extension after another one.
         let name = b"MattBox.local";
-        let mut sni = vec![0, 0];
-        let list_len = (3 + name.len()) as u16;
-        let mut list = list_len.to_be_bytes().to_vec();
-        list.push(0);
-        list.extend((name.len() as u16).to_be_bytes());
-        list.extend(name);
-        sni.extend((list.len() as u16).to_be_bytes());
-        sni.extend(&list);
-        let mut extensions = vec![0, 23, 0, 0];
-        extensions.extend(sni);
+        let names = sized(&[&[0], &sized(name)[..]].concat());
+        let extensions = [&[0, 23, 0, 0, 0, 0], &sized(&names)[..]].concat();
         let mut body = vec![3, 3];
         body.extend([7; 32]);
         body.extend([0, 0, 2, 0x13, 1, 1, 0]);
-        body.extend((extensions.len() as u16).to_be_bytes());
-        body.extend(extensions);
-        let mut handshake = vec![1, 0];
-        handshake.extend((body.len() as u16).to_be_bytes());
-        handshake.extend(body);
-        let mut record = vec![0x16, 3, 1];
-        record.extend((handshake.len() as u16).to_be_bytes());
-        record.extend(handshake);
+        body.extend(sized(&extensions));
+        let handshake = [&[1, 0], &sized(&body)[..]].concat();
+        let record = [&[0x16, 3, 1], &sized(&handshake)[..]].concat();
         assert_eq!(tls_record_len(&record), Some(record.len()));
         assert_eq!(tls_server_name(&record).as_deref(), Some("mattbox.local"));
         assert_eq!(tls_server_name(&record[..record.len() - 3]), None);

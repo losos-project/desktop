@@ -82,12 +82,12 @@ pub fn slug(source: &str) -> String {
     name.truncate(48);
     let name = name.trim_matches('-').to_owned();
     // FNV-1a: no dependency for a file name.
-    let mut hash: u64 = 0xcbf29ce484222325;
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in source.bytes() {
         hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x100000001b3);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
-    format!("{name}-{:08x}", hash as u32)
+    format!("{name}-{:08x}", hash & 0xffff_ffff)
 }
 
 /// Writes `contents` to `path` so a reader never sees half of it.

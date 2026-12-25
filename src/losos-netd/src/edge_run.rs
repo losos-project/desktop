@@ -1,5 +1,5 @@
 //! The daemon's edge thread (docs/network-machine.md, "Through an
-//! edge"; the pure half is losos_netd::edge): while the person has set an
+//! edge"; the pure half is `losos_netd::edge`): while the person has set an
 //! edge, it looks for one the way a LosOS box does, enrols this machine at
 //! the exit, and sends the host's traffic there.
 //!
@@ -20,7 +20,6 @@ mod routes;
 mod tunnel;
 mod view;
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use losos_netd::edge::{Account, Enrolled, Status};
@@ -36,7 +35,7 @@ use tunnel::handshake_fresh;
 pub use view::{own_networks, View};
 
 /// A new look while the exit is up, and while it is not.
-const LOOK_UP: Duration = Duration::from_secs(300);
+const LOOK_UP: Duration = Duration::from_mins(5);
 const LOOK_DOWN: Duration = Duration::from_secs(20);
 
 /// What this thread knows between looks.
@@ -52,10 +51,10 @@ struct Current {
     next: Option<Instant>,
 }
 
-pub fn run(shared: Arc<Shared>, edge: Arc<Edge>) {
+pub fn run(shared: &Shared) {
     let mut current = Current::default();
     loop {
-        pass(&shared, &edge, &mut current);
+        pass(shared, &shared.edge, &mut current);
         std::thread::sleep(Duration::from_secs(2));
     }
 }
@@ -78,7 +77,7 @@ fn pass(shared: &Shared, edge: &Edge, current: &mut Current) {
                 return;
             }
             info!("no edge set");
-            teardown(&view.up);
+            teardown();
             shared.set_edge_dns(false);
             *edge.chain.lock().unwrap() = None;
             *current = Current::default();
@@ -99,7 +98,7 @@ fn pass(shared: &Shared, edge: &Edge, current: &mut Current) {
 
     // The mode changed: what was set up belongs to the other one.
     if current.schizo != Some(view.schizo) {
-        teardown(&view.up);
+        teardown();
         *edge.chain.lock().unwrap() = None;
         *current = Current {
             schizo: Some(view.schizo),
@@ -136,7 +135,7 @@ fn pass(shared: &Shared, edge: &Edge, current: &mut Current) {
                 route_nowhere();
                 current.up = false;
             }
-            edge.set(*status)
+            edge.set(*status);
         }
     }
     // The gateway keeps the enrolment it has while a look fails: its chain
