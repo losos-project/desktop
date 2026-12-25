@@ -3,11 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc",
     "test": "sh build.sh && node --experimental-strip-types --test test/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
-    "typescript": "^7.1.2"
+    "@types/node": "^26.6.12"
   }
 }
