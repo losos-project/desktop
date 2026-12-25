@@ -5,8 +5,8 @@ use std::io::{self, BufRead, Read};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
-use super::stream::Stream;
 use super::Relay;
+use crate::stream::Stream;
 use crate::{receive_stream, send_stream, write_json, Person, Reply};
 
 impl Relay {

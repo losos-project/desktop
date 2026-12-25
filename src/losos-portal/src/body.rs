@@ -95,12 +95,21 @@ pub fn response_body(code: u32, results: HashMap<String, OwnedValue>) -> zbus::R
 }
 
 /// The files a portal reply hands the app: `uris` from the file chooser,
-/// `uri` from a screenshot.
+/// `uri` from a screenshot, `image` from the account, empty without a
+/// picture.
 pub fn result_uris(results: &HashMap<String, OwnedValue>) -> Vec<String> {
     let owned = |key: &str| results.get(key).and_then(|v| v.try_clone().ok());
     let mut uris: Vec<String> = owned("uris")
         .and_then(|v| Vec::<String>::try_from(v).ok())
         .unwrap_or_default();
-    uris.extend(owned("uri").and_then(|v| String::try_from(v).ok()));
+    let single = ["uri", "image"].into_iter().filter_map(owned);
+    uris.extend(
+        single
+            .filter_map(|v| String::try_from(v).ok())
+            .filter(|uri| !uri.is_empty()),
+    );
     uris
 }
+
+#[cfg(test)]
+mod tests;

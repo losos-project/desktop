@@ -223,9 +223,6 @@ working part.
     in the machine.
   - Changes on the host to a picked folder after the copy don't reach the
     machine.
-  - Only the files and screenshot portals copy files. Other portals that pass a
-    file, such as the Account portal's picture, give a machine's app a path it
-    can't open.
   - An app's request to keep the screen on through the Inhibit portal does
     nothing, and some portals have no backend. [Portal backends](portal-backends.md#gaps)
     lists each gap.

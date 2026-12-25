@@ -21,6 +21,9 @@ development), this repository at `b85e0dc` and derisk at `8fe8c53`.
 | Backend, `org.freedesktop.impl.portal.*` | shows the dialog, uses what only the session has | `losos`, `derisk`, `gtk`, `wlr`, `gnome-keyring` |
 
 - Apps in a sandbox can't call a backend. Only the frontend does.
+- derisk's backend refuses every caller that doesn't own the frontend's name,
+  `org.freedesktop.portal.Desktop`. In sys-portal `losos-portal serve` is the
+  one that asks, so it owns that name there.
 - One session can use several backends, chosen per interface.
 - Upstream trusts everything in the session behind the frontend. LosOS can't
   do that for a machine: its frontend is as untrusted as the app. The relay
@@ -105,6 +108,13 @@ open. `Close()` must close the dialog.
   calls. For a backend without it, the frontend polls the path for up to 30
   seconds before it sends a `Close`.
 
+`losos-portal` reports version 2. `forward` exports the object before it
+reads the next message, so a `Close` always finds it, and sends `Created`.
+GTK's and derisk's backends never send `Created`, and export theirs only once
+they show the dialog, which can be long after the call when sys-portal is still
+starting. So `serve` repeats a `Close` until the backend takes it or answers
+the request.
+
 **Session.** ScreenCast, RemoteDesktop, InputCapture, GlobalShortcuts and
 Inhibit's monitor keep a `Session` object across several calls. It has
 `Close()` and `Closed`, and in 23.0 `Created`.
@@ -119,7 +129,7 @@ for cancelled by the person, 2 for ended another way.
 | `handle` | names an object on another bus | `serve` makes its own path, and `Close` crosses as a `close` frame |
 | `parent_window` | names a surface on another display | emptied, so dialogs are separate windows |
 | `app_id` | is only the machine's word | shown after the machine's name, which comes from libvirt |
-| `file://` results | name a path the app can't open | FileChooser and Screenshot results are copied in and the URI rewritten |
+| `file://` results | name a path the app can't open | FileChooser, Screenshot and Account results are copied in and the URI rewritten |
 | paths in options | could point the dialog anywhere | `current_folder` and `current_file` are dropped, suggested names must be plain |
 | file descriptors (`h`) | can't cross vsock | not carried. The wire format has a signature and bytes, 4 MiB a frame |
 | signals and sessions | need a connection back | not carried. One call, one answer |
@@ -135,7 +145,7 @@ sys-portal.
 | Interface | For | Host | Move |
 | --- | --- | --- | --- |
 | Access | a yes or no question, with optional choices | losos | done |
-| Account | user ID, name and picture | losos | done, but see [Gaps](#gaps) |
+| Account | user ID, name and picture | losos | done |
 | FileChooser | `OpenFile`, `SaveFile`, `SaveFiles` | losos | done |
 | Screenshot | `Screenshot`, `PickColor` | losos | done, at version 2 |
 | Wallpaper | `SetWallpaperURI` | losos | done |
@@ -171,49 +181,25 @@ FileChooser rules to keep when changing the copy step:
 
 ## Gaps
 
-Gaps 1 to 7 come from reading the code and have not been reproduced in a
-running system. Gap 8 has, with derisk's backend on a session bus of its own.
+These come from reading the code and have not been reproduced in a running
+system.
 
-1. **A cancelled request can leave its dialog open.** There are two places:
-   - `serve` passes `Close` to the backend on a second thread, while the first
-     is still making the call. If the app cancels while sys-portal boots, the
-     `close` frame is already waiting, and `Close` can arrive before GTK or
-     derisk has exported the object. The error is ignored and the dialog opens.
-     Neither backend sends `Created`, so retry until the object exists or the
-     call returns.
-   - `forward` adds a request to `running` only after it has sent it to the
-     relay, which for a wallpaper is after the picture is uploaded. A `Close`
-     before that gets a normal reply and does nothing. Add it to `running`
-     before the thread starts.
-2. **`forward` says every request object exists.** It answers
-   `Properties.GetAll` on any path, so the poll in 23.0 succeeds at once.
-   Return `UnknownObject` for a request path that isn't running, and send
-   `Created` for one that is. Report `Request` version 2 only after that.
-3. **Account's picture.** `image` is a host path, which an app in a machine
-   can't open. `incoming()` handles only FileChooser and Screenshot, and the
-   relay grants a machine only their files. Copy it like a screenshot,
-   read-only.
-4. **Screenshot is at version 2.** Version 3 adds `target` and the
+1. **Screenshot is at version 2.** Version 3 adds `target` and the
    `AvailableTargets` property. derisk's backend already reports version 3,
    which its library sets, but it offers only the whole screen and doesn't read
    `target`. Moving up needs derisk to act on it, `describe.rs` to report both
    properties, and `question.rs` to keep `target`, because it replaces a
    machine's options with `interactive` alone.
-5. **Inhibit does nothing.** GTK's backend passes it to
+2. **Inhibit does nothing.** GTK's backend passes it to
    `org.gnome.SessionManager` or `org.freedesktop.ScreenSaver`, and derisk
    serves neither. The app gets no error, and the screen can still blank. Only
    Wayland's idle inhibitor works. derisk needs an Inhibit backend of its own,
    selected in `portal-machine.nix`.
-6. **No backend on the host** for GlobalShortcuts, RemoteDesktop, InputCapture,
+3. **No backend on the host** for GlobalShortcuts, RemoteDesktop, InputCapture,
    Clipboard, Usb and experimental.Credential.
-7. **Fewer in a machine.** `guest/common.nix` has only `losos` and GTK's, so
+4. **Fewer in a machine.** `guest/common.nix` has only `losos` and GTK's, so
    there is no ScreenCast, Background or Secret there either. The Agent machine
    has only `losos`, on purpose.
-8. **Screenshots and wallpapers fail.** Since derisk moved to ashpd 0.14
-   (derisk #220), its backend answers only the program that owns
-   `org.freedesktop.portal.Desktop`. In sys-portal nothing owns that name, so
-   derisk refuses `serve` with "caller is not authorized". `serve` stands in for
-   the frontend there and should own the name.
 
 ## Adding a portal to sys-portal
 

@@ -9,9 +9,9 @@ use tracing::{info, warn};
 
 use super::as_person::{as_person, store};
 use super::caller::{active_person, Bound, Caller};
-use super::stream::Stream;
 use super::Relay;
 use crate::picture::Picture;
+use crate::stream::Stream;
 use crate::{expect_frame, read_json, receive_stream, safe_name, write_json, Body, Reply, Request};
 
 impl Relay {

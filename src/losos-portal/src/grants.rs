@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 use zvariant::OwnedValue;
 
-use crate::{response, result_uris, Body, FILE_CHOOSER, SCREENSHOT};
+use crate::{response, result_uris, Body, ACCOUNT, FILE_CHOOSER, SCREENSHOT};
 
 /// What a machine may do with one file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +35,7 @@ impl Access {
             FILE_CHOOSER => results
                 .get("writable")
                 .is_none_or(|writable| bool::try_from(writable) != Ok(false)),
-            SCREENSHOT => false,
+            SCREENSHOT | ACCOUNT => false,
             _ => return None,
         };
         Some(Access {
