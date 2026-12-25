@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use miette::{IntoDiagnostic, Result};
 
 use crate::documents::Documents;
+use crate::earlier::Earlier;
 use crate::machine::Machine;
 use crate::person::Person;
 use crate::request::Request;
@@ -48,6 +49,12 @@ impl Flatpak {
     fn run(&self, arguments: &[String]) -> Result<ExitCode> {
         let request = Request::parse(arguments)?;
         let person = Person::from_environment()?;
+        let earlier = Earlier::of(&person, &request.app);
+        if request.ready() {
+            earlier.refuse()?;
+        } else {
+            earlier.end_waiting();
+        }
         let documents = Documents {
             tools: &self.tools,
             app: &request.app,
@@ -62,6 +69,7 @@ impl Flatpak {
             tools: &self.tools,
             person: &person,
             app: &request.app,
+            ready: request.ready(),
         };
         let status = machine.run(&request.in_machine(arguments))?;
         // As a shell reports it: a program's own status, or 128 and the
