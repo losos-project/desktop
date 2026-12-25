@@ -5,6 +5,7 @@
 module.exports = {
   docs: [
     'index',
+    'tour',
     'building',
     'troubleshooting',
     'reporting',
