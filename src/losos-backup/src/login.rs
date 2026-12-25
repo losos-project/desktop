@@ -32,6 +32,7 @@ const SCOPE: &str = "openid profile";
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 
 /// LosOS Login's address on `box_name`.
+#[must_use]
 pub fn base(box_name: &str) -> String {
     format!("https://{box_name}/auth")
 }
@@ -54,13 +55,14 @@ fn oauth_error(e: ureq::Error) -> Result<String, Error> {
                 .and_then(|v| v.get("error")?.as_str().map(str::to_owned))
                 .unwrap_or_else(|| format!("status {code}")))
         }
-        e => Err(e.into()),
+        ureq::Error::Transport(_) => Err(e.into()),
     }
 }
 
 /// Asks LosOS Login for a code.
-// ureq's error carries the whole response, so it is large wherever it goes.
-#[allow(clippy::result_large_err)]
+///
+/// # Errors
+/// When the box cannot be reached, or is too old to know the backups.
 pub fn start(agent: &ureq::Agent, box_name: &str) -> Result<DeviceCode, Error> {
     agent
         .post(&format!("{}/api/oidc/device-authorization", base(box_name)))
@@ -79,7 +81,9 @@ pub fn start(agent: &ureq::Agent, box_name: &str) -> Result<DeviceCode, Error> {
 
 /// Waits for the person to approve `code`, asking every `interval` seconds
 /// as LosOS Login said, and returns the access token it then hands out.
-#[allow(clippy::result_large_err)]
+///
+/// # Errors
+/// When the person turns it down, the code runs out or the box refuses.
 pub fn finish(agent: &ureq::Agent, box_name: &str, code: &DeviceCode) -> Result<String, Error> {
     let mut interval = code.interval.max(1);
     let deadline = Instant::now() + Duration::from_secs(code.expires_in);
@@ -107,7 +111,7 @@ pub fn finish(agent: &ureq::Agent, box_name: &str, code: &DeviceCode) -> Result<
                 "authorization_pending" => {}
                 "slow_down" => interval += 5,
                 "access_denied" => {
-                    return Err(Error::new("The sign-in was turned down in LosOS Login."))
+                    return Err(Error::new("The sign-in was turned down in LosOS Login."));
                 }
                 "expired_token" => {
                     return Err(Error::new("The code ran out. Sign in again."));
@@ -115,7 +119,7 @@ pub fn finish(agent: &ureq::Agent, box_name: &str, code: &DeviceCode) -> Result<
                 other => {
                     return Err(Error::new(format!(
                         "LosOS Login refused the sign-in ({other})."
-                    )))
+                    )));
                 }
             },
         }

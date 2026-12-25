@@ -10,17 +10,14 @@ fn steps_aside_where_it_has_no_say() {
         ..Screen::default()
     };
     let yes = Outcome::Accepted(ada());
-    assert_eq!(
-        run(None, &mut screen, &homes, yes.clone()),
-        Decision::StepAside
-    );
+    assert_eq!(run(None, &mut screen, &homes, &yes), Decision::StepAside);
     let j = joined();
     let local = FakeHomes {
         known: Some(home(None)),
         ..FakeHomes::default()
     };
     assert_eq!(
-        run(Some(&j), &mut screen, &local, yes.clone()),
+        run(Some(&j), &mut screen, &local, &yes),
         Decision::StepAside
     );
     let system = FakeHomes {
@@ -28,14 +25,14 @@ fn steps_aside_where_it_has_no_say() {
         ..FakeHomes::default()
     };
     assert_eq!(
-        run(Some(&j), &mut screen, &system, yes.clone()),
+        run(Some(&j), &mut screen, &system, &yes),
         Decision::StepAside
     );
     let mut bad = Screen {
         user: "Ada;rm",
         ..Screen::default()
     };
-    assert_eq!(run(Some(&j), &mut bad, &homes, yes), Decision::StepAside);
+    assert_eq!(run(Some(&j), &mut bad, &homes, &yes), Decision::StepAside);
     assert!(homes.done.borrow().is_empty());
 }
 
@@ -48,7 +45,7 @@ fn makes_the_account_at_the_first_login() {
     };
     let j = joined();
     assert_eq!(
-        run(Some(&j), &mut screen, &homes, Outcome::Accepted(ada())),
+        run(Some(&j), &mut screen, &homes, &Outcome::Accepted(ada())),
         Decision::Ready
     );
     assert_eq!(*homes.done.borrow(), ["create ada new-secret"]);
@@ -68,7 +65,7 @@ fn a_refusal_keeps_out_even_someone_it_knows() {
         ..FakeHomes::default()
     };
     let no = Outcome::Refused("LosOS Login did not accept that name and password.".into());
-    assert_eq!(run(Some(&j), &mut screen, &known, no), Decision::Refused);
+    assert_eq!(run(Some(&j), &mut screen, &known, &no), Decision::Refused);
     assert!(known.done.borrow().is_empty());
 }
 
@@ -86,7 +83,7 @@ fn rekeys_the_home_when_the_password_changed_at_the_box() {
         ..Screen::default()
     };
     assert_eq!(
-        run(Some(&j), &mut screen, &homes, Outcome::Accepted(ada())),
+        run(Some(&j), &mut screen, &homes, &Outcome::Accepted(ada())),
         Decision::Ready
     );
     assert_eq!(
@@ -104,7 +101,7 @@ fn rekeys_the_home_when_the_password_changed_at_the_box() {
         ..FakeHomes::default()
     };
     assert_eq!(
-        run(Some(&j), &mut wrong, &homes, Outcome::Accepted(ada())),
+        run(Some(&j), &mut wrong, &homes, &Outcome::Accepted(ada())),
         Decision::Refused
     );
 }

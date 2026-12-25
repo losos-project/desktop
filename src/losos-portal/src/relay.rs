@@ -67,6 +67,10 @@ struct Relay {
     starting: Mutex<()>,
 }
 
+/// Relays requests for as long as the program runs.
+///
+/// # Errors
+/// If the relay's socket or its vsock port cannot be listened on.
 pub fn run(config: Config) -> Result<()> {
     let relay = Relay {
         config,
@@ -122,7 +126,7 @@ pub fn run(config: Config) -> Result<()> {
                         }
                     };
                     let Ok(uid) = peer_uid(&stream) else { return };
-                    if let Err(e) = relay.one(caller, Bound::Uid(uid), stream) {
+                    if let Err(e) = relay.one(&caller, &Bound::Uid(uid), stream) {
                         debug!(error = %e, "host request");
                     }
                 });
@@ -167,7 +171,7 @@ pub fn run(config: Config) -> Result<()> {
                         }
                     },
                 };
-                if let Err(e) = relay.one(caller, bound, stream) {
+                if let Err(e) = relay.one(&caller, &bound, stream) {
                     debug!(error = %e, "machine request");
                 }
             });

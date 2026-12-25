@@ -30,7 +30,7 @@ use self::describe::{introspection, properties};
 use self::request::Asked;
 use self::running::Running;
 use crate::files::Staging;
-use crate::slots::Slots;
+use crate::slots::{Slot, Slots};
 use crate::{backend, BUS_NAME, PATH, REQUEST};
 
 /// Where `forward` runs.
@@ -42,6 +42,11 @@ pub enum Place {
     Machine,
 }
 
+/// Serves the backend for as long as the session bus is there.
+///
+/// # Errors
+/// If the bus or the backend's name on it cannot be had, or in a machine the
+/// folder for the host's files cannot be made.
 pub fn run(place: Place) -> Result<()> {
     let bus = Connection::session()
         .into_diagnostic()
@@ -65,45 +70,68 @@ pub fn run(place: Place) -> Result<()> {
     }
     info!(?place, "serving {BUS_NAME}");
 
-    let running = Running::default();
-    // More than anyone has dialogs open at once.
-    let slots = Slots::new(64);
+    let backend = Backend {
+        bus,
+        place,
+        staging,
+        running: Running::default(),
+        // More than anyone has dialogs open at once.
+        slots: Slots::new(64),
+    };
     for message in calls {
-        let message = match message {
-            Ok(m) => m,
-            Err(e) => {
-                warn!(error = %e, "session bus");
-                continue;
+        match message {
+            Ok(message) => {
+                if let Err(e) = backend.handle(&message) {
+                    debug!(error = %e, "reply");
+                }
             }
-        };
+            Err(e) => warn!(error = %e, "session bus"),
+        }
+    }
+    Ok(())
+}
+
+/// The backend on the session bus, and the requests it has running.
+struct Backend {
+    bus: Connection,
+    place: Place,
+    /// In a machine, the copies of the host's files.
+    staging: Option<Arc<Staging>>,
+    running: Running,
+    slots: Slots,
+}
+
+impl Backend {
+    /// Answers one call; the relay's answers come later, from a thread.
+    fn handle(&self, message: &zbus::Message) -> zbus::Result<()> {
         if message.message_type() != Type::MethodCall {
-            continue;
+            return Ok(());
         }
         let header = message.header();
         let (Some(path), Some(member)) = (header.path(), header.member()) else {
-            continue;
+            return Ok(());
         };
         let interface = header
             .interface()
-            .map(|i| i.to_string())
+            .map(ToString::to_string)
             .unwrap_or_default();
-        let (path, member) = (path.to_string(), member.to_string());
         // The frontend asks for a request's properties to learn whether it
         // can close it yet.
-        let exists = path == PATH || running.has(&path);
-        let answered = match (interface.as_str(), member.as_str()) {
+        let exists = path == PATH || self.running.has(path);
+        let bus = &self.bus;
+        match (interface.as_str(), member.as_str()) {
             ("org.freedesktop.DBus.Properties" | REQUEST, _) if !exists => bus.reply_dbus_error(
                 &header,
                 zbus::fdo::Error::UnknownObject(format!("nothing is at {path}")),
             ),
             ("org.freedesktop.DBus.Properties", "GetAll") => {
                 let iface: String = message.body().deserialize().unwrap_or_default();
-                bus.reply(&header, &properties(&path, &iface))
+                bus.reply(&header, &properties(path, &iface))
             }
             ("org.freedesktop.DBus.Properties", "Get") => {
                 let (iface, name): (String, String) =
                     message.body().deserialize().unwrap_or_default();
-                match properties(&path, &iface).remove(name.as_str()) {
+                match properties(path, &iface).remove(name.as_str()) {
                     Some(value) => bus.reply(&header, &value),
                     None => bus.reply_dbus_error(
                         &header,
@@ -112,7 +140,7 @@ pub fn run(place: Place) -> Result<()> {
                 }
             }
             ("org.freedesktop.DBus.Introspectable", "Introspect") => {
-                bus.reply(&header, &introspection(&path))
+                bus.reply(&header, &introspection(path))
             }
             ("org.freedesktop.DBus.Peer", "Ping") => bus.reply(&header, &()),
             ("org.freedesktop.DBus.Peer", "GetMachineId") => bus.reply(
@@ -123,34 +151,34 @@ pub fn run(place: Place) -> Result<()> {
                     .to_owned(),
             ),
             (REQUEST, "Close") => {
-                running.close(&path);
+                self.running.close(path);
                 bus.reply(&header, &())
             }
             (interface, _) if path == PATH && backend(interface).is_some() => {
-                let Some(slot) = slots.take() else {
+                let Some(slot) = self.slots.take() else {
                     warn!(%interface, %member, "refused: too many requests");
                     let busy = zbus::fdo::Error::LimitsExceeded("too many portal requests".into());
-                    let _ = bus.reply_dbus_error(&header, busy);
-                    continue;
+                    return bus.reply_dbus_error(&header, busy);
                 };
-                let asked = Asked::new(&message, &running);
-                let (bus, staging) = (bus.clone(), staging.clone());
-                thread::spawn(move || {
-                    let _slot = slot;
-                    asked.answer(&bus, place, staging.as_deref());
-                });
+                self.ask(message, slot);
                 Ok(())
             }
-            _ => bus.reply_dbus_error(
+            (interface, member) => bus.reply_dbus_error(
                 &header,
                 zbus::fdo::Error::UnknownMethod(format!("{interface}.{member} is not served here")),
             ),
-        };
-        if let Err(e) = answered {
-            debug!(error = %e, "reply");
         }
     }
-    Ok(())
+
+    /// Takes a portal's request to the relay, on a thread that holds `slot`.
+    fn ask(&self, message: &zbus::Message, slot: Slot) {
+        let asked = Asked::new(message, &self.running);
+        let (bus, place, staging) = (self.bus.clone(), self.place, self.staging.clone());
+        thread::spawn(move || {
+            let _slot = slot;
+            asked.answer(&bus, place, staging.as_deref());
+        });
+    }
 }
 
 #[cfg(test)]

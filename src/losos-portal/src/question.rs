@@ -29,9 +29,11 @@ pub struct Question<'a> {
 type Options = HashMap<String, Value<'static>>;
 
 impl Question<'_> {
-    /// The request with its Request object at `handle`, a path of this
-    /// bus's own, and no parent window: the app's is on another machine's
-    /// display, and means nothing here.
+    /// The request with its Request object at `handle`, a path of this bus's
+    /// own, and no parent window: the app's is on another machine's display.
+    ///
+    /// # Errors
+    /// If it does not read, or asks for what a machine may not have.
     pub fn prepare(&self, body: &Body, handle: &str) -> zbus::Result<Body> {
         let mut fields: Vec<Value> = body.fields()?.into_iter().map(Value::from).collect();
         if matches!(fields.first(), Some(Value::ObjectPath(_))) {

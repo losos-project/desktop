@@ -64,6 +64,7 @@ pub struct Reply {
 }
 
 impl Reply {
+    #[must_use]
     pub fn ok() -> Reply {
         Reply {
             ok: true,
@@ -93,19 +94,23 @@ pub const CLOSE: &[u8] = b"{\"op\":\"close\"}";
 pub const MAX_FRAME: usize = 4 << 20;
 
 /// Writes one frame.
+///
+/// # Errors
+/// If `payload` is over [`MAX_FRAME`], or `out` cannot be written.
 pub fn write_frame(out: &mut impl Write, payload: &[u8]) -> io::Result<()> {
-    if payload.len() > MAX_FRAME {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "frame too large",
-        ));
-    }
-    out.write_all(&(payload.len() as u32).to_be_bytes())?;
+    let len = u32::try_from(payload.len())
+        .ok()
+        .filter(|_| payload.len() <= MAX_FRAME)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "frame too large"))?;
+    out.write_all(&len.to_be_bytes())?;
     out.write_all(payload)?;
     out.flush()
 }
 
 /// Reads one frame, or `None` where the stream ended between frames.
+///
+/// # Errors
+/// If the stream fails or ends inside a frame, or the frame is over [`MAX_FRAME`].
 pub fn read_frame(input: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
     let mut len = [0u8; 4];
     match input.read_exact(&mut len[..1]) {
@@ -127,20 +132,34 @@ pub fn read_frame(input: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
 }
 
 /// Reads a frame that must be there.
+///
+/// # Errors
+/// As [`read_frame`], and if the stream ended before it.
 pub fn expect_frame(input: &mut impl Read) -> io::Result<Vec<u8>> {
     read_frame(input)?.ok_or_else(|| io::Error::from(io::ErrorKind::UnexpectedEof))
 }
 
+/// Writes `value` as JSON in one frame.
+///
+/// # Errors
+/// If it cannot be JSON, or as [`write_frame`].
 pub fn write_json(out: &mut impl Write, value: &impl Serialize) -> io::Result<()> {
     write_frame(out, &serde_json::to_vec(value).map_err(io::Error::other)?)
 }
 
+/// Reads the JSON in one frame.
+///
+/// # Errors
+/// If it is not a `T`, or as [`expect_frame`].
 pub fn read_json<T: for<'de> Deserialize<'de>>(input: &mut impl Read) -> io::Result<T> {
     serde_json::from_slice(&expect_frame(input)?)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
 /// Copies `from` into frames ended by an empty one.
+///
+/// # Errors
+/// If `from` cannot be read or `out` written.
 pub fn send_stream(out: &mut impl Write, from: &mut impl Read) -> io::Result<u64> {
     let mut buf = vec![0u8; 256 * 1024];
     let mut total = 0;
@@ -159,6 +178,9 @@ pub fn send_stream(out: &mut impl Write, from: &mut impl Read) -> io::Result<u64
 }
 
 /// Copies frames up to the empty one into `to`.
+///
+/// # Errors
+/// If the stream ends before the empty one, or `to` cannot be written.
 pub fn receive_stream(input: &mut impl Read, to: &mut impl Write) -> io::Result<u64> {
     let mut total = 0;
     loop {

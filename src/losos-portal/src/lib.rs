@@ -97,6 +97,7 @@ pub const PORTALS: &[(&str, &str)] = &[
 
 /// The backend in the portal machine for `interface`, if it is one of
 /// [`PORTALS`].
+#[must_use]
 pub fn backend(interface: &str) -> Option<&'static str> {
     PORTALS
         .iter()

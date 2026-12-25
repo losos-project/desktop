@@ -10,6 +10,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// `losos-portal write PATH`: standard input into `PATH`, whole or not at
 /// all: into a file beside it, then renamed over it, keeping its mode.
+///
+/// # Errors
+/// If it cannot be written; what was at `PATH` is then as it was.
 pub fn write(path: &Path) -> io::Result<()> {
     write_from(path, &mut io::stdin().lock())
 }
@@ -29,9 +32,7 @@ pub(crate) fn write_from(path: &Path, input: &mut impl Read) -> io::Result<()> {
     prefix.push(name);
     prefix.push(".losos-portal-");
     sweep(parent, &prefix);
-    let mode = fs::metadata(path)
-        .map(|m| m.permissions().mode())
-        .unwrap_or(0o644);
+    let mode = fs::metadata(path).map_or(0o644, |m| m.permissions().mode());
     let (mut file, temp) = temp_file(parent, &prefix)?;
     let result = (|| {
         io::copy(input, &mut file)?;
@@ -88,7 +89,7 @@ fn sweep(parent: &Path, prefix: &std::ffi::OsStr) {
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| t.elapsed().ok())
-            .is_some_and(|age| age > Duration::from_secs(3600));
+            .is_some_and(|age| age > Duration::from_hours(1));
         if old
             && entry.file_name().as_bytes().starts_with(prefix.as_bytes())
             && entry.file_type().is_ok_and(|t| t.is_file())

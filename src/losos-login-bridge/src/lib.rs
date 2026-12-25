@@ -7,7 +7,7 @@
 //! log in here with the same name and password:
 //!
 //! - the PAM module ([`pam`]) asks LosOS Login about the password at the
-//!   login screen, before pam_systemd_home does ([`login`]);
+//!   login screen, before `pam_systemd_home` does ([`login`]);
 //! - LosOS Login saying yes makes or updates the person's homed record
 //!   with that password ([`homed`]): their realm is the company's, which is
 //!   what marks a company account;
@@ -98,6 +98,7 @@ impl From<ureq::Error> for Error {
 /// A user name both LosOS Login and homed take: what lososd allows
 /// (backend/src/people.rs, `validate_name`) narrowed to what homed allows,
 /// so no `.`, and at most 32 characters.
+#[must_use]
 pub fn valid_user_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())

@@ -56,6 +56,7 @@ impl Record {
 
 impl Record {
     /// Whether this is a company account of `joined`'s.
+    #[must_use]
     pub fn is_company(&self, joined: &Joined) -> bool {
         self.realm.as_deref() == Some(joined.realm.as_str())
     }

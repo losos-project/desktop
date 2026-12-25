@@ -77,6 +77,7 @@ impl Default for Config {
 impl Config {
     /// Whether a run has somewhere to go: a box, and at least one of its
     /// accounts signed in to.
+    #[must_use]
     pub fn ready(&self) -> bool {
         !self.box_name.is_empty() && (self.cloud.is_some() || self.git.is_some())
     }

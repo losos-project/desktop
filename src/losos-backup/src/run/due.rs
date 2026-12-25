@@ -9,6 +9,7 @@ pub const HOUR: u64 = 60 * 60;
 /// Whether the timer's run should back up now: when the last backup that
 /// went through is `every_hours` old. A value out of range, from a file
 /// edited by hand, counts as the nearest one allowed.
+#[must_use]
 pub fn due(config: &Config, history: &History, now: u64) -> bool {
     let every = u64::from(config.every_hours.clamp(1, config::MAX_HOURS)) * HOUR;
     // Ten minutes early, so a run does not slip by the timer's own hour

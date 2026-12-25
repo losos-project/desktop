@@ -13,14 +13,25 @@ use super::{Place, Relay};
 use crate::files::Staging;
 use crate::{read_json, write_frame, write_json, Body, Reply, Request, CLOSE};
 
-type Answer = std::result::Result<Body, Box<Reply>>;
+type Answer = std::result::Result<Body, Refused>;
+
+/// The error the frontend is given in place of an answer.
+#[derive(Debug)]
+pub(super) struct Refused(Box<Reply>);
+
+impl Refused {
+    /// A failure with no D-Bus name of its own, only the reason for it.
+    pub(super) fn because(error: impl std::fmt::Display) -> Self {
+        Self(Box::new(Reply::failed(error)))
+    }
+}
 
 /// One request of the frontend's.
 pub(super) struct Asked {
     message: zbus::Message,
     interface: String,
     method: String,
-    fields: std::result::Result<Vec<Value<'static>>, Box<Reply>>,
+    fields: std::result::Result<Vec<Value<'static>>, Refused>,
     /// Its object, unless it came without a path for one.
     progress: Option<InProgress>,
 }
@@ -32,7 +43,7 @@ impl Asked {
         let fields = Body::of(message)
             .and_then(|body| body.fields())
             .map(|fields| fields.into_iter().map(Value::from).collect::<Vec<_>>())
-            .map_err(fail);
+            .map_err(Refused::because);
         let progress = match fields.as_deref() {
             Ok([Value::ObjectPath(path), ..]) => Some(running.begin(path.as_str())),
             _ => None,
@@ -41,9 +52,9 @@ impl Asked {
             message: message.clone(),
             interface: header
                 .interface()
-                .map(|i| i.to_string())
+                .map(ToString::to_string)
                 .unwrap_or_default(),
-            method: header.member().map(|m| m.to_string()).unwrap_or_default(),
+            method: header.member().map(ToString::to_string).unwrap_or_default(),
             fields,
             progress,
         }
@@ -65,18 +76,18 @@ impl Asked {
     fn ask(&mut self, place: Place, staging: Option<&Staging>) -> Answer {
         let mut fields = std::mem::replace(&mut self.fields, Ok(Vec::new()))?;
         outgoing(&self.interface, &self.method, &mut fields, place)?;
-        let body = Body::from_fields(fields).map_err(fail)?;
+        let body = Body::from_fields(fields).map_err(Refused::because)?;
         let withdrawn = self.progress.as_ref().map(InProgress::withdrawn);
         // Withdrawn while its picture was sent: then there is nothing to ask.
         if withdrawn.as_ref().is_some_and(|w| w.try_recv().is_ok()) {
-            return Err(Box::new(Reply::error(
+            return Err(Refused(Box::new(Reply::error(
                 "org.freedesktop.portal.Error.Cancelled",
                 "the app withdrew the request",
-            )));
+            ))));
         }
 
         let mut relay = Relay::connect(place)
-            .map_err(|e| fail(format!("cannot reach the portal relay: {e}")))?;
+            .map_err(|e| Refused::because(format!("cannot reach the portal relay: {e}")))?;
         write_json(
             &mut relay,
             &Request::Call {
@@ -87,11 +98,11 @@ impl Asked {
             },
         )
         .and_then(|()| write_frame(&mut relay, &body.bytes))
-        .map_err(fail)?;
+        .map_err(Refused::because)?;
 
         // Withdrawn by the frontend: say so to the relay.
         if let Some(withdrawn) = withdrawn {
-            let mut closer = relay.try_clone().map_err(fail)?;
+            let mut closer = relay.try_clone().map_err(Refused::because)?;
             thread::spawn(move || {
                 if withdrawn.recv().is_ok() {
                     let _ = write_frame(&mut closer, CLOSE);
@@ -99,13 +110,13 @@ impl Asked {
             });
         }
         let answer: io::Result<Reply> = read_json(&mut relay);
-        let answer = answer.map_err(fail)?;
+        let answer = answer.map_err(Refused::because)?;
         if !answer.ok {
-            return Err(Box::new(answer));
+            return Err(Refused(Box::new(answer)));
         }
         let body = Body {
             signature: answer.signature.unwrap_or_default(),
-            bytes: crate::expect_frame(&mut relay).map_err(fail)?,
+            bytes: crate::expect_frame(&mut relay).map_err(Refused::because)?,
         };
         match staging {
             Some(staging) => incoming(&self.interface, &self.method, body, staging, || {
@@ -123,7 +134,7 @@ impl Asked {
                 Ok(structure) => bus.reply(&header, &structure),
                 Err(e) => bus.reply_dbus_error(&header, zbus::fdo::Error::Failed(e.to_string())),
             },
-            Err(reply) => {
+            Err(Refused(reply)) => {
                 let name = reply
                     .error
                     .unwrap_or_else(|| "org.freedesktop.DBus.Error.Failed".to_owned());
@@ -134,8 +145,4 @@ impl Asked {
             }
         }
     }
-}
-
-pub(super) fn fail(error: impl std::fmt::Display) -> Box<Reply> {
-    Box::new(Reply::failed(error))
 }

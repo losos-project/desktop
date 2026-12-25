@@ -13,6 +13,9 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 
 impl Route {
     /// The way straight to the box called `name`, through resolved's mDNS.
+    ///
+    /// # Errors
+    /// When the name does not resolve or has no address.
     pub fn direct(name: String) -> Result<Self, Missing> {
         let found = (name.as_str(), 443)
             .to_socket_addrs()

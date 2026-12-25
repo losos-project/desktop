@@ -15,9 +15,10 @@ use crate::Error;
 pub const MACHINE_TEMPLATE: &str = "losos-boxes";
 
 /// How long a LosOS boxes machine started for a run has to find the box.
-pub const MACHINE_WAIT: Duration = Duration::from_secs(300);
+pub const MACHINE_WAIT: Duration = Duration::from_mins(5);
 
 /// The LosOS boxes machines this host has, running or not.
+#[must_use]
 pub fn machines() -> Vec<Machine> {
     Machines::look()
         .and_then(|machines| machines.all())
@@ -28,6 +29,9 @@ pub fn machines() -> Vec<Machine> {
 }
 
 /// Runs `losos-machine <verb> <name>`.
+///
+/// # Errors
+/// When `losos-machine` cannot be run or fails, with the last line it printed.
 pub fn machine_command(verb: &str, name: &str) -> Result<(), Error> {
     let output = Command::new("losos-machine")
         .args([verb, name])

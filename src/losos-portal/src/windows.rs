@@ -34,12 +34,19 @@ impl Window {
     /// its waypipe client.
     const CLIENT: Duration = Duration::from_secs(5);
 
+    /// The connection systemd hands over as stdin.
+    ///
+    /// # Errors
+    /// If stdin is closed or cannot be copied.
     pub fn from_stdin() -> Result<Window> {
         let guest = io::stdin().as_fd().try_clone_to_owned().into_diagnostic()?;
         Ok(Window { guest })
     }
 
     /// As root: carries on as the person the window is for.
+    ///
+    /// # Errors
+    /// If no machine has its address, or nobody the machine is for is signed in.
     pub fn route(self) -> Result<()> {
         let peer = VsockStream::from(self.guest).peer_addr();
         let cid = peer.into_diagnostic()?.cid();
@@ -71,6 +78,9 @@ impl Window {
 
     /// As the person: joins the connection to their desktop's waypipe client
     /// for `machine`, until both ends have closed.
+    ///
+    /// # Errors
+    /// If their desktop has no such client, or the connection breaks off.
     pub fn carry(self, machine: &str) -> Result<()> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)

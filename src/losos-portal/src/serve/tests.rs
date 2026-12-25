@@ -2,6 +2,7 @@
 //! GTK's is when D-Bus has to start it, and as strict about who asks as
 //! derisk's.
 
+use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -61,7 +62,7 @@ impl Slow {
             return;
         }
         self.bus.reply(&header, &()).unwrap();
-        let ended = response_body(2, Default::default()).unwrap();
+        let ended = response_body(2, HashMap::new()).unwrap();
         let dialog = open.take().unwrap();
         self.bus
             .reply(&dialog.header(), &ended.structure().unwrap())

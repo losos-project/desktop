@@ -33,6 +33,9 @@ fn plain(v: &str) -> bool {
 }
 
 /// A step as the box sent it: `{"uses", "with", "name"}`.
+///
+/// # Errors
+/// When it is not one of [`ACTIONS`], or its `with:` is not the one it needs.
 pub fn parse_step(step: &Value) -> Result<(String, Action), String> {
     let uses = step.get("uses").and_then(Value::as_str).unwrap_or_default();
     let Some((action, takes)) = ACTIONS.iter().find(|(a, _)| *a == uses) else {
@@ -69,6 +72,9 @@ pub fn parse_step(step: &Value) -> Result<(String, Action), String> {
 }
 
 /// A job's steps, every one checked before any runs.
+///
+/// # Errors
+/// When there are no steps, or one of them is not allowed.
 pub fn parse_job(payload: &Value) -> Result<Vec<(String, Action)>, String> {
     let steps = payload
         .get("steps")

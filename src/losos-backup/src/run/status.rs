@@ -42,6 +42,7 @@ pub struct Status {
 }
 
 /// The status, as far as it can be read.
+#[must_use]
 pub fn status(paths: &Paths) -> Status {
     let config = paths.load_config().unwrap_or_default();
     let history: History = config::load(&paths.report_file()).unwrap_or_default();

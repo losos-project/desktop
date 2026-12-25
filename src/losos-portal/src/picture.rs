@@ -23,6 +23,7 @@ impl Picture {
     const MOST: u64 = 256 << 20;
 
     /// Where the relay keeps what `machine` sent it, in the person's home.
+    #[must_use]
     pub fn uploads(home: &Path, machine: &str) -> PathBuf {
         home.join(".cache/losos-portal/uploads")
             .join(safe_name(machine))
@@ -30,6 +31,9 @@ impl Picture {
 
     /// `losos-portal upload`, the relay's helper: `input` as the only
     /// picture kept from `machine`, since nobody needs the ones before it.
+    ///
+    /// # Errors
+    /// If it is over the limit, or cannot be read or kept.
     pub fn receive(
         home: &Path,
         machine: &str,
@@ -45,9 +49,11 @@ impl Picture {
         write_from(&uploads.join(safe_name(name)), &mut AtMost { input, left })
     }
 
-    /// Opens the picture at `path` without waiting for anyone: a pipe, a
-    /// device or anything else that is not a file of a sensible size is
-    /// refused, by what was opened and not by what the path names.
+    /// Opens the picture at `path` without waiting for anyone.
+    ///
+    /// # Errors
+    /// If it cannot be opened, or what was opened, whatever its path says, is a
+    /// pipe, a device or anything else but a file of a sensible size.
     pub fn open(path: &Path) -> io::Result<Self> {
         let file = OpenOptions::new()
             .read(true)
@@ -73,6 +79,9 @@ impl Picture {
     }
 
     /// The relay's copy of it, where the portal machine can read it.
+    ///
+    /// # Errors
+    /// If the relay cannot be reached or does not take it.
     pub fn upload(self, place: Place) -> io::Result<PathBuf> {
         let mut relay = Relay::connect(place)?;
         write_json(&mut relay, &Request::Upload { name: self.name })?;
