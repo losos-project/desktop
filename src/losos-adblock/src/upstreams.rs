@@ -6,6 +6,7 @@ use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use nix::net::if_::if_nametoindex;
 use tracing::debug;
 
 /// Where resolved lists the servers it uses, for a system without
@@ -30,8 +31,8 @@ fn server(text: &str, link: Option<&str>, own: &[SocketAddr]) -> Option<SocketAd
         // A link-local IPv6 server is only reachable through its link.
         IpAddr::V6(v6) if v6.segments()[0] & 0xffc0 == 0xfe80 => {
             let name = std::ffi::CString::new(link?).ok()?;
-            // SAFETY: a NUL-terminated interface name.
-            let index = unsafe { libc::if_nametoindex(name.as_ptr()) };
+            // 0, no link, when there is none of that name.
+            let index = if_nametoindex(name.as_c_str()).unwrap_or(0);
             SocketAddr::V6(SocketAddrV6::new(v6, 53, 0, index))
         }
         ip => SocketAddr::new(ip, 53),
