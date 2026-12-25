@@ -295,14 +295,12 @@ impl State {
             };
             ip(&["link", "set", "dev", &name, "up"]);
             self.links.insert(name.clone(), Link::new(kind, mac));
-            self.changed(format!(
-                "{name}: {} card found",
-                if kind == Kind::Wifi {
-                    "Wi-Fi"
-                } else {
-                    "Ethernet"
-                }
-            ));
+            let what = if kind == Kind::Wifi {
+                "Wi-Fi"
+            } else {
+                "Ethernet"
+            };
+            self.changed(format!("{name}: {what} card found"));
         }
         let gone: Vec<String> = self
             .links
@@ -508,9 +506,12 @@ impl State {
     fn follow_host(&mut self) {
         let host = self.config.host.clone();
         let schizo = host.as_ref().is_some_and(|h| h.join("schizo").exists());
-        if self.schizo != Some(schizo) && self.apply_schizo(schizo) {
-            self.schizo = Some(schizo);
-            self.changed(format!("schizo mode {}", if schizo { "on" } else { "off" }));
+        if self.schizo != Some(schizo) {
+            // Neither mode while it is half applied, so going back is applied too.
+            self.schizo = self.apply_schizo(schizo).then_some(schizo);
+            if self.schizo.is_some() {
+                self.changed(format!("schizo mode {}", if schizo { "on" } else { "off" }));
+            }
         }
         let vpn = host
             .as_ref()
@@ -955,9 +956,7 @@ impl Shared {
             .collect();
         (up, cards)
     }
-}
 
-impl Shared {
     /// What the edge thread works from (edge_run.rs).
     pub fn edge_view(&self) -> crate::edge_run::View {
         let state = self.state.lock().unwrap();

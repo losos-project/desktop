@@ -127,6 +127,8 @@ in
         pkgs.python3
         pkgs.ffmpeg-headless
       ];
+      # The image's monospace font (desktop.nix): CUPS prints text with it.
+      fonts.packages = [ pkgs.nerd-fonts.hack ];
       # Someone signed in, as far as their PipeWire goes, for a sound
       # card's machine to be played to.
       services.pipewire = {
@@ -295,7 +297,6 @@ in
           wait(lambda ds: any(d["route"] == "printer" and d["attached"] for d in ds), "the printer")
           dom = f"$({virsh} list --name | grep '^disposable-')"
           machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A printer&apos;s disposable machine</title>\"")
-          machine.succeed("systemd-run --unit printed sh -c 'cat /dev/g_printer0 > /tmp/printed'")
           try:
               retry(lambda _: machine.execute("lpstat -v | grep -q 'losos-peripherals%2Fprinter'")[0] == 0, 1800)
           except Exception:
@@ -303,6 +304,8 @@ in
               print(machine.execute("ls -l /run/losos-peripherals/printer; lpstat -t; journalctl -b --no-pager -n 40 -u cups -u losos-peripherals-printers")[1])
               raise
           queue = machine.succeed("lpstat -v | sed -n 's/^device for \\([^:]*\\): .*/\\1/p'").strip()
+          # Read only now: a read from before its machine reset it gets nothing.
+          machine.succeed("systemd-run --unit printed sh -c '/run/current-system/sw/bin/cat /dev/g_printer0 > /tmp/printed'")
           machine.succeed(f"su - alice -c 'lp -d {queue} /etc/os-release'")
           retry(lambda _: machine.execute("head -c 2 /tmp/printed | grep -q '%!'")[0] == 0, 900)
           # Named for the printer, from the machine.

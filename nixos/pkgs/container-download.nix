@@ -34,11 +34,12 @@ writeTextFile {
     host=''${*: -1}
     host=''${host#*://}
     host=''${host%%[/:]*}
+    # A minute, as in container-pull.nix: the name alone can take 20 seconds.
     # The host is an argument, never part of the shell's text: a mirror's or a
     # catalogue's address may hold anything.
     reachable() {
       # shellcheck disable=SC2016 # the inner shell reads it
-      timeout 10 bash -c ': < "/dev/tcp/$1/443"' _ "$1" 2> /dev/null
+      timeout 60 bash -c ': < "/dev/tcp/$1/443"' _ "$1" 2> /dev/null
     }
 
     # dockur stops a download by a signal to this process. 7 is what aria2c
