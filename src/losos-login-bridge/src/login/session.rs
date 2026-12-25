@@ -27,8 +27,10 @@ enum Answer {
 }
 
 impl Session {
-    /// Signs `user` in through `way`: the person, or the [`Outcome`] that
-    /// says why not.
+    /// Signs `user` in through `way`.
+    ///
+    /// # Errors
+    /// The [`Outcome`] that says why not.
     pub fn open(
         way: &Way,
         user: &str,
@@ -68,6 +70,9 @@ impl Session {
     }
 
     /// `GET` one of the box's own pages as the signed-in person.
+    ///
+    /// # Errors
+    /// When the box cannot be reached, refuses or answers no JSON.
     pub fn get_json(&self, path: &str) -> Result<Value, crate::Error> {
         Ok(self
             .agent
@@ -79,6 +84,9 @@ impl Session {
 
     /// `POST` JSON to one of the box's own pages as the signed-in person:
     /// its answer, or `None` when the box has no such page (404).
+    ///
+    /// # Errors
+    /// When the box cannot be reached, refuses or answers no JSON.
     pub fn post_json(&self, path: &str, body: &Value) -> Result<Option<Value>, crate::Error> {
         match self
             .agent

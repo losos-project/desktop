@@ -44,7 +44,7 @@ pub(crate) fn asks_again(line: &str) -> bool {
 
 /// The longest one homectl call may take: creating a LUKS home on a slow
 /// disk is the slowest thing it does here.
-const HOMECTL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
+const HOMECTL_TIMEOUT: std::time::Duration = std::time::Duration::from_mins(5);
 
 /// Runs homectl with `args`, the secrets in its environment as homectl
 /// reads them, and never a prompt: if it starts asking ([`asks_again`]),
@@ -82,7 +82,7 @@ pub(crate) fn homectl(args: &[String], env: &[(&str, &str)]) -> Result<(), Error
                     break Some(line.trim().to_owned());
                 }
                 if !line.trim().is_empty() {
-                    last = line.trim().to_owned();
+                    line.trim().clone_into(&mut last);
                 }
                 continue;
             }
@@ -104,7 +104,7 @@ pub(crate) fn homectl(args: &[String], env: &[(&str, &str)]) -> Result<(), Error
     // Whatever stderr still held after the last line was read.
     while let Ok(line) = seen.try_recv() {
         if !line.trim().is_empty() {
-            last = line.trim().to_owned();
+            line.trim().clone_into(&mut last);
         }
     }
     let status = child
