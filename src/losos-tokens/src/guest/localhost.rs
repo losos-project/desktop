@@ -23,7 +23,7 @@ const LOOK_EVERY: Duration = Duration::from_secs(2);
 
 /// Tells the host whenever something starts or stops listening on one of
 /// the served ports, until `stop` disconnects.
-pub(super) fn announce(options: &GuestOptions, to_host: &Mutex<VsockStream>, stop: Receiver<()>) {
+pub(super) fn announce(options: &GuestOptions, to_host: &Mutex<VsockStream>, stop: &Receiver<()>) {
     let mut served = BTreeSet::new();
     loop {
         let tables = ["/proc/net/tcp", "/proc/net/tcp6"]
@@ -80,7 +80,7 @@ pub(super) fn localhost_for_host(options: &GuestOptions) -> Result<()> {
                 }
                 match TcpStream::connect((options.localhost, port)) {
                     Ok(local) => {
-                        let _ = splice(stream, local);
+                        let _ = splice(&stream, &local);
                     }
                     Err(e) => warn!(port, error = %e, "nothing answers on the served port"),
                 }

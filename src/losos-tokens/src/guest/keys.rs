@@ -31,10 +31,10 @@ pub(super) fn keys_from_host(options: &GuestOptions) -> Result<()> {
     let to_host = &to_host;
     // Nothing is ever sent: dropping it stops the thread that looks at
     // the served ports.
-    let (_looking, stop) = bounded::<()>(0);
+    let (looking, stop) = bounded::<()>(0);
     let result = std::thread::scope(|scope| -> Result<()> {
         if !options.serve.is_empty() {
-            scope.spawn(move || announce(options, to_host, stop));
+            scope.spawn(move || announce(options, to_host, &stop));
         }
         let result = (|| -> Result<()> {
             while let Some(frame) = Frame::read(&mut from_host).into_diagnostic()? {
@@ -76,7 +76,7 @@ pub(super) fn keys_from_host(options: &GuestOptions) -> Result<()> {
             destroy(copy);
         }
         let _ = to_host.lock().unwrap().shutdown(Shutdown::Both);
-        drop(_looking);
+        drop(looking);
         result
     });
     info!("lost the host's security keys");

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::Sender;
 use tracing::{info, warn};
 
-use super::{Msg, Router, Source};
+use super::{Delivery, Msg, Router, Source};
 use crate::guest::{ATTACH, EXPORT};
 use crate::splice::splice;
 use crate::usb::Device;
@@ -45,21 +45,24 @@ pub(crate) fn connect_when_up(cid: u32, port: u32, timeout: Duration) -> io::Res
     }
 }
 
+/// A relay for the device of this busid: however it ends, the router hears of
+/// it.
+struct Ended<'a>(&'a Sender<Msg>, &'a str);
+
+impl Drop for Ended<'_> {
+    fn drop(&mut self) {
+        let _ = self.0.send(Msg::RelayEnded(self.1.to_owned()));
+    }
+}
+
 /// Carries a device's stream from the USB machine to machine `cid`, until
 /// either end closes it: the device is pulled out, or the machine stops.
 /// A machine just started takes a while to listen, so the connection to it
 /// is tried for up to three minutes.
 pub(super) fn relay(usb: u32, cid: u32, device: &Device, machine: &str, events: &Sender<Msg>) {
     let busid = &device.busid;
-    // However it ends, the router hears of it.
-    struct Ended<'a>(&'a Sender<Msg>, &'a str);
-    impl Drop for Ended<'_> {
-        fn drop(&mut self) {
-            let _ = self.0.send(Msg::RelayEnded(self.1.to_owned()));
-        }
-    }
     let _ended = Ended(events, busid);
-    let mut to = match connect_when_up(cid, ATTACH, Duration::from_secs(180)) {
+    let mut to = match connect_when_up(cid, ATTACH, Duration::from_mins(3)) {
         Ok(conn) => conn,
         Err(e) => {
             warn!(busid, machine, error = %e, "the machine never listened for its device");
@@ -86,7 +89,7 @@ pub(super) fn relay(usb: u32, cid: u32, device: &Device, machine: &str, events: 
 impl Router {
     pub(super) fn relayed(&mut self, busid: &str) {
         if let Some(p) = self.placed.get_mut(&(Source::UsbMachine, busid.to_owned())) {
-            p.attached = true;
+            p.delivery = p.delivery.arrived();
         }
     }
 
@@ -95,8 +98,7 @@ impl Router {
     /// cancels.
     pub(super) fn relay_ended(&mut self, busid: &str) {
         if let Some(p) = self.placed.get_mut(&(Source::UsbMachine, busid.to_owned())) {
-            p.attached = false;
-            p.relaying = false;
+            p.delivery = Delivery::None;
             p.pending = true;
         }
     }

@@ -53,6 +53,9 @@ pub const CAMERA: u32 = 3246;
 
 /// A machine that is given devices: plugs each stream it is sent into its
 /// virtual controller.
+///
+/// # Errors
+/// When its port cannot be listened on.
 pub fn receiver() -> io::Result<()> {
     let attach = Listener::bind(ATTACH)?;
     loop {
@@ -88,8 +91,10 @@ pub fn receiver() -> io::Result<()> {
 }
 
 /// A service of a disposable machine's that the host reaches: every
-/// connection to `port` joined to the local socket `to` for as long as
-/// both ends keep it.
+/// connection to `port` joined to the local socket `to`.
+///
+/// # Errors
+/// When `port` cannot be listened on.
 pub fn forward(port: u32, to: &Path) -> io::Result<()> {
     let listener = Listener::bind(port)?;
     info!(port, to = %to.display(), "forwarding");

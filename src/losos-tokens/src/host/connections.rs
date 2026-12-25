@@ -24,7 +24,7 @@ use crate::splice::splice;
 pub(super) fn serve_keys(
     id: u64,
     stream: VsockStream,
-    events: Sender<Event>,
+    events: &Sender<Event>,
     options: &HostOptions,
     services: &Mutex<Services<Machine>>,
 ) -> Result<()> {
@@ -88,7 +88,7 @@ pub(super) fn serve_keys(
 pub(super) fn forward<'scope>(
     scope: &'scope std::thread::Scope<'scope, '_>,
     port: u16,
-    listener: TcpListener,
+    listener: &TcpListener,
     services: &'scope Mutex<Services<Machine>>,
 ) {
     for client in listener.incoming() {
@@ -103,10 +103,10 @@ pub(super) fn forward<'scope>(
             match reached {
                 Ok(stream) => {
                     debug!(machine = %machine.name, port, "passing a localhost connection");
-                    let _ = splice(client, stream);
+                    let _ = splice(&client, &stream);
                 }
                 Err(e) => {
-                    warn!(machine = %machine.name, port, error = %e, "cannot reach the machine")
+                    warn!(machine = %machine.name, port, error = %e, "cannot reach the machine");
                 }
             }
         });
@@ -116,7 +116,7 @@ pub(super) fn forward<'scope>(
 /// One program's connection to pcscd from a machine, passed on if that
 /// machine holds the readers or they are free.
 pub(super) fn serve_cards(
-    stream: VsockStream,
+    stream: &VsockStream,
     lease: &Mutex<Lease>,
     options: &HostOptions,
 ) -> Result<()> {
@@ -139,7 +139,7 @@ pub(super) fn serve_cards(
     let result = UnixStream::connect(&options.pcscd)
         .into_diagnostic()
         .wrap_err_with(|| format!("cannot reach pcscd at {}", options.pcscd.display()))
-        .and_then(|pcscd| splice(stream, pcscd));
+        .and_then(|pcscd| splice(stream, &pcscd));
     lease.lock().unwrap().give_back(&name);
     result
 }

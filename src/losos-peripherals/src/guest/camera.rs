@@ -32,10 +32,11 @@ fn capture_device() -> Option<(String, String)> {
     })
 }
 
-/// A camera's machine: once its camera is plugged in, says the camera's
-/// name to whoever asks, and streams it to whoever asks for that until they
-/// hang up, ffmpeg turning whatever the camera gives into camera.rs' one
-/// size and format. Nothing reads the camera otherwise.
+/// A camera's machine: says the camera's name to whoever asks, and streams it
+/// to whoever asks for that until they hang up. Nothing reads it otherwise.
+///
+/// # Errors
+/// When its port cannot be listened on.
 pub fn camera_machine() -> io::Result<()> {
     while capture_device().is_none() {
         thread::sleep(std::time::Duration::from_secs(1));
@@ -69,7 +70,8 @@ fn answer_camera(mut conn: File) -> io::Result<()> {
         camera::NAME => conn.write_all(format!("{name}\n").as_bytes()),
         camera::STREAM => {
             let (w, h) = (camera::WIDTH, camera::HEIGHT);
-            // Scaled to fit, the rest black, at a steady rate.
+            // Whatever the camera gives as camera.rs' one size and format:
+            // scaled to fit, the rest black, at a steady rate.
             let filter = format!(
                 "scale={w}:{h}:force_original_aspect_ratio=decrease,\
                  pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,format=yuyv422"

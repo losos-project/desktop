@@ -18,6 +18,7 @@ use crate::usb::pci_functions;
 
 /// Every PCI function above a mounted block device (through device-mapper,
 /// to the disks under it) and above a keyboard or pointer, under `sys`.
+#[must_use]
 pub fn kept(sys: &Path, mountinfo: &str) -> BTreeSet<String> {
     let mut keep = BTreeSet::new();
     for path in mounted_disks(sys, mountinfo) {
@@ -31,6 +32,7 @@ pub fn kept(sys: &Path, mountinfo: &str) -> BTreeSet<String> {
 
 /// The canonical sysfs paths of every mounted block device and the disks
 /// under it, which the router also keeps the USB devices above on the host.
+#[must_use]
 pub fn mounted_disks(sys: &Path, mountinfo: &str) -> Vec<PathBuf> {
     mounted(mountinfo)
         .map(|dev| sys.join("dev/block").join(dev))
@@ -102,6 +104,7 @@ fn input_devices(sys: &Path) -> impl Iterator<Item = PathBuf> {
 pub struct Bitmap(Vec<u64>);
 
 impl Bitmap {
+    #[must_use]
     pub fn parse(s: &str) -> Bitmap {
         Bitmap(
             s.split_whitespace()
@@ -111,6 +114,7 @@ impl Bitmap {
         )
     }
 
+    #[must_use]
     pub fn has(&self, bit: usize) -> bool {
         self.0
             .get(bit / 64)
@@ -129,14 +133,16 @@ const BTN_LEFT: usize = 0x110;
 const BTN_TOOL_FINGER: usize = 0x145;
 const BTN_TOUCH: usize = 0x14a;
 
-/// udev's own test (input_id): Escape and the first row and a half of
+/// udev's own test (`input_id`): Escape and the first row and a half of
 /// letters, keys 1 to 31, all there.
+#[must_use]
 pub fn is_keyboard(ev: &Bitmap, key: &Bitmap) -> bool {
     ev.has(EV_KEY) && (1..32).all(|k| key.has(k))
 }
 
 /// A mouse (relative X and Y, a left button), or a touchpad or touch
 /// screen (absolute X and Y, touch).
+#[must_use]
 pub fn is_pointer(ev: &Bitmap, key: &Bitmap, rel: &Bitmap, abs: &Bitmap) -> bool {
     let mouse = ev.has(EV_REL) && rel.has(REL_X) && rel.has(REL_Y) && key.has(BTN_LEFT);
     let touch = ev.has(EV_ABS)

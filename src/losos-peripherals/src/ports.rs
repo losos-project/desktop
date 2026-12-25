@@ -6,7 +6,7 @@
 //! bind its drivers: usb-storage, then udev's blkid reading the drive's
 //! filesystem, which is what the files machine is there to do instead. So
 //! the router claims every port of every hub the host has
-//! (USBDEVFS_CLAIM_PORT): the kernel still enumerates what is plugged in,
+//! (`USBDEVFS_CLAIM_PORT`): the kernel still enumerates what is plugged in,
 //! reading its descriptors, but leaves it unconfigured, with no interfaces
 //! and no drivers, for the router to hand to a machine as it is, which
 //! configures it through usbfs with no host driver binding (an owned
@@ -30,7 +30,7 @@ use tracing::warn;
 use crate::usb::Device;
 
 /// _IOR('U', 24, unsigned int) and _IOR('U', 25, unsigned int), from
-/// linux/usbdevice_fs.h.
+/// `linux/usbdevice_fs.h`.
 const USBDEVFS_CLAIM_PORT: libc::c_ulong = 0x8004_5518;
 const USBDEVFS_RELEASE_PORT: libc::c_ulong = 0x8004_5519;
 
@@ -141,7 +141,7 @@ impl Claim {
 
     /// Gives one port back to the kernel, for a device the host keeps: an
     /// interface driver will not bind to a device on a claimed port
-    /// (usb_probe_interface), not even after a suspend.
+    /// (`usb_probe_interface`), not even after a suspend.
     fn give_back(&self, port: u32) -> io::Result<()> {
         match port_ioctl(&self.hub, USBDEVFS_RELEASE_PORT, port) {
             // Not claimed.
@@ -153,6 +153,7 @@ impl Claim {
 
 /// The hub a device hangs off, by its sysfs name, and its port there:
 /// `1-2.3` is port 3 of `1-2`, and `1-2` port 2 of the root hub `usb1`.
+#[must_use]
 pub fn parent_port(busid: &str) -> Option<(String, u32)> {
     let (bus, ports) = busid.split_once('-')?;
     match ports.rsplit_once('.') {
@@ -166,12 +167,16 @@ pub fn parent_port(busid: &str) -> Option<(String, u32)> {
 
 /// Whether the device at sysfs `dir` is `device`, and not one that came to
 /// its port since: each is given the next number on its bus.
+#[must_use]
 pub fn is_still(dir: &Path, device: &Device) -> bool {
     fs::read_to_string(dir.join("devnum")).is_ok_and(|n| n.trim() == device.devnum.to_string())
 }
 
 /// Configures the device at sysfs `dir` as `device` was judged, as the
 /// kernel would have: interfaces appear and their drivers bind.
+///
+/// # Errors
+/// When it is gone, or the kernel does not configure it.
 pub fn configure(dir: &Path, device: &Device) -> io::Result<()> {
     if !is_still(dir, device) {
         return Err(io::Error::other("it is gone"));

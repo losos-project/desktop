@@ -23,6 +23,7 @@ pub struct Router<M> {
 }
 
 impl<M: Clone + Ord> Router<M> {
+    #[must_use]
     pub fn new() -> Self {
         Router {
             channels: BTreeMap::new(),
@@ -81,7 +82,7 @@ mod tests {
         let mut r = [0u8; REPORT_LEN];
         r[0..4].copy_from_slice(&channel);
         r[4] = cmd;
-        r[5..7].copy_from_slice(&(payload.len() as u16).to_be_bytes());
+        r[5..7].copy_from_slice(&u16::try_from(payload.len()).unwrap().to_be_bytes());
         r[7..7 + payload.len()].copy_from_slice(payload);
         r
     }

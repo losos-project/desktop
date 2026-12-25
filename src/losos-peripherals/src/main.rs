@@ -57,7 +57,7 @@ fn main() -> miette::Result<()> {
             if let Some(dir) = out.parent() {
                 std::fs::create_dir_all(dir).into_diagnostic()?;
             }
-            let text: String = kept.iter().map(|f| format!("{f}\n")).collect();
+            let text: String = kept.iter().flat_map(|f| [f, "\n"]).collect();
             std::fs::write(&out, text)
                 .into_diagnostic()
                 .wrap_err_with(|| format!("cannot write {}", out.display()))
@@ -97,9 +97,7 @@ fn main() -> miette::Result<()> {
             camera::cameras(&dir).into_diagnostic()
         }
         Some("bluetoothctl") => {
-            let control = std::env::var_os("LOSOS_PERIPHERALS_CONTROL")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| "/run/losos-peripherals/control".into());
+            let control = std::env::var_os("LOSOS_PERIPHERALS_CONTROL").map_or_else(|| "/run/losos-peripherals/control".into(), PathBuf::from);
             let status = host::bluetoothctl_client(&control, args[1..].to_vec())
                 .into_diagnostic()
                 .wrap_err("cannot reach the Bluetooth machine")?;

@@ -27,6 +27,7 @@ fn manage<T>(what: impl FnOnce(&Machines) -> Asked<T>) -> io::Result<T> {
 
 /// A device on one of the host's own ports, as libvirt passes it through:
 /// QEMU opens it through usbfs and the machine configures it.
+#[must_use]
 pub fn hostdev(device: &Device) -> String {
     format!(
         "<hostdev mode='subsystem' type='usb' managed='yes'>\
@@ -37,20 +38,30 @@ pub fn hostdev(device: &Device) -> String {
 }
 
 /// Plugs a host port's device into a running machine.
+///
+/// # Errors
+/// When libvirt cannot be asked or refuses.
 pub fn attach(machine: &str, device: &Device) -> io::Result<()> {
     manage(|machines| machines.plug(machine, &hostdev(device)))
 }
 
 /// Unplugs it again. A device that was pulled out is unplugged by QEMU
 /// already, which is not a failure.
+///
+/// # Errors
+/// When libvirt cannot be asked or refuses for another reason.
 pub fn detach(machine: &str, device: &Device) -> io::Result<()> {
     manage(|machines| machines.unplug(machine, &hostdev(device)))
 }
 
 /// Starts a disposable machine from `template`, a domain definition with
-/// @NAME@, @CID@, @TYPE@ and @CPU@ left to fill: KVM and the host's CPU
-/// when the host has KVM, QEMU's emulation of its own otherwise.
+/// @NAME@, @CID@, @TYPE@ and @CPU@ left to fill.
+///
+/// # Errors
+/// When `template` cannot be read, or libvirt does not start the machine.
 pub fn start_disposable(template: &Path, name: &str, cid: u32) -> io::Result<()> {
+    // KVM and the host's CPU when the host has KVM, QEMU's emulation of its
+    // own otherwise.
     let (kind, cpu) = if Path::new("/dev/kvm").exists() {
         ("kvm", "<cpu mode='host-passthrough'/>")
     } else {
@@ -65,6 +76,9 @@ pub fn start_disposable(template: &Path, name: &str, cid: u32) -> io::Result<()>
 }
 
 /// Starts or stops a service machine's unit, without waiting for it.
+///
+/// # Errors
+/// When systemctl cannot be run or fails.
 pub fn unit(action: &str, unit: &str) -> io::Result<()> {
     let status = Command::new("systemctl")
         .args([action, "--no-block", unit])
@@ -79,11 +93,17 @@ pub fn unit(action: &str, unit: &str) -> io::Result<()> {
 }
 
 /// Stops one, which libvirt then forgets.
+///
+/// # Errors
+/// When libvirt cannot be asked or refuses.
 pub fn destroy(name: &str) -> io::Result<()> {
     manage(|machines| machines.stop_now(name))
 }
 
 /// Disposable machines left from a router that stopped, by name.
+///
+/// # Errors
+/// When libvirt cannot be asked.
 pub fn running(prefix: &str) -> io::Result<Vec<String>> {
     let running = manage(Machines::running)?;
     Ok(running

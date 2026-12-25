@@ -4,13 +4,15 @@
 use std::collections::BTreeSet;
 
 /// The smallest key number no key has, out of 256.
+#[must_use]
 pub fn free_key(used: &BTreeSet<u8>) -> Option<u8> {
     (0..=u8::MAX).find(|k| !used.contains(k))
 }
 
 /// The FIDO usage page, 0xF1D0, as the first item of a report descriptor
 /// declares it. Every FIDO key's HID interface starts this way, which is how
-/// libfido2 and systemd's fido_id tell one from a keyboard.
+/// libfido2 and systemd's `fido_id` tell one from a keyboard.
+#[must_use]
 pub fn is_fido_descriptor(descriptor: &[u8]) -> bool {
     descriptor.starts_with(&[0x06, 0xd0, 0xf1])
 }
@@ -25,6 +27,7 @@ pub struct HidInfo {
     pub phys: String,
 }
 
+#[must_use]
 pub fn parse_hid_uevent(uevent: &str) -> HidInfo {
     let mut info = HidInfo::default();
     for line in uevent.lines() {
@@ -40,9 +43,9 @@ pub fn parse_hid_uevent(uevent: &str) -> HidInfo {
             info.vendor = hex();
             info.product = hex();
         } else if let Some(name) = line.strip_prefix("HID_NAME=") {
-            info.name = name.to_owned();
+            name.clone_into(&mut info.name);
         } else if let Some(phys) = line.strip_prefix("HID_PHYS=") {
-            info.phys = phys.to_owned();
+            phys.clone_into(&mut info.phys);
         }
     }
     info

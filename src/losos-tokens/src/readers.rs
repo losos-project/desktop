@@ -40,6 +40,7 @@ impl Lease {
         }
     }
 
+    #[must_use]
     pub fn holder(&self) -> Option<&str> {
         self.holder.as_ref().map(|(m, _)| m.as_str())
     }
@@ -48,6 +49,7 @@ impl Lease {
 /// The user at seat0's active session, from logind's
 /// `/run/systemd/seats/seat0` as `seat`: the person sitting at the
 /// computer, whom pcscd also lets at the readers.
+#[must_use]
 pub fn active_uid(seat: &str) -> Option<u32> {
     seat.lines()
         .find_map(|line| line.strip_prefix("ACTIVE_UID="))
