@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# A trial, not for merging: what a frozen app's machine costs and whether it
+# goes on when it is let go.
+set -uo pipefail
+app=$1
+cg=/sys/fs/cgroup/ready-test
+ms() { echo $((($(date +%s%N) - $1) / 1000000)); }
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+memory() {
+  echo "$1: $(($(cat $cg/memory.current) >> 20)) MiB, swapped $(($(cat $cg/memory.swap.current) >> 20)) MiB; $(awk '/^(anon|file|shmem|kernel|slab) / { printf "%s %d  ", $1, $2 / 1048576 }' $cg/memory.stat)"
+  for p in $(cat $cg/cgroup.procs); do
+    printf '    %6s KiB %s\n' "$(awk '/^Pss:/ { print $2 }' "/proc/$p/smaps_rollup" 2> /dev/null)" "$(tr '\0' ' ' < "/proc/$p/cmdline" | cut -c1-70)"
+  done | sort -rn | head -8
+}
+typed() {
+  swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
+  grim -t ppm "$OUT/a.ppm"
+  local t; t=$(date +%s%N)
+  wtype "$1"
+  for _ in $(seq 200); do
+    grim -t ppm "$OUT/b.ppm"
+    cmp -s "$OUT/a.ppm" "$OUT/b.ppm" || { echo "typed '$1', the picture changed after $(ms "$t") ms"; return; }
+  done
+  echo "typed '$1', nothing changed in $(ms "$t") ms"
+}
+swapon --show; free -m; cat /proc/pressure/memory
+sudo mkdir -p $cg; sudo chown -R "$(id -u)" $cg; cat $cg/cgroup.controllers
+bash -c "echo \$\$ | sudo tee $cg/cgroup.procs > /dev/null; exec flatpak run $app" > "$OUT/freeze.log" 2>&1 &
+t=$(date +%s%N)
+until window; do sleep 0.05; done
+echo "window after $(ms "$t") ms"
+sleep 4
+memory "open"
+typed 1
+echo 1 > $cg/cgroup.freeze
+t=$(date +%s%N); until grep -q 'frozen 1' $cg/cgroup.events; do :; done; echo "frozen in $(ms "$t") ms"
+c=$(awk '/usage_usec/ { print $2 }' $cg/cpu.stat); sleep 45
+echo "processor time while frozen: $(($(awk '/usage_usec/ { print $2 }' $cg/cpu.stat) - c)) us"
+grim "$OUT/frozen.png"
+t=$(date +%s%N); echo 0 > $cg/cgroup.freeze
+until grep -q 'frozen 0' $cg/cgroup.events; do :; done; echo "let go in $(ms "$t") ms"
+typed 2; sleep 1; typed 3
+grim "$OUT/thawed.png"
+sleep 2; echo 1 > $cg/cgroup.freeze; sleep 1
+for _ in 1 2 3 4; do echo 200M > $cg/memory.reclaim 2>/dev/null; done
+memory "frozen and pushed out"
+sleep 5
+echo 0 > $cg/cgroup.freeze
+typed 4; sleep 1; typed 5
+memory "let go again"
+grim "$OUT/thawed2.png"
+swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null; wait $!; echo "ended with $?"
+
+echo "--- the network held"
+data=$HOME/.var/app/$app/data; mkdir -p "$data"
+cat > "$data/net.py" <<'PY'
+import socket, time
+t = time.time()
+print("starts", flush=True)
+while True:
+    try:
+        socket.create_connection(("flathub.org", 443), 20).close()
+        print("connected after %.2f s" % (time.time() - t), flush=True); break
+    except OSError as e:
+        print("%.2f s: %s" % (time.time() - t, e), flush=True); time.sleep(.2)
+PY
+flatpak run --command=python3 "$app" "$data/net.py" > "$OUT/net.log" 2>&1 &
+p=
+until p=$(pgrep -x -u "$(id -u)" 'pasta|pasta.avx2'); do sleep 0.01; done
+kill -STOP $p; echo "pasta $p held"
+sleep 12; echo "before:"; cat "$OUT/net.log"
+date +%s.%N; kill -CONT $p; sleep 8; echo "after:"; cat "$OUT/net.log"
+kill %% 2> /dev/null
+ps -u "$(id -u)" -o pid,ppid,pgid,stat,args | grep -E 'passt|pasta|conmon|podman|VM:|krun' | cut -c1-200
+flatpak run --command=sh "$app" -c 'grep -E "MemTotal|MemFree|Cached|AnonPages|Slab|Shmem" /proc/meminfo; dmesg 2>/dev/null | tail -40; ls /sys/bus/virtio/drivers/virtio_balloon 2>&1; zcat /proc/config.gz 2>/dev/null | grep -E "PAGE_REPORTING|BALLOON|SOFTLOCKUP|FREEZER"'

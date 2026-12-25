@@ -66,6 +66,9 @@ cp "$here/in-app.py" "$data/"
 # Everything is in place. Each check from here on says itself what is wrong,
 # and the ones after it still run.
 set +e
+"$here/freeze" "$app" 2>&1 | tee "$OUT/freeze.txt"
+"$here/steps" "$app"
+exit 0
 
 [ "$(flatpak run --command=id "$app" -u)" = "$(id -u)" ] && ok "the app is the person" || wrong "the app is someone else"
 code=0

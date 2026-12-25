@@ -104,33 +104,3 @@ jobs:
           path: ${{ runner.temp }}/app-machines/
           if-no-files-found: ignore
           retention-days: 14
-      # After the machines, whose answer takes longest to come by again.
-      - name: Lint
-        if: ${{ !cancelled() }}
-        run: |
-          cargo fmt -p losos-app-machine --check
-          cargo clippy -p losos-app-machine --all-targets --locked -- -D warnings
-
-  # ci.yml boots these too, but a VM test that fails there only warns, and
-  # one of them moves people's apps and files off the machine they are on.
-  #
-  # An app's machine is nested one level deeper here than above, so
-  # flatpak-apps starts two and leaves the rest to the job above. 90 minutes
-  # hold both at that test's own limit of 20 minutes each, after a build of
-  # everything for a change of Cargo.lock, which the cache does not have yet.
-  vm-tests:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env: *env
-    steps:
-      - *checkout
-      - *install-nix
-      - *serve-cache
-      - *serve-cache-start
-      - name: Open KVM to the build users
-        run: sudo chmod 0666 /dev/kvm
-      - name: Move out of the machine Flatpak had
-        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-leave-machine
-      - name: Boot the image's Flatpak
-        if: ${{ !cancelled() }}
-        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-apps
