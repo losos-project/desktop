@@ -18,6 +18,7 @@ that asks for an administrator, by having one type their password in
 | Change the [update cadence](releases.md#choosing-a-cadence) | Settings › System | `losos-system start losos-update-channel@…` |
 | Enroll the [Secure Boot](secure-boot.md) key, or take that back | Settings › System | `losos-system start losos-secure-boot-enroll` or `-cancel` |
 | Reserve the graphics card for the [gaming machine](gaming-machine.md) | Terminal | `losos-system start losos-gaming-reserve@…` |
+| Add a [network share](files-machine.md#network-shares), while the machine for them is off | `losos-shares add` | `losos-system start losos-shares-wanted` |
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
 | Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |
