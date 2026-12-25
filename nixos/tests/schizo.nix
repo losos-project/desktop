@@ -131,7 +131,7 @@ in
           machine.fail("curl -sf --max-time 10 http://${webIp}/")
           machine.fail("ip netns exec guest curl -sf --max-time 10 http://${webIp}/")
           machine.fail("curl -sf --max-time 10 --interface eth1 http://${webIp}/")
-          machine.succeed("losos-schizo status | grep -qx gateway=shut.off")
+          machine.succeed("losos-schizo status | grep -x gateway=shut.off")
 
       with subtest("it stays on across a restart, the kill switch before the network"):
           machine.shutdown()
