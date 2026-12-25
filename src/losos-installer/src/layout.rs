@@ -1,13 +1,14 @@
 //! Root, /home and swap made by the installer, for an install that encrypts
-//! root ([`crate::encrypt`]) or spreads /home over several disks
-//! ([`crate::spread`]). Any other leaves them to the first boot, which finds
-//! these already there.
+//! root ([`crate::encrypt`]), spreads /home over several disks
+//! ([`crate::spread`]) or has something to put in root ([`crate::catalogue`]).
+//! Any other leaves them to the first boot, which finds these already there.
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
 use losos_home_disks::{Blocks, Layout as Spanning};
 
+use crate::catalogue::Catalogue;
 use crate::install::{Event, command};
 
 /// What the installer makes root, /home and swap from, when it does so in
@@ -56,6 +57,24 @@ impl Layout {
             fs::create_dir_all(&root).map_err(failed)?;
             fs::write(root.join("plain.conf"), "[Partition]\nEncrypt=off\n").map_err(failed)?;
         }
+        let seeded = Catalogue::add(&more, work).map_err(failed)?;
+        let made = self.repart(disk, &more_text, plain, events);
+        if made.is_err() && seeded {
+            // Not for want of a catalogue: once more, as if there were none.
+            Catalogue::leave_out(&more, work, events);
+            return self.repart(disk, &more_text, plain, events);
+        }
+        made
+    }
+
+    /// Makes what the definitions, and the ones in `more`, say is missing.
+    fn repart(
+        &self,
+        disk: &str,
+        more: &str,
+        plain: bool,
+        events: &Sender<Event>,
+    ) -> Result<String, String> {
         let tpm = if plain { "" } else { "auto" };
         // No --empty: the ESP and the /usr slots stay as they are, and
         // repart adds what is missing in the free space behind them. A random
@@ -68,7 +87,7 @@ impl Layout {
                 "--dry-run=no",
                 "--seed=random",
                 &format!("--definitions={}", self.definitions.display()),
-                &format!("--definitions={more_text}"),
+                &format!("--definitions={more}"),
                 &format!("--tpm2-device={tpm}"),
                 "--json=short",
                 disk,

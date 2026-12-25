@@ -86,12 +86,15 @@ failure page says so without naming the tools. Then:
    ESP; run earlier, it wrote a menu with no entries. It now refuses to write
    a menu with no boot entries, so such an install fails with an error instead
    of booting to Limine's "config file contains no valid entries".
-4. The machine reboots into the installed system. Its first boot creates
-   root, `/home` and swap from `disk.nix`, the same way an image written with
-   `dd` does. With a [PIN at startup](#asking-for-a-pin-at-startup) or more
-   than one disk, the installer has made them already.
+4. The installer fetches [the Store's catalogue](#the-stores-catalogue) and
+   makes root, `/home` and swap from `disk.nix`'s definitions, with the
+   catalogue in root.
+5. The machine reboots into the installed system. Without a catalogue, its
+   first boot creates root, `/home` and swap, the same way an image written
+   with `dd` does. With a [PIN at startup](#asking-for-a-pin-at-startup) or
+   more than one disk, the installer has made them either way.
 
-![derisk installer talks JSON lines to losos-installer serve, which runs systemd-repart, then systemd-sysupdate from the channel or a LOSOS-RELEASE disk, then reboots; the disk ends with the ESP, BIOS boot and slot A written, slot B laid out empty, and root, home and swap left to the first boot](images/installer.svg)
+![derisk installer talks JSON lines to losos-installer serve, which runs systemd-repart, then systemd-sysupdate from the channel or a LOSOS-RELEASE disk, then reboots; the disk ends with the ESP, BIOS boot and slot A written, slot B laid out empty, and root, home and swap made by the installer's last step or, without the Store's catalogue, by the first boot](images/installer.svg)
 
 So an install is an update into an empty slot, from the newest complete
 release on the channel configured in the ISO. A nightly ISO installs the
@@ -131,12 +134,12 @@ configured channel.
 
 The files must be stored before sysupdate can read them: `/usr` is over 3 GiB,
 and the live system's memory cannot hold it on every machine. The disk being
-installed has the room. Until the first boot creates root, `/home` and swap,
-everything after the `/usr` slots is free. So repart adds an ext4 partition
+installed has the room. Until root, `/home` and swap are made, everything after
+the `/usr` slots is free. So repart adds an ext4 partition
 labelled `losos-download` there, sized for the selected files plus some room,
 and aria2c (or ORAS) fetches the files into it. Once sysupdate has written the
-slots, the installer wipes and deletes the partition, so the first boot finds
-the free space it expects.
+slots, the installer wipes and deletes the partition, and the free space is
+there for them.
 
 The installed system then updates from the channel like any other. The
 repository comes from `GITHUB_REPOSITORY` in CI, as
@@ -146,6 +149,31 @@ tmpfs root and copied its own `/usr` with `CopyBlocks=`. That is gone, along
 with the `losos.install` condition it needed in `disk.nix`. When nixpkgs
 reaches v261, the installer should be compared against `systemd-sysinstall`
 again.
+
+## The Store's catalogue
+
+[The Store](store.md) shows what Flathub's catalogue says, and used to be
+empty until the installed system had fetched one. The installer now fetches it
+(`src/losos-installer/src/catalogue.rs`), so the Store is full on the first
+start, with a network or without. It is a 54 MB download, and takes about
+130 MB on the disk.
+
+The program that fetches it, `/usr/lib/losos/flathub-seed`, is the new
+system's (`nixos/modules/flathub-seed.nix`). The installer mounts the `/usr`
+sysupdate has just written and checked, and runs the program with
+`systemd-run`, in a root of its own in memory that holds that `/usr`. It
+adds Flathub with the key the system pins and has Flatpak fetch the
+catalogue, which checks it against that key. Flatpak is not on the medium:
+with what it needs it is 700 MB, and the ISO has to stay under the 2 GiB
+GitHub allows a release file. repart then copies the files into root as it
+makes it, inside the encryption when there is a PIN.
+
+An install does not depend on it. Without a network, when Flathub does not
+answer within five minutes, or for a release without the program, the log says
+so and the install goes on, and the installed system fetches the catalogue
+once it is online. Neither the Windows installer nor an image written
+with `dd` fetches one, and [LosOS's layout](#installing-lososs-layout) does
+not either.
 
 ## Installing onto several disks
 
