@@ -77,6 +77,9 @@ A machine `losos-machine` made for one person, such as their Agent machine, says
 its libvirt definition (`<pm:person>`). The relay answers it only while
 that person is the one in front.
 
+A screenshot, and the picture of the person an app may ask for with their
+name, are copied in too, and never written back.
+
 A picture an app in a machine makes the wallpaper goes the other way:
 the relay copies it to `~/.cache/losos-portal/uploads` on the host, where
 derisk takes it from. It takes up to 256 MiB, and keeps only the last
