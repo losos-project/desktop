@@ -4745,6 +4745,7 @@ dependencies = [
  "bindgen 0.73.2",
  "libc",
  "miette",
+ "nix 0.31.4",
  "rustls",
  "serde",
  "serde_json",
