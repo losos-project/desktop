@@ -52,7 +52,7 @@ else
       tools/android-app-support-test)
         android=true
         ;;
-      nixos/pkgs/android-app-support* | nixos/modules/android-apps.nix | flake.nix | flake.lock)
+      nixos/pkgs/android-app-support* | nixos/modules/android-apps.nix | nixos/desktop.nix | flake.nix | flake.lock)
         image=true android=true android_desktop=true
         ;;
       nixos/tests/android-apps.nix | nixos/tests/image.nix)

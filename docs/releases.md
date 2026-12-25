@@ -88,7 +88,7 @@ the newest nightly's tag for that cadence. So a weekly comes out on Monday, a
 monthly on the 1st and a yearly on 1 January. If that cadence has already
 released the newest nightly, it waits for the first day after that with a
 nightly it has not released yet. The run builds the same commit again with
-`LOSOS_CHANNEL` set to the cadence, which `flake.nix` reads as
+`LOSOS_CHANNEL` set to the cadence, which `nixos/desktop.nix` reads as
 `losos.channel`. Every package comes from the cache, and only `/usr`, the UKI
 and the images built from them change, because the cadence a system follows by
 default is part of `/usr`. A system installed from a weekly release's ISO or

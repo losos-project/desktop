@@ -42,7 +42,7 @@ in
         channel's tag in GHCR to each release of it, and proxy/ serves that
         tag at `/updates/<channel>/`; the documentation site lists the
         channel's newest GitHub release at `updates/<channel>/<arch>/index`.
-        flake.nix sets it from `LOSOS_CHANNEL`.
+        nixos/desktop.nix sets it from `LOSOS_CHANNEL`.
       '';
     };
 

@@ -1,0 +1,50 @@
+# The checks that need no VM of the image: the system builds, each program
+# passes its own tests, and the source keeps to its rules. For ./default.nix.
+{
+  self,
+  pkgs,
+  common,
+}:
+
+let
+  inherit (pkgs) lib;
+  inherit (pkgs.stdenv.hostPlatform) system;
+in
+{
+  # Building the toplevel evaluates every module and every assertion in
+  # them, which is most of what can go wrong in a configuration.
+  toplevel = self.packages.${system}.toplevel;
+}
+# Each program's own test suite runs as part of its build.
+// lib.genAttrs [
+  "losos-installer"
+  "losos-report"
+  "losos-hardware"
+  "losos-home-disks"
+  "losos-peripherals"
+  "losos-gaming"
+  "losos-focus"
+  "losos-power"
+  "losos-security"
+  "losos-swap"
+  "losos-windows-installer"
+  "derisk"
+  "losos-adblock"
+  "losos-backup"
+  "losos-boxes"
+  "losos-machine-labels"
+  "losos-login-bridge"
+  "losos-tokens"
+] (name: self.legacyPackages.${system}.${name})
+// {
+  # No source file passes 200 lines (tools/check-lines).
+  line-limit = import ../../tools/check-lines { inherit pkgs self; };
+  # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
+  losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
+  # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
+  limine-menu = import ./limine-menu.nix { inherit pkgs; };
+  # A release the release key did not sign never reaches sysupdate.
+  update-source = import ./update-source.nix { inherit pkgs; };
+  # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
+  storage = import ./storage.nix { inherit pkgs common self; };
+}
