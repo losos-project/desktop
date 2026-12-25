@@ -93,6 +93,7 @@ in
       [ -e "$disk" ] || qemu-img create -q -f qcow2 \
         --object secret,id=key,file="$run/key" \
         -o encrypt.format=luks,encrypt.key-secret=key "$disk" 32G
+      chmod 0600 "$disk"
 
       # The key, to libvirt for this start alone: kept in its memory, never
       # shown by it, and forgotten once QEMU has opened the disk.

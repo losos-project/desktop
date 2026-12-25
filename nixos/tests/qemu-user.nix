@@ -128,7 +128,7 @@
         host.fail(f"runuser -u nobody -- cat {edge}")
         # What `losos-schizo status` asks, as anyone.
         host.succeed(f"runuser -u nobody -- test -e {edge}")
-        host.succeed(f"stat -c %U {state}/state.qcow2 | grep -qx qemu-libvirtd")
+        host.succeed(f"stat -c %U:%a {state}/state.qcow2 | grep -qx qemu-libvirtd:600")
         host.succeed("losos-schizo off")
 
     with subtest("the eID machine starts with the eID klient, once there is one"):
