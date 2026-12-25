@@ -1,0 +1,21 @@
+--- a/src/venus/vkr_common.c
++++ b/src/venus/vkr_common.c
+@@ -106,7 +106,7 @@
+    .KHR_shader_float_controls2 = true,
+    .KHR_shader_subgroup_rotate = true,
+    .KHR_vertex_attribute_divisor = true,
+-   .EXT_host_image_copy = true,
++   .EXT_host_image_copy = false,
+    .EXT_pipeline_protected_access = true,
+    .EXT_pipeline_robustness = true,
+    /* KHR extensions */
+--- a/src/venus/vkr_context.c
++++ b/src/venus/vkr_context.c
+@@ -120,7 +120,6 @@
+    vkr_context_init_command_pool_dispatch(ctx);
+    vkr_context_init_command_buffer_dispatch(ctx);
+ 
+-   vkr_context_init_host_copy_dispatch(ctx);
+ 
+    vkr_context_init_acceleration_structure_dispatch(ctx);
+ }

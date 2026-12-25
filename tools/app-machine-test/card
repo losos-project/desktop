@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# An app that draws on a graphics card, from its machine. `session` runs
+# this. A runner has no card, so the kernel's vgem stands in for one and
+# Mesa's llvmpipe draws for it on the host: every step but the card's own
+# driver is a real card's.
+#
+#   tools/app-machine-test/card APP
+set -uo pipefail
+
+app=$1
+data=$HOME/.var/app/$app
+status=0
+ok() { printf 'ok    %s\n' "$*"; }
+wrong() {
+  printf '::error::%s\n' "$*"
+  status=1
+}
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+
+# What nobody chose a driver for has no card, as vgem cannot draw itself.
+flatpak run --command=ls "$app" /dev/dri > "$OUT/no-card.log" 2>&1 && wrong "an app has a card that nothing draws on" ||
+  ok "without a card that draws, an app has none"
+
+export VK_DRIVER_FILES=$SOFTWARE_VULKAN
+flatpak run --command=ls "$app" /dev/dri > "$OUT/card.txt" 2>> "$OUT/card.log" && grep -q '^renderD' "$OUT/card.txt" &&
+  ok "an app has the card: $(xargs < "$OUT/card.txt")" || wrong "an app has no card: $(cat "$OUT/card.txt")"
+flatpak run --command=python3 "$app" "$data/in-app.py" opengl > "$OUT/opengl.txt" 2>> "$OUT/card.log"
+grep -q 'zink.*Venus' "$OUT/opengl.txt" && ok "OpenGL is drawn on it: $(cat "$OUT/opengl.txt")" ||
+  wrong "OpenGL is drawn by '$(cat "$OUT/opengl.txt")'"
+
+started=$(date +%s%N)
+flatpak run --env=GDK_DEBUG=vulkan --env=GSK_DEBUG=renderer "$app" > "$OUT/card-window.log" 2>&1 &
+for _ in $(seq 600); do window && break; sleep 0.1; done
+if window; then
+  ok "its window opened in $((($(date +%s%N) - started) / 1000000)) ms"
+  sleep 3
+  libkrun=/proc/$(pgrep -n -u "$(id -u)" VM:)
+  held=$(awk '/^(CapEff|NoNewPrivs|Seccomp):/ { printf "%s ", $2 }' "$libkrun/status")
+  [ "$held" = "0000000000000000 1 2 " ] && ok "libkrun has no privileges with a card either" ||
+    wrong "with a card, libkrun has '$held' for its capabilities, no new privileges and seccomp"
+  seen=$(sudo ls "$libkrun/root/sys" "$libkrun/root/dev/dri" | xargs)
+  [ "$seen" = "$libkrun/root/dev/dri: $(cd /dev/dri && ls -d renderD*) $libkrun/root/sys: dev devices" ] &&
+    ok "of the computer's devices its container has the card alone" || wrong "its container has $seen"
+  grim "$OUT/card.png"
+  swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null
+  wait $! && ok "the machine with a card ended with its window" || wrong "the app with a card ended badly: $?"
+else
+  wrong "no window with a card in a minute"
+  tail -n 30 "$OUT/card-window.log"
+  grim "$OUT/no-window-card.png"
+fi
+grep -q "GskVulkanRenderer" "$OUT/card-window.log" && grep -q "Venus" "$OUT/card-window.log" && ok "GTK draws on it" ||
+  wrong "GTK does not draw on it: $(grep -iE 'renderer|vulkan' "$OUT/card-window.log" | head -n 5)"
+
+# The person's own word against it, as Settings writes it down.
+flatpak --user override --nodevice=dri "$app"
+flatpak run --command=ls "$app" /dev/dri > /dev/null 2>> "$OUT/card.log" && wrong "an app that may not has the card" ||
+  ok "an app that may not have the card has none"
+flatpak --user override --reset "$app"
+exit "$status"

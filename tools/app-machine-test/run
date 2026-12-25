@@ -27,7 +27,9 @@ path=$package/bin
 TOOLS=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.losos-app-machine.tools')/bin
 PROBE=$(nix build -L --no-link --print-out-paths \
   '.#checks.x86_64-linux.flatpak-apps.nodes.machine.environment.etc.flatpak-probe.source')
-export TOOLS PROBE
+# What draws where there is no graphics card (`card`).
+SOFTWARE_VULKAN=$(nixpkgs mesa)/share/vulkan/icd.d/lvp_icd.x86_64.json
+export TOOLS PROBE SOFTWARE_VULKAN
 for tool in sway-unwrapped grim wtype wl-clipboard jq pipewire wireplumber pulseaudio dbus glib \
   gnome-keyring; do
   path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool^out")/bin
