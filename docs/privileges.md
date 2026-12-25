@@ -45,8 +45,9 @@ Whoever is signed in at the screen can, without being asked, restart or shut
 down the computer, restart into the firmware's settings, use security keys and
 smart cards, and pause background work with their own
 [focus mode](focus-mode.md). Members of `networkmanager`, which Setup and
-Settings put new accounts in, can change networks. Everyone can change their
-own account's name, password and security keys.
+Settings put new accounts in, can change networks, but not the computer's name
+or NetworkManager's own settings. Everyone can change their own account's
+name, password and security keys.
 
 ## What is refused
 

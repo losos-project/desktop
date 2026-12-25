@@ -12,7 +12,7 @@
 # state files, two daemons for what NetworkManager does alone, and every app
 # that asks whether it is online (GLib, the portal, Flatpaks) asks
 # NetworkManager.
-{ ... }:
+{ lib, ... }:
 
 {
   networking = {
@@ -57,6 +57,26 @@
       LLMNR = true;
     };
   };
+
+  # NixOS lets members of `networkmanager` do everything NetworkManager asks
+  # polkit about. Joining and changing networks is what the group is for; the
+  # computer's name, DNS for every network, and NetworkManager's own settings
+  # are an administrator's, so these ask as they would without the group.
+  # First, so that it answers before NixOS's rule.
+  security.polkit.extraConfig = lib.mkBefore ''
+    polkit.addRule(function (action, subject) {
+      var administrators = [
+        "org.freedesktop.NetworkManager.settings.modify.hostname",
+        "org.freedesktop.NetworkManager.settings.modify.global-dns",
+        "org.freedesktop.NetworkManager.reload",
+        "org.freedesktop.NetworkManager.checkpoint-rollback",
+      ];
+      if (administrators.indexOf(action.id) >= 0) {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+      }
+      return polkit.Result.NOT_HANDLED;
+    });
+  '';
 
   # timesyncd is NixOS's default already and is left as the default, not
   # restated: a VM sets it off at the same priority to use the host's clock.
