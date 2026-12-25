@@ -194,8 +194,8 @@ While systemd-boot is what started the machine, `losos-limine-bless` and
 
 ## The menu
 
-`losos-limine-menu` (`nixos/modules/limine-menu.sh` and
-`limine-menu-write.sh`) writes the menu. It runs on the disk when the image
+`losos-limine-menu` (`nixos/modules/limine-menu.sh`,
+`limine-menu-entries.sh` and `limine-menu-write.sh`) writes the menu. It runs on the disk when the image
 and the installer write it, at every boot and shutdown through
 `losos-limine-menu.service`, after a trial or a bless renames a UKI, and
 after `losos-limine-update`. It looks for

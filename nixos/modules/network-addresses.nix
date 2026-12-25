@@ -1,7 +1,8 @@
 # The network machine's links and addresses, shared by the host's half
-# and the machine's, both in network-machine.nix, so they cannot disagree,
-# and the other machines' network. 10.139/16 is the range Qubes gives its own sys-net
-# links; nothing on a home network is likely to use it.
+# and the machine's, both in network-machine.nix and the files it imports, so
+# they cannot disagree, and the other machines' network. 10.139/16 is the range
+# Qubes gives its own sys-net links; nothing on a home network is likely to use
+# it.
 {
   # The host's way out: the host at .2, the network machine its router at
   # .1, and the host's DNS server there too.
@@ -61,6 +62,9 @@
     mac = "52:54:00:4c:1e:05";
     address = "10.139.0.3";
   };
+  # The network machine's name, and the directory the host shares with it.
+  name = "sys-net";
+  share = "/run/losos-net";
   # Its vsock address, and the calls it takes there (losos-vm-call).
   cid = 4100;
   ports = {

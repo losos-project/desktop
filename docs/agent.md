@@ -113,7 +113,8 @@ the machine put things on the desktop that look like the system's own.
 
 `src/losos-agent-machine` is both ends of all three channels.
 `nixos/guest/agent.nix` is the machine. `nixos/modules/agent.nix` is the host's
-half, with the tools channel in `agent-tools.nix`.
+half, with the machine's unit in `agent-unit.nix`, its libvirt domain in
+`agent-domain.nix` and the tools channel in `agent-tools.nix`.
 
 ## Where it ships
 

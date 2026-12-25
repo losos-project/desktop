@@ -103,7 +103,7 @@ in
     pkgs.adwaita-icon-theme
   ];
   # GTK's settings, such as the icon theme derisk writes there, from the
-  # person's home (desktop.nix).
+  # person's home (desktop-services.nix).
   programs.dconf.enable = true;
   # Mesa's software renderers: derisk's dialogs draw with Vulkan, and the
   # machine has no GPU.

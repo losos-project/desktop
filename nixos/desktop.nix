@@ -25,10 +25,10 @@ let
   proxyUrl = builtins.getEnv "LOSOS_PROXY_URL";
 
   # The cadence CI builds for: `nightly` (ci.yml), or `weekly`, `monthly` or
-  # `yearly` (cadence.yml). Empty outside Actions: options.nix's nightly.
+  # `yearly` (cadence.yml). Empty outside Actions: release-options.nix's nightly.
   channel = builtins.getEnv "LOSOS_CHANNEL";
 
-  # The repository CI runs in and releases to; outside Actions, options.nix's.
+  # The repository CI runs in and releases to; outside Actions, release-options.nix's.
   releaseRepo = builtins.getEnv "GITHUB_REPOSITORY";
 
   # The GitHub App the installer reports a failed install with

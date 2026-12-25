@@ -45,7 +45,7 @@ fetches a dependency's history:
 - The `derisk` and `mcsapi` inputs in `flake.nix` are `shallow=1`, and
   `nixos/pkgs/sources.nix` fetches them shallow too, so both resolve to the
   same store path.
-- Danube's vendored crates (`nixos/modules/danube-machine.nix`) take Zed
+- Danube's vendored crates (`nixos/modules/danube-machine-cd.nix`) take Zed
   through `outputHashes`, which makes nixpkgs fetch the one pinned commit with
   depth 1. A new Zed revision in `src/danube/Cargo.lock` needs the new hash,
   which the build prints when it fails.

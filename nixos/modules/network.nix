@@ -54,7 +54,7 @@
 
   # resolved answers mDNS and LLMNR for the whole machine, on the links
   # NetworkManager turns them on for above. DNS over TLS where the network's
-  # server offers it; adblock.nix turns it off for its forwarder.
+  # server offers it; adblock-forwarder.nix turns it off for its forwarder.
   services.resolved = {
     enable = true;
     settings.Resolve = {

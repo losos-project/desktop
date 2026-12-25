@@ -98,7 +98,7 @@ in
   # its 20 refreshes with a little to spare for a slow machine. At boot the
   # progress line fills and stays, for the login screen to start from. That
   # last frame, the ground and the line, then stays on the screen until the
-  # login screen or the installer draws its first (desktop.nix and the
+  # login screen or the installer draws its first (display-manager.nix and the
   # installer order themselves after this), rather than a moment of black
   # console between the two. Plymouth fades in by itself when it starts, at
   # boot and at shutdown alike.
