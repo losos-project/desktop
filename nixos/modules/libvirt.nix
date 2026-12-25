@@ -32,6 +32,13 @@ in
     # every target QEMU has, which is most of its size and nothing a desktop's
     # machines run.
     qemu.package = pkgs.qemu_kvm;
+    # QEMU as qemu-libvirtd, with no capabilities. NixOS runs it as root, so
+    # a machine that breaks out of QEMU would be root on the host. libvirtd
+    # itself stays root: it opens the vsock, network and TPM devices and
+    # hands disks and passed-through devices to that account. Files QEMU
+    # opens by itself, which are the folders shared over 9p, must be
+    # readable by it (nixos/tests/qemu-user.nix).
+    qemu.runAsRoot = false;
     # The TPM a Windows machine is given (from `losos-machine`), which
     # Windows 11 will not install without: libvirt runs an swtpm for each
     # such machine and keeps its state beside the machine's.
