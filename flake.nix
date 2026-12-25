@@ -241,6 +241,7 @@
         # needs KVM, which the test driver asks for, so a builder without it
         # refuses rather than running for hours.
         // import ./nixos/tests/boot-tests.nix { inherit self pkgs; }
+        // import ./nixos/tests/libvirt-tests.nix { inherit pkgs; }
         // {
           # losos-system asks for a password, and losos-vpn works, without root.
           admin-call = pkgs.testers.runNixOSTest (import ./nixos/tests/admin-call.nix { inherit common; });
@@ -260,15 +261,6 @@
           # beside the desktop: found by its announcement, signed in to with
           # losos, and backed up to (losos-box.nix).
           losos-box = pkgs.testers.runNixOSTest ./nixos/tests/losos-box.nix;
-          # losos-machine makes a machine from the guest template, which boots, lists
-          # its apps and sends an app's window to the host over vsock (machines.nix).
-          machines = pkgs.testers.runNixOSTest ./nixos/tests/machines.nix;
-          # A red machine reaches the host's DHCP and DNS and the internet and
-          # nothing else, and the others only their own label's machines and
-          # the LosOS boxes machine (machine-labels.nix).
-          machine-labels = pkgs.testers.runNixOSTest ./nixos/tests/machine-labels.nix;
-          # LosOS inside virt-manager, on libvirt's own addresses (libvirt.nix).
-          nested-network = pkgs.testers.runNixOSTest ./nixos/tests/nested-network.nix;
           # Encrypted DNS: names over HTTPS and no plain query leaving while
           # it is on, failing closed when the server is gone (adblock.nix).
           encrypted-dns = pkgs.testers.runNixOSTest ./nixos/tests/encrypted-dns.nix;
@@ -292,11 +284,6 @@
           # another machine gets a copy of the file picked for it and saves
           # it back to the host, and it stops when idle (portal-machine.nix).
           portal-machine = pkgs.testers.runNixOSTest ./nixos/tests/portal-machine.nix;
-          # Opening the Agent starts the person's own machine, whose window
-          # reaches the host from its address, whose home is its own
-          # encrypted disk, kept across starts, and whose tools channel their
-          # session answers (agent.nix).
-          agent-machine = pkgs.testers.runNixOSTest ./nixos/tests/agent-machine.nix;
           # A Flatpak app opened by its launcher runs in a libkrun machine of
           # its own, and what the Flatpak machine had comes to the host once
           # (flatpak-apps.nix).

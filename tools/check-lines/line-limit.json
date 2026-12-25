@@ -1,5 +1,5 @@
 {
-  "flake.nix": 424,
+  "flake.nix": 415,
   "nixos/guest/agent.nix": 257,
   "nixos/guest/common.nix": 281,
   "nixos/guest/kicksecure-settings.nix": 309,
