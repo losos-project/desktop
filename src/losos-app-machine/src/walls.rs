@@ -25,10 +25,16 @@ impl Hidden {
         }
     }
 
-    fn list() -> String {
-        [Self::Devices, Self::Memory, Self::Threads]
-            .map(Self::path)
-            .join(":")
+    /// With a graphics card, the machine has a `/sys` of that card alone,
+    /// which hides the computer's (`Card::describe`).
+    fn list(card: bool) -> String {
+        let hidden: &[Self] = if card {
+            &[Self::Memory, Self::Threads]
+        } else {
+            &[Self::Devices, Self::Memory, Self::Threads]
+        };
+        let paths: Vec<_> = hidden.iter().map(|hidden| hidden.path()).collect();
+        paths.join(":")
     }
 }
 
@@ -40,6 +46,8 @@ pub struct Walls<'a> {
     pub tools: &'a Tools,
     /// Whether the app may use the network.
     pub network: bool,
+    /// Whether it has the graphics card.
+    pub card: bool,
     /// Where pasta leaves its process number, for one that holds it.
     pub hold: Option<&'a Path>,
 }
@@ -52,7 +60,7 @@ impl Walls<'_> {
             "--cap-drop=all".into(),
             "--security-opt=no-new-privileges".into(),
             "--security-opt=label=disable".into(),
-            format!("--security-opt=mask={}", Hidden::list()),
+            format!("--security-opt=mask={}", Hidden::list(self.card)),
             format!("--security-opt=seccomp={}", calls.display()),
         ];
         // Through a network card, so that an app Flatpak keeps offline is:
@@ -85,6 +93,7 @@ mod tests {
             Walls {
                 tools,
                 network,
+                card: false,
                 hold,
             }
             .options()

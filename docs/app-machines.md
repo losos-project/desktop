@@ -74,6 +74,7 @@ Each socket is a vsock port, which libkrun connects to one Unix socket.
 | Its secret, to lock the passwords it stores | the host asks the secret portal for the app, and hands it over on port 7353 |
 | Sound | a sound server for apps' machines, on port 7352, if the app has the permission |
 | The network | a network card through passt, if the app has the permission |
+| The graphics card | the commands to draw with it, if the app has the permission. See [below](#the-graphics-card) |
 
 The host decides all of this from the app's permissions, before the machine
 starts. Flatpak in the machine applies them again, but the host does not
@@ -127,6 +128,43 @@ All apps share this server, so an app that breaks it silences the others
 until it has started again. If it is not there, an app has no sound. It never
 gets the person's own.
 
+## The graphics card
+
+An app that asks for the graphics card has it, as most apps do. To take it
+away, turn **GPU acceleration** off on the app's page in **Settings >
+Privacy**, or run `flatpak override --user --nodevice=dri <app>`. It holds
+from the app's next start.
+
+The card itself stays with the host. The machine has a virtual one, and Mesa
+in the machine sends what an app draws to it as Vulkan commands (Venus).
+`virgl_render_server`, a program in the machine's container, runs them with
+the host's own driver. OpenGL works too: Mesa's zink turns it into Vulkan in
+the machine. Finished windows come back as pixels, through waypipe like any
+other window's.
+
+The launcher picks the card the screen is on, or else the first it can use
+(`src/losos-app-machine/src/card.rs`). It knows AMD's, Intel's and nouveau's
+drivers. With NVIDIA's own driver, on a card without 3D, or when the only
+card belongs to the [gaming machine](gaming-machine.md), the app's machine has
+none and the app draws on the processor. `VK_DRIVER_FILES` in the
+launcher's environment names another Vulkan driver.
+
+A card is one more way out of a machine. What an app sends reaches Mesa's
+driver in the container and the kernel's driver on the host, and both have had
+bugs that commands could use. An app that Flatpak runs without a machine
+reaches the same two. So this is what the card adds, and no more:
+
+- The container has the card's render node, which can draw but can neither
+  see nor change what is on the screen, and of `/sys` only what a driver reads
+  to know the card. The other rules for [an app that breaks
+  out](#if-an-app-breaks-out) stay as they are.
+- `virglrenderer` is built and started for Vulkan alone. Its OpenGL, its
+  video and its access to a card's own commands are left out. So are copies
+  between images and memory of the host's, whose size it does not check
+  (CVE-2026-130505).
+- libkrun can also connect a machine with a card to the desktop's Wayland and
+  PipeWire sockets. That is taken out.
+
 ## What differs from Flatpak on the host
 
 - **Your home.** An app that Flatpak lets into your home folder finds an
@@ -145,8 +183,8 @@ gets the person's own.
   machine has one of its own behind the runtime's `flatpak-spawn`. A program
   that calls the portal without `flatpak-spawn`, as Steam does, gets no
   answer.
-- **The graphics card.** The machine has none, and apps draw on the
-  processor.
+- **The graphics card.** An app draws on it, but its windows cross to the
+  desktop as pixels, which costs a copy. Video is decoded on the processor.
 
 ## An app's secret
 
