@@ -3,6 +3,9 @@
 # derivation, and each program on top of it. Without this, every program
 # compiled its own copy of tokio, rustls, zbus and the rest.
 #
+# Danube and proxy/ are left out (workspace-part.nix): GPUI and its crates would
+# otherwise be fetched for every program.
+#
 #   losos-workspace.member { pname = "losos-netd"; ... }
 #
 # builds one member, with the arguments of crane's buildPackage. A change
@@ -18,22 +21,10 @@ let
     }
   );
 
-  root = ../..;
-  members = (builtins.fromTOML (builtins.readFile (root + "/Cargo.toml"))).workspace.members;
-
-  # The manifests, the lock and the members. A local `cargo build` leaves
-  # target/ beside the sources; it is gitignored, but a path source would
-  # still copy all of it into the store.
-  src = lib.fileset.toSource {
-    inherit root;
-    fileset = lib.fileset.difference (lib.fileset.unions (
-      [
-        (root + "/Cargo.toml")
-        (root + "/Cargo.lock")
-      ]
-      ++ map (m: root + "/${m}") members
-    )) (lib.fileset.unions (map (m: lib.fileset.maybeMissing (root + "/${m}/target")) members));
-  };
+  part = import ./workspace-part.nix { inherit (pkgs) lib runCommand; } (
+    path: path != "proxy" && !lib.hasPrefix "src/danube/" path
+  );
+  inherit (part) src;
 
   # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
   edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
@@ -43,23 +34,34 @@ let
   reportHash = "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
   libvirtHash = "sha256-DUD875xe6phpxj6utKl48zpVWDfM2re8aBIm5D3zZgU=";
 
+  outputHashes = {
+    "git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
+      edgePathHash;
+    # The report core (src/losos-report), from losos-project/common.
+    "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
+      reportHash;
+    # libvirt's own protocol, from the code LosOS and Desktop share
+    # (src/losos-machine).
+    "git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1" =
+      libvirtHash;
+  };
+
   common = {
-    inherit src;
+    # crane reads these while Nix evaluates, when the part's `src` is not
+    # built yet: the crates to vendor, and the root manifest. The vendored
+    # crates are all a build can use, so --offline holds it to Cargo.lock;
+    # --locked cannot, as Cargo tidies the part's lock (workspace-part.nix).
+    cargoVendorDir = craneLib.vendorCargoDeps {
+      inherit (part) cargoLock;
+      inherit outputHashes;
+    };
+    inherit (part) cargoToml;
     version = "0.1.0";
     strictDeps = true;
     # app-windows' Wayland client links libxkbcommon.
     nativeBuildInputs = [ pkgs.pkg-config ];
     buildInputs = [ pkgs.libxkbcommon ];
-    cargoExtraArgs = "--locked";
-    outputHashes."git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
-      edgePathHash;
-    # The report core (src/losos-report), from losos-project/common.
-    outputHashes."git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
-      reportHash;
-    # libvirt's own protocol, from the code LosOS and Desktop share
-    # (src/losos-machine).
-    outputHashes."git+https://github.com/losos-project/common?rev=7c03dbd#7c03dbd398ed3036b45ea70c99f1fe6880c640c1" =
-      libvirtHash;
+    cargoExtraArgs = "--offline";
     # One job, as for most Cargo builds in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
     env = {
@@ -71,7 +73,7 @@ let
 
   # The packages `member` builds: all but the ones for Windows and macOS, and
   # the libraries, which are built with the programs that use them.
-  names = map (m: (lib.importTOML (root + "/${m}/Cargo.toml")).package.name) members;
+  names = map (m: (lib.importTOML (../.. + "/${m}/Cargo.toml")).package.name) part.members;
   others = [
     "app-server-core"
     "app-windows-protocol"
@@ -94,11 +96,20 @@ let
     // {
       pname = "losos-workspace";
       buildPhaseCargoCommand = lib.concatMapStringsSep "\n" (
-        p: "cargoWithProfile build --locked -p ${p}"
+        p: "cargoWithProfile build --offline -p ${p}"
       ) programs;
       checkPhaseCargoCommand = lib.concatMapStringsSep "\n" (
-        p: "cargoWithProfile test --locked --no-run -p ${p}"
+        p: "cargoWithProfile test --offline --no-run -p ${p}"
       ) programs;
+      dummySrc = craneLib.mkDummySrc {
+        src = part.files;
+        inherit (part) cargoLock;
+        extraDummyScript = ''
+          cp ${
+            craneLib.writeTOML "Cargo.toml" (craneLib.cleanCargoToml { inherit (part) cargoToml; })
+          } $out/Cargo.toml
+        '';
+      };
     }
   );
 in
@@ -107,7 +118,7 @@ in
   # which rustPlatform cross-compiles from the same source and lock.
   inherit craneLib cargoArtifacts src;
   cargoLock = {
-    lockFile = root + "/Cargo.lock";
+    lockFile = part.cargoLock;
     outputHashes = {
       "losos-edge-path-0.1.0" = edgePathHash;
       "losos-report-core-0.1.0" = reportHash;
@@ -124,9 +135,9 @@ in
     craneLib.buildPackage (
       common
       // {
-        inherit cargoArtifacts;
+        inherit cargoArtifacts src;
         doCheck = true;
-        cargoExtraArgs = "--locked -p ${args.pname}";
+        cargoExtraArgs = "--offline -p ${args.pname}";
       }
       // args
     );
