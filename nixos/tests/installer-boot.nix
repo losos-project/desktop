@@ -30,6 +30,7 @@ let
   pin = import ./installer-pin.nix {
     inherit backend;
     inherit (installerSystem.config.systemd.services.derisk-installer.serviceConfig) ExecStart;
+    luks = lib.getExe installerSystem.pkgs.cryptsetup;
   };
   request = builtins.toJSON (
     {
