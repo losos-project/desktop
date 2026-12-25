@@ -59,7 +59,7 @@ writeShellApplication {
     }
 
     # With systemd-pull's options, as losos-installer checks a release
-    # (install.rs): only a key in the keyring counts, and any in it does. The
+    # (install/verify.rs): only a key in the keyring counts, and any in it does. The
     # release key has to have signed it as well, on a medium that carries it
     # (installer/release-key.nix).
     signed() {
