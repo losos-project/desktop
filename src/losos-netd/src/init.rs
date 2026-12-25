@@ -1,9 +1,10 @@
 //! PID 1: the daemon's keeper.
 
-use std::io;
 use std::time::Duration;
 
 use miette::{IntoDiagnostic, Result, WrapErr};
+use rustix::io::Errno;
+use rustix::process::{kill_process_group, waitpid, Pid, Signal, WaitOptions};
 use tracing::{info, warn};
 
 /// PID 1. Everything the daemon starts is its child, and the daemon needs
@@ -20,28 +21,24 @@ pub fn init(config: &str) -> Result<()> {
             .spawn()
             .into_diagnostic()
             .wrap_err("cannot start the daemon")?;
-        let pid = daemon.id() as libc::pid_t;
+        let pid = Pid::from_child(&daemon);
         // Its Child is not waited on through std: PID 1's waitpid(-1)
         // below reaps it with everything else.
         std::mem::forget(daemon);
         loop {
-            let mut status = 0;
-            // SAFETY: status is a valid int for waitpid to write.
-            let reaped = unsafe { libc::waitpid(-1, &raw mut status, 0) };
-            if reaped == pid {
-                warn!(status, "the daemon exited");
-                break;
-            }
-            if reaped < 0 && io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
-                std::thread::sleep(Duration::from_secs(1));
+            match waitpid(None, WaitOptions::empty()) {
+                Ok(Some((reaped, status))) if reaped == pid => {
+                    warn!(status = status.as_raw(), "the daemon exited");
+                    break;
+                }
+                Ok(_) | Err(Errno::INTR) => {}
+                Err(_) => std::thread::sleep(Duration::from_secs(1)),
             }
         }
         // Whatever the daemon left running would hold its cards and
-        // sockets; kill(-1) from PID 1 reaches every process but itself.
-        // SAFETY: plain syscalls on integers.
-        unsafe { libc::kill(-1, libc::SIGKILL) };
-        // SAFETY: as above.
-        while unsafe { libc::waitpid(-1, std::ptr::null_mut(), libc::WNOHANG) } > 0 {}
+        // sockets. "Group 1" is kill(-1), every process but PID 1 itself.
+        let _ = kill_process_group(Pid::INIT, Signal::KILL);
+        while let Ok(Some(_)) = waitpid(None, WaitOptions::NOHANG) {}
         // mdev, which loads a device's driver as it comes, went with them.
         if let Err(e) = std::process::Command::new("mdev").arg("-d").status() {
             warn!(error = %e, "cannot start mdev");
