@@ -32,6 +32,7 @@ use vsock::{VsockListener, VMADDR_CID_ANY};
 
 use crate::grants::{Grants, Holder};
 use crate::machines::Machine;
+use crate::picture::Picture;
 use crate::slots::Slots;
 use crate::{
     connect_privileged, expect_frame, read_frame, read_json, receive_stream, safe_name,
@@ -339,11 +340,7 @@ impl Relay {
                 write_json(&mut stream, &reply)
             }
             (Caller::Machine(machine), Request::Upload { name }) => {
-                let path = person
-                    .home
-                    .join(".cache/losos-portal/uploads")
-                    .join(safe_name(&machine.name))
-                    .join(safe_name(&name));
+                let path = Picture::uploads(&person.home, &machine.name).join(safe_name(&name));
                 let mut reply = store(&person, &path, &mut stream);
                 if reply.ok {
                     reply.path = Some(path.to_string_lossy().into_owned());
@@ -386,7 +383,10 @@ impl Relay {
                 interface: interface.to_owned(),
                 method: method.to_owned(),
                 signature: body.signature.clone(),
-                caller: Some(caller.name().to_owned()),
+                caller: match caller {
+                    Caller::Machine(machine) => Some(machine.name.clone()),
+                    _ => None,
+                },
             },
         )?;
         write_frame(&mut portal, &body.bytes)?;

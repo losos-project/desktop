@@ -7,6 +7,7 @@
 //! only root there can bind.
 
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -14,11 +15,11 @@ use std::thread;
 use miette::{Context, IntoDiagnostic, Result};
 use tracing::{debug, info, warn};
 use vsock::{VsockListener, VsockStream, VMADDR_CID_ANY};
-use zvariant::Value;
 
+use crate::question::Question;
 use crate::{
-    backend, read_json, write_frame, write_json, Body, Reply, Request, FILE_CHOOSER, HOST_CID,
-    PATH, PRIVILEGED_PORTS, REQUEST, SERVE_PORT,
+    backend, read_json, write_frame, write_json, Body, Reply, Request, HOST_CID, PATH,
+    PRIVILEGED_PORTS, REQUEST, SERVE_PORT,
 };
 
 /// Each request's own object path on this bus, where its backend serves
@@ -93,11 +94,18 @@ fn one(bus: &zbus::blocking::Connection, mut stream: VsockStream) -> io::Result<
         "{PATH}/request/losos_portal/r{}",
         REQUESTS.fetch_add(1, Ordering::Relaxed)
     );
-    let body = match prepare(&interface, &method, body, &handle, caller.as_deref()) {
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let question = Question {
+        interface: &interface,
+        method: &method,
+        machine: caller.as_deref(),
+        home: &home,
+    };
+    let body = match question.prepare(&body, &handle) {
         Ok(body) => body,
         Err(e) => return write_json(&mut stream, &Reply::failed(e)),
     };
-    info!(%interface, %method, caller = caller.as_deref().unwrap_or("?"), "request");
+    info!(%interface, %method, caller = caller.as_deref().unwrap_or("host"), "request");
 
     // The relay closes the request by sending `close`, or by going away.
     let mut closer = stream.try_clone()?;
@@ -146,33 +154,6 @@ fn one(bus: &zbus::blocking::Connection, mut stream: VsockStream) -> io::Result<
     done.store(true, Ordering::SeqCst);
     let _ = stream.shutdown(std::net::Shutdown::Both);
     Ok(())
-}
-
-/// The request as this machine's backend takes it: the request object at
-/// this bus's own path, no parent window (the app's is on another
-/// machine's display, and means nothing here), and a file chooser's title
-/// that says which machine asks.
-pub fn prepare(
-    interface: &str,
-    method: &str,
-    body: Body,
-    handle: &str,
-    caller: Option<&str>,
-) -> zbus::Result<Body> {
-    let mut fields: Vec<Value> = body.fields()?.into_iter().map(Value::from).collect();
-    if matches!(fields.first(), Some(Value::ObjectPath(_))) {
-        fields[0] = Value::from(zvariant::ObjectPath::try_from(handle)?.into_owned());
-    }
-    if matches!(fields.get(2), Some(Value::Str(_))) {
-        fields[2] = Value::from("");
-    }
-    let machine = caller.filter(|c| *c != "host");
-    if interface == FILE_CHOOSER && matches!(method, "OpenFile" | "SaveFile" | "SaveFiles") {
-        if let (Some(machine), Some(Value::Str(title))) = (machine, fields.get(3)) {
-            fields[3] = Value::from(format!("{machine}: {title}"));
-        }
-    }
-    Body::from_fields(fields)
 }
 
 fn call(

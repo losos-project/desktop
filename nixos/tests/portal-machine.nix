@@ -7,12 +7,14 @@
 # Nobody is at the screen to click, so in the portal machine a stand-in
 # takes GTK's backend's name before GTK's own could be started, and picks
 # a fixed file each time, writing the title it was shown into the
-# person's home, which the machine shares with the host. Everything else
-# is what a PC runs: the backend, the relay, the machine started on the
-# first request with the person's home over virtiofs, and the copy and
-# write-back for the app machine. The app then picks a folder and changes
+# person's home, which the machine shares with the host. It takes derisk's
+# name too, writes down how a screenshot was asked for, and gives none.
+# Everything else is what a PC runs: the backend, the relay, the machine
+# started on the first request with the person's home over virtiofs, and
+# the copy and write-back for the app machine. The app then picks a folder and changes
 # it as a project is changed: a file edited, one added in a new folder,
-# one removed, each of which must happen to the host's folder.
+# one removed, each of which must happen to the host's folder. That app's
+# machine is portal-app.nix.
 #
 # The machines run under TCG: the test VM's KVM modules are kept out, as
 # in machines.nix.
@@ -81,79 +83,12 @@
         };
       };
 
-      # An app's machine: it asks for a file to open, reads its copy, and
-      # saves it with a new line; then for a folder, which it changes.
+      # An app's machine, which asks for a screenshot, a file and a folder.
       losos.serviceMachines.app = {
         title = "An app's machine";
         cid = 4190;
         memory = 512;
-        module =
-          { pkgs, ... }:
-          {
-            imports = [ ../modules/portal-backend.nix ];
-            losos.portalBackend = {
-              enable = true;
-              inMachine = true;
-            };
-            boot.kernelModules = [ "vmw_vsock_virtio_transport" ];
-            services.dbus.enable = true;
-            # sysusers makes only system accounts; this one is the app's.
-            users.users.user = {
-              isSystemUser = true;
-              group = "users";
-              uid = 1000;
-              home = "/home/user";
-              createHome = true;
-              linger = true;
-            };
-            systemd.services.portal-test = {
-              wantedBy = [ "multi-user.target" ];
-              after = [ "user@1000.service" ];
-              requires = [ "user@1000.service" ];
-              path = [
-                pkgs.systemd
-                pkgs.coreutils
-                pkgs.gnused
-                pkgs.gnugrep
-              ];
-              environment = {
-                DBUS_SESSION_BUS_ADDRESS = "unix:path=/run/user/1000/bus";
-                XDG_RUNTIME_DIR = "/run/user/1000";
-              };
-              serviceConfig = {
-                Type = "oneshot";
-                User = "user";
-                StandardOutput = "journal+console";
-              };
-              script = ''
-                for _ in $(seq 60); do
-                  [ -S /run/user/1000/bus ] && break
-                  sleep 2
-                done
-                reply=$(busctl --user --timeout=1200 call org.freedesktop.impl.portal.desktop.losos \
-                  /org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser \
-                  OpenFile osssa{sv} /org/test/1 org.example.App "" Open 0)
-                echo "PORTAL-TEST reply: $reply"
-                path=$(echo "$reply" | grep -o '"file://[^"]*"' | head -n1 | tr -d '"' | sed 's|^file://||')
-                echo "PORTAL-TEST content: $(cat "$path")"
-                echo "saved in the machine" >> "$path"
-                sleep 10
-                echo "PORTAL-TEST done"
-
-                reply=$(busctl --user --timeout=1200 call org.freedesktop.impl.portal.desktop.losos \
-                  /org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser \
-                  OpenFile osssa{sv} /org/test/2 org.example.App "" "Open folder" 1 directory b true)
-                dir=$(echo "$reply" | grep -o '"file://[^"]*"' | head -n1 | tr -d '"' | sed 's|^file://||')
-                echo "PORTAL-TEST folder: $(cat "$dir/notes.txt")"
-                echo "edited in the machine" >> "$dir/notes.txt"
-                mkdir -p "$dir/new"
-                echo "made in the machine" > "$dir/new/file.txt"
-                rm "$dir/old.txt"
-                sleep 10
-                echo "PORTAL-TEST folder done"
-              '';
-            };
-          };
+        module = ./portal-app.nix;
       };
 
       users.users.alice = {
@@ -215,6 +150,9 @@
 
     with step("an app in a machine gets a copy, and its save reaches the host"):
         host.succeed("systemctl start losos-service-machine-app.service")
+        # Asked for without `interactive`, and the backend is told to ask alice.
+        host.wait_until_succeeds("grep -q 'PORTAL-TEST screenshot' /var/log/libvirt/qemu/app-console.log", timeout=1500)
+        host.succeed("grep -qx 'app: org.example.App interactive True' /home/alice/.portal-test-titles")
         host.wait_until_succeeds("grep -q 'PORTAL-TEST content: hello from the host' /var/log/libvirt/qemu/app-console.log", timeout=1500)
         host.wait_until_succeeds("grep -q 'saved in the machine' /home/alice/Documents/report.txt", timeout=120)
         # The dialog said which machine asked.

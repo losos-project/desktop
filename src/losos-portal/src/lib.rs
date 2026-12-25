@@ -29,6 +29,7 @@ pub mod forward;
 pub mod grants;
 pub mod machines;
 pub mod picture;
+pub mod question;
 pub mod relay;
 pub mod serve;
 pub mod slots;
@@ -92,6 +93,8 @@ pub fn backend(interface: &str) -> Option<&'static str> {
         .map(|(_, backend)| *backend)
 }
 
+pub const ACCESS: &str = "org.freedesktop.impl.portal.Access";
+pub const ACCOUNT: &str = "org.freedesktop.impl.portal.Account";
 pub const FILE_CHOOSER: &str = "org.freedesktop.impl.portal.FileChooser";
 pub const SCREENSHOT: &str = "org.freedesktop.impl.portal.Screenshot";
 pub const WALLPAPER: &str = "org.freedesktop.impl.portal.Wallpaper";
@@ -104,7 +107,7 @@ pub enum Request {
     /// encoding, follows. While it runs the caller may send a `"close"`
     /// frame, which withdraws it; then a [`Reply`] comes back, and on
     /// success a frame with the reply's body. `caller` is the relay's, on
-    /// its way to the portal machine: the machine that asked, or `host`.
+    /// its way to the portal machine: the machine that asked, if one did.
     Call {
         interface: String,
         method: String,
