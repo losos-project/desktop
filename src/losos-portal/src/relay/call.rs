@@ -7,8 +7,8 @@ use tracing::warn;
 
 use super::caller::Caller;
 use super::portal::Busy;
-use super::stream::Stream;
 use super::Relay;
+use crate::stream::Stream;
 use crate::{
     expect_frame, read_frame, read_json, write_frame, write_json, Body, Person, Reply, Request,
     CLOSE,

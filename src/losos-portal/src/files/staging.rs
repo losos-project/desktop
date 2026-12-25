@@ -83,7 +83,8 @@ impl Staging {
         Ok(staging)
     }
 
-    fn at(root: PathBuf) -> io::Result<Staging> {
+    /// The files kept in `root`.
+    pub(crate) fn at(root: PathBuf) -> io::Result<Staging> {
         fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)

@@ -1,3 +1,5 @@
+pub(crate) mod bus;
+
 use std::collections::HashMap;
 use std::io;
 

@@ -14,12 +14,11 @@ mod connection;
 mod describe;
 mod handover;
 mod request;
+mod running;
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread;
 
-use crossbeam_channel::Sender;
 use miette::{Context, IntoDiagnostic, Result};
 use tracing::{debug, info, warn};
 use zbus::blocking::{Connection, MessageIterator};
@@ -28,7 +27,8 @@ use zbus::message::Type;
 pub use connection::Relay;
 
 use self::describe::{introspection, properties};
-use self::request::request;
+use self::request::Asked;
+use self::running::Running;
 use crate::files::Staging;
 use crate::slots::Slots;
 use crate::{backend, BUS_NAME, PATH, REQUEST};
@@ -41,10 +41,6 @@ pub enum Place {
     /// In a machine, reaching it over vsock.
     Machine,
 }
-
-/// The requests running now, by their object path, each with the way to
-/// withdraw it.
-type Running = Arc<Mutex<HashMap<String, Sender<()>>>>;
 
 pub fn run(place: Place) -> Result<()> {
     let bus = Connection::session()
@@ -69,7 +65,7 @@ pub fn run(place: Place) -> Result<()> {
     }
     info!(?place, "serving {BUS_NAME}");
 
-    let running: Running = Arc::default();
+    let running = Running::default();
     // More than anyone has dialogs open at once.
     let slots = Slots::new(64);
     for message in calls {
@@ -92,15 +88,22 @@ pub fn run(place: Place) -> Result<()> {
             .map(|i| i.to_string())
             .unwrap_or_default();
         let (path, member) = (path.to_string(), member.to_string());
+        // The frontend asks for a request's properties to learn whether it
+        // can close it yet.
+        let exists = path == PATH || running.has(&path);
         let answered = match (interface.as_str(), member.as_str()) {
+            ("org.freedesktop.DBus.Properties" | REQUEST, _) if !exists => bus.reply_dbus_error(
+                &header,
+                zbus::fdo::Error::UnknownObject(format!("nothing is at {path}")),
+            ),
             ("org.freedesktop.DBus.Properties", "GetAll") => {
                 let iface: String = message.body().deserialize().unwrap_or_default();
-                bus.reply(&header, &properties(&iface))
+                bus.reply(&header, &properties(&path, &iface))
             }
             ("org.freedesktop.DBus.Properties", "Get") => {
                 let (iface, name): (String, String) =
                     message.body().deserialize().unwrap_or_default();
-                match properties(&iface).remove(name.as_str()) {
+                match properties(&path, &iface).remove(name.as_str()) {
                     Some(value) => bus.reply(&header, &value),
                     None => bus.reply_dbus_error(
                         &header,
@@ -120,9 +123,7 @@ pub fn run(place: Place) -> Result<()> {
                     .to_owned(),
             ),
             (REQUEST, "Close") => {
-                if let Some(close) = running.lock().unwrap().remove(&path) {
-                    let _ = close.send(());
-                }
+                running.close(&path);
                 bus.reply(&header, &())
             }
             (interface, _) if path == PATH && backend(interface).is_some() => {
@@ -132,11 +133,11 @@ pub fn run(place: Place) -> Result<()> {
                     let _ = bus.reply_dbus_error(&header, busy);
                     continue;
                 };
-                let (bus, running, staging) = (bus.clone(), Arc::clone(&running), staging.clone());
-                let message = message.clone();
+                let asked = Asked::new(&message, &running);
+                let (bus, staging) = (bus.clone(), staging.clone());
                 thread::spawn(move || {
                     let _slot = slot;
-                    request(&bus, &message, place, staging.as_deref(), &running);
+                    asked.answer(&bus, place, staging.as_deref());
                 });
                 Ok(())
             }

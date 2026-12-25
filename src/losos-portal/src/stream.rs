@@ -1,11 +1,11 @@
-//! A caller's connection, whichever listener it came to.
+//! A connection the relay or `serve` has, whichever listener it came to.
 
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
-/// A stream either listener gives.
-pub(super) trait Stream: Read + Write + Send + Sized + 'static {
+/// A stream any of the listeners gives.
+pub(crate) trait Stream: Read + Write + Send + Sized + 'static {
     fn try_clone(&self) -> io::Result<Self>;
     fn shutdown(&self);
     /// How long a read waits; `None` for as long as it takes.

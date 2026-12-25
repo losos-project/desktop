@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use zvariant::{OwnedValue, Value};
 
 use super::handover::outgoing;
@@ -40,8 +42,40 @@ fn a_host_app_s_wallpaper_is_named_as_it_is() {
 }
 
 #[test]
+fn a_request_can_be_withdrawn_before_anyone_waits_for_it() {
+    let running = Running::default();
+    let request = running.begin("/r/1");
+    running.close("/r/1");
+    // A second `Close` waits for nobody.
+    running.close("/r/1");
+    assert!(request.withdrawn().try_recv().is_ok());
+}
+
+#[test]
+fn a_request_has_an_object_only_while_it_runs() {
+    let running = Running::default();
+    let request = running.begin("/r/1");
+    assert!(running.has("/r/1") && !running.has("/r/2"));
+    let withdrawn = request.withdrawn();
+    drop(request);
+    assert!(!running.has("/r/1"));
+    // Whoever still waits for a `Close` hears that none can come.
+    assert!(withdrawn.recv().is_err());
+}
+
+#[test]
+fn a_request_object_says_that_it_announces_itself() {
+    assert_eq!(
+        properties("/r/1", REQUEST)["version"],
+        OwnedValue::from(2u32)
+    );
+    assert!(properties(PATH, REQUEST).is_empty());
+    assert!(properties("/r/1", SCREENSHOT).is_empty());
+}
+
+#[test]
 fn the_frontend_reads_properties_without_the_machine() {
-    assert_eq!(properties(SCREENSHOT).len(), 1);
-    assert!(properties(FILE_CHOOSER).is_empty());
+    assert_eq!(properties(PATH, SCREENSHOT).len(), 1);
+    assert!(properties(PATH, FILE_CHOOSER).is_empty());
     assert!(introspection(PATH).contains(FILE_CHOOSER));
 }

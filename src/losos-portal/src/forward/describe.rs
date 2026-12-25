@@ -4,16 +4,20 @@ use std::collections::HashMap;
 
 use zvariant::OwnedValue;
 
-use crate::{PATH, PORTALS, SCREENSHOT};
+use crate::{PATH, PORTALS, REQUEST, SCREENSHOT};
 
-/// The properties of an interface, answered here so the frontend's start,
+/// The properties of an interface at `path`, answered here so the frontend's start,
 /// which reads them all, does not start the portal machine.
-pub(super) fn properties(interface: &str) -> HashMap<&'static str, OwnedValue> {
+pub(super) fn properties(path: &str, interface: &str) -> HashMap<&'static str, OwnedValue> {
     let mut properties = HashMap::new();
-    // derisk's Screenshot is version 2, with PickColor.
-    if interface == SCREENSHOT {
-        properties.insert("version", OwnedValue::from(2u32));
-    }
+    let version: u32 = match interface {
+        // derisk's, with PickColor.
+        SCREENSHOT if path == PATH => 2,
+        // With the `Created` signal.
+        REQUEST if path != PATH => 2,
+        _ => return properties,
+    };
+    properties.insert("version", OwnedValue::from(version));
     properties
 }
 

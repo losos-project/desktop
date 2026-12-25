@@ -20,7 +20,6 @@ mod call;
 mod caller;
 mod portal;
 mod request;
-mod stream;
 
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;

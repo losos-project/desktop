@@ -30,6 +30,7 @@ pub mod question;
 pub mod relay;
 pub mod serve;
 pub mod slots;
+mod stream;
 mod uri;
 pub mod windows;
 mod wire;
@@ -59,6 +60,8 @@ pub const PRIVILEGED_PORTS: std::ops::RangeInclusive<u32> = 512..=1023;
 
 /// The backend's name on a session bus, from `losos.portal`.
 pub const BUS_NAME: &str = "org.freedesktop.impl.portal.desktop.losos";
+/// The frontend's name on a session bus.
+pub const FRONTEND: &str = "org.freedesktop.portal.Desktop";
 /// Where every portal backend's interfaces live.
 pub const PATH: &str = "/org/freedesktop/portal/desktop";
 /// Each request's object, which the frontend can close.

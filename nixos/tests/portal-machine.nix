@@ -132,8 +132,23 @@
     with step("nothing runs it until something asks"):
         host.fail(f"{virsh} domstate sys-portal 2>/dev/null | grep -q running")
 
-    with step("a host app's request starts the portal machine and is answered there"):
+    losos = "org.freedesktop.impl.portal.desktop.losos"
+    opens = "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser OpenFile osssa{sv}"
+
+    with step("a request withdrawn while the portal machine boots leaves no dialog"):
         host.wait_for_unit("user@1000.service")
+        request = f"{losos} /org/test/0"
+        host.fail(as_alice + f"busctl --user get-property {request} org.freedesktop.impl.portal.Request version'")
+        host.succeed(
+            as_alice + f"busctl --user --timeout=2400 call {losos} {opens} "
+            + "/org/test/0 org.example.App \"\" Cancelled 0' > /tmp/cancelled 2>&1 &"
+        )
+        host.wait_until_succeeds(as_alice + f"busctl --user get-property {request} org.freedesktop.impl.portal.Request version'")
+        host.succeed(as_alice + f"busctl --user call {request} org.freedesktop.impl.portal.Request Close'")
+        host.wait_until_succeeds("grep -qx 'Cancelled closed' /home/alice/.portal-test-titles", timeout=2500)
+        host.wait_until_succeeds("grep -q '^ua{sv} 2 ' /tmp/cancelled", timeout=60)
+
+    with step("a host app's request starts the portal machine and is answered there"):
         out = host.succeed(
             as_alice + "busctl --user --timeout=2400 call org.freedesktop.impl.portal.desktop.losos "
             + "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser "
