@@ -23,7 +23,7 @@
     # What an update is here: systemd-sysupdate installs the next image into
     # the slot not booted, and the second unit reboots into it.
     update = {
-      install = "systemd-sysupdate.service";
+      install = "systemd-sysupdate-update.service";
       reboot = "systemd-sysupdate-reboot.service";
     };
   };

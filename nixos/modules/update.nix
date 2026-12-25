@@ -32,13 +32,13 @@ let
   local = cfg.update.baseUrl == localUrl;
   localUrl = "http://127.0.0.1:${toString config.services.losos-update-source.port}/";
 
-  # The units that run sysupdate: the timer's (systemd 262 starts
-  # systemd-sysupdate-update.service; systemd-sysupdate.service is the same
-  # command for a start by hand), and sysupdated, which Settings and updatectl
-  # use and which runs sysupdate as its own child.
+  # The units that run sysupdate: the timer's, which losos-system starts too,
+  # and sysupdated, which Settings and updatectl use and which runs sysupdate
+  # as its own child. systemd-sysupdate.service is not here because it is only
+  # a link to the timer's unit. While it was, vacuumBefore, below, asked about
+  # it, was told of the unit it was itself starting, and never vacuumed.
   updaters = [
     "systemd-sysupdate-update"
-    "systemd-sysupdate"
     "systemd-sysupdated"
   ];
 
@@ -86,21 +86,20 @@ in
   # failed with "Can't check signature: No public key".
   environment.etc."systemd/import-pubring.pgp".source = cfg.update.pubring;
 
-  # systemd-pull runs gpg from PATH to check that signature, and a NixOS
-  # unit's PATH holds only coreutils, findutils, grep, sed and systemd, so
-  # updates failed before the check began. nixpkgs gives gnupg to the timer's
-  # unit and sysupdated, not to the unit for a start by hand.
-  #
   # A download that breaks off leaves its slot marked partial, and every
   # later `update` then refuses that version ("Vacuum it to try installing
   # again") until something vacuums it: one dropped connection stopped
   # updates for good. A bare vacuum removes only partial and pending slots
   # and versions beyond InstancesMax, so the version to fall back to stays.
-  # This used to be set on systemd-sysupdate.service alone, which no timer
-  # starts since systemd 262 added systemd-sysupdate-update.service.
   systemd.services = lib.genAttrs updaters (unit: {
-    path = [ pkgs.gnupgMinimal ];
-    serviceConfig.ExecStartPre = vacuumBefore unit;
+    serviceConfig = {
+      ExecStartPre = vacuumBefore unit;
+      # systemd ships it as a simple service, which counts as started, and
+      # so as a success, before the download begins. `losos-system update`
+      # and a company's update job wait for the start, and have to hear how
+      # the update ended.
+      Type = lib.mkIf (unit == "systemd-sysupdate-update") "oneshot";
+    };
   });
 
   services.losos-update-source = lib.mkIf local {

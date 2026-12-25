@@ -210,10 +210,12 @@ it. Otherwise sysupdate gets an error, nothing is installed, and
 `journalctl -u 'losos-update-source@*'` says why.
 
 If a download still fails, it leaves its slot marked partial, and sysupdate
-will not install over a partial slot. Every unit that runs sysupdate (the
-timer's, the one `losos-system update` starts, and `sysupdated`, which Settings
-uses) vacuums such slots before it starts, unless another of them is running,
-so the next try downloads that version again.
+will not install over a partial slot. Both units that run sysupdate
+(`systemd-sysupdate-update.service`, which the timer and `losos-system update`
+start, and `sysupdated`, which Settings uses) vacuum such slots before they
+start, unless the other one is running, so the next try downloads that version
+again. `losos-system update` returns when the update has ended, with an error
+if it failed.
 
 [The installer ISO](installer.md) reads the same index itself when it installs
 from the channel, which it does when the backend finds no release of the ISO's
