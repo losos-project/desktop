@@ -73,14 +73,18 @@ in
       boxUrl = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
-        example = "http://losos-box.local:11434/v1";
-        description = "Optional LosOS Box OpenAI-compatible VLM base URL.";
+        example = "https://losos-box.local/v1";
+        description = ''
+          Optional LosOS Box OpenAI-compatible VLM base URL. It has to be
+          https, with a certificate this system trusts: add your own authority
+          to security.pki.certificateFiles.
+        '';
       };
 
       localUrl = lib.mkOption {
         type = lib.types.str;
         default = "http://127.0.0.1:11434/v1";
-        description = "On-device loopback OpenAI-compatible VLM base URL.";
+        description = "OpenAI-compatible VLM base URL on this computer. No other port is tried.";
       };
 
       model = lib.mkOption {
@@ -104,7 +108,10 @@ in
       sttUrl = lib.mkOption {
         type = lib.types.str;
         default = "http://127.0.0.1:8178/inference";
-        description = "Where speech is sent. The default is the service set up here.";
+        description = ''
+          Where speech is sent. The default is the service set up here. On
+          another computer it has to be https.
+        '';
       };
 
       model = lib.mkOption {
