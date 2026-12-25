@@ -130,7 +130,7 @@ fn the_same_failure_again_is_a_comment() {
     let said = std::sync::Mutex::new(Vec::new());
     let cancel = std::sync::atomic::AtomicBool::new(false);
     report::send(&target, &report, &report.body, &scratch.0, &cancel, |p| {
-        said.lock().unwrap().push(p)
+        said.lock().unwrap().push(p);
     })
     .unwrap();
     assert_eq!(

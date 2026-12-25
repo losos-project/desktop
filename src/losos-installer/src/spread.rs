@@ -30,6 +30,7 @@ impl Spread {
     const HOME: &'static str = "933ac7e1-2eb4-4f13-b844-0e14e2aef915";
 
     /// The spread `choice` asks for, `None` for a single disk.
+    #[must_use]
     pub fn over(config: &Config, choice: &Choice) -> Option<Self> {
         let layout = choice.layout(config.encryption.as_ref()?);
         let more: Vec<PathBuf> = choice.more.iter().map(|d| d.path.clone()).collect();
@@ -38,6 +39,9 @@ impl Spread {
 
     /// The label that ties a disk to the system disk repart just wrote
     /// `table` on.
+    ///
+    /// # Errors
+    /// When `table` is not repart's JSON or has no ESP.
     pub fn label(table: &str) -> Result<String, String> {
         let table: serde_json::Value =
             serde_json::from_str(table).map_err(|e| format!("systemd-repart's output: {e}"))?;

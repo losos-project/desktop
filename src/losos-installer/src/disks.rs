@@ -22,6 +22,7 @@ pub struct Disk {
 
 impl Disk {
     /// Whether it took the name of another disk that was `listed`.
+    #[must_use]
     pub fn replaces_one_of(&self, listed: &[Self]) -> bool {
         listed
             .iter()
@@ -29,6 +30,7 @@ impl Disk {
     }
 
     /// The number of the disk at `dir` in sysfs, 0 when there is none.
+    #[must_use]
     pub fn seq_at(dir: &Path) -> u64 {
         read_trimmed(&dir.join("diskseq"))
             .and_then(|seq| seq.parse().ok())
@@ -36,14 +38,16 @@ impl Disk {
     }
 
     /// How the disk list names it.
+    #[must_use]
     pub fn describe(&self) -> String {
-        let size = self.size as f64 / 1e9;
+        // Tenths of a gigabyte, rounded to the nearest.
+        let tenths = self.size.saturating_add(50_000_000) / 100_000_000;
         let name = if self.model.is_empty() {
             &self.name
         } else {
             &self.model
         };
-        format!("{name}, {size:.1} GB")
+        format!("{name}, {}.{} GB", tenths / 10, tenths % 10)
     }
 }
 
@@ -75,6 +79,7 @@ fn read_trimmed(path: &Path) -> Option<String> {
 }
 
 /// Every disk under `sys/block`, except `exclude`.
+#[must_use]
 pub fn list(sys: &Path, exclude: Option<&str>) -> Vec<Disk> {
     let mut disks: Vec<Disk> = fs::read_dir(sys.join("block"))
         .into_iter()
@@ -131,4 +136,31 @@ pub fn backing_disk(mountinfo: &str, sys: &Path, mount_point: &str) -> Option<St
         dir
     };
     disk.file_name()?.to_str().map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_disk_is_named_with_its_size_to_a_tenth() {
+        let sized = |size| {
+            let disk = Disk {
+                name: "vda".into(),
+                path: "/dev/vda".into(),
+                size,
+                model: String::new(),
+                removable: false,
+                rotational: false,
+                seq: 0,
+            };
+            disk.describe()
+        };
+        assert_eq!(sized(0), "vda, 0.0 GB");
+        assert_eq!(sized(49_999_872), "vda, 0.0 GB");
+        assert_eq!(sized(50_000_384), "vda, 0.1 GB");
+        assert_eq!(sized(20 << 30), "vda, 21.5 GB");
+        assert_eq!(sized(999_950_000_128), "vda, 1000.0 GB");
+        assert_eq!(sized(2_000_398_934_016), "vda, 2000.4 GB");
+    }
 }

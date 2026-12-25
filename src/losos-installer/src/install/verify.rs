@@ -14,23 +14,25 @@ pub(super) const MANIFEST: [&str; 3] = ["SHA256SUMS", "SHA256SUMS.gpg", SIGNATUR
 pub(super) const PUBRING: &str = "/etc/systemd/import-pubring.pgp";
 
 /// Whether `dir` holds a release to install from.
+#[must_use]
 pub fn has_release(dir: &Path) -> bool {
     dir.join("SHA256SUMS").is_file()
 }
 
 /// Checks a release directory as sysupdate checks a download: SHA256SUMS
-/// signed by the release key, and then every file beside it listed there
-/// with the hash it has. A file it does not list is refused rather than
-/// skipped, because sysupdate would install it all the same if its name
-/// matched. With a key on the system the signature is required. The files can
-/// change after this (a release disk is another machine's to write), so what
-/// installs them checks them again ([`super::transfers::from_mirror`]).
+/// signed by the release key, and every file beside it with its listed hash.
+///
+/// # Errors
+/// When the signature or a hash is wrong, or one of them is missing.
 pub fn verify_release(
     dir: &Path,
     pubring: &Path,
     work: &Path,
     events: &Sender<Event>,
 ) -> Result<(), String> {
+    // The files can change after this (a release disk is another machine's to
+    // write), so what installs them checks them again
+    // (`super::transfers::from_mirror`).
     let sums = dir.join("SHA256SUMS");
     let sums_text = sums.to_string_lossy().into_owned();
     let signature = dir.join("SHA256SUMS.gpg");
@@ -80,6 +82,8 @@ pub fn verify_release(
         .collect();
     names.sort();
     for name in names {
+        // Refused rather than skipped: sysupdate would install a file that is
+        // not listed all the same if its name matched.
         let Some(expected) = listed.iter().find(|(_, n)| *n == name).map(|(h, _)| h) else {
             return Err(format!("{name} is not in the release's SHA256SUMS"));
         };
@@ -96,6 +100,7 @@ pub fn verify_release(
 
 /// The (hash, file name) pairs of a SHA256SUMS file, in either of
 /// sha256sum's text (`hash  name`) or binary (`hash *name`) forms.
+#[must_use]
 pub fn parse_sums(text: &str) -> Vec<(String, String)> {
     text.lines()
         .filter_map(|line| {

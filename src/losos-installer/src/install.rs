@@ -176,6 +176,9 @@ fn install(plan: &Plan, events: &Sender<Event>) -> Result<(), String> {
 }
 
 /// The ESP's device node, from repart's JSON summary of the table it wrote.
+///
+/// # Errors
+/// When it is not JSON, or has no ESP.
 pub fn esp_node(json: &str) -> Result<PathBuf, String> {
     let table: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("systemd-repart's output: {e}"))?;
