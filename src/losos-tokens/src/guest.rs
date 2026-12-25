@@ -65,7 +65,7 @@ fn cards_from_host(socket: &Path, host_cid: u32) -> Result<()> {
             scope.spawn(move || {
                 match VsockStream::connect(&VsockAddr::new(host_cid, SMART_CARDS_PORT)) {
                     Ok(host) => {
-                        let _ = splice(client, host);
+                        let _ = splice(&client, &host);
                     }
                     Err(e) => warn!(error = %e, "cannot reach the host's smart card readers"),
                 }

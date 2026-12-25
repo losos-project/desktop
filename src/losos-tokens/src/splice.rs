@@ -8,7 +8,7 @@ use miette::{IntoDiagnostic, Result};
 use vsock::VsockStream;
 
 /// Copies both ways until either side hangs up, then ends both.
-pub(super) fn splice(a: impl Stream, b: impl Stream) -> Result<()> {
+pub(super) fn splice(a: &impl Stream, b: &impl Stream) -> Result<()> {
     let (mut a_in, mut a_out) = (a.dup()?, a.dup()?);
     let (mut b_in, mut b_out) = (b.dup()?, b.dup()?);
     std::thread::scope(|scope| {

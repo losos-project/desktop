@@ -39,6 +39,9 @@ fn send(to: &mut File, report: &Report) -> io::Result<()> {
 }
 
 /// The USB machine: reports its devices, and exports them on request.
+///
+/// # Errors
+/// When its ports or the kernel's events cannot be listened on.
 pub fn usb_machine() -> io::Result<()> {
     let events = Listener::bind(EVENTS)?;
     let export = Listener::bind(EXPORT)?;

@@ -30,7 +30,7 @@ pub const LOCALHOST_PORT: u32 = 7372;
 /// for signing in to the computer (docs/tokens.md, "Signing in with the
 /// eID").
 pub const PKCS11_PORT: u32 = 7373;
-/// vsock ports below this one may be bound only with CAP_NET_BIND_SERVICE,
+/// vsock ports below this one may be bound only with `CAP_NET_BIND_SERVICE`,
 /// as with TCP: a connection from one is from a privileged program.
 pub const PRIVILEGED_PORTS: u32 = 1024;
 

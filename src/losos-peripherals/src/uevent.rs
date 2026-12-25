@@ -10,17 +10,20 @@ use std::io;
 use std::mem;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
+use crate::sockaddr::{family, length_of};
+
 /// One event: `ACTION`, `DEVPATH`, `SUBSYSTEM`, `DEVTYPE` and the rest.
 #[derive(Debug, Default)]
 pub struct Event(pub HashMap<String, String>);
 
 impl Event {
     pub fn get(&self, key: &str) -> &str {
-        self.0.get(key).map(String::as_str).unwrap_or("")
+        self.0.get(key).map_or("", String::as_str)
     }
 
     /// The name in sysfs of the USB device it is about, such as `1-2`, if it
     /// is about one.
+    #[must_use]
     pub fn usb_device(&self) -> Option<&str> {
         (self.get("SUBSYSTEM") == "usb" && self.get("DEVTYPE") == "usb_device")
             .then(|| self.get("DEVPATH").rsplit('/').next())?
@@ -29,12 +32,14 @@ impl Event {
     /// Whether `next` failed because the kernel had more events than there
     /// was room for while nobody read them. Those are lost; the ones that
     /// follow are still good.
+    #[must_use]
     pub fn lost(error: &io::Error) -> bool {
         error.raw_os_error() == Some(libc::ENOBUFS)
     }
 
     /// Parses one message: `action@devpath`, then `KEY=value` strings, each
     /// ended by a NUL.
+    #[must_use]
     pub fn parse(msg: &[u8]) -> Option<Event> {
         let mut parts = msg.split(|&b| b == 0).filter(|p| !p.is_empty());
         let head = std::str::from_utf8(parts.next()?).ok()?;
@@ -51,6 +56,10 @@ impl Event {
 pub struct Socket(OwnedFd);
 
 impl Socket {
+    /// Listens to the kernel's own events.
+    ///
+    /// # Errors
+    /// When the kernel does not give the socket.
     pub fn open() -> io::Result<Socket> {
         let fd = unsafe {
             libc::socket(
@@ -64,14 +73,15 @@ impl Socket {
         }
         let fd = unsafe { OwnedFd::from_raw_fd(fd) };
         let mut a: libc::sockaddr_nl = unsafe { mem::zeroed() };
-        a.nl_family = libc::AF_NETLINK as libc::sa_family_t;
+        a.nl_family = family(libc::AF_NETLINK)?;
         // Group 1: the kernel's own events (2 is udev's re-sends).
         a.nl_groups = 1;
+        let length = length_of::<libc::sockaddr_nl>()?;
         let r = unsafe {
             libc::bind(
                 fd.as_raw_fd(),
-                &a as *const _ as *const libc::sockaddr,
-                mem::size_of::<libc::sockaddr_nl>() as libc::socklen_t,
+                (&raw const a).cast::<libc::sockaddr>(),
+                length,
             )
         };
         if r < 0 {
@@ -81,32 +91,35 @@ impl Socket {
     }
 
     /// The next event the kernel sent.
+    ///
+    /// # Errors
+    /// When some were lost ([`Event::lost`]), or the socket failed.
     pub fn next(&self) -> io::Result<Event> {
         let mut buf = vec![0u8; 16 * 1024];
         loop {
             let mut from: libc::sockaddr_nl = unsafe { mem::zeroed() };
-            let mut len = mem::size_of::<libc::sockaddr_nl>() as libc::socklen_t;
+            let mut len = length_of::<libc::sockaddr_nl>()?;
             let n = unsafe {
                 libc::recvfrom(
                     self.0.as_raw_fd(),
                     buf.as_mut_ptr().cast(),
                     buf.len(),
                     0,
-                    &mut from as *mut _ as *mut libc::sockaddr,
-                    &mut len,
+                    (&raw mut from).cast::<libc::sockaddr>(),
+                    &raw mut len,
                 )
             };
-            if n < 0 {
+            let Ok(n) = usize::try_from(n) else {
                 let e = io::Error::last_os_error();
                 match e.kind() {
                     io::ErrorKind::Interrupted => continue,
                     _ => return Err(e),
                 }
-            }
+            };
             if from.nl_pid != 0 {
                 continue;
             }
-            if let Some(ev) = Event::parse(&buf[..n as usize]) {
+            if let Some(ev) = Event::parse(&buf[..n]) {
                 return Ok(ev);
             }
         }

@@ -54,7 +54,7 @@ pub(super) fn bound_to_vfio(function: &str) -> bool {
 }
 
 /// Follows the USB machine's reports, reconnecting whenever it restarts.
-pub(super) fn listen_to_usb_machine(cid: u32, to: Sender<Msg>) {
+pub(super) fn listen_to_usb_machine(cid: u32, to: &Sender<Msg>) {
     loop {
         if let Ok(conn) = vsock::connect(cid, EVENTS) {
             info!("listening to the USB machine");
@@ -70,7 +70,7 @@ pub(super) fn listen_to_usb_machine(cid: u32, to: Sender<Msg>) {
                         }
                     }
                     Err(e) => {
-                        warn!(error = %e, "the USB machine sent something that is not a report")
+                        warn!(error = %e, "the USB machine sent something that is not a report");
                     }
                 }
             }
@@ -107,7 +107,7 @@ impl Router {
         }
         if let Some(usb) = &self.config.usb {
             self.usb_starting = Some(Instant::now());
-            self.start(&usb.machine.unit);
+            Self::start(&usb.machine.unit);
         }
     }
 

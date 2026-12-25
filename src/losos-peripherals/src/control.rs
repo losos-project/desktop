@@ -8,7 +8,7 @@ use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use crate::bridge::User;
+use crate::bridge::Account;
 use crate::guest::Request;
 
 /// What a caller gets.
@@ -41,8 +41,11 @@ impl Callers {
     }
 
     /// `conn`, if there is room for one more of its account's.
+    ///
+    /// # Errors
+    /// When there is no room, or nobody can say whose it is.
     pub fn admit(&self, conn: UnixStream) -> io::Result<Caller> {
-        let uid = User::peer(&conn)?;
+        let uid = Account::peer(&conn)?.uid;
         let silence = Some(Duration::from_secs(Limit::Silence as u64));
         conn.set_read_timeout(silence)?;
         conn.set_write_timeout(silence)?;
@@ -63,6 +66,9 @@ impl Callers {
 
 impl Caller {
     /// What it asks: one line.
+    ///
+    /// # Errors
+    /// When no whole request comes in time.
     pub fn request(&self) -> io::Result<Request> {
         let mut line = String::new();
         BufReader::new((&self.conn).take(Limit::Request as u64)).read_line(&mut line)?;
@@ -110,7 +116,8 @@ mod tests {
         assert_eq!(caller.request().unwrap().args, ["show"]);
 
         // One without an end is cut off, though more of it is there.
-        let writer = std::thread::spawn(move || (&near).write_all(&[b'['; 1024 * 1024]));
+        let endless = vec![b'['; 1024 * 1024];
+        let writer = std::thread::spawn(move || (&near).write_all(&endless));
         assert!(caller.request().is_err());
         drop(caller);
         assert!(writer.join().unwrap().is_err());

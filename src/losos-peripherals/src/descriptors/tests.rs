@@ -68,7 +68,7 @@ fn a_flash_drive() {
 fn a_zero_length_descriptor_ends_the_walk() {
     let mut raw = device(1, &[configuration(1, 18), interface(0, 0, STORAGE)]);
     raw[27] = 0;
-    assert!(classes(&raw).is_empty());
+    assert_eq!(classes(&raw), []);
 }
 
 #[test]
@@ -184,5 +184,5 @@ fn the_device_descriptor_is_18_bytes_whatever_it_says() {
 fn what_is_not_a_device_is_not_parsed() {
     assert_eq!(Descriptors::parse(&[18, 1, 0], None), None);
     assert_eq!(Descriptors::parse(&[0; 18], None), None);
-    assert!(classes(&device(1, &[])).is_empty());
+    assert_eq!(classes(&device(1, &[])), []);
 }

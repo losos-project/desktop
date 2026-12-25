@@ -26,7 +26,7 @@ use route::{route, Event};
 /// machine loses its own conversation and nobody else's.
 const QUEUE: usize = 256;
 
-pub(super) fn host(options: HostOptions) -> Result<()> {
+pub(super) fn host(options: &HostOptions) -> Result<()> {
     let listen = |port: u32| {
         VsockListener::bind(&VsockAddr::new(VMADDR_CID_ANY, port))
             .into_diagnostic()
@@ -51,7 +51,7 @@ pub(super) fn host(options: HostOptions) -> Result<()> {
     let (events, heard) = bounded::<Event>(QUEUE);
     let lease = Mutex::new(Lease::default());
     let services = Mutex::new(Services::<Machine>::default());
-    let (options, services) = (&options, &services);
+    let services = &services;
     std::thread::scope(|scope| {
         scope.spawn(move || route(heard));
         for (port, listener) in forwards {
@@ -59,11 +59,11 @@ pub(super) fn host(options: HostOptions) -> Result<()> {
                 port,
                 "passing localhost connections to the machine that serves them"
             );
-            scope.spawn(move || forward(scope, port, listener, services));
+            scope.spawn(move || forward(scope, port, &listener, services));
         }
         scope.spawn({
             let events = events.clone();
-            move || watch_keys(scope, events)
+            move || watch_keys(scope, &events)
         });
         scope.spawn(|| {
             let mut next = 0u64;
@@ -78,7 +78,7 @@ pub(super) fn host(options: HostOptions) -> Result<()> {
                 next += 1;
                 let (id, events) = (next, events.clone());
                 scope.spawn(move || {
-                    if let Err(e) = serve_keys(id, stream, events, options, services) {
+                    if let Err(e) = serve_keys(id, stream, &events, options, services) {
                         warn!("{e:?}");
                     }
                 });
@@ -89,7 +89,7 @@ pub(super) fn host(options: HostOptions) -> Result<()> {
                 Ok(stream) => {
                     let lease = &lease;
                     scope.spawn(move || {
-                        if let Err(e) = serve_cards(stream, lease, options) {
+                        if let Err(e) = serve_cards(&stream, lease, options) {
                             warn!("{e:?}");
                         }
                     });

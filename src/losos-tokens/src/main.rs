@@ -34,7 +34,7 @@
 //! on the host. `pkcs11-serve` hands each connection from the host's
 //! `pkcs11-relay` to `p11-kit remote` there, and the relay is the only
 //! way in: it connects from a privileged vsock port, which no program on
-//! the host without CAP_NET_BIND_SERVICE can, and lets in only root, for
+//! the host without `CAP_NET_BIND_SERVICE` can, and lets in only root, for
 //! homed, and the person at the seat.
 //!
 //! The host knows which machine a connection is from by the vsock address
@@ -71,7 +71,7 @@ fn main() -> ExitCode {
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some("host") => host_options(&args[1..]).and_then(host),
+        Some("host") => host_options(&args[1..]).and_then(|o| host(&o)),
         Some("guest") => guest_options(&args[1..]).and_then(|o| guest(&o)),
         Some("pkcs11-relay") => pkcs11_relay(&args[1..]),
         Some("pkcs11-serve") => pkcs11_serve(&args[1..]),

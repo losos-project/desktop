@@ -44,6 +44,7 @@ pub const STREAM: &str = "stream";
 
 /// A camera's name, as a machine says it, reduced to what any app shows
 /// plainly and to what v4l2loopback keeps of a label.
+#[must_use]
 pub fn label(name: &str) -> String {
     let plain: String = name
         .chars()
@@ -55,6 +56,7 @@ pub fn label(name: &str) -> String {
 }
 
 /// A frame of black, which apps see while the camera is off.
+#[must_use]
 pub fn black() -> Vec<u8> {
     [0x10u8, 0x80].repeat(FRAME / 2)
 }
@@ -70,9 +72,10 @@ fn sockets(dir: &Path) -> HashSet<String> {
 }
 
 /// The host's cameras: one for each camera machine's socket in `dir`, made
-/// as the socket comes and removed as it goes. The router clears and makes
-/// `dir` again as it starts, so it is looked at every second rather than
-/// watched.
+/// as the socket comes and removed as it goes.
+///
+/// # Errors
+/// When v4l2loopback's control device cannot be opened.
 pub fn cameras(dir: &Path) -> io::Result<()> {
     // Devices left from before a restart, which only this makes, as the
     // module makes none: v4l2loopback's are the virtual video devices.
@@ -98,6 +101,8 @@ pub fn cameras(dir: &Path) -> io::Result<()> {
         });
     }
     let mut running: HashMap<String, Running> = HashMap::new();
+    // The router clears and makes `dir` again as it starts, so it is looked
+    // at every second rather than watched.
     loop {
         let present = sockets(dir);
         running.retain(|name, _| present.contains(name));

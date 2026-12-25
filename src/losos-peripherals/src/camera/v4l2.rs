@@ -4,12 +4,12 @@
 use std::io;
 use std::os::fd::AsRawFd;
 
-/// From v4l2loopback.h: _IOW('~', 1, struct v4l2_loopback_config) and
+/// From v4l2loopback.h: _IOW('~', 1, struct `v4l2_loopback_config`) and
 /// _IOW('~', 2, __u32), whose argument is passed by value.
 pub(super) const CTL_ADD: libc::c_ulong = 0x4048_7e01;
 pub(super) const CTL_REMOVE: libc::c_ulong = 0x4004_7e02;
 /// From linux/videodev2.h, for this 64-bit layout of their structs:
-/// VIDIOC_S_FMT, VIDIOC_SUBSCRIBE_EVENT and VIDIOC_DQEVENT.
+/// `VIDIOC_S_FMT`, `VIDIOC_SUBSCRIBE_EVENT` and `VIDIOC_DQEVENT`.
 pub(super) const S_FMT: libc::c_ulong = 0xc0d0_5605;
 pub(super) const SUBSCRIBE_EVENT: libc::c_ulong = 0x4020_565a;
 pub(super) const DQEVENT: libc::c_ulong = 0x8088_5659;
@@ -18,7 +18,7 @@ pub(super) const PIX_FMT_YUYV: u32 = u32::from_le_bytes(*b"YUYV");
 pub(super) const FIELD_NONE: u32 = 1;
 pub(super) const COLORSPACE_SRGB: u32 = 8;
 pub(super) const EVENT_SUB_FL_SEND_INITIAL: u32 = 1;
-/// v4l2loopback's V4L2_EVENT_PRI_CLIENT_USAGE: V4L2_EVENT_PRIVATE_START
+/// v4l2loopback's `V4L2_EVENT_PRI_CLIENT_USAGE`: `V4L2_EVENT_PRIVATE_START`
 /// plus its offset plus one. Its payload's first word is 1 while an app
 /// streams from the device and 0 once none does.
 pub(super) const EVENT_CLIENT_USAGE: u32 = 0x0800_0000 + 0x08e0_0000 + 1;
@@ -38,7 +38,7 @@ pub(super) struct LoopbackConfig {
     pub(super) announce_all_caps: i32,
 }
 
-/// struct v4l2_format with the v4l2_pix_format of its union, which is
+/// struct `v4l2_format` with the `v4l2_pix_format` of its union, which is
 /// padded to 200 bytes and aligned for the pointers of its other members.
 #[repr(C)]
 pub(super) struct Format {

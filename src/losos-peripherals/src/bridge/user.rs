@@ -1,14 +1,13 @@
 //! Whose a bridge's socket is.
 
-use std::ffi::CString;
 use std::fs;
 use std::io;
-use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::PermissionsExt as _;
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use serde::Deserialize;
+
+use super::Account;
 
 /// Whose program a bridge is for, besides root's.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -28,11 +27,14 @@ impl User {
     const FIRST_PERSON: u32 = 1000;
 
     /// Sets who can connect to the socket at `path`.
+    ///
+    /// # Errors
+    /// When there is no account of that name, or the socket cannot be changed.
     pub fn hold(&self, path: &Path) -> io::Result<()> {
         let mode = match self {
             User::Root => 0o600,
             User::Service(name) => {
-                std::os::unix::fs::chown(path, Some(Self::uid(name)?), None)?;
+                std::os::unix::fs::chown(path, Some(Account::named(name)?.uid), None)?;
                 0o600
             }
             // People come and go while the socket is there, so each
@@ -43,6 +45,7 @@ impl User {
     }
 
     /// Whether the socket is for account `peer`, with `front` in front.
+    #[must_use]
     pub fn admits(&self, peer: u32, front: Option<u32>) -> bool {
         match self {
             User::Root | User::Service(_) => true,
@@ -53,6 +56,7 @@ impl User {
     /// The account whose session is on the screen, from logind. Others may be
     /// signed in behind it or keep programs running, and a microphone is not
     /// theirs meanwhile.
+    #[must_use]
     pub fn front() -> Option<u32> {
         Self::active(&fs::read_to_string("/run/systemd/seats/seat0").ok()?)
     }
@@ -61,37 +65,6 @@ impl User {
         seat.lines()
             .find_map(|line| line.strip_prefix("ACTIVE_UID="))
             .and_then(|uid| uid.parse().ok())
-    }
-
-    fn uid(name: &str) -> io::Result<u32> {
-        let wanted = CString::new(name)?;
-        // SAFETY: `wanted` ends in a NUL; the answer is read before anything
-        // else asks for an account.
-        let found = unsafe { libc::getpwnam(wanted.as_ptr()).as_ref().map(|p| p.pw_uid) };
-        found.ok_or_else(|| io::Error::other(format!("no account {name}")))
-    }
-
-    pub fn peer(conn: &UnixStream) -> io::Result<u32> {
-        let mut cred = libc::ucred {
-            pid: 0,
-            uid: 0,
-            gid: 0,
-        };
-        let mut len = size_of::<libc::ucred>() as libc::socklen_t;
-        // SAFETY: cred and len are valid for writes of the sizes given.
-        let failed = unsafe {
-            libc::getsockopt(
-                conn.as_raw_fd(),
-                libc::SOL_SOCKET,
-                libc::SO_PEERCRED,
-                (&raw mut cred).cast(),
-                &mut len,
-            )
-        };
-        if failed != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(cred.uid)
     }
 }
 

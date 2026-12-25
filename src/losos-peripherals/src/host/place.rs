@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use tracing::{info, warn};
 
 use super::relay::{export, relay};
-use super::{Msg, Placed, Router, Source};
+use super::{Delivery, Msg, Placed, Router, Source};
 use crate::machines;
 use crate::route::Route;
 use crate::usb::Device;
@@ -16,16 +16,7 @@ use crate::usbip;
 impl Router {
     pub(super) fn place(&mut self, source: Source, device: Device, route: Route) {
         let busid = device.busid.clone();
-        let mut placed = Placed {
-            device,
-            route,
-            machine: None,
-            disposable: None,
-            pending: false,
-            parked: false,
-            attached: false,
-            relaying: false,
-        };
+        let mut placed = Placed::new(device, route);
         if route == Route::Bluetooth {
             let mut bt = self.bluetooth.lock().expect("not poisoned");
             bt.radio = Some(placed.device.name.clone());
@@ -52,7 +43,7 @@ impl Router {
                         let _ = events.send(Msg::Relayed(device.busid.clone()));
                     }
                     Err(e) => {
-                        warn!(busid = %device.busid, error = %e, "cannot plug a device into the host")
+                        warn!(busid = %device.busid, error = %e, "cannot plug a device into the host");
                     }
                 }
             });
@@ -64,8 +55,7 @@ impl Router {
                 placed.machine = Some(machine.clone());
                 placed.disposable = disposable;
                 if self.deliver(source, &placed.device, &machine, cid) {
-                    placed.attached = source == Source::Host;
-                    placed.relaying = source == Source::UsbMachine;
+                    placed.delivery = Delivery::of(source);
                 } else {
                     placed.pending = true;
                 }
@@ -112,13 +102,13 @@ impl Router {
             if since.elapsed() >= Duration::from_secs(30) {
                 let unit = usb.machine.unit.clone();
                 self.usb_starting = Some(Instant::now());
-                self.start(&unit);
+                Self::start(&unit);
             }
         }
         let pending: Vec<(Source, String)> = self
             .placed
             .iter()
-            .filter(|(_, p)| p.pending && !p.relaying)
+            .filter(|(_, p)| p.pending && !p.delivery.relaying())
             .map(|(k, _)| k.clone())
             .collect();
         for key in pending {
@@ -129,14 +119,13 @@ impl Router {
             // A machine that stopped since, such as the files machine gone
             // idle, starts again for it.
             if let Some(unit) = self.unit_of(&machine) {
-                self.start(&unit);
+                Self::start(&unit);
             }
             let cid = self.cid_of(&machine).unwrap_or(0);
             if self.deliver(key.0, &device, &machine, cid) {
                 if let Some(p) = self.placed.get_mut(&key) {
                     p.pending = false;
-                    p.attached = key.0 == Source::Host;
-                    p.relaying = key.0 == Source::UsbMachine;
+                    p.delivery = Delivery::of(key.0);
                 }
             }
         }

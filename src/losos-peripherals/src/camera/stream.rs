@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 /// How long the first frame may take: the machine starts ffmpeg for it, and
 /// the camera itself. Asking again sooner finds the camera still taken by
 /// the ffmpeg before, so a slow machine would never show anything.
-const FIRST: Duration = Duration::from_secs(60);
+const FIRST: Duration = Duration::from_mins(1);
 /// How long the next bytes may take once there are some. A machine that
 /// stops sending is gone, or its camera is.
 const NEXT: Duration = Duration::from_secs(5);

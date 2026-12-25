@@ -18,8 +18,10 @@ const STUB: &str = "/sys/bus/usb/drivers/usbip-host";
 const VHCI: &str = "/sys/devices/platform/vhci_hcd.0";
 
 /// Reads one line, a byte at a time so nothing after it is taken from the
-/// stream the kernel reads next. A line longer than a request ever is
-/// ends the connection.
+/// stream the kernel reads next.
+///
+/// # Errors
+/// When the stream ends first, or the line is longer than any request.
 pub fn read_line(conn: &mut File) -> io::Result<String> {
     let mut line = Vec::new();
     let mut byte = [0u8];
@@ -45,12 +47,12 @@ fn write(path: impl AsRef<Path>, value: &str) -> io::Result<()> {
 
 /// Gives `busid` to usbip-host, as `usbip bind` does: listed for the stub,
 /// taken from whatever driver had it, and bound.
+///
+/// # Errors
+/// When the kernel refuses one of these.
 pub fn bind(busid: &str) -> io::Result<()> {
     let dev = Path::new("/sys/bus/usb/devices").join(busid);
-    if fs::read_link(dev.join("driver"))
-        .ok()
-        .is_some_and(|d| d.ends_with("usbip-host"))
-    {
+    if fs::read_link(dev.join("driver")).is_ok_and(|d| d.ends_with("usbip-host")) {
         return Ok(());
     }
     write(format!("{STUB}/match_busid"), &format!("add {busid}"))?;
@@ -62,6 +64,9 @@ pub fn bind(busid: &str) -> io::Result<()> {
 
 /// Exports `busid` over `conn`: binds it, answers `ok <devid> <speed>`,
 /// and hands the stream to the stub.
+///
+/// # Errors
+/// When it cannot be bound, or `conn` or the stub does not take it.
 pub fn export(busid: &str, devid: u32, speed: u32, conn: &mut File) -> io::Result<()> {
     bind(busid)?;
     let dev = Path::new("/sys/bus/usb/devices").join(busid);
@@ -70,11 +75,14 @@ pub fn export(busid: &str, devid: u32, speed: u32, conn: &mut File) -> io::Resul
 }
 
 /// A free port of the virtual controller for a device of `speed`: its
-/// SuperSpeed hub for 5 and up, its high-speed hub for the rest. vhci
-/// numbers ports across all its controllers and lists them in `status`,
-/// `status.1` and on, each line `hub port sta ...`, 4 being free.
+/// SuperSpeed hub for 5 and up, its high-speed hub for the rest.
+///
+/// # Errors
+/// When none is free, or the controller's status cannot be read.
 pub fn free_port(vhci: &Path, speed: u32) -> io::Result<u32> {
     let hub = if speed >= 5 { "ss" } else { "hs" };
+    // vhci numbers ports across all its controllers and lists them in
+    // `status`, `status.1` and on, each line `hub port sta ...`, 4 being free.
     let mut files: Vec<_> = fs::read_dir(vhci)?
         .flatten()
         .map(|e| e.path())
@@ -105,6 +113,9 @@ pub fn free_port(vhci: &Path, speed: u32) -> io::Result<u32> {
 
 /// Plugs the device at the other end of `conn` into this system's virtual
 /// controller, as `usbip attach` does once it has shaken hands.
+///
+/// # Errors
+/// When no port is free, or the kernel does not take the stream.
 pub fn attach(conn: &File, devid: u32, speed: u32) -> io::Result<u32> {
     // vhci takes SuperSpeed+ on its SuperSpeed hub, as SuperSpeed.
     let speed = speed.min(5);
