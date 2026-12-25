@@ -3,7 +3,7 @@
 
 use std::io::{self, Write};
 use std::net::Shutdown;
-use std::os::fd::FromRawFd;
+use std::os::fd::AsFd;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
@@ -36,8 +36,10 @@ fn call_host(request: &Value) -> Result<Value> {
 /// with the link, or hands the link to the window already open. The window
 /// runs in a unit of its own, not this connection's, which ends here.
 pub(super) fn launch() -> Result<()> {
-    // SAFETY: systemd hands the accepted connection over as stdin.
-    let mut host = unsafe { VsockStream::from_raw_fd(0) };
+    // systemd hands the accepted connection over as stdin. This is a copy of
+    // it, so the host sees it close when this program ends, just after.
+    let stdin = io::stdin().as_fd().try_clone_to_owned();
+    let mut host = VsockStream::from(stdin.into_diagnostic()?);
     let peer = host.peer_addr().into_diagnostic()?;
     if peer.cid() != VMADDR_CID_HOST || peer.port() >= 1024 {
         warn!(

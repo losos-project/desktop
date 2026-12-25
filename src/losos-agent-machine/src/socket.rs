@@ -2,60 +2,51 @@
 //! Unix socket, and a vsock port that only root can call from.
 
 use std::io;
-use std::os::fd::{FromRawFd, RawFd};
+use std::os::fd::AsRawFd;
+use std::os::unix::net::UnixStream;
 
-use vsock::{SockaddrLike, VsockAddr, VsockStream, VMADDR_CID_ANY};
+use nix::errno::Errno;
+use nix::sys::socket::{
+    bind, connect, getsockopt, socket, sockopt::PeerCredentials, AddressFamily, SockFlag, SockType,
+};
+use vsock::{VsockAddr, VsockStream, VMADDR_CID_ANY};
 
-/// The uid of the process at the other end of the Unix socket `fd`, which
-/// the kernel records when it connects.
-pub(super) fn peer_uid(fd: RawFd) -> io::Result<u32> {
-    let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
-    let mut len = libc::socklen_t::try_from(size_of::<libc::ucred>()).map_err(io::Error::other)?;
-    // SAFETY: cred and len are a valid buffer for SO_PEERCRED and its size.
-    let result = unsafe {
-        libc::getsockopt(
-            fd,
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&raw mut cred).cast(),
-            &raw mut len,
-        )
-    };
-    if result == 0 {
-        Ok(cred.uid)
-    } else {
-        Err(io::Error::last_os_error())
-    }
+/// The uid of the process at the other end of `stream`, which the kernel
+/// records when it connects.
+pub(super) fn peer_uid(stream: &UnixStream) -> io::Result<u32> {
+    Ok(getsockopt(stream, PeerCredentials)?.uid())
 }
 
 /// A vsock connection to `cid:port` from a port under 1024, which only root
 /// can bind: how the machine's `launch` knows the host's root sent it.
 pub(super) fn connect_reserved(cid: u32, port: u32) -> io::Result<VsockStream> {
     for local in (600..1024).rev() {
-        // SAFETY: plain socket calls on a descriptor this function owns
-        // until it hands it to VsockStream or closes it.
-        unsafe {
-            let fd = libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0);
-            if fd < 0 {
-                return Err(io::Error::last_os_error());
-            }
-            let from = VsockAddr::new(VMADDR_CID_ANY, local);
-            if libc::bind(fd, from.as_ptr(), from.len()) != 0 {
-                let error = io::Error::last_os_error();
-                libc::close(fd);
-                if error.raw_os_error() == Some(libc::EADDRINUSE) {
-                    continue;
-                }
-                return Err(error);
-            }
-            let to = VsockAddr::new(cid, port);
-            if libc::connect(fd, to.as_ptr(), to.len()) != 0 {
-                let error = io::Error::last_os_error();
-                libc::close(fd);
-                return Err(error);
-            }
-            return Ok(VsockStream::from_raw_fd(fd));
+        let ours = socket(
+            AddressFamily::Vsock,
+            SockType::Stream,
+            SockFlag::SOCK_CLOEXEC,
+            None,
+        )?;
+        match bind(ours.as_raw_fd(), &VsockAddr::new(VMADDR_CID_ANY, local)) {
+            Ok(()) => {}
+            Err(Errno::EADDRINUSE) => continue,
+            Err(e) => return Err(e.into()),
         }
+        connect(ours.as_raw_fd(), &VsockAddr::new(cid, port))?;
+        return Ok(ours.into());
     }
-    Err(io::Error::from_raw_os_error(libc::EADDRINUSE))
+    Err(Errno::EADDRINUSE.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_kernel_says_who_connected() {
+        let (ours, _theirs) = UnixStream::pair().unwrap();
+        let me = std::fs::metadata("/proc/self").unwrap();
+        let me = std::os::unix::fs::MetadataExt::uid(&me);
+        assert_eq!(peer_uid(&ours).unwrap(), me);
+    }
 }

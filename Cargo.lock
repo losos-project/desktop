@@ -4594,8 +4594,8 @@ dependencies = [
 name = "losos-agent-machine"
 version = "0.1.0"
 dependencies = [
- "libc",
  "miette",
+ "nix 0.31.4",
  "serde_json",
  "tracing",
  "tracing-subscriber",
