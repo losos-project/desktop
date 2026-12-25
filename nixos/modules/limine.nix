@@ -5,7 +5,7 @@
 #         (bios.nix) -> the newest UKI's kernel, initrd and command line
 #
 # The menu is limine.conf on the ESP, rewritten from the UKI file names by
-# losos-limine-menu. The salmon and the palette are the same pictures
+# losos-limine-menu. The logo and the palette are the same pictures
 # branding builds for the rest of boot. losos-limine-bless settles a UKI's
 # tries in its file name once a boot succeeds. losos-limine-trial spends one
 # try as soon as userspace can see the ESP, because Limine cannot rename a
@@ -46,7 +46,7 @@ let
     efiArch = arch.efi;
   };
 
-  # The salmon Limine centres on the dark ground (losos-project/common).
+  # The logo Limine centres on the dark ground (losos-project/common).
   wallpaper = config.losos.common.branding.art.framed "640x420";
 
   # One script in two files: limine-menu.sh reads the UKIs and makes the menu
