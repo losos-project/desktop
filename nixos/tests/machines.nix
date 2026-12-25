@@ -235,6 +235,7 @@
         # it shares, and the machine's disk over it.
         machine.succeed(f"{virsh} vol-list default | grep -q 'pm-template-losos-guest-'")
         machine.succeed(f"{virsh} vol-info --pool default pm-machine-work.qcow2")
+        machine.succeed("runuser -u nobody -- losos-machine list | grep '^work .*shut off'")  # no password
 
     with subtest("the machine boots, grows its disk and takes an address"):
         machine.succeed("losos-machine start work")

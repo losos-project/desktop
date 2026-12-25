@@ -91,6 +91,11 @@
       Type = "dbus";
       BusName = "io.losos.Security1";
       ExecStart = "${lib.getExe pkgs.losos-security} --serve";
+      # The kernel shows this one only to CAP_SYS_ADMIN, root or not, which
+      # the service below gives up. Without a copy the report said that BPF
+      # JIT hardening was off on every machine.
+      RuntimeDirectory = "losos-security";
+      ExecStartPre = "-+${pkgs.coreutils}/bin/cp /proc/sys/net/core/bpf_jit_harden /run/losos-security/net.core.bpf_jit_harden";
 
       # Root, because two of the paths it reads are not world-readable: the
       # SecureBoot efivar and /sys/kernel/security/lockdown. Everything else a
@@ -117,9 +122,8 @@
 
       # The system bus is a unix socket, so nothing here needs IP, and AF_UNIX
       # is all it may open. Not PrivateNetwork=: in a network namespace of its
-      # own /proc/sys/net/core lacks bpf_jit_harden (and the other knobs the
-      # kernel does not make per namespace), so the BPF JIT check read "absent"
-      # and the report said hardening had failed on a machine where it is on.
+      # own /proc/sys/net/core lacks the knobs the kernel does not make per
+      # namespace, and a check of one would say "absent" where it is set.
       RestrictAddressFamilies = "AF_UNIX";
 
       RestrictNamespaces = true;

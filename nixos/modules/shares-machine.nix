@@ -79,32 +79,9 @@ let
     name = "losos-shares";
     runtimeInputs = [
       pkgs.losos-vm-call
-      pkgs.systemd
       pkgs.coreutils
     ];
-    text = ''
-      usage() {
-        echo "usage: losos-shares list" >&2
-        echo "       losos-shares add <name> <smb://|nfs://|davs://...> (user and password on stdin, one per line)" >&2
-        echo "       losos-shares remove|eject <name>" >&2
-        exit 2
-      }
-      case ''${1:-} in
-        list) exec losos-vm-call call shares-list ;;
-        add)
-          [ $# -eq 3 ] || usage
-          systemctl start losos-shares-wanted.service
-          for _ in $(seq 120); do
-            losos-vm-call call shares-list >/dev/null 2>&1 && break
-            sleep 1
-          done
-          exec losos-vm-call call shares-add "$2" "$3"
-          ;;
-        remove) [ $# -eq 2 ] || usage; exec losos-vm-call call shares-remove "$2" ;;
-        eject) [ $# -eq 2 ] || usage; exec losos-vm-call call shares-eject "$2" ;;
-        *) usage ;;
-      esac
-    '';
+    text = builtins.readFile ./losos-shares.sh;
   };
 in
 {

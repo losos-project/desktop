@@ -24,6 +24,7 @@ use losos_backup::{
     config::{Account, Paths, Secrets, MAX_HOURS},
     forge, host_name, login,
     run::{self, Outcome},
+    start::Start,
     Error,
 };
 use miette::{miette, IntoDiagnostic, Result};
@@ -102,7 +103,7 @@ fn main_inner() -> Result<ExitCode> {
 /// accounts of another box.
 fn choose(paths: &Paths, name: &str) -> Result<()> {
     let name = boxes::normalize(name);
-    let route = route(&name)?;
+    let route = Start::Asked.route(&name).map_err(report)?;
     let pem = boxes::fetch_certificate(&route).map_err(report)?;
     let der = boxes::pem_to_der(&pem).ok_or_else(|| miette!("no certificate"))?;
     let mut config = paths.load_config().into_diagnostic()?;
@@ -120,23 +121,9 @@ fn choose(paths: &Paths, name: &str) -> Result<()> {
     Ok(())
 }
 
-/// The way to `name` now, starting a LosOS boxes machine when one is
-/// needed; it is left running, as the person is choosing a box and
-/// signing in at the screen.
-fn route(name: &str) -> Result<boxes::Route> {
-    let hosts = run::hosts_dir();
-    match boxes::find(name, &hosts) {
-        Ok(route) => Ok(route),
-        Err(boxes::Missing::NotRouted) => boxes::start_machine_for(name, &hosts)
-            .map(|(route, _)| route)
-            .map_err(report),
-        Err(boxes::Missing::NotFound(why)) => Err(miette!("{name} is not on this network ({why})")),
-    }
-}
-
 /// The pinned agent for the chosen box.
 fn agent(paths: &Paths, name: &str) -> Result<(ureq::Agent, boxes::Route)> {
-    let route = route(name)?;
+    let route = Start::Asked.route(name).map_err(report)?;
     let pem =
         std::fs::read_to_string(paths.cert_file()).map_err(|_| miette!("choose the box first"))?;
     let der = boxes::pem_to_der(&pem).ok_or_else(|| miette!("the box's certificate is damaged"))?;

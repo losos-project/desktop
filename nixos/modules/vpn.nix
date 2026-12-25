@@ -10,9 +10,10 @@
 #   losos-vpn set <provider>    the provider's WireGuard file on stdin
 #   losos-vpn off               back to the network's own way out
 #
-# The choice is /var/lib/losos-vpn, root's alone, and every unit below
-# runs only while it holds a tunnel file. The PC half only, with the
-# network machine: it is what routes to sys-vpn.
+# The choice is /var/lib/losos-vpn, whose tunnel file is root's alone, and
+# every unit below runs only while it holds one. vpn-hold.nix tells the
+# network machine that a VPN is set. The PC half only, with the network
+# machine: it is what routes to sys-vpn.
 {
   config,
   lib,
@@ -29,9 +30,6 @@ let
   netName = "sys-net";
   stateDir = "/var/lib/losos-vpn";
   tunnel = "${stateDir}/tunnel.conf";
-  # The network machine's share from the host (network-machine.nix): the
-  # provider's servers go there, which tells it a VPN is set.
-  netShare = "/run/losos-net";
 
   # Plain bridges: the network machine and sys-vpn hold every address on
   # them, and no dnsmasq, since sys-vpn's addresses are fixed.
@@ -54,7 +52,10 @@ let
   };
 in
 {
-  imports = [ ./admin-call.nix ];
+  imports = [
+    ./admin-call.nix
+    ./vpn-hold.nix
+  ];
 
   config = lib.mkIf config.losos.machines.network.enable {
     environment.systemPackages = [ pkgs.losos-vpn ];
@@ -68,7 +69,9 @@ in
     };
 
     systemd.tmpfiles.rules = [
-      "d ${stateDir} 0700 root root -"
+      # Which provider is set is anyone's to read (`losos-vpn status`).
+      "d ${stateDir} 0711 root root -"
+      "z ${stateDir}/provider 0644 root root -"
       # sys-vpn's copy, the one directory of the host's it sees besides
       # the store. Only root's: the file holds the tunnel's private key.
       "d ${share.hostDir} 0700 root root -"
@@ -99,8 +102,6 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      # Each network is defined from the image's definition every time, so
-      # an update that changes it is taken.
       script = ''
         ${builtins.readFile ./define-network.sh}
         define_network ${bridge inside}
@@ -118,19 +119,23 @@ in
     };
 
     # The network machine joins both networks, as sys-vpn's router on its
-    # uplink and the host's stand-in on its inside, and is told the
-    # provider's servers, which turns its routing over to sys-vpn.
+    # uplink and the host's stand-in on its inside. It routes to sys-vpn once
+    # it has the link, and nowhere without.
     systemd.services.losos-net-vpn = lib.recursiveUpdate partOf {
       description = "Route the network machine through sys-vpn";
       partOf = [
         "losos-vpn.target"
         "losos-service-machine-${netName}.service"
       ];
+      # Not without the hold, or `losos-vpn set` would report a VPN that the
+      # network machine was not told of.
       requires = [
+        "losos-vpn-hold.service"
         "losos-vpn-network.service"
         "losos-service-machine-${netName}.service"
       ];
       after = [
+        "losos-vpn-hold.service"
         "losos-vpn-network.service"
         "losos-service-machine-${netName}.service"
         "losos-vm-call-relay.service"
@@ -139,7 +144,6 @@ in
         libvirt
         pkgs.losos-vm-call
         pkgs.coreutils
-        pkgs.gnused
         pkgs.gnugrep
       ];
       environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
@@ -154,17 +158,10 @@ in
         }
         attach ${inside.bridge} ${network.vpn.mac}
         attach ${uplink.bridge} ${network.vpnext.mac}
-        # The DNS line of the tunnel file losos-vpn wrote, one server a line;
-        # an empty file still says a VPN is set.
-        sed -n 's/^DNS = //p' ${tunnel} | tr ',' '\n' | sed 's/^ */nameserver /' > ${netShare}/vpn.new
-        chmod 0644 ${netShare}/vpn.new
-        mv ${netShare}/vpn.new ${netShare}/vpn
         # Within seconds by itself; at once if the machine answers.
         losos-vm-call call net-apply || true
       '';
       preStop = ''
-        rm -f ${netShare}/vpn
-        losos-vm-call call net-apply || true
         virsh -q detach-interface ${netName} network --mac ${network.vpn.mac} --live || true
         virsh -q detach-interface ${netName} network --mac ${network.vpnext.mac} --live || true
       '';

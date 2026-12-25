@@ -182,6 +182,15 @@ then carry no host address, and its kill switch lets out only traffic to the
 network machine. `schizo.nix` reads `losos.machines.network.enable` to tell
 which case applies.
 
+So the network machine has to know the mode, or it would let the host's
+connections out directly. `losos-schizo-hold` on the host
+(`nixos/modules/schizo-hold.nix`) tells it, before it starts and as soon as the
+mode is turned on, with a file in its share. Nothing but `losos-schizo off`
+takes the file away. If a service the gateway needs stops, starts again or
+fails, libvirt included, the network machine stays in schizo mode and nothing
+goes out until the gateway's link is back. `losos-schizo on` starts again
+whatever has stopped.
+
 ## Testing
 
 `nix build .#checks.x86_64-linux.schizo` runs `nixos/tests/schizo.nix`. The
@@ -197,3 +206,9 @@ pointed at that authority with an `%include`. The test checks that:
 - With the gateway stopped, nothing gets out.
 - The mode survives a restart, with the kill switch up before NetworkManager.
 - Turned off, everything is back as it was.
+
+That test runs without the network machine. `schizo-hold` checks that the
+network machine is told the mode before it starts and for as long as the mode
+is on, whatever else on the host stops. `tunnel-guard` runs the network
+machine's own program and checks that nothing goes out by a card while the
+gateway's link is missing.

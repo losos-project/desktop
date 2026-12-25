@@ -141,11 +141,12 @@ current](trust.md#keeping-the-pins-current)).
 ## Choosing a cadence
 
 Settings, System, Updates offers all four cadences. The choice applies to the
-whole machine. `losos-update-channel set <cadence>` writes it to
-`/var/lib/losos/update-channel`. Settings runs that with
-`losos-system start losos-update-channel@<cadence>`, so that polkit asks an
-administrator first. `losos-update-channel` on its own prints the cadence the machine
-follows, which is the image's own until someone picks another. The update
+whole machine. In a terminal it is `losos-update-channel set <cadence>`. Both
+start `losos-update-channel@<cadence>` through `losos-system`, so that polkit
+asks an administrator first, and the unit writes the choice to
+`/var/lib/losos/update-channel`. `losos-update-channel` on its own prints the
+cadence the machine follows, which is the image's own until someone picks
+another. The update
 source below reads that file again for each request, so a new choice applies
 from the next update. sysupdate never installs a version older than the one
 running, so moving to a slower cadence keeps the current version until that
@@ -197,8 +198,8 @@ finds the name asked for, and streams the release assets listed for it one
 after the other with curl. A connection that breaks is resumed from the byte
 where it stopped, up to ten times per part. sysupdate gets `SHA256SUMS`, its
 signature and whole files under one URL, as from any channel. It checks the
-signature against the image's key in `/etc/systemd/import-pubring.pgp`, with
-gpg on the update unit's PATH, and checks every file against its line. No
+signature against the image's key in `/etc/systemd/import-pubring.pgp`, the
+only one it accepts, and checks every file against its line. No
 service outside GitHub is involved.
 
 sysupdate knows nothing of the
@@ -209,10 +210,12 @@ it. Otherwise sysupdate gets an error, nothing is installed, and
 `journalctl -u 'losos-update-source@*'` says why.
 
 If a download still fails, it leaves its slot marked partial, and sysupdate
-will not install over a partial slot. Every unit that runs sysupdate (the
-timer's, the one `losos-system update` starts, and `sysupdated`, which Settings
-uses) vacuums such slots before it starts, unless another of them is running,
-so the next try downloads that version again.
+will not install over a partial slot. Both units that run sysupdate
+(`systemd-sysupdate-update.service`, which the timer and `losos-system update`
+start, and `sysupdated`, which Settings uses) vacuum such slots before they
+start, unless the other one is running, so the next try downloads that version
+again. `losos-system update` returns when the update has ended, with an error
+if it failed.
 
 [The installer ISO](installer.md) reads the same index itself when it installs
 from the channel, which it does when the backend finds no release of the ISO's

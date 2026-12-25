@@ -23,6 +23,7 @@ use crate::{
     config::{self, Account, Config, Paths},
     forge::{Forge, Names},
     host_name, now,
+    start::Start,
     walk::{self, Tree},
     Error,
 };
@@ -138,12 +139,6 @@ pub fn due(config: &Config, history: &History, now: u64) -> bool {
     config.enabled && config.ready() && now + 600 >= history.last_done + every
 }
 
-/// Where the relay's hosts files are; `LOSOS_BACKUP_HOSTS_DIR` moves it
-/// for tests.
-pub fn hosts_dir() -> std::path::PathBuf {
-    std::env::var_os("LOSOS_BACKUP_HOSTS_DIR").map_or_else(|| boxes::HOSTS_DIR.into(), Into::into)
-}
-
 /// Runs a backup, or with `if_due`, one when [`due`]. Returns its report,
 /// or `None` when nothing ran: not due, or a run already going.
 pub fn run(paths: &Paths, if_due: bool) -> Result<Option<Report>, Error> {
@@ -168,7 +163,7 @@ pub fn run(paths: &Paths, if_due: bool) -> Result<Option<Report>, Error> {
         box_name: config.box_name.clone(),
         ..Report::default()
     };
-    if let Err(e) = reach_and_back_up(paths, &config, &mut report) {
+    if let Err(e) = reach_and_back_up(paths, &config, &mut report, Start::by(if_due)) {
         warn!(error = %e, "backup stopped");
         report.outcome = Outcome::Failed;
         report.message = e.message;
@@ -190,11 +185,16 @@ pub fn run(paths: &Paths, if_due: bool) -> Result<Option<Report>, Error> {
     Ok(Some(report))
 }
 
-fn reach_and_back_up(paths: &Paths, config: &Config, report: &mut Report) -> Result<(), Error> {
-    let hosts = hosts_dir();
+fn reach_and_back_up(
+    paths: &Paths,
+    config: &Config,
+    report: &mut Report,
+    start: Start,
+) -> Result<(), Error> {
+    let hosts = boxes::hosts_dir();
     let (route, started) = match boxes::find(&config.box_name, &hosts) {
         Ok(route) => (route, None),
-        Err(Missing::NotRouted) => match boxes::start_machine_for(&config.box_name, &hosts) {
+        Err(Missing::NotRouted) => match start.machine_for(&config.box_name, &hosts) {
             Ok((route, machine)) => (route, Some(machine)),
             Err(e) => {
                 report.outcome = Outcome::Skipped;
@@ -612,7 +612,7 @@ pub fn status(paths: &Paths) -> Status {
     let config = paths.load_config().unwrap_or_default();
     let history: History = config::load(&paths.report_file()).unwrap_or_default();
     let running = fs::File::open(paths.lock_file()).is_ok_and(|lock| lock.try_lock().is_err());
-    let hosts = hosts_dir();
+    let hosts = boxes::hosts_dir();
     let routed = boxes::routed(&hosts).is_some();
     Status {
         box_name: config.box_name,

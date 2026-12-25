@@ -36,7 +36,7 @@ use rustls::pki_types::ServerName;
 use tracing::debug;
 
 use connection::Tls;
-pub use line::parse;
+pub use line::{parse, parse_line};
 
 /// Idle connections kept per server: one per forwarder worker is the most
 /// that can be in use at once.

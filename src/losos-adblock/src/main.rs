@@ -16,6 +16,8 @@
 //!     losos-adblock check NAME...    # whether each name is blocked, and by what
 //!     losos-adblock encrypted-dns on|strict|off|status
 //!                                    # DNS over HTTPS or TLS to the forwarder's upstreams
+//!     losos-adblock allow|list|server [add|remove ENTRY]
+//!                                    # the person's own (own.rs)
 //!
 //! `--config DIR` and `--state DIR` replace /etc/losos-adblock and
 //! /var/lib/losos-adblock, and `--listen ADDR` makes `serve` bind its own
@@ -24,6 +26,7 @@
 mod dns;
 mod encrypted;
 mod lists;
+mod own;
 mod portal;
 mod rules;
 mod serve;
@@ -64,7 +67,7 @@ pub enum Error {
     Listen(#[source] std::io::Error),
 }
 
-const USAGE: &str = "usage: losos-adblock [--config DIR] [--state DIR] update|compile|serve [--listen ADDR]|check NAME...|encrypted-dns on|strict|off|status";
+const USAGE: &str = "usage: losos-adblock [--config DIR] [--state DIR] update|compile|serve [--listen ADDR]|check NAME...|encrypted-dns on|strict|off|status|allow|list|server [add|remove ENTRY]";
 
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
@@ -156,6 +159,7 @@ fn run() -> miette::Result<ExitCode> {
             })
         }
         Some("encrypted-dns") => encrypted_dns(&paths, words.get(1).map(String::as_str)),
+        Some("allow" | "list" | "server") => own::Own::run(&paths, &words),
         _ => Err(miette::miette!(USAGE)),
     }
 }

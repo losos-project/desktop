@@ -60,6 +60,14 @@ losos-shares list
 losos-shares remove Photos
 ```
 
+In a terminal, `losos-shares add` asks for the share's user and password when
+nothing is piped in. Leave the user empty for a guest or NFS share.
+
+Adding a share starts sys-shares through `losos-system`, so while it is off an
+administrator has to authenticate. Outside the desktop, on a text console, only
+the terminal can ask for that password, so `add` is refused there when the
+share's user and password are piped in. Let it ask for them instead.
+
 The shares appear under `/run/media/<user>/<name>` like drives.
 
 [Backups to a LosOS box](backup.md) do not use sys-shares. They talk HTTPS
@@ -71,5 +79,5 @@ certificate on every connection.
 | Piece | Where |
 | --- | --- |
 | The files machine and its host half | `nixos/modules/files-machine.nix`, `losos-files-host.sh` |
-| The network shares machine | `nixos/modules/shares-machine.nix` |
+| The network shares machine | `nixos/modules/shares-machine.nix`, `losos-shares.sh` |
 | The machines' program | `src/losos-filesd` |

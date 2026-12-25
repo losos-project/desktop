@@ -23,7 +23,7 @@
 let
   boxName = "testbox.local";
   adaPassword = "Ada-test-password-1";
-  bobPassword = "Bob-test-password-1";
+  bobPassword = "bob12"; # too weak for this PC, not for the company
   bobNewPassword = "Bob-test-password-2";
   carolPassword = "Carol-test-password-1";
   # The box's certificate as tls.nix makes it, with state.json's

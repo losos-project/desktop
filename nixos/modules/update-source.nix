@@ -63,10 +63,8 @@ let
     fi
   '';
 
-  # `losos-update-channel` says which channel this machine updates from;
-  # `losos-update-channel set <channel>`, as root, changes it. Settings has
-  # losos-system start losos-update-channel@<channel>.service for the second,
-  # so polkit asks an administrator.
+  # Which channel this machine updates from, or with `set`, another one, which
+  # polkit asks an administrator for.
   command = pkgs.writeShellApplication {
     name = "losos-update-channel";
     text = ''
@@ -84,6 +82,8 @@ let
               exit 2
               ;;
           esac
+          # The unit runs this as root, for Settings too.
+          [ "$(id -u)" = 0 ] || exec losos-system start "losos-update-channel@$new.service"
           mkdir -p "$(dirname ${cfg.stateFile})"
           # Written beside and renamed, so a reader never sees half a name.
           echo "$new" > ${cfg.stateFile}.new

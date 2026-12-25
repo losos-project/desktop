@@ -433,8 +433,8 @@ in
         }
       ];
     };
-    # Only root's: the file holds the edge's credentials.
-    systemd.tmpfiles.rules = [ "d ${edge.hostDir} 0700 root root -" ];
+    # `losos-schizo status` looks for the file, which is 0600: credentials.
+    systemd.tmpfiles.rules = [ "d ${edge.hostDir} 0711 root root -" ];
     systemd.services."losos-service-machine-${name}" = lib.recursiveUpdate partOf {
       requires = [ "losos-schizo-network.service" ];
       after = [ "losos-schizo-network.service" ];
@@ -459,7 +459,9 @@ in
             systemctl start losos-schizo.target
             ;;
           off)
-            rm -f ${flag}
+            # And the network machine's file, which nothing else takes away
+            # (schizo-hold.nix).
+            rm -f ${flag} /run/losos-net/schizo
             systemctl stop losos-schizo.target
             ;;
           *)

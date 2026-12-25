@@ -4,33 +4,27 @@
 use std::process::Command;
 
 use losos_netd::edge::{DNS, LINK, PREF_EDGE, PREF_LOCAL, TABLE};
+use losos_netd::guard::Guard;
+use losos_netd::own_range::OwnRange;
 
 use super::View;
-use crate::daemon::run_quiet;
+use crate::daemon::{ip_with, run_quiet};
 
 pub(super) fn ip(args: &[&str]) -> bool {
     run_quiet("ip", args)
 }
 
-/// The host's traffic goes nowhere until the tunnel is back.
+/// The host's traffic goes nowhere until the tunnel is back: what is left
+/// of the table without the tunnel's route.
 pub(super) fn route_nowhere() {
     ip(&["link", "del", LINK]);
-    ip(&[
-        "-4",
-        "route",
-        "replace",
-        "unreachable",
-        "default",
-        "table",
-        &TABLE.to_string(),
-    ]);
 }
 
-/// The rules that send the host's traffic to the edge's table: its own
-/// networks first, through the main table without its default route, then
-/// everything else, and this machine's forwarder's servers, into the table.
-/// sys-vpn's uplink takes the same way as the host (docs/vpn.md): with a
-/// VPN set, its tunnel rides the edge's. The table starts out nowhere.
+/// The rules that send the host's traffic to the edge's table: the networks
+/// this machine is on first, through the main table, then everything else,
+/// and this machine's forwarder's servers, into the table. sys-vpn's uplink
+/// takes the same way as the host (docs/vpn.md): with a VPN set, its tunnel
+/// rides the edge's. The table starts out nowhere, and ends there.
 pub(super) fn kill_switch(view: &View, schizo: bool) {
     if schizo {
         return;
@@ -45,32 +39,13 @@ pub(super) fn kill_switch(view: &View, schizo: bool) {
     if rules_present {
         return;
     }
-    ip(&[
-        "-4",
-        "route",
-        "add",
-        "unreachable",
-        "default",
-        "table",
-        &table,
-    ]);
-    let local = PREF_LOCAL.to_string();
+    ip_with(&[], &Guard::nowhere(TABLE));
     let edge = PREF_EDGE.to_string();
     let from: Vec<&String> = std::iter::once(up).chain(&view.vpnext).collect();
     for link in &from {
-        ip(&[
-            "-4",
-            "rule",
-            "add",
-            "pref",
-            &local,
-            "iif",
-            link,
-            "lookup",
-            "main",
-            "suppress_prefixlength",
-            "0",
-        ]);
+        for rule in OwnRange::rules(PREF_LOCAL, link) {
+            ip_with(&["-4", "rule", "add"], &rule);
+        }
     }
     for server in DNS {
         ip(&[
