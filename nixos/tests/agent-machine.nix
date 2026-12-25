@@ -54,15 +54,7 @@
         uid = 1001;
       };
 
-      environment.etc."vsock-listen.py".text = ''
-        import socket, sys
-        listener = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
-        listener.bind((socket.VMADDR_CID_ANY, int(sys.argv[2])))
-        listener.listen()
-        connection, (cid, port) = listener.accept()
-        with open(sys.argv[1], "w") as peer:
-            peer.write(str(cid))
-      '';
+      environment.etc."vsock-listen.py".source = ./vsock-listen.py;
 
       environment.systemPackages = [
         pkgs.python3
