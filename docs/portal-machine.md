@@ -57,6 +57,13 @@ their own access. What one person picked for a machine counts only while
 that person is in front, and only for that machine: the relay knows it by
 its libvirt UUID, so a new machine under an old name starts with nothing.
 
+A file opened with **Open files read-only** ticked can be read by the
+machine and not written back. The last pick of a file counts, so an app that
+could write it before can't after that. When an app saves several files at once, the
+dialog asks only for the folder, so the names a machine gives for them must
+be plain names of files that are not hidden, or the request is refused. A
+machine cannot choose the folder a dialog opens in.
+
 A folder picked for an app in a machine is copied in whole, and it goes
 back the same way. A file the app saves or adds anywhere in the copy is
 written to the same place in the host's folder, and a file it removes is

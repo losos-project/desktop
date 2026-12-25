@@ -13,6 +13,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
+use zvariant::OwnedValue;
 
 use crate::{response, result_uris, Body, FILE_CHOOSER, SCREENSHOT};
 
@@ -27,10 +28,13 @@ pub struct Access {
 }
 
 impl Access {
-    /// What the files in an answer from `interface` are handed over for.
-    fn of(interface: &str) -> Option<Self> {
+    /// What the files in an answer from `interface` are handed over for:
+    /// a file chooser's to be written, unless the person ticked "read-only".
+    fn of(interface: &str, results: &HashMap<String, OwnedValue>) -> Option<Self> {
         let write = match interface {
-            FILE_CHOOSER => true,
+            FILE_CHOOSER => results
+                .get("writable")
+                .is_none_or(|writable| bool::try_from(writable) != Ok(false)),
             SCREENSHOT => false,
             _ => return None,
         };
@@ -77,7 +81,10 @@ impl Grants {
 
     /// Records the files a reply hands a machine.
     pub fn grant(&self, holder: Holder, interface: &str, body: &Body) {
-        let (Some(access), Some((0, results))) = (Access::of(interface), response(body)) else {
+        let Some((0, results)) = response(body) else {
+            return;
+        };
+        let Some(access) = Access::of(interface, &results) else {
             return;
         };
         let paths: Vec<PathBuf> = result_uris(&results)
