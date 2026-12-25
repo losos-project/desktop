@@ -62,8 +62,12 @@ installs the app server:
 sudo mount_9p shared && /Volumes/shared/install
 ```
 
-The shared folder holds the installer, the token and the source of
-`macos-app-server` from this image. The installer installs Apple's command
+The shared folder, `~/.local/state/macos-app-support/shared`, holds the
+installer, the token and the source of `macos-app-server` from this image.
+macOS can write to it, so the setup only ever moves finished files into it by
+name, and keeps its own note of what is in there, `shared-from`, outside. The
+setup empties the folder when the image brings another server, so it is no
+place to keep files. The installer installs Apple's command
 line tools and Rust if macOS lacks them, and builds the server. It then
 starts the server at every login as a launch agent. macOS asks once to
 allow Screen Recording and Accessibility for it.
