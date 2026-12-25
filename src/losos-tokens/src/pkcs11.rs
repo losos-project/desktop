@@ -2,12 +2,13 @@
 //! the host and the eID machine.
 
 use std::io;
-use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
+use nix::sys::socket::{getpeername, getsockopt, sockopt::PeerCredentials};
 use tracing::{debug, info, warn};
 use vsock::{VsockAddr, VsockStream, VMADDR_CID_ANY, VMADDR_CID_HOST};
 
@@ -24,10 +25,12 @@ pub(super) fn pkcs11_relay(args: &[String]) -> Result<()> {
         [flag, value] if flag == "--machine-cid" => cid(flag, value)?,
         _ => bail!("usage: losos-tokens pkcs11-relay --machine-cid CID"),
     };
-    // SAFETY: StandardInput=socket makes stdin the accepted connection,
-    // and nothing else here uses it.
-    let client = unsafe { UnixStream::from_raw_fd(io::stdin().as_raw_fd()) };
-    let uid = nix::sys::socket::getsockopt(&client, nix::sys::socket::sockopt::PeerCredentials)
+    // StandardInput=socket makes stdin the accepted connection. Stdin stays
+    // open beside this copy, so the client sees the end when `splice` shuts
+    // the connection down, or when this program ends.
+    let client = io::stdin().as_fd().try_clone_to_owned().into_diagnostic()?;
+    let client = UnixStream::from(client);
+    let uid = getsockopt(&client, PeerCredentials)
         .into_diagnostic()
         .wrap_err("cannot tell who connected")?
         .uid();
@@ -99,12 +102,9 @@ pub(super) fn pkcs11_serve(args: &[String]) -> Result<()> {
     let Some((program, program_args)) = program.split_first() else {
         bail!("pkcs11-serve needs a program to run");
     };
-    // SAFETY: StandardInput=socket makes stdin the accepted connection.
-    // It is handed on to the program, so it is never closed here.
-    let stream = unsafe { VsockStream::from_raw_fd(io::stdin().as_raw_fd()) };
-    let peer = stream.peer_addr().into_diagnostic();
-    let _ = stream.into_raw_fd();
-    let peer = peer?;
+    // StandardInput=socket makes stdin the accepted connection. The program
+    // gets it as it is, so it is only asked who is at the other end.
+    let peer: VsockAddr = getpeername(io::stdin().as_raw_fd()).into_diagnostic()?;
     // The machine's own programs, and every other machine, have other
     // addresses; on the host, only the relay can bind a privileged port.
     if peer.cid() != host_cid || peer.port() >= PRIVILEGED_PORTS {
