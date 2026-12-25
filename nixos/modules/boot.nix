@@ -55,7 +55,8 @@
 
   # losos-limine-bless (limine.nix) marks a counted entry good once
   # boot-complete.target is reached, and boot-check-no-failures is what makes
-  # reaching it mean something. (systemd-bless-boot does the same for a disk
+  # reaching it mean something, with login-health.nix, which looks for the
+  # login screen. (systemd-bless-boot does the same for a disk
   # that still starts systemd-boot: systemd-bless-boot-generator pulls it in
   # whenever the boot loader reports a boot counter, which Limine never does.)
   # The check has to be named. Upstream's unit is RequiredBy= the target, and

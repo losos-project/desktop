@@ -86,6 +86,7 @@ of security keys, the update source, Skydive's speech recognition and
 | --- | --- |
 | `derisk-display-manager`, `derisk-setup` | start sessions as the person who signs in, and make the first account |
 | `systemd-sysupdate`, `losos-limine-*`, `losos-boot-order`, `losos-secure-boot-*` | write the system partitions, the boot partition and the firmware's variables |
+| `losos-login-health` | reads what the display manager has on the screen, and remembers that it once had something |
 | `losos-update-channel@` | writes the system's settings in `/var/lib/losos` |
 | `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
 | `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |

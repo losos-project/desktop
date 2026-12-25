@@ -243,13 +243,22 @@ file or keep a count, so userspace keeps it in the file name:
   `systemd-bless-boot.service`, it is ordered after `boot-complete.target`.
   It renames the version that started to `losos-desktop_<v>.efi`, which
   counts as blessed, and rewrites the menu again.
+- `losos-login-health.service` holds `boot-complete.target` back until a
+  login screen, or a session, has been on the screen for ten seconds, which
+  derisk's display manager records in `/run/derisk-dm/on-screen`. A version
+  whose login screen has not appeared after five minutes is not blessed. A PC
+  with no display connected passes after 30 seconds, and so does one on
+  which no version has shown a login screen yet, after the five minutes. It
+  does not restart the PC: each start uses a try, and after the third the
+  older version is the default. It cannot see a login screen that runs but
+  draws nothing.
 - A UKI that runs out of tries keeps the name `losos-desktop_<v>+0-3.efi`,
   the name systemd-boot gives an entry that used up its tries. The menu puts
   it after the others, so the older version is the default again.
 
 ![A new UKI arrives with +3-0 in its name, three tries; each start uses one; reaching boot-complete.target blesses it, and running out of tries leaves it as +0-3, after the older version in the menu](images/boot-counting.svg)
 
-Both find this version's UKI by its file name, `losos-desktop_<v>.efi` or
+The trial and the bless find this version's UKI by its file name, `losos-desktop_<v>.efi` or
 `losos-desktop_<v>+*.efi`. The menu's entry title is not that name, so
 `LoaderEntrySelected` is not either. `losos.uki=` is still on a BIOS boot's
 command line. A `grubenv` from a GRUB disk is not read, and

@@ -67,5 +67,12 @@ in
           machine.wait_for_unit("graphical.target")
           machine.wait_for_unit("display-manager.service")
           stays("pgrep --oldest --uid derisk-greeter --full 'derisk-gpui greeter'")
+          # The same, by what decides whether an update is marked good. It
+          # passes a PC that never showed one too, so look for the record:
+          # without it a derisk that stopped saying what is on the screen
+          # would cost every PC its next update.
+          machine.wait_for_unit("losos-login-health.service")
+          machine.succeed("test -s /run/derisk-dm/on-screen")
+          machine.succeed("test -e /var/lib/losos-login-health/shown")
     '';
 }

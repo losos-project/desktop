@@ -41,6 +41,8 @@ in
   line-limit = import ../../tools/check-lines { inherit pkgs self; };
   # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
   losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
+  # When a missing login screen counts against an update (login-health.nix).
+  losos-login-health = (pkgs.callPackage ../pkgs/losos-login-health.nix { }).tests.verdicts;
   # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
   limine-menu = import ./limine-menu.nix { inherit pkgs; };
   # A release the release key did not sign never reaches sysupdate.
