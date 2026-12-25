@@ -4896,8 +4896,8 @@ name = "losos-vm-call"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
- "libc",
  "miette",
+ "nix 0.31.4",
  "tracing",
  "tracing-subscriber",
  "vsock",
