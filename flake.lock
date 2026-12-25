@@ -9,10 +9,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797435204,
-        "narHash": "sha256-Fb5JR1jlSePkz3Fd5fIRkEkI/iF+01pQk/RZVObQvDg=",
+        "lastModified": 1798186606,
+        "narHash": "sha256-NTVnbg49u0i30MVbsuWRoU5FSoj+BZvP70yhFC9inek=",
         "ref": "refs/heads/main",
-        "rev": "879a1ec7d569be09c35f1520a1d8424ac9639bf4",
+        "rev": "0e32906a79c6c36681571aa7afa8763af1021a17",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/common"
@@ -65,10 +65,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797255597,
-        "narHash": "sha256-JmALrym7jFLg1smW4prFfy1QQRjbe61HKHvqlVOuNlk=",
+        "lastModified": 1797949780,
+        "narHash": "sha256-XwF3dhY89Ztg4EbR8qpMmMKSh+DkQxdv7xvbB/QtM/w=",
         "ref": "refs/heads/master",
-        "rev": "6a4d8dfe4ae5803b9a16c7312cd37376afe2cdcb",
+        "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/disko"
@@ -90,10 +90,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1792739756,
-        "narHash": "sha256-s0TeXWG5Ci75Y/Hzon0Z7NrN/fG773Rc54/z6oPFszQ=",
+        "lastModified": 1797613556,
+        "narHash": "sha256-lKaNbpmwVoKm6Red1AC3L2KWmRzlu0KhtDoz3nF4Xxk=",
         "ref": "refs/heads/master",
-        "rev": "fa627f4c8b8e92f58f58a73d99ee4e1304e64eb2",
+        "rev": "2d2055b71d42671d37737ca52deb45851d4ed51b",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/impermanence"

@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::usb::pci_functions;
 
@@ -31,10 +31,21 @@ pub fn kept(sys: &Path, mountinfo: &str) -> BTreeSet<String> {
 
 /// The canonical sysfs paths of every mounted block device and the disks
 /// under it, which the router also keeps the USB devices above on the host.
-pub fn mounted_disks(sys: &Path, mountinfo: &str) -> Vec<std::path::PathBuf> {
+pub fn mounted_disks(sys: &Path, mountinfo: &str) -> Vec<PathBuf> {
     mounted(mountinfo)
-        .flat_map(|dev| disks(sys, &sys.join("dev/block").join(dev)))
+        .map(|dev| sys.join("dev/block").join(dev))
+        .chain(btrfs(sys))
+        .flat_map(|dev| disks(sys, &dev))
         .collect()
+}
+
+/// The disks of every mounted btrfs, such as a /home over several, which
+/// has a number of its own in mountinfo and lists its disks here.
+fn btrfs(sys: &Path) -> impl Iterator<Item = PathBuf> {
+    let entries = |dir: PathBuf| fs::read_dir(dir).into_iter().flatten().flatten();
+    entries(sys.join("fs/btrfs"))
+        .flat_map(move |fs| entries(fs.path().join("devices")))
+        .map(|disk| disk.path())
 }
 
 /// The `major:minor` of every mounted block device in /proc/self/mountinfo.
@@ -47,7 +58,7 @@ fn mounted(mountinfo: &str) -> impl Iterator<Item = &str> {
 
 /// The canonical sysfs paths of a block device and everything under it:
 /// the slaves of a device-mapper target such as /usr's verity, and theirs.
-fn disks(sys: &Path, dev: &Path) -> Vec<std::path::PathBuf> {
+fn disks(sys: &Path, dev: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut todo = vec![dev.to_path_buf()];
     while let Some(dev) = todo.pop() {
@@ -67,7 +78,7 @@ fn disks(sys: &Path, dev: &Path) -> Vec<std::path::PathBuf> {
 
 /// The canonical sysfs paths of every input device that is a keyboard or a
 /// pointer.
-fn input_devices(sys: &Path) -> impl Iterator<Item = std::path::PathBuf> {
+fn input_devices(sys: &Path) -> impl Iterator<Item = PathBuf> {
     fs::read_dir(sys.join("class/input"))
         .into_iter()
         .flatten()
@@ -136,43 +147,4 @@ pub fn is_pointer(ev: &Bitmap, key: &Bitmap, rel: &Bitmap, abs: &Bitmap) -> bool
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_keyboard_is_a_keyboard() {
-        // An AT keyboard's, from a real /sys/class/input/input3.
-        let ev = Bitmap::parse("120013");
-        let key = Bitmap::parse("402000000 3803078f800d001 feffffdfffefffff fffffffffffffffe");
-        assert!(is_keyboard(&ev, &key));
-        assert!(!is_pointer(
-            &ev,
-            &key,
-            &Bitmap::default(),
-            &Bitmap::default()
-        ));
-    }
-
-    #[test]
-    fn a_power_button_is_not() {
-        let ev = Bitmap::parse("3");
-        let key = Bitmap::parse("10000000000000 0");
-        assert!(!is_keyboard(&ev, &key));
-    }
-
-    #[test]
-    fn a_mouse_is_a_pointer() {
-        let ev = Bitmap::parse("17");
-        let key = Bitmap::parse("ff0000 0 0 0 0");
-        let rel = Bitmap::parse("1943");
-        assert!(is_pointer(&ev, &key, &rel, &Bitmap::default()));
-    }
-
-    #[test]
-    fn mounted_devices_skip_virtual_filesystems() {
-        let info = "22 1 0:21 / /proc rw - proc proc rw\n\
-                    25 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n\
-                    26 25 254:0 / /usr ro - erofs /dev/mapper/usr ro\n";
-        assert_eq!(mounted(info).collect::<Vec<_>>(), ["259:2", "254:0"]);
-    }
-}
+mod tests;

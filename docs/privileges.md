@@ -20,14 +20,15 @@ that asks for an administrator, by having one type their password in
 | Reserve the graphics card for the [gaming machine](gaming-machine.md) | Terminal | `losos-system start losos-gaming-reserve@…` |
 | Add a [network share](files-machine.md#network-shares), while the machine for them is off | `losos-shares add` | `losos-system start losos-shares-wanted` |
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
-| Start, stop, restart or reload any other system unit | Terminal | `losos-system <verb> <unit>` |
+| Start, stop, restart or reload any other system unit, [with a few exceptions](system-control.md) | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |
 | Add or remove a [block list, an exception or a DNS server](adblock.md#lists) of your own | `losos-adblock list\|allow\|server` | `losos-admin-call`, which asks every time |
 | Set or turn off the [VPN](vpn.md) | `losos-vpn set\|off` | `losos-admin-call`, which asks every time |
 | Choose or turn off the [edge](network-machine.md#through-an-edge) | `losos-edge set\|off` | `losos-admin-call`, which asks every time |
 | Reset the computer | Settings › System | `systemctl start factory-reset.target`, which asks every time |
 | [Join a company](company.md), or leave it | `losos-login-bridge join\|leave` | its own service, which asks every time |
-| Add, remove or change [someone else's account](users.md) | Settings › Users | `homectl` |
+| Add or change [someone else's account](users.md) | Settings › Users | `losos-admin-call`, which asks every time |
+| Remove someone's account | Settings › Users | `homectl` |
 | Sign someone else out | Settings › Users | `loginctl` |
 | Enroll a fingerprint | Settings › Sign-in | fprintd, which asks for your own password |
 | Change the computer's name, time zone or language | Terminal | `hostnamectl`, `timedatectl`, `localectl` |
@@ -74,6 +75,11 @@ machine, is never asked.
   an internal disk, turn on swap, build RAID, LVM or btrfs volumes, change
   `fstab`, or take ownership of a drive's files.
   Removable drives still mount, unlock, format and eject as before.
+- homed taking a whole user record: `homectl create`, `homectl adopt` and
+  `homectl register`, `homectl update` on anything but your own name, picture,
+  shell, language and ways to sign in, and changes to the keys that sign
+  records. A record says where a home goes and which groups it is in.
+  [`losos-account`](users.md) adds and changes accounts instead.
 
 `systemctl --user` works as anywhere else, because your own units run as you.
 
@@ -95,6 +101,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |
 | `losos-schizo*`, `losos-net-*`, `losos-network-links`, `losos-vpn-*`, `losos-edge-*`, `losos-machine-labels*`, `losos-boxes-dns` | change routes, firewall rules and bridges |
 | `losos-vm-call-relay`, `losos-portal-relay` | call the machines from ports only root may use |
+| `losos-machine-windows@` | passes a machine's window on as the person whose desktop shows it |
 | `losos-agent-machine-tools@` | passes a request of an Agent's machine on as the person whose machine it is |
 | `losos-login-bridge*` | make and lock company accounts |
 | `losos-focus@` | freezes the system's background work |

@@ -5,13 +5,14 @@
 # which is how the desktop frames it as the machine's. Nothing of the
 # host's is shared with it: its home is a disk of its own, encrypted with
 # a key the person holds, and the key leaves libvirt once the machine has
-# it. Its tools channel answers it in the person's session, whatever
-# another account listens on. Root and the system's accounts have no
-# machine, and the machine stops with its unit.
+# it. Its tools channel answers it in the person's session, and its windows
+# come to that session's desktop, whatever another account listens on. Root
+# and the system's accounts have no machine, and the machine stops with its
+# unit.
 #
-# The desktop's half, derisk's gate and the compositor, is derisk's and is
-# tested there; here a listener on the gate's port stands in for it and
-# records who connected, as in machines.nix. The machine runs under TCG,
+# The desktop's half, a waypipe client for each machine and the compositor,
+# is derisk's and is tested there; here a listener on the client's socket
+# stands in for it and records what came. The machine runs under TCG,
 # with the test VM's KVM modules kept out, so it does not depend on nested
 # virtualisation the runner may not give.
 { lib, ... }:
@@ -21,47 +22,7 @@
 
   node.pkgsReadOnly = false;
 
-  nodes.machine =
-    { config, pkgs, ... }:
-    {
-      imports = [
-        ./emulated-guests.nix
-        ../modules/libvirt.nix
-        ../modules/agent.nix
-      ];
-      nixpkgs.overlays = [
-        (import ../pkgs)
-        # The image's derisk (allocator.nix), which the cache has: any other
-        # is built here first, 38 minutes on CI.
-        (_: prev: { derisk = prev.derisk.override { withHardenedMalloc = true; }; })
-      ];
-
-      virtualisation = {
-        cores = 4;
-        memorySize = 4096;
-      };
-
-      # A person, signed in as far as the machine's unit cares: their own
-      # systemd runs, which is what it binds itself to.
-      users.users.alex = {
-        isNormalUser = true;
-        uid = 1000;
-        linger = true;
-      };
-      # Someone else on the same computer.
-      users.users.sam = {
-        isNormalUser = true;
-        uid = 1001;
-      };
-
-      environment.etc."vsock-listen.py".source = ./vsock-listen.py;
-
-      environment.systemPackages = [
-        pkgs.python3
-        pkgs.jq
-        config.virtualisation.libvirtd.qemu.package
-      ];
-    };
+  nodes.machine = ./agent-computer.nix;
 
   testScript = ''
     import re
@@ -84,6 +45,9 @@
         machine.succeed("ss -l --vsock | grep -q ':365 '")
         out = machine.fail("runuser -u sam -- python3 /etc/vsock-listen.py /tmp/sam 365 2>&1")
         assert "PermissionError" in out or "Address already in use" in out, out
+        machine.wait_for_unit("losos-machine-windows.socket")
+        out = machine.fail("runuser -u sam -- python3 /etc/vsock-listen.py /tmp/sam 7350 2>&1")
+        assert "Address already in use" in out, out
         # A port numbered after the machine's address is anyone's to take,
         # and nothing asks there.
         machine.succeed(
@@ -102,8 +66,11 @@
         machine.wait_until_succeeds(f"test \"$(stat -c %U:%a {tools})\" = alex:600")
 
     with subtest("opening the Agent starts the person's machine and its window reaches the desktop"):
-        machine.succeed("systemd-run --unit=vsock-listen python3 /etc/vsock-listen.py /tmp/peer 7350")
-        machine.wait_until_succeeds("ss -l --vsock | grep -q 7350")
+        client = "/run/user/1000/derisk/machines/agent-alex.waypipe"
+        machine.succeed(
+            f"systemd-run --unit=window-listen --uid=alex python3 /etc/window-listen.py {client} /tmp/window"
+        )
+        machine.wait_for_file(client)
         machine.succeed(
             "systemd-run --unit=open-agent --uid=alex -p StandardOutput=file:/tmp/open.log"
             " -p StandardError=file:/tmp/open.log"
@@ -117,9 +84,11 @@
         )
         assert re.search(r"<\w*:?service>true</", metadata), metadata
         assert re.search(r"<\w*:?person>alex</", metadata), metadata
-        machine.wait_until_succeeds("test -s /tmp/peer", timeout=1500)
-        peer = machine.succeed("cat /tmp/peer").strip()
-        assert peer == str(cid), f"the window came from {peer}, the machine is {cid}"
+        try:
+            machine.wait_until_succeeds("test -s /tmp/window", timeout=1500)
+        except Exception:
+            print(machine.execute("journalctl -b --no-pager -n 40 -t losos-portal; ss --vsock -a")[1])
+            raise
         machine.wait_until_succeeds("! systemctl is-active open-agent.service", timeout=120)
         print(machine.succeed("cat /tmp/open.log"))
         machine.succeed("systemctl show -p Result open-agent.service | grep -qx Result=success")

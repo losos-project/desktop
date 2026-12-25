@@ -19,6 +19,20 @@ impl Event {
         self.0.get(key).map(String::as_str).unwrap_or("")
     }
 
+    /// The name in sysfs of the USB device it is about, such as `1-2`, if it
+    /// is about one.
+    pub fn usb_device(&self) -> Option<&str> {
+        (self.get("SUBSYSTEM") == "usb" && self.get("DEVTYPE") == "usb_device")
+            .then(|| self.get("DEVPATH").rsplit('/').next())?
+    }
+
+    /// Whether `next` failed because the kernel had more events than there
+    /// was room for while nobody read them. Those are lost; the ones that
+    /// follow are still good.
+    pub fn lost(error: &io::Error) -> bool {
+        error.raw_os_error() == Some(libc::ENOBUFS)
+    }
+
     /// Parses one message: `action@devpath`, then `KEY=value` strings, each
     /// ended by a NUL.
     pub fn parse(msg: &[u8]) -> Option<Event> {
@@ -86,12 +100,6 @@ impl Socket {
                 let e = io::Error::last_os_error();
                 match e.kind() {
                     io::ErrorKind::Interrupted => continue,
-                    // ENOBUFS: events were dropped while the router was
-                    // busy; the ones that follow are still good.
-                    _ if e.raw_os_error() == Some(libc::ENOBUFS) => {
-                        tracing::warn!("missed device events");
-                        continue;
-                    }
                     _ => return Err(e),
                 }
             }
@@ -118,6 +126,7 @@ mod tests {
         assert_eq!(ev.get("ACTION"), "add");
         assert_eq!(ev.get("DEVTYPE"), "usb_device");
         assert_eq!(ev.get("MISSING"), "");
+        assert_eq!(ev.usb_device(), Some("1-2"));
     }
 
     #[test]

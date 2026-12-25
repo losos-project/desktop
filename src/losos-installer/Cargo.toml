@@ -20,7 +20,7 @@ losos-report = { path = "../losos-report" }
 # LosOS's installer core, shared with `losos-ctl install`: the disks, the
 # key file, the unlock and the steps of an install planned as data
 # (src/stateless/). Pinned to the rev flake.lock's `common` input locks.
-losos-install-core = { git = "https://github.com/losos-project/common", rev = "879a1ec7d569be09c35f1520a1d8424ac9639bf4" }
+losos-install-core = { git = "https://github.com/losos-project/common", rev = "0e32906a79c6c36681571aa7afa8763af1021a17" }
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds:
 # the release binary is the one on the installer ISO, so it trades some build
