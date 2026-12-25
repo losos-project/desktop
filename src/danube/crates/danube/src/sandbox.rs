@@ -28,8 +28,7 @@ use danube_window::derisk;
 /// (danube-engine) rather than as paths outside the sandbox.
 pub(super) fn sandboxed(exe: &Path, home: &Path, shown: Option<&Path>) -> Result<ExitCode, Error> {
     let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(|| {
-            // SAFETY: getuid cannot fail.
-            PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }))
+            PathBuf::from(format!("/run/user/{}", nix::unistd::getuid()))
         }, PathBuf::from);
     let instance = format!("danube-{}", std::process::id());
     let app_info = format!(

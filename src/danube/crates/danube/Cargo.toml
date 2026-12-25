@@ -5,6 +5,9 @@ edition = "2021"
 description = "The LosOS web browser: WPE WebKit drawn inside an mcsapi window"
 license = "AGPL-3.0-or-later"
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [dependencies]
 danube-engine = { path = "../danube-engine" }
 danube-extensions = { path = "../danube-extensions" }
@@ -13,7 +16,8 @@ danube-shared = { path = "../danube-shared" }
 danube-webauthn = { path = "../danube-webauthn" }
 danube-webkit = { path = "../danube-webkit" }
 danube-window = { path = "../danube-window" }
-libc = "0.2"
+# Whose session this is, waiting on stdin, and pointing stdout at stderr.
+nix = { version = "0.31", default-features = false, features = ["fs", "poll", "user"] }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
@@ -23,5 +27,8 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 serde_json = "1"
 crossbeam-channel = "0.5"
 
-[lints]
-workspace = true
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
