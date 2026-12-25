@@ -347,7 +347,11 @@ in
   # list to stop growing, a second at a time, up to ten.
   systemd.services.losos-peripherals-keep = {
     description = "Decide which USB controllers the host keeps";
-    after = [ "systemd-udev-trigger.service" ];
+    after = [
+      "systemd-udev-trigger.service"
+      # Mounted, so that its disks are known.
+      "home.mount"
+    ];
     # Early, as the passthrough units are (passthrough.nix).
     unitConfig.DefaultDependencies = false;
     wantedBy = [ "sysinit.target" ];
@@ -381,6 +385,8 @@ in
       "libvirtd.service"
       "libvirt-defaults.service"
       "losos-passthrough-sys-usb.service"
+      # What it adds to /home stays the host's (home-disks.nix).
+      "losos-home-disks.service"
     ];
     path = [
       libvirt

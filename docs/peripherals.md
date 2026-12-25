@@ -82,9 +82,9 @@ ports are dropped.
 passed through. It waits for the USB device list to settle, then writes the PCI
 functions the host keeps to `/run/losos-passthrough/keep`: every function
 above a mounted disk (following device-mapper down to the disks under `/usr`'s
-verity) and above any keyboard or pointer, as udev's own test identifies them.
-The passthrough unit skips those functions and refuses any IOMMU group that
-holds one.
+verity, and with every disk of a `/home` over several) and above any keyboard or
+pointer, as udev's own test identifies them. The passthrough unit skips those
+functions and refuses any IOMMU group that holds one.
 
 A graphics card reserved for the [gaming machine](gaming-machine.md) goes before
 udev's coldplug, so `losos-gaming-bind.service` writes the same list for itself
