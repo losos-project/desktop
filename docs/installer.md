@@ -325,13 +325,15 @@ and the recovery key opens it as well.
 
 An ISO keeps the installer it was built with. Each release also publishes the
 installer alone to GHCR, as `installer-live:<channel>-<version>-<arch>`, so
-that an older stick can run the newest one. The bundle has three files:
+that an older stick can run the newest one. The bundle has four files:
 
 - `manifest.json`: the version, channel and architecture, the programs to
   start, and the SHA-256 of the archive;
 - `manifest.json.gpg`: CI's signature on the manifest, made with the
   [update key](binary-cache.md#replacing-the-update-key) that signs
   releases;
+- `manifest.json.sig`: the same by the
+  [release key](provisioning/release-key/README.md);
 - `export.nar.zst`: the installer's Nix store paths.
 
 `losos-installer-livepatch check` runs once as the live system starts. If the
@@ -348,7 +350,8 @@ systemctl restart derisk-installer
 Nix imports whatever root gives it, so the script does the checking. `check`
 and `apply` both ask `gpg` first whether a key in
 `/etc/systemd/import-pubring.pgp` signed the manifest, as the installer does
-for a release, and then whether the manifest is for this ISO's channel and
+for a release. An ISO that carries the release key asks for that signature
+too. Then they ask whether the manifest is for this ISO's channel and
 architecture and is newer than the ISO. `apply` downloads the archive only
 after that, and imports it only if it has the hash in the manifest. A bundle
 without a good signature, which includes those published before manifests were
