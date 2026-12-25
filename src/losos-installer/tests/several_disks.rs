@@ -22,8 +22,9 @@ case "${0##*/} $*" in
     echo "[{\"type\":\"esp\",\"node\":\"$dir/../esp\",\"uuid\":\"f4535585-242a-489b-b85a-bcd198765e76\"}]" ;;
 "systemd-sysupdate "*) : > "$dir/../mnt/EFI/Linux/one.efi" ;;
 "lsblk "*PATH,PARTTYPE*)
-    echo "/dev/home 933ac7e1-2eb4-4f13-b844-0e14e2aef915"
-    echo "/dev/part 0fc63daf-8483-4772-8e79-3d69d8477de4" ;;
+    echo "/dev/home 933ac7e1-2eb4-4f13-b844-0e14e2aef915" ;;
+"lsblk "*PATH,PARTLABEL*)
+    echo "/dev/part losos-home-f4535585-242a-489b-b85a" ;;
 esac
 "#;
 
