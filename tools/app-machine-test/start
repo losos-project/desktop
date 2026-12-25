@@ -4,15 +4,17 @@ app=$1
 here=$(dirname "$(realpath "$0")")
 now() { date +%s%N; }
 window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
-until_true() { for _ in $(seq 3000); do if "$@"; then return 0; fi; sleep 0.01; done; return 1; }
+until_true() { for _ in $(seq 1500); do if "$@"; then return 0; fi; sleep 0.01; done; return 1; }
 no_window() { ! window; }
 guest_sh=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#bash^out)/bin/bash
 cores=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#coreutils^out)/bin
 strace=$(nix build --no-link --print-out-paths --inputs-from "$here/../.." nixpkgs#strace^out)/bin/strace
 export guest_sh cores TOOLS
-other=$(mktemp -d)
+root=$(mktemp -d)/tools
+other=$root/bin
+mkdir -p "$other" "$root/share"
 cp -s "$TOOLS"/* "$other/"
-mkdir -p "$other/../share"; ln -sfn "$(dirname "$TOOLS")/share/losos-app-machine" "$other/../share/losos-app-machine"
+ln -s "$(realpath "$TOOLS/../share/losos-app-machine")" "$root/share/losos-app-machine"
 rm "$other/podman"
 cat > "$other/podman" <<'P'
 #!/usr/bin/env bash
@@ -26,11 +28,15 @@ for a in "$@"; do
   if [ -n "${IN_GUEST:-}" ] && [ "$last" = --rootfs ]; then
     new+=("$a" "$guest_sh" -c "read u _ < /proc/uptime; echo up \$u; $IN_GUEST"); break
   fi
-  new+=("$a"); last=$a
+  new+=("$a")
+  if [ -n "${WRAP:-}" ] && [ "$last" = --rootfs ]; then new+=($WRAP); fi
+  last=$a
 done
 exec "$TOOLS/podman" "${new[@]}"
 P
 chmod +x "$other/podman"
+# The bus proxy's own sandbox sees the store alone.
+root=$(nix-store --add "$root"); other=$root/bin
 inner=$(dirname "$(grep -ao '/nix/store/[^" ]*/bin/losos-app-machine' "$(command -v flatpak)" | tail -n 1)")
 echo "launcher in $inner"; ls -A "$inner"
 wrapped=$(ls "$inner"/.losos-app-machine-wrapped)
@@ -61,9 +67,23 @@ echo always | sudo tee $thp/enabled; echo always | sudo tee $thp/defrag
 kernel huge
 opens huge
 RAM=4096 opens huge-ram4096
-echo "== what the app does"
-IN_GUEST= ; unset IN_GUEST
-"$here/steps" "$app"
 echo madvise | sudo tee $thp/enabled; echo madvise | sudo tee $thp/defrag
+export wrapped other
+flatpak() { LOSOS_APP_MACHINE_TOOLS=$other "$wrapped" flatpak "$@"; }
+export -f flatpak
+step() { echo "== steps, $1"; until_true no_window; "$here/steps" "$app"; }
+step base; step base
+RAM=2048 step ram2048
+CPUS=1 step cpus1
+CPUS=2 step cpus2
+echo always | sudo tee $thp/enabled; echo always | sudo tee $thp/defrag
+step huge
+echo madvise | sudo tee $thp/enabled; echo madvise | sudo tee $thp/defrag
+echo "== the programs of a start"
+WRAP="$strace -f -ttt -s 200 -e trace=execve,exit_group,mount,pivot_root" app_with > "$OUT/programs.txt" 2>&1 &
+until_true window; sleep 1; swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null; wait $!
+echo "== the calls of a start"
+WRAP="$strace -f -c -w" app_with > "$OUT/calls.txt" 2>&1 &
+until_true window; sleep 1; swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null; wait $!
 echo "== the first programs in the machine"
 IN_GUEST="t() { $cores/date +%s.%N; }; t; $TOOLS/flatpak --version; t; $TOOLS/flatpak --version; t; $TOOLS/waypipe --version; t; $cores/true; t; $cores/true; t" app_with
