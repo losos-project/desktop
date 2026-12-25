@@ -102,3 +102,6 @@ one picture.
 | The relay and the host's backend | `nixos/modules/portal-machine.nix`, `portal-backend.nix` |
 | Every machine's backend | `nixos/guest/common.nix` |
 | The program | `src/losos-portal` |
+
+[Portal backends](portal-backends.md) says how the frontend chooses a backend,
+what each portal needs, and how to add one to sys-portal.
