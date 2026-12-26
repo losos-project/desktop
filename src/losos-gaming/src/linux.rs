@@ -34,18 +34,23 @@ pub use crate::domain::DISK;
 pub const SEED_VOLUME: &str = "losos-gaming-cd0.iso";
 
 /// What cloud-init runs once, at the machine's first boot.
+#[must_use]
 pub fn user_data() -> String {
     include_str!("../provision/ubuntu.sh").replace("@EPIC_DEB@", EPIC_DEB)
 }
 
 /// cloud-init's identity for the machine. The instance ID is what makes
 /// its user data run once: a new one would run it again.
+#[must_use]
 pub fn meta_data() -> String {
     "instance-id: losos-gaming-1\nlocal-hostname: gaming\n".to_owned()
 }
 
 /// Downloads the image into `dir`, checks it against the pinned hash and
 /// returns its path. Nothing in it is read as anything but bytes.
+///
+/// # Errors
+/// If it cannot be downloaded, or is not the image that is pinned.
 pub fn fetch_image(dir: &Path) -> miette::Result<std::path::PathBuf> {
     let path = dir.join("ubuntu.img");
     tracing::info!(url = IMAGE_URL, "downloading Ubuntu's cloud image");
@@ -76,6 +81,9 @@ pub fn fetch_image(dir: &Path) -> miette::Result<std::path::PathBuf> {
 
 /// The CD cloud-init reads, labelled `cidata`, made from user-data and
 /// meta-data in `dir`.
+///
+/// # Errors
+/// If a file cannot be written, or xorriso cannot make the CD.
 pub fn seed_iso(dir: &Path) -> miette::Result<std::path::PathBuf> {
     let tree = dir.join("seed");
     std::fs::create_dir_all(&tree).into_diagnostic()?;

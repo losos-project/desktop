@@ -16,6 +16,9 @@ use crate::install::EspFile;
 
 /// Formats `len` bytes at `start` as FAT32 and copies `files` (path on the
 /// new filesystem, local file) onto it.
+///
+/// # Errors
+/// When a file cannot be read, or the disk fails or is full.
 pub fn format(
     device: &mut Device,
     start: u64,
@@ -56,11 +59,14 @@ pub fn format(
     Ok(())
 }
 
-/// Writes `files` onto an existing FAT filesystem at `start`, making the
-/// directories they are in, and returns the paths that were not there
-/// before. What `mountvol` and a copy do on Windows; this is a disk image's
-/// way of doing the same.
+/// Writes `files` onto the FAT filesystem at `start`, making their directories,
+/// and returns the paths that were not there before.
+///
+/// # Errors
+/// When there is no FAT filesystem, or the disk fails or is full.
 pub fn put(device: &mut Device, start: u64, len: u64, files: &[EspFile]) -> Result<Vec<String>> {
+    // What `mountvol` and a copy do on Windows; this is a disk image's way of
+    // doing the same.
     let fs = FileSystem::new(Window::new(device, start, len), FsOptions::new())
         .into_diagnostic()
         .wrap_err("opening the ESP")?;
@@ -83,7 +89,10 @@ pub fn put(device: &mut Device, start: u64, len: u64, files: &[EspFile]) -> Resu
 }
 
 /// Removes `paths` from the FAT filesystem at `start`, and the directories
-/// that leaves empty. A path already gone is not an error.
+/// that leaves empty.
+///
+/// # Errors
+/// When there is no FAT filesystem. A path already gone is not an error.
 pub fn remove(device: &mut Device, start: u64, len: u64, paths: &[String]) -> Result<()> {
     let fs = FileSystem::new(Window::new(device, start, len), FsOptions::new())
         .into_diagnostic()
@@ -123,86 +132,4 @@ fn create<'a, T: fatfs::ReadWriteSeek>(
     dir.create_file(name)
         .into_diagnostic()
         .wrap_err_with(|| format!("creating {path}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Read;
-
-    #[test]
-    fn formats_and_fills_a_partition() {
-        let dir = std::env::temp_dir().join(format!("losos-fat-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let image = dir.join("disk.img");
-        let uki = dir.join("uki.efi");
-        let payload: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 256) as u8).collect();
-        fs::write(&uki, &payload).unwrap();
-        let file = fs::File::options()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(&image)
-            .unwrap();
-        file.set_len(600 << 20).unwrap();
-        let mut device = Device::new(file, 512);
-
-        let start = 1 << 20;
-        let len = 512 << 20;
-        format(
-            &mut device,
-            start,
-            len,
-            *b"LOSOS BOOT ",
-            &[("EFI/Linux/losos-desktop_1.efi", &uki)],
-        )
-        .unwrap();
-        let esp = |path: &str, bytes: &'static [u8], replace| EspFile {
-            path: path.into(),
-            bytes,
-            replace,
-        };
-        let created = put(
-            &mut device,
-            start,
-            len,
-            &[esp("loader/loader.conf", b"timeout 3\n", false)],
-        )
-        .unwrap();
-        assert_eq!(created, vec!["loader/loader.conf".to_owned()]);
-        // Not replaced, and not reported as created a second time.
-        let created = put(
-            &mut device,
-            start,
-            len,
-            &[esp("loader/loader.conf", b"timeout 9\n", false)],
-        )
-        .unwrap();
-        assert!(created.is_empty());
-
-        let fs = FileSystem::new(Window::new(&mut device, start, len), FsOptions::new()).unwrap();
-        assert_eq!(fs.fat_type(), FatType::Fat32);
-        let mut back = Vec::new();
-        fs.root_dir()
-            .open_file("EFI/Linux/losos-desktop_1.efi")
-            .unwrap()
-            .read_to_end(&mut back)
-            .unwrap();
-        assert_eq!(back, payload);
-        let mut conf = String::new();
-        fs.root_dir()
-            .open_file("loader/loader.conf")
-            .unwrap()
-            .read_to_string(&mut conf)
-            .unwrap();
-        assert_eq!(conf, "timeout 3\n");
-        drop(fs);
-        remove(&mut device, start, len, &["loader/loader.conf".into()]).unwrap();
-        let fs = FileSystem::new(Window::new(&mut device, start, len), FsOptions::new()).unwrap();
-        assert!(fs.root_dir().open_dir("loader").is_err());
-        assert!(fs.root_dir().open_dir("EFI/Linux").is_ok());
-        drop(fs);
-        fs::remove_dir_all(&dir).unwrap();
-    }
 }

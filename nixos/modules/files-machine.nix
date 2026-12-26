@@ -45,31 +45,11 @@ let
     run losos-peripherals receiver
   '';
 
-  # sshfs's "ssh": the volume's sftp-server in the machine, on stdio.
-  sftp = pkgs.writeShellScript "losos-files-sftp" ''
-    exec ${lib.getExe pkgs.losos-vm-call} call files-sftp "$LOSOS_FILES_NAME"
-  '';
-
-  # The host's half: every volume the machine lists, mounted for the
-  # person whose session is in front, as theirs, and nothing once the
-  # machine stops.
-  filesHost = pkgs.writeShellApplication {
-    name = "losos-files-host";
-    runtimeInputs = [
-      libvirt
-      pkgs.losos-vm-call
-      pkgs.sshfs
-      pkgs.fuse3
-      pkgs.gnugrep
-      pkgs.coreutils
-      pkgs.systemd
-      pkgs.util-linux
-    ];
-    text =
-      builtins.replaceStrings
-        [ "@machine@" "@sftp@" "@list@" "@state@" ]
-        [ name "${sftp}" "files-list" "/run/losos-files" ]
-        (builtins.readFile ./losos-files-host.sh);
+  filesHost = import ./losos-files-host.nix {
+    inherit lib pkgs;
+    machine = name;
+    kind = "files";
+    extraInputs = [ libvirt ];
   };
 
   # `losos-files eject <name>`, for Files and a terminal.

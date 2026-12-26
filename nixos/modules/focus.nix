@@ -44,6 +44,7 @@ let
     "systemd-sysupdate.timer"
     "systemd-sysupdate-update.timer"
     "losos-adblock-update.timer"
+    "flatpak-flathub-catalogue.timer"
     "fwupd-refresh.timer"
     "logrotate.timer"
     "fstrim.timer"
@@ -84,6 +85,7 @@ in
   systemd.services = lib.mkMerge [
     {
       losos-adblock-update = background;
+      flatpak-flathub-catalogue = background;
       fwupd-refresh = lib.mkIf config.services.fwupd.enable background;
       logrotate = lib.mkIf config.services.logrotate.enable background;
       fstrim = lib.mkIf config.services.fstrim.enable background;
@@ -93,7 +95,6 @@ in
     # hang up leaves a partial slot, which update.nix's vacuum clears
     # before the next try.
     (lib.mkIf config.systemd.sysupdate.enable {
-      systemd-sysupdate = background;
       systemd-sysupdate-update = background;
     })
     {

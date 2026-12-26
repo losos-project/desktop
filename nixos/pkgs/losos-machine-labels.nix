@@ -11,7 +11,6 @@
   makeWrapper,
   nftables,
   iproute2,
-  libvirt,
   util-linux,
 }:
 
@@ -20,15 +19,13 @@ losos-workspace.member {
   version = "0.1.0";
 
   # libvirt runs its hooks with a bare environment, so what it runs is on a
-  # PATH of its own: nft for the table, ip for the bridge's addresses and
-  # virsh for `sync`.
+  # PATH of its own: nft for the table and ip for the bridge's addresses.
   nativeBuildInputs = [ makeWrapper ];
   postInstall = ''
     wrapProgram $out/bin/losos-machine-labels --prefix PATH : ${
       lib.makeBinPath [
         nftables
         iproute2
-        libvirt
         util-linux
       ]
     }

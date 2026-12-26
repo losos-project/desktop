@@ -17,22 +17,32 @@
 //! Every connection carries frames: a big-endian `u32` length and that many
 //! bytes. The first is a JSON [`Request`]; what follows depends on it.
 
-use std::collections::HashMap;
-use std::io::{self, Read, Write};
-use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd};
-
-use serde::{Deserialize, Serialize};
-
 pub mod agent;
+mod body;
 pub mod files;
 pub mod forward;
 pub mod grants;
-pub mod machines;
+mod person;
 pub mod picture;
+mod privileged;
+pub mod question;
 pub mod relay;
 pub mod serve;
 pub mod slots;
-use zvariant::{OwnedValue, Structure, Value};
+mod stream;
+mod target;
+mod uri;
+pub mod windows;
+mod wire;
+
+pub use body::{response, response_body, result_uris, Body};
+pub use person::Person;
+pub use privileged::connect_privileged;
+pub use uri::{path_from_uri, safe_name, uri_from_path};
+pub use wire::{
+    expect_frame, read_frame, read_json, receive_stream, send_stream, write_frame, write_json,
+    Reply, Request, CLOSE, MAX_FRAME,
+};
 
 /// The relay's vsock port on the host, where machines reach it.
 pub const RELAY_PORT: u32 = 7360;
@@ -50,6 +60,8 @@ pub const PRIVILEGED_PORTS: std::ops::RangeInclusive<u32> = 512..=1023;
 
 /// The backend's name on a session bus, from `losos.portal`.
 pub const BUS_NAME: &str = "org.freedesktop.impl.portal.desktop.losos";
+/// The frontend's name on a session bus.
+pub const FRONTEND: &str = "org.freedesktop.portal.Desktop";
 /// Where every portal backend's interfaces live.
 pub const PATH: &str = "/org/freedesktop/portal/desktop";
 /// Each request's object, which the frontend can close.
@@ -85,6 +97,7 @@ pub const PORTALS: &[(&str, &str)] = &[
 
 /// The backend in the portal machine for `interface`, if it is one of
 /// [`PORTALS`].
+#[must_use]
 pub fn backend(interface: &str) -> Option<&'static str> {
     PORTALS
         .iter()
@@ -92,457 +105,11 @@ pub fn backend(interface: &str) -> Option<&'static str> {
         .map(|(_, backend)| *backend)
 }
 
+pub const ACCESS: &str = "org.freedesktop.impl.portal.Access";
+pub const ACCOUNT: &str = "org.freedesktop.impl.portal.Account";
 pub const FILE_CHOOSER: &str = "org.freedesktop.impl.portal.FileChooser";
 pub const SCREENSHOT: &str = "org.freedesktop.impl.portal.Screenshot";
 pub const WALLPAPER: &str = "org.freedesktop.impl.portal.Wallpaper";
-
-/// The first frame of a connection.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "kebab-case")]
-pub enum Request {
-    /// A portal method: a frame with its body, in D-Bus's little-endian
-    /// encoding, follows. While it runs the caller may send a `"close"`
-    /// frame, which withdraws it; then a [`Reply`] comes back, and on
-    /// success a frame with the reply's body. `caller` is the relay's, on
-    /// its way to the portal machine: the machine that asked, or `host`.
-    Call {
-        interface: String,
-        method: String,
-        signature: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        caller: Option<String>,
-    },
-    /// A file or folder the person picked for this machine, from the host:
-    /// a [`Reply`] whose `kind` is `file` or `dir`, then its bytes, a file
-    /// as it is and a folder as a tar stream, in frames ended by an empty
-    /// one.
-    Fetch { path: String },
-    /// A file the person picked for this machine to write, written back
-    /// whole: its bytes follow in frames ended by an empty one, then a
-    /// [`Reply`].
-    Store { path: String },
-    /// A file, or an empty folder, under a folder the person picked for
-    /// this machine, removed because an app in the machine removed its
-    /// copy: a [`Reply`] comes back.
-    Remove { path: String },
-    /// A picture for the Wallpaper portal, which reads it on the host:
-    /// its bytes follow as for `store`, and the [`Reply`]'s `path` is where
-    /// it landed.
-    Upload { name: String },
-    /// From the portal machine alone: the screen as the session sees it, a
-    /// PNG, as for `fetch`.
-    Screenshot,
-}
-
-/// The answer to a [`Request`].
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Reply {
-    pub ok: bool,
-    /// A D-Bus error's name, when `ok` is false.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-    /// The reply body's signature, after a call.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub signature: Option<String>,
-    /// `file` or `dir`, before a fetch's bytes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
-    /// Where an upload landed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-}
-
-impl Reply {
-    pub fn ok() -> Reply {
-        Reply {
-            ok: true,
-            ..Reply::default()
-        }
-    }
-
-    pub fn failed(message: impl std::fmt::Display) -> Reply {
-        Reply::error("org.freedesktop.DBus.Error.Failed", message)
-    }
-
-    pub fn error(name: &str, message: impl std::fmt::Display) -> Reply {
-        Reply {
-            ok: false,
-            error: Some(name.to_owned()),
-            message: Some(message.to_string()),
-            ..Reply::default()
-        }
-    }
-}
-
-/// A withdrawn request, sent while a call runs.
-pub const CLOSE: &[u8] = b"{\"op\":\"close\"}";
-
-/// The most one frame carries: a D-Bus message's largest body.
-pub const MAX_FRAME: usize = 128 << 20;
-
-/// Writes one frame.
-pub fn write_frame(out: &mut impl Write, payload: &[u8]) -> io::Result<()> {
-    if payload.len() > MAX_FRAME {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "frame too large",
-        ));
-    }
-    out.write_all(&(payload.len() as u32).to_be_bytes())?;
-    out.write_all(payload)?;
-    out.flush()
-}
-
-/// Reads one frame, or `None` where the stream ended between frames.
-pub fn read_frame(input: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
-    let mut len = [0u8; 4];
-    match input.read_exact(&mut len[..1]) {
-        Ok(()) => {}
-        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(e) => return Err(e),
-    }
-    input.read_exact(&mut len[1..])?;
-    let len = u32::from_be_bytes(len) as usize;
-    if len > MAX_FRAME {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("frame of {len} bytes"),
-        ));
-    }
-    let mut payload = vec![0u8; len];
-    input.read_exact(&mut payload)?;
-    Ok(Some(payload))
-}
-
-/// Reads a frame that must be there.
-pub fn expect_frame(input: &mut impl Read) -> io::Result<Vec<u8>> {
-    read_frame(input)?.ok_or_else(|| io::Error::from(io::ErrorKind::UnexpectedEof))
-}
-
-pub fn write_json(out: &mut impl Write, value: &impl Serialize) -> io::Result<()> {
-    write_frame(out, &serde_json::to_vec(value).map_err(io::Error::other)?)
-}
-
-pub fn read_json<T: for<'de> Deserialize<'de>>(input: &mut impl Read) -> io::Result<T> {
-    serde_json::from_slice(&expect_frame(input)?)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
-}
-
-/// Copies `from` into frames ended by an empty one.
-pub fn send_stream(out: &mut impl Write, from: &mut impl Read) -> io::Result<u64> {
-    let mut buf = vec![0u8; 256 * 1024];
-    let mut total = 0;
-    loop {
-        let n = match from.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(e),
-        };
-        write_frame(out, &buf[..n])?;
-        total += n as u64;
-    }
-    write_frame(out, &[])?;
-    Ok(total)
-}
-
-/// Copies frames up to the empty one into `to`.
-pub fn receive_stream(input: &mut impl Read, to: &mut impl Write) -> io::Result<u64> {
-    let mut total = 0;
-    loop {
-        let frame = expect_frame(input)?;
-        if frame.is_empty() {
-            to.flush()?;
-            return Ok(total);
-        }
-        to.write_all(&frame)?;
-        total += frame.len() as u64;
-    }
-}
-
-/// A message body, the way it travels: its signature, without the
-/// parentheses round the whole, and its bytes in D-Bus's little-endian
-/// encoding.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Body {
-    pub signature: String,
-    pub bytes: Vec<u8>,
-}
-
-fn context() -> zvariant::serialized::Context {
-    zvariant::serialized::Context::new_dbus(zvariant::LE, 0)
-}
-
-impl Body {
-    /// A message's body, in whatever byte order it came.
-    pub fn of(message: &zbus::Message) -> zbus::Result<Body> {
-        let body = message.body();
-        if body.is_empty() {
-            return Ok(Body::empty());
-        }
-        let fields: Structure = body.deserialize()?;
-        Body::from_fields(fields.into_fields())
-    }
-
-    pub fn empty() -> Body {
-        Body {
-            signature: String::new(),
-            bytes: Vec::new(),
-        }
-    }
-
-    /// The body holding `fields`, in order.
-    pub fn from_fields(fields: Vec<Value<'_>>) -> zbus::Result<Body> {
-        if fields.is_empty() {
-            return Ok(Body::empty());
-        }
-        let mut builder = zvariant::StructureBuilder::new();
-        for field in fields {
-            builder = builder.append_field(field);
-        }
-        let structure = builder.build()?;
-        let signature = structure.signature().to_string_no_parens();
-        let bytes = zvariant::to_bytes(context(), &structure)?.to_vec();
-        Ok(Body { signature, bytes })
-    }
-
-    /// Its fields, in order.
-    pub fn fields(&self) -> zbus::Result<Vec<OwnedValue>> {
-        if self.signature.is_empty() {
-            return Ok(Vec::new());
-        }
-        let signature = zvariant::Signature::try_from(format!("({})", self.signature).as_str())?;
-        let data = zvariant::serialized::Data::new(self.bytes.as_slice(), context());
-        let (structure, _): (Structure, _) = data.deserialize_for_dynamic_signature(&signature)?;
-        structure
-            .into_fields()
-            .into_iter()
-            .map(|v| OwnedValue::try_from(v).map_err(zbus::Error::from))
-            .collect()
-    }
-
-    /// Its fields as one structure, to send as a message's body; not for
-    /// an empty body, which is `()`.
-    pub fn structure(&self) -> zbus::Result<Structure<'static>> {
-        let mut structure = zvariant::StructureBuilder::new();
-        for field in self.fields()? {
-            structure = structure.append_field(Value::from(field));
-        }
-        Ok(structure.build()?)
-    }
-}
-
-/// A portal reply's `(u response, a{sv} results)`.
-pub fn response(body: &Body) -> Option<(u32, HashMap<String, OwnedValue>)> {
-    let fields = body.fields().ok()?;
-    let [code, results] = <[OwnedValue; 2]>::try_from(fields).ok()?;
-    let code = u32::try_from(&code).ok()?;
-    let results: HashMap<String, OwnedValue> = HashMap::try_from(results).ok()?;
-    Some((code, results))
-}
-
-/// The body of a portal reply.
-pub fn response_body(code: u32, results: HashMap<String, OwnedValue>) -> zbus::Result<Body> {
-    let results: HashMap<String, Value> = results
-        .into_iter()
-        .map(|(k, v)| (k, Value::from(v)))
-        .collect();
-    Body::from_fields(vec![Value::from(code), Value::from(results)])
-}
-
-/// The files a portal reply hands the app: `uris` from the file chooser,
-/// `uri` from a screenshot.
-pub fn result_uris(results: &HashMap<String, OwnedValue>) -> Vec<String> {
-    let owned = |key: &str| results.get(key).and_then(|v| v.try_clone().ok());
-    let mut uris: Vec<String> = owned("uris")
-        .and_then(|v| Vec::<String>::try_from(v).ok())
-        .unwrap_or_default();
-    uris.extend(owned("uri").and_then(|v| String::try_from(v).ok()));
-    uris
-}
-
-/// The path a `file://` URI names, decoded; nothing for any other scheme,
-/// another host, or a path that is not absolute or climbs with `..`.
-pub fn path_from_uri(uri: &str) -> Option<std::path::PathBuf> {
-    use std::os::unix::ffi::OsStringExt;
-    let rest = uri.strip_prefix("file://")?;
-    let path = rest.strip_prefix("localhost").unwrap_or(rest);
-    if !path.starts_with('/') {
-        return None;
-    }
-    let bytes = path.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' {
-            let hex = std::str::from_utf8(bytes.get(i + 1..i + 3)?).ok()?;
-            decoded.push(u8::from_str_radix(hex, 16).ok()?);
-            i += 3;
-        } else {
-            decoded.push(bytes[i]);
-            i += 1;
-        }
-    }
-    if decoded.contains(&0) {
-        return None;
-    }
-    let path = std::path::PathBuf::from(std::ffi::OsString::from_vec(decoded));
-    (!path
-        .components()
-        .any(|c| c == std::path::Component::ParentDir))
-    .then_some(path)
-}
-
-/// A `file://` URI for `path`, escaping everything but RFC 3986's
-/// unreserved characters and `/`.
-pub fn uri_from_path(path: &std::path::Path) -> String {
-    let mut uri = String::from("file://");
-    for &byte in path.as_os_str().as_encoded_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
-            uri.push(byte as char);
-        } else {
-            uri.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    uri
-}
-
-/// A file name from somewhere else, made safe to put in a folder: its last
-/// part, without NULs or slashes, never empty, `.` or `..`.
-pub fn safe_name(name: &str) -> String {
-    let last = name.rsplit('/').next().unwrap_or("");
-    let cleaned: String = last.chars().filter(|c| *c != '\0').collect();
-    match cleaned.as_str() {
-        "" | "." | ".." => "file".to_owned(),
-        _ => cleaned,
-    }
-}
-
-/// A vsock connection to `cid`:`port` from a port below 1024, which tells
-/// the other end root made it. Tries each such port until one is free.
-pub fn connect_privileged(cid: u32, port: u32) -> io::Result<vsock::VsockStream> {
-    use std::os::fd::AsRawFd;
-    let address = |cid: u32, port: u32| {
-        // SAFETY: sockaddr_vm is plain data; zero is valid for every field.
-        let mut address: libc::sockaddr_vm = unsafe { std::mem::zeroed() };
-        address.svm_family = libc::AF_VSOCK as libc::sa_family_t;
-        address.svm_cid = cid;
-        address.svm_port = port;
-        address
-    };
-    let len = std::mem::size_of::<libc::sockaddr_vm>() as libc::socklen_t;
-    let mut last = io::Error::from(io::ErrorKind::AddrInUse);
-    for local in PRIVILEGED_PORTS.rev() {
-        // SAFETY: a plain socket call; the fd is owned at once.
-        let fd = unsafe { libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: fd is a fresh socket nothing else owns.
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        let mine = address(libc::VMADDR_CID_ANY, local);
-        // SAFETY: mine is a valid sockaddr_vm of len bytes.
-        if unsafe {
-            libc::bind(
-                fd.as_raw_fd(),
-                (&mine as *const libc::sockaddr_vm).cast(),
-                len,
-            )
-        } != 0
-        {
-            last = io::Error::last_os_error();
-            if last.kind() == io::ErrorKind::AddrInUse {
-                continue;
-            }
-            return Err(last);
-        }
-        let theirs = address(cid, port);
-        // SAFETY: as above.
-        if unsafe {
-            libc::connect(
-                fd.as_raw_fd(),
-                (&theirs as *const libc::sockaddr_vm).cast(),
-                len,
-            )
-        } != 0
-        {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: a connected vsock stream socket, handed over whole.
-        return Ok(unsafe { vsock::VsockStream::from_raw_fd(fd.into_raw_fd()) });
-    }
-    Err(last)
-}
-
-/// A person on the host: who the relay reads and writes files as.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Person {
-    pub name: String,
-    pub uid: u32,
-    pub gid: u32,
-    pub home: std::path::PathBuf,
-    pub gecos: String,
-}
-
-impl Person {
-    /// The account called `name`, through NSS.
-    pub fn named(name: &str) -> Option<Person> {
-        let name = std::ffi::CString::new(name).ok()?;
-        let mut buf = vec![0 as libc::c_char; 16 * 1024];
-        // SAFETY: passwd is plain data; zero is valid for every field.
-        let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
-        let mut found: *mut libc::passwd = std::ptr::null_mut();
-        // SAFETY: every pointer is to a live local of the size given.
-        let rc = unsafe {
-            libc::getpwnam_r(
-                name.as_ptr(),
-                &mut pwd,
-                buf.as_mut_ptr(),
-                buf.len(),
-                &mut found,
-            )
-        };
-        if rc != 0 || found.is_null() {
-            return None;
-        }
-        let text = |p: *const libc::c_char| {
-            if p.is_null() {
-                String::new()
-            } else {
-                // SAFETY: NUL-ended inside buf, alive here.
-                unsafe { std::ffi::CStr::from_ptr(p) }
-                    .to_string_lossy()
-                    .into_owned()
-            }
-        };
-        Some(Person {
-            name: text(pwd.pw_name),
-            uid: pwd.pw_uid,
-            gid: pwd.pw_gid,
-            home: text(pwd.pw_dir).into(),
-            gecos: text(pwd.pw_gecos),
-        })
-    }
-
-    /// Every group the person is in, for running something as them.
-    pub fn groups(&self) -> Vec<libc::gid_t> {
-        let Ok(name) = std::ffi::CString::new(self.name.as_str()) else {
-            return vec![self.gid];
-        };
-        let mut count: libc::c_int = 256;
-        let mut gids = vec![0 as libc::gid_t; count as usize];
-        // SAFETY: name is NUL-ended; gids holds count entries.
-        let rc =
-            unsafe { libc::getgrouplist(name.as_ptr(), self.gid, gids.as_mut_ptr(), &mut count) };
-        if rc < 0 {
-            return vec![self.gid];
-        }
-        gids.truncate(count as usize);
-        gids
-    }
-}
 
 #[cfg(test)]
 mod tests;

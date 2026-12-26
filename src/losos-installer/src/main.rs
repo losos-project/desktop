@@ -25,7 +25,7 @@ use miette::miette;
 use tracing_subscriber::EnvFilter;
 
 // The name and every path are required: the one caller, the ISO's
-// (nixos/installer/default.nix), always passes them, so a default here could
+// (nixos/installer/session.nix), always passes them, so a default here could
 // only drift from it.
 const USAGE: &str = "usage: losos-installer serve --name NAME --repart-definitions DIR --sysupdate-definitions DIR \
 --esp DIR --medium DIR --work DIR [--source URL] [--index URL] [--local-source DIR] [--release-repo OWNER/NAME --release-version VERSION [--release-channel CHANNEL]] \

@@ -11,57 +11,47 @@
 
 use std::fs::File;
 use std::io;
-use std::mem;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, OwnedFd};
+
+use losos_vm_call::next_ports;
+use nix::sys::socket::{self, AddressFamily, Backlog, SockFlag, SockType};
+use vsock::{VsockAddr, VsockListener, VMADDR_CID_ANY};
 
 /// The host's address, as a machine sees it.
 pub const HOST: u32 = 2;
 /// Ports below this only root can bind.
 const PRIVILEGED: u32 = 1024;
 
-fn addr(cid: u32, port: u32) -> libc::sockaddr_vm {
-    let mut a: libc::sockaddr_vm = unsafe { mem::zeroed() };
-    a.svm_family = libc::AF_VSOCK as libc::sa_family_t;
-    a.svm_cid = cid;
-    a.svm_port = port;
-    a
-}
-
 fn socket() -> io::Result<OwnedFd> {
-    let fd = unsafe { libc::socket(libc::AF_VSOCK, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
-    if fd < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+    let (family, stream) = (AddressFamily::Vsock, SockType::Stream);
+    Ok(socket::socket(
+        family,
+        stream,
+        SockFlag::SOCK_CLOEXEC,
+        None,
+    )?)
 }
 
-fn bind(fd: &OwnedFd, a: &libc::sockaddr_vm) -> io::Result<()> {
-    let r = unsafe {
-        libc::bind(
-            fd.as_raw_fd(),
-            a as *const _ as *const libc::sockaddr,
-            mem::size_of::<libc::sockaddr_vm>() as libc::socklen_t,
-        )
-    };
-    if r < 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
+fn bind(fd: &OwnedFd, port: u32) -> io::Result<()> {
+    let address = VsockAddr::new(VMADDR_CID_ANY, port);
+    Ok(socket::bind(fd.as_raw_fd(), &address)?)
 }
 
 /// Connects to `port` of machine `cid` from a privileged port of the
-/// host's, trying them from the top down until one is free.
+/// host's: another one each time, as `next_ports` says.
+///
+/// # Errors
+/// When none is free, or the machine does not listen on `port`.
 pub fn connect(cid: u32, port: u32) -> io::Result<File> {
     let fd = socket()?;
     let mut bound = false;
-    for local in (600..PRIVILEGED).rev() {
-        match bind(&fd, &addr(libc::VMADDR_CID_ANY, local)) {
+    for local in next_ports() {
+        match bind(&fd, local) {
             Ok(()) => {
                 bound = true;
                 break;
             }
-            Err(e) if e.raw_os_error() == Some(libc::EADDRINUSE) => continue,
+            Err(e) if e.kind() == io::ErrorKind::AddrInUse => {}
             Err(e) => return Err(e),
         }
     }
@@ -71,61 +61,42 @@ pub fn connect(cid: u32, port: u32) -> io::Result<File> {
             "no privileged vsock port is free",
         ));
     }
-    let a = addr(cid, port);
-    let r = unsafe {
-        libc::connect(
-            fd.as_raw_fd(),
-            &a as *const _ as *const libc::sockaddr,
-            mem::size_of::<libc::sockaddr_vm>() as libc::socklen_t,
-        )
-    };
-    if r < 0 {
-        return Err(io::Error::last_os_error());
-    }
+    socket::connect(fd.as_raw_fd(), &VsockAddr::new(cid, port))?;
     Ok(File::from(fd))
 }
 
 /// A machine's listener, which takes connections from the host's root
 /// alone.
-pub struct Listener(OwnedFd);
+pub struct Listener(VsockListener);
 
 impl Listener {
+    /// Listens on `port`.
+    ///
+    /// # Errors
+    /// When the kernel does not give it.
     pub fn bind(port: u32) -> io::Result<Listener> {
         let fd = socket()?;
-        bind(&fd, &addr(libc::VMADDR_CID_ANY, port))?;
-        if unsafe { libc::listen(fd.as_raw_fd(), 8) } < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(Listener(fd))
+        bind(&fd, port)?;
+        socket::listen(&fd, Backlog::new(8)?)?;
+        Ok(Listener(VsockListener::from(fd)))
     }
 
     /// The next connection from the host's root; any other is closed.
+    ///
+    /// # Errors
+    /// When the kernel has none to give.
     pub fn accept(&self) -> io::Result<File> {
         loop {
-            let mut a: libc::sockaddr_vm = unsafe { mem::zeroed() };
-            let mut len = mem::size_of::<libc::sockaddr_vm>() as libc::socklen_t;
-            let fd = unsafe {
-                libc::accept4(
-                    self.0.as_raw_fd(),
-                    &mut a as *mut _ as *mut libc::sockaddr,
-                    &mut len,
-                    libc::SOCK_CLOEXEC,
-                )
+            let (conn, peer) = match self.0.accept() {
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                accepted => accepted?,
             };
-            if fd < 0 {
-                let e = io::Error::last_os_error();
-                if e.kind() == io::ErrorKind::Interrupted {
-                    continue;
-                }
-                return Err(e);
-            }
-            let conn = unsafe { OwnedFd::from_raw_fd(fd) };
-            if a.svm_cid == HOST && a.svm_port < PRIVILEGED {
-                return Ok(File::from(conn));
+            if peer.cid() == HOST && peer.port() < PRIVILEGED {
+                return Ok(File::from(OwnedFd::from(conn)));
             }
             tracing::warn!(
-                cid = a.svm_cid,
-                port = a.svm_port,
+                cid = peer.cid(),
+                port = peer.port(),
                 "refused a connection not from the host's root"
             );
         }

@@ -4,8 +4,9 @@
 # `losos-system` asks for her password and then starts the unit, and
 # `losos-vpn`, which hands over a WireGuard file, changes the VPN through
 # losos-admin-call once polkit allows it. bob, whom polkit does not allow,
-# changes nothing. pkexec and `machinectl shell` give alice no root shell,
-# and pkexec still runs GameMode's helpers (focus.nix).
+# changes nothing. Neither pkexec nor systemd's and udisks' own services do
+# root's work for alice, pkexec still runs GameMode's helpers (focus.nix), and
+# removable drives still mount.
 { common }:
 
 { ... }:
@@ -25,16 +26,22 @@
         ../modules/system-control.nix
         ../modules/admin-call.nix
         ../modules/focus.nix
+        ../modules/network.nix
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
       users.users.alice = {
         isNormalUser = true;
-        extraGroups = [ "wheel" ];
+        extraGroups = [
+          "wheel"
+          "networkmanager"
+        ];
         password = "correct-horse";
       };
       users.users.bob.isNormalUser = true;
       services.getty.autologinUser = "alice";
+      # As desktop-services.nix has it, for removable drives.
+      services.udisks2.enable = true;
 
       # A switch as schizo mode's is: a unit that changes a file.
       systemd.services."switch@" = {
@@ -43,9 +50,19 @@
         script = "echo $1 > /run/switch";
       };
 
-      # As vpn.nix has it, without sys-vpn behind the target.
+      # As vpn.nix has it, with a stand-in for sys-vpn and the hold.
       environment.systemPackages = [ pkgs.losos-vpn ];
       systemd.targets.losos-vpn.unitConfig.ConditionPathExists = "/var/lib/losos-vpn/tunnel.conf";
+      systemd.services.losos-service-machine-sys-vpn = {
+        aliases = [ "losos-vpn-hold.service" ];
+        partOf = [ "losos-vpn.target" ];
+        wantedBy = [ "losos-vpn.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = "true";
+      };
       losos.adminCalls.losos-vpn = {
         command = lib.getExe pkgs.losos-vpn;
         purpose = "change the VPN every connection goes through";
@@ -86,23 +103,49 @@
         machine.fail("runuser -u alice -- systemd-run true")
         machine.fail("test -e /run/switch")
 
-    with subtest("pkexec and machinectl refuse an administrator without asking"):
-        shell = machine.succeed("pgrep -u alice -t tty1 bash").split()[0]
-        for action in [
-            "policykit.exec",
-            "systemd1.reply-password",
-            "machine1.host-shell",
-            "machine1.host-open-pty",
-        ]:
-            # 1 is refused; 2 would ask for a password and then allow it.
-            status, _ = machine.execute(
-                f"pkcheck --action-id org.freedesktop.{action} --process {shell}"
-            )
-            assert status == 1, (action, status)
-        output = machine.fail("runuser -u alice -- pkexec id 2>&1")
-        assert "Not authorized" in output, output
-        output = machine.fail("runuser -u alice -- machinectl shell root@.host 2>&1")
-        assert "Access denied" in output, output
+    shell = machine.succeed("pgrep -u alice -t tty1 bash").split()[0]
+
+    # 0 is allowed, 1 refused, and 2 would ask for a password and then allow it.
+    def polkit(action):
+        return machine.execute(f"pkcheck --action-id {action} --process {shell}")[0]
+
+    with subtest("nothing that would be root's work for a password is even asked about"):
+        actions = machine.succeed("pkaction").split()
+        refused = [
+            "org.freedesktop.policykit.exec",
+            "org.freedesktop.systemd1.reply-password",
+            "io.systemd.sysext.manage",
+            "io.systemd.confext.manage",
+            "org.freedesktop.udisks2.modify-system-configuration",
+            "org.freedesktop.udisks2.read-system-configuration-secrets",
+            "org.freedesktop.udisks2.open-device-system",
+            "org.freedesktop.udisks2.modify-device-system",
+            "org.freedesktop.udisks2.filesystem-take-ownership",
+            "org.freedesktop.udisks2.manage-swapspace",
+            "org.freedesktop.udisks2.manage-md-raid",
+            "org.freedesktop.udisks2.lvm2.manage-lvm",
+            "org.freedesktop.udisks2.btrfs.manage-btrfs",
+        ]
+        refused += [f"org.freedesktop.home1.{a}" for a in ["create-home", "update-home", "manage-signing-keys"]]
+        for service in ["machine1", "import1", "portable1"]:
+            own = [a for a in actions if a.startswith(f"org.freedesktop.{service}.")]
+            assert own, (service, actions)
+            refused += own
+        answers = {action: polkit(action) for action in refused}
+        assert set(answers.values()) == {1}, answers
+        for command, refusal in [("pkexec id", "Not authorized"), ("machinectl shell root@.host", "Access denied")]:
+            output = machine.fail(f"runuser -u alice -- {command} 2>&1")
+            assert refusal in output, output
+
+    with subtest("a removable drive still mounts, and people change their own account, without asking"):
+        assert polkit("org.freedesktop.udisks2.filesystem-mount") == 0
+        assert polkit("org.freedesktop.home1.update-home-by-owner") == 0
+
+    with subtest("networkmanager's members change networks, not the computer's name or DNS"):
+        for action in ["network-control", "settings.modify.system"]:
+            assert polkit(f"org.freedesktop.NetworkManager.{action}") == 0, action
+        for action in ["settings.modify.hostname", "settings.modify.global-dns", "reload", "checkpoint-rollback"]:
+            assert polkit(f"org.freedesktop.NetworkManager.{action}") == 2, action
 
     with subtest("pkexec runs GameMode's helper as root"):
         mitigate = "/proc/sys/kernel/split_lock_mitigate"
@@ -127,6 +170,9 @@
         machine.succeed("grep -qx mullvad /var/lib/losos-vpn/provider")
         machine.succeed("test $(stat -c %U:%a /var/lib/losos-vpn/tunnel.conf) = root:600")
         machine.succeed("systemctl is-active losos-vpn.target")
+        # Anyone is told which VPN is set, and nobody else sees the file.
+        assert "vpn=mullvad" in machine.succeed("runuser -u bob -- losos-vpn")
+        machine.fail("runuser -u bob -- cat /var/lib/losos-vpn/tunnel.conf")
 
     with subtest("a file the command refuses changes nothing and says why"):
         status, output = machine.execute("runuser -u alice -- losos-vpn set mullvad 2>&1 < /etc/hostname")
@@ -144,8 +190,7 @@
 
     with subtest("losos-vpn off takes the file away"):
         machine.succeed("runuser -u alice -- losos-vpn off")
-        machine.fail("test -e /var/lib/losos-vpn/tunnel.conf")
-        machine.fail("systemctl is-active losos-vpn.target")
+        machine.fail("test -e /var/lib/losos-vpn/tunnel.conf", "systemctl is-active losos-vpn.target")
 
     with subtest("the journal says who asked, and never what they handed over"):
         journal = machine.succeed("journalctl -b --no-pager -o cat -u 'losos-admin-call-losos-vpn@*'")

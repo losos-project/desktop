@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# Windows app support's first time to its very end (docs/windows-apps.md):
+# the container comes up, Windows downloads and installs itself, our
+# install.bat runs in it, and windows-app-server answers app-windows'
+# handshake. It runs the image's own package and user unit under the user
+# manager of whoever runs it, so nothing here is a copy of the setup.
+#
+#   tools/ci-windows-install OUT
+#
+# OUT gets the logs, and the pictures of Windows' screen taken on the way.
+# Nothing of Windows itself goes there. Exits with 0 when Windows is set up,
+# 70 when the setup is broken, 75 when it could not be tested, because of
+# Microsoft, the network or this PC, and anything else when this script is.
+#
+# Needs Nix, an open /dev/kvm, 30 GB free, a user manager (loginctl
+# enable-linger), user namespaces, newuidmap, and subordinate IDs. By hand,
+# it leaves you the Windows it set up and never touches one you have.
+set -euo pipefail
+
+out=$(realpath -m "${1:?usage: ci-windows-install OUT}")
+cd "$(dirname "$(dirname "$(realpath "$0")")")"
+unit=windows-app-support-setup.service
+storage=${XDG_DATA_HOME:-$HOME/.local/share}/windows-app-support
+
+# The minutes each step may take, as `windows-app-support status` counts them:
+# the container, Windows' download, its preparation, and its installation.
+step_minutes=(5 35 10 60)
+edition=$(grep -q 'VERSION = "11e"' nixos/pkgs/windows-app-support.nix && echo '|will try a different method now') || true
+needed_gb=30 # Windows' peak.
+floor_gb=2 # A full disk.
+
+mkdir -p "$out"
+log() { printf '%s\n' "$*" | tee -a "$out/progress.txt" || true; }
+free_gb() { df --output=avail -BG "$HOME" | tail -n 1 | tr -dc 0-9; }
+
+# dockur's log, without its colours and what a download's address is signed with.
+read_dockur() {
+  timeout 60 podman logs Windows 2>&1 | sed 's/\x1b\[[0-9;]*m//g; s/\r/\n/g; s/\(http[^ "?]*\)?[^ "]*/\1?(left out)/g' > "$out/dockur.txt" || true
+}
+
+# Windows' own screen, through QEMU's monitor, which dockur keeps for itself.
+picture() {
+  # shellcheck disable=SC2016 # the container's shell reads it
+  timeout 30 podman exec Windows sh -c '
+    shot=/run/shm/ci-windows-install.png
+    rm -f "$shot"
+    echo "screendump $shot -f png" | nc -q 1 -w 1 -U /run/shm/monitor.sock > /dev/null
+    cat "$shot"' > "$out/screen-$1.png" 2> /dev/null || rm -f "$out/screen-$1.png"
+}
+
+started=
+# Ends the run: its exit code, the headline and why.
+finish() {
+  local code=$1 title=$2 why=$3 kind=error
+  if [ -n "$started" ]; then
+    read_dockur
+    picture last
+    journalctl --user --no-pager -o short-iso -u "$unit" > "$out/journal.txt" 2>&1 || true
+    if ! grep -q windows-app-support "$out/journal.txt"; then
+      # shellcheck disable=SC2024 # the file is this user's, as it should be
+      sudo -n journalctl --no-pager -o short-iso "_UID=$(id -u)" "_SYSTEMD_USER_UNIT=$unit" -b > "$out/journal.txt" 2>&1 || true
+    fi
+    # podman-compose may name what it starts the container with.
+    sed -i 's/PASSWORD=[^ ]*/PASSWORD=(left out)/g' "$out/journal.txt" || rm -f "$out/journal.txt"
+    if [ "$code" != 0 ]; then
+      systemctl --user stop "$unit" || true
+      timeout 180 podman stop --time 30 Windows > /dev/null 2>&1 || true
+      tail -n 40 "$out/journal.txt" "$out/dockur.txt" || true
+    fi
+  fi
+  [ "$code" != 0 ] || kind=notice
+  log "$title: $why"
+  echo "::$kind title=$title::$why"
+  {
+    printf '### %s\n\n%s\n\n' "$title" "$why"
+    echo "On $(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo), $(free_gb) GB of the disk left. What dockur downloaded:"
+    printf '\n```\n'
+    grep -hE '(Requesting|Downloading) ' "$out/dockur.txt" 2> /dev/null || echo "nothing"
+    echo '```'
+  } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  exit "$code"
+}
+broken() { finish 70 "The Windows setup is broken" "$1"; }
+cannot() { finish 75 "Could not test the Windows setup" "$1"; }
+
+# Whether Microsoft turned this address away, as datacentres' often are: by
+# its last answer to a download, or, when there was none, for the link to one.
+refused() {
+  local last
+  if last=$(grep -E 'Failed to download https?://[^ ]*microsoft\.com' "$out/dockur.txt" | tail -n 1); then
+    grep -qE '\b(403|429|5[0-9]{2})\b' <<< "${last##* : }"
+  else
+    grep -qE 'Microsoft (blocked|servers? (gave|provided|failed))' "$out/dockur.txt"
+  fi
+}
+
+# The setup or the container ended. Whose doing was it?
+judge() {
+  local why
+  read_dockur
+  why="$1 $(grep -o 'ERROR: .*' "$out/dockur.txt" | tail -n 1 || true)"
+  if grep -qiE 'free (disk )?space|disk (is )?full|no space left' <<< "$why"; then
+    cannot "The disk filled up. $why"
+  elif grep -q 'no internet connection' <<< "$why"; then
+    cannot "$why"
+  elif refused && grep -q 'download' <<< "$why"; then
+    cannot "Microsoft refused this address. $why"
+  fi
+  broken "$why"
+}
+
+[ "$(id -u)" != 0 ] || cannot "Run it as a person, not as root: containers here are rootless."
+[ -r /dev/kvm ] && [ -w /dev/kvm ] || cannot "There is no KVM here for this account."
+[ ! -e "$storage" ] || cannot "There is a Windows here already, in $storage."
+
+log "Building the image's Windows app support and its user unit"
+pkgs=.#legacyPackages.x86_64-linux
+status=0
+timeout 25m nix build -L --no-link --print-out-paths \
+  "$pkgs.windows-app-support^out" "$pkgs.losos-app-support^out" "$pkgs.podman^out" "$pkgs.jq^bin" "$pkgs.systemd^out" \
+  > "$out/paths.txt" 2> >(tee "$out/build.txt" >&2) || status=$?
+if [ "$status" = 0 ]; then
+  file=$(timeout 10m nix build --no-link --print-out-paths \
+    ".#nixosConfigurations.losos-desktop-x86_64.config.systemd.user.units.\"$unit\".unit") || status=$?
+fi
+[ "$status" != 124 ] || cannot "The packages did not build in time. The next run has more of them in the cache."
+if [ "$status" != 0 ]; then
+  ! grep -qE 'unable to download|Could not resolve|No space left' "$out/build.txt" || cannot "Its packages could not be fetched."
+  broken "Its packages do not build."
+fi
+PATH=$(sed 's|$|/bin|' "$out/paths.txt" | paste -sd:):$PATH
+rm "$out/paths.txt"
+
+# What the setup needs of a PC, before anything is said of the setup.
+podman info > /dev/null || cannot "Podman does not work for this account."
+systemd-run --user --scope --collect --quiet true || cannot "This account has no working user manager."
+if podman container exists Windows; then cannot "There is a container named Windows here already."; fi
+[ "$(free_gb)" -ge "$needed_gb" ] || cannot "Only $(free_gb) GB of the disk are free, and Windows needs $needed_gb."
+
+# For this boot only, on a PC this ran on by hand.
+install -D -m 0644 "$file/$unit" "$XDG_RUNTIME_DIR/systemd/user/$unit"
+systemctl --user daemon-reload
+# A person's desktop always has a language, which the setup asks Windows for.
+systemctl --user set-environment "LANG=${LANG:-en_US.UTF-8}"
+
+log "Setting Windows up, as its app does"
+started=1
+windows-app-support setup || judge "The setup's unit did not start."
+spent=(0 0 0 0)
+pictures=0
+now=$(date +%s)
+begin=$now
+while :; do
+  before=$now now=$(date +%s)
+  IFS=$'\t' read -r doing step label detail < <(windows-app-support status |
+    jq -r '[.state, .step // 0, .steps[.step // 0]? // .state, .detail + if .percent then " (\(.percent)%)" else "" end] | @tsv')
+  minute=$(((now - begin) / 60))
+  log "$(printf '[%3d min] %s: %s; %s GB free' "$minute" "$label" "$detail" "$(free_gb)")"
+  read_dockur
+
+  # dockur names where it downloads from only when that is not Microsoft, and
+  # leaves the evaluation (11e) for an edition with no key. Not past either.
+  if other=$(grep -oE "Downloading .* from [^ ]+\.\.\.$edition" "$out/dockur.txt" | tail -n 1); then
+    ! refused || cannot "Microsoft refused this address, and dockur turned to another Windows: $other"
+    broken "Microsoft gave the download, it did not come through, and dockur turned to another Windows: $other"
+  fi
+  [ "$(free_gb)" -ge "$floor_gb" ] || cannot "The disk filled up. $label: $detail"
+  case $doing in
+    running) break ;;
+    setting-up | starting) ;;
+    *) judge "The setup ended as \"$doing\": $detail" ;;
+  esac
+  # A container that ended with an error is started again by Podman, from the
+  # beginning, so its status alone never says that it failed.
+  restarts=$(podman inspect --format '{{.RestartCount}}' -- Windows 2> /dev/null || echo 0)
+  [ "$restarts" = 0 ] || judge "The container ended and was started again."
+
+  # Time in a step adds up, as a download that is tried again leaves it.
+  spent[step]=$((spent[step] + now - before))
+  if [ "${spent[step]}" -gt $((step_minutes[step] * 60)) ]; then
+    slow="\"$label\" was not over after ${step_minutes[step]} minutes: $detail"
+    [ "$step" -ge 2 ] || cannot "$slow"
+    broken "$slow. The last picture shows whether Windows was still at work on a slow PC."
+  fi
+  if [ "$step" = 3 ] && [ "$minute" -ge "$pictures" ]; then
+    picture "$(printf %03d "$minute")"
+    pictures=$((minute + 5))
+  fi
+  sleep 60
+done
+
+# The setup's last word: it lists Windows' apps and ends without an error.
+timeout 300 bash -c "while systemctl --user --quiet is-active $unit; do sleep 5; done" ||
+  broken "Windows answered, but the setup was still going five minutes later."
+[ "$(systemctl --user show --value --property=Result "$unit")" = success ] || judge "Windows answered, but the setup failed."
+losos-app-support windows ready || broken "The app server answered once and then no more."
+[ -e "$storage/windows.boot" ] || broken "Windows is not marked as installed, so a power cut would cost it."
+apps=$(find "${XDG_DATA_HOME:-$HOME/.local/share}/applications" -name 'windows.*' | wc -l)
+[ "$apps" -gt 0 ] || broken "The app server answers, but none of Windows' apps are in the app grid."
+finish 0 "Windows sets itself up" "Its app server answered after $(((now - begin) / 60)) minutes, with $apps apps in the app grid."

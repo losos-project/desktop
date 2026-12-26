@@ -7,3 +7,6 @@ rust-version = "1.95"
 # No dependencies: the program is in the initrd, where every megabyte is on
 # the ESP twice, and what it says goes to the journal from stderr.
 [dependencies]
+
+[lints]
+workspace = true

@@ -92,7 +92,7 @@ assert lib.all lib.id [
   (assertMsg ((luks tpm).crypttabExtraOpts == [ "tpm2-device=auto" ]) "the TPM2 token is not used")
   (assertMsg (tpm.boot.initrd.secrets == { }) "the TPM2 path puts the key on the ESP")
   (assertMsg (tpm.disko.devices.disk.drive1.content.partitions ? pv) "the second drive is not pooled")
-  (assertMsg ((parts tpm).swap.label == "losos-swap") "disk.nix's crypttab cannot find swap")
+  (assertMsg ((parts tpm).swap.label == "losos-swap") "swap.nix's crypttab cannot find swap")
   (assertMsg ((parts tpm).ESP.size == "1G") "the ESP's size is lost")
   (assertMsg (lib.all (p: lib.elem p persisted) [
     "/nix"
@@ -123,6 +123,7 @@ assert lib.all lib.id [
   (assertMsg (!stateless.boot.initrd.systemd.repart.enable) "the initrd repartitions disko's disk")
   (assertMsg (!stateless.systemd.services.losos-limine-menu.enable) "Limine's menu is written")
   (assertMsg (lib.elem "display-manager.service" gate.units) "the health gate skips the desktop")
+  (assertMsg (lib.elem "losos-login-health.service" gate.units) "the health gate skips the login")
   (assertMsg stateless.losos.common.bootAssessment.enable "new generations are not counted")
   (assertMsg (!image.config.boot.loader.grub.enable) "the image installs GRUB")
   (assertMsg (image.config.boot.initrd.systemd.root == "gpt-auto") "the image lost gpt-auto")

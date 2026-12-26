@@ -7,7 +7,7 @@ from the OS's own configuration with nixpkgs' mingw-w64 cross toolchain, and
 every [nightly](releases.md) carries it beside the installer ISO. It does the
 job of the [ISO's installer](installer.md) on a machine that keeps Windows. It
 writes what an update would, from the same channel, checked against the same
-key.
+keys.
 
 ## What it does
 
@@ -24,7 +24,10 @@ without it. Then it:
    documentation site, as
    [Releases](releases.md#updating-from-github-releases) explains. From the
    index it downloads split files part by part and joins them. It checks
-   `SHA256SUMS.gpg` against the update keys in `nixos/keys/`.
+   `SHA256SUMS.gpg` against the update keys in `nixos/keys/`. An installer
+   built with the [release key](provisioning/release-key/README.md) also
+   refuses a release without that key's `SHA256SUMS.sig`, and no flag turns
+   that off.
    `--release DIR` takes a release from a folder instead, such as a
    `LOSOS-RELEASE` disk.
 3. Asks how much space LosOS gets, 64 GB unless the user types another
@@ -54,8 +57,9 @@ without it. Then it:
    own with the file swapped, so it points at the same disk in the same way.
    Some Windows updates and some firmware put Windows Boot Manager first
    again. Every LosOS start that reaches `boot-complete.target` moves the
-   LosOS entry back to the front, through `losos-boot-order` in `limine.nix`,
-   and Limine's menu offers Windows from LosOS's first boot on.
+   LosOS entry back to the front, through `losos-boot-order` in
+   `limine-boot-order.nix`, and Limine's menu offers Windows from LosOS's first
+   boot on.
 9. Offers to restart.
 
 If any step after the shrink fails, it removes what it added and gives C:

@@ -58,7 +58,7 @@ mod tests {
     #[test]
     fn fields_match_windows_guid() {
         let (d1, d2, d3, d4) = types::ESP.as_fields();
-        assert_eq!((d1, d2, d3), (0xc12a7328, 0xf81f, 0x11d2));
+        assert_eq!((d1, d2, d3), (0xc12a_7328, 0xf81f, 0x11d2));
         assert_eq!(d4, &[0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b]);
         assert_eq!(Guid::from_fields(d1, d2, d3, d4), types::ESP);
     }

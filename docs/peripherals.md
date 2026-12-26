@@ -35,10 +35,15 @@ dongles, Ethernet adapters and Bluetooth radios describe themselves only as
 device that is several things goes by its purpose: a headset is sound, even
 though its volume buttons are HID.
 
+The host keeps a device only if nothing in it has a driver of another kind: a
+keyboard with a serial port in it goes to a disposable machine, whole. An
+interface that no driver takes changes nothing. Many gaming keyboards and mice
+have one for their maker's own program, and they stay.
+
 ## The router
 
 `losos-peripherals serve` (`src/losos-peripherals`,
-`nixos/modules/peripherals.nix`) runs on the host as
+`nixos/modules/peripherals-router.nix`) runs on the host as
 `losos-peripherals.service`. It reads the kernel's device events from netlink
 before udev acts on them, and moves each device one of two ways:
 
@@ -48,8 +53,12 @@ before udev acts on them, and moves each device one of two ways:
   router parses the descriptors itself, and counts every interface the kernel
   would bind a driver to, including one that has no alternate setting 0. Then
   it either gives the port back to the kernel, for a device the host keeps, or
-  has libvirt pass the device to its machine. It judges a device by its first
-  configuration, which is the one it configures on the host.
+  has libvirt pass the device to its machine. It judges a device by the
+  configuration the device is in, or else by its first, which is then the one it
+  configures on the host.
+  The port is claimed again the moment a kept device goes, whatever the router is
+  busy with, and if the kernel had more to say than the router could follow, it
+  claims every port and looks at every device again.
 - A device in sys-usb reaches its machine over USB/IP on vsock. The kernel's
   `usbip-host` in sys-usb and `vhci-hcd` in the receiving machine each only
   need a stream socket, which vsock is. The router connects to both and copies
@@ -73,9 +82,9 @@ ports are dropped.
 passed through. It waits for the USB device list to settle, then writes the PCI
 functions the host keeps to `/run/losos-passthrough/keep`: every function
 above a mounted disk (following device-mapper down to the disks under `/usr`'s
-verity) and above any keyboard or pointer, as udev's own test identifies them.
-The passthrough unit skips those functions and refuses any IOMMU group that
-holds one.
+verity, and with every disk of a `/home` over several) and above any keyboard or
+pointer, as udev's own test identifies them. The passthrough unit skips those
+functions and refuses any IOMMU group that holds one.
 
 A graphics card reserved for the [gaming machine](gaming-machine.md) goes before
 udev's coldplug, so `losos-gaming-bind.service` writes the same list for itself
@@ -112,7 +121,7 @@ joins each host connection on vsock port 3244 to that server's socket.
 
 Once the card is in the machine's PipeWire, the router creates
 `/run/losos-peripherals/sound/disposable-<cid>` and removes it when the card is
-unplugged. The signed-in user's PipeWire watches that directory
+unplugged. The PipeWire of whoever is in front watches that directory
 (`losos-peripherals-sound.path`, a user unit). For each socket it tunnels a
 sink to the machine, plus a source if the card records, so the card shows on
 the **Sound** page in Settings like any other.
@@ -168,9 +177,15 @@ As with sound cards, only plain characters of the camera's name show.
 
 Each socket under `/run/losos-peripherals` is for one program of the host's. A
 camera's is root's, for the service that makes the camera. A printer's belongs
-to CUPS. A sound card's takes connections from people who are signed in, since
-their own PipeWire plays to it, and from no service. Any other account is
-refused, so it cannot reach the machine behind the socket.
+to CUPS. A sound card's takes connections from the person in front of the
+computer, since their own PipeWire plays to it, and from no service. Any other
+account is refused, so it cannot reach the machine behind the socket.
+
+Somebody signed in but not in front, or who left programs running, gets no
+sound card and no microphone. When another person's session comes to the
+screen, the router closes what the one before had open and makes the socket
+again, which is how the next person's PipeWire learns of the card. Background
+sound on a USB card stops with that, as it does on the computer's own.
 
 ## BusyBox machines
 
@@ -230,4 +245,5 @@ runs BlueZ's `bluetoothctl` in sys-bluetooth with them.
   any, is off, with no devices.
 
 Anyone signed in may use the control socket, just as BlueZ lets anyone on the
-system bus use Bluetooth.
+system bus use Bluetooth. The router answers a few connections of an account at a
+time and closes one that asks nothing for ten seconds.

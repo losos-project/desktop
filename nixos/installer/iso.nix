@@ -5,7 +5,7 @@
 # Written to a stick, the ISO reads as a GPT disk with that FAT partition as
 # its ESP; burnt to a disc, El Torito points the firmware at the same
 # partition. UEFI firmware starts Limine, which shows the installed system's
-# salmon and chainloads the UKI from the FAT. nixpkgs' iso-image.nix is not
+# logo and chainloads the UKI from the FAT. nixpkgs' iso-image.nix is not
 # used because it is built around a GRUB menu generated per kernel and
 # syslinux, and around a Nix that registers the store at boot, none of
 # which is here.
@@ -28,8 +28,6 @@
 }:
 
 let
-  inherit (pkgs.stdenv.hostPlatform) efiArch;
-  inherit (config.system.boot.loader) ukiFile;
   inherit (config.system.image) version;
 
   # The label the initrd finds the medium by. ISO 9660 allows 32 characters.
@@ -43,155 +41,28 @@ let
     comp = "zstd -Xcompression-level 19";
   };
 
-  # The salmon Limine centres on the dark ground (losos-project/common).
+  # The logo Limine centres on the dark ground (losos-project/common).
   salmon = config.losos.common.branding.art.framed "640x420";
-  # UEFI Limine reads this from the FAT, where the UKI is copied so boot():
-  # reaches it. BIOS Limine reads the other file from the ISO.
-  cmdline = config.boot.uki.settings.UKI.Cmdline;
-
-  # UEFI must not ask for serial: Limine then skips its graphical terminal on
-  # every machine with a serial port, including QEMU's OVMF. BIOS reads its
-  # own file from the ISO and does want the serial console.
-  conf =
-    firmware:
-    let
-      name = if firmware == "efi" then "limine.conf" else "limine-bios.conf";
-      wallpaper = if firmware == "efi" then "boot():/limine/salmon.png" else "boot():/boot/salmon.png";
-      serial = if firmware == "efi" then "" else "serial: yes\nserial_baudrate: 115200\n";
-      installEntry =
-        if firmware == "efi" then
-          ''
-            protocol: efi
-            path: boot():/EFI/Linux/installer.efi
-          ''
-        else
-          ''
-            protocol: linux
-            path: boot():/boot/linux
-            module_path: boot():/boot/initrd
-            cmdline: ${cmdline}
-          '';
-      header = ''
-        timeout: 3
-        ${serial}wallpaper: ${wallpaper}
-        wallpaper_style: centered
-        backdrop: 0a0e12
-        term_background: 800a0e12
-        term_foreground: e2e8ee
-        term_background_bright: 48b3c0
-        term_foreground_bright: 0a0e12
-        interface_branding: ${config.system.nixos.distroName}
-        interface_branding_colour: 48b3c0
-        interface_help_colour: 94a2b0
-
-      '';
-    in
-    assert (firmware == "efi" || firmware == "bios");
-    assert (firmware == "efi" -> !lib.hasInfix "serial:" header);
-    assert (
-      firmware == "bios"
-      -> lib.hasInfix "serial: yes" header && lib.hasInfix "serial_baudrate: 115200" header
-    );
-    assert (firmware == "efi" -> lib.hasInfix "protocol: efi" installEntry);
-    assert (firmware == "bios" -> lib.hasInfix "protocol: linux" installEntry);
-    assert (firmware == "efi" -> lib.hasInfix "boot():/limine/salmon.png" header);
-    assert (firmware == "bios" -> lib.hasInfix "boot():/boot/salmon.png" header);
-    pkgs.runCommand name { } ''
-      cat > $out <<EOF
-      ${header}/Install LosOS Desktop
-          comment: Install LosOS Desktop
-      ${installEntry}
-      EOF
-      # Limine throws away an entry without a protocol and path, and with none
-      # left it only shows "config file contains no valid entries".
-      awk '
-        function finish() {
-          if (!has_protocol || !has_path)
-            fail("entry \"" entry "\" has no protocol or path")
-        }
-        function fail(msg) {
-          print "installer limine.conf: " msg > "/dev/stderr"
-          bad = 1
-        }
-        /^\/[^\/]/ {
-          if (entry != "")
-            finish()
-          entry = $0
-          entries++
-          has_protocol = 0
-          has_path = 0
-          seen[$0] = 1
-          next
-        }
-        entry != "" && /^[[:space:]]*protocol:/ { has_protocol = 1 }
-        entry != "" && /^[[:space:]]*path:/ { has_path = 1 }
-        END {
-          if (entry != "")
-            finish()
-          if (entries == 0)
-            fail("no boot entries")
-          if (!("/Install LosOS Desktop" in seen))
-            fail("missing entry \"/Install LosOS Desktop\"")
-          if (bad)
-            exit 1
-        }
-      ' "$out"
-    '';
-  efiConf = conf "efi";
-  biosConf = conf "bios";
-
-  sb = import ../modules/shim.nix {
-    inherit pkgs;
-    inherit (losos.secureBoot) privateKey certificate;
+  # Limine's menus for the medium, one per firmware.
+  conf = import ./iso/limine-conf.nix {
+    inherit
+      config
+      lib
+      pkgs
+      salmon
+      ;
   };
-  # The same SBAT-bearing Limine the installed system starts (limine-efi.nix).
-  limineEfi = import ../modules/limine-efi.nix {
-    inherit pkgs;
-    inherit efiArch;
+  # The FAT partition UEFI firmware starts Limine from.
+  esp = import ./iso/esp.nix {
+    inherit
+      config
+      lib
+      pkgs
+      losos
+      salmon
+      ;
+    efiConf = conf "efi";
   };
-  limine = if sb.signInBuild then sb.sign "limine${efiArch}.efi" limineEfi else limineEfi;
-  # The UKI Limine starts, signed as the installed system's are
-  # (modules/secure-boot.nix).
-  uki =
-    if sb.signInBuild then
-      sb.sign "installer.efi" "${config.system.build.uki}/${ukiFile}"
-    else
-      "${config.system.build.uki}/${ukiFile}";
-  starters = sb.removable limine;
-
-  # What starts Limine at the removable-media boot path: Limine alone, or
-  # shim with Limine beside it under the name shim loads, and the UKI Limine
-  # starts, which is nowhere else on the medium. Sized from its contents as nixpkgs sizes
-  # its own EFI image: a tenth more for FAT's own overhead, rounded up to a
-  # whole MiB.
-  esp =
-    pkgs.runCommand "losos-installer-esp.img"
-      {
-        nativeBuildInputs = with pkgs.buildPackages; [
-          dosfstools
-          mtools
-        ];
-      }
-      ''
-        size=$(du --block-size=1 --apparent-size --total \
-          ${toString (lib.attrValues starters)} \
-          ${efiConf} ${salmon} ${uki} \
-          | tail -n 1 | cut -f1)
-        size=$(( (size * 110 / 100 / 1048576 + 8) * 1048576 ))
-        truncate --size=$size $out
-        mkfs.vfat --invariant -i 4c4f534f -n LOSOS-EFI $out
-        mmd -i $out ::/EFI ::/EFI/BOOT ::/EFI/Linux ::/limine
-        ${lib.concatStrings (
-          lib.mapAttrsToList (target: source: ''
-            mcopy -i $out ${source} ::${target}
-          '') starters
-        )}
-        mcopy -i $out ${efiConf} ::/limine.conf
-        mcopy -i $out ${efiConf} ::/EFI/BOOT/limine.conf
-        mcopy -i $out ${salmon} ::/limine/salmon.png
-        mcopy -i $out ${uki} ::/EFI/Linux/installer.efi
-        fsck.vfat -n $out
-      '';
 
   # Limine's BIOS CD image. xorriso points El Torito at it, and
   # `limine bios-install` finishes the ISO afterwards. The conf and
@@ -290,7 +161,7 @@ in
           nix-store.squashfs=${squashfs} \
           boot/limine-bios-cd.bin=${bios.cd} \
             boot/limine-bios.sys=${bios.sys} \
-            boot/limine.conf=${biosConf} \
+            boot/limine.conf=${conf "bios"} \
             boot/salmon.png=${salmon} \
             boot/linux=${config.boot.uki.settings.UKI.Linux} \
             boot/initrd=${config.boot.uki.settings.UKI.Initrd}

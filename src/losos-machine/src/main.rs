@@ -15,7 +15,9 @@ fn main() -> miette::Result<()> {
         .with_target(false)
         .init();
     let command = Command::parse(std::env::args().skip(1))?;
-    let connection = Connection::open(false).into_diagnostic()?;
+    // Looking needs no permission; managing machines may ask for a password.
+    let read_only = matches!(command, Command::List);
+    let connection = Connection::open(read_only).into_diagnostic()?;
     let machines = Machines {
         connection: &connection,
     };

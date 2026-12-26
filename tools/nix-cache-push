@@ -122,20 +122,32 @@ to="file://$staging?compression=zstd&parallel-compression=true&secret-key=$key"
 # named it, still has to be in the file cache, or nix refuses everything that
 # refers to it. Each one gets a narinfo written from the local store, with no
 # NAR behind it. It is never pushed; it only satisfies that check.
+#
+# nix is asked about a hundred at a time: there are thousands of them, and
+# three questions for each one took ten minutes of every push.
 # shellcheck disable=SC2094 # both read $work/missing; nothing here writes it
 xargs -r nix-store --query --references < "$work/missing" | sort -u \
   | awk 'NR == FNR { missing[$0] = 1; next } !($0 in missing)' "$work/missing" - \
-  | while read -r p; do
-      {
-        echo "StorePath: $p"
-        echo "URL: nar/absent.nar"
-        echo "Compression: none"
-        echo "NarHash: $(nix-store --query --hash "$p")"
-        echo "NarSize: $(nix-store --query --size "$p")"
-        refs=$(nix-store --query --references "$p" | xargs -r -n1 basename | paste -sd' ' -)
-        printf 'References: %s\n' "$refs"
-      } > "$staging/$(basename "$p" | cut -c1-32).narinfo"
-    done
+  > "$work/held"
+if [ -s "$work/held" ]; then
+  xargs -n 100 nix-store --query --hash < "$work/held" > "$work/hashes"
+  xargs -n 100 nix-store --query --size < "$work/held" > "$work/narsizes"
+  nix path-info --json --json-format 1 --stdin < "$work/held" > "$work/info.json"
+  jq -Rr --slurpfile info "$work/info.json" \
+    '$info[0][.].references | map(split("/")[-1]) | join(" ")' \
+    < "$work/held" > "$work/references"
+  paste "$work/held" "$work/hashes" "$work/narsizes" "$work/references" \
+    | while IFS=$'\t' read -r p hash size refs; do
+        {
+          echo "StorePath: $p"
+          echo "URL: nar/absent.nar"
+          echo "Compression: none"
+          echo "NarHash: $hash"
+          echo "NarSize: $size"
+          printf 'References: %s\n' "$refs"
+        } > "$staging/$(basename "$p" | cut -c1-32).narinfo"
+      done
+fi
 
 # Push one narinfo and its NAR as `<repository>:<hash>`. oras titles each
 # layer with the path it is given, and the proxy looks layers up by title, so

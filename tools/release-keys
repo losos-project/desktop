@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Whether the release keys in a folder, nixos/keys/, are fit to go into an
+# image: Ed25519 public keys and nothing else (docs/provisioning/release-key/).
+#
+#   tools/release-keys nixos/keys
+#
+# CI runs it on a pull request and again before a release is signed. A
+# private key, or a file only some of the clients can read, fails here.
+set -euo pipefail
+shopt -s nullglob
+
+fail() {
+  echo "::error::$1 (docs/provisioning/release-key/README.md)."
+  exit 1
+}
+
+[ $# = 1 ] && [ -d "$1" ] || fail "usage: tools/release-keys FOLDER"
+for key in "$1"/*.pem; do
+  # The names nixos/modules/release-key.nix reads. CI would trust another one
+  # and the image would not.
+  case ${key##*/} in
+  release-signing.pem | release-signing-next.pem) ;;
+  *) fail "$key is not a name an image reads" ;;
+  esac
+  # As openssl writes one, so a comment or a second key in the file fails too.
+  openssl pkey -pubin -in "$key" -noout 2> /dev/null ||
+    fail "$key is not a public key"
+  openssl pkey -pubin -in "$key" -pubout | cmp -s - "$key" ||
+    fail "$key holds more than a public key"
+  openssl pkey -pubin -in "$key" -noout -text | grep '^ED25519 Public-Key:' > /dev/null ||
+    fail "$key is not an Ed25519 key"
+done
+if [ -f "$1/release-signing-next.pem" ] && [ ! -f "$1/release-signing.pem" ]; then
+  fail "release-signing-next.pem is there without release-signing.pem"
+fi

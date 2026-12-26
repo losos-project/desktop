@@ -34,11 +34,10 @@ let
   # `losos-secure-boot` prints where Secure Boot stands, as one line of
   # JSON for Settings (derisk's System page): whether the firmware has it
   # on, whether LosOS's certificate is in the MOK list or waiting to be,
-  # and the code MokManager will ask for. `losos-secure-boot enroll`, as
-  # root, asks shim to enroll the certificate at the next start, and
-  # `cancel` takes the request back; Settings has
-  # losos-system start losos-secure-boot-{enroll,cancel}.service for them, so
-  # polkit asks an administrator first.
+  # and the code MokManager will ask for. `losos-secure-boot enroll` asks
+  # shim to enroll the certificate at the next start, and `cancel` takes the
+  # request back. Both need root, so for anyone else they start their unit
+  # through losos-system, as Settings does, and polkit asks an administrator.
   command = pkgs.writeShellApplication {
     name = "losos-secure-boot";
     runtimeInputs = [
@@ -48,6 +47,11 @@ let
     ];
     text = ''
       cert=${shim.certificateDer}
+      case ''${1-} in
+        enroll | cancel)
+          [ "$(id -u)" = 0 ] || exec losos-system start "losos-secure-boot-$1.service"
+          ;;
+      esac
       case ''${1-} in
         "")
           on=false

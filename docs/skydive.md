@@ -28,9 +28,11 @@ has changed by then, it looks at the screen again instead.
 Before it sends a message, buys something or deletes something, it asks in the
 pill. **Allow** lets it do that one thing. **Skip** tells it no, and it goes on
 another way. It never goes on by itself. What counts is decided from the
-button's name, the model's own description of the step and, for Enter, what was
-typed and where. An app that names its buttons badly can still slip through, so
-keep an eye on it when it matters.
+button's name, the model's own description of the step and, for keys and typed
+text, what has the focus and what was typed before. It also asks before typing
+text that goes on after a Tab, since that lands somewhere it hasn't looked. An
+app that names its buttons badly can still slip through, so keep an eye on it
+when it matters.
 
 ## Settings
 
@@ -50,6 +52,9 @@ again. derisk
 then ends the agent's process, even in the middle of a thought, and refuses any
 input still on its way from it. Only a real keyboard and mouse count for this,
 so the agent can neither press Stop nor prevent it.
+
+Locking the screen stops Skydive too, and its microphone with it. The shortcut
+does nothing until you unlock.
 
 ## The models
 
@@ -82,13 +87,26 @@ These options are in `nixos/modules/skydive.nix`:
 | `losos.skydive.enable` | Whether the image has what Skydive needs |
 | `losos.skydive.inference.model` | The model's name in Ollama |
 | `losos.skydive.inference.localUrl` | The model server on this computer |
-| `losos.skydive.inference.boxUrl` | A LosOS box to use instead when it answers |
+| `losos.skydive.inference.boxUrl` | A LosOS box to use instead when it answers, such as `https://losos-box.local/v1` |
 | `losos.skydive.voice.enable` | Whether Whisper runs on this computer |
 | `losos.skydive.voice.sttUrl` | Where speech is sent |
 
 Every address has to be on this computer or on the local network. The agent
-refuses any other, since a server sees your whole screen. Before a screenshot
-leaves derisk, the secrets found in it are [blacked out](screenshots.md).
+refuses any other, since a server sees your whole screen.
+
+A server on another computer needs an `https://` address. With plain `http://`
+nothing is sent, and the pill says so. Ollama and whisper.cpp only speak HTTP,
+so the box needs a web server with a certificate in front of them. If you made
+that certificate yourself, add its authority to
+`security.pki.certificateFiles`. While the certificate isn't trusted, the box
+counts as not answering and Skydive uses the model on this computer. The agent's
+log says why. If the model server on this computer doesn't answer, Skydive says
+so and tries no other port.
+
+Before a screenshot leaves derisk, the secrets found in it are
+[blacked out](screenshots.md). For a model on another computer, the same secrets
+are taken out of the list of what is on the screen. Settings, Privacy,
+Screenshots turns both off.
 
 ## Files
 

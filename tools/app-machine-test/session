@@ -26,10 +26,23 @@ done
 SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*)
 export WAYLAND_DISPLAY SWAYSOCK
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_DIRS PATH
-for server in pipewire wireplumber pipewire-pulse; do
-  "$server" > "$OUT/$server.log" 2>&1 &
-  sleep 1
-done
+# The apps' own sound server is beside the person's, as nixos/modules/flatpak-apps.nix sets it up.
+modules=$here/../../nixos/modules
+sound=$XDG_RUNTIME_DIR/sound
+own=$(dirname "$(realpath "$(command -v pipewire-pulse)")")/../share/pipewire/pipewire-pulse.conf
+install -Dm644 "$own" "$sound/pipewire-pulse.conf"
+install -Dm644 "$modules/flatpak-sound.conf" "$sound/pipewire-pulse.conf.d/losos.conf"
+install -Dm644 -t "$sound/wireplumber/wireplumber.conf.d" "$modules/flatpak-sound-access.conf"
+install -Dm644 -t "$sound/wireplumber/scripts/client" "$modules/flatpak-sound-access.lua"
+pipewire > "$OUT/pipewire.log" 2>&1 &
+sleep 1
+XDG_DATA_DIRS=$sound:$XDG_DATA_DIRS wireplumber > "$OUT/wireplumber.log" 2>&1 &
+sleep 1
+pipewire-pulse > "$OUT/pipewire-pulse.log" 2>&1 &
+PIPEWIRE_CONFIG_DIR=$sound PULSE_RUNTIME_PATH=$XDG_RUNTIME_DIR/losos-app-machine pipewire-pulse > "$OUT/app-sound.log" 2>&1 &
+sleep 1
+
+printf password | gnome-keyring-daemon --unlock --components=secrets > "$OUT/keyring.log" 2>&1
 
 # A window by the app the desktop knows it as, or by its own name: one of an
 # X11 app says its class there.
@@ -71,6 +84,12 @@ for run in 1 2; do
   fi
   ok "window $run opened in $((($(date +%s%N) - started) / 1000000)) ms"
   sleep 3
+  libkrun=/proc/$(pgrep -n -u "$(id -u)" VM:)
+  held=$(awk '/^(CapEff|NoNewPrivs|Seccomp):/ { printf "%s ", $2 }' "$libkrun/status")
+  [ "$held" = "0000000000000000 1 2 " ] && ok "libkrun has no privileges on the host" ||
+    wrong "libkrun has '$held' for its capabilities, no new privileges and seccomp"
+  [ "$(grep -cE ' /proc/1/(mem|task) ro' "$libkrun/mountinfo")" = 2 ] && ok "its memory is no file of the machine's" ||
+    wrong "the machine finds libkrun's memory: $(cat "$libkrun/mountinfo")"
   swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
   wl-copy 345
   # Each wtype is a new keyboard, which a program takes a moment to notice.
@@ -82,6 +101,14 @@ for run in 1 2; do
   swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null
   wait $! && ok "the machine ended with its window" || wrong "the app ended badly: $?"
 done
+
+echo "one start, step by step:"
+"$here/steps" "$app" 2> "$OUT/steps.log" | tee "$OUT/steps.txt" || wrong "the steps of a start are not known"
+
+# What the desktop does with the apps used last, and what that costs.
+"$here/ready" "$app" || status=1
+# The same app on a graphics card.
+"$here/card" "$app" || status=1
 
 flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
 if wait_window "$app"; then
@@ -96,6 +123,13 @@ else
 fi
 
 app_does network | grep -qx connected && ok "an online app is online" || wrong "an online app is offline"
+# What a computer has open to its network, and pasta has these for.
+python3 -m http.server 18080 --directory "$OUT" > "$OUT/listener.log" 2>&1 &
+listener=$!
+sleep 1
+near=$(app_does reach 18080 169.254.1.1 169.254.1.2) && [ -z "$near" ] && ok "what listens on the host is out of reach" ||
+  wrong "the app reaches the host at '$near'"
+kill "$listener"
 names=$(app_does names)
 if grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -q 'org.freedesktop.impl' <<< "$names"; then
   ok "it sees the portals on the bus and not what is behind them"
@@ -116,6 +150,12 @@ where=$(flatpak run --command=flatpak-spawn "$app" --sandbox uname -r 2>> "$OUT/
 cp "$OUT/window.1.png" "$data/picture.png"
 app_does picture "$data/picture.png" | grep -qx '1280 by 800' && ok "it reads a picture, which GNOME does in a sandbox" ||
   wrong "it cannot read a picture"
+
+# The keyring is unlocked, as signing in does it, and gives an app 64 bytes
+# of its own that stay the same.
+first=$(app_does secret)
+[ "${#first}" = 130 ] && [ "${first%% *}" = 0 ] && [ "$(app_does secret)" = "$first" ] && ok "it has its secret, to lock passwords with" ||
+  wrong "of its secret it got ${#first} characters: $(tail -n 3 "$OUT/secret.log")"
 
 echo "from the person" > "$XDG_RUNTIME_DIR/given.txt"
 flatpak run --file-forwarding --command=cat "$app" @@ "$XDG_RUNTIME_DIR/given.txt" @@ | grep -qx "from the person" &&
@@ -156,4 +196,7 @@ app_does network && wrong "an offline app is online" || ok "an app kept offline 
 
 left=$(ls "$XDG_RUNTIME_DIR/losos-app-machine" "$XDG_RUNTIME_DIR/.flatpak" 2> /dev/null | grep -c '^[0-9]' || true)
 [ "$left" = 0 ] && ok "nothing is left behind" || wrong "$left folders are left behind"
+
+# Last, because the launcher it kills has no time to clear its folder away.
+"$here/probe" || status=1
 exit "$status"

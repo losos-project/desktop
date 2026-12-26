@@ -8,11 +8,13 @@
 //! remember which belong together, not even across a factory reset.
 #![forbid(unsafe_code)]
 
+mod absent;
 mod blocks;
 mod home;
 mod layout;
 mod mounts;
 
+pub use absent::Absent;
 pub use blocks::{Blocks, Partition};
 pub use home::Home;
 pub use layout::Layout;

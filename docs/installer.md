@@ -58,7 +58,9 @@ failure page says so without naming the tools. Then:
    mounts, active volume groups and open LUKS devices on it), wipes the
    disk's old partition table and tells the kernel to forget its partitions.
    The kernel still refuses while something on the disk stays busy, and
-   that stops the install before anything is written. This step matters
+   that stops the install before anything is written, on this disk and on
+   any other picked with it: all of them are released and checked before the
+   first is wiped. This step matters
    because repart adds the new ESP to the kernel itself to format it, and it
    could not do that while the kernel still knew an old partition with the
    same number.
@@ -84,12 +86,15 @@ failure page says so without naming the tools. Then:
    ESP; run earlier, it wrote a menu with no entries. It now refuses to write
    a menu with no boot entries, so such an install fails with an error instead
    of booting to Limine's "config file contains no valid entries".
-4. The machine reboots into the installed system. Its first boot creates
-   root, `/home` and swap from `disk.nix`, the same way an image written with
-   `dd` does. With a [PIN at startup](#asking-for-a-pin-at-startup) or more
-   than one disk, the installer has made them already.
+4. The installer fetches [the Store's catalogue](#the-stores-catalogue) and
+   makes root, `/home` and swap from `disk.nix`'s definitions, with the
+   catalogue in root.
+5. The machine reboots into the installed system. Without a catalogue, its
+   first boot creates root, `/home` and swap, the same way an image written
+   with `dd` does. With a [PIN at startup](#asking-for-a-pin-at-startup) or
+   more than one disk, the installer has made them either way.
 
-![derisk installer talks JSON lines to losos-installer serve, which runs systemd-repart, then systemd-sysupdate from the channel or a LOSOS-RELEASE disk, then reboots; the disk ends with the ESP, BIOS boot and slot A written, slot B laid out empty, and root, home and swap left to the first boot](images/installer.svg)
+![derisk installer talks JSON lines to losos-installer serve, which runs systemd-repart, then systemd-sysupdate from the channel or a LOSOS-RELEASE disk, then reboots; the disk ends with the ESP, BIOS boot and slot A written, slot B laid out empty, and root, home and swap made by the installer's last step or, without the Store's catalogue, by the first boot](images/installer.svg)
 
 So an install is an update into an empty slot, from the newest complete
 release on the channel configured in the ISO. A nightly ISO installs the
@@ -107,7 +112,9 @@ architecture-specific OCI artifact from GHCR with
 each version as `images:<channel>-<version>-<arch>` and moves
 `images:<channel>-<arch>` to the latest complete artifact. The installer
 prefers the ISO's exact version and falls back to the current channel artifact
-when that version is not published (as with branch builds). The OCI artifact
+when that version is not published (as with branch builds). It checks the
+[release key's](provisioning/release-key/README.md) signature on the artifact
+once it is pulled, which is after the disk is partitioned. The OCI artifact
 contains both the individual release layers used by the update proxy and an
 `initial-update.tar.xz` layer for a fresh installation.
 
@@ -127,12 +134,12 @@ configured channel.
 
 The files must be stored before sysupdate can read them: `/usr` is over 3 GiB,
 and the live system's memory cannot hold it on every machine. The disk being
-installed has the room. Until the first boot creates root, `/home` and swap,
-everything after the `/usr` slots is free. So repart adds an ext4 partition
+installed has the room. Until root, `/home` and swap are made, everything after
+the `/usr` slots is free. So repart adds an ext4 partition
 labelled `losos-download` there, sized for the selected files plus some room,
 and aria2c (or ORAS) fetches the files into it. Once sysupdate has written the
-slots, the installer wipes and deletes the partition, so the first boot finds
-the free space it expects.
+slots, the installer wipes and deletes the partition, and the free space is
+there for them.
 
 The installed system then updates from the channel like any other. The
 repository comes from `GITHUB_REPOSITORY` in CI, as
@@ -142,6 +149,31 @@ tmpfs root and copied its own `/usr` with `CopyBlocks=`. That is gone, along
 with the `losos.install` condition it needed in `disk.nix`. When nixpkgs
 reaches v261, the installer should be compared against `systemd-sysinstall`
 again.
+
+## The Store's catalogue
+
+[The Store](store.md) shows what Flathub's catalogue says, and used to be
+empty until the installed system had fetched one. The installer now fetches it
+(`src/losos-installer/src/catalogue.rs`), so the Store is full on the first
+start, with a network or without. It is a 54 MB download, and takes about
+130 MB on the disk.
+
+The program that fetches it, `/usr/lib/losos/flathub-seed`, is the new
+system's (`nixos/modules/flathub-seed.nix`). The installer mounts the `/usr`
+sysupdate has just written and checked, and runs the program with
+`systemd-run`, in a root of its own in memory that holds that `/usr`. It
+adds Flathub with the key the system pins and has Flatpak fetch the
+catalogue, which checks it against that key. Flatpak is not on the medium:
+with what it needs it is 700 MB, and the ISO has to stay under the 2 GiB
+GitHub allows a release file. repart then copies the files into root as it
+makes it, inside the encryption when there is a PIN.
+
+An install does not depend on it. Without a network, when Flathub does not
+answer within five minutes, or for a release without the program, the log says
+so and the install goes on, and the installed system fetches the catalogue
+once it is online. Neither the Windows installer nor an image written
+with `dd` fetches one, and [LosOS's layout](#installing-lososs-layout) does
+not either.
 
 ## Installing onto several disks
 
@@ -158,6 +190,12 @@ one that does not spin, then the largest. If none of them is large enough, the
 install stops before anything is erased and says so. Two 32 GB disks do not
 make up for one of 64 GB.
 
+A disk on USB and an SD card count as removable, whatever they say of
+themselves. A disk under 16 MiB, such as a card reader's own, has no room for
+a partition and is refused. So is one that is not the disk the page listed
+under that name, since `/dev/sdb` can be another one by the time the person
+goes on. That is checked once more right before the first disk is erased.
+
 The install gets one more step, "Joining the disks", after the download:
 
 1. every other disk is erased with the system disk, at the start, and gets
@@ -171,11 +209,13 @@ The install gets one more step, "Joining the disks", after the download:
    `btrfs device add`.
 
 A PIN encrypts root, on the system disk. `/home` stays as it is with one
-disk: each person's home is encrypted by systemd-homed, with their password,
-and the disks hold only its parts.
+disk: each person's home is encrypted by systemd-homed, with their password.
+What is around the homes [is not](layout.md#more-than-one-disk).
 
 In the protocol, the backend's `hello` says `"several_disks": true`, and the
-install request names the others in `more`:
+install request names the others in `more`. Each disk it lists has a `seq`,
+the kernel's number for it, which tells it from another one that gets its name
+later:
 
 ```json
 {"method": "install", "disk": "/dev/vda", "more": ["/dev/vdb"]}
@@ -187,20 +227,23 @@ on two disks and resets it to factory settings.
 
 ## Installing without a network
 
-A machine that cannot reach the channel installs from a release disk
-instead. That is any filesystem labelled `LOSOS-RELEASE` that holds a
-release's `SHA256SUMS`, `SHA256SUMS.gpg` and the `/usr`, verity and UKI files
-they list. udev mounts it at `/run/losos/release` whenever it appears, and
-the installer then serves its files to sysupdate from 127.0.0.1. sysupdate
-verifies only what it downloads, so this makes it check the signature and
-every hash itself, on the bytes it writes. The installer also checks the disk
-first, to say plainly what is wrong with it: `SHA256SUMS` against the signing
-key with `gpg`, as `systemd-pull` does, then every file against its line
-there, refusing any file not listed. The release disk is for a VM on a
-network that re-signs TLS with its own authority, where the channel's
-certificate never verifies. With the disk attached, the installer does not
-need the network at all. The backend's `hello` names the disk as `release`,
-and derisk then skips its Network page.
+A machine that cannot reach the channel installs from a release disk instead.
+That is any filesystem labelled `LOSOS-RELEASE` that holds a release's
+`SHA256SUMS`, `SHA256SUMS.gpg` and the `/usr`, verity and UKI files they list,
+and its `SHA256SUMS.sig` when the ISO carries the [release
+key](provisioning/release-key/README.md). udev mounts it at
+`/run/losos/release` whenever it appears, and the installer then serves its
+files to sysupdate from 127.0.0.1. sysupdate verifies only what it downloads,
+so this makes it check the signature and every hash itself, on the bytes it
+writes. The installer also checks the disk first, to say plainly what is wrong
+with it: `SHA256SUMS` against the signing key with `gpg`, as `systemd-pull`
+does, then every file against its line there, refusing any file not listed. An
+ISO that carries the release key also checks that key's signature, which
+sysupdate cannot: before it erases anything, and again on the files it hands
+sysupdate. The release disk is for a VM on a network that re-signs TLS with
+its own authority, where the channel's certificate never verifies. With the
+disk attached, the installer does not need the network at all. The backend's
+`hello` names the disk as `release`, and derisk then skips its Network page.
 
 ## Installing LosOS's layout
 
@@ -320,13 +363,15 @@ and the recovery key opens it as well.
 
 An ISO keeps the installer it was built with. Each release also publishes the
 installer alone to GHCR, as `installer-live:<channel>-<version>-<arch>`, so
-that an older stick can run the newest one. The bundle has three files:
+that an older stick can run the newest one. The bundle has four files:
 
 - `manifest.json`: the version, channel and architecture, the programs to
   start, and the SHA-256 of the archive;
 - `manifest.json.gpg`: CI's signature on the manifest, made with the
   [update key](binary-cache.md#replacing-the-update-key) that signs
   releases;
+- `manifest.json.sig`: the same by the
+  [release key](provisioning/release-key/README.md);
 - `export.nar.zst`: the installer's Nix store paths.
 
 `losos-installer-livepatch check` runs once as the live system starts. If the
@@ -343,7 +388,8 @@ systemctl restart derisk-installer
 Nix imports whatever root gives it, so the script does the checking. `check`
 and `apply` both ask `gpg` first whether a key in
 `/etc/systemd/import-pubring.pgp` signed the manifest, as the installer does
-for a release, and then whether the manifest is for this ISO's channel and
+for a release. An ISO that carries the release key asks for that signature
+too. Then they ask whether the manifest is for this ISO's channel and
 architecture and is newer than the ISO. `apply` downloads the archive only
 after that, and imports it only if it has the hash in the manifest. A bundle
 without a good signature, which includes those published before manifests were

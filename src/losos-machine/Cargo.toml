@@ -7,7 +7,7 @@ rust-version = "1.95"
 [dependencies]
 # libvirt's own protocol in plain Rust, from the code LosOS and LosOS Desktop
 # share: define, storage pool and upload calls included.
-losos-libvirt = { git = "https://github.com/losos-project/common", rev = "7c03dbd" }
+losos-libvirt = { git = "https://github.com/losos-project/common", rev = "da1b86e07cec90475145199700ec552d6047d2f1" }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
@@ -20,3 +20,6 @@ roxmltree = "0.21"
 
 [dev-dependencies]
 tempfile = "3"
+
+[lints]
+workspace = true

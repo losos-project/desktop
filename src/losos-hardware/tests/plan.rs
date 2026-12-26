@@ -58,7 +58,7 @@ fn a_supported_nvidia_card_gets_the_open_driver() {
     );
 
     // The rule matched, so nothing it reserves is kept off.
-    assert!(plan.reserved.is_empty());
+    assert_eq!(plan.reserved, [""; 0]);
 
     plan.write(&dir).unwrap();
     let modprobe = fs::read_to_string(dir.join("modprobe.d/losos-hardware.conf")).unwrap();
@@ -75,7 +75,7 @@ fn a_supported_nvidia_card_gets_the_open_driver() {
 fn an_unsupported_nvidia_card_keeps_nouveau() {
     let dir = tmp("pascal");
     let plan = Plan::new(&rules(&dir), &report("pascal.json"));
-    assert!(plan.matched.is_empty());
+    assert_eq!(plan.matched, []);
 
     plan.write(&dir).unwrap();
     let modprobe = fs::read_to_string(dir.join("modprobe.d/losos-hardware.conf")).unwrap();
@@ -99,7 +99,7 @@ fn devices_without_numeric_ids_are_skipped() {
         0
     );
     assert_eq!(losos_hardware::devices(&report, "graphics_card").count(), 1);
-    assert!(Plan::new(&rules(&tmp("qemu")), &report).matched.is_empty());
+    assert_eq!(Plan::new(&rules(&tmp("qemu")), &report).matched, []);
 }
 
 #[test]
@@ -181,16 +181,16 @@ fn services_follow_the_cpu_the_hypervisor_and_the_readers() {
     );
 
     // An AMD desktop without a reader: neither.
-    assert!(Plan::new(&rules, &report("pascal.json")).matched.is_empty());
+    assert_eq!(Plan::new(&rules, &report("pascal.json")).matched, []);
     // An Intel CPU, but inside a VM, where thermald has nothing to manage.
-    assert!(Plan::new(&rules, &report("qemu.json")).matched.is_empty());
+    assert_eq!(Plan::new(&rules, &report("qemu.json")).matched, []);
 }
 
 #[test]
 fn without_a_report_the_reserved_modules_stay_off() {
     let dir = tmp("noreport");
     let plan = Plan::new(&rules(&dir), &serde_json::Value::Null);
-    assert!(plan.matched.is_empty());
+    assert_eq!(plan.matched, []);
     assert_eq!(
         plan.reserved,
         ["nvidia", "nvidia_modeset", "nvidia-drm", "nvidia_uvm"]

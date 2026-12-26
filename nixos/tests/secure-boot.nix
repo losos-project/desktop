@@ -59,6 +59,8 @@ in
     image.disk nodes.machine
     + ''
       import json
+      import re
+      import time
 
       # Sign the start of the disk, up to the end of the ESP, and lay it over
       # the image in this VM's own copy: the rest is /usr, which is large and
@@ -135,5 +137,59 @@ in
           machine.start()
           machine.wait_for_unit("multi-user.target")
           machine.succeed("journalctl -k -b | grep -q 'Secure boot enabled'")
+
+      with subtest("Limine refuses a kernel nobody signed, whatever limine.conf says"):
+          # Each writes the menu when it starts; let them finish first.
+          for unit in ["losos-limine-update", "losos-limine-menu"]:
+              machine.wait_for_unit(f"{unit}.service")
+
+          def hashed(suffix):
+              file = f"EFI/Linux/losos-desktop_1.{suffix}"
+              digest = machine.succeed(f"b2sum < {esp}/{file}").split()[0]
+              return f"boot():/{file}#{digest}"
+
+          # First the kernel a BIOS starts, with the hashes that satisfy
+          # Limine's own check of a file: anyone who can write the ESP can
+          # write them too. Then the signed UKI.
+          conf = "\n".join([
+              "timeout: 0",
+              "serial: yes",
+              "editor_enabled: yes",
+              "/Unsigned",
+              "    protocol: linux",
+              f"    path: {hashed('linux')}",
+              f"    module_path: {hashed('initrd')}",
+              "    cmdline: console=ttyS0 losos.test=unsigned",
+              "/Signed",
+              "    protocol: efi",
+              "    path: boot():/EFI/Linux/losos-desktop_1.efi",
+          ])
+          for directory in ["BOOT", "losos"]:
+              machine.succeed(f"cat > {esp}/EFI/{directory}/limine.conf <<'EOF'\n{conf}\nEOF")
+          # Not a shutdown, at which losos-limine-menu writes the menu again.
+          machine.succeed("sync")
+          machine.crash()
+          machine.start()
+
+          # Limine places each character by itself and ends no line, so the
+          # driver gets its text only once the kernel after it prints one.
+          def console():
+              return re.sub(r"\x1b\[[0-9;=?]*[A-Za-z]", "", machine.get_console_log())
+
+          # Any key leaves the refusal for the menu, then down and Enter start
+          # the UKI. Sent at the wrong moment, the keys start the first entry
+          # again, which is refused again.
+          refusal = "only protocol `efi` can start, not `linux`"
+          for _ in range(30):
+              if refusal in console() or "Linux version" in console():
+                  break
+              for key in ["ret", "down", "ret"]:
+                  machine.send_key(key)
+                  time.sleep(2)
+          assert refusal in console()
+          assert "ENTER Boot" in console()
+          assert "E Edit" not in console()
+          machine.wait_for_unit("multi-user.target")
+          machine.fail("grep -q losos.test=unsigned /proc/cmdline")
     '';
 }

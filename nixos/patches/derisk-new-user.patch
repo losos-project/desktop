@@ -1,147 +1,9 @@
-diff --git a/crates/derisk-machines/src/model.rs b/crates/derisk-machines/src/model.rs
-index 46a20aa..dc48713 100644
---- a/crates/derisk-machines/src/model.rs
-+++ b/crates/derisk-machines/src/model.rs
-@@ -65,6 +65,9 @@ pub struct MachinesModel {
-     pub open_apps_in: String,
-     #[cfg(not(target_arch = "wasm32"))]
-     pub(crate) asked: std::collections::HashMap<String, (Instant, Option<crate::orders::AppList>)>,
-+    /// A machine whose start has returned and whose app list has not.
-+    #[cfg(not(target_arch = "wasm32"))]
-+    pub(crate) pending_start: Option<String>,
- }
- 
- impl std::fmt::Debug for MachinesModel {
-@@ -109,6 +112,8 @@ impl MachinesModel {
-             open_apps_in: String::new(),
-             #[cfg(not(target_arch = "wasm32"))]
-             asked: std::collections::HashMap::new(),
-+            #[cfg(not(target_arch = "wasm32"))]
-+            pending_start: None,
-         };
-         model.look();
-         model
-diff --git a/crates/derisk-machines/src/orders.rs b/crates/derisk-machines/src/orders.rs
-index 832ed30..fad4976 100644
---- a/crates/derisk-machines/src/orders.rs
-+++ b/crates/derisk-machines/src/orders.rs
-@@ -55,8 +55,14 @@ impl MachinesModel {
-                     self.busy = None;
-                     self.status = Some(done);
-                     self.look();
-+                    self.wait_for_apps();
-                 }
-                 Event::Apps { machine, apps } => {
-+                    if self.pending_start.as_deref() == Some(machine.as_str()) {
-+                        self.pending_start = None;
-+                        self.busy = None;
-+                        self.status = Some(started_after_apps(&machine, &apps));
-+                    }
-                     if let Some(entry) = self.asked.get_mut(&machine) {
-                         entry.1 = Some(apps);
-                     }
-@@ -73,6 +79,27 @@ impl MachinesModel {
-         });
-     }
- 
-+    /// A machine that just started is not ready until it lists its apps, so
-+    /// "Started" waits for that list instead of saying so while it boots.
-+    fn wait_for_apps(&mut self) {
-+        let Some(Ok(text)) = &self.status else {
-+            return;
-+        };
-+        let Some(name) = text
-+            .strip_prefix("Started ")
-+            .filter(|name| !name.is_empty() && !name.contains(' '))
-+            .map(str::to_owned)
-+        else {
-+            return;
-+        };
-+        if self.worker.send(Order::Apps(name.clone())) {
-+            self.asked.insert(name.clone(), (Instant::now(), None));
-+            self.busy = Some(format!("Waiting for {name}'s apps"));
-+            self.status = None;
-+            self.pending_start = Some(name);
-+        }
-+    }
-+
-     fn order(&mut self, doing: String, order: Order) {
-         if self.worker.send(order) {
-             self.busy = Some(doing);
-@@ -156,6 +183,17 @@ impl MachinesModel {
-     }
- }
- 
-+/// What the bar says once a machine that just started has listed its apps.
-+#[cfg(not(target_arch = "wasm32"))]
-+pub(crate) fn started_after_apps(name: &str, apps: &AppList) -> Result<String, String> {
-+    match apps {
-+        Ok(_) => Ok(format!("Started {name}")),
-+        Err(error) => Err(format!(
-+            "{name} is running, but its apps could not be listed: {error}"
-+        )),
-+    }
-+}
-+
- #[cfg(target_arch = "wasm32")]
- impl MachinesModel {
-     /// Takes in what the thread has said: nothing in a browser.
-@@ -171,3 +209,19 @@ impl MachinesModel {
-         self.form = None;
-     }
- }
-+
-+#[cfg(all(test, not(target_arch = "wasm32")))]
-+mod tests {
-+    use super::started_after_apps;
-+
-+    #[test]
-+    fn started_waits_until_the_app_list_arrives() {
-+        assert_eq!(
-+            started_after_apps("flatpak", &Ok(Vec::new())).unwrap(),
-+            "Started flatpak"
-+        );
-+        let error = started_after_apps("flatpak", &Err("guest agent is down".into())).unwrap_err();
-+        assert!(error.contains("could not be listed"), "{error}");
-+        assert!(error.contains("guest agent is down"), "{error}");
-+    }
-+}
-diff --git a/crates/derisk/src/palette.rs b/crates/derisk/src/palette.rs
-index 29e9f65..4ebb21d 100644
---- a/crates/derisk/src/palette.rs
-+++ b/crates/derisk/src/palette.rs
-@@ -889,8 +889,23 @@ pub fn search(entries: &[Entry], query: &str, history: &History) -> Vec<usize> {
-         })
-         .filter_map(|(i, e)| score(e, query).map(|s| (s + history.boost(e), i)))
-         .collect();
--    // Higher score first; ties keep catalog order (apps, windows, commands, ...).
--    hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-+    // Higher score first. A tie prefers a machine's app over a host app
-+    // listed earlier: both titles can start with the same word ("Terminal"
-+    // and "Terminal in flatpak"), and catalog order would hide the machine.
-+    // Anything still tied keeps catalog order.
-+    hits.sort_by(|a, b| {
-+        b.0.cmp(&a.0).then_with(|| {
-+            let machine = |i: usize| {
-+                entries[i].keywords.split_whitespace().any(|k| k == "machine")
-+                    || entries[i].title.contains(" in ")
-+            };
-+            match (machine(a.1), machine(b.1)) {
-+                (true, false) => std::cmp::Ordering::Less,
-+                (false, true) => std::cmp::Ordering::Greater,
-+                _ => a.1.cmp(&b.1),
-+            }
-+        })
-+    });
-     hits.into_iter().map(|(_, i)| i).collect()
- }
- 
-diff --git a/crates/derisk/tests/palette.rs b/crates/derisk/tests/palette.rs
-index eaa72c1..db42241 100644
---- a/crates/derisk/tests/palette.rs
-+++ b/crates/derisk/tests/palette.rs
-@@ -59,6 +59,50 @@ fn super_space_toggles_the_palette() {
-     assert!(!shell.palette_visible());
+diff --git a/crates/derisk-ipc/tests/palette/search.rs b/crates/derisk-ipc/tests/palette/search.rs
+index 91163e8..4dbad6f 100644
+--- a/crates/derisk-ipc/tests/palette/search.rs
++++ b/crates/derisk-ipc/tests/palette/search.rs
+@@ -61,6 +61,50 @@ fn scopes_narrow_the_search() {
+     );
  }
  
 +#[test]
@@ -189,8 +51,146 @@ index eaa72c1..db42241 100644
 +}
 +
  #[test]
- fn fuzzy_prefers_prefixes_and_word_starts() {
-     assert!(palette::fuzzy("Text Editor", "xyz").is_none());
+ fn history_lifts_frequent_picks() {
+     let entries = palette::entries(&shell(), &apps(), &[]);
+diff --git a/crates/derisk-machines/src/model.rs b/crates/derisk-machines/src/model.rs
+index 899cd95..0a1ebed 100644
+--- a/crates/derisk-machines/src/model.rs
++++ b/crates/derisk-machines/src/model.rs
+@@ -70,6 +70,9 @@ pub struct MachinesModel {
+     pub open_apps_in: String,
+     #[cfg(not(target_arch = "wasm32"))]
+     pub(crate) asked: std::collections::HashMap<String, (Instant, Option<crate::orders::AppList>)>,
++    /// A machine whose start has returned and whose app list has not.
++    #[cfg(not(target_arch = "wasm32"))]
++    pub(crate) pending_start: Option<String>,
+ }
+ 
+ impl std::fmt::Debug for MachinesModel {
+@@ -116,6 +119,8 @@ impl MachinesModel {
+             open_apps_in: String::new(),
+             #[cfg(not(target_arch = "wasm32"))]
+             asked: std::collections::HashMap::new(),
++            #[cfg(not(target_arch = "wasm32"))]
++            pending_start: None,
+         };
+         model.look();
+         model
+diff --git a/crates/derisk-machines/src/orders.rs b/crates/derisk-machines/src/orders.rs
+index 6865c40..9afab05 100644
+--- a/crates/derisk-machines/src/orders.rs
++++ b/crates/derisk-machines/src/orders.rs
+@@ -62,8 +62,14 @@ impl MachinesModel {
+                     self.note_started(done.is_err());
+                     self.status = Some(done);
+                     self.look();
++                    self.wait_for_apps();
+                 }
+                 Event::Apps { machine, apps } => {
++                    if self.pending_start.as_deref() == Some(machine.as_str()) {
++                        self.pending_start = None;
++                        self.busy = None;
++                        self.status = Some(started_after_apps(&machine, &apps));
++                    }
+                     if let Some(entry) = self.asked.get_mut(&machine) {
+                         entry.1 = Some(apps);
+                     }
+@@ -80,6 +86,28 @@ impl MachinesModel {
+         });
+     }
+ 
++    /// A machine that just started is not ready until it lists its apps, so
++    /// "Started" waits for that list instead of saying so while it boots.
++    fn wait_for_apps(&mut self) {
++        let Some(Ok(text)) = &self.status else {
++            return;
++        };
++        let Some(name) = text
++            .strip_prefix("Started ")
++            .filter(|name| !name.is_empty() && !name.contains(' '))
++            .map(str::to_owned)
++        else {
++            return;
++        };
++        self.asked.remove(&name);
++        self.ask_apps(&name, false);
++        if self.asked.contains_key(&name) {
++            self.busy = Some(format!("Waiting for {name}'s apps"));
++            self.status = None;
++            self.pending_start = Some(name);
++        }
++    }
++
+     fn order(&mut self, doing: String, order: Order) {
+         if self.worker.send(order) {
+             self.busy = Some(doing);
+@@ -181,6 +209,18 @@ impl MachinesModel {
+     }
+ }
+ 
++/// What the bar says once a machine that just started has been asked for its
++/// apps. Where that takes a password, the page asks for it, not the start.
++#[cfg(not(target_arch = "wasm32"))]
++pub(crate) fn started_after_apps(name: &str, apps: &AppList) -> Result<String, String> {
++    match apps {
++        Ok(_) | Err(Unlisted::Password) => Ok(format!("Started {name}")),
++        Err(Unlisted::Unanswered) => Err(format!(
++            "{name} is running, but its apps could not be listed"
++        )),
++    }
++}
++
+ #[cfg(target_arch = "wasm32")]
+ impl MachinesModel {
+     /// Takes in what the thread has said: nothing in a browser.
+@@ -196,3 +236,17 @@ impl MachinesModel {
+         self.form = None;
+     }
+ }
++
++#[cfg(all(test, not(target_arch = "wasm32")))]
++mod tests {
++    use super::{Unlisted, started_after_apps};
++
++    #[test]
++    fn started_waits_until_the_app_list_arrives() {
++        let says = |apps| started_after_apps("flatpak", &apps);
++        assert_eq!(says(Ok(Vec::new())).unwrap(), "Started flatpak");
++        assert_eq!(says(Err(Unlisted::Password)).unwrap(), "Started flatpak");
++        let error = says(Err(Unlisted::Unanswered)).unwrap_err();
++        assert!(error.contains("could not be listed"), "{error}");
++    }
++}
+diff --git a/crates/derisk-shell/src/palette/query.rs b/crates/derisk-shell/src/palette/query.rs
+index 238e53d..91d047e 100644
+--- a/crates/derisk-shell/src/palette/query.rs
++++ b/crates/derisk-shell/src/palette/query.rs
+@@ -79,8 +79,23 @@ pub fn search(entries: &[Entry], query: &str, history: &History) -> Vec<usize> {
+         })
+         .filter_map(|(i, e)| score(e, query).map(|s| (s + history.boost(e), i)))
+         .collect();
+-    // Higher score first; ties keep catalog order (apps, windows, commands, ...).
+-    hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
++    // Higher score first. A tie prefers a machine's app over a host app
++    // listed earlier: both titles can start with the same word ("Terminal"
++    // and "Terminal in flatpak"), and catalog order would hide the machine.
++    // Anything still tied keeps catalog order.
++    hits.sort_by(|a, b| {
++        b.0.cmp(&a.0).then_with(|| {
++            let machine = |i: usize| {
++                entries[i].keywords.split_whitespace().any(|k| k == "machine")
++                    || entries[i].title.contains(" in ")
++            };
++            match (machine(a.1), machine(b.1)) {
++                (true, false) => std::cmp::Ordering::Less,
++                (false, true) => std::cmp::Ordering::Greater,
++                _ => a.1.cmp(&b.1),
++            }
++        })
++    });
+     hits.into_iter().map(|(_, i)| i).collect()
+ }
+ 
 diff --git a/plugins/palette/power/src/lib.rs b/plugins/palette/power/src/lib.rs
 index fcf195a..8e3f1c4 100644
 --- a/plugins/palette/power/src/lib.rs

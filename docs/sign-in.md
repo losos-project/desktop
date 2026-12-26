@@ -12,7 +12,7 @@ produce the volume's key can log you in.
 
 ![derisk's login screen asking for a password, and the same screen after a wrong one, relaying PAM's "Sorry, try again"](images/sign-in-login-screen.png)
 
-| Method | Login screen | Lock screen | polkit, `losos-system` |
+| Method | Login screen, text console | Lock screen | polkit, `losos-system` |
 | --- | --- | --- | --- |
 | Password | yes | yes | yes |
 | Security key (FIDO2) | yes, instead of the password | yes | yes |
@@ -75,11 +75,12 @@ on the terminal only when the session has no agent
 To turn codes on, scan the QR code in Settings into an authenticator app and
 type the first code back. Settings checks it before saving anything. The secret
 and five one-time recovery codes go in `~/.google_authenticator`, read-only to
-you, in pam_google_authenticator's format. `derisk-login` runs the module with
-`nullok`, so only people with the file are asked, after the password or
-security key. NixOS runs pam_systemd_home early in that stack, so the home
-holding the file is open when the module reads it. pam_unix is left out of that
-service, because it would ask a homed user for the password a second time.
+you, in pam_google_authenticator's format. `derisk-login` and the text
+console's `login` run the module with `nullok`, so only people with the file are
+asked, after the password or security key. NixOS runs pam_systemd_home early in
+those stacks, so the home holding the file is open when the module reads it.
+pam_unix is left out of both services, because it would ask a homed user for the
+password a second time.
 
 ## Dimming and the privacy display
 

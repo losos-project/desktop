@@ -16,6 +16,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::descriptors::Descriptors;
 
+mod address;
+
+pub use address::{controller_of, is_busid, is_pci_address, pci_functions};
+
 /// One interface a configuration offers, at the alternate setting its
 /// driver is chosen by.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -41,7 +45,8 @@ pub struct Device {
     pub class: u8,
     pub subclass: u8,
     pub protocol: u8,
-    /// Its first configuration's interfaces, in order.
+    /// The interfaces of the configuration it is in, or of its first while
+    /// it is in none, in order.
     pub interfaces: Vec<Interface>,
     /// That configuration's bConfigurationValue, which the router writes
     /// to configure the device on the host.
@@ -59,8 +64,10 @@ const CLASS_HUB: u8 = 0x09;
 
 impl Device {
     /// Reads the device whose sysfs directory is `dir`, such as
-    /// /sys/bus/usb/devices/1-2. Interfaces (`1-2:1.0`) and root hubs
-    /// (`usb1`) are not devices this reads.
+    /// /sys/bus/usb/devices/1-2.
+    ///
+    /// # Errors
+    /// For an interface (`1-2:1.0`), a root hub (`usb1`), or one that is gone.
     pub fn read(dir: &Path) -> io::Result<Device> {
         let busid = dir
             .file_name()
@@ -74,8 +81,11 @@ impl Device {
                 .unwrap_or_default()
         };
         let hex16 = |name: &str| u16::from_str_radix(&attr(name), 16).unwrap_or(0);
+        // First, so that nothing after it is another's (ports.rs, `configure`).
+        let devnum = attr("devnum").parse().unwrap_or(0);
         let raw = fs::read(dir.join("descriptors"))?;
-        let parsed = Descriptors::parse(&raw)
+        let active = attr("bConfigurationValue").parse().ok();
+        let parsed = Descriptors::parse(&raw, active)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "unreadable descriptors"))?;
         let name = [attr("manufacturer"), attr("product")]
             .into_iter()
@@ -86,7 +96,7 @@ impl Device {
         Ok(Device {
             busid,
             busnum: attr("busnum").parse().unwrap_or(0),
-            devnum: attr("devnum").parse().unwrap_or(0),
+            devnum,
             vendor: hex16("idVendor"),
             product: hex16("idProduct"),
             release: hex16("bcdDevice"),
@@ -101,6 +111,7 @@ impl Device {
         })
     }
 
+    #[must_use]
     pub fn is_hub(&self) -> bool {
         self.class == CLASS_HUB || self.interfaces.iter().any(|i| i.class == CLASS_HUB)
     }
@@ -126,7 +137,8 @@ impl Device {
         })
     }
 
-    /// The usb_device_speed USB/IP's attach takes (include/uapi/linux/usb/ch9.h).
+    /// The `usb_device_speed` USB/IP's attach takes (include/uapi/linux/usb/ch9.h).
+    #[must_use]
     pub fn speed_code(&self) -> u32 {
         match self.speed.as_str() {
             "1.5" => 1,
@@ -139,99 +151,11 @@ impl Device {
     }
 
     /// The device id USB/IP's attach takes: bus and address.
+    #[must_use]
     pub fn devid(&self) -> u32 {
         (self.busnum << 16) | self.devnum
     }
 }
 
-/// `1-2`, `3-1.4.2`: a bus number, a dash, and port numbers joined by dots.
-pub fn is_busid(name: &str) -> bool {
-    let Some((bus, ports)) = name.split_once('-') else {
-        return false;
-    };
-    !bus.is_empty()
-        && bus.bytes().all(|b| b.is_ascii_digit())
-        && !ports.is_empty()
-        && ports
-            .split('.')
-            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
-}
-
-/// `0000:00:14.0`: a PCI function's address.
-pub fn is_pci_address(name: &str) -> bool {
-    let b = name.as_bytes();
-    b.len() == 12
-        && b[4] == b':'
-        && b[7] == b':'
-        && b[10] == b'.'
-        && b.iter()
-            .enumerate()
-            .all(|(i, c)| matches!(i, 4 | 7 | 10) || c.is_ascii_hexdigit())
-}
-
-/// The PCI function nearest the root hub in a device's sysfs path: the
-/// controller, the component just before `usbN`.
-pub fn controller_of(path: &Path) -> Option<String> {
-    let parts: Vec<&str> = path.iter().filter_map(|c| c.to_str()).collect();
-    let root = parts
-        .iter()
-        .position(|p| p.starts_with("usb") && p[3..].parse::<u32>().is_ok())?;
-    parts[..root]
-        .iter()
-        .rev()
-        .find(|p| is_pci_address(p))
-        .map(|p| (*p).to_owned())
-}
-
-/// Every PCI function on a sysfs path, outermost first: the bridges and
-/// the device a block or input device sits under.
-pub fn pci_functions(path: &Path) -> impl Iterator<Item = String> + '_ {
-    path.iter()
-        .filter_map(|c| c.to_str())
-        .filter(|c| is_pci_address(c))
-        .map(str::to_owned)
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn busids() {
-        assert!(is_busid("1-2"));
-        assert!(is_busid("3-1.4.2"));
-        assert!(!is_busid("usb1"));
-        assert!(!is_busid("1-2:1.0"));
-        assert!(!is_busid("1-"));
-    }
-
-    #[test]
-    fn the_controller_is_the_function_before_the_root_hub() {
-        let p = Path::new("/sys/devices/pci0000:00/0000:00:1c.0/0000:03:00.0/usb3/3-1/3-1.2");
-        assert_eq!(controller_of(p).as_deref(), Some("0000:03:00.0"));
-        assert_eq!(
-            pci_functions(p).collect::<Vec<_>>(),
-            ["0000:00:1c.0", "0000:03:00.0"]
-        );
-    }
-
-    #[test]
-    fn modalias_matches_the_kernels() {
-        let d = Device {
-            vendor: 0x0781,
-            product: 0x5581,
-            release: 0x0100,
-            interfaces: vec![Interface {
-                number: 0,
-                class: 8,
-                subclass: 6,
-                protocol: 0x50,
-            }],
-            ..Default::default()
-        };
-        assert_eq!(
-            d.modaliases().collect::<Vec<_>>(),
-            ["usb:v0781p5581d0100dc00dsc00dp00ic08isc06ip50in00"]
-        );
-    }
-}
+mod tests;

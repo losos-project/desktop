@@ -15,18 +15,39 @@ pub struct Disk {
     pub removable: bool,
     /// Whether it spins.
     pub rotational: bool,
+    /// The kernel's number for this disk, which no other gets until the PC
+    /// restarts. Its name goes to the next one plugged in.
+    pub seq: u64,
 }
 
 impl Disk {
+    /// Whether it took the name of another disk that was `listed`.
+    #[must_use]
+    pub fn replaces_one_of(&self, listed: &[Self]) -> bool {
+        listed
+            .iter()
+            .any(|disk| disk.path == self.path && disk.seq != self.seq)
+    }
+
+    /// The number of the disk at `dir` in sysfs, 0 when there is none.
+    #[must_use]
+    pub fn seq_at(dir: &Path) -> u64 {
+        read_trimmed(&dir.join("diskseq"))
+            .and_then(|seq| seq.parse().ok())
+            .unwrap_or_default()
+    }
+
     /// How the disk list names it.
+    #[must_use]
     pub fn describe(&self) -> String {
-        let size = self.size as f64 / 1e9;
+        // Tenths of a gigabyte, rounded to the nearest.
+        let tenths = self.size.saturating_add(50_000_000) / 100_000_000;
         let name = if self.model.is_empty() {
             &self.name
         } else {
             &self.model
         };
-        format!("{name}, {size:.1} GB")
+        format!("{name}, {}.{} GB", tenths / 10, tenths % 10)
     }
 }
 
@@ -41,11 +62,24 @@ fn is_candidate(name: &str) -> bool {
     !(name.starts_with("mmcblk") && (name.contains("boot") || name.contains("rpmb")))
 }
 
+/// Whether the disk at `dir` in sysfs can be unplugged. `removable` there is
+/// only about the medium: a disk in a USB case and an SD card say 0.
+fn unplugs(dir: &Path) -> bool {
+    let usb = |path: PathBuf| {
+        path.iter()
+            .any(|part| part.as_encoded_bytes().starts_with(b"usb"))
+    };
+    read_trimmed(&dir.join("removable")).as_deref() == Some("1")
+        || read_trimmed(&dir.join("device/type")).as_deref() == Some("SD")
+        || fs::canonicalize(dir).is_ok_and(usb)
+}
+
 fn read_trimmed(path: &Path) -> Option<String> {
     fs::read_to_string(path).ok().map(|s| s.trim().to_owned())
 }
 
 /// Every disk under `sys/block`, except `exclude`.
+#[must_use]
 pub fn list(sys: &Path, exclude: Option<&str>) -> Vec<Disk> {
     let mut disks: Vec<Disk> = fs::read_dir(sys.join("block"))
         .into_iter()
@@ -73,8 +107,9 @@ pub fn list(sys: &Path, exclude: Option<&str>) -> Vec<Disk> {
                 .unwrap_or_default();
             Some(Disk {
                 path: PathBuf::from("/dev").join(&name),
-                removable: flag("removable"),
+                removable: unplugs(&dir),
                 rotational: flag("queue/rotational"),
+                seq: Disk::seq_at(&dir),
                 name,
                 size,
                 model,
@@ -101,4 +136,31 @@ pub fn backing_disk(mountinfo: &str, sys: &Path, mount_point: &str) -> Option<St
         dir
     };
     disk.file_name()?.to_str().map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_disk_is_named_with_its_size_to_a_tenth() {
+        let sized = |size| {
+            let disk = Disk {
+                name: "vda".into(),
+                path: "/dev/vda".into(),
+                size,
+                model: String::new(),
+                removable: false,
+                rotational: false,
+                seq: 0,
+            };
+            disk.describe()
+        };
+        assert_eq!(sized(0), "vda, 0.0 GB");
+        assert_eq!(sized(49_999_872), "vda, 0.0 GB");
+        assert_eq!(sized(50_000_384), "vda, 0.1 GB");
+        assert_eq!(sized(20 << 30), "vda, 21.5 GB");
+        assert_eq!(sized(999_950_000_128), "vda, 1000.0 GB");
+        assert_eq!(sized(2_000_398_934_016), "vda, 2000.4 GB");
+    }
 }

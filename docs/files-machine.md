@@ -25,11 +25,14 @@ such as swap or an encrypted volume.
 ## In Files
 
 On the host, `losos-files-host` mounts each volume for the person whose
-session is in front, under `/run/media/<user>/<name>`. It uses sshfs, with
+session is in front, under `/run/media/<user>/<name>`. The folder
+`/run/media/<user>` is root's: the person can open it but not change what
+is in it, because root mounts there. It uses sshfs, with
 OpenSSH's `sftp-server` in the machine at the other end of a
 `losos-vm-call` connection. The name is the volume's label. The files show
 as the person's own, and the kernel checks access as it would for their
-own files.
+own files. No program on a volume can be started from there; copy it to the
+home first.
 
 `losos-files eject <name>` unmounts a volume and tells the kernel the drive
 is going, so it can be pulled out. `losos-files list` lists what is
@@ -57,6 +60,14 @@ losos-shares list
 losos-shares remove Photos
 ```
 
+In a terminal, `losos-shares add` asks for the share's user and password when
+nothing is piped in. Leave the user empty for a guest or NFS share.
+
+Adding a share starts sys-shares through `losos-system`, so while it is off an
+administrator has to authenticate. Outside the desktop, on a text console, only
+the terminal can ask for that password, so `add` is refused there when the
+share's user and password are piped in. Let it ask for them instead.
+
 The shares appear under `/run/media/<user>/<name>` like drives.
 
 [Backups to a LosOS box](backup.md) do not use sys-shares. They talk HTTPS
@@ -67,6 +78,6 @@ certificate on every connection.
 
 | Piece | Where |
 | --- | --- |
-| The files machine and its host half | `nixos/modules/files-machine.nix`, `losos-files-host.sh` |
-| The network shares machine | `nixos/modules/shares-machine.nix` |
+| The files machine and its host half | `nixos/modules/files-machine.nix`, `losos-files-host.nix`, `losos-files-host.sh` |
+| The network shares machine | `nixos/modules/shares-machine.nix`, `losos-shares.sh` |
 | The machines' program | `src/losos-filesd` |

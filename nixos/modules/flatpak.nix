@@ -16,14 +16,19 @@ let
   flatpak = config.services.flatpak.package;
 in
 {
+  imports = [ ./flathub-catalogue.nix ];
+
   # Installs flatpak's D-Bus system helper, its polkit rules, the `flatpak`
   # system user and the /var/lib/flatpak/exports entries on XDG_DATA_DIRS. It
-  # needs xdg.portal, which desktop.nix enables.
+  # needs xdg.portal, which desktop-services.nix enables.
   #
-  # flatpak's own polkit rule lets an active, local wheel member install,
-  # update and remove apps for the whole system without a password. That is
-  # the Store's normal path; anyone else is asked for an administrator's
-  # password by derisk's polkit agent, or installs for themselves (`--user`).
+  # flatpak's own polkit rule lets an active, local wheel member install and
+  # remove apps for the whole system without a password. That is the Store's
+  # normal path; anyone else installs for themselves (`--user`), because
+  # flatpak run with -y does not let polkit ask for a password. Updating
+  # what is installed asks nobody at the screen, because an update has to be
+  # signed by its remote's key and may not be older than what it replaces;
+  # changing a remote asks everyone, administrators included.
   services.flatpak.enable = true;
 
   # Flathub, added once at boot and kept by flatpak afterwards. The repo file
@@ -35,11 +40,16 @@ in
     description = "Add the Flathub Flatpak remote";
     wantedBy = [ "multi-user.target" ];
     # The system helper and /var/lib/flatpak's tmpfiles are both in place by
-    # then; adding a remote needs neither the network nor the helper.
+    # then.
     after = [ "systemd-tmpfiles-setup.service" ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      # Once the remote and its key are saved, `remote-add` asks Flathub for
+      # what the repo file already says. Without a network it warns and is
+      # done; on one that never answers it waits for minutes, and
+      # multi-user.target with it. So it gets no network.
+      PrivateNetwork = true;
       ExecStart = "${flatpak}/bin/flatpak remote-add --system --if-not-exists flathub ${./flathub.flatpakrepo}";
     };
   };

@@ -61,6 +61,15 @@ input is pinned.
   image from PureDarwin's GitHub releases, at the version and checksum in
   `nixos/pkgs/puredarwin.nix`. It runs in a virtual machine of that person's
   own, and nothing of it is in the image.
+- dockur's container images, only for a person who sets up
+  [Windows](windows-apps.md) or [macOS](macos-apps.md) app support:
+  `dockur/windows` 6.05 and `dockur/macos` 3.12, prebuilt, from `ghcr.io`,
+  each at the digest in `nixos/pkgs/container-images.nix`. Podman refuses
+  anything else under that name. Their QEMU and scripts run in that person's
+  own rootless container, which has the person's home for Windows and a folder
+  of its own for macOS. A new version is a hand decision. What they download
+  in turn, [Windows](windows-apps.md#where-windows-comes-from) and macOS, is
+  not pinned here.
 - Flathub, for apps installed later. Its repo file, with the signing key every
   install is checked against, is `nixos/modules/flathub.flatpakrepo` in this
   tree. The image adds the remote from that copy at boot and never fetches the
@@ -93,7 +102,8 @@ To move one:
    source hash to update, because the locked commit names the tree.
 
 derisk's `Cargo.lock` still fetches mcsapi by git revision, so keep the
-`mcsapi` input at the revision that lock names. The Monday lockfile update
+`mcsapi` input at the revision that lock names, and the `rev` of the mcsapi
+crates in `src/danube/crates/danube-window/Cargo.toml` with it. The Monday lockfile update
 moves all three to releases ([Keeping the pins current](#keeping-the-pins-current)),
 and a manual move in between stays.
 
@@ -111,9 +121,8 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   inputs don't move a second way.
 - Runs `cargo update` on every `Cargo.lock` and
   `npm update --package-lock-only` on every `package-lock.json`, within their
-  manifests, using cargo and npm from the new nixpkgs. Danube's Cargo.toml
-  reaches mcsapi by path at `components/mcsapi`, which is not in the tree;
-  the update fetches the mcsapi pin there for that step.
+  manifests, using cargo and npm from the new nixpkgs. Danube's `Cargo.toml`
+  names mcsapi by revision, which first moves to the `mcsapi` input's.
 - Moves the component inputs to releases. derisk and mcsapi publish GitHub
   releases on the OS's cadences ([Release cadences](releases.md#release-cadences))
   and cut weekly ones at 02:17 UTC, before this runs. `derisk` moves to

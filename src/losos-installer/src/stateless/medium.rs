@@ -70,7 +70,7 @@ pub struct Script {
 /// What this machine is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Facts {
-    /// Started by a legacy BIOS: x86_64 with no EFI in sysfs.
+    /// Started by a legacy BIOS: `x86_64` with no EFI in sysfs.
     pub bios: bool,
     /// A TPM2 is visible.
     pub chip: bool,
@@ -93,6 +93,7 @@ impl Medium {
     ///
     /// # Errors
     /// When it is there and cannot be read.
+    #[must_use]
     pub fn read(path: &Path) -> Option<Result<Medium, String>> {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
