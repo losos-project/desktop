@@ -19,8 +19,9 @@ machines.
 
 ## What you get
 
-Apps that the image does not carry come from [Flathub](https://flathub.org)
-through derisk's [Store](store.md). They run in
+Apps that the image does not carry come from [Flathub](https://flathub.org),
+with [FlatPark](https://flatpark.org) as an alternative, through derisk's
+[Store](store.md). They run in
 [a machine each](app-machines.md), and their file dialogs run in
 [the portal machine](portal-machine.md).
 
