@@ -150,6 +150,7 @@
             out = alice("/var/lib/flatpak/exports/bin/org.losos.Probe")
             print(out)
             said = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+            assert "app" in said, out
             assert said["app"] == "1", out
             assert said["uid"] == "60001", out
             assert said["kernel"] != machine.succeed("uname -r").strip(), out
