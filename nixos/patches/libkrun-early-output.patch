@@ -1,12 +1,12 @@
 diff --git a/src/init_blob/init/init.c b/src/init_blob/init/init.c
-index 1d61ae8..03fa0c6 100644
+index 1d61ae8..a4c2d1e 100644
 --- a/src/init_blob/init/init.c
 +++ b/src/init_blob/init/init.c
-@@ -1104,8 +1104,52 @@ int reopen_fd(int fd, char *path, int flags)
+@@ -1104,8 +1104,80 @@ int reopen_fd(int fd, char *path, int flags)
      return 0;
  }
  
-+// The ports that have the name of an output or the input.
++// How many ports have the name of an output or the input.
 +static int count_ports()
 +{
 +    DIR *ports_dir = opendir("/sys/class/virtio-ports");
@@ -35,14 +35,42 @@ index 1d61ae8..03fa0c6 100644
 +    return ports;
 +}
 +
++// The host puts this on the command line. The kernel only copies a few of
++// those into the environment, and this one is last, so getenv misses it.
++static int pipes_wanted()
++{
++    const char key[] = "KRUN_PIPES=";
++    FILE *f = fopen("/proc/cmdline", "r");
++    if (f != NULL) {
++        char *cmdline = NULL;
++        size_t n = 0;
++        if (getline(&cmdline, &n, f) >= 0) {
++            char *token = strtok(cmdline, " \n");
++            while (token != NULL) {
++                if (strncmp(token, key, sizeof(key) - 1) == 0) {
++                    int wanted = atoi(token + sizeof(key) - 1);
++                    fclose(f);
++                    free(cmdline);
++                    return wanted;
++                }
++                token = strtok(NULL, " \n");
++            }
++        }
++        fclose(f);
++        free(cmdline);
++    }
++
++    const char *pipes = getenv("KRUN_PIPES");
++    return pipes ? atoi(pipes) : 0;
++}
++
 +// The kernel learns the names from the host while it goes on, so a machine
-+// that starts fast gets here first. What the program writes would be lost.
++// that starts fast gets here first. Nested, the names can take a minute.
 +static void wait_for_ports()
 +{
-+    const char *pipes = getenv("KRUN_PIPES");
-+    int wanted = pipes ? atoi(pipes) : 0;
++    int wanted = pipes_wanted();
 +
-+    for (int i = 0; i < 5000 && count_ports() < wanted; i++) {
++    for (int i = 0; i < 120000 && count_ports() < wanted; i++) {
 +        usleep(1000);
 +    }
 +    unsetenv("KRUN_PIPES");
