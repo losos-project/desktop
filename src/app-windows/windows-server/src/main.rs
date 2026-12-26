@@ -2,8 +2,15 @@
 //! (docs/app-windows.md). It lists the guest's apps, streams their windows
 //! as H.264 and takes the host's input, in the protocol every guest speaks.
 //!
-//! It is built from crates with safe interfaces to Windows, so it has no
-//! unsafe code of its own. It runs on Windows only.
+//! It is a Windows-subsystem program, so the task that starts it at sign-in
+//! opens no console. It is built from crates with safe interfaces to Windows,
+//! so it has no unsafe code of its own. It runs on Windows only.
+
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+// Which windows the host should not see. Plain tables, tested on any system.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod filter;
 
 #[cfg(windows)]
 mod apps;

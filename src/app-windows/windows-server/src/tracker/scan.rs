@@ -7,10 +7,11 @@ use app_windows_protocol::{WindowInfo, WindowKind};
 
 use super::list::Listed;
 use crate::apps::Apps;
+use crate::filter::Server;
 
 /// Reads the window list for what the host should see.
 pub struct Scanner {
-    own: u32,
+    own: Server,
     apps: Arc<Apps>,
     /// Programs by process, which stay the same as long as the process does.
     programs: HashMap<u32, Option<String>>,
@@ -19,7 +20,10 @@ pub struct Scanner {
 impl Scanner {
     pub fn new(apps: Arc<Apps>) -> Self {
         Scanner {
-            own: std::process::id(),
+            own: Server {
+                pid: std::process::id(),
+                console: windows_console::window(),
+            },
             apps,
             programs: HashMap::new(),
         }
@@ -40,7 +44,7 @@ impl Scanner {
 
     fn one(&mut self, listed: &[Listed], i: usize) -> Option<WindowInfo> {
         let w = &listed[i];
-        if w.pid == self.own || w.is_furniture() || w.width < 1 || w.height < 1 {
+        if w.hidden_from(self.own) {
             return None;
         }
         let program = self

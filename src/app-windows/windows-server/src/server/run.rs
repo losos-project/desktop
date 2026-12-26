@@ -39,6 +39,7 @@ impl Windows {
 
     /// The command line: `apps`, `selftest`, or the server itself.
     pub fn main() -> ExitCode {
+        windows_console::attach_parent();
         let args: Vec<String> = std::env::args().skip(1).collect();
         match args.first().map(String::as_str) {
             Some("apps") => {

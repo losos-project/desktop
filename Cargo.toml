@@ -11,6 +11,7 @@ members = [
     "src/app-windows/protocol",
     "src/app-windows/server",
     "src/app-windows/server-core",
+    "src/app-windows/windows-console",
     "src/app-windows/windows-server",
     "src/danube/crates/danube",
     "src/danube/crates/danube-engine",

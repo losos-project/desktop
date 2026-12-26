@@ -66,30 +66,22 @@ impl Listed {
         self.width >= 40 && self.height >= 24
     }
 
+    /// Whether the host should ignore this window: ours, empty, or furniture.
+    #[must_use]
+    pub fn hidden_from(&self, own: crate::filter::Server) -> bool {
+        self.width < 1
+            || self.height < 1
+            || self.is_furniture()
+            || own.owns(self.id, self.pid, &self.class, &self.title)
+    }
+
     /// Windows that are part of Windows' own screen, not apps.
     pub fn is_furniture(&self) -> bool {
-        matches!(
-            self.class.as_str(),
-            "Progman"
-                | "WorkerW"
-                | "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "NotifyIconOverflowWindow"
-                | "TopLevelWindowForOverflowXamlIsland"
-                | "XamlExplorerHostIslandWindow"
-                | "Windows.UI.Core.CoreWindow"
-        )
+        crate::filter::is_furniture_class(&self.class)
     }
 
     /// Whether a program (lower case name) is part of Windows' own screen.
     pub fn is_furniture_program(program: &str) -> bool {
-        matches!(
-            program,
-            "startmenuexperiencehost.exe"
-                | "searchhost.exe"
-                | "shellexperiencehost.exe"
-                | "lockapp.exe"
-                | "textinputhost.exe"
-        )
+        crate::filter::is_furniture_program(program)
     }
 }
