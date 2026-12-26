@@ -2,7 +2,7 @@
 
 mod pictures;
 
-use std::sync::atomic::{AtomicBool, AtomicU32};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -26,6 +26,8 @@ pub struct OutputIvars {
     /// The window's latest picture. ScreenCaptureKit sends nothing while a
     /// window stays the same, so a keyframe asked for then is made from it.
     last: Mutex<Option<Last>>,
+    /// Set once the stream was told to stop: a screenshot may still come.
+    closed: AtomicBool,
     /// Buffers ScreenCaptureKit has sent, for the log to say what the first
     /// few were.
     samples: AtomicU32,
@@ -84,6 +86,7 @@ impl WindowOutput {
             encoder: Mutex::new(None),
             epoch: Instant::now(),
             last: Mutex::new(None),
+            closed: AtomicBool::new(false),
             samples: AtomicU32::new(0),
         });
         unsafe { msg_send![super(this), init] }
@@ -91,6 +94,15 @@ impl WindowOutput {
 
     /// Drops the encoder, once the stream has been told to stop.
     pub(super) fn close(&self) {
+        self.ivars().closed.store(true, Ordering::Relaxed);
         self.ivars().encoder.lock().unwrap().take();
+    }
+
+    pub(super) fn window(&self) -> u32 {
+        self.ivars().window
+    }
+
+    pub(super) fn has_picture(&self) -> bool {
+        self.ivars().last.lock().unwrap().is_some()
     }
 }

@@ -19,12 +19,14 @@ use objc2_screen_capture_kit::{
     SCStreamOutputType, SCWindow,
 };
 
+use super::backoff::Backoff;
 use super::output::WindowOutput;
 use super::FPS;
 
 /// One window's stream and what encodes it.
 pub(super) struct Stream {
     capture: Retained<SCStream>,
+    pub(super) filter: Retained<SCContentFilter>,
     pub(super) output: Retained<WindowOutput>,
     /// The size in pixels the stream was last configured for.
     pub(super) width: usize,
@@ -32,7 +34,9 @@ pub(super) struct Stream {
     /// For a popup, the frame of the display it is cut from and the part
     /// cut, last configured.
     display: Option<CGRect>,
-    source: Option<CGRect>,
+    pub(super) source: Option<CGRect>,
+    /// When to ask for a screenshot if there is no picture by then.
+    pub(super) screenshot: Backoff,
 }
 
 impl Stream {
@@ -77,7 +81,7 @@ fn pixel_size(info: &WindowInfo) -> (usize, usize) {
     (even(info.width).max(2), even(info.height).max(2))
 }
 
-fn configuration(
+pub(super) fn configuration(
     width: usize,
     height: usize,
     source: Option<CGRect>,
@@ -161,11 +165,13 @@ pub(super) fn start(
         stream.startCaptureWithCompletionHandler(Some(&started));
         Ok(Stream {
             capture: stream,
+            filter,
             output,
             width,
             height,
             display: display_frame,
             source,
+            screenshot: Backoff::new(),
         })
     }
 }

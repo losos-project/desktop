@@ -29,6 +29,11 @@ it has not. The encoder runs in real time with no reordered frames, so a
 picture leaves the guest as soon as it is drawn. A window whose contents do
 not change sends nothing.
 
+A stream that starts on a still window, such as a menu, sometimes gives no
+picture at all. When a window has none after 200 ms, the server asks macOS
+for one screenshot of it and sends that, and asks again at growing intervals
+until a picture comes. This needs macOS 14 or newer.
+
 Menus, tooltips and panels that macOS draws as windows of their own are
 sent as popups of the app's focused window, with their offset from it. So
 is a sheet, such as a save dialog or Game Center's sign-in, which hangs

@@ -122,7 +122,9 @@ in
     '';
     script = ''
       name=agent-$(getent passwd "$uid" | cut -d: -f1)
-      while [ "$(virsh -q domstate "$name")" = running ]; do
+      # No answer means that libvirtd is starting again, not that the machine
+      # has stopped.
+      while [ "$(virsh -q domstate "$name" || echo running)" = running ]; do
         sleep 5
       done
     '';
@@ -131,7 +133,7 @@ in
       name=agent-$(getent passwd "$uid" | cut -d: -f1)
       virsh -q shutdown "$name" 2>/dev/null || true
       for _ in $(seq 30); do
-        [ "$(virsh -q domstate "$name")" = running ] || break
+        [ "$(virsh -q domstate "$name" || echo running)" = running ] || break
         sleep 1
       done
       virsh -q destroy "$name" 2>/dev/null || true

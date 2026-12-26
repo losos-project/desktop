@@ -2,6 +2,8 @@
 //! its DHCP addresses.
 
 use std::io::Read;
+use std::thread::sleep;
+use std::time::Duration;
 
 use losos_machines::Machines;
 use miette::IntoDiagnostic;
@@ -60,9 +62,19 @@ pub(super) fn sync() -> miette::Result<()> {
 }
 
 /// Refreshes DHCP address bindings without deriving labels from live XML.
+/// libvirt touches the record before it writes a lease to it, and systemd
+/// does not watch the record while this runs: go on until it stays the same.
 pub(super) fn refresh_arp() -> miette::Result<()> {
-    let leases = Leases::snapshot()?;
-    with_lock("locked-arp", &[], &leases)
+    let mut leases = Leases::snapshot()?;
+    loop {
+        with_lock("locked-arp", &[], &leases)?;
+        sleep(Duration::from_millis(500));
+        let now = Leases::snapshot()?;
+        if now == leases {
+            return Ok(());
+        }
+        leases = now;
+    }
 }
 
 /// Rejects a snapshot if any lifecycle hook or lease update made it stale.
