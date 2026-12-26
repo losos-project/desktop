@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 app-windows-protocol = { path = "../protocol" }
+windows-console = { path = "../windows-console" }
 
 # Everything that touches Windows is a crate with a safe interface, so this
 # one forbids unsafe code outright.

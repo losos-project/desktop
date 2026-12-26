@@ -11,6 +11,7 @@
 # crate with its SHA-256.
 {
   lib,
+  stdenv,
   nasm,
   losos-workspace,
   rustPlatform,
@@ -31,7 +32,10 @@ rustPlatform.buildRustPackage {
   ];
 
   # OpenH264's own assembly, which makes its encoder several times faster.
-  nativeBuildInputs = [ nasm ];
+  nativeBuildInputs = [
+    nasm
+    stdenv.cc.bintools
+  ];
 
   # mingw-w64's threads, which Rust's standard library links on Windows.
   buildInputs = [ windows.pthreads ];
@@ -39,6 +43,12 @@ rustPlatform.buildRustPackage {
   # The program runs only on Windows; its plain tables and arithmetic are
   # tested on every push by the app-windows workflow, natively.
   doCheck = false;
+
+  # IMAGE_SUBSYSTEM_WINDOWS_GUI: no console when the scheduled task starts it.
+  postInstall = ''
+    ${stdenv.cc.bintools}/bin/${stdenv.cc.bintools.targetPrefix}objdump -p \
+      "$out/bin/windows-app-server.exe" | grep -F "(Windows GUI)"
+  '';
 
   meta = {
     description = "Windows' app server for app windows: each window as a stream";

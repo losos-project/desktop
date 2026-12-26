@@ -72,11 +72,15 @@ starting a second copy.
 
 It has no unsafe code: every call into Windows goes through a crate that
 wraps it safely (`windows-capture`, `uiautomation`, `enigo`, `clipboard-win`,
-`winreg`, `windows-icons`), and the crate forbids `unsafe`.
+`winreg`, `windows-icons`, `windows-console`), and the crate forbids `unsafe`.
+It is a Windows-subsystem program, so the task that starts it at sign-in
+opens no console. When it is started from a terminal it attaches to that
+console so `selftest` and `apps` still print.
 
 Every 100 ms it reads the window list through UI Automation. A window is
 shown when it is visible, not minimized, and not part of Windows' own screen
-(the taskbar, the desktop, the Start menu). Menus, tooltips and drop-down
+(the taskbar, the desktop, the Start menu) or of the server itself (its
+process and the console it is attached to). Menus, tooltips and drop-down
 lists are popups over the window of their app behind them. Each window gets
 a Windows.Graphics.Capture session of its own, which captures the window
 alone, whatever covers it and without its cursor. Direct3D 11 draws it on
