@@ -119,9 +119,9 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
 
 - Runs `nix flake update` on nixpkgs and Home Manager by name, so the component
   inputs don't move a second way.
-- Runs `cargo update` on every `Cargo.lock` and
-  `npm update --package-lock-only` on every `package-lock.json`, within their
-  manifests, using cargo and npm from the new nixpkgs. Danube's `Cargo.toml`
+- Runs `cargo update` on every `Cargo.lock` and resolves `bun.lock` again,
+  within their manifests, using cargo and Bun from the new nixpkgs. Bun takes no
+  release younger than three days (`bunfig.toml`). Danube's `Cargo.toml`
   names mcsapi by revision, which first moves to the `mcsapi` input's.
 - Moves the component inputs to releases. derisk and mcsapi publish GitHub
   releases on the OS's cadences ([Release cadences](releases.md#release-cadences))
@@ -146,11 +146,11 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
 - Runs `tools/nix-refresh-hashes` to re-fetch every fixed output pinned here
   whose derivation changed, and write back its real hash. It must re-fetch,
   because a stale hash still names the old store path, and a machine or cache
-  with the old output would build with it unnoticed. losos-docs' npm hash
-  moves this way when `website/package-lock.json` does.
+  with the old output would build with it unnoticed. The hash of
+  losos-docs' packages moves this way when `bun.lock` does.
 
 A hand-made bump goes stale the same way before it merges: a component input
-moved in `flake.lock`, a `Cargo.lock` or `package-lock.json`, or a package in
+moved in `flake.lock`, a `Cargo.lock` or `bun.lock`, or a package in
 `nixos/pkgs`. The `hashes-pr` workflow (`.github/workflows/hashes-pr.yml`) runs
 `tools/nix-refresh-hashes` on such a pull request, against the revision the
 branch left main at, and adds one plain commit with the right hashes to the

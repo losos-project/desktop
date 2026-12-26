@@ -1188,9 +1188,10 @@ jobs:
       # from 22.6 on; the runner's own node may be older.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
-      - run: npm ci
+      - uses: ./.github/actions/bun
+        with: { member: losos-proxy }
       # Builds the module the handler tests load, then runs them.
-      - run: npm test
+      - run: bun run test
 
   # Android app support end to end (docs/android-apps.md), on the runner
   # itself: the x86_64 runner has KVM, which the Pixel needs and a VM test's
