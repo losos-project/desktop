@@ -28,8 +28,9 @@ printf '[containers]\ndevices = ["/dev/udmabuf"]\n' > "$OUT/udmabuf.conf"
 export CONTAINERS_CONF_OVERRIDE=$OUT/udmabuf.conf
 flatpak run --command=ls "$app" /dev/dri > "$OUT/card.txt" 2>> "$OUT/card.log" && grep -q '^renderD' "$OUT/card.txt" &&
   ok "an app has the card: $(xargs < "$OUT/card.txt")" || wrong "an app has no card: $(cat "$OUT/card.txt")"
-# zink draws on a processor, as the stand-in is, only when it is asked to.
-flatpak run --env=LIBGL_ALWAYS_SOFTWARE=1 --command=python3 "$app" "$data/in-app.py" opengl > "$OUT/opengl.txt" 2>> "$OUT/card.log"
+# The machine already has zink draw OpenGL as Vulkan. Software OpenGL would
+# make zink pick lavapipe, which is no card.
+flatpak run --command=python3 "$app" "$data/in-app.py" opengl > "$OUT/opengl.txt" 2>> "$OUT/card.log"
 grep -q 'zink.*Venus' "$OUT/opengl.txt" && ok "OpenGL is drawn on it: $(cat "$OUT/opengl.txt")" ||
   wrong "OpenGL is drawn by '$(cat "$OUT/opengl.txt")'"
 
