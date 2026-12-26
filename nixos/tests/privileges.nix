@@ -1,8 +1,9 @@
 # The part of the boot test about who may do what as root
 # (docs/privileges.md): alice, an administrator signed in at the desktop, is
 # refused by systemd itself and asked to authenticate by everything the OS
-# offers instead. A refusal where a question belongs is what left Settings'
-# switches dead, so the two are told apart here.
+# offers instead, except Settings' Network switches, which the person at the
+# screen may start without a password. A refusal where a question belongs is
+# what left Settings' switches dead, so the two are told apart here.
 ''
   with subtest("the system service administers the machine as its own user, and nothing else does"):
       machine.fail("command -v sudo")
@@ -29,7 +30,9 @@
       # pkcheck: 0 authorized, 1 refused, 2 needs authentication. The
       # service may manage units unasked; alice, an administrator, may not
       # herself, which is what kept run0 and `systemctl restart` from her,
-      # and must authenticate before the service does it for her.
+      # and must authenticate before the service does it for her. Settings'
+      # Network switches are the exception: the person at the screen may
+      # start those without a password.
       machine.succeed(
           "pkcheck --action-id org.freedesktop.systemd1.manage-units"
           " --process $(pgrep -x losos-systemd | head -1)"
@@ -44,6 +47,27 @@
           f" --detail verb restart --detail unit sshd.service --process {alice}"
       )
       assert status == 2, status
+      for unit in [
+          "losos-schizo@on.service",
+          "losos-schizo@off.service",
+          "losos-adblock-encrypted-dns@strict.service",
+      ]:
+          status, _ = machine.execute(
+              "pkcheck --action-id org.losos1.system.manage-units"
+              f" --detail verb start --detail unit {unit} --process {alice}"
+          )
+          assert status == 0, (unit, status)
+      status, _ = machine.execute(
+          "pkcheck --action-id org.losos1.system.manage-units"
+          " --detail verb start --detail unit losos-update-channel@weekly.service"
+          f" --process {alice}"
+      )
+      assert status == 2, status
+      # Homed users are not in /etc/group, so unix-group:wheel would name
+      # nobody and the dialog would ask for root. The admin rule names her.
+      rules = machine.succeed("cat /etc/polkit-1/rules.d/10-nixos.rules")
+      assert 'return ["unix-user:" + subject.user]' in rules, rules
+      machine.succeed("id -nG alice | grep -qw wheel")
       # pkexec, systemd's other services and udisks on the system's own
       # disks would be ways around all of it (admin-call.nix has every one).
       # The programs with a pkexec action of their own are refused as well,
@@ -79,9 +103,10 @@
           machine.succeed(f"systemctl show -p LoadState {unit}.service | grep -qx LoadState=loaded")
       # No agent answers for runuser's process, so being asked reads as
       # "needs an administrator to authenticate"; being refused does not.
+      # Network switches are granted only to the session on the seat, so
+      # runuser is still asked; update cadence and Secure Boot always are.
       for command in [
           "losos-schizo on",
-          "losos-system start losos-schizo@on",
           "losos-update-channel set weekly",
           "losos-secure-boot enroll",
       ]:

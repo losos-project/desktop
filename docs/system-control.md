@@ -20,10 +20,14 @@ the first call. It is `losos-system.service`, from
 [losos-project/common](https://github.com/losos-project/common)
 (`crates/system` and `modules/system-control`, which LosOS uses too), with
 this image's settings in `nixos/modules/system-control.nix`. The daemon asks
-polkit whether the caller is allowed. polkit asks an administrator, a member
-of `wheel`, to authenticate as themselves, either in derisk's dialog, as
+polkit whether the caller is allowed. Starting `losos-schizo@on|off` or
+`losos-adblock-encrypted-dns@…` from the session on the seat is allowed
+without a password. Everything else asks an administrator, a member of
+`wheel`, to authenticate as themselves, either in derisk's dialog, as
 [polkit and `losos-system`](sign-in.md#polkit-and-losos-system) shows, or on
-the terminal through `pkttyagent` when the session has no agent. The answer
+the terminal through `pkttyagent` when the session has no agent. The dialog
+names that person, not root: homed users are not in `/etc/group`, so the
+admin rule names a wheel member as `unix-user:` themselves. The answer
 counts for a few minutes, only for the same kind of command typed in the same
 terminal window. Only then does the daemon act, as `losos-system` and through
 systemd, and the journal records who asked for what.
@@ -59,4 +63,6 @@ The image's boot test, `nixos/tests/boot.nix`, runs `losos-system restart` as
 root. It checks that the daemon runs as `losos-system`, that `losos-system
 run` is not a command, and that the service cannot start the debug shell. It
 also asks polkit what it says to the service and to an administrator about
-managing units, both directly and through `losos-system`.
+managing units, both directly and through `losos-system`, and that the
+person at the screen may start schizo mode and encrypted DNS without a
+password.

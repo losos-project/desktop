@@ -8,7 +8,7 @@ It is off until you turn it on, at the top of the **Network** page in Settings
 or from a terminal:
 
 ```sh
-losos-schizo on       # or off; polkit asks for an administrator's password
+losos-schizo on       # or off; the person at the screen is not asked
 losos-schizo          # prints on or off
 losos-schizo status   # mode=, gateway= and tor= lines
 ```
