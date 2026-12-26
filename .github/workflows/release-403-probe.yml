@@ -1,0 +1,36 @@
+# Temporary, on this branch only: why the release API answers 403.
+name: release-403-probe
+on:
+  push:
+    branches: ["claude/release-403-probe-179824761116496"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      OLD: 0b60eb380b1ff00f6940c35345bfbe54ad2b47f9
+      P: claude/release-403-probe
+    steps:
+      - run: |
+          draft() {
+            if id=$(gh api "repos/$R/releases" -f tag_name="probe-$1" -f target_commitish="$2" -F draft=true --jq .id 2>&1); then
+              echo "draft $1: created"; gh api -X DELETE "repos/$R/releases/$id"
+            else echo "draft $1: refused: $id"; fi
+          }
+          drop() { gh api -X DELETE "repos/$R/git/refs/heads/$1" && echo "deleted $1"; }
+          draft main "$GITHUB_SHA"
+          draft before "$OLD"
+          if gh api "repos/$R/git/refs" -f ref="refs/heads/$P-api" -f sha="$OLD" --jq .ref; then
+            draft with-api-branch "$OLD"; drop "$P-api"
+          fi
+          git init -q x && cd x
+          url="https://x-access-token:$GH_TOKEN@github.com/$R"
+          git fetch -q --depth=1 "$url" "$OLD"
+          if git push "$url" "$OLD:refs/heads/$P-git"; then
+            draft with-git-branch "$OLD"; drop "$P-git"
+          fi
+          draft after "$OLD"
