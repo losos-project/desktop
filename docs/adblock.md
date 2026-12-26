@@ -110,9 +110,10 @@ so they are gone after a restart, and your own mode is never touched.
 
 The **Network** page in Settings offers the three modes under **Encrypted
 DNS**, with a line saying where names go, and greys the choice out while schizo
-mode or an edge forces the servers. From a terminal, an administrator changes
-the mode with `losos-system start losos-adblock-encrypted-dns@on`, `@strict` or
-`@off`, and `losos-adblock encrypted-dns status` shows it.
+mode or an edge forces the servers. The person at the screen can change the
+mode without a password, from Settings or with `losos-system start
+losos-adblock-encrypted-dns@on`, `@strict` or `@off`, and
+`losos-adblock encrypted-dns status` shows it.
 `losos.adblock.encryptedDns.mode` sets the OS default, and
 `/var/lib/losos-adblock/encrypted-dns` records your choice, and below it any
 servers of your own. The running forwarder notices a change within a second.
