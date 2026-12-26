@@ -158,6 +158,11 @@
             assert set(said["interfaces"].split()) <= {"lo", "dummy0"}, out
             assert said["earlier-runs"] == "0", out
 
+        with subtest("the Flatpak portal answers on the app's session bus"):
+            version = alice("flatpak run --command=portal-version org.losos.Probe").strip()
+            print(version)
+            assert version.isdigit() and int(version) >= 1, version
+
         with subtest("nothing of the machine outlives it"):
             left = alice("ls /run/user/60001/losos-app-machine /run/user/60001/.flatpak || true")
             assert not any(line.isdigit() for line in left.split()), left

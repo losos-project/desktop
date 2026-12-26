@@ -1,11 +1,14 @@
 //! Open files an app sends along with what it says.
 
-use std::io::{IoSliceMut, Read, Result};
+use std::io::{IoSlice, IoSliceMut, Read, Result, Write};
 use std::mem::MaybeUninit;
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 
-use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, recvmsg};
+use rustix::net::{
+    RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, SendAncillaryBuffer,
+    SendAncillaryMessage, SendFlags, recvmsg, sendmsg,
+};
 
 /// Reads an app's end of a connection and keeps the open files that come
 /// with the bytes. They come with the first byte of their message, so who
@@ -30,6 +33,30 @@ impl<'a> Files<'a> {
     /// Those received since this was last called.
     pub fn received(&mut self) -> Vec<OwnedFd> {
         std::mem::take(&mut self.received)
+    }
+
+    /// Writes `bytes`, and `files` with the first of them.
+    pub fn send(to: &UnixStream, bytes: &[u8], files: &[impl AsFd]) -> Result<()> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        if files.is_empty() {
+            return Write::write_all(&mut &*to, bytes);
+        }
+        if files.len() > Self::MOST {
+            return Err(std::io::Error::other("too many open files for one message"));
+        }
+        let files: Vec<_> = files.iter().map(AsFd::as_fd).collect();
+        let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(Self::MOST))];
+        let mut control = SendAncillaryBuffer::new(&mut space);
+        if !control.push(SendAncillaryMessage::ScmRights(&files)) {
+            return Err(std::io::Error::other("the open files did not fit"));
+        }
+        let sent = sendmsg(to, &[IoSlice::new(bytes)], &mut control, SendFlags::empty())?;
+        if sent < bytes.len() {
+            Write::write_all(&mut &*to, &bytes[sent..])?;
+        }
+        Ok(())
     }
 }
 
