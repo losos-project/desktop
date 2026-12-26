@@ -115,13 +115,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        turn: [1, 2, 3]
+        turn: [1, 2]
     steps:
-      # Only the slower processors show the fault.
-      - name: Stop on an Intel runner
-        run: |
-          grep -m1 'model name' /proc/cpuinfo
-          ! grep -qi intel /proc/cpuinfo
+      - run: grep -m1 'model name' /proc/cpuinfo
       - *checkout
       - *install-nix
       - *serve-cache

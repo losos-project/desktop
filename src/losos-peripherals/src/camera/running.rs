@@ -65,10 +65,7 @@ fn camera(socket: &Path, stop: &AtomicBool) -> io::Result<()> {
                 info!(label, "the camera is off");
             }
             (Some(from), true) => match from.next(&mut frame) {
-                Ok(true) => {
-                    info!("TRIAL frame");
-                    show(&video, &frame)?;
-                }
+                Ok(true) => show(&video, &frame)?,
                 Ok(false) => {}
                 Err(e) => {
                     warn!(label, error = %e, "the camera's stream ended");
