@@ -3,7 +3,7 @@
 # (docs/trust.md, "Keeping the pins current").
 #
 # `update` runs tools/update-lockfiles: flake.lock, every Cargo.lock and
-# package-lock.json, tools/update-packages for the custom packages' upstream
+# bun.lock, tools/update-packages for the custom packages' upstream
 # pins, the component inputs (derisk and mcsapi) to their repositories'
 # newest weekly releases, and the fixed-output hashes they move.
 #
