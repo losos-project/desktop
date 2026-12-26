@@ -23,6 +23,8 @@ writeText "install.bat" ''
   icacls "%DIR%\token" /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:R"
   netsh advfirewall firewall delete rule name="LosOS App Server" >nul 2>&1
   netsh advfirewall firewall add rule name="LosOS App Server" dir=in action=allow protocol=TCP localport=${guestPort}
+  rem The server is a Windows-subsystem program: started as itself, it has no
+  rem console. cmd.exe or powershell.exe around it would show one.
   schtasks /create /f /tn "LosOS App Server" /sc onlogon /rl highest /tr "\"%DIR%\windows-app-server.exe\""
   schtasks /run /tn "LosOS App Server"
   copy /y "%~dp0win7games.ps1" "%DIR%\win7games.ps1"

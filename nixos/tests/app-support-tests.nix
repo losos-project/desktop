@@ -13,6 +13,7 @@ in
   app-support-lifetime = run ./app-support-lifetime.nix;
   app-support-screen = run ./app-support-screen.nix;
   windows-keep = import ./windows-keep.nix { inherit pkgs; };
+  windows-guest-install = import ./windows-guest-install.nix { inherit pkgs; };
   macos-shared-folder = import ./macos-shared-folder.nix { inherit pkgs; };
   puredarwin-network = import ./puredarwin-network.nix { inherit pkgs; };
   guest-dns = import ./guest-dns.nix { inherit pkgs; };

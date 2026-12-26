@@ -80,6 +80,7 @@ let
     "losos-windows-installer"
     "macos-app-server"
     "windows-app-server"
+    "windows-console"
   ];
   programs =
     assert lib.assertMsg (lib.all (

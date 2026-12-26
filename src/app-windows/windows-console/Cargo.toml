@@ -1,0 +1,15 @@
+[package]
+name = "windows-console"
+version = "0.1.0"
+edition = "2021"
+
+# GetConsoleWindow and AttachConsole, so windows-app-server can forbid
+# unsafe and still know its console (docs/app-windows.md).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

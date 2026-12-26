@@ -124,7 +124,8 @@ At Windows' first sign-in `install.bat` copies the server and token into
 `%ProgramData%\LosOS App Server`, lets the server's port through Windows'
 firewall, and makes a scheduled task that starts the server at every
 sign-in with the account's highest rights, so windows of programs that run
-as administrator can be driven too. Run again, it replaces what it
+as administrator can be driven too. The server is a Windows-subsystem
+program, so that task opens no console window. Run again, it replaces what it
 installed. The server's port is forwarded to `127.0.0.1:7181` on
 this PC and nowhere else. macOS's container uses 7180.
 
