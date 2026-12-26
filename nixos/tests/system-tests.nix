@@ -35,6 +35,8 @@ in
   power = run ./power.nix;
   # An idle PC locks, but suspends only after a guest's setup.
   stay-awake = run ./stay-awake.nix;
+  # derisk's picker of an area opens without a graphics card.
+  portal-picker = run ./portal-picker.nix;
   # Skydive in a derisk session: typed and spoken requests, Stop in
   # the middle of one, and guide mode refusing input (skydive.nix).
   skydive = run ./skydive.nix;
