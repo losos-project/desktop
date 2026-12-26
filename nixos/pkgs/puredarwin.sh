@@ -83,10 +83,10 @@ run() {
 
   # passt rather than QEMU's `user`, whose guests reach every service on this
   # PC's 127.0.0.1 at 10.0.2.2. The addresses are `user`'s own. The one thing
-  # let through to this PC is DNS, at 10.0.2.3: the PC's resolver is itself on
-  # loopback, and passt offers the guest no other.
+  # let through to this PC is DNS: DHCP names 10.0.2.3, passt forwards those
+  # queries to resolved on loopback, and the guest still cannot reach it.
   local net=address=10.0.2.15,netmask=255.255.255.0,gateway=10.0.2.2,mtu=1500
-  net+=,map-host-loopback=none,dns-forward=10.0.2.3
+  net+=,map-host-loopback=none,dns=10.0.2.3,dns-forward=10.0.2.3,dns-host=127.0.0.53
 
   exec qemu-system-x86_64 -name PureDarwin -machine q35 "${cpu[@]}" \
     -m "$memory" -smp "$cores" -vga std -display none \
