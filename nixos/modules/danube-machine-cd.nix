@@ -25,7 +25,8 @@ let
 
   # What cloud-init runs, once, at the first boot. A shell script, so it is
   # one thing to read: the packages, the account, the browser, the guest
-  # machinery (docs/hypervisor.md, "Other distributions").
+  # machinery (docs/hypervisor.md, "The Danube machine"). The guest agent
+  # starts last, once that machinery is in place.
   userData = pkgs.writeText "user-data" ''
     #!/bin/bash
     set -euo pipefail
@@ -33,6 +34,13 @@ let
     cdpath=/run/losos-danube
     mkdir -p "$cdpath"
     mount -L cidata "$cdpath"
+
+    # Pacman's qemu-guest-agent package ships a udev rule that starts the
+    # unit as soon as the virtio serial port is there, which it already is.
+    # The host then treats the machine as ready and runs losos-guest-run,
+    # which this script has not installed yet. Mask it until the rest is
+    # in place; Arch's preset does not enable the unit on install.
+    systemctl mask qemu-guest-agent.service
 
     # WebKit is the distribution's prebuilt one, with the WPEPlatform API
     # and the headless platform Danube draws through. Its window is gpui,
@@ -45,7 +53,6 @@ let
       wayland libxkbcommon libxkbcommon-x11 libxcb libx11 \
       libseccomp aria2 xdg-dbus-proxy glib-networking \
       rust clang gcc pkg-config
-    systemctl enable --now qemu-guest-agent.service
 
     # The account whose apps the desktop shows, whose manager runs from
     # boot, as the LosOS guest's user does.
@@ -90,6 +97,8 @@ let
     EOF
     systemctl --global enable losos-waypipe.service
     loginctl enable-linger "$user"
+    systemctl unmask qemu-guest-agent.service
+    systemctl enable --now qemu-guest-agent.service
   '';
 
   metaData = pkgs.writeText "meta-data" ''

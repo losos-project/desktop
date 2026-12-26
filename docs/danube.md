@@ -56,7 +56,11 @@ The crates are in `src/danube/crates/`:
 
 The browser runs in the Danube machine and links Arch's `wpewebkit` package.
 This repository doesn't compile WebKit: nixpkgs packages only WebKitGTK, and a
-WPE build here would recompile on every nixpkgs bump.
+WPE build here would recompile on every nixpkgs bump. The host creates the
+machine at first boot and starts it when you open Danube. That first boot
+builds the browser in the machine, which takes several minutes; a too-early
+open says Danube could not start, and opening it again after a few minutes
+works ([The Danube machine](hypervisor.md#the-danube-machine)).
 
 ![Danube's main thread runs WebKit under GLib's loop and its window thread runs GPUI; two bounded channels carry commands one way and events and frames the other; each web process has its own sandbox; tabs and menus go to derisk over the agent socket and picked commands come back](images/danube.svg)
 
