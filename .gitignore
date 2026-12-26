@@ -26,3 +26,6 @@ __pycache__/
 *.key
 *.pem
 !nixos/keys/*.pem
+
+# What Bun installs from bun.lock.
+node_modules/

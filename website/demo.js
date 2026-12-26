@@ -2,7 +2,7 @@
 // runs: derisk's own GPUI apps compiled to WebAssembly by its
 // scripts/build-web.sh, in the folder DERISK_WEB names. Without that folder,
 // as in the offline copy (browsers load no WebAssembly from file:// URLs) and
-// in a plain `npm run build`, the site has neither the page nor a link to it.
+// in a plain `bun run build`, the site has neither the page nor a link to it.
 
 const fs = require('node:fs/promises');
 const path = require('node:path');

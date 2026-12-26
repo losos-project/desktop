@@ -40,34 +40,6 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
-  - package-ecosystem: "npm"
-    directories:
-      - "/proxy"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
-    rebase-strategy: "auto"
-    labels:
-      - "dependencies"
-      - "javascript"
-    commit-message:
-      prefix: "deps(npm)"
-    cooldown:
-      default-days: 3
-    groups:
-      npm-minor-patch:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
-      npm-major:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: ["major"]
-      npm-security:
-        applies-to: security-updates
-        patterns: ["*"]
-
   - package-ecosystem: "github-actions"
     directories:
       - "/"

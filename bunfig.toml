@@ -1,0 +1,6 @@
+[install]
+# Docusaurus loads packages it does not declare, which it finds only when all
+# packages are in one node_modules.
+linker = "hoisted"
+# A release has to be three days old, as in .github/dependabot.yml.
+minimumReleaseAge = 259200

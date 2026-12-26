@@ -12,9 +12,16 @@ name: docs
 on:
   push:
     branches: [main]
-    paths: [docs/**, website/**, .github/workflows/docs.yml]
+    paths: &paths
+      - docs/**
+      - website/**
+      - package.json
+      - bun.lock
+      - bunfig.toml
+      - .github/actions/bun/**
+      - .github/workflows/docs.yml
   pull_request:
-    paths: [docs/**, website/**, .github/workflows/docs.yml]
+    paths: *paths
   workflow_dispatch:
 
 # Read-only by default, because a pull request's run executes branch code. The
@@ -81,8 +88,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: website/package.json
-          cache: npm
-          cache-dependency-path: website/package-lock.json
       # The site's URL and base path, as Pages will serve it: the project path
       # under the owner's github.io, or a custom domain's root if one is set.
       # It fails when Pages is not set to deploy from GitHub Actions, which is
@@ -90,10 +95,10 @@ jobs:
       - id: pages
         if: env.PUBLISH == 'true'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - run: npm ci
-        working-directory: website
+      - uses: ./.github/actions/bun
+        with: { member: losos-desktop-docs }
       # The release index, the callouts and the offline copy's sections.
-      - run: npm test
+      - run: bun run test
         working-directory: website
       - if: needs.demo.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -102,7 +107,7 @@ jobs:
           path: ${{ runner.temp }}/derisk-web
       # Docusaurus fails the build on a link to a page or file that is not
       # there, so a page renamed in docs/ without its links breaks here.
-      - run: npm run build
+      - run: bun run build
         working-directory: website
         env:
           # The "Try it" page and its link are there only with this (demo.js).

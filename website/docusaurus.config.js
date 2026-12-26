@@ -6,7 +6,7 @@
 // the workflow takes the URL and base path from actions/configure-pages and
 // the repository from GITHUB_SERVER_URL and GITHUB_REPOSITORY, so a fork or a
 // renamed repository publishes to its own Pages site unchanged. Without them,
-// as in `npm start`, it serves at the root of localhost.
+// as in `bun run start`, it serves at the root of localhost.
 
 const path = require('node:path');
 const demo = require('./demo.js');

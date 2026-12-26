@@ -8,7 +8,8 @@
 # hours of rebuilding an image it cannot change. What a path can change is
 # known from where the flake reads it: the image is built from nixos/, src/,
 # the component inputs in flake.lock, and the flake itself, docs/
-# and website/ reach it only as losos-docs (nixos/pkgs/losos-docs.nix), and the rest of the tree
+# and website/ reach it only as losos-docs (nixos/pkgs/losos-docs.nix), as does
+# the Bun workspace at the root, and the rest of the tree
 # is CI, the proxy or text for people. A path not named below counts as the
 # image's, so a new directory is built until someone says otherwise here.
 #
@@ -64,6 +65,14 @@ else
         ;;
       docs/* | website/*)
         if [ "$event" = push ]; then image=true; else docs=true; fi
+        ;;
+      # The Bun workspace: losos-docs and proxy/ install from it.
+      package.json | bun.lock | bunfig.toml)
+        if [ "$event" = push ]; then image=true; else docs=true; fi
+        proxy=true
+        ;;
+      .github/actions/bun/*)
+        proxy=true
         ;;
       proxy/*)
         proxy=true

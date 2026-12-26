@@ -2,8 +2,8 @@
 # Re-fetch the fixed outputs this repository pins whose inputs changed, and
 # write the hash each one really has back into the .nix file that pins it.
 #
-# A pinned hash (a cargoHash, losos-docs' npm deps, a source archive) goes
-# stale when what it is fetched from changes: website/package-lock.json, a
+# A pinned hash (a cargoHash, losos-docs' packages, a source archive) goes
+# stale when what it is fetched from changes: bun.lock, a
 # component input's Cargo.lock, or nixpkgs' own fetcher. Nix does not notice
 # on a machine that still has the old output, because the old hash names the
 # same store path, so the build reuses it. Main went red that way once
@@ -13,7 +13,7 @@
 # and the hash it reports replaces the pinned one.
 #
 #   tools/nix-refresh-hashes --list > before.txt
-#   (update flake.lock, the Cargo.locks, the package-locks)
+#   (update flake.lock, the Cargo.locks, bun.lock)
 #   tools/nix-refresh-hashes before.txt
 #
 # Prints each rewritten file. A fetch that fails for another reason is tried
