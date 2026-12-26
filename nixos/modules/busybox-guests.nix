@@ -44,6 +44,13 @@ let
     falseProgram = "/bin/false";
   };
 
+  # Only root, which every machine's program runs as. OpenSSH's sftp-server
+  # and D-Bus stop when their user has no name.
+  accounts = {
+    "/etc/passwd" = pkgs.writeText "passwd" "root:x:0:0:root:/:/bin/sh\n";
+    "/etc/group" = pkgs.writeText "group" "root:x:0:\n";
+  };
+
   guest =
     { name, config, ... }:
     {
@@ -66,7 +73,9 @@ let
           );
           sysctl = kicksecure.sysctl // config.kicksecure.sysctl;
           files =
-            config.files // lib.optionalAttrs hardened { "/etc/modprobe.d/kicksecure.conf" = modprobeConf; };
+            accounts
+            // config.files
+            // lib.optionalAttrs hardened { "/etc/modprobe.d/kicksecure.conf" = modprobeConf; };
 
           modules = pkgs.makeModulesClosure {
             kernel = config'.system.modulesTree;
