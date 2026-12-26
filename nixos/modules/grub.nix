@@ -13,8 +13,8 @@
 # and the menu is NixOS's: the root is a tmpfs from fstab, the initrd
 # repartitions nothing, and nothing writes Limine or its menu to the ESP.
 #
-# A generation passes when the display manager is up (the health gate);
-# one that does not, within its tries, gives way to the last one that did.
+# A generation passes when the display manager is up and its login screen
+# appeared (the health gate); one that does not, within its tries, gives way to the last one that did.
 # GRUB here is unsigned: Secure Boot on this chain is a later change.
 {
   config,
@@ -55,8 +55,11 @@ in
 
     losos.common.bootAssessment = {
       enable = true;
-      # derisk-display-manager.service, by its alias (desktop.nix).
-      healthGate.units = [ "display-manager.service" ];
+      # derisk-display-manager.service, by its alias (display-manager.nix).
+      healthGate.units = [
+        "display-manager.service"
+        "losos-login-health.service"
+      ];
     };
 
     # Limine's units (limine.nix) would count UKIs GRUB never starts, write

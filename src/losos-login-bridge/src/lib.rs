@@ -7,7 +7,7 @@
 //! log in here with the same name and password:
 //!
 //! - the PAM module ([`pam`]) asks LosOS Login about the password at the
-//!   login screen, before pam_systemd_home does ([`login`]);
+//!   login screen, before `pam_systemd_home` does ([`login`]);
 //! - LosOS Login saying yes makes or updates the person's homed record
 //!   with that password ([`homed`]): their realm is the company's, which is
 //!   what marks a company account;
@@ -19,7 +19,11 @@
 //! homed keeps each home a LUKS volume whose key is the password, so the
 //! password has to reach homed as the person types it; nothing here keeps
 //! a copy.
+//!
+//! `losos-account` makes and changes the other accounts through the same
+//! homed code ([`account`], docs/users.md).
 
+pub mod account;
 pub mod homed;
 pub mod join;
 pub mod login;
@@ -38,8 +42,8 @@ pub const STATE_DIR: &str = "/var/lib/losos-login-bridge";
 pub const JOINED_FILE: &str = "/var/lib/losos-login-bridge/joined.json";
 /// The computer's own token for the box's people list
 /// (`GET /api/directory/people`), which joining got: root's alone, 0600.
-/// The sync pass also checks in for schizo mode with it, and `leave`
-/// deletes it with [`JOINED_FILE`].
+/// [`schizo`] is to check in with it too, and `leave` deletes it with
+/// [`JOINED_FILE`].
 pub const DIRECTORY_TOKEN_FILE: &str = "/var/lib/losos-login-bridge/directory-token";
 /// The join service's socket, which any local user may open; the service
 /// asks polkit about each caller.
@@ -94,6 +98,7 @@ impl From<ureq::Error> for Error {
 /// A user name both LosOS Login and homed take: what lososd allows
 /// (backend/src/people.rs, `validate_name`) narrowed to what homed allows,
 /// so no `.`, and at most 32 characters.
+#[must_use]
 pub fn valid_user_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())

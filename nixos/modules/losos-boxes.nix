@@ -57,10 +57,6 @@ in
       "libvirtd.service"
       "systemd-resolved.service"
     ];
-    # `virsh -r` asks libvirt which machine is at a connection's address,
-    # and what address its network gave it.
-    path = [ config.virtualisation.libvirtd.package ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.losos-boxes} relay";
       # libvirt's read-only socket and resolved's Varlink socket are both
@@ -98,18 +94,11 @@ in
       "libvirtd.service"
       "systemd-resolved.service"
     ];
-    path = [ config.virtualisation.libvirtd.package ];
-    environment = {
-      LIBVIRT_DEFAULT_URI = "qemu:///system";
-      # virsh keeps its own files under HOME, which is not root's here.
-      HOME = "/run/losos-boxes-wake";
-    };
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.losos-boxes} wake ${boxesMachine}";
       # resolved restarting ends a browse; the next run starts over.
       Restart = "on-failure";
       RestartSec = "10s";
-      RuntimeDirectory = "losos-boxes-wake";
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;
@@ -158,6 +147,9 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      # For the definition below, written as root: /run/losos-boxes is the
+      # relay's, which could leave a link there for root to follow.
+      RuntimeDirectory = "losos-boxes-dns";
     };
     script = ''
       xml=$(virsh net-dumpxml --inactive default)
@@ -168,9 +160,9 @@ in
       printf '%s\n' "$xml" |
         sed -e "0,/<network/s|<network|<network xmlns:dnsmasq='$ns'|" \
           -e "s|</network>|<dnsmasq:options><dnsmasq:option value='hostsdir=/run/losos-boxes/hosts'/></dnsmasq:options></network>|" \
-          >/run/losos-boxes/network.xml
-      virsh -q net-define /run/losos-boxes/network.xml
-      rm /run/losos-boxes/network.xml
+          >"$RUNTIME_DIRECTORY/network.xml"
+      virsh -q net-define "$RUNTIME_DIRECTORY/network.xml"
+      rm "$RUNTIME_DIRECTORY/network.xml"
       if [ "$(virsh -q net-info default | sed -n 's/^Active: *//p')" = yes ]; then
         if [ -z "$(virsh -q list --name)" ]; then
           virsh -q net-destroy default

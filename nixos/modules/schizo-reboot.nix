@@ -20,11 +20,37 @@
 }:
 
 let
-  # schizo.nix's own flag and target. Kept in step with it by hand; both
-  # are stable parts of that module's contract.
+  # schizo-host.nix's flag and schizo.nix's target. Kept in step with them by
+  # hand; both are stable parts of that module's contract.
   flag = "/var/lib/losos/schizo";
   # How often to reboot while schizo mode is on.
   every = "4h";
+
+  # Not `systemctl reboot`: logind refuses that, root's too, while any program
+  # of the person's holds a shutdown lock, and the next try is four hours
+  # away. A lock root holds is waited for: fwupd takes one while it writes
+  # firmware, and a reboot in the middle can leave a PC that never starts.
+  reboot = pkgs.writeShellApplication {
+    name = "losos-schizo-reboot";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.systemd
+    ];
+    text = ''
+      # What, who, why, mode, uid and pid of each lock.
+      root_holds() {
+        busctl --json=short call org.freedesktop.login1 /org/freedesktop/login1 \
+          org.freedesktop.login1.Manager ListInhibitors |
+          jq --exit-status '[.data[0][] | select(.[3] == "block" and .[4] == 0
+            and (.[0] | split(":") | index("shutdown")))] | length > 0' > /dev/null
+      }
+      if root_holds; then
+        echo "root holds a shutdown lock; the reboot waits until it is released"
+        while root_holds; do sleep 5; done
+      fi
+      systemctl start --no-block --job-mode=replace-irreversibly reboot.target
+    '';
+  };
 in
 {
   config = {
@@ -33,14 +59,16 @@ in
     # wanted regardless, and a kernel parameter cannot follow a runtime flag.
     boot.kernelParams = [ "init_on_free=1" ];
 
-    # The reboot itself: a plain `systemctl reboot`. DefaultDependencies stay
-    # on, so it queues behind a clean shutdown rather than cutting units off.
+    # The reboot itself: the target `systemctl reboot` reaches, so units are
+    # shut down cleanly rather than cut off. Part of schizo mode's target, so
+    # one that waits is dropped when the mode is turned off.
     systemd.services.losos-schizo-reboot = {
       description = "Schizo mode: reboot to wipe RAM";
+      partOf = [ "losos-schizo.target" ];
       unitConfig.ConditionPathExists = flag;
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${pkgs.systemd}/bin/systemctl reboot";
+        ExecStart = lib.getExe reboot;
       };
     };
 

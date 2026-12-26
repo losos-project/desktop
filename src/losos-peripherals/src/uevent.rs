@@ -7,8 +7,12 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::mem;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, OwnedFd};
+
+use nix::errno::Errno;
+use nix::sys::socket::{
+    bind, recvfrom, socket, AddressFamily, NetlinkAddr, SockFlag, SockProtocol, SockType,
+};
 
 /// One event: `ACTION`, `DEVPATH`, `SUBSYSTEM`, `DEVTYPE` and the rest.
 #[derive(Debug, Default)]
@@ -16,11 +20,28 @@ pub struct Event(pub HashMap<String, String>);
 
 impl Event {
     pub fn get(&self, key: &str) -> &str {
-        self.0.get(key).map(String::as_str).unwrap_or("")
+        self.0.get(key).map_or("", String::as_str)
+    }
+
+    /// The name in sysfs of the USB device it is about, such as `1-2`, if it
+    /// is about one.
+    #[must_use]
+    pub fn usb_device(&self) -> Option<&str> {
+        (self.get("SUBSYSTEM") == "usb" && self.get("DEVTYPE") == "usb_device")
+            .then(|| self.get("DEVPATH").rsplit('/').next())?
+    }
+
+    /// Whether `next` failed because the kernel had more events than there
+    /// was room for while nobody read them. Those are lost; the ones that
+    /// follow are still good.
+    #[must_use]
+    pub fn lost(error: &io::Error) -> bool {
+        error.raw_os_error() == Some(Errno::ENOBUFS as i32)
     }
 
     /// Parses one message: `action@devpath`, then `KEY=value` strings, each
     /// ended by a NUL.
+    #[must_use]
     pub fn parse(msg: &[u8]) -> Option<Event> {
         let mut parts = msg.split(|&b| b == 0).filter(|p| !p.is_empty());
         let head = std::str::from_utf8(parts.next()?).ok()?;
@@ -37,68 +58,37 @@ impl Event {
 pub struct Socket(OwnedFd);
 
 impl Socket {
+    /// Listens to the kernel's own events.
+    ///
+    /// # Errors
+    /// When the kernel does not give the socket.
     pub fn open() -> io::Result<Socket> {
-        let fd = unsafe {
-            libc::socket(
-                libc::AF_NETLINK,
-                libc::SOCK_DGRAM | libc::SOCK_CLOEXEC,
-                libc::NETLINK_KOBJECT_UEVENT,
-            )
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        let mut a: libc::sockaddr_nl = unsafe { mem::zeroed() };
-        a.nl_family = libc::AF_NETLINK as libc::sa_family_t;
+        let fd = socket(
+            AddressFamily::Netlink,
+            SockType::Datagram,
+            SockFlag::SOCK_CLOEXEC,
+            SockProtocol::NetlinkKObjectUEvent,
+        )?;
         // Group 1: the kernel's own events (2 is udev's re-sends).
-        a.nl_groups = 1;
-        let r = unsafe {
-            libc::bind(
-                fd.as_raw_fd(),
-                &a as *const _ as *const libc::sockaddr,
-                mem::size_of::<libc::sockaddr_nl>() as libc::socklen_t,
-            )
-        };
-        if r < 0 {
-            return Err(io::Error::last_os_error());
-        }
+        bind(fd.as_raw_fd(), &NetlinkAddr::new(0, 1))?;
         Ok(Socket(fd))
     }
 
     /// The next event the kernel sent.
+    ///
+    /// # Errors
+    /// When some were lost ([`Event::lost`]), or the socket failed.
     pub fn next(&self) -> io::Result<Event> {
         let mut buf = vec![0u8; 16 * 1024];
         loop {
-            let mut from: libc::sockaddr_nl = unsafe { mem::zeroed() };
-            let mut len = mem::size_of::<libc::sockaddr_nl>() as libc::socklen_t;
-            let n = unsafe {
-                libc::recvfrom(
-                    self.0.as_raw_fd(),
-                    buf.as_mut_ptr().cast(),
-                    buf.len(),
-                    0,
-                    &mut from as *mut _ as *mut libc::sockaddr,
-                    &mut len,
-                )
+            let (n, from) = match recvfrom::<NetlinkAddr>(self.0.as_raw_fd(), &mut buf) {
+                Err(Errno::EINTR) => continue,
+                received => received?,
             };
-            if n < 0 {
-                let e = io::Error::last_os_error();
-                match e.kind() {
-                    io::ErrorKind::Interrupted => continue,
-                    // ENOBUFS: events were dropped while the router was
-                    // busy; the ones that follow are still good.
-                    _ if e.raw_os_error() == Some(libc::ENOBUFS) => {
-                        tracing::warn!("missed device events");
-                        continue;
-                    }
-                    _ => return Err(e),
-                }
-            }
-            if from.nl_pid != 0 {
+            if from.is_none_or(|from| from.pid() != 0) {
                 continue;
             }
-            if let Some(ev) = Event::parse(&buf[..n as usize]) {
+            if let Some(ev) = Event::parse(&buf[..n]) {
                 return Ok(ev);
             }
         }
@@ -118,6 +108,7 @@ mod tests {
         assert_eq!(ev.get("ACTION"), "add");
         assert_eq!(ev.get("DEVTYPE"), "usb_device");
         assert_eq!(ev.get("MISSING"), "");
+        assert_eq!(ev.usb_device(), Some("1-2"));
     }
 
     #[test]

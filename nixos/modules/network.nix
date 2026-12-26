@@ -12,7 +12,7 @@
 # state files, two daemons for what NetworkManager does alone, and every app
 # that asks whether it is online (GLib, the portal, Flatpaks) asks
 # NetworkManager.
-{ ... }:
+{ lib, ... }:
 
 {
   networking = {
@@ -31,6 +31,12 @@
       settings.connection."connection.mdns" = 2;
     };
 
+    # NetworkManager runs wpa_supplicant over D-Bus, and no networks are kept
+    # in a file of its own. With nothing configured here, NixOS has root make
+    # that file at every start, in a folder wpa_supplicant's account owns and
+    # could leave a link in. One line, here the default, is enough to stop it.
+    wireless.extraConfig = "update_config=0";
+
     # systemd has no packet filter, so this is the one piece of networking that
     # is not NetworkManager's or systemd's. nftables rather than the iptables
     # default, because libvirt's own rules are nftables here too.
@@ -48,7 +54,7 @@
 
   # resolved answers mDNS and LLMNR for the whole machine, on the links
   # NetworkManager turns them on for above. DNS over TLS where the network's
-  # server offers it; adblock.nix turns it off for its forwarder.
+  # server offers it; adblock-forwarder.nix turns it off for its forwarder.
   services.resolved = {
     enable = true;
     settings.Resolve = {
@@ -57,6 +63,26 @@
       LLMNR = true;
     };
   };
+
+  # NixOS lets members of `networkmanager` do everything NetworkManager asks
+  # polkit about. Joining and changing networks is what the group is for; the
+  # computer's name, DNS for every network, and NetworkManager's own settings
+  # are an administrator's, so these ask as they would without the group.
+  # First, so that it answers before NixOS's rule.
+  security.polkit.extraConfig = lib.mkBefore ''
+    polkit.addRule(function (action, subject) {
+      var administrators = [
+        "org.freedesktop.NetworkManager.settings.modify.hostname",
+        "org.freedesktop.NetworkManager.settings.modify.global-dns",
+        "org.freedesktop.NetworkManager.reload",
+        "org.freedesktop.NetworkManager.checkpoint-rollback",
+      ];
+      if (administrators.indexOf(action.id) >= 0) {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+      }
+      return polkit.Result.NOT_HANDLED;
+    });
+  '';
 
   # timesyncd is NixOS's default already and is left as the default, not
   # restated: a VM sets it off at the same priority to use the host's clock.

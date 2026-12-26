@@ -50,26 +50,10 @@ let
     run losos-vm-call serve ${toString ports.remove} losos-filesd remove
   '';
 
-  sftp = pkgs.writeShellScript "losos-shares-sftp" ''
-    exec ${lib.getExe pkgs.losos-vm-call} call shares-sftp "$LOSOS_FILES_NAME"
-  '';
-
-  sharesHost = pkgs.writeShellApplication {
-    name = "losos-shares-host";
-    runtimeInputs = [
-      pkgs.losos-vm-call
-      pkgs.sshfs
-      pkgs.fuse3
-      pkgs.gnugrep
-      pkgs.coreutils
-      pkgs.systemd
-      pkgs.util-linux
-    ];
-    text =
-      builtins.replaceStrings
-        [ "@machine@" "@sftp@" "@list@" "@state@" ]
-        [ name "${sftp}" "shares-list" "/run/losos-shares" ]
-        (builtins.readFile ./losos-files-host.sh);
+  sharesHost = import ./losos-files-host.nix {
+    inherit lib pkgs;
+    machine = name;
+    kind = "shares";
   };
 
   # `losos-shares add|remove|list|eject`, for Settings and a terminal. Adding
@@ -79,32 +63,9 @@ let
     name = "losos-shares";
     runtimeInputs = [
       pkgs.losos-vm-call
-      pkgs.systemd
       pkgs.coreutils
     ];
-    text = ''
-      usage() {
-        echo "usage: losos-shares list" >&2
-        echo "       losos-shares add <name> <smb://|nfs://|davs://...> (user and password on stdin, one per line)" >&2
-        echo "       losos-shares remove|eject <name>" >&2
-        exit 2
-      }
-      case ''${1:-} in
-        list) exec losos-vm-call call shares-list ;;
-        add)
-          [ $# -eq 3 ] || usage
-          systemctl start losos-shares-wanted.service
-          for _ in $(seq 120); do
-            losos-vm-call call shares-list >/dev/null 2>&1 && break
-            sleep 1
-          done
-          exec losos-vm-call call shares-add "$2" "$3"
-          ;;
-        remove) [ $# -eq 2 ] || usage; exec losos-vm-call call shares-remove "$2" ;;
-        eject) [ $# -eq 2 ] || usage; exec losos-vm-call call shares-eject "$2" ;;
-        *) usage ;;
-      esac
-    '';
+    text = builtins.readFile ./losos-shares.sh;
   };
 in
 {

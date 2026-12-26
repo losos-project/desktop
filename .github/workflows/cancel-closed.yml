@@ -6,16 +6,28 @@
 # requests wait. A merge is built again on main, and a closed one is not
 # built at all, so there is nothing a late result could be needed for.
 #
-# Only ci and docs are stopped: they are the long ones, and a run of any
-# other workflow has finished or is about to. And only those of the commit it
-# closed with: this can wait for a runner long enough for the branch to be
-# the next pull request's. The branch's name reaches the shell only through
-# the environment.
+# The `concurrency` group below stops ci: it is the one ci.yml runs that pull
+# request in, and entering it cancels the run that is in it. GitHub does that
+# as soon as the pull request closes. The job has to wait for a runner first,
+# behind the very runs it is there to stop: on 25 December, 14 of these
+# waited while merged pull requests held the runners.
+#
+# The job stops what the group does not: docs, and a ci run from before the
+# two shared a group. A run of any other workflow has finished or is about
+# to. It takes only those of the commit it closed with: it can wait long
+# enough for the branch to be the next pull request's. The branch's name
+# reaches the shell only through the environment.
 name: cancel closed
 
 on:
   pull_request:
     types: [closed]
+
+# A pull request opened again starts a ci run in this group, which cancels
+# this one if it still waits.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

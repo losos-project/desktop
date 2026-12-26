@@ -110,21 +110,37 @@ so they are gone after a restart, and your own mode is never touched.
 
 The **Network** page in Settings offers the three modes under **Encrypted
 DNS**, with a line saying where names go, and greys the choice out while schizo
-mode or an edge forces the servers. From a terminal,
-`losos-adblock encrypted-dns on|strict|off|status` changes or shows the mode.
+mode or an edge forces the servers. From a terminal, an administrator changes
+the mode with `losos-system start losos-adblock-encrypted-dns@on`, `@strict` or
+`@off`, and `losos-adblock encrypted-dns status` shows it.
 `losos.adblock.encryptedDns.mode` sets the OS default, and
-`/var/lib/losos-adblock/encrypted-dns` records your choice: the mode on the
-first line, then optionally your own servers, one per line, which replace the
-OS's. An administrator can change the mode without a root shell with
-`losos-system start losos-adblock-encrypted-dns@on`, `@strict` or `@off`, which
-asks for the password. The running forwarder notices within a second.
+`/var/lib/losos-adblock/encrypted-dns` records your choice, and below it any
+servers of your own. The running forwarder notices a change within a second.
+
+An administrator can also use other servers, written as above. Once there is
+one, the OS's are no longer asked:
+
+```sh
+losos-adblock server add tls://dns.example.org 192.0.2.53
+losos-adblock server                                  # your own servers
+losos-adblock server remove tls://dns.example.org
+```
 
 ## Lists
 
 `losos.adblock.lists` names the lists by https URL or absolute path. The
 defaults are EasyList, EasyPrivacy, AdGuard's DNS filter and Peter Lowe's
-list. Adblock Plus syntax, hosts files and plain domain lists all work. A
-user can add more, one per line, in `/var/lib/losos-adblock/lists`.
+list. Adblock Plus syntax, hosts files and plain domain lists all work. An
+administrator can add more, by their https address:
+
+```sh
+losos-adblock list add https://lists.example.org/more.txt
+losos-adblock list                                    # the lists you added
+losos-adblock list remove https://lists.example.org/more.txt
+```
+
+Each change downloads and compiles the lists again, which takes a moment. A
+list marked `(not downloaded)` blocks nothing yet: check its address.
 
 `losos-adblock-update.timer` fetches the lists two minutes after boot and
 then daily, and compiles both halves. It sends `If-None-Match`, so an
@@ -132,23 +148,34 @@ unchanged list is not downloaded again. If a list fails to download, it keeps
 the last good copy.
 
 > [!TIP]
-> `losos-adblock update` does the same by hand, and
-> `losos-adblock check NAME...` says whether a name is blocked and by which
-> rule.
+> `losos-system start losos-adblock-update` does the same by hand, after asking
+> for an administrator's password, and `losos-adblock check NAME...` says
+> whether a name is blocked and by which rule.
 
 ## Exceptions
 
-`losos.adblock.allow` and `/var/lib/losos-adblock/allow` list domains that
-are never blocked, along with their subdomains, whatever the lists say. In
-the browser, nothing on their pages is blocked either. The lists' own `@@`
-exceptions apply in both halves too.
+`losos.adblock.allow` lists domains that are never blocked, along with their
+subdomains, whatever the lists say. In the browser, nothing on their pages is
+blocked either. The lists' own `@@` exceptions apply in both halves too.
+
+When something you need is blocked, an administrator can add its domain:
+
+```sh
+losos-adblock allow add shop.example.com
+losos-adblock allow                                   # the domains you added
+losos-adblock allow remove shop.example.com
+```
+
+The image allows the hosts its updates come from (`update.nix`): `github.com`,
+`githubusercontent.com` and the site with the release index. A list that
+blocks one of them therefore cannot stop updates.
 
 ## Files
 
 | Path | What |
 | --- | --- |
 | `/etc/losos-adblock/lists`, `allow` | From the module |
-| `/var/lib/losos-adblock/lists`, `allow` | The user's additions |
+| `/var/lib/losos-adblock/own-lists`, `allow` | The lists and exceptions people added |
 | `/etc/losos-adblock/encrypted-dns`, `encrypted-dns-default` | Encrypted DNS's servers and default mode, from the module |
 | `/var/lib/losos-adblock/encrypted-dns` | The person's encrypted DNS mode, and servers of their own |
 | `/var/lib/losos-adblock/lists/` | The fetched copies |

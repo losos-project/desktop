@@ -95,69 +95,7 @@
       system = "x86_64-linux";
       forSystem = f: { ${system} = f nixpkgs.legacyPackages.${system}; };
 
-      # strverscmp(3) orders this the way time does, which is what
-      # systemd-sysupdate needs from a version: a later commit compares greater.
-      # A dirty tree reuses the last commit's date, so a local build never
-      # claims to be newer than the release it was built from.
-      version =
-        let
-          d = self.lastModifiedDate or "19700101000000";
-        in
-        "${lib.substring 0 8 d}.${lib.substring 8 6 d}";
-
-      # A hosted proxy (proxy/) to update from and ping, when there is one.
-      # Without it the images update from GitHub Releases through the
-      # documentation site's index (nixos/modules/update-source.nix) and
-      # send no ping.
-      proxyUrl = builtins.getEnv "LOSOS_PROXY_URL";
-
-      # The cadence CI builds for: `nightly` (ci.yml), or `weekly`, `monthly` or
-      # `yearly` (cadence.yml). Empty outside Actions: options.nix's nightly.
-      channel = builtins.getEnv "LOSOS_CHANNEL";
-
-      # The repository CI runs in and releases to; outside Actions, options.nix's.
-      releaseRepo = builtins.getEnv "GITHUB_REPOSITORY";
-
-      # The GitHub App the installer reports a failed install with
-      # (docs/installer.md), a CI variable; empty elsewhere, so no report.
-      reportClientId = builtins.getEnv "LOSOS_REPORT_CLIENT_ID";
-
-      # What the images built for release take from the proxy's URL, which
-      # is a repository variable in CI rather than anything written here.
-      proxySettings =
-        lib.optionalAttrs (proxyUrl != "") {
-          losos.ping.url = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/ping";
-        }
-        // lib.optionalAttrs (releaseRepo != "") {
-          losos.release.repository = lib.mkDefault releaseRepo;
-        }
-        // lib.optionalAttrs (channel != "") {
-          losos.channel = lib.mkDefault channel;
-        }
-        // lib.optionalAttrs (reportClientId != "") {
-          losos.report.clientId = lib.mkDefault reportClientId;
-        };
-
-      desktop = lib.nixosSystem {
-        modules = [
-          self.nixosModules.default
-          proxySettings
-          {
-            # Use nixpkgs' standard glibc platform so its stock package
-            # closures can substitute from cache.nixos.org.
-            nixpkgs.hostPlatform = system;
-            losos.version = lib.mkDefault version;
-          }
-          (
-            { config, ... }:
-            lib.optionalAttrs (proxyUrl != "") {
-              # The image's update source and the artifact published to the
-              # proxy must agree.
-              losos.update.baseUrl = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/updates/${config.losos.channel}/${config.losos.arch.name}/";
-            }
-          )
-        ];
-      };
+      desktop = import ./nixos/desktop.nix { inherit self lib system; };
 
       inherit (self.nixosConfigurations.losos-desktop-x86_64) config;
     in
@@ -183,6 +121,11 @@
           # The channel URL is compiled in, as in the UKI.
           windows-installer = build.windowsInstaller;
           losos-desktop-sign = self.legacyPackages.${system}.losos-desktop-sign;
+          # logo.png, which docs/images/logo.png is a copy of.
+          logo = import ./nixos/branding/logo.nix {
+            inherit (desktop) pkgs;
+            inherit (common.lib.branding) salmon;
+          };
           uki = build.uki;
           toplevel = build.toplevel;
           # Packages of their own (derisk, ...) are reached
@@ -198,162 +141,8 @@
       # here and the same package in the image are one store path.
       legacyPackages = forSystem (_: desktop.pkgs);
 
-      checks = forSystem (
-        pkgs:
-        {
-          # Building the toplevel evaluates every module and every assertion in
-          # them, which is most of what can go wrong in a configuration.
-          toplevel = self.packages.${system}.toplevel;
-        }
-        # Each program's own test suite runs as part of its build.
-        // lib.genAttrs [
-          "losos-installer"
-          "losos-report"
-          "losos-hardware"
-          "losos-home-disks"
-          "losos-peripherals"
-          "losos-gaming"
-          "losos-focus"
-          "losos-power"
-          "losos-security"
-          "losos-swap"
-          "losos-windows-installer"
-          "derisk"
-          "losos-adblock"
-          "losos-backup"
-          "losos-boxes"
-          "losos-machine-labels"
-          "losos-login-bridge"
-          "losos-tokens"
-        ] (name: self.legacyPackages.${system}.${name})
-        // {
-          # No source file passes 200 lines (tools/check-lines).
-          line-limit = import ./tools/check-lines { inherit pkgs self; };
-          # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
-          losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
-          # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
-          limine-menu = import ./nixos/tests/limine-menu.nix { inherit pkgs; };
-          # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
-          storage = import ./nixos/tests/storage.nix { inherit pkgs common self; };
-        }
-        # The image itself, started under QEMU. This and every VM test below
-        # needs KVM, which the test driver asks for, so a builder without it
-        # refuses rather than running for hours.
-        // import ./nixos/tests/boot-tests.nix { inherit self pkgs; }
-        // {
-          # losos-system asks for a password, and losos-vpn works, without root.
-          admin-call = pkgs.testers.runNixOSTest (import ./nixos/tests/admin-call.nix { inherit common; });
-          # Driver choice from facter's report (hardware.nix, nvidia.nix).
-          hardware = pkgs.testers.runNixOSTest (import ./nixos/tests/hardware.nix { inherit common; });
-          # hibernate is gone with hibernate.nix: the locked-down kernel
-          # refuses to hibernate (kernel-hardening.nix).
-          # The start-up sound plays, and backwards at shutdown (boot-sound.nix).
-          boot-sound = pkgs.testers.runNixOSTest ./nixos/tests/boot-sound.nix;
-          # LosOS boxes, one announcing _losos._tcp and one from before
-          # that, found over mDNS and offered as applications (losos-boxes.nix).
-          losos-boxes = pkgs.testers.runNixOSTest ./nixos/tests/losos-boxes.nix;
-          # A real LosOS box, from the commit the losos client is pinned to,
-          # beside the desktop: found by its announcement, signed in to with
-          # losos, and backed up to (losos-box.nix).
-          losos-box = pkgs.testers.runNixOSTest ./nixos/tests/losos-box.nix;
-          # losos-machine makes a machine from the guest template, which boots, lists
-          # its apps and sends an app's window to the host over vsock (machines.nix).
-          machines = pkgs.testers.runNixOSTest ./nixos/tests/machines.nix;
-          # A red machine reaches the host's DHCP and DNS and the internet and
-          # nothing else, and the others only their own label's machines and
-          # the LosOS boxes machine (machine-labels.nix).
-          machine-labels = pkgs.testers.runNixOSTest ./nixos/tests/machine-labels.nix;
-          # LosOS inside virt-manager, on libvirt's own addresses (libvirt.nix).
-          nested-network = pkgs.testers.runNixOSTest ./nixos/tests/nested-network.nix;
-          # Encrypted DNS: names over HTTPS and no plain query leaving while
-          # it is on, failing closed when the server is gone (adblock.nix).
-          encrypted-dns = pkgs.testers.runNixOSTest ./nixos/tests/encrypted-dns.nix;
-          # A security key and a smart card reader on the host, used from a
-          # machine's half of the relay over vsock's loopback (tokens.nix).
-          tokens = pkgs.testers.runNixOSTest ./nixos/tests/tokens.nix;
-          # Signing in with an eID card: homed enrols the certificate that
-          # may decrypt and logs a person in with the PIN, through the
-          # relay and the eID machine's half, with SoftHSM for the card
-          # (eid-signin.nix).
-          eid-signin = pkgs.testers.runNixOSTest ./nixos/tests/eid-signin.nix;
-          # USB devices plugged into sys-usb's controller wake it and reach
-          # their machines, and it sleeps again after (peripherals.nix).
-          peripherals = pkgs.testers.runNixOSTest ./nixos/tests/peripherals.nix;
-          # The network and files machines under load: downloads, DNS and
-          # nmcli through the network machine, schizo mode cutting the host
-          # off, the machine destroyed and started again; drives copied to
-          # and ejected from the files machine (service-machines.nix).
-          service-machines = pkgs.testers.runNixOSTest ./nixos/tests/service-machines.nix;
-          # The portal machine: a host app's request starts it, an app in
-          # another machine gets a copy of the file picked for it and saves
-          # it back to the host, and it stops when idle (portal-machine.nix).
-          portal-machine = pkgs.testers.runNixOSTest ./nixos/tests/portal-machine.nix;
-          # Opening the Agent starts the person's own machine, whose window
-          # reaches the host from its address, whose home is its own
-          # encrypted disk, kept across starts, and whose tools channel their
-          # session answers (agent.nix).
-          agent-machine = pkgs.testers.runNixOSTest ./nixos/tests/agent-machine.nix;
-          # A Flatpak app opened by its launcher runs in a libkrun machine of
-          # its own, and what the Flatpak machine had comes to the host once
-          # (flatpak-apps.nix).
-          flatpak-apps = pkgs.testers.runNixOSTest ./nixos/tests/flatpak-apps.nix;
-          flatpak-leave-machine = pkgs.testers.runNixOSTest ./nixos/tests/flatpak-leave-machine.nix;
-          # Schizo mode: the kill switch before the network, the host's,
-          # its names' and a machine's connections through the Tor gateway
-          # to a Tor network of the test's own, and nothing out with the
-          # gateway down (schizo.nix).
-          schizo = pkgs.testers.runNixOSTest ./nixos/tests/schizo.nix;
-          # derisk-terminal draws in software with no GPU and through GL when
-          # asked, and both show its text and Nerd Font icons (terminal.nix).
-          terminal = pkgs.testers.runNixOSTest ./nixos/tests/terminal.nix;
-          # A person's backups reach a Nextcloud and a Forgejo laid out as a
-          # LosOS box lays them out, files to one and a repository to the
-          # other, then again after changes (backup.nix).
-          backup = pkgs.testers.runNixOSTest ./nixos/tests/backup.nix;
-          # Company accounts: a computer joined to a LosOS box's LosOS Login
-          # (Authelia), the first login making each person's homed record,
-          # refusals, the offline fallback to homed and a password changed
-          # at the box (company.nix).
-          company = pkgs.testers.runNixOSTest ./nixos/tests/company.nix;
-          # Windows app support's containers and macOS app support's question.
-          windows-apps = pkgs.testers.runNixOSTest ./nixos/tests/windows-apps.nix;
-          macos-apps = pkgs.testers.runNixOSTest ./nixos/tests/macos-apps.nix;
-          # What the guests in them download outlasts a network that is gone.
-          container-download = pkgs.testers.runNixOSTest ./nixos/tests/container-download.nix;
-          # An idle PC locks, but suspends only after such a setup.
-          stay-awake = pkgs.testers.runNixOSTest ./nixos/tests/stay-awake.nix;
-          # The games machine's template lists both launchers, so the palette
-          # offers them before the machine has ever run (games-machine.nix).
-          games-machine =
-            let
-              templates = config.system.build.machineTemplates;
-            in
-            pkgs.runCommand "losos-games-machine-apps" { } ''
-              apps=${templates}/share/losos/machines/losos-games.apps
-              grep -qxP 'losos-epic\tEpic Games Launcher' "$apps"
-              grep -qP '^com\.heroicgameslauncher\.hgl\tHeroic Games Launcher$' "$apps"
-              touch $out
-            '';
-          # The gaming machine without a card to give it: the card refused
-          # for want of an IOMMU, a boot that carries on, and a definition
-          # libvirt's schema accepts with nothing on it that says virtual
-          # machine (gaming.nix).
-          gaming = pkgs.testers.runNixOSTest ./nixos/tests/gaming.nix;
-          # Focus mode as a game turns it on: gamemoderun in a session freezes
-          # the background slices and stops what focus stops, and the game
-          # exiting or its player logging out undoes it (focus.nix).
-          focus = pkgs.testers.runNixOSTest ./nixos/tests/focus.nix;
-          # Power saving on battery: the unit a boot on battery would run
-          # takes a machine through battery and back through AC, and every
-          # setting powertop changed is back as it was (power.nix).
-          power = pkgs.testers.runNixOSTest ./nixos/tests/power.nix;
-          # Skydive in a derisk session: typed and spoken requests, Stop in
-          # the middle of one, and guide mode refusing input (skydive.nix).
-          skydive = pkgs.testers.runNixOSTest ./nixos/tests/skydive.nix;
-        }
-        # The installer ISO under UEFI, legacy BIOS and Secure Boot.
-        // import ./nixos/tests/installer-tests.nix { inherit self pkgs; }
-      );
+      # In ./nixos/tests, a file for each subject.
+      checks = forSystem (pkgs: import ./nixos/tests { inherit self pkgs common; });
 
       # VM tests that need the internet, which the sandbox `checks` build
       # in has none of. CI's android-desktop job builds each one's driver
@@ -368,34 +157,9 @@
       apps = forSystem (
         pkgs:
         let
-          vm = pkgs.writeShellApplication {
-            name = "losos-desktop-vm";
-            runtimeInputs = [
-              pkgs.qemu
-              pkgs.coreutils
-            ];
-            # A writable copy, grown to a size first boot can lay a whole disk
-            # out on: repart needs room for slot B, root, /home and swap, and
-            # refuses a disk under about 51G with two 16G /usr slots.
-            text = ''
-              disk=''${LOSOS_DISK:-losos-desktop.qcow2}
-              vars=''${disk%.qcow2}-efivars.fd
-              if [ ! -e "$disk" ]; then
-                qemu-img create -f qcow2 -F qcow2 -b ${config.system.build.qcow2} "$disk" 64G
-              fi
-              # The firmware's variable store is per machine and writable.
-              # Limine records which loader started and which partition
-              # the boot came from (LoaderInfo, LoaderDevicePartUUID).
-              if [ ! -e "$vars" ]; then
-                install -m 0644 ${pkgs.OVMF.variables} "$vars"
-              fi
-              exec qemu-system-x86_64 -machine q35,accel=kvm:tcg \
-                -drive if=pflash,format=raw,readonly=on,file=${pkgs.OVMF.firmware} \
-                -drive if=pflash,format=raw,file="$vars" \
-                -m 4096 -smp 4 \
-                -device virtio-vga -device virtio-net-pci,netdev=n0 -netdev user,id=n0 \
-                -drive if=virtio,file="$disk" "$@"
-            '';
+          vm = import ./nixos/run-vm.nix {
+            inherit pkgs;
+            inherit (config.system.build) qcow2;
           };
         in
         {

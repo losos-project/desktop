@@ -5,6 +5,7 @@
 /// would have to escape. Account names on this OS never need it (homed and
 /// accounts.nix take `[a-z_][a-z0-9_-]*`), and polkit's rule in focus.nix
 /// compares the unit with the caller's name as it is.
+#[must_use]
 pub fn instance(user: &str) -> Option<String> {
     let mut chars = user.chars();
     let first = chars.next()?;
@@ -17,6 +18,7 @@ pub fn instance(user: &str) -> Option<String> {
 /// running or starting, in the order systemd printed them. Blocks are
 /// separated by an empty line; a unit that does not exist prints
 /// `ActiveState=inactive` and so is left out.
+#[must_use]
 pub fn running(show: &str) -> Vec<String> {
     show.split("\n\n")
         .filter_map(|block| {
@@ -71,6 +73,6 @@ mod tests {
 
     #[test]
     fn nothing_listed_is_nothing_running() {
-        assert!(running("").is_empty());
+        assert_eq!(running(""), [""; 0]);
     }
 }

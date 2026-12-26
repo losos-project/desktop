@@ -34,8 +34,10 @@ page and `nmcli` in a terminal work as usual.
   one network to another.
 - Schizo mode. The host plugs sys-net into the Tor gateway's two networks and
   tells it the mode. sys-net then sends everything from the host to the gateway
-  and nothing else out. At boot it forwards nothing until it has applied the
-  mode.
+  and nothing else out, and nothing at all while the gateway's link is missing.
+  At boot it forwards nothing until it has applied the mode, which it does
+  before any card joins a network, so in schizo mode each has a random MAC
+  address from the start.
 
 ## Settings and nmcli
 
@@ -93,9 +95,12 @@ or WireGuard endpoint resolves to is private or on one of the PC's networks.
 sys-net enrols its WireGuard key at the exit and brings up a tunnel,
 `losos-edge`. Traffic from the host and its machines then uses a routing table
 whose only way out is the tunnel. The PC's own networks stay reachable, for
-printers and LosOS boxes. While the tunnel is down, or the edge refuses the
-account, that traffic goes nowhere, like a VPN kill switch, and `losos-edge`
-says why. Once the tunnel is up, names go to Quad9 through it. Until then
+printers and LosOS boxes, if their addresses are private ones; a network that
+gives the PC an address in a public range does not get that range's traffic
+([VPN](vpn.md), "How it works"). While the tunnel is down, or the edge refuses
+the account, that traffic goes nowhere, like a VPN kill switch, and `losos-edge`
+says why. sys-net's firewall holds it to the tunnel from the moment sys-net
+starts. Once the tunnel is up, names go to Quad9 through it. Until then
 sys-net asks the network's DNS servers, which is how it finds the edge. The key
 never leaves sys-net's state disk.
 
@@ -114,8 +119,9 @@ fail rather than leave through a Tor exit.
 With a [VPN](vpn.md) set, sys-net joins sys-vpn's two networks and hands it
 everything that would have left through the cards: the host's and machines'
 connections, or in schizo mode the Tor gateway's. sys-vpn's uplink then leaves
-the way the host's would have, through the edge if one is set. While sys-vpn is
-missing, those connections go nowhere.
+the way the host's would have, through the edge if one is set. From before
+sys-net starts until the VPN is turned off, those connections go nowhere while
+sys-vpn is missing.
 
 ## Staying up
 
@@ -132,11 +138,12 @@ must cut the host off), and the machine destroyed mid-download.
 
 | Piece | Where |
 | --- | --- |
-| The machine, the host's links, nmcli, schizo mode | `nixos/modules/network-machine.nix` |
+| The machine, and what losos-netd reads there | `nixos/modules/network-machine.nix`, `network-machine-netd.nix` |
+| The host's links and DNS, nmcli, schizo mode | `nixos/modules/network-machine-links.nix`, `network-machine-dns.nix`, `network-machine-calls.nix`, `network-machine-schizo.nix`, `schizo-hold.nix` |
 | Handing PCI devices to a machine | `nixos/modules/passthrough.nix`, `losos-passthrough.sh` |
 | BusyBox machines and the host's modules in them | `nixos/modules/busybox-guests.nix`, `busybox-host-kernel.nix` |
 | Booting and following service machines | `nixos/modules/service-machines.nix` |
 | The machine's program | `src/losos-netd` |
-| The edge it leaves through, the host's half | `nixos/modules/edge-exit.nix`, `src/losos-netd/src/edge.rs`, `edge_run.rs`, `dnssd.rs` |
+| The edge it leaves through, the host's half | `nixos/modules/edge-exit.nix`, `src/losos-netd/src/edge.rs`, `edge_run.rs`, `guard.rs`, `dnssd.rs` |
 | Routing through sys-vpn ([VPN](vpn.md)) | `src/losos-netd/src/vpn.rs`, `nixos/modules/vpn.nix` |
 | Host-to-machine calls | `src/losos-vm-call`, `nixos/modules/vm-call.nix` |

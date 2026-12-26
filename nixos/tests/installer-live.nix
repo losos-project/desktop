@@ -47,6 +47,16 @@ let
       }
     );
   };
+
+  # A release key of the test's own, and the medium's check on it.
+  releaseKey = pkgs.runCommand "release-key" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+    mkdir $out
+    openssl genpkey -algorithm ed25519 -out $out/private.pem
+    openssl pkey -in $out/private.pem -pubout -out $out/public.pem
+  '';
+  releaseSigned = pkgs.callPackage ../pkgs/losos-release-signed.nix {
+    keys = [ "${releaseKey}/public.pem" ];
+  };
 in
 pkgs.runCommand "installer-live-check"
   {
@@ -54,12 +64,13 @@ pkgs.runCommand "installer-live-check"
       pkgs.gnupg
       pkgs.jq
       pkgs.nix
+      pkgs.openssl
     ];
   }
   ''
     # The sandbox has no writable /run or /etc, and its store is not the
     # medium's.
-    sed -e "s|/run/losos-installer|$PWD/run|g" -e "s|/etc/systemd|$PWD|g" \
+    sed -e "s|/run/losos-installer|$PWD/run|g" -e "s|/etc/systemd|$PWD|g" -e "s|/etc/losos|$PWD|g" \
       ${pkgs.lib.getExe livepatch} > livepatch
     export NIX_STATE_DIR=$PWD/state NIX_REMOTE=$PWD/medium
     mkdir run medium
@@ -71,6 +82,9 @@ pkgs.runCommand "installer-live-check"
     done
     gpg --homedir update --batch --export > import-pubring.pgp
 
+    # This medium carries the release key too.
+    ln -s ${pkgs.lib.getExe releaseSigned} release-signed
+
     # Makes $BUNDLE as CI publishes it, its manifest changed by the jq
     # program $2 and signed with the key $3.
     publish() {
@@ -79,6 +93,7 @@ pkgs.runCommand "installer-live-check"
       cp ${bundle}/export.nar.zst "$BUNDLE"
       jq "$2" ${bundle}/manifest.json > "$BUNDLE/manifest.json"
       gpg --homedir "$3" --batch --detach-sign --output "$BUNDLE/manifest.json.gpg" "$BUNDLE/manifest.json"
+      openssl pkeyutl -sign -inkey ${releaseKey}/private.pem -rawin -in "$BUNDLE/manifest.json" -out "$BUNDLE/manifest.json.sig"
     }
     untouched() {
       [ ! -e run/session.env ] && [ ! -e medium/nix/store ] && [ ! -e run/livepatch-work ]
@@ -97,6 +112,13 @@ pkgs.runCommand "installer-live-check"
 
     echo "== signed with another key"
     publish other-key . other
+    refused
+
+    echo "== without the release key's signature, or with another's"
+    publish no-release-key . update
+    rm "$BUNDLE/manifest.json.sig"
+    refused
+    head -c 64 /dev/zero > "$BUNDLE/manifest.json.sig"
     refused
 
     echo "== a manifest changed after it was signed"

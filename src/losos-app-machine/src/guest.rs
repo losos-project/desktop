@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use miette::{Context, IntoDiagnostic, Result, bail};
+use rustix::mount::{MountFlags, mount, mount_bind};
+use vsock::{VsockAddr, VsockStream};
 
 use crate::bridge::Bridge;
-use crate::machine::Place;
+use crate::folders::Place;
 use crate::port::Port;
 use crate::spawner::Spawner;
 use crate::tool::{Reason, Tool, Tools};
@@ -47,6 +49,9 @@ impl Guest {
         if let Err(error) = Spawner::from_environment()?.install() {
             tracing::warn!(%error, "the app cannot start sandboxed programs of its own");
         }
+        if ports.contains(&Port::Start) {
+            Self::wait()?;
+        }
         let status = self
             .app(&ports, uid, gid)?
             .args(run)
@@ -59,25 +64,38 @@ impl Guest {
             .map_or(ExitCode::FAILURE, ExitCode::from))
     }
 
+    /// Until the host holds the network, for an app nobody has asked for.
+    fn wait() -> Result<()> {
+        let host = VsockAddr::new(vsock::VMADDR_CID_HOST, Port::Start.number());
+        let mut start = VsockStream::connect(&host).into_diagnostic()?;
+        let told = std::io::copy(&mut start, &mut std::io::sink());
+        told.into_diagnostic().wrap_err("waiting to start")?;
+        Ok(())
+    }
+
     /// Memory for what need not outlive the machine, and the documents the
-    /// person gave the app where the portal says they are.
+    /// person gave the app where the portal says they are. By system calls:
+    /// a program takes long to start here, and `mount` would five times.
     fn mount(&self) -> Result<()> {
         for (folder, mode) in [
-            (Path::new("/tmp"), "mode=1777"),
-            (Path::new("/var/tmp"), "mode=1777"),
-            (Path::new("/dev/shm"), "mode=1777"),
-            (&self.runtime, "mode=0700"),
+            (Path::new("/tmp"), c"mode=1777"),
+            (Path::new("/var/tmp"), c"mode=1777"),
+            (Path::new("/dev/shm"), c"mode=1777"),
+            (&self.runtime, c"mode=0700"),
         ] {
             Self::make_folder(folder)?;
-            let tmpfs = ["-t", "tmpfs", "-o", mode, "tmpfs"].map(Path::new);
-            self.tools.mount(&tmpfs, folder)?;
+            mount("tmpfs", folder, "tmpfs", MountFlags::empty(), mode)
+                .into_diagnostic()
+                .wrap_err_with(|| format!("mounting {}", folder.display()))?;
         }
         let documents = Path::new(Place::Documents.path());
         if let Some(app) = std::env::var_os("LOSOS_APP_MACHINE_APP").filter(|_| documents.exists())
         {
             let folder = self.runtime.join("doc/by-app").join(app);
             Self::make_folder(&folder)?;
-            self.tools.mount(&["--bind".as_ref(), documents], &folder)?;
+            mount_bind(documents, &folder)
+                .into_diagnostic()
+                .wrap_err("mounting the documents")?;
         }
         Ok(())
     }
@@ -93,7 +111,8 @@ impl Guest {
     fn bridge(&self, ports: &[Port]) -> Result<()> {
         for &port in ports {
             let path = match port {
-                Port::Windows => continue,
+                // The bridge of the bus asks for it.
+                Port::Windows | Port::Secret | Port::Start => continue,
                 Port::Bus => self.runtime.join("bus"),
                 Port::Sound => self.runtime.join("pulse/native"),
             };
@@ -137,7 +156,8 @@ impl Guest {
             command = Command::new(unshare);
             command.args(rest);
         }
-        command.env(
+        // The host's drivers, for the card's side there. An app has its own.
+        command.env_remove("VK_DRIVER_FILES").env(
             "DBUS_SESSION_BUS_ADDRESS",
             format!("unix:path={}/bus", self.runtime.display()),
         );

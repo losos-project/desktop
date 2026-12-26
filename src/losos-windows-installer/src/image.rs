@@ -6,9 +6,7 @@
 //! variable have no stand-in; docs/windows-installer.md says what that
 //! leaves untested.
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
 
@@ -17,6 +15,10 @@ use crate::fat;
 use crate::guid::{Guid, types};
 use crate::install::{EspFile, Target};
 use crate::layout::{Plan, Region};
+
+mod sfdisk;
+
+use sfdisk::sfdisk;
 
 #[derive(Debug, Clone)]
 pub struct Entry {
@@ -36,40 +38,11 @@ pub struct Image {
     esp_created: Vec<String>,
 }
 
-fn sfdisk(args: &[&str], path: &Path, input: Option<&str>) -> Result<String> {
-    let mut child = Command::new("sfdisk")
-        .args(args)
-        .arg(path)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .into_diagnostic()
-        .wrap_err("could not run sfdisk")?;
-    if let Some(text) = input {
-        child
-            .stdin
-            .take()
-            .expect("piped")
-            .write_all(text.as_bytes())
-            .into_diagnostic()?;
-    }
-    let out = child.wait_with_output().into_diagnostic()?;
-    if !out.status.success() {
-        bail!(
-            "sfdisk {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    String::from_utf8(out.stdout).into_diagnostic()
-}
-
 impl Image {
+    /// Opens the disk image at `path` and reads its partition table.
+    ///
+    /// # Errors
+    /// When the image cannot be read or written, or has no GPT.
     pub fn open(path: &Path) -> Result<Image> {
         let json = sfdisk(&["--json"], path, None)?;
         let value: serde_json::Value = serde_json::from_str(&json).into_diagnostic()?;
@@ -112,6 +85,9 @@ impl Image {
 
     /// The free space directly behind the largest Microsoft basic data
     /// partition, which is where shrinking C: leaves it.
+    ///
+    /// # Errors
+    /// When there is no such partition.
     pub fn free_behind_windows(&self) -> Result<Region> {
         let windows = self
             .entries
@@ -147,7 +123,7 @@ impl Target for Image {
     fn add_partitions(&mut self, plan: &Plan) -> Result<()> {
         self.saved = Some(sfdisk(&["--dump"], &self.path, None)?);
         let s = self.sector;
-        let script: String = plan
+        let script = plan
             .partitions()
             .iter()
             .map(|p| {
@@ -165,7 +141,8 @@ impl Target for Image {
                     bits.join(",")
                 )
             })
-            .collect();
+            .collect::<Vec<_>>()
+            .concat();
         sfdisk(
             &["--append", "--no-reread", "--no-tell-kernel", "-q"],
             &self.path,

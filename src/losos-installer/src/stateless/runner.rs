@@ -39,7 +39,7 @@ impl Console {
         let line = argv.join(" ");
         self.say(format!("$ {line}"));
         let fail = |why: String| Error::Command(line.clone(), why);
-        let (exe, args) = argv
+        let (program, rest) = argv
             .split_first()
             .ok_or_else(|| fail("empty command".into()))?;
         let stdin = match input {
@@ -51,8 +51,8 @@ impl Console {
             self.path,
             std::env::var("PATH").unwrap_or_default()
         );
-        let mut child = Command::new(exe)
-            .args(args)
+        let mut child = Command::new(program)
+            .args(rest)
             .env("PATH", path)
             .env("SYSTEMD_COLORS", "0")
             .stdin(stdin)

@@ -26,7 +26,7 @@ the two `/usr` slots and rollback work the same way on both.
 Limine draws its own menu. The `limine.conf` that `losos-limine-menu` writes
 asks for:
 
-- the salmon, `limine/salmon.png` on the ESP, centred
+- the logo, `limine/salmon.png` on the ESP, centred
   (`wallpaper_style: centered`) on the dark ground (`backdrop: 0a0e12`);
 - the terminal and interface colours of the same palette, with "LosOS
   Desktop" as the branding line at the top;
@@ -38,35 +38,38 @@ Each entry is named "LosOS Desktop `<version>`", which is the line in the
 menu and the comment under it. A version that used up its tries says so in
 that name. Limine's own help line offers the arrow keys, Enter to boot,
 `E` to edit an entry, `B` for a blank entry and, on UEFI, `S` for the
-firmware's setup.
+firmware's setup. With Secure Boot on it offers neither `E` nor `B`.
 
 UEFI Limine reads `EFI/BOOT/limine.conf` or `EFI/losos/limine.conf`, the
 file beside the EFI program it was started from, and those copies do not
 set `serial: yes`. On UEFI that option skips the graphical terminal whenever
 the firmware has a serial port, which is every QEMU OVMF run and many
-servers, and the menu is then text with no salmon. BIOS Limine does not
+servers, and the menu is then text with no logo. BIOS Limine does not
 look beside the EFI program. It reads `/limine.conf`, where serial stays
 on, and it still draws the graphical menu.
 
 The menu, the splash systemd-stub shows while the kernel loads, and the
-Plymouth splash all come from one picture: the coho salmon that LosOS itself
-boots behind, cut out of a NOAA Fisheries photo. It lives in
-[losos-project/common](https://github.com/losos-project/common)
-(`modules/branding/art/`, with its credit), the flake's `common` input, whose
-branding module draws every picture from it at build time, on the dark
-palette that derisk and LosOS's WebUI share. Replace that one file and all
-of them change, on both systems.
+Plymouth splash all show the logo: the 🖥️ emoji with a coho salmon in front
+of the monitor. `nixos/branding/logo.nix` puts it together at build time from
+Noto's drawing of the emoji (`monitor.svg` beside it) and the salmon that
+LosOS itself boots behind, cut out of a NOAA Fisheries photo. The salmon
+lives in [losos-project/common](https://github.com/losos-project/common)
+(`modules/branding/art/`, with its credit), the flake's `common` input. Its
+branding module takes the logo as `losos.common.branding.mark` and draws the
+still pictures from it, on the dark palette that derisk and LosOS's WebUI
+share. LosOS keeps the salmon alone.
 
-- **Limine**'s wallpaper is `limine/salmon.png`, the salmon common fits into
-  a 640x420 box (`art.framed`).
-- **systemd-stub** shows the UKI's `.splash`, the salmon and the name on
+- **Limine**'s wallpaper is `limine/salmon.png`, the logo common fits into a
+  640x420 box (`art.framed`). The file is still named after the logo's
+  salmon, so that an update replaces the picture on a disk installed before.
+- **systemd-stub** shows the UKI's `.splash`, the logo and the name on
   black, centred while the kernel and initrd load. That keeps the screen
   from going dark between the boot loader and Plymouth. `nixos/modules/splash.nix` sets
   it up.
-- **Plymouth**, scripted in `nixos/branding/splash.script`, shows the salmon
-  swimming in the middle of the screen, with "LosOS Desktop is starting"
-  under it and a line that grows as the boot goes on. The swim is 16 frames
-  drawn at build time from the same picture. A wave runs from head to tail,
+- **Plymouth**, scripted in `nixos/branding/splash.script`, shows the logo
+  in the middle of the screen, its salmon swimming in front of its monitor,
+  with "LosOS Desktop is starting" under it and a line that grows as the boot
+  goes on. The swim is 16 frames drawn at build time from the same salmon. A wave runs from head to tail,
   one stroke a second, and the fish rises and sinks a little. A password
   prompt or a question takes the caption's place. At shutdown the caption
   says "is restarting" or "is shutting down". Plymouth runs from the initrd
@@ -78,12 +81,12 @@ of them change, on both systems.
   it into a dot that opens the screen, as the launch film shows. Esc shows
   the boot log.
 
-![Plymouth while the system starts: the salmon, "LosOS Desktop is starting" and the progress line in the accent colour under it](images/boot-splash.png)
+![Plymouth while the system starts: the salmon swimming in front of the monitor, "LosOS Desktop is starting" and the progress line in the accent colour under it](images/boot-splash.png)
 
 The start has a sound too, the launch film's closing three seconds, which
 are the two bars under its end card, in `nixos/branding/end-track.flac`. It
 plays as soon as the kernel finds a sound card, while Plymouth still shows
-the salmon. At shutdown or restart it plays backwards, after the sessions
+the logo. At shutdown or restart it plays backwards, after the sessions
 and the login screen have closed, under Plymouth's "is shutting down"
 screen. `nixos/modules/boot-sound.nix` does this. No PipeWire runs at either
 moment, so the sound goes straight to ALSA's default card at whatever volume
@@ -194,8 +197,8 @@ While systemd-boot is what started the machine, `losos-limine-bless` and
 
 ## The menu
 
-`losos-limine-menu` (`nixos/modules/limine-menu.sh` and
-`limine-menu-write.sh`) writes the menu. It runs on the disk when the image
+`losos-limine-menu` (`nixos/modules/limine-menu.sh`,
+`limine-menu-entries.sh` and `limine-menu-write.sh`) writes the menu. It runs on the disk when the image
 and the installer write it, at every boot and shutdown through
 `losos-limine-menu.service`, after a trial or a bless renames a UKI, and
 after `losos-limine-update`. It looks for
@@ -215,14 +218,18 @@ kernel and initrd with the command line described above. `if_fw_type` makes
 Limine show only the entries for the firmware it is running on.
 `/limine.conf` is the BIOS copy. `EFI/BOOT/limine.conf` and
 `EFI/losos/limine.conf` are the UEFI copy. The list of UKIs is the same;
-only the serial line differs. An uncounted UKI has an empty try field in
+only the serial lines and the picture's hash differ, and Limine shows no
+picture without a hash while Secure Boot is on.
+An uncounted UKI has an empty try field in
 the scan. The fields are separated with `|`, because a tab would drop that
 empty field and the entry's path would name the wrong file.
 
 The menu's editor is on (`editor_enabled: yes`). `E` opens the highlighted
 entry's lines, `protocol`, `path` and, on a BIOS entry, `cmdline`, and
 F10 or Ctrl+X starts the edited entry for that one boot. A UEFI entry has no
-command line of its own: it starts the UKI with the one built into it.
+command line of its own: it starts the UKI with the one built into it. With
+[Secure Boot](secure-boot.md#while-secure-boot-is-on) on, Limine keeps the
+editor off and starts EFI programs only.
 
 ## Boot counting
 
@@ -239,13 +246,22 @@ file or keep a count, so userspace keeps it in the file name:
   `systemd-bless-boot.service`, it is ordered after `boot-complete.target`.
   It renames the version that started to `losos-desktop_<v>.efi`, which
   counts as blessed, and rewrites the menu again.
+- `losos-login-health.service` holds `boot-complete.target` back until a
+  login screen, or a session, has been on the screen for ten seconds, which
+  derisk's display manager records in `/run/derisk-dm/on-screen`. A version
+  whose login screen has not appeared after five minutes is not blessed. A PC
+  with no display connected passes after 30 seconds, and so does one on
+  which no version has shown a login screen yet, after the five minutes. It
+  does not restart the PC: each start uses a try, and after the third the
+  older version is the default. It cannot see a login screen that runs but
+  draws nothing.
 - A UKI that runs out of tries keeps the name `losos-desktop_<v>+0-3.efi`,
   the name systemd-boot gives an entry that used up its tries. The menu puts
   it after the others, so the older version is the default again.
 
 ![A new UKI arrives with +3-0 in its name, three tries; each start uses one; reaching boot-complete.target blesses it, and running out of tries leaves it as +0-3, after the older version in the menu](images/boot-counting.svg)
 
-Both find this version's UKI by its file name, `losos-desktop_<v>.efi` or
+The trial and the bless find this version's UKI by its file name, `losos-desktop_<v>.efi` or
 `losos-desktop_<v>+*.efi`. The menu's entry title is not that name, so
 `LoaderEntrySelected` is not either. `losos.uki=` is still on a BIOS boot's
 command line. A `grubenv` from a GRUB disk is not read, and

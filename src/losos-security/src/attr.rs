@@ -73,6 +73,7 @@ pub struct Attr {
 }
 
 impl Attr {
+    #[must_use]
     pub fn to_dbus(&self) -> HashMap<String, OwnedValue> {
         let mut map: HashMap<String, OwnedValue> = HashMap::new();
         let mut insert = |key: &str, value: Value<'_>| {

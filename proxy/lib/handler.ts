@@ -4,63 +4,18 @@
 // runtime and under `node --test` with a fake registry (test/handler.test.ts).
 // Nothing here chooses what a path means; it asks the module.
 
+import type { Core } from "./core.ts";
 import type { Env } from "./env.ts";
+import { ping } from "./ping.ts";
+
+export { bind, type Core } from "./core.ts";
 
 const REGISTRY = "https://ghcr.io";
 const MANIFEST = "application/vnd.oci.image.manifest.v1+json";
 const TITLE = "org.opencontainers.image.title";
 
-// What src/lib.rs exports. Each decision takes a string and returns one, both
-// passed through linear memory; the result is a pointer and a length packed
-// into one i64.
-interface Exports {
-  memory: WebAssembly.Memory;
-  alloc(length: number): number;
-  free(ptr: number, length: number): void;
-  plan(ptr: number, length: number): bigint;
-  pick(ptr: number, length: number): bigint;
-  narinfo(ptr: number, length: number): bigint;
-  ping(ptr: number, length: number): bigint;
-  policy(ptr: number, length: number): bigint;
-}
-
-export interface Core {
-  plan(path: string): string;
-  pick(input: string): string;
-  narinfo(input: string): string;
-  ping(input: string): string;
-  policy(input: string): string;
-}
-
-type Call = "plan" | "pick" | "narinfo" | "ping" | "policy";
-
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 export type Handler = (request: Request) => Promise<Response>;
-
-// Wrap an instantiated losos_proxy.wasm in the three calls it exports.
-export function bind(instance: WebAssembly.Instance): Core {
-  const wasm = instance.exports as unknown as Exports;
-  const encoder = new TextEncoder();
-  const decoder = new TextDecoder();
-  const call = (name: Call, input: string): string => {
-    const bytes = encoder.encode(input);
-    const ptr = wasm.alloc(bytes.length);
-    new Uint8Array(wasm.memory.buffer, ptr, bytes.length).set(bytes);
-    const packed = wasm[name](ptr, bytes.length);
-    const outPtr = Number(packed >> 32n);
-    const outLen = Number(packed & 0xffffffffn);
-    const out = decoder.decode(new Uint8Array(wasm.memory.buffer, outPtr, outLen));
-    wasm.free(outPtr, outLen);
-    return out;
-  };
-  return {
-    plan: (path: string) => call("plan", path),
-    pick: (input: string) => call("pick", input),
-    narinfo: (input: string) => call("narinfo", input),
-    ping: (input: string) => call("ping", input),
-    policy: (input: string) => call("policy", input),
-  };
-}
 
 // One entry of an OCI manifest's layer list.
 interface Layer {
@@ -89,101 +44,6 @@ async function token(fetchImpl: Fetch, repository: string, env: Env): Promise<st
   const response = await fetchImpl(url, { headers });
   if (!response.ok) throw new Error(`token: ${response.status}`);
   return ((await response.json()) as { token: string }).token;
-}
-
-// A ping body is two short lines; anything much longer is not one.
-const PING_MAX = 512;
-
-// The request's body as text, or null when it is longer than `max` bytes:
-// declared so, or found so while reading, which stops at once.
-async function bounded(request: Request, max: number): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > max || !request.body) return declared > max ? null : "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    all.set(chunk, at);
-    at += chunk.length;
-  }
-  return new TextDecoder().decode(all);
-}
-
-// `id` keyed with the proxy's secret, when it has one: HyperLogLog hashes
-// with a public function, so an id could otherwise be chosen to count as
-// many; chosen through a key no one has, it cannot.
-async function keyed(secret: string | undefined, id: string): Promise<string> {
-  if (!secret) return id;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(id)));
-  return Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// One /ping: count the id, then answer with the policy. Counting is
-// best-effort: a store that is down or missing still gets the client its
-// policy, from whatever count there is. No address, header or timestamp of
-// the request is stored; Redis holds only the month's HyperLogLog, from
-// which no id can be read back.
-async function ping(core: Core, env: Env, fetchImpl: Fetch, request: Request): Promise<Response> {
-  const json = (status: number, body: string) =>
-    new Response(body, {
-      status,
-      headers: { "content-type": "application/json", "cache-control": "no-store" },
-    });
-  const body = await bounded(request, PING_MAX);
-  if (body === null) return json(413, '{"error":"too long"}');
-  const date = new Date().toISOString().slice(0, 10);
-  // Vercel's edge network names the request's country; only the code goes
-  // on, to decide whether the EU's rules apply. The address does not.
-  const country = request.headers.get("x-vercel-ip-country") || "";
-  const verdict = core.ping(`${date}\n${country}\n${body}`);
-  if (!verdict.startsWith("count ")) {
-    return json(400, JSON.stringify({ error: verdict.slice("bad ".length) }));
-  }
-  const [, plainId, region, adds, reads] = verdict.split(" ");
-  const id = await keyed(env.PING_KEY, plainId);
-
-  const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
-  const token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
-  let [monthly, daily] = ["", ""];
-  if (url && token) {
-    const add = adds.split(",").map((pair) => pair.split("="));
-    try {
-      const response = await fetchImpl(`${url.replace(/\/$/, "")}/pipeline`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify([
-          ...add.map(([key]) => ["PFADD", key, id]),
-          ...add.map(([key, keep]) => ["EXPIRE", key, keep]),
-          ...reads.split(",").map((key) => ["PFCOUNT", key]),
-        ]),
-      });
-      if (response.ok) {
-        const results = (await response.json()) as { result?: number }[];
-        const [month, lastMonth, today, yesterday] = results.slice(-4).map((r) => Number(r?.result) || 0);
-        // The month and the day that just started have barely been
-        // counted, so each size is the larger of it and the one before.
-        monthly = String(Math.max(month, lastMonth));
-        daily = String(Math.max(today, yesterday));
-      }
-    } catch {
-      // Counted next time; the policy below still goes out.
-    }
-  }
-  const settings = [env.CHOICE_SCREENS || "auto", region, env.CHOICE_SCREENS_AT || "", env.CHOICE_SCREENS_DAILY_AT || ""];
-  return json(200, core.policy([...settings, monthly, daily].join("\n")));
 }
 
 // Build the request handler. `env` is read as described on Env.

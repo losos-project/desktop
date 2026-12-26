@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Boot the VM tests listed in vm-tests.txt (tools/ci-list-checks), one at a
-# time, in the time the job has left. A test that fails is a warning and a line
-# in the job summary; ci.yml says why it is no more.
+# Boot one slice of the VM tests (vm-tests.txt.<n>, made by the "Pick this
+# runner's half" step), one at a time, in the time the job has left. A test that
+# fails is a warning and a line in the job summary; ci.yml says why it is no
+# more.
 #
 # A test that was not tried fails the job, after the others have had their
 # turn: its test machine did not build, the time ran out, or the disk was full.
@@ -14,11 +15,17 @@
 # runner's disk, which lost the job and every later test's result. The next
 # test's driver is built before anything is dropped, so tests that boot the
 # same disks share them.
+#
+# A runner GitHub loses can take the whole log with it, and the warnings. So
+# each result, and every ten seconds the memory, disk and load with the test
+# that was on, also go to $RUNNER_TEMP/vm-results, which ci.yml uploads after
+# each slice.
 set -uo pipefail
 
+slice="${1:?usage: ci-vm-tests <n>}"
 system="${SYSTEM:?}"
 minutes="${JOB_MINUTES:?}"
-list=vm-tests.txt
+list="vm-tests.txt.$slice"
 driver="${RUNNER_TEMP:?}/vm-driver"
 log="$RUNNER_TEMP/vm-test.log"
 # 20 minutes stay, for the summary to be written before the job runs out.
@@ -26,7 +33,35 @@ ends=$(($(cat "$RUNNER_TEMP/job-started") + (minutes - 20) * 60))
 # Below this many GB free, what is dead goes.
 room=50
 
-[ -s "$list" ] || { echo "$system has no VM tests."; exit 0; }
+[ -s "$list" ] || { echo "No VM tests in slice $slice."; exit 0; }
+
+results="$RUNNER_TEMP/vm-results"
+mkdir -p "$results"
+
+# reading: what the runner has left, on one line.
+reading() {
+  local memory disk load
+  memory=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+  disk=$(df --output=avail -k / | tail -n 1 | awk '{print int($1 / 1024 / 1024)}')
+  load=$(cut -d ' ' -f 1 /proc/loadavg)
+  echo "$(date -u +%H:%M:%S) $memory MB memory free, $disk GB disk free, load $load"
+}
+
+# note WHAT: say in the log and in the readings what starts or ended.
+note() { echo "== $(reading): $1" | tee -a "$results/readings.txt"; }
+
+# Which processor and kernel this runner is, and what its kernel has said: a
+# test's machine that starts machines of its own can take the runner down.
+{
+  uname -r
+  sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1
+  free -m
+} > "$results/runner.txt" 2>&1
+kernel_log() { sudo -n dmesg 2>&1 | tail -n 200 > "$results/kernel.txt"; }
+
+while sleep 10; do reading; done >> "$results/readings.txt" 2>&1 &
+sampler=$!
+trap 'kill "$sampler"' EXIT
 
 # within COMMAND...: run it in what is left of the job's time.
 within() {
@@ -39,8 +74,10 @@ within() {
 # that it was tried.
 boot() {
   local check=".#checks.$system.$1"
+  note "building the machine of $1"
   if within nix build --impure -L --max-jobs 1 --out-link "$driver" "$check.driver"; then
     tools/ci-reclaim "$room"
+    note "running $1"
     within nix build --impure -L --max-jobs 1 --no-link "$check" 2>&1 | tee "$log"
     case ${PIPESTATUS[0]} in
       0) result=passed ;;
@@ -68,7 +105,8 @@ failed=0
 untried=0
 while read -r name; do
   boot "$name"
-  df -h / | tail -n 1
+  note "$name $result"
+  kernel_log
   case $result in
     passed) ;;
     failed)
@@ -80,7 +118,7 @@ while read -r name; do
       echo "::error title=VM test $name::checks.$system.$name $result."
       ;;
   esac
-  echo "| \`checks.$system.$name\` | $result |" >> "$GITHUB_STEP_SUMMARY"
+  echo "| \`checks.$system.$name\` | $result |" | tee -a "$results/results.md" >> "$GITHUB_STEP_SUMMARY"
 done < "$list"
 rm -f "$driver"
 echo "Of $(wc -l < "$list") VM test(s), $failed failed and $untried were not tried."

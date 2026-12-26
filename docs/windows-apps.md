@@ -17,12 +17,35 @@ shows macOS's apps. It runs on x86-64 only, and it needs KVM.
 | Who shows them | `app-windows`, with the prefix `windows`, which writes an app grid entry for every Windows app |
 | Who starts the container | the setup, with the person's own `podman` and `podman-compose`, never Docker |
 
-dockur downloads Windows from Microsoft, in the person's language, and
-installs it unattended with an answer file. When Microsoft's servers refuse
-the download, dockur tries mirrors of the same ISO. At Windows' first
+dockur downloads Windows [from Microsoft](#where-windows-comes-from), in the
+person's language, and installs it unattended with an answer file. At Windows' first
 sign-in it runs `C:\OEM\install.bat`, which the setup put there with the
 server and its token. The person's home is shared with Windows as a network
 drive.
+
+## Where Windows comes from
+
+dockur asks Microsoft first, for the ISO its download page gives at that
+moment. dockur carries no checksum for that one, so a newer Windows than it
+knows installs as well: it is Microsoft's own over HTTPS. When Microsoft's
+servers refuse, dockur goes on by itself, and the setup has it check each
+file (`VERIFY=Y`) before anything is made of it:
+
+1. the English ISO at a fixed address of Microsoft's, against the SHA-256 in dockur's
+   image;
+2. an installer from Microsoft's own catalogue, against the checksum in that
+   catalogue, which is often a SHA-1. If Microsoft does not give the
+   catalogue either, dockur asks worproject.com for one, and then the file is
+   only as good as that site's word;
+3. mirrors that are not Microsoft's, in English only, each against the
+   SHA-256 in dockur's image. They are other Windows 11 ISOs than
+   Microsoft's page gives, so the edition or its month can differ.
+
+A file that fails its check is deleted and the next source is tried. When
+none is left, the app says "All download methods failed for Windows 11!", and
+**Try again** starts over. That is on purpose: a Windows nobody can vouch for
+is not installed. The image itself is named by its digest
+([What this trusts from outside](trust.md)).
 
 ## The first time
 
@@ -64,6 +87,33 @@ reached, and the download goes on where it was. A download that fails with the
 network there is run three times and then left to dockur, mirrors included.
 A Windows that was set up before has no such mount and needs none.
 
+All of it needs 30 GB of free space in the person's home: about 1 GB for the
+container, 8.5 GB for Microsoft's ISO, which dockur keeps beside the disk, and
+an estimated 20 GB for Windows itself. The 64 GiB disk is a sparse file that
+grows as Windows writes. With less free, the setup stops before it downloads
+anything and says how much there is, in the notification and in `problem`. It
+does not ask this again of a person who has the container or a Windows disk.
+Free space in the home is what counts, not on `/home`: homed allocates a home's
+whole image when it opens it, so `/home` cannot run out underneath.
+
+If something else fills the disk later, QEMU pauses Windows in the middle of the
+write that did not fit, and nothing on Windows' disk is lost. The app's page
+says that the disk is full. After some space is freed, **Try again** has Windows
+go on from there.
+
+The container runs in a systemd scope of its own, so it carries on when the
+setup's unit ends, whether the setup is through or not. Podman starts
+Windows again when it fails, five times at most, and the setup takes it for
+over only once it has been down for half a minute.
+
+A restart of the PC, or signing out, cuts a first setup off. It goes on by
+itself at the next sign-in, through the `windows-app-support-resume` unit. A
+download of the virtual machine or of Windows then starts from the beginning,
+because dockur empties its folder for them at every start. If Windows' own
+installer was running, the download is kept, but the installer may start over
+with an empty disk. A setup that was stopped with **Stop**, or that gave
+up with a message, waits for the person instead.
+
 An idle PC does not suspend in the middle of it. The setup's unit wants
 `losos-stay-awake@.service` (`nixos/modules/stay-awake.nix`), which holds
 logind's lock against sleeping until the setup ends, for six hours at most.
@@ -83,6 +133,20 @@ of Windows' Apps folder in the app grid and the palette, and each app's
 window opens as a window of its own. Windows is not activated. It runs as
 Windows does before a product key is entered, and a key can be entered in
 Windows' own Settings.
+
+## An interrupted Windows
+
+dockur keeps a Windows across starts only once `windows.boot` is beside its
+disk, and writes that file when its container stops in an orderly way.
+Without it, the next start deletes the disk and installs Windows again. So
+the setup runs `windows-app-support-keep` as soon as the server answers: it
+writes the file and removes the ISO and `setup.img`, as dockur does. The
+launcher does the same before starting a Windows that has answered before.
+
+A Windows interrupted while it copies its files starts its installation
+over. One stopped in an orderly way after that, but before it is ready, is
+kept half-installed, and Windows' own setup goes on from there if it can.
+Nothing here removes that disk, because it may hold the person's files.
 
 ## Its progress
 
@@ -105,7 +169,9 @@ keeps no record of its own, so it is right after a restart too:
   dockur writes for its web page;
 - the installation, from how much is on Windows' disk, because Windows'
   installer reports no percentage outside Windows. **Show screen** opens
-  its screen;
+  [its screen](#its-screen);
+- a full disk, from QEMU's monitor, which says that the guest is paused, or
+  from Podman, which can run nothing in the container by then, and `df`;
 - running, only once `windows-app-server` answers `app-windows`' handshake.
   Podman accepts connections on the server's port as soon as the container
   starts, long before there is a Windows behind it.
@@ -113,12 +179,33 @@ keeps no record of its own, so it is right after a restart too:
 `windows-app-support setup`, `start`, `stop` and `screen` are the page's
 buttons. [macOS app support](macos-apps.md) has the same commands.
 
+## Its screen
+
+**Show screen** opens Windows' own screen in a window, with virt-viewer. The
+same command, `losos-app-support windows screen`, works in a terminal. It
+waits until the virtual machine runs, so while Windows still downloads, the
+Home page is the place that shows how far it is.
+
+The screen has no password, so it is not published on any port of this PC,
+not even on 127.0.0.1, which every account here can reach. The viewer goes
+inside the network that rootless Podman keeps for this person's containers
+(`podman unshare --rootless-netns`) and connects to the container there.
+Other accounts cannot enter that network. The person's own programs can, as
+they can use the person's containers in any other way.
+
+A container from an earlier version published its screen on a free port of
+127.0.0.1. The next time it is started after having been stopped, it is made
+again without that port. Windows' disk stays where it is, and Windows starts
+from it. A container that is running keeps the port until then. So does one
+whose Windows never finished installing, because a new container would start
+that installation over and empty the disk.
+
 ## A new server
 
 `app-windows` talks only to a server of its own protocol version. When the
 image brings another server, opening a Windows app or pressing Start fills the `oem` folder
-again and a notification asks for one thing in Windows. On its screen, in the
-browser at the address the notification gives, run this as administrator:
+again and a notification asks for one thing in Windows. On
+[its screen](#its-screen), run this as administrator:
 
 ```bat
 \\host.lan\Data\.local\state\windows-app-support\oem\install.bat
@@ -179,6 +266,21 @@ apps do not yet. An app's windows come over [the app windows protocol](app-windo
 as H.264. With no GPU, as in a QEMU guest, Direct3D draws with WARP and
 OpenH264 encodes in software, and the host decodes with FFmpeg, through
 VA-API where it has it. Windows should run at 100% scaling.
+
+## Testing
+
+`tools/ci-windows-install` runs the whole first time on a machine with KVM,
+from the container to the server's first answer, with the image's own package
+and user unit. `.github/workflows/windows-install.yml` runs it on a GitHub
+runner every week, with Microsoft's 90-day evaluation of Windows 11 Enterprise
+in place of Pro. It keeps the logs and pictures of Windows' screen, and nothing
+of Windows itself.
+
+A run ends in one of three ways: Windows is set up, the setup is broken, or it
+could not be tested. The last means that Microsoft refused the runner's
+address, the network was gone or too slow, or the disk filled up. When dockur
+turns to a mirror that is not Microsoft's, or from the evaluation to another
+edition, the run stops there.
 
 ## What was here before
 

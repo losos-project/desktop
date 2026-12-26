@@ -10,7 +10,6 @@
 # machine can keep a key from the host or from the others, and pulling a key
 # out takes it from every machine at once.
 {
-  config,
   lib,
   pkgs,
   ...
@@ -26,9 +25,6 @@
     description = "Lend the host's security keys and smart card readers to the machines";
     wantedBy = [ "multi-user.target" ];
     after = [ "libvirtd.service" ];
-    # `virsh -r` names the machine at a connection's vsock address.
-    path = [ config.virtualisation.libvirtd.package ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
     serviceConfig = {
       # 24727 is where an eID client listens for the page that hands it a
       # sign-in (BSI TR-03124), as slovensko.sk does: Danube on the host

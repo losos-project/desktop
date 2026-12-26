@@ -1,6 +1,7 @@
 # The bridge between a LosOS box's LosOS Login and systemd-homed: company
 # accounts that log in with their LosOS Login password and become homed
-# records here (nixos/modules/company.nix, docs/company.md).
+# records here (nixos/modules/company.nix, docs/company.md). Beside it is
+# `losos-account`, which changes everyone else's (docs/users.md).
 #
 # Built from src/losos-login-bridge. One crate makes both halves: the
 # command (join, leave, the join service) and the PAM module, a cdylib
@@ -32,6 +33,9 @@ losos-workspace.member {
       $out/share/polkit-1/actions/org.losos.login-bridge.policy
     mkdir -p $out/lib/security
     mv $out/lib/liblosos_login_bridge.so $out/lib/security/pam_losos_login.so
+    # losos-admin-call's to run (nixos/modules/accounts.nix), not a person's.
+    mkdir -p $out/libexec
+    mv $out/bin/losos-account $out/libexec/
     # The rlib half is for the command alone.
     rm -f $out/lib/*.rlib
   '';

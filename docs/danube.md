@@ -23,22 +23,36 @@ text goes as one key press per character, and Ctrl+C, Ctrl+X and Ctrl+V move
 data between WebKit's clipboard and the desktop's.
 
 WebKit runs on the main thread under GLib's main loop, and the window on a
-second thread under GPUI's (`engine.rs` and `window/`). Two bounded crossbeam
+second thread under GPUI's. Two bounded crossbeam
 channels join them, with no locks. The window sends commands. WebKit sends
 events, such as a new tab, a title, a frame or a permission request, and wakes
 the window after each. A frame that doesn't fit in the channel is dropped for the next.
 The other threads (derisk's menus, URLs handed over by later `danube` runs, and
 the captive portal recheck) are scoped to the same `run` and end with WebKit.
 
-There are no Rust bindings for WPE's 2.0 API, so the crate generates its own.
-`build.rs` runs bindgen over the installed `wpe/webkit.h` and
+There are no Rust bindings for WPE's 2.0 API, so `danube-webkit` generates its
+own. `build.rs` runs bindgen over the installed `wpe/webkit.h` and
 `wpe/headless/wpe-headless.h`, allowlisted to WebKit's and WPE's symbols and a
 few GLib calls, and `ffi.rs` includes the result. A WebKit update that changes
-a signature fails to compile instead of failing at runtime. `webkit.rs` wraps
+a signature fails to compile instead of failing at runtime. The crate wraps
 the objects in types such as `Display`, `WebView`, `View`, `Toplevel`,
 `Settings`, `NetworkSession` and `FilterStore`. Each owns one reference,
-releases it on drop, and takes closures for signals. `engine.rs` holds the tab
-logic on top and has no `unsafe`.
+releases it on drop, and takes closures for signals. `danube-engine` holds the
+tab logic on top and has no `unsafe`.
+
+The crates are in `src/danube/crates/`:
+
+| Crate | What it holds |
+| --- | --- |
+| `danube` | The program: its arguments, starting the two threads, the sandboxes, `--background` and the captive portal window |
+| `danube-window` | The window: tabs, bars, find, keys and pointer, and derisk's menus |
+| `danube-engine` | WebKit's thread: tabs, downloads, permissions, notifications, uploads and the extension runtime |
+| `danube-extensions` | Extensions on disk: signed packages, manifests, the store, and what each may reach |
+| `danube-webauthn` | Security keys |
+| `danube-shared` | What the window and the engine send each other, the settings, the library and aria2 |
+| `danube-webkit` | WebKit, GLib and D-Bus as safe Rust types |
+| `danube-sandbox` | The launcher that sandboxes the browser and WebKit's web processes |
+| `danube-gpc` | The library in each web process that sends Global Privacy Control |
 
 The browser runs in the Danube machine and links Arch's `wpewebkit` package.
 This repository doesn't compile WebKit: nixpkgs packages only WebKitGTK, and a
@@ -174,7 +188,7 @@ WebKit decides what is a download: a response it can't show, a link with
 `download`, or an extension's `downloads.download`. Once the response arrives,
 Danube names the file from the server's or extension's name. For a plain GET
 over HTTP or HTTPS, it stops WebKit's transfer and hands the file to
-[aria2](https://aria2.github.io/) (`src/danube/crates/danube/src/downloads.rs`).
+[aria2](https://aria2.github.io/) (`src/danube/crates/danube-shared/src/downloads.rs`).
 aria2 requests the final address after redirects, with what WebKit would have
 sent: the cookies from WebKit's jar, HttpOnly included, the Referer and the
 User-Agent. It splits the file over one connection per hardware thread, up to
@@ -210,7 +224,7 @@ a notification server, Danube reports the result in a toast.
 Danube runs Chrome extensions, Manifest V2 and V3, straight from the Chrome Web
 Store, and Firefox extensions written to the same API. WebKitGTK and WPE leave
 the extension runtime to the browser, so Danube has its own in
-`src/danube/crates/danube/src/extensions`. Bitwarden's unmodified Chrome
+`src/danube/crates/danube-engine/src/runtime`. Bitwarden's unmodified Chrome
 extension signs in to a self-hosted server, unlocks, and fills logins from its
 popup, from Ctrl+Shift+L and from its menu in the page's field.
 
@@ -269,7 +283,7 @@ How an extension runs:
   switches style sheet, for example to a theme, Danube swaps in that file
   inlined.
 
-What an extension may reach, which `access.rs` decides:
+What an extension may reach, which `danube-extensions` decides:
 
 - To run a script or add CSS in a page (`scripting.executeScript`, or Manifest
   V2's `tabs.executeScript`), it needs a host permission for that page, or
@@ -330,7 +344,7 @@ next load.
 ## Security keys
 
 WebKit builds Web Authentication only for Apple's ports, so on Linux a page
-finds no `navigator.credentials`. Danube adds it in `webauthn.rs`, so sites
+finds no `navigator.credentials`. Danube adds it in `danube-webauthn`, so sites
 such as Proton, GitHub or your bank can register and use a security key:
 
 - `webauthn.js` runs in the top frame's page world before the page's scripts.
@@ -342,7 +356,7 @@ such as Proton, GitHub or your bank can register and use a security key:
   the page have no bridge, so an embedded site can't ask in the top site's
   name. The bridge adds the origin of the page it is in; a page can't write
   another there.
-- `webauthn.rs` compares that origin with the tab's address as WebKit knows it,
+- `danube-webauthn` compares that origin with the tab's address as WebKit knows it,
   so a page that asks while the tab is already going elsewhere is refused. The
   relying party must be the page's host or a parent domain, never a public
   suffix such as `co.uk` or `github.io`. Then Danube builds the client data and

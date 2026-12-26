@@ -5,58 +5,30 @@ edition = "2021"
 description = "The LosOS web browser: WPE WebKit drawn inside an mcsapi window"
 license = "AGPL-3.0-or-later"
 
-[dependencies]
-danube-sandbox.workspace = true
-libc.workspace = true
-miette.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
-serde_json = "1"
-# Extensions: a Chrome-style id is the SHA-256 of the manifest's key (or
-# name), and a zip's entries are deflated. Only the zip crate's deflate,
-# through the zlib-rs flate2 backend the lock already has: no zopfli
-# encoder, bzip2, zstd or AES an extension never uses.
-sha2 = "0.10"
-# A .crx's signatures, RSA and ECDSA P-256 alike, are ring's to check; spki
-# takes the key out of the wrapping Chrome keeps it in.
-ring = "0.17"
-spki = "0.7"
-base64 = "0.22"
-zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-# The window and WebKit talk over bounded channels, and each helper thread
-# is a scoped one that ends with them; crossbeam's channels can be waited
-# on with a timeout and shared between receivers, which std's cannot.
-crossbeam-channel = "0.5"
-# The window and its chrome: GPUI (Zed's, at the revision mcsapi pins, so one
-# GPUI is in the build) drawing mcsapi's components in the desktop's theme,
-# like derisk's own apps. GPUI runs its event loop on whichever thread starts
-# it, which here is not WebKit's.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "a84689073d296dfd39987bc7dd478e43ef76d83a", default-features = false, features = ["font-kit", "wayland", "x11"] }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "a84689073d296dfd39987bc7dd478e43ef76d83a", features = ["font-kit", "wayland", "x11"] }
-# WebKit's frames reach GPUI as the images it draws, and the window is woken
-# from the thread that carries WebKit's events through a channel its tasks
-# can wait on.
-image = { version = "0.25", default-features = false }
-async-channel = { version = "2", default-features = false }
-# Security keys for sites that ask for one (webauthn.rs): Mozilla's
-# authenticator crate, Firefox's own CTAP1/CTAP2 over USB HID, with its
-# RustCrypto backend rather than NSS or OpenSSL. It finds keys through
-# libudev. serde_cbor writes the attestation object its types serialise
-# to, and psl knows which domains are public suffixes, which no site may
-# claim as its relying party.
-authenticator = { version = "0.5", default-features = false, features = ["crypto_rust"] }
-serde_cbor = "0.11"
-psl = "2"
-# The mcsapi crates, in the mcsapi repository: a checkout of it at
-# components/mcsapi is what this relative path reaches when danube is built
-# by cargo here. The flake's own build (nixos/pkgs/danube.nix) substitutes
-# the store path the mcsapi flake input fetched to before cargo reads this
-# manifest.
-mcsapi-components-gpui = { path = "../../../../components/mcsapi/crates/mcsapi-components-gpui", features = ["gpui"] }
-mcsapi-theme = { path = "../../../../components/mcsapi/crates/mcsapi-theme" }
+[lints.rust]
+unsafe_code = "forbid"
 
-[build-dependencies]
-pkg-config = "0.3"
-# Writes ffi.rs's declarations from WPE WebKit's headers at build time.
-bindgen = "0.72"
+[dependencies]
+danube-engine = { path = "../danube-engine" }
+danube-extensions = { path = "../danube-extensions" }
+danube-sandbox = { path = "../danube-sandbox" }
+danube-shared = { path = "../danube-shared" }
+danube-webauthn = { path = "../danube-webauthn" }
+danube-webkit = { path = "../danube-webkit" }
+danube-window = { path = "../danube-window" }
+# Whose session this is, waiting on stdin, and pointing stdout at stderr.
+nix = { version = "0.31", default-features = false, features = ["fs", "poll", "user"] }
+# Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
+# failures are reported by miette, as in every LosOS program.
+miette = { version = "7.6.0", features = ["fancy"] }
+thiserror = "2"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+serde_json = "1"
+crossbeam-channel = "0.5"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

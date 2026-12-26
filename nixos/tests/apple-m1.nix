@@ -20,13 +20,16 @@ pkgs.runCommand "apple-m1-check"
     flags="--target=aarch64-none-elf -march=armv8.3-a -mgeneral-regs-only
            -ffreestanding -nostdinc -fno-stack-protector -fno-builtin -O2
            -Wall -Werror"
-    clang $flags -c ${./apple-m1/start.S} -o start.o
-    clang $flags -c ${./apple-m1/test.c} -o test.o
-    # The variant for KVM on a host that is not a Mac (docs/macos-arm64.md,
-    # "How it is checked") needs an arm64 host with KVM to run, which no
-    # builder has; building it keeps it from rotting.
-    clang $flags -DGENERIC_KVM_HOST -c ${./apple-m1/test.c} -o test-kvm.o
-    ld.lld -T ${./apple-m1/link.ld} start.o test.o -o firmware.elf
+    src=${./apple-m1}
+    clang $flags -c $src/start.S -o start.o
+    for unit in console keys test; do
+      clang $flags -c $src/$unit.c -o $unit.o
+      # The variant for KVM on a host that is not a Mac (docs/macos-arm64.md,
+      # "How it is checked") needs an arm64 host with KVM to run, which no
+      # builder has; building it keeps it from rotting.
+      clang $flags -DGENERIC_KVM_HOST -c $src/$unit.c -o $unit-kvm.o
+    done
+    ld.lld -T $src/link.ld start.o console.o keys.o test.o -o firmware.elf
     llvm-objcopy -O binary firmware.elf firmware
     # vmapple wants its two pflash drives, which this firmware never reads.
     truncate -s 16384 aux root

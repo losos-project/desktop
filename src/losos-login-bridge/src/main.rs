@@ -14,7 +14,7 @@
 
 use std::{
     io::{self, BufRead, IsTerminal, Write},
-    os::{fd::FromRawFd, unix::net::UnixStream},
+    os::{fd::AsFd, unix::net::UnixStream},
     path::Path,
     process::ExitCode,
 };
@@ -24,7 +24,7 @@ use losos_login_bridge::{
     service::{self, JoinRequest, Request},
     tls, Error, JOINED_FILE,
 };
-use miette::{miette, IntoDiagnostic, Result};
+use miette::{miette, IntoDiagnostic, MietteDiagnostic, Result};
 use serde_json::json;
 use tracing_subscriber::EnvFilter;
 
@@ -48,7 +48,7 @@ fn main() -> ExitCode {
 }
 
 fn report(e: Error) -> miette::Report {
-    miette!("{e}")
+    MietteDiagnostic::new(e.message).into()
 }
 
 /// One line of stdin, asked for with `prompt` on a terminal.
@@ -119,11 +119,12 @@ fn main_inner() -> Result<ExitCode> {
             }
         }
         ["serve"] => {
-            // SAFETY: systemd hands the accepted connection over as stdin
-            // (Accept=yes, StandardInput=socket), and nothing else here
-            // uses fd 0.
-            let stream = unsafe { UnixStream::from_raw_fd(0) };
-            service::serve(stream).map_err(report)?;
+            // systemd hands the accepted connection over as stdin
+            // (Accept=yes, StandardInput=socket). This is a copy of it, so
+            // the caller sees it close when this program ends, just after.
+            let stdin = io::stdin().as_fd().try_clone_to_owned();
+            let stream = UnixStream::from(stdin.into_diagnostic()?);
+            service::serve(&stream).map_err(report)?;
         }
         ["sync"] => {
             for change in losos_login_bridge::sync::run().map_err(report)? {

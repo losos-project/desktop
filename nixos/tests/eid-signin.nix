@@ -7,6 +7,8 @@
 #
 # losos-eid-signin picks the first, homed enrols it for a person, and the
 # person then logs in on the console with the token's PIN and no password.
+# Someone else, who turned verification codes on (sign-in.nix), logs in on
+# another console with their password and a code, and not without the code.
 # Programs on the host that are neither root nor at the seat get nothing,
 # and nobody but the relay reaches the machine's half.
 { lib, ... }:
@@ -31,6 +33,8 @@ in
     {
       imports = [
         ../modules/eid-signin.nix
+        # The console's stack as the image has it, codes and all.
+        ../modules/sign-in.nix
         # For the option eid-signin.nix declares the eID machine in; this
         # test has none.
         ../modules/service-machines.nix
@@ -68,8 +72,15 @@ in
         pkgs.softhsm
         pkgs.opensc
         pkgs.openssl
+        pkgs.pamtester
         pkgs.socat
       ];
+      # What Settings writes: a secret, and recovery codes, each good once.
+      environment.etc."eid-test/codes".text = ''
+        JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+        " TOTP_AUTH
+        23456789
+      '';
       environment.etc."eid-test/softhsm".text = softhsm;
       environment.etc."eid-test/client".text = "${pkgs.p11-kit}/lib/pkcs11/p11-kit-client.so";
     };
@@ -131,6 +142,31 @@ in
         host.send_chars("clear; echo signed in as $(whoami) with the eID token\n")
         host.wait_until_tty_matches("1", "signed in as alice with the eID token")
         host.screenshot("signed-in")
+
+    with subtest("a console asks for the verification code of someone who turned codes on"):
+        host.succeed(
+            "NEWPASSWORD=correct-horse homectl create bob --no-ask-password"
+            " --storage=directory --enforce-password-policy=no </dev/null",
+            "PASSWORD=correct-horse homectl with bob --"
+            " install -o bob -m 400 /etc/eid-test/codes .google_authenticator </dev/null",
+        )
+        output = host.fail(
+            "printf 'correct-horse\\n11111111\\n' | timeout 120 pamtester login bob authenticate 2>&1"
+        )
+        assert "Verification code" in output, output
+        output = host.fail(
+            "printf '\\ncorrect-horse\\n23456789\\n' | timeout 120 pamtester login bob authenticate 2>&1"
+        )
+        assert "Verification code" not in output, output
+        host.send_key("alt-f2")
+        host.wait_until_tty_matches("2", "login: ")
+        host.send_chars("bob\n")
+        host.wait_until_tty_matches("2", "Password")
+        host.send_chars("correct-horse\n")
+        host.wait_until_tty_matches("2", "Verification code")
+        host.fail("loginctl list-sessions | grep -q bob")
+        host.send_chars("23456789\n")
+        host.wait_until_succeeds("loginctl list-sessions | grep -q bob")
 
     with subtest("nobody but root and the person at the seat reaches the card"):
         tokens = host.succeed(

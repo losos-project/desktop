@@ -4,6 +4,8 @@
   # The installer's backend, and the command line its service starts it with.
   backend,
   ExecStart,
+  # Its cryptsetup, which only the backend has in its PATH.
+  luks,
 }:
 
 let
@@ -27,6 +29,7 @@ let
 in
 {
   testScript = ''
+    import json
     import re
 
     with subtest("a PC with a TPM is offered a PIN at startup"):
@@ -34,6 +37,9 @@ in
         machine.succeed("grep -q '\"encryption\":true' /tmp/install.log")
 
     with subtest("root, /home and swap are made, root encrypted with the PIN"):
+        # As the step before leaves Flathub's catalogue.
+        machine.succeed("mkdir -p /run/losos-encrypt/flathub/whole")
+        machine.succeed("echo apps > /run/losos-encrypt/flathub/whole/catalogue")
         key = machine.succeed(${builtins.toJSON (encrypt "/dev/vdb" "246813")}).strip()
         print(machine.succeed("cat /tmp/encrypt.log"))
         assert re.fullmatch(r"([cbdefghijklnrtuv]{8}-){7}[cbdefghijklnrtuv]{8}", key), key
@@ -42,11 +48,15 @@ in
         root = machine.succeed("blkid -t TYPE=crypto_LUKS -o device /dev/vdb*").strip()
         machine.succeed("blkid -t TYPE=swap -o device /dev/vdb* | grep -q .")
         machine.succeed("lsblk -no PARTTYPENAME /dev/vdb | grep -qi 'linux home'")
-        dump = machine.succeed(f"cryptsetup luksDump {root}")
+        # The raw header, since the text luksDump prints leaves out a token's
+        # PIN when cryptsetup cannot find systemd's token plugins.
+        dump = machine.succeed(f"${luks} luksDump --dump-json-metadata {root}")
         print(dump)
-        assert dump.count("systemd-tpm2") == 1, "repart's slot without a PIN is still there"
-        assert re.search(r"tpm2-pin:\s+true", dump), dump
-        assert "systemd-recovery" in dump, dump
+        tokens = list(json.loads(dump)["tokens"].values())
+        tpm = [token for token in tokens if token["type"] == "systemd-tpm2"]
+        assert len(tpm) == 1, "repart's slot without a PIN is still there"
+        assert tpm[0].get("tpm2-pin") is True, dump
+        assert any(token["type"] == "systemd-recovery" for token in tokens), dump
 
     cryptsetup = "/run/current-system/systemd/lib/systemd/systemd-cryptsetup"
 
@@ -55,9 +65,12 @@ in
         machine.fail(f"{cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
         machine.succeed(f"PIN=246813 {cryptsetup} attach probe {root} - tpm2-device=auto,headless=true")
         machine.succeed("blkid -o value -s TYPE /dev/mapper/probe | grep -qx ext4")
+        machine.succeed("mkdir -p /mnt/root && mount -o ro /dev/mapper/probe /mnt/root")
+        machine.succeed("grep -qx apps /mnt/root/var/lib/flatpak/catalogue")
+        machine.succeed("umount /mnt/root")
         machine.succeed(f"{cryptsetup} detach probe")
 
     with subtest("the recovery key opens root too"):
-        machine.succeed(f"printf %s {key} | cryptsetup open --test-passphrase {root} --key-file=-")
+        machine.succeed(f"printf %s {key} | ${luks} open --test-passphrase {root} --key-file=-")
   '';
 }

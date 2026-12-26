@@ -2,8 +2,9 @@
 
 derisk's compositor draws the whole desktop on the processor, with Mesa's
 llvmpipe. The graphics card only scans the finished frame out to the screen.
-Its 3D engine stays idle, so it is free for a virtual machine that is given
-the card, such as the [gaming machine](gaming-machine.md).
+Its 3D engine is left to [the apps](#what-the-apps-draw-with), and to a
+virtual machine that is given a card, such as the
+[gaming machine](gaming-machine.md).
 
 ![The overview, drawn by llvmpipe](images/rendering-overview.png)
 
@@ -31,9 +32,21 @@ twice:
   one texture tap per pixel, instead of eight. The picture is the same to the
   eye.
 
-Apps still draw with whatever driver they choose. They reach the compositor
-through shared memory: it offers no dma-bufs while the processor draws, because
-a frame an app's GPU drew would only have to be read back by the processor.
+## What the apps draw with
+
+Apps draw with the graphics card, where it has a 3D engine. The compositor
+offers them its buffers (dma-bufs) and names the card, so OpenGL and Vulkan
+find the card's own driver. When an app has finished a frame, the card copies
+the part that changed to memory, and the processor draws it into the desktop.
+An app that draws faster than the screen has at most two frames copied for
+each one the desktop draws, so it can't slow the other windows down.
+
+A card without a 3D engine, such as a virtual machine's plain display, leaves
+the apps shared memory and Mesa's software drivers. A card that a virtual
+machine has been given is not the desktop's any more: apps draw with the other.
+
+Flatpak apps run in machines of their own, which pass their drawing to the
+card in another way: [The graphics card](app-machines.md#the-graphics-card).
 
 ## Measured
 

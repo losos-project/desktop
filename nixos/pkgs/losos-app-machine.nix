@@ -52,10 +52,13 @@ let
   '';
 
   # Every program it runs, on the host and in the machine, which sees the
-  # same store.
+  # same store, and what the machine may ask of the host's kernel.
   tools = buildEnv {
     name = "losos-app-machine-tools";
-    pathsToLink = [ "/bin" ];
+    pathsToLink = [
+      "/bin"
+      "/share/losos-app-machine"
+    ];
     paths = [
       (callPackage ./crun-app-machines.nix { })
       bubblewrap
@@ -65,6 +68,9 @@ let
       waypipe
       xdg-dbus-proxy
       xwayland-satellite
+      (linkFarm "app-machine-system-calls" {
+        "share/losos-app-machine/system-calls.json" = callPackage ./app-machine-system-calls.nix { };
+      })
       (writeShellScriptBin "flatpak-portal-bus" ''
         exec ${lib.getExe' dbus "dbus-daemon"} --config-file=${portalBus} --nofork --nopidfile "$@"
       '')

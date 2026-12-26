@@ -8,6 +8,10 @@
 # which the machine writes to a disk made for it and this reads without
 # mounting anything.
 #
+# Without Flathub the machine is left as it is. An app that could not be
+# installed all the same, as when the network went away half way, is written
+# down and tried again at every later sign-in, also once the machine is gone.
+#
 # Nothing is deleted. What the host already has for an app moves aside, and
 # the machine is taken off libvirt's list while its disk stays in the pool.
 # Exit status 75 (EX_TEMPFAIL) says to try again later.
@@ -17,10 +21,68 @@ volume=losos-flatpak-leave
 state=${XDG_STATE_HOME:-$HOME/.local/state}/losos
 apps=$HOME/.var/app
 overrides=${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/overrides
+# One ID a line: the apps to try again, and those Flathub no longer has.
+again=$state/flatpak-not-installed
+gone=$state/flatpak-not-on-flathub
 
-virsh -q dominfo "$machine" > /dev/null 2>&1 || exit 0
+# Every app Flathub has, or nothing. A person who disabled Flathub is not
+# waited for: nothing can be installed until they say otherwise.
+catalogue=
+flathub_on() { flatpak remotes --system --columns=name | grep -qx flathub; }
+flathub_answers() {
+  local try
+  for try in 1 2 3 4; do
+    # At a sign-in right after the start, the network may be a moment behind.
+    [ "$try" = 1 ] || sleep 15
+    # On a network that never answers, flatpak would wait for six minutes.
+    if catalogue=$(timeout 120 flatpak remote-ls --system --app --all --columns=application flathub) &&
+      [ -n "$catalogue" ]; then
+      return 0
+    fi
+    catalogue=
+  done
+  echo "Flathub does not answer; the next sign-in tries again" >&2
+  return 1
+}
+
+add() { grep -qxF -e "$2" "$1" 2> /dev/null || echo "$2" >> "$1"; }
+drop() {
+  [ -e "$again" ] || return 0
+  grep -vxF -e "$1" "$again" > "$again.new" || [ $? = 1 ]
+  mv "$again.new" "$again"
+  [ -s "$again" ] || rm "$again"
+}
+# Installed, no longer to be had, or to be tried again. Only a Flathub that
+# answered can say that it does not have an app.
+install_app() {
+  if flatpak info "$1" > /dev/null 2>&1 ||
+    flatpak install --system --noninteractive -y flathub "$1"; then
+    drop "$1"
+  elif [ -n "$catalogue" ] && ! grep -qxF -e "$1" <<< "$catalogue"; then
+    add "$gone" "$1"
+    drop "$1"
+  else
+    add "$again" "$1"
+  fi
+}
+
+later=0
+if [ -s "$again" ] && flathub_on; then
+  if flathub_answers; then
+    mapfile -t ids < <(sort -u "$again")
+    for id in "${ids[@]}"; do install_app "$id"; done
+  else
+    later=75
+  fi
+fi
+
+virsh -q dominfo "$machine" > /dev/null 2>&1 || exit "$later"
 # One a person made themselves under this name is not the OS's.
-virsh -q dumpxml "$machine" | grep -qE "template name=['\"]losos-flatpak['\"]" || exit 0
+virsh -q dumpxml "$machine" | grep -qE "template name=['\"]losos-flatpak['\"]" || exit "$later"
+if [ -z "$catalogue" ] && flathub_on; then
+  flathub_answers || exit 75
+fi
+# Last, because the wait above is long enough to start the machine in.
 if [ "$(virsh -q domstate "$machine")" != "shut off" ]; then
   echo "the $machine machine is running; its apps move once it is off" >&2
   exit 75
@@ -100,10 +162,7 @@ list=$work/home/.losos-apps
 [ -f "$list" ] && [ ! -L "$list" ]
 mapfile -t ids < <(grep -xE '[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)+' "$list" | sort -u)
 for id in "${ids[@]}"; do
-  if ! flatpak info "$id" > /dev/null 2>&1; then
-    flatpak install --system --noninteractive -y flathub "$id" ||
-      echo "$id" >> "$state/flatpak-not-installed"
-  fi
+  install_app "$id"
   # What its owner let it do or kept it from, unless they have said since.
   rules=$work/home/.local/share/flatpak/overrides/$id
   if [ ! -e "$overrides/$id" ] && [ -f "$rules" ] && [ "$(realpath "$rules")" = "$(realpath "$work")/home/.local/share/flatpak/overrides/$id" ]; then

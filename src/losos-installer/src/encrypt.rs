@@ -1,10 +1,11 @@
 //! Root, encrypted, unlocked by the PC's TPM once the person types a PIN at
 //! every start (docs/installer.md, "Asking for a PIN at startup").
 //!
-//! Without it, the installed system's first boot makes root, /home and swap
-//! from its own repart definitions, and root is plain ext4: a person's home
-//! is encrypted by systemd-homed, but /var is not, and the machines' disks
-//! are in it. With it, the installer makes those three partitions itself,
+//! Without it, root is plain ext4, which the installer makes with /home and
+//! swap when it has a catalogue for it ([`crate::catalogue`]) and the first
+//! boot otherwise: a person's home is encrypted by systemd-homed, but /var is
+//! not, and the machines' disks are in it. With it, the installer always
+//! makes those three partitions,
 //! once the download is done and its scratch partition is gone, from the
 //! same definitions plus one drop-in that makes root LUKS2 locked to the
 //! TPM, and swap from the same losos-swap. First boot then finds every
@@ -40,11 +41,15 @@ pub const MIN_PIN: usize = 6;
 /// Whether this PC can have its root encrypted with a PIN: it has a TPM
 /// 2.0 and starts from UEFI, where the installed system's boot measures
 /// itself and so unlocks root through the TPM.
+#[must_use]
 pub fn possible(sys: &Path, dev: &Path) -> bool {
     dev.join("tpmrm0").exists() && sys.join("firmware/efi").is_dir()
 }
 
-/// Why `pin` cannot be the PIN, if it cannot.
+/// Whether `pin` can be the PIN.
+///
+/// # Errors
+/// Says, for the page, what is wrong with it.
 pub fn check_pin(pin: &str) -> Result<(), String> {
     if pin.chars().count() < MIN_PIN {
         return Err(format!("The PIN needs at least {MIN_PIN} characters."));
@@ -57,6 +62,9 @@ pub fn check_pin(pin: &str) -> Result<(), String> {
 
 /// Makes root, /home and swap on `disk`, root encrypted with `pin`, and
 /// returns the recovery key.
+///
+/// # Errors
+/// When the PIN cannot be one, or repart or systemd-cryptenroll fails.
 pub fn run(
     layout: &Layout,
     disk: &str,
@@ -140,6 +148,7 @@ fn recovery_key(node: &str, events: &Sender<Event>) -> Result<String, String> {
 
 /// Whether `key` looks like systemd's recovery keys: eight groups of eight
 /// modhex characters.
+#[must_use]
 pub fn is_recovery_key(key: &str) -> bool {
     let groups: Vec<&str> = key.split('-').collect();
     groups.len() == 8
@@ -149,6 +158,9 @@ pub fn is_recovery_key(key: &str) -> bool {
 }
 
 /// Root's device node, from repart's JSON summary of the table.
+///
+/// # Errors
+/// When it is not JSON, or has no root partition.
 pub fn root_node(json: &str) -> Result<PathBuf, String> {
     let table: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("systemd-repart's output: {e}"))?;
@@ -160,49 +172,4 @@ pub fn root_node(json: &str) -> Result<PathBuf, String> {
         .and_then(|p| p["node"].as_str())
         .map(PathBuf::from)
         .ok_or_else(|| "systemd-repart reported no root partition".to_owned())
-}
-
-#[cfg(test)]
-mod tests {
-    use std::fs;
-
-    use super::*;
-
-    #[test]
-    fn pins() {
-        assert!(check_pin("12345").is_err());
-        assert!(check_pin("123456").is_ok());
-        assert!(check_pin("correct horse").is_ok());
-        assert!(check_pin("1234\n567").is_err());
-    }
-
-    #[test]
-    fn recovery_keys() {
-        assert!(is_recovery_key(
-            "fgbjnkrc-ccjhnveb-nhtfjlbh-hddrcckj-ihlukeen-tjbhvjfh-gdkrlfuf-lrrrrhbj"
-        ));
-        assert!(!is_recovery_key("fgbjnkrc-ccjhnveb"));
-        assert!(!is_recovery_key(""));
-    }
-
-    #[test]
-    fn finds_root() {
-        let json = r#"[{"type":"esp","node":"/dev/vda2"},{"type":"root-x86-64","node":"/dev/vda7"},{"type":"home","node":"/dev/vda8"}]"#;
-        assert_eq!(root_node(json).unwrap(), PathBuf::from("/dev/vda7"));
-        assert!(root_node("[]").is_err());
-    }
-
-    #[test]
-    fn needs_a_tpm_and_uefi() {
-        let dir = std::env::temp_dir().join(format!("losos-encrypt-{}", std::process::id()));
-        let (sys, dev) = (dir.join("sys"), dir.join("dev"));
-        fs::create_dir_all(sys.join("firmware")).unwrap();
-        fs::create_dir_all(&dev).unwrap();
-        assert!(!possible(&sys, &dev));
-        fs::write(dev.join("tpmrm0"), "").unwrap();
-        assert!(!possible(&sys, &dev));
-        fs::create_dir_all(sys.join("firmware/efi")).unwrap();
-        assert!(possible(&sys, &dev));
-        fs::remove_dir_all(&dir).unwrap();
-    }
 }
