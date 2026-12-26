@@ -10,7 +10,6 @@ use vsock::{VsockAddr, VsockStream};
 use crate::bridge::Bridge;
 use crate::folders::Place;
 use crate::port::Port;
-use crate::spawner::Spawner;
 use crate::tool::{Reason, Tool, Tools};
 
 /// Prepares the machine for one app, runs it under Flatpak, and ends with
@@ -46,9 +45,6 @@ impl Guest {
         let ports = Port::listed(ports);
         self.mount()?;
         self.bridge(&ports)?;
-        if let Err(error) = Spawner::from_environment()?.install() {
-            tracing::warn!(%error, "the app cannot start sandboxed programs of its own");
-        }
         if ports.contains(&Port::Start) {
             Self::wait()?;
         }
@@ -124,7 +120,7 @@ impl Guest {
         Ok(())
     }
 
-    /// `flatpak run` as the person, by [`Spawner::main`]. A user namespace maps their number onto
+    /// `flatpak run` as the person, by [`crate::Spawner::main`]. A user namespace maps their number onto
     /// root's, whom every file here belongs to: outside the machine, both
     /// are the person.
     fn app(&self, ports: &[Port], uid: &str, gid: &str) -> Result<Command> {
