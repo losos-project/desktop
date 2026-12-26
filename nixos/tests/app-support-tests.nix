@@ -15,4 +15,5 @@ in
   windows-keep = import ./windows-keep.nix { inherit pkgs; };
   macos-shared-folder = import ./macos-shared-folder.nix { inherit pkgs; };
   puredarwin-network = import ./puredarwin-network.nix { inherit pkgs; };
+  guest-dns = import ./guest-dns.nix { inherit pkgs; };
 }

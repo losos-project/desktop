@@ -51,31 +51,10 @@ let
   guestPort = "7180";
   port = "7181";
 
-  # The container, less what the setup fills in per person. The server's
-  # port goes into Windows over QEMU's user network (USER_PORTS) and is bound
-  # here on 127.0.0.1 only. Windows' screen has none (container-close.nix).
-  compose = builtins.toFile "windows-compose.json" (
-    builtins.toJSON {
-      name = "windows-app-support";
-      services.windows = {
-        inherit image;
-        container_name = "Windows";
-        environment = {
-          VERSION = "11";
-          VERIFY = "Y"; # Or dockur takes whatever a mirror gives it.
-          DISK_SIZE = "64G";
-          NETWORK = "user";
-          USER_PORTS = guestPort;
-        };
-        cap_add = [ "NET_ADMIN" ];
-        ports = [ "127.0.0.1:${port}:${guestPort}" ];
-        stop_grace_period = "120s";
-        # A few times only: one that always fails is then over, and said to be.
-        restart = "on-failure:5";
-        devices = [ "/dev/kvm" ];
-      };
-    }
-  );
+  # The container, less what the setup fills in per person.
+  compose = import ./windows-container.nix {
+    inherit image port guestPort;
+  };
 
   # What dockur runs in Windows at the first sign-in, from C:\OEM
   # (windows-guest-install.nix).

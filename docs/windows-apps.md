@@ -200,6 +200,13 @@ from it. A container that is running keeps the port until then. So does one
 whose Windows never finished installing, because a new container would start
 that installation over and empty the disk.
 
+## Networking
+
+The container uses QEMU's user network. Only the server's port, 7180 inside
+Windows and 7181 here, is bound on 127.0.0.1. Names Windows looks up go to
+10.0.2.3, which pasta forwards to resolved on this PC; the guest still
+cannot open 127.0.0.1.
+
 ## A new server
 
 `app-windows` talks only to a server of its own protocol version. When the

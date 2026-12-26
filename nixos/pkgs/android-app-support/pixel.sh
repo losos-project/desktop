@@ -120,9 +120,12 @@ cmd_emulator() {
   ln -sfn "$(command -v adb)" "$sdk/platform-tools/adb"
   rm -f "$avd"/pixel.avd/*.lock
   exec > >(note_boot) 2>&1
+  # The Pixel's DNS is slirp's 10.0.2.3. The emulator's proxy asks resolved
+  # on this PC; a nameserver copied from resolv.conf would be the Pixel's
+  # own loopback.
   exec @emulatorEnv@ "$sdk/emulator/emulator" -avd pixel -port "$port" \
     -no-window -no-boot-anim -no-metrics -gpu "$gpu" "${flags[@]}" \
-    -netdelay none -netspeed full
+    -dns-server 127.0.0.53 -netdelay none -netspeed full
 }
 
 # What the Pixel draws with, read inside Android: the renderer its
