@@ -149,8 +149,9 @@ in
 
       with subtest("off, everything is as it was"):
           machine.succeed("losos-schizo off")
-          machine.fail("nft list table inet losos-schizo")
-          machine.fail("test -e /run/losos-adblock/upstreams")
+          # The kill switch goes last, once the gateway has shut down.
+          machine.wait_until_fails("nft list table inet losos-schizo", timeout=120)
+          machine.wait_until_fails("test -e /run/losos-adblock/upstreams", timeout=60)
           machine.wait_until_succeeds(f"{virsh} domstate losos-tor-gateway | grep -qx 'shut off'", timeout=120)
           machine.wait_until_succeeds("curl -sf --max-time 10 http://web.test/ | grep -q '^192.168.1.1'", timeout=180)
           assert machine.succeed("cat /sys/class/net/eth1/address").strip() == permanent
