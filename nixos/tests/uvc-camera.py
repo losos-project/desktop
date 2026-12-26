@@ -13,7 +13,9 @@
 import ctypes
 import os
 import struct
+import sys
 import threading
+import time
 
 libc = ctypes.CDLL(None, use_errno=True)
 
@@ -107,6 +109,9 @@ ep = {"handle": None}
 
 def stream():
     fid = 0
+    n = 0
+    last = shown = time.monotonic()
+    pace = "paced" in sys.argv
     while True:
         streaming.wait()
         payload = bytes([2, 0x80 | 0x02 | fid]) + PIXELS
@@ -114,6 +119,16 @@ def stream():
         try:
             ioctl(fd, EP_WRITE, ctypes.create_string_buffer(io, len(io)))
             fid ^= 1
+            n += 1
+            now = time.monotonic()
+            if now - last > 1:
+                print(f"TRIALCAM gap {now - last:.2f} s", flush=True)
+            if pace and now - last < 0.1:
+                time.sleep(0.1 - (now - last))
+            last = time.monotonic()
+            if last - shown > 2:
+                print(f"TRIALCAM {n / (last - shown):.1f} frames a second", flush=True)
+                n, shown = 0, last
         except OSError:
             # A reset, or the endpoint gone with the configuration.
             streaming.clear()
