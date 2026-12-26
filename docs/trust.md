@@ -75,6 +75,12 @@ input is pinned.
   tree. The image adds the remote from that copy at boot and never fetches the
   key. Apps are Flathub's builds, sandboxed by Flatpak, and nothing in the
   image depends on them.
+- FlatPark, as an alternative Flatpak remote. Its repo file, with the signing
+  key every install from it is checked against, is
+  `nixos/modules/flatpark.flatpakrepo` in this tree. The image adds the remote
+  from that copy at boot and never fetches the key. Flathub stays the primary
+  remote. Apps are FlatPark's builds, sandboxed by Flatpak, and nothing in the
+  image depends on them.
 - The project's [binary cache](binary-cache.md) in GHCR, through `proxy/`. It
   holds optional paths that CI stores and signs. Clients check every narinfo
   against the public key they trust, so the proxy and GHCR carry bytes but

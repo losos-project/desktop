@@ -96,7 +96,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `systemd-sysupdate`, `losos-limine-*`, `losos-boot-order`, `losos-secure-boot-*` | write the system partitions, the boot partition and the firmware's variables |
 | `losos-login-health` | reads what the display manager has on the screen, and remembers that it once had something |
 | `losos-update-channel@` | writes the system's settings in `/var/lib/losos` |
-| `flatpak-flathub`, `flatpak-flathub-catalogue` | write Flatpak's remotes and Flathub's catalogue in `/var/lib/flatpak`, the second with no capability but to clear away the Store's broken downloads there |
+| `flatpak-flathub`, `flatpak-flatpark`, `flatpak-flathub-catalogue`, `flatpak-flatpark-catalogue` | write Flatpak's remotes and each hub's catalogue in `/var/lib/flatpak`, the catalogue units with no capability but to clear away the Store's broken downloads there |
 | `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
 | `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |
 | `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |
