@@ -29,6 +29,7 @@ let
           ;;
         on | off)
           # polkit refuses systemctl to everyone but root (system-control.nix).
+          # The person at the screen may start this unit without a password.
           [ "$(id -u)" = 0 ] || exec losos-system start "losos-schizo@$1.service"
           exec systemctl start "losos-schizo@$1.service"
           ;;
