@@ -15,7 +15,6 @@ flatpak run --command=sh "$app" -c '
   read -r up _ < /proc/uptime
   echo "$(date +%s.%N) - $up"
   cd "$XDG_RUNTIME_DIR/app/$FLATPAK_ID"
-  stat -c "%.9Y guest: folders mounted, runtime found" flatpak-spawn.sh
   stat -c "%.9Y guest: waypipe and the sandbox bus run" portal-bus
   sed -n "s/^ *[0-9]*:/0 interrupts/; /virtio/p" /proc/interrupts
   echo end

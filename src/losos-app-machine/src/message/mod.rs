@@ -1,10 +1,15 @@
 //! D-Bus messages, as they pass through a machine.
 
 use std::io::{Error, ErrorKind, Read, Result};
+use std::os::fd::OwnedFd;
 
 use zbus::message::Header;
 use zbus::zvariant::Endian;
 use zbus::zvariant::serialized::{Context, Data};
+use zbus::zvariant::{OwnedValue, Structure};
+
+mod args;
+pub use args::Args;
 
 /// One whole message.
 #[derive(Debug)]
@@ -58,6 +63,19 @@ impl Message {
         Ok(Self { data, body })
     }
 
+    /// The same, with the open files that arrived with the first byte.
+    pub fn with_files(self, files: Vec<OwnedFd>) -> Self {
+        if files.is_empty() {
+            return self;
+        }
+        let context = self.data.context();
+        let bytes = self.data.to_vec();
+        Self {
+            data: Data::new_fds(bytes, context, files),
+            body: self.body,
+        }
+    }
+
     pub fn header(&self) -> zbus::Result<Header<'_>> {
         Ok(self.data.deserialize()?.0)
     }
@@ -70,6 +88,30 @@ impl Message {
     /// All of it, as it came.
     pub fn bytes(&self) -> &[u8] {
         &self.data
+    }
+
+    /// The arguments as owned values, or none if there are none.
+    pub fn fields(&self) -> zbus::Result<Option<Args>> {
+        let signature = self.header()?.signature().clone();
+        let sig = signature.to_string();
+        if sig.is_empty() {
+            return Ok(None);
+        }
+        let wrapped = if sig.starts_with('(') {
+            sig
+        } else {
+            format!("({sig})")
+        };
+        let body = self.body();
+        let (structure, _): (Structure<'_>, _) =
+            body.deserialize_for_dynamic_signature(wrapped.as_str())?;
+        let fields = structure
+            .into_fields()
+            .into_iter()
+            .map(OwnedValue::try_from)
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(zbus::Error::from)?;
+        Ok(Some(Args { signature, fields }))
     }
 }
 
