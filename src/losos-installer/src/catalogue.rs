@@ -1,5 +1,6 @@
 //! Flathub's catalogue in the new system's root, so that the Store is full
-//! the first time it opens, with a network or without.
+//! the first time it opens, with a network or without. FlatPark's is left
+//! for the installed system: the install must not wait on flatpark.org.
 //!
 //! The new system fetches it, with its own Flatpak and the key it pins
 //! (nixos/modules/flathub-seed.nix): the medium has no room for Flatpak and

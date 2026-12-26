@@ -2,6 +2,8 @@
 # the `/usr` it has just written, and puts what it fetched into the new root
 # (src/losos-installer/src/catalogue.rs), so the Store is full before the
 # computer was ever online. flathub-catalogue.nix keeps it fresh from there.
+# FlatPark is not seeded: an unreachable flatpark.org must not fail the
+# install. Its remote is added at first boot and its catalogue fetched later.
 #
 # It is on `/usr` rather than on the medium, which has no room for Flatpak
 # and what it needs, and so an older medium still pins this system's key.
