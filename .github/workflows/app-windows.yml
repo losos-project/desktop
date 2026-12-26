@@ -39,7 +39,7 @@ defaults:
 # tests/ look for it.
 env:
   CARGO_TARGET_DIR: target
-  PACKAGES: -p app-windows -p app-windows-protocol -p app-server-core -p macos-app-server -p windows-app-server
+  PACKAGES: -p app-windows -p app-windows-protocol -p app-server-core -p macos-app-server -p windows-app-server -p windows-console
 
 jobs:
   linux:
@@ -140,8 +140,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The server's Windows code is linted here, where it is compiled.
-      - run: cargo clippy -p windows-app-server --locked --all-targets -- -D warnings
-      - run: cargo test -p windows-app-server --locked
+      - run: cargo clippy -p windows-app-server -p windows-console --locked --all-targets -- -D warnings
+      - run: cargo test -p windows-app-server -p windows-console --locked
       - run: cargo build --release --locked -p windows-app-server
       # The classic games, from win7games.com by the script the guest runs
       # (docs/windows-apps.md#the-classic-games): downloaded, checked against
