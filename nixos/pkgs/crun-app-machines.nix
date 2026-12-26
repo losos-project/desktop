@@ -6,7 +6,8 @@
 # crun has no way to say, has the machine end when its container is stopped,
 # which it ignored, and has passt listen on nothing: an app's machine
 # is not a server, and listening on every port, crun's way, takes more open
-# files than a person may have.
+# files than a person may have. DHCP names 10.0.2.3; passt forwards those
+# queries to pasta, which reaches resolved. The guest cannot open 127.0.0.1.
 #
 # libkrun's own patch has a machine keep what it read from the folders it
 # may only read, the Nix store and the apps, whose files do not change under

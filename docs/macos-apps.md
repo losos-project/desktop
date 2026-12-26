@@ -109,7 +109,9 @@ decodes it here through VA-API where it can.
 
 The container uses QEMU's user network. Only the server's port, 7180, goes
 into macOS, and it is bound here on 127.0.0.1, so nothing else on the
-network reaches the server. The token keeps out anything else on this
+network reaches the server. Names macOS looks up go to 10.0.2.3, which
+pasta forwards to resolved on this PC; the guest still cannot open
+127.0.0.1. The token keeps out anything else on this
 computer. macOS's screen is on no port here: its window reaches it inside
 Podman's own network, [as Windows' does](windows-apps.md#its-screen), and a
 container that still has the port is made again without it the same way, with

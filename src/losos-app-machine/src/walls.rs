@@ -4,6 +4,11 @@ use std::path::Path;
 
 use crate::tool::Tools;
 
+/// Guest-visible DNS. pasta advertises this and forwards queries to
+/// resolved on the host, which `map-host-loopback=none` otherwise hides.
+const GUEST_DNS: &str = "10.0.2.3";
+const HOST_DNS: &str = "127.0.0.53";
+
 /// What the container has and the machine must not. libkrun shares all of
 /// the container with its machine, which is trusted no more than the app.
 #[derive(Clone, Copy)]
@@ -69,12 +74,12 @@ impl Walls<'_> {
         // Through a network card, so that an app Flatpak keeps offline is:
         // libkrun's own way hands every program in the machine the network.
         // pasta gives containers an address for what listens on the host for
-        // its own programs. An app has no business there.
+        // its own programs. An app has no business there. DNS is 10.0.2.3,
+        // forwarded to resolved; 127.0.0.53 is on loopback and would be hidden.
         options.extend(if self.network {
-            let hold = self.hold.map(|file| format!(",--pid,{}", file.display()));
-            let hold = hold.unwrap_or_default();
             vec![
-                format!("--network=pasta:--map-guest-addr,none{hold}"),
+                pasta_network(self.hold),
+                format!("--dns={GUEST_DNS}"),
                 "--annotation=krun.use_passt=1".into(),
             ]
         } else {
@@ -82,6 +87,14 @@ impl Walls<'_> {
         });
         options
     }
+}
+
+fn pasta_network(hold: Option<&Path>) -> String {
+    let hold = hold.map(|file| format!(",--pid,{}", file.display()));
+    let hold = hold.unwrap_or_default();
+    format!(
+        "--network=pasta:--map-guest-addr,none,--map-host-loopback,none,--dns,{GUEST_DNS},--dns-forward,{GUEST_DNS},--dns-host,{HOST_DNS}{hold}"
+    )
 }
 
 #[cfg(test)]
@@ -107,6 +120,27 @@ mod tests {
         for network in [false, true] {
             assert!(options(network).contains(&format!("--security-opt=seccomp={calls}")));
         }
+    }
+
+    #[test]
+    fn a_network_card_names_resolved_as_dns_and_hides_this_pcs_loopback() {
+        let tools = &Tools::at("/nix/store/tools/bin");
+        let options = Walls {
+            tools,
+            network: true,
+            card: false,
+            hold: None,
+        }
+        .options();
+        let pasta = options
+            .iter()
+            .find(|option| option.starts_with("--network=pasta:"))
+            .expect("pasta");
+        assert!(pasta.contains("--map-host-loopback,none"), "{pasta}");
+        assert!(pasta.contains("--dns,10.0.2.3"), "{pasta}");
+        assert!(pasta.contains("--dns-forward,10.0.2.3"), "{pasta}");
+        assert!(pasta.contains("--dns-host,127.0.0.53"), "{pasta}");
+        assert!(options.contains(&"--dns=10.0.2.3".into()));
     }
 
     #[test]
