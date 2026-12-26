@@ -16,6 +16,8 @@
 # 4 KiB. A kernel that starts fills 16 MiB for each GiB of memory it has.
 # The last one has a machine wait until its kernel knows its input and output
 # by name. One that starts fast was sooner, and what its app said was lost.
+# The wait reads how many ports there are from the command line: the kernel
+# keeps only a few of those as the environment, and this one was last.
 #
 # A machine may be given the graphics card (docs/app-machines.md), whose
 # commands virglrenderer takes from it: Venus alone, which passes Vulkan on.
