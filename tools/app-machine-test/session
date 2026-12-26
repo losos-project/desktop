@@ -138,13 +138,15 @@ else
 fi
 
 # Flatpak's own portal starts what an app asks for wherever the portal runs.
-"$FLATPAK_PORTAL" > "$OUT/flatpak-portal.log" 2>&1 &
+# zypak talks to it on the session bus, not only through flatpak-spawn.
 ask=(call --session --dest org.freedesktop.portal.Flatpak --object-path /org/freedesktop/portal/Flatpak
   --method org.freedesktop.DBus.Properties.Get org.freedesktop.portal.Flatpak version)
-sleep 1
-gdbus "${ask[@]}" > /dev/null || wrong "the host has no Flatpak portal to keep the app from"
-flatpak run --command=gdbus "$app" "${ask[@]}" 2>> "$OUT/spawn.log" && wrong "the app reaches the host's Flatpak portal" ||
-  ok "the host's Flatpak portal is out of reach"
+version=$(flatpak run --command=gdbus "$app" "${ask[@]}" 2>> "$OUT/spawn.log") ||
+  wrong "the app has no Flatpak portal on its session bus"
+grep -q uint32 <<< "$version" && ok "the Flatpak portal answers on the session bus" ||
+  wrong "the portal's version was '$version'"
+gio=$(app_does portal) && [ -n "$gio" ] && ok "Gio sees the Flatpak portal" ||
+  wrong "Gio has no Flatpak portal: $gio"
 where=$(flatpak run --command=flatpak-spawn "$app" --sandbox uname -r 2>> "$OUT/spawn.log")
 [ "$where" = "$kernel" ] && ok "its sandboxed programs run in its machine" || wrong "a sandboxed program ran on '$where'"
 cp "$OUT/window.1.png" "$data/picture.png"

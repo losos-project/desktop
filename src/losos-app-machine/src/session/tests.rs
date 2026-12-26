@@ -26,6 +26,7 @@ fn read(mut app: &UnixStream) -> Message {
 /// Sends `call` with an open file, where the host's answer is `host`. The
 /// result is `count` messages the app then gets, and what the file got.
 fn after(call: &[u8], host: &'static [u8], count: usize) -> (Vec<Message>, Vec<u8>) {
+    let _bus = crate::portal::TESTS.lock().unwrap();
     let (app, end) = UnixStream::pair().unwrap();
     let (mut bus, proxy) = UnixStream::pair().unwrap();
     let (mut file, theirs) = pipe().unwrap();

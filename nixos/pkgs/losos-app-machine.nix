@@ -23,9 +23,9 @@
 }:
 
 let
-  # In a machine, the bus of the one program that asks Flatpak's portal for
-  # sandboxes (src/losos-app-machine/src/spawner.rs). The portal is the only
-  # service on it, and starts once it is asked.
+  # In a machine, the bus of Flatpak's portal for sandboxes
+  # (src/losos-app-machine/src/spawner.rs). The session bus sends those calls
+  # here. The portal is the only service on it, and starts once it is asked.
   portalBus = writeText "flatpak-portal-bus.conf" ''
     <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
      "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
