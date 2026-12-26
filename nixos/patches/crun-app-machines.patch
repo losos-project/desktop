@@ -76,7 +76,12 @@
    ret = krun_start_enter (ctx_id);
    if (UNLIKELY (ret < 0))
      error (EXIT_FAILURE, -ret, "could not start krun");
-@@ -787,13 +835,16 @@
+@@ -771,3 +819,3 @@
+   pid_t pid;
+-  char *passt_argv[10];
++  char *passt_argv[24];
+   char fd_as_str[16];
+@@ -787,12 +835,26 @@
  
    argv_idx = 0;
    passt_argv[argv_idx++] = (char *) "passt";
@@ -91,7 +96,19 @@
      {
        passt_argv[argv_idx++] = (char *) "-u";
 -      passt_argv[argv_idx++] = (char *) "all";
+-      passt_argv[argv_idx++] = (char *) "--no-dhcp-dns";
 +      passt_argv[argv_idx++] = (char *) "none";
-       passt_argv[argv_idx++] = (char *) "--no-dhcp-dns";
      }
++
++  /* DHCP names 10.0.2.3; passt forwards those queries to pasta's DNS,
++   * which reaches resolved. The guest still cannot open 127.0.0.1.
++   */
++  passt_argv[argv_idx++] = (char *) "--map-host-loopback";
++  passt_argv[argv_idx++] = (char *) "none";
++  passt_argv[argv_idx++] = (char *) "--dns";
++  passt_argv[argv_idx++] = (char *) "10.0.2.3";
++  passt_argv[argv_idx++] = (char *) "--dns-forward";
++  passt_argv[argv_idx++] = (char *) "10.0.2.3";
++  passt_argv[argv_idx++] = (char *) "--dns-host";
++  passt_argv[argv_idx++] = (char *) "10.0.2.3";
  

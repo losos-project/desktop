@@ -101,7 +101,8 @@ So that memory is hidden in the container, and so are the computer's devices
 in `/sys` (`src/losos-app-machine/src/walls.rs`).
 
 An app with the network cannot reach what listens on the host for the host's
-own programs. pasta has an address for that, which is off here.
+own programs. pasta has an address for that, which is off here. DNS is
+10.0.2.3 in the machine, forwarded to resolved on this PC.
 
 ## Sound
 
