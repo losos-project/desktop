@@ -290,10 +290,13 @@ desktop starts things:
   work" for each of its apps, and "Shut down work" while it runs. A stopped
   machine's apps come from the list it last reported, or from its
   [template's app list](#the-guest-template) if it never started. Picking one
-  starts the machine and opens the app once the guest agent answers. The label
-  colour is a search word, so "blue" finds the machine whose windows are blue.
-  The rows come from a palette plugin fed by the session itself, and no other
-  connection to derisk can impersonate it.
+  starts the machine and opens the app once the guest agent answers, waiting
+  up to two minutes. A machine that is still provisioning, such as
+  [Danube's first boot](#the-danube-machine), is still starting then, and a
+  notification says the guest agent did not answer; open the app again in a
+  few minutes. The label colour is a search word, so "blue" finds the
+  machine whose windows are blue. The rows come from a palette plugin fed by
+  the session itself, and no other connection to derisk can impersonate it.
 - The overview has a Machines card with the number of running machines, a
   start or shut-down button for each, and a link to the Machines app.
 - With **Open apps in work** ticked in the Machines app, apps you start from
@@ -383,6 +386,27 @@ answered the agent within two minutes, with its root grown from 3.3 GiB to fill
 an 8 GiB disk. `--list` showed foot's three desktop entries, and
 `losos-guest-run foot` started foot, which connected to the waypipe server.
 waypipe then failed to reach the host, because there was no vsock device.
+
+### The Danube machine
+
+The browser runs in its own machine, `danube`, labelled green, made from
+Arch's cloud image (`nixos/modules/danube-machine.nix`). The host creates it
+at first boot and does not start it. Opening Danube from the palette starts
+it. At that first boot, cloud-init provisions it from a CD
+(`nixos/modules/danube-machine-cd.nix`) the way the Linux tools CD's
+`setup.sh` does by hand, and builds the browser from the CD's vendored
+sources against Arch's WPE WebKit, which takes several minutes.
+
+The QEMU guest agent stays down until that is done: `danube`,
+`losos-guest-run`, `/etc/losos-guest-user`, the waypipe server and lingering
+for `user` are all in place first. Arch's `qemu-guest-agent` package does
+not enable the unit on install, but its udev rule would start it as soon as
+the virtio serial port is there, so the CD's script masks the unit before
+`pacman` and unmasks it only at the end. Until then derisk calls the
+machine **starting**. Opening Danube waits up to two minutes for the guest
+agent; if the first-boot build is still going, a notification says Danube
+could not start because the guest agent did not answer. Open it again once
+the build has finished.
 
 ## Peripherals
 
