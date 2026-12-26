@@ -18,9 +18,11 @@ mod direct;
 pub mod forge;
 pub mod login;
 pub mod run;
+mod scratch;
+pub mod start;
 pub mod walk;
 
-use std::fmt;
+use std::fmt::{self, Write};
 
 /// Why a request to the box, or a step of a run, failed: one line, which
 /// the report keeps and Settings shows.
@@ -105,13 +107,15 @@ pub fn server_message(body: &str) -> String {
 
 /// `s` with every byte but RFC 3986's unreserved ones percent-encoded, for
 /// one segment of a URL's path.
+#[must_use]
 pub fn encode_segment(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
             out.push(b as char);
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            // Writing to a string cannot fail.
+            let _ = write!(out, "%{b:02X}");
         }
     }
     out
@@ -126,6 +130,7 @@ pub fn encode_path(path: &str) -> String {
 }
 
 /// Seconds since the epoch, now.
+#[must_use]
 pub fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -134,6 +139,7 @@ pub fn now() -> u64 {
 
 /// This computer's name, which the backups are filed under on the box so
 /// that two computers of one person do not overwrite each other.
+#[must_use]
 pub fn host_name() -> String {
     std::fs::read_to_string("/proc/sys/kernel/hostname")
         .ok()

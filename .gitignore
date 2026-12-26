@@ -1,6 +1,5 @@
-# Build output. `proxy/` is a cargo workspace, and target/ holds what it
-# compiles. A compiled copy in git goes stale without anyone noticing, so it is
-# not committed.
+# Build output: target/ holds what cargo compiles. A compiled copy in git goes
+# stale without anyone noticing, so it is not committed.
 target/
 
 # nix-direnv caches the dev shell in .direnv/, `nix build` leaves result

@@ -64,6 +64,13 @@ impl Permissions {
         self.lists("sockets", "pulseaudio")
     }
 
+    /// Whether it may draw on the graphics card. The person's word against
+    /// it holds for an app that asks for every device too.
+    pub fn graphics(&self) -> bool {
+        let asks = self.lists("devices", "dri") || self.lists("devices", "all");
+        asks && !self.lists("devices", "!dri")
+    }
+
     /// The desktop's services it may talk to.
     pub fn services(&self) -> impl Iterator<Item = &'static str> {
         let allowed = |service: &Service| {
@@ -98,12 +105,22 @@ mod tests {
 
     #[test]
     fn reads_what_flatpak_prints() {
-        let text = "[Context]\nshared=network;ipc;\nsockets=wayland;pulseaudio;\n\n[Session Bus Policy]\norg.freedesktop.Notifications=talk\norg.freedesktop.Flatpak=talk\norg.kde.StatusNotifierWatcher=none\n";
+        let text = "[Context]\nshared=network;ipc;\nsockets=wayland;pulseaudio;\ndevices=dri;\n\n[Session Bus Policy]\norg.freedesktop.Notifications=talk\norg.freedesktop.Flatpak=talk\norg.kde.StatusNotifierWatcher=none\n";
         let permissions = Permissions { text: text.into() };
         assert!(permissions.network());
         assert!(permissions.sound());
+        assert!(permissions.graphics());
         let services: Vec<_> = permissions.services().collect();
         assert_eq!(services, ["org.freedesktop.Notifications"]);
+    }
+
+    #[test]
+    fn the_card_can_be_taken_from_an_app_that_asks_for_all() {
+        let of = |devices| Permissions {
+            text: format!("[Context]\ndevices={devices}\n"),
+        };
+        assert!(of("all;").graphics());
+        assert!(!of("!dri;all;").graphics());
     }
 
     #[test]
@@ -113,6 +130,7 @@ mod tests {
         };
         assert!(!permissions.network());
         assert!(!permissions.sound());
+        assert!(!permissions.graphics());
         assert_eq!(permissions.services().count(), 0);
     }
 }

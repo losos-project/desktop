@@ -15,10 +15,15 @@
 
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::Error;
+
+mod code;
+mod credentials;
+
+pub use code::DeviceCode;
+pub use credentials::{credentials, parse, Credential, Credentials};
 
 /// LosOS Login's name for the backups (`losos_access::BACKUPS_CLIENT_ID`).
 pub const CLIENT_ID: &str = "losos-backups";
@@ -26,74 +31,8 @@ pub const CLIENT_ID: &str = "losos-backups";
 const SCOPE: &str = "openid profile";
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 
-/// What the person is asked to do in their browser.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct DeviceCode {
-    /// Kept here, never shown: what the polls present.
-    pub device_code: String,
-    /// The code to type, which the link below already carries.
-    pub user_code: String,
-    /// LosOS Login's page for codes.
-    pub verification_uri: String,
-    /// That page with the code in it, when the box gives one.
-    #[serde(default)]
-    pub verification_uri_complete: Option<String>,
-    /// Seconds between polls.
-    #[serde(default = "five")]
-    pub interval: u64,
-    /// Seconds the code is good for.
-    #[serde(default = "ten_minutes")]
-    pub expires_in: u64,
-}
-
-fn five() -> u64 {
-    5
-}
-
-fn ten_minutes() -> u64 {
-    600
-}
-
-impl DeviceCode {
-    /// The link to open: with the code in it, when the box gives one.
-    pub fn link(&self) -> &str {
-        self.verification_uri_complete
-            .as_deref()
-            .unwrap_or(&self.verification_uri)
-    }
-
-    /// The one line Settings reads to show the step, as JSON.
-    pub fn prompt(&self) -> Value {
-        json!({
-            "link": self.link(),
-            "page": self.verification_uri,
-            "code": self.user_code,
-            "expiresIn": self.expires_in,
-        })
-    }
-}
-
-/// One app's credential for this computer, as lososd made it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Credential {
-    /// The account's own name in the app, which its paths use.
-    pub user: String,
-    /// The app password or token.
-    pub secret: String,
-}
-
-/// What `POST /api/devices/backups` answered.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Credentials {
-    pub cloud: Option<Credential>,
-    pub git: Option<Credential>,
-    /// The box runs no LosOS Git: repositories go to LosOS Cloud as files.
-    pub git_off: bool,
-    /// Why an app made nothing, when the other did.
-    pub problems: Vec<String>,
-}
-
 /// LosOS Login's address on `box_name`.
+#[must_use]
 pub fn base(box_name: &str) -> String {
     format!("https://{box_name}/auth")
 }
@@ -116,13 +55,14 @@ fn oauth_error(e: ureq::Error) -> Result<String, Error> {
                 .and_then(|v| v.get("error")?.as_str().map(str::to_owned))
                 .unwrap_or_else(|| format!("status {code}")))
         }
-        e => Err(e.into()),
+        ureq::Error::Transport(_) => Err(e.into()),
     }
 }
 
 /// Asks LosOS Login for a code.
-// ureq's error carries the whole response, so it is large wherever it goes.
-#[allow(clippy::result_large_err)]
+///
+/// # Errors
+/// When the box cannot be reached, or is too old to know the backups.
 pub fn start(agent: &ureq::Agent, box_name: &str) -> Result<DeviceCode, Error> {
     agent
         .post(&format!("{}/api/oidc/device-authorization", base(box_name)))
@@ -141,7 +81,9 @@ pub fn start(agent: &ureq::Agent, box_name: &str) -> Result<DeviceCode, Error> {
 
 /// Waits for the person to approve `code`, asking every `interval` seconds
 /// as LosOS Login said, and returns the access token it then hands out.
-#[allow(clippy::result_large_err)]
+///
+/// # Errors
+/// When the person turns it down, the code runs out or the box refuses.
 pub fn finish(agent: &ureq::Agent, box_name: &str, code: &DeviceCode) -> Result<String, Error> {
     let mut interval = code.interval.max(1);
     let deadline = Instant::now() + Duration::from_secs(code.expires_in);
@@ -169,7 +111,7 @@ pub fn finish(agent: &ureq::Agent, box_name: &str, code: &DeviceCode) -> Result<
                 "authorization_pending" => {}
                 "slow_down" => interval += 5,
                 "access_denied" => {
-                    return Err(Error::new("The sign-in was turned down in LosOS Login."))
+                    return Err(Error::new("The sign-in was turned down in LosOS Login."));
                 }
                 "expired_token" => {
                     return Err(Error::new("The code ran out. Sign in again."));
@@ -177,7 +119,7 @@ pub fn finish(agent: &ureq::Agent, box_name: &str, code: &DeviceCode) -> Result<
                 other => {
                     return Err(Error::new(format!(
                         "LosOS Login refused the sign-in ({other})."
-                    )))
+                    )));
                 }
             },
         }
@@ -187,106 +129,9 @@ pub fn finish(agent: &ureq::Agent, box_name: &str, code: &DeviceCode) -> Result<
     }
 }
 
-/// Trades `token` for this computer's credentials, named for `host`.
-#[allow(clippy::result_large_err)]
-pub fn credentials(
-    agent: &ureq::Agent,
-    box_name: &str,
-    token: &str,
-    host: &str,
-) -> Result<Credentials, Error> {
-    let reply: Value = agent
-        .post(&format!("https://{box_name}/api/devices/backups"))
-        .set("Authorization", &format!("Bearer {token}"))
-        .set("Accept", "application/json")
-        .send_json(json!({ "device": host }))
-        .map_err(|e| match e {
-            ureq::Error::Status(404 | 405, _) => Error::new(
-                "This box cannot make credentials for backups yet. Update the box, or sign in to LosOS cloud with a password.",
-            ),
-            ureq::Error::Status(_, response) => {
-                let body = response.into_string().unwrap_or_default();
-                Error::new(
-                    serde_json::from_str::<Value>(&body)
-                        .ok()
-                        .and_then(|v| v.get("error")?.as_str().map(str::to_owned))
-                        .unwrap_or_else(|| crate::server_message(&body)),
-                )
-            }
-            e => e.into(),
-        })?
-        .into_json()?;
-    Ok(parse(&reply))
-}
-
-/// Reads lososd's answer.
-pub fn parse(reply: &Value) -> Credentials {
-    let one = |app: &str, secret: &str| {
-        let doc = reply.get(app)?;
-        Some(Credential {
-            user: doc.get("user")?.as_str()?.to_owned(),
-            secret: doc.get(secret)?.as_str()?.to_owned(),
-        })
-    };
-    Credentials {
-        cloud: one("cloud", "appPassword"),
-        git: one("git", "token"),
-        git_off: reply.get("gitOff").and_then(Value::as_bool) == Some(true),
-        problems: reply
-            .get("problems")
-            .and_then(Value::as_array)
-            .map(|p| {
-                p.iter()
-                    .filter_map(|s| s.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn reads_a_device_code() {
-        let code: DeviceCode = serde_json::from_str(
-            r#"{"device_code":"authelia_dc_x","user_code":"RDQXQRJZ",
-                "verification_uri":"https://mattbox.local/auth/consent/openid/device-authorization",
-                "verification_uri_complete":"https://mattbox.local/auth/consent/openid/device-authorization?user_code=RDQXQRJZ",
-                "expires_in":300}"#,
-        )
-        .unwrap();
-        assert!(code.link().ends_with("?user_code=RDQXQRJZ"));
-        assert_eq!(code.interval, 5);
-        let prompt = code.prompt();
-        assert_eq!(prompt["code"], "RDQXQRJZ");
-        assert_eq!(prompt["expiresIn"], 300);
-        assert!(prompt.get("device_code").is_none());
-    }
-
-    #[test]
-    fn reads_both_credentials_or_one() {
-        let both = parse(&json!({
-            "cloud": {"user": "notshared", "appPassword": "a-b-c", "path": "/remote.php/dav/files/notshared/"},
-            "git": {"user": "notshared", "token": "t0k", "path": "/git/"},
-        }));
-        assert_eq!(both.cloud.unwrap().user, "notshared");
-        assert_eq!(both.git.unwrap().secret, "t0k");
-        let one = parse(&json!({
-            "cloud": {"user": "ada", "appPassword": "x"},
-            "git": null,
-            "gitOff": true,
-        }));
-        assert!(one.git.is_none() && one.git_off);
-        let refused = parse(&json!({
-            "cloud": null,
-            "git": {"user": "ada", "token": "t"},
-            "problems": ["LosOS Cloud could not be reached."],
-        }));
-        assert!(refused.cloud.is_none());
-        assert_eq!(refused.problems.len(), 1);
-    }
 
     #[test]
     fn encodes_the_form() {

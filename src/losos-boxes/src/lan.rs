@@ -6,6 +6,7 @@ use crate::{txt_value, LososBox, Resolved, DOMAIN};
 
 impl LososBox {
     /// A box found on the network at `host`, if `host` is a `.local` name.
+    #[must_use]
     pub fn found(host: &str, port: u16, version: Option<&str>) -> Option<LososBox> {
         LososBox::new(host, port, version).filter(|found| {
             found
@@ -16,6 +17,7 @@ impl LososBox {
     }
 
     /// A box from its `_losos._tcp` announcement.
+    #[must_use]
     pub fn announced(resolved: &Resolved) -> Option<LososBox> {
         let version = txt_value(&resolved.txt, "version");
         LososBox::found(&resolved.host, resolved.port, version)

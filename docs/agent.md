@@ -101,13 +101,20 @@ machine gets 16 connections at a time.
 
 `losos-agent-machine tools` listens on that socket in your session. It
 passes `state`, `dispatch`, `ask`, `tree`, `find`, `act`, `screenshot` and
-`input` to derisk, which still asks you on screen before anything destructive.
-It refuses menus, widgets, palette data and `choose`, which would let the
-machine put things on the desktop that look like the system's own.
+`input` to derisk. While your session is unlocked, the Agent can therefore see
+your screen, and click and type in your windows, a terminal included. derisk
+asks you on screen only before logging out, restarting or powering off. It
+does not ask before other actions, such as deleting a file. Each request's
+method, though not its contents, is in your journal, under
+`losos-agent-tools.service`.
+
+The channel refuses menus, widgets, palette data and `choose`, which would let
+the machine put things on the desktop that look like the system's own.
 
 `src/losos-agent-machine` is both ends of all three channels.
 `nixos/guest/agent.nix` is the machine. `nixos/modules/agent.nix` is the host's
-half, with the tools channel in `agent-tools.nix`.
+half, with the machine's unit in `agent-unit.nix`, its libvirt domain in
+`agent-domain.nix` and the tools channel in `agent-tools.nix`.
 
 ## Where it ships
 

@@ -1,0 +1,20 @@
+[package]
+name = "danube-shared"
+description = "What Danube's window and its engine tell each other, and the settings, library and downloads both know"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+async-channel = { version = "2", default-features = false }
+# The window and WebKit talk over bounded channels, and each helper thread
+# is a scoped one that ends with them; crossbeam's channels can be waited
+# on with a timeout and shared between receivers, which std's cannot.
+crossbeam-channel = "0.5"
+danube-webauthn = { path = "../danube-webauthn" }
+danube-webkit = { path = "../danube-webkit" }
+serde_json = "1"
+tracing = "0.1.44"
+
+[lints]
+workspace = true

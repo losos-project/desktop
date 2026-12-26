@@ -18,7 +18,12 @@ losos-desktop_<v>_x86_64-windows-installer.exe      the installer for Windows
 SHA256SUMS
 ```
 
-CI pushes it to GHCR with `oras`, as one OCI artifact.
+CI builds `.#release.handover` instead: the same files, but with the disk
+image uncompressed and without `SHA256SUMS`. Signing changes the image, so the
+`push` job signs it, then compresses it and writes `SHA256SUMS`. That way the
+image is compressed once, not twice.
+
+CI pushes the folder to GHCR with `oras`, as one OCI artifact.
 Alongside the individual files, the OCI artifact carries
 `initial-update.tar.xz`: the signed manifest and only the files named by
 the sysupdate transfers, with update payloads individually XZ-compressed
@@ -35,6 +40,10 @@ update images, the disk image, the installer ISO and the
 [Windows installer](windows-installer.md). The signed manifest goes beside
 them as `SHA256SUMS-x86_64` and `SHA256SUMS-x86_64.gpg`. The architecture
 stays in the names because installed systems ask for them.
+`SHA256SUMS-x86_64.sig` is the signature on the same manifest by the
+[release key](provisioning/release-key/README.md), whose public half is
+`nixos/keys/release-signing.pem`. A release that cannot be signed with it is
+not published.
 
 GitHub rejects a release asset of 2 GiB or more, and `/usr` and the disk
 image are larger than that. So such a file is uploaded in 2000 MiB parts,
@@ -64,14 +73,15 @@ release is a full release, and only a yearly one is marked as the
 repository's latest release on GitHub.
 
 No release goes out unless its image starts. CI's `start` job starts it twice
-under UEFI and twice on a legacy BIOS, and waits for the login screen each time
-(`nixos/tests/start.nix`). If that fails, nothing is pushed or published, and
-the run is red.
+under UEFI and twice on a legacy BIOS, and waits for the first-boot setup, then
+for the login screen (`nixos/tests/start.nix`). If that fails, nothing is
+pushed or published, and the run is red.
 
-A push to main publishes a nightly once its build finishes, but the
-next push cancels that build, and a push that leaves the image alone starts
+A push to main publishes a nightly once its build finishes. The next push
+does not stop a job that has started: it waits, and if more pushes follow,
+only the newest one stays waiting. A push that leaves the image alone builds
 none. So once a day `.github/workflows/cadence.yml`
-starts `ci` on main for a nightly that no push cancels, unless main's newest
+starts `ci` on main for a nightly that waits for no push, unless main's newest
 commit is released already. It then lists the repository's releases and checks
 each slower cadence. If that cadence's newest release came out in an earlier
 ISO week, month or year than today, or there is none yet, it starts `ci` on
@@ -79,7 +89,7 @@ the newest nightly's tag for that cadence. So a weekly comes out on Monday, a
 monthly on the 1st and a yearly on 1 January. If that cadence has already
 released the newest nightly, it waits for the first day after that with a
 nightly it has not released yet. The run builds the same commit again with
-`LOSOS_CHANNEL` set to the cadence, which `flake.nix` reads as
+`LOSOS_CHANNEL` set to the cadence, which `nixos/desktop.nix` reads as
 `losos.channel`. Every package comes from the cache, and only `/usr`, the UKI
 and the images built from them change, because the cadence a system follows by
 default is part of `/usr`. A system installed from a weekly release's ISO or
@@ -105,13 +115,11 @@ prerelease. A weekly or monthly is a full release and is not marked as
 GitHub's latest release. Only a yearly is.
 
 A run of `ci` started by hand, from Actions, ci, Run workflow, takes a
-cadence and an optional title, such as `LosOS 2027`. Started on main or on a
-nightly's tag, it releases the commit it ran on for that cadence and moves that
-cadence's tag in GHCR, `images:<cadence>-<arch>`, to it. Started on any other
-branch or tag, it builds and tests and releases nothing. A title passed in is
-used as given. The
-notes still say when a weekly, monthly or yearly release is a nightly
-promoted.
+cadence and an optional title, such as `LosOS 2027`. On `main` or a nightly's
+tag it releases the commit it ran on for that cadence and moves that cadence's
+tag in GHCR, `images:<cadence>-<arch>`, to it. On any other branch or tag it
+only builds and tests. A title passed in is used as given. The notes still say
+when a weekly, monthly or yearly release is a nightly promoted.
 
 CI also gives each release made without a title a name. The name is an
 adjective and a verb that start with the same letter, such as "Quiet Queue",
@@ -134,11 +142,12 @@ current](trust.md#keeping-the-pins-current)).
 ## Choosing a cadence
 
 Settings, System, Updates offers all four cadences. The choice applies to the
-whole machine. `losos-update-channel set <cadence>` writes it to
-`/var/lib/losos/update-channel`. Settings runs that with
-`losos-system start losos-update-channel@<cadence>`, so that polkit asks an
-administrator first. `losos-update-channel` on its own prints the cadence the machine
-follows, which is the image's own until someone picks another. The update
+whole machine. In a terminal it is `losos-update-channel set <cadence>`. Both
+start `losos-update-channel@<cadence>` through `losos-system`, so that polkit
+asks an administrator first, and the unit writes the choice to
+`/var/lib/losos/update-channel`. `losos-update-channel` on its own prints the
+cadence the machine follows, which is the image's own until someone picks
+another. The update
 source below reads that file again for each request, so a new choice applies
 from the next update. sysupdate never installs a version older than the one
 running, so moving to a slower cadence keeps the current version until that
@@ -175,8 +184,8 @@ losos-desktop_<v>_usr-x86-64_<uuid>.raw.xz 2621440000 https://...raw.xz.part-00 
 it once a release is up, so the index moves to a release only after the
 release has every file. Pages serves files and nothing else, which is why
 the index lists URLs instead of redirecting to them. Nothing in it is
-trusted. Whatever reads it still checks `SHA256SUMS.gpg` and each file's
-hash.
+trusted. Whatever reads it still checks `SHA256SUMS`'s signatures and each
+file's hash.
 
 ## Updating from GitHub Releases
 
@@ -190,15 +199,24 @@ finds the name asked for, and streams the release assets listed for it one
 after the other with curl. A connection that breaks is resumed from the byte
 where it stopped, up to ten times per part. sysupdate gets `SHA256SUMS`, its
 signature and whole files under one URL, as from any channel. It checks the
-signature against the image's key in `/etc/systemd/import-pubring.pgp`, with
-gpg on the update unit's PATH, and checks every file against its line. No
+signature against the image's key in `/etc/systemd/import-pubring.pgp`, the
+only one it accepts, and checks every file against its line. No
 service outside GitHub is involved.
 
+sysupdate knows nothing of the
+[release key](provisioning/release-key/README.md), so the script checks that
+signature. On an image that carries the key it downloads `SHA256SUMS` and
+`SHA256SUMS.sig` first, and passes the manifest on only when the key signed
+it. Otherwise sysupdate gets an error, nothing is installed, and
+`journalctl -u 'losos-update-source@*'` says why.
+
 If a download still fails, it leaves its slot marked partial, and sysupdate
-will not install over a partial slot. Every unit that runs sysupdate (the
-timer's, the one `losos-system update` starts, and `sysupdated`, which Settings
-uses) vacuums such slots before it starts, unless another of them is running,
-so the next try downloads that version again.
+will not install over a partial slot. Both units that run sysupdate
+(`systemd-sysupdate-update.service`, which the timer and `losos-system update`
+start, and `sysupdated`, which Settings uses) vacuum such slots before they
+start, unless the other one is running, so the next try downloads that version
+again. `losos-system update` returns when the update has ended, with an error
+if it failed.
 
 [The installer ISO](installer.md) reads the same index itself when it installs
 from the channel, which it does when the backend finds no release of the ISO's

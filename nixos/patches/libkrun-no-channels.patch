@@ -1,0 +1,57 @@
+--- a/src/devices/src/virtio/gpu/virtio_gpu.rs
++++ b/src/devices/src/virtio/gpu/virtio_gpu.rs
+@@ -226,53 +226,11 @@
+         render_server_fd: Option<RawFd>,
+         export_table: Option<ExportTable>,
+     ) -> Option<Rutabaga> {
+-        let xdg_runtime_dir = match env::var("XDG_RUNTIME_DIR") {
+-            Ok(dir) => dir,
+-            Err(_) => "/run/user/1000".to_string(),
+-        };
+-        let wayland_display = match env::var("WAYLAND_DISPLAY") {
+-            Ok(display) => display,
+-            Err(_) => "wayland-0".to_string(),
+-        };
+-        let path = PathBuf::from(format!("{xdg_runtime_dir}/{wayland_display}"));
+-
+-        #[allow(unused_mut)]
+-        let mut rutabaga_channels: Vec<RutabagaChannel> = vec![RutabagaChannel {
+-            base_channel: path,
+-            channel_type: RUTABAGA_CHANNEL_TYPE_WAYLAND,
+-        }];
+-
+-        #[cfg(target_os = "linux")]
+-        if let Ok(x_display) = env::var("DISPLAY") {
+-            if let Some(x_display) = x_display.strip_prefix(":") {
+-                let x_path = PathBuf::from(format!("/tmp/.X11-unix/X{x_display}"));
+-                rutabaga_channels.push(RutabagaChannel {
+-                    base_channel: x_path,
+-                    channel_type: RUTABAGA_CHANNEL_TYPE_X11,
+-                });
+-            }
+-        }
+-        #[cfg(target_os = "linux")]
+-        if let Ok(pw_sock_dir) = env::var("PIPEWIRE_RUNTIME_DIR")
+-            .or_else(|_| env::var("XDG_RUNTIME_DIR"))
+-            .or_else(|_| env::var("USERPROFILE"))
+-        {
+-            let name = env::var("PIPEWIRE_REMOTE").unwrap_or_else(|_| "pipewire-0".to_string());
+-            let mut pw_path = PathBuf::from(pw_sock_dir);
+-            pw_path.push(name);
+-            rutabaga_channels.push(RutabagaChannel {
+-                base_channel: pw_path,
+-                channel_type: RUTABAGA_CHANNEL_TYPE_PW,
+-            });
+-        }
+-        let rutabaga_channels_opt = Some(rutabaga_channels);
+-
+         let builder = RutabagaBuilder::new(
+             rutabaga_gfx::RutabagaComponentType::VirglRenderer,
+             virgl_flags,
+             0,
+-        )
+-        .set_rutabaga_channels(rutabaga_channels_opt);
++        );
+         let builder = if let Some(export_table) = export_table {
+             builder.set_export_table(export_table)
+         } else {

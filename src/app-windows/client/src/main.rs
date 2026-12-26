@@ -23,6 +23,7 @@
 //!     --wait SECONDS       how long `show` waits for the guest to answer (120)
 //!     --software           decode on the processor even where the GPU could
 
+mod apps;
 mod decode;
 #[cfg(unix)]
 mod derisk;
@@ -30,116 +31,25 @@ mod entries;
 mod files;
 mod frames;
 mod link;
+mod options;
 mod record;
+#[cfg(target_os = "linux")]
+mod show;
 mod stream;
 #[cfg(target_os = "linux")]
 mod wayland;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use app_windows_protocol::{self as protocol, AppInfo, Launch, Message};
+use app_windows_protocol as protocol;
 
-use crate::link::Target;
-
-#[derive(Clone)]
-struct Options {
-    target: Target,
-    prefix: String,
-    name: String,
-    exec: Vec<String>,
-    wait: Duration,
-    hardware: bool,
-}
-
-fn usage() -> ExitCode {
-    eprintln!(
-        "usage: app-windows [--server HOST:PORT] [--token-file PATH] [--prefix NAME] [--name NAME]"
-    );
-    eprintln!("                   [--exec COMMAND] [--wait SECONDS] [--software]");
-    eprintln!("                   show | apps | open ID | record SCRIPT OUT | replay FILE [SPEED]");
-    eprintln!("                   | send FILE... | watch DIR [EXTENSION...]");
-    ExitCode::from(2)
-}
-
-fn config_home() -> PathBuf {
-    match std::env::var_os("XDG_CONFIG_HOME") {
-        Some(d) if !d.is_empty() => d.into(),
-        _ => Path::new(&std::env::var_os("HOME").unwrap_or_default()).join(".config"),
-    }
-}
-
-fn parse(args: &mut Vec<String>) -> Result<Options, String> {
-    let mut server = format!("127.0.0.1:{}", protocol::DEFAULT_PORT);
-    let mut token_file = None;
-    let mut prefix = "macos".to_owned();
-    let mut name = "macOS".to_owned();
-    let mut exec = None;
-    let mut wait = Duration::from_secs(120);
-    let mut hardware = true;
-    let mut rest = Vec::new();
-    let mut it = std::mem::take(args).into_iter();
-    while let Some(arg) = it.next() {
-        let mut value = || it.next().ok_or(format!("{arg} needs a value"));
-        match arg.as_str() {
-            "--server" => server = value()?,
-            "--token-file" => token_file = Some(PathBuf::from(value()?)),
-            "--prefix" => prefix = value()?,
-            "--name" => name = value()?,
-            "--exec" => exec = Some(value()?.split_whitespace().map(str::to_owned).collect()),
-            "--wait" => {
-                wait = Duration::from_secs(value()?.parse().map_err(|e| format!("--wait: {e}"))?)
-            }
-            "--software" => hardware = false,
-            _ => rest.push(arg),
-        }
-    }
-    *args = rest;
-    // The prefix becomes part of file names and app ids.
-    if prefix.is_empty()
-        || !prefix
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-')
-    {
-        return Err(format!(
-            "--prefix {prefix:?}: letters, digits and dashes only"
-        ));
-    }
-    let token_file = token_file.unwrap_or_else(|| {
-        config_home()
-            .join("app-windows")
-            .join(&prefix)
-            .join("token")
-    });
-    let exec = match exec {
-        Some(e) => e,
-        None => {
-            let me = std::env::current_exe().map_err(|e| e.to_string())?;
-            vec![
-                me.to_string_lossy().into_owned(),
-                "--server".into(),
-                server.clone(),
-                "--token-file".into(),
-                token_file.to_string_lossy().into_owned(),
-                "--prefix".into(),
-                prefix.clone(),
-                "--name".into(),
-                name.clone(),
-            ]
-        }
-    };
-    Ok(Options {
-        target: Target { server, token_file },
-        prefix,
-        name,
-        exec,
-        wait,
-        hardware,
-    })
-}
+use apps::{apps, open};
+use options::{parse, usage, Options};
+#[cfg(target_os = "linux")]
+use show::{replay, show};
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -183,7 +93,10 @@ fn main() -> ExitCode {
         }
         ["watch", folder, extensions @ ..] => {
             let extensions: Vec<String> = if extensions.is_empty() {
-                files::MAC_PACKAGES.iter().map(|x| x.to_string()).collect()
+                files::MAC_PACKAGES
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect()
             } else {
                 extensions
                     .iter()
@@ -208,63 +121,6 @@ fn main() -> ExitCode {
     }
 }
 
-/// Writes the guest's apps as entries here.
-fn sync(options: &Options, apps: &[AppInfo]) {
-    let places = match entries::Places::of_this_user() {
-        Ok(p) => p,
-        Err(e) => return eprintln!("app-windows: {e}"),
-    };
-    match entries::sync(&places, &options.prefix, &options.name, &options.exec, apps) {
-        Ok(n) => eprintln!("app-windows: {n} {} apps listed", options.name),
-        Err(e) => eprintln!("app-windows: listing {} apps: {e}", options.name),
-    }
-}
-
-fn apps(options: &Options) -> Result<(), String> {
-    let (welcome, link, mut reader) = link::connect(&options.target)?;
-    eprintln!("{} runs {}", welcome.name, welcome.system);
-    link.send(Message::ListApps);
-    loop {
-        match protocol::read(&mut reader).map_err(|e| e.to_string())? {
-            Message::Apps(apps) => {
-                sync(options, &apps);
-                for app in &apps {
-                    println!("{}\t{}", app.id, app.name);
-                }
-                return Ok(());
-            }
-            Message::Error(e) => return Err(e.message),
-            _ => {}
-        }
-    }
-}
-
-/// Where `show` notes that it runs, so that `open` knows whether to.
-fn lock_path(options: &Options) -> PathBuf {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
-    dir.join(format!("app-windows-{}.lock", options.prefix))
-}
-
-fn open(options: &Options, id: &str) -> Result<(), String> {
-    let (_, link, mut reader) = connect_waiting(options)?;
-    link.send(Message::Launch(Launch { id: id.to_owned() }));
-    // The guest says nothing when the app starts, and an error at once
-    // when it cannot; a moment is enough to tell.
-    let socket = reader.get_ref().get_ref();
-    let _ = socket.set_read_timeout(Some(Duration::from_millis(500)));
-    if let Ok(Message::Error(e)) = protocol::read(&mut reader) {
-        return Err(e.message);
-    }
-    drop(link);
-    let lock = std::fs::File::create(lock_path(options)).map_err(|e| e.to_string())?;
-    if lock.try_lock().is_err() {
-        // Something already shows the guest's windows; the app's will come.
-        return Ok(());
-    }
-    drop(lock);
-    show(options)
-}
-
 /// Connects, trying again while the guest is still starting.
 fn connect_waiting(
     options: &Options,
@@ -280,76 +136,6 @@ fn connect_waiting(
             Err(e) => return Err(e),
         }
     }
-}
-
-#[cfg(target_os = "linux")]
-fn show(options: &Options) -> Result<(), String> {
-    let lock = std::fs::File::create(lock_path(options)).map_err(|e| e.to_string())?;
-    if lock.try_lock().is_err() {
-        return Err(format!("{}'s windows are already shown here", options.name));
-    }
-    let (welcome, link, reader) = connect_waiting(options)?;
-    eprintln!(
-        "app-windows: showing {}'s windows ({}), video encoded in {}",
-        welcome.name, welcome.system, welcome.encoder
-    );
-    if !welcome.missing.is_empty() {
-        eprintln!(
-            "app-windows: {} still has to allow this in its System Settings: {}",
-            welcome.name,
-            welcome.missing.join(", ")
-        );
-    }
-    let hardware = options.hardware;
-    let reading = link.clone();
-    let sync_options = options.clone();
-    let shown = wayland::Options {
-        prefix: options.prefix.clone(),
-        exit_when_lost: true,
-        on_apps: Box::new(move |apps| sync(&sync_options, apps)),
-    };
-    let result = wayland::show(link, shown, move |frames, sink| {
-        thread::Builder::new()
-            .name("read".into())
-            .spawn(move || {
-                let options = stream::Options {
-                    hardware,
-                    recording: None,
-                    every_picture: false,
-                };
-                stream::run(reader, reading, options, frames, Arc::default(), sink);
-            })
-            .expect("spawning the reader");
-    });
-    drop(lock);
-    result
-}
-
-#[cfg(target_os = "linux")]
-fn replay(options: &Options, file: &Path, speed: f64) -> Result<(), String> {
-    let source =
-        stream::Replay::open(file, speed).map_err(|e| format!("{}: {e}", file.display()))?;
-    let link = link::Link::detached();
-    let reading = link.clone();
-    let hardware = options.hardware;
-    // The recorded guest's apps go in the app grid, as `show` puts a live
-    // guest's there.
-    let sync_options = options.clone();
-    let shown = wayland::Options {
-        prefix: options.prefix.clone(),
-        exit_when_lost: false,
-        on_apps: Box::new(move |apps| sync(&sync_options, apps)),
-    };
-    wayland::show(link, shown, move |frames, sink| {
-        thread::spawn(move || {
-            let options = stream::Options {
-                hardware,
-                recording: None,
-                every_picture: true,
-            };
-            stream::run(source, reading, options, frames, Arc::default(), sink);
-        });
-    })
 }
 
 #[cfg(not(target_os = "linux"))]

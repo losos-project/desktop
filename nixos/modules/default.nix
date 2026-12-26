@@ -6,6 +6,7 @@
   imports = [
     ./base.nix
     ./boot.nix
+    ./login-health.nix
     ./limine.nix
     ./limine-release.nix
     ./uki-files.nix
@@ -18,7 +19,9 @@
     ./nvidia.nix
     ./system-control.nix
     ./admin-call.nix
+    ./adblock-own.nix
     ./libvirt.nix
+    ./machine-windows.nix
     ./machine-labels.nix
     ./machines.nix
     ./service-machines.nix
@@ -49,11 +52,14 @@
     # Signing in with the Slovak eID card, through the eID machine.
     ./eid-signin.nix
     ./allocator.nix
+    ./flathub-seed.nix
     ./image.nix
     ./release-artifacts.nix
     ./uki-files.nix
     ./disk.nix
+    ./swap.nix
     ./home-disks.nix
+    ./emergency.nix
     # LosOS's layout through losos-project/common, while the switch is off
     # (losos.storage.stateless).
     ./storage-options.nix
@@ -68,6 +74,7 @@
     # (docs/hibernation.md).
     ./update.nix
     ./update-source.nix
+    ./release-key.nix
     ./installer.nix
     ./windows-installer.nix
     ./agent.nix

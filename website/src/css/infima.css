@@ -1,0 +1,92 @@
+/* Docusaurus's own style sheet (Infima) told to draw with derisk's tokens. */
+
+/* The desktop's fonts, for those who don't have them. The offline copy can't
+   load a file from here and uses the ones the OS has. */
+@font-face {
+  font-family: 'Inter';
+  font-weight: 200 700;
+  font-display: swap;
+  src: url(../lander/img/inter-latin.woff2) format('woff2');
+}
+
+@font-face {
+  font-family: 'Hack';
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/hack-latin.woff2) format('woff2');
+}
+
+/* Twice :root outranks Infima's own rules for either colour mode. */
+:root:root {
+  --ifm-color-primary: var(--link);
+  --ifm-color-primary-dark: var(--link);
+  --ifm-color-primary-darker: var(--link);
+  --ifm-color-primary-darkest: var(--link);
+  --ifm-color-primary-light: var(--link-hover);
+  --ifm-color-primary-lighter: var(--link-hover);
+  --ifm-color-primary-lightest: var(--link-hover);
+
+  --ifm-background-color: var(--background);
+  --ifm-background-surface-color: var(--card);
+  --ifm-font-color-base: var(--foreground);
+  --ifm-font-color-secondary: var(--foreground);
+  --ifm-color-content: var(--foreground);
+  --ifm-color-content-secondary: var(--foreground);
+  --ifm-heading-color: var(--foreground);
+  --ifm-link-color: var(--link);
+  --ifm-link-hover-color: var(--link-hover);
+  --ifm-color-emphasis-200: var(--border);
+  --ifm-color-emphasis-300: var(--border);
+  --ifm-hover-overlay: var(--hover);
+  --ifm-toc-border-color: var(--border);
+  --ifm-hr-background-color: var(--border);
+
+  --ifm-font-family-base: 'Inter', system-ui, sans-serif;
+  --ifm-font-family-monospace: 'Hack', 'Hack Nerd Font', ui-monospace, Menlo, Consolas, monospace;
+  --ifm-font-size-base: 93.75%;
+  --ifm-font-weight-semibold: 500;
+  --ifm-font-weight-bold: 600;
+  --ifm-heading-font-weight: 600;
+  --ifm-global-radius: var(--radius);
+  --ifm-code-border-radius: var(--radius);
+  --ifm-pre-border-radius: var(--radius);
+
+  --ifm-navbar-height: 44px;
+  --ifm-navbar-background-color: var(--card);
+  --ifm-navbar-link-color: var(--foreground);
+  --ifm-navbar-link-hover-color: var(--foreground);
+  --ifm-navbar-shadow: none;
+  --ifm-navbar-padding-vertical: 0;
+  --ifm-navbar-padding-horizontal: 12px;
+  --ifm-navbar-sidebar-width: min(86vw, 320px);
+
+  --ifm-menu-color: var(--foreground);
+  --ifm-menu-color-active: var(--foreground);
+  --ifm-menu-color-background-active: var(--tint);
+  --ifm-menu-color-background-hover: var(--hover);
+  --ifm-menu-link-padding-horizontal: 10px;
+  --ifm-menu-link-padding-vertical: 6px;
+  --doc-sidebar-width: 264px;
+
+  --ifm-code-background: var(--muted);
+  --ifm-code-font-size: 88%;
+  --ifm-table-border-color: var(--border);
+  --ifm-table-head-background: transparent;
+  --ifm-table-head-color: var(--foreground);
+  --ifm-table-stripe-background: transparent;
+  --ifm-table-cell-padding: 8px 14px;
+
+  --ifm-footer-background-color: var(--card);
+  --ifm-footer-color: var(--foreground);
+  --ifm-footer-padding-vertical: 14px;
+  --ifm-footer-padding-horizontal: 16px;
+
+  --docusaurus-highlighted-code-line-bg: var(--tint);
+}
+
+::selection { background: var(--selection); }
+
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* derisk's scrollbars: a rounded thumb and no track. */
+* { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }

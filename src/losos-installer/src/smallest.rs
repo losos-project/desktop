@@ -20,6 +20,7 @@ pub struct Smallest(u64);
 impl Smallest {
     /// For the disk `config` lays out: the installer's partitions and the
     /// ones first boot adds. Swap is not among them, as it gives way.
+    #[must_use]
     pub fn of(config: &Config) -> Self {
         let root = config.encryption.as_ref().map(|l| l.definitions.as_path());
         Self::read([Some(config.repart_definitions.as_path()), root])
@@ -76,6 +77,7 @@ impl Smallest {
     }
 
     /// What to say when several disks were picked and none has the room.
+    #[must_use]
     pub fn none_fits(self) -> String {
         format!(
             "One of the disks has to be at least {} GB, because the system itself has to fit on one. The others can be any size.",
@@ -83,7 +85,25 @@ impl Smallest {
         )
     }
 
-    /// Why the OS does not fit on `disk`, if it does not.
+    /// Whether `disk` can take a share of `/home`. A card reader's or a board's
+    /// few megabytes cannot: repart fits no partition on them.
+    ///
+    /// # Errors
+    /// Says, for the page, that it is too small.
+    pub fn beside(disk: &Disk) -> Result<(), String> {
+        if disk.size >= TABLE {
+            return Ok(());
+        }
+        Err(format!(
+            "{} is too small to be of use. Leave it out.",
+            disk.describe()
+        ))
+    }
+
+    /// Whether the OS fits on `disk`.
+    ///
+    /// # Errors
+    /// Says, for the page, how large a disk the OS needs.
     pub fn check(self, disk: &Disk) -> Result<(), String> {
         if disk.size >= self.0 {
             return Ok(());
@@ -120,6 +140,7 @@ mod tests {
             model: String::new(),
             removable: false,
             rotational: false,
+            seq: 0,
         }
     }
 

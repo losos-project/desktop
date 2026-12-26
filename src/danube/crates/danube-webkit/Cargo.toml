@@ -1,0 +1,17 @@
+[package]
+name = "danube-webkit"
+description = "WPE WebKit, GLib and GDBus as Danube uses them: safe types over the C API bindgen reads"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+tracing = "0.1.44"
+
+[build-dependencies]
+pkg-config = "0.3"
+# Writes ffi.rs's declarations from WPE WebKit's headers at build time.
+bindgen = "0.73"
+
+[lints]
+workspace = true

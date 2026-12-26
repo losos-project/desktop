@@ -1,21 +1,25 @@
 //! One app's machine, from the host's side.
 
 use std::io::IsTerminal;
-use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
 use miette::{Context, IntoDiagnostic, Result};
 
 use crate::background::Background;
 use crate::bus::Bus;
+use crate::card::Card;
+use crate::hold::Hold;
 use crate::instance::Instance;
 use crate::names::AppId;
 use crate::permissions::Permissions;
 use crate::person::Person;
 use crate::port::Port;
 use crate::root::Root;
+use crate::secrets::Secrets;
 use crate::size::Size;
+use crate::spawner::Spawner;
 use crate::tool::{Tool, Tools};
+use crate::walls::Walls;
 use crate::windows::Windows;
 
 /// A libkrun machine for one run of one app: a container of rootless
@@ -27,26 +31,8 @@ pub struct Machine<'a> {
     pub tools: &'a Tools,
     pub person: &'a Person,
     pub app: &'a AppId,
-}
-
-/// Where the machine has what is not at the host's path.
-#[derive(Clone, Copy, Debug)]
-pub enum Place {
-    /// The app's folder of the document portal, until the guest mounts it.
-    Documents,
-    Sockets,
-    Sound,
-}
-
-impl Place {
-    #[must_use]
-    pub const fn path(self) -> &'static str {
-        match self {
-            Self::Documents => "/losos/documents",
-            Self::Sockets => "/losos/sockets",
-            Self::Sound => "/losos/sound",
-        }
-    }
+    /// Whether nobody has asked for the app yet ([`Hold`]).
+    pub ready: bool,
 }
 
 impl Machine<'_> {
@@ -54,6 +40,7 @@ impl Machine<'_> {
     pub fn run(&self, arguments: &[String]) -> Result<ExitStatus> {
         let permissions = Permissions::of(self.tools, self.app)?;
         let instance = Instance::create(self.person, self.app, &permissions)?;
+        let card = permissions.graphics().then(Card::find).flatten();
         let mut background = Background::default();
         let mut ports = vec![Port::Bus];
         let bus = Bus::start(self.tools, self.person, &instance, self.app, &permissions)?;
@@ -62,9 +49,20 @@ impl Machine<'_> {
             background.add(windows, instance.socket(Port::Windows));
             ports.push(Port::Windows);
         }
-        let sound = self.person.runtime.join("pulse/native");
+        // It asks over the bus above, and only once the machine asks it.
+        let secrets = Secrets {
+            bus: instance.socket(Port::Bus),
+        };
+        secrets.serve(&instance.socket(Port::Secret))?;
+        ports.push(Port::Secret);
+        let sound = self.person.sound();
         if permissions.sound() && sound.exists() {
             ports.push(Port::Sound);
+        }
+        let mut hold = None;
+        if self.ready {
+            hold = Some(Hold::new(self.person, self.app, &instance)?);
+            ports.push(Port::Start);
         }
         let root = Root {
             folder: instance.root(),
@@ -73,31 +71,54 @@ impl Machine<'_> {
         root.build()?;
         background.ready()?;
 
-        let mut podman = self.podman(&permissions, &ports);
+        let network = permissions.network();
+        let walls = Walls {
+            tools: self.tools,
+            network,
+            card: card.is_some(),
+            hold: hold.as_ref().map(Hold::pasta),
+        };
+        let mut podman = self.podman(walls, &ports);
+        if let Some(card) = card {
+            card.describe(&instance.card())?;
+            podman.args(card.options(&instance.card()));
+        }
         for (host, inside, mode) in self.folders(&instance, &sound, &ports)? {
             let volume = format!("{}:{}:{mode}", host.display(), inside.display());
             podman.args(["--volume", &volume]);
         }
+        match Spawner::of_runtime(self.tools, self.app) {
+            Ok(spawn) => {
+                let spawn = format!("LOSOS_APP_MACHINE_SPAWN={}", spawn.display());
+                podman.args(["--env", &spawn]);
+            }
+            Err(error) => tracing::warn!(%error, "the app's runtime is not found"),
+        }
         let program = std::env::current_exe().into_diagnostic()?;
-        podman
+        let mut podman = podman
             .arg("--rootfs")
             .args([&root.folder, &program])
             .args(["guest", &format!("{}:{}", self.person.uid, self.person.gid)])
             .arg(Port::list(&ports))
             .args(arguments)
-            .status()
+            .spawn()
             .into_diagnostic()
-            .wrap_err("starting Podman")
+            .wrap_err("starting Podman")?;
+        let hold = hold.map(|hold| hold.keep(network));
+        let status = podman.wait().into_diagnostic();
+        drop(hold);
+        status
     }
 
-    fn podman(&self, permissions: &Permissions, ports: &[Port]) -> Command {
+    fn podman(&self, walls: Walls, ports: &[Port]) -> Command {
         let Size { cpus, mebibytes } = Size::for_an_app();
         let mut podman = self.tools.companion(Tool::Podman);
         podman
             .arg("--runtime")
             .arg(self.tools.path(Tool::Krun))
             .args(["run", "--rm", "--interactive", "--cgroups=disabled"])
-            .args(["--log-driver", "none", "--security-opt", "label=disable"])
+            .args(["--log-driver", "none"])
+            .args(walls.options())
             .args(["--annotation", &format!("krun.cpus={cpus}")])
             .args(["--annotation", &format!("krun.ram_mib={mebibytes}")])
             .args([
@@ -113,13 +134,6 @@ impl Machine<'_> {
             .args(["--env", &format!("HOME={}", self.person.home.display())])
             .arg("--env")
             .arg(format!("XDG_RUNTIME_DIR={}", self.person.runtime.display()));
-        // Through a network card, so that an app Flatpak keeps offline is:
-        // libkrun's own way hands every program in the machine the network.
-        if permissions.network() {
-            podman.args(["--network", "pasta", "--annotation", "krun.use_passt=1"]);
-        } else {
-            podman.args(["--network", "none"]);
-        }
         if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
             podman.arg("--tty");
         }
@@ -130,57 +144,5 @@ impl Machine<'_> {
             }
         }
         podman
-    }
-
-    /// `krun.vsock_ports`: each port and its socket as the container sees it.
-    fn sockets(ports: &[Port]) -> String {
-        let socket = |port: &Port| match port {
-            Port::Sound => format!("{}:{}", port.number(), Place::Sound.path()),
-            _ => format!(
-                "{}:{}/{}",
-                port.number(),
-                Place::Sockets.path(),
-                port.socket()
-            ),
-        };
-        ports.iter().map(socket).collect::<Vec<_>>().join(",")
-    }
-
-    /// Every folder of the host's the machine sees: the programs and the
-    /// installed apps to read, and the app's own data and files.
-    fn folders(
-        &self,
-        instance: &Instance,
-        sound: &Path,
-        ports: &[Port],
-    ) -> Result<Vec<(PathBuf, PathBuf, &'static str)>> {
-        let person = self.person;
-        let data = person.data(self.app);
-        let home = person.home_for(self.app);
-        for folder in [&data, &home] {
-            std::fs::create_dir_all(folder)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("making {}", folder.display()))?;
-        }
-        let same = |path: PathBuf, mode| (path.clone(), path, mode);
-        let mut folders = vec![
-            same("/nix/store".into(), "ro"),
-            (home, person.home.clone(), "rw"),
-            same(data, "rw"),
-            (instance.sockets(), Place::Sockets.path().into(), "ro"),
-        ];
-        for installation in ["/var/lib/flatpak".into(), person.installation()] {
-            if installation.exists() {
-                folders.push(same(installation, "ro"));
-            }
-        }
-        let documents = person.runtime.join("doc/by-app").join(self.app.as_str());
-        if documents.exists() {
-            folders.push((documents, Place::Documents.path().into(), "rw"));
-        }
-        if ports.contains(&Port::Sound) {
-            folders.push((sound.into(), Place::Sound.path().into(), "ro"));
-        }
-        Ok(folders)
     }
 }

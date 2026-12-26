@@ -21,6 +21,10 @@ home         homed's LUKS images                     first boot, FactoryReset=ye
 swap         RAM-sized, a new key each boot          first boot (losos-swap), if it fits
 ```
 
+The ISO's installer makes both `/usr` slots ahead of the first boot, and mostly
+root, `/home` and swap too, from the same definitions
+([Installer](installer.md)).
+
 ![The disk from left to right: BIOS boot, ESP, usr-verity A and usr A come from the image; usr-verity B, usr B, root, home and swap are created on the first boot. The UKI's usrhash= names slot A's verity tree, sysupdate writes whichever slot is not in use, and a factory reset empties root and home](images/layout.svg)
 
 > [!IMPORTANT]
@@ -42,11 +46,12 @@ swapped out survives a power cut. That is also one reason nothing
 The disk has to hold both slots, 8G for root and 4G for `/home`, about 45 GiB
 in all, and the installer refuses a smaller one before it writes anything.
 Swap comes on top of that. A disk with no room for all of it, such as a 64 GB
-one in a PC with 16 GB of RAM, gets no swap partition.
+one in a PC with 16 GB of RAM, gets no swap partition, and starts without
+waiting for one.
 
 Swap comes from the disk the system started from, as root and `/home` do.
 Every LosOS disk has a partition labelled `losos-swap`, so with two in one PC
-the label alone could name the other disk's. A udev rule in `disk.nix` links
+the label alone could name the other disk's. A udev rule in `swap.nix` links
 `/dev/disk/by-loader/swap` to the one beside the mounted root, and that link
 is what `crypttab` opens.
 
@@ -67,10 +72,39 @@ each other    losos-home-<start of the system ESP's UUID>, the rest of /home
 ```
 
 The label ties a disk to its system, so two LosOS systems in one PC never
-take each other's. `N` is how many other disks there are. udev waits for all
-of them before `/home` is mounted, and nothing is mirrored: with one gone the
-system does not start fully, and if one fails, everyone's files are lost. Root
-is on the system disk, so the system itself and its journal are still there.
+take each other's. `N` is how many other disks there are. Nothing is
+mirrored: if one disk fails, everyone's files are lost. Root is on the system
+disk, so the system itself and its journal are still there.
+
+### When a disk is missing
+
+udev holds `/home`'s device back until every disk of it is there, and nothing
+mounts it without one: a `/home` written to on fewer disks would no longer
+match the disk that comes back. What that means at a start:
+
+- **Late.** The initrd waits up to 30 seconds for as many disks as the label
+  names, and the system then 90 more for `/home`. A USB or hard disk that
+  shows up in that time is taken, and the start goes on.
+- **Missing or dead.** After that the start stops in emergency mode. The
+  screen says how many disks `/home` has, and lists the size and model of
+  those that can be found, so the missing one is the one not listed. No login
+  screen comes up and, as root is locked, no shell. Connecting the disk and
+  pressing Enter goes on with the start; so does turning the PC off and on.
+- **Back at a later start.** Nothing was written to the others meanwhile, so
+  `/home` is as it was.
+- **Broken for good.** Only installing again helps. A factory reset is asked
+  for in Settings, which a system that stops this early never gets to.
+- **Missing at a factory reset.** After its 30 seconds the reset makes `/home`
+  on the disks it has. The label keeps its `N`, so the missing disk is added at
+  the first start it is back for, and what was on it is erased, as the reset
+  would have done. Until then every start waits those 30 seconds for it.
+
+![The text screen a start stops at: A DISK IS MISSING, everyone's files are spread over 3 disks and only 2 can be found, with the two listed and what to do](images/disk-missing.png)
+
+`nixos/tests/home-disks-missing.nix` takes a disk away, plugs it back in and
+resets without it.
+
+### A factory reset
 
 `src/losos-home-disks` puts this back after a factory reset, which makes
 `/home` again from a definition that knows of one disk. In the initrd,
@@ -78,6 +112,55 @@ is on the system disk, so the system itself and its journal are still there.
 repart to make a btrfs, and `losos-home-disks join` adds them to it once
 `/home` is mounted (`nixos/modules/home-disks.nix`). On a system with one
 disk, both do nothing and `/home` is as before.
+
+Neither changes anything on an ordinary start, and nor does repart: it finds
+every partition of `disk.nix` there by its type, and pays no heed to a label,
+format or weight that differs. The disks can be moved to another PC, or change
+their order in this one, because everything goes by labels and UUIDs. The disk
+is full, so a later release must not give a partition a larger `SizeMinBytes=`
+or add one without `Priority=`: repart then fails on every disk made before
+it, changes nothing, and the update is never counted good.
+
+A release from before 24 December 2026 does not know about several disks. It
+still starts such a system and mounts its `/home`, but
+`systemd-growfs@home.service` fails there, so an update to one is not counted
+good. A factory reset in it makes `/home` ext4 on the system disk alone, with
+the label of a system of one disk, and the other disks then stay unused until
+LosOS is installed again.
+
+> [!WARNING]
+> Do not start a PC with a disk and an exact copy of it (`dd`) both
+> connected, or with two disks the same disk image was written to. They have
+> the same UUIDs, so either can be the one that is used, and a factory reset
+> can erase both.
+
+Anyone who has seen the ESP's UUID can label a disk of their own like that.
+So no more disks are taken than `/home`'s label counts: a `/home` that has
+all of its disks gets no other, and if too many claim to belong to it when a
+factory reset makes it again, it takes none of them and the journal says so.
+It takes its own at the first start without the others.
+
+Two gaps are left. While one of the system's own disks is away, a disk
+someone labelled fits the count: it is erased and takes the place, at a
+factory reset or at the first start after one, and the real disk cannot join
+any more. And the UUID is no secret on a disk the raw image was written to,
+where it is the same as in the image. The installer gives each system its own.
+
+Only a system that has no `/home` yet has no count to go by, on its first
+boot or after a reset the power went out on. It takes every disk with its
+label, and does not wait for one that is slow. If that one is missed, the
+count is too low from then on, and getting all of them back takes a new
+install.
+
+`/home` itself is not encrypted, on one disk or on several, and a
+[PIN](installer.md#asking-for-a-pin-at-startup) covers root only. Someone who
+takes one of the disks can read the names of the accounts, the size of each
+home and when it last changed, but not what is in it.
+
+A factory reset does not overwrite the disks. It tells them to discard what
+they held, which most solid-state disks do and hard disks do not, and on
+those the old homes stay readable as the encrypted images they were. A disk
+that is not there during the reset is not touched at all.
 
 ## What this fixes
 

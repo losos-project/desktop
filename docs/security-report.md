@@ -49,7 +49,7 @@ it also reports the path it read and what it found there.
 | Kernel address exposure | `kernel.kptr_restrict` ≥ 1 |
 | Kernel log access | `kernel.dmesg_restrict` ≥ 1 |
 | Unprivileged BPF | `kernel.unprivileged_bpf_disabled` ≥ 1 |
-| BPF JIT hardening | `net.core.bpf_jit_harden` ≥ 1 |
+| BPF JIT hardening | `net.core.bpf_jit_harden` ≥ 1, from a copy the unit makes: the kernel shows it only to `CAP_SYS_ADMIN` |
 
 Two rules matter here, and a careless change can break either.
 
@@ -93,11 +93,17 @@ patch is gone. It did three things:
 
 ## Running it
 
+Settings › System shows the report. In a terminal, ask the service for it:
+
 ```sh
-losos-security                 # human-readable; exit status is the verdict
-losos-security --json
-losos-security --root ./fixture   # every check against a fixture tree
+busctl --json=pretty call io.losos.Security1 /io/losos/Security1 \
+  io.losos.Security1 GetHostSecurityAttrs
 ```
+
+`losos-security` itself is not a command on the system. Run by a person it
+can't read every value, and would report a worse state than the real one. In a
+checkout of this repository, `cargo run -p losos-security -- --root ./fixture`
+runs every check against a fixture tree, and `--json` prints it as JSON.
 
 The service is bus-activated, not enabled. The unit has no `[Install]`
 section. `io.losos.Security1.service` in `dbus-1/system-services` names

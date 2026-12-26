@@ -3,6 +3,9 @@ name = "losos-tokens"
 version = "0.1.0"
 edition = "2021"
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [lib]
 name = "losos_tokens"
 path = "src/lib.rs"
@@ -12,6 +15,11 @@ name = "losos-tokens"
 path = "src/main.rs"
 
 [dependencies]
+# The ports the host calls machines from, a different one each time.
+losos-vm-call = { path = "../losos-vm-call" }
+# Which machine is calling, whatever runs it: the code LosOS and LosOS
+# Desktop share.
+losos-machines = { git = "https://github.com/losos-project/common", rev = "da1b86e07cec90475145199700ec552d6047d2f1" }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
@@ -22,6 +30,12 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 crossbeam-channel = "0.5"
 # Machines reach the host's relays over vsock, as their windows do.
 vsock = "0.5.4"
-# Binding a privileged vsock port and reading a Unix peer's user, which
-# std cannot yet; the version vsock already brings.
+# Binding a privileged vsock port and reading who is at the other end of
+# a socket, which std cannot yet; the version vsock already brings.
 nix = { version = "0.31", default-features = false, features = ["socket"] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

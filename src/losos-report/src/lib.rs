@@ -32,6 +32,7 @@ pub use losos_report_core::{
 
 /// This machine's System table rows, read from sysfs and procfs, with
 /// `release` as the image's version.
+#[must_use]
 pub fn this_system(release: String) -> System {
     let read = |path: &str| fs::read_to_string(path).unwrap_or_default();
     let files = SystemFiles {
@@ -51,6 +52,7 @@ pub fn this_system(release: String) -> System {
 
 /// This image's version and architecture, for [`System::release`]:
 /// os-release's `IMAGE_VERSION` when it has one.
+#[must_use]
 pub fn this_release() -> String {
     let os_release = fs::read_to_string("/etc/os-release").unwrap_or_default();
     let arch = std::env::consts::ARCH;
@@ -62,6 +64,7 @@ pub fn this_release() -> String {
 
 /// The lines `journalctl` prints for `args`, oldest first, uncoloured and
 /// unpaged; none when it cannot run.
+#[must_use]
 pub fn journal(args: &[&str]) -> Vec<String> {
     Command::new("journalctl")
         // --quiet leaves out "-- No entries --", which would read as a
@@ -100,8 +103,10 @@ fn make_private(scratch: &Path) -> std::io::Result<()> {
 
 /// Signs in with the device flow, then files `report` under `target` with
 /// `body` (its own, or [`Report::with_note`]'s), telling `progress` as it
-/// goes. Request bodies go through `scratch`; it stops, with an error, once
-/// `cancel` is set.
+/// goes. Request bodies go through `scratch`.
+///
+/// # Errors
+/// If `scratch` cannot be made private, GitHub refuses, or `cancel` is set.
 pub fn send(
     target: &Target,
     report: &Report,

@@ -23,6 +23,9 @@
         enable = true;
         resolveLocalQueries = false;
         settings.address = [ "/lan.test/${config.networking.primaryIPAddress}" ];
+        # No IPv6 addresses, said at once: dnsmasq otherwise asks a resolver
+        # that never answers in a build, and each lookup takes 20 seconds.
+        settings.local = [ "/lan.test/" ];
       };
       services.nginx = {
         enable = true;
@@ -97,6 +100,10 @@
     with subtest("a download whose server fails ends"):
         machine.fail("timeout 120 " + aria2c.format("none", "none"))
         assert lan.succeed("grep -c 'GET /none' /var/log/nginx/access.log").strip() == "3"
+
+    with subtest("an address is never run as a command"):
+        machine.fail("cd /root && timeout 30 /usr/local/bin/wget --tries=1 --output-document=odd -- 'http://$(id>ran)/x'")
+        machine.fail("test -e /root/ran")
 
     with subtest("a download that waits can be stopped"):
         machine.succeed("ip link set eth1 down")

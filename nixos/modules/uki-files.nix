@@ -59,6 +59,24 @@ let
     SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_PART_ENTRY_NAME}=="${arch.root}", ENV{losos.esp}=="?*", PROGRAM="${onLoaderDisk} /dev/$parent $env{losos.esp}", SYMLINK+="${lib.removePrefix "/dev/" loaderRoot}"
   '';
 
+  # Every install of one version has the same partition UUIDs for its /usr,
+  # because usrhash= names it by them, so with two in a PC by-partuuid is
+  # either disk's. repart then lays out, and a factory reset empties, the
+  # disk /usr came from, and sysupdate writes there. The initrd leaves those
+  # links to the disk that started it: under UEFI the one udev found the
+  # loader's ESP on, under BIOS the one with losos.esp='s. Two disks the disk
+  # image was written to share the ESP's UUID as well: nothing tells them
+  # apart. The installer gives every disk one of its own.
+  loaderUsrRule = ''
+    ACTION=="remove", GOTO="losos_usr_end"
+    SUBSYSTEM!="block", GOTO="losos_usr_end"
+    ENV{ID_PART_ENTRY_NAME}!="${id}_*", GOTO="losos_usr_end"
+    TEST=="/sys/firmware/efi/efivars/LoaderDevicePartUUID-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f", ENV{ID_PART_GPT_AUTO_ROOT_DISK}!="1", SYMLINK-="disk/by-partuuid/$env{ID_PART_ENTRY_UUID}"
+    IMPORT{cmdline}="losos.esp"
+    ENV{losos.esp}=="?*", PROGRAM!="${onLoaderDisk} /dev/$parent $env{losos.esp}", SYMLINK-="disk/by-partuuid/$env{ID_PART_ENTRY_UUID}"
+    LABEL="losos_usr_end"
+  '';
+
   # Cut from the finished UKI rather than taken from the configuration,
   # because only the finished UKI's command line carries the usrhash= of the
   # /usr it belongs to.
@@ -146,7 +164,7 @@ in
   # is on the command line only when Limine put the .cmdline file's line
   # there, which a BIOS boot does. The rule is in the running system too,
   # so the link the command line names is still there after the switch to it.
-  boot.initrd.services.udev.rules = loaderRootRule;
+  boot.initrd.services.udev.rules = loaderRootRule + loaderUsrRule;
   services.udev.extraRules = loaderRootRule;
   boot.initrd.systemd = {
     # The script, and the store paths it names: coreutils is in every

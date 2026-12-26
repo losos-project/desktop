@@ -4,18 +4,11 @@ name: tinycode autofix
 #
 # A tinycode agent (github.com/dasmatus/tinycode — one small Rust binary,
 # a few MB of RSS, far cheaper on the runner than a Node agent runtime)
-# talking to OpenCode Zen's OpenAI-compatible inference endpoint, doing two
-# jobs this repository otherwise needs a human for:
-#
-#   1. ci-fix    — a `ci` run goes red, the agent gets the failed-step log
-#                  and fixes the branch. A failing head on an open pull
-#                  request is fixed on the pull request's own branch; a
-#                  failing default branch gets a fix branch and a pull
-#                  request of its own.
-#   2. merge-main — on a schedule, main is merged into every open pull
-#                  request that is behind; when the merge stops on
-#                  conflicts, the agent resolves them, preserving both the
-#                  pull request's intent and main's changes.
+# talking to OpenCode Zen's OpenAI-compatible inference endpoint, doing a
+# job this repository otherwise needs a human for: a `ci` run goes red, the
+# agent gets the failed-step log and fixes the branch. A failing head on an
+# open pull request is fixed on the pull request's own branch; a failing
+# default branch gets a fix branch and a pull request of its own.
 #
 # This is also dogfooding: tinycode is the coding agent Derisk's Ask pane
 # can drive on a LosOS Desktop system (docs/assistant.md), exercised here
@@ -52,9 +45,6 @@ name: tinycode autofix
 #     gate only lets same-repository heads through, and the alert is
 #     dismissed (won't fix) on that basis; the comment here records it so
 #     the pattern is not mistaken for an oversight.
-#   - The merge sweep is bounded (10 pull requests a pass) and idempotent —
-#     a branch that already contains main is left alone, so a pushed merge
-#     never causes a second one.
 #
 # Trust: this workflow gives an agent write over branches on the strength
 # of a CI log — which is itself made of build output and code. So ci-fix only
@@ -63,25 +53,13 @@ name: tinycode autofix
 # are left alone. The prompt text and the logs reach the agent as data through
 # files and stdin, never through a shell.
 #
-# The two jobs use separate concurrency groups, so a CI fix and a merge
-# sweep can proceed in parallel on different branches; within a group runs
-# queue rather than cancel, because a queued run finds its work already
-# done and exits through a guard cheaply.
+# Runs for one branch queue rather than cancel, because a queued run finds
+# its work already done and exits through a guard cheaply.
 
 on:
   workflow_run:
     workflows: [ci]
     types: [completed]
-  schedule:
-    # Every half hour at :14 and :44, clear of the other scheduled
-    # workflows this repository runs.
-    - cron: "14,44 * * * *"
-  workflow_dispatch:
-    inputs:
-      pr:
-        description: "Merge main into this one pull request number only. Empty: sweep them all."
-        type: string
-        default: ""
 
 permissions:
   contents: write
@@ -102,7 +80,7 @@ env:
   TINYCODE_FALLBACK_MODEL: deepseek-v4.1-flash
 
 jobs:
-  # ── Job 1: a failed ci run → tinycode fixes the branch ────────────────────
+  # A failed ci run → tinycode fixes the branch.
   ci-fix:
     name: "ci-fix: tinycode against the failed run"
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
@@ -431,188 +409,3 @@ jobs:
             fi
           } > /tmp/report.md
           gh pr comment "$PR" --repo "$GH_REPO" --body-file /tmp/report.md
-
-  # ── Job 2: scheduled sweep — main into every open pull request ────────────
-  merge-main:
-    name: "merge-main: main into open pull requests, conflicts to tinycode"
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    concurrency:
-      group: tinycode-autofix-merge
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: git identity
-        run: |
-          git config user.name "losos-ci-bot"
-          git config user.email "losos-ci-bot@users.noreply.github.com"
-
-      - name: install tinycode
-        env:
-          TINYCODE_SHA256: "f25c7b9a1979ed7be4a8729d5ad863e42606c5bbbb436126c3acac3ae542ff6b"
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.local/bin"
-          base=https://github.com/dasmatus/tinycode/releases/download/nightly
-          curl -fsSL -o "$HOME/.local/bin/tinycode" "$base/tinycode-x86_64-unknown-linux-gnu"
-          echo "$TINYCODE_SHA256  $HOME/.local/bin/tinycode" | sha256sum -c - >/dev/null
-          chmod +x "$HOME/.local/bin/tinycode"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: sweep the open pull requests
-        env:
-          # A secret cannot be read directly, but it CAN go into a step's
-          # env (never into a run script): empty means the sweep still does
-          # the clean merges, and hands only the conflict message along —
-          # tinycode itself cannot run without the key.
-          HAS_API_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
-          TINYCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          ONLY_PR: ${{ inputs.pr }}
-        run: |
-          set -euo pipefail
-          if [ "$HAS_API_KEY" != "true" ]; then
-            echo "::notice::OPENCODE_API_KEY is not set in the repository's actions secrets; conflicted merges will be left to a human"
-          fi
-          if [ -n "$ONLY_PR" ]; then
-            case "$ONLY_PR" in
-              ''|*[!0-9]*) echo "::error::pr input must be a number, got '$ONLY_PR'"; exit 1 ;;
-            esac
-            prs=("$ONLY_PR")
-          else
-            mapfile -t prs < <(gh pr list --repo "$GH_REPO" --state open --limit 30 \
-              --json number --jq '.[].number')
-          fi
-          echo "${#prs[@]} open pull request(s) in this pass"
-          merged=0 resolved=0 failed=0
-          for pr in "${prs[@]:0:10}"; do
-            echo "── pull request #$pr"
-            head_repo=$(gh pr view "$pr" --repo "$GH_REPO" \
-              --json headRepositoryOwner --jq .headRepositoryOwner.login)
-            if [ "$head_repo" != "${GH_REPO%%/*}" ]; then
-              echo "   fork; nothing to push to"
-              continue
-            fi
-            head_ref=$(gh pr view "$pr" --repo "$GH_REPO" --json headRefName --jq .headRefName)
-            head_sha=$(gh pr view "$pr" --repo "$GH_REPO" --json headRefOid --jq .headRefOid)
-            author=$(gh api "repos/$GH_REPO/commits/$head_sha" --jq '.commit.author.email')
-            if [ "$author" = "losos-ci-bot@users.noreply.github.com" ]; then
-              echo "   head is the bot's own; waiting for CI or a human"
-              continue
-            fi
-            if gh api "repos/$GH_REPO/commits/$head_sha/comments" --jq '.[].body' \
-                | grep -Fq "tc-autofix: $head_sha"; then
-              echo "   this head was already attempted; skipping"
-              continue
-            fi
-            git fetch --force origin "refs/pull/$pr/head:refs/remotes/tc/pr-$pr"
-            git fetch --force origin main
-            # A previous pass may have left a conflicted index, an aborted
-            # merge's leftovers or untracked files behind; start clean.
-            git merge --abort 2>/dev/null || true
-            git checkout --force -B "tc-merge-$pr" "refs/remotes/tc/pr-$pr"
-            git reset --hard HEAD
-            git clean -fd
-            # Idempotence: a branch that already contains main needs nothing.
-            if git merge-base --is-ancestor origin/main HEAD; then
-              echo "   already contains main"
-              continue
-            fi
-            if git merge --no-edit origin/main; then
-              if git push origin "HEAD:$head_ref"; then
-                echo "   merged main cleanly and pushed"
-                merged=$((merged + 1))
-              else
-                echo "   push refused (branch moved); the next pass tries again"
-              fi
-              continue
-            fi
-            # Conflicted. The agent resolves; the workflow commits and pushes.
-            conflicts=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
-            echo "   conflicts in: $conflicts"
-            {
-              cat <<'BRIEF'
-          You are the losos-desktop merge-conflict resolver, working in a
-          checkout where a merge of origin/main into a pull request's branch
-          is in progress and has stopped on conflicts.
-
-          Read CLAUDE.md at the repository root before anything else and
-          follow it where it applies.
-
-          Resolve every conflict so BOTH sides keep their intent: what the
-          pull request was changing, and what main changed underneath it.
-          Read both sides' history (`git log --oneline` on each) when the
-          files do not make it obvious. Do not resolve by deleting one
-          side's work wholesale.
-
-          Do not run builds or tests (no nix on this runner — a wrong
-          resolution is cheaper to catch in review than an hour of
-          building). Do not commit; leave the resolved files staged or in
-          the working tree. Do not abort the merge, do not push, do not
-          comment anywhere; the workflow that ran you reports the result.
-
-          The conflicted files, from git status:
-          BRIEF
-              echo "$conflicts"
-              echo
-              echo "── the working tree is the conflicted merge itself ──"
-            } > /tmp/task.txt
-            used=""
-            if [ "$HAS_API_KEY" = "true" ]; then
-              for model in "$TINYCODE_MODEL" "$TINYCODE_FALLBACK_MODEL"; do
-                echo "   tinycode resolving on $model"
-                set +e
-                tinycode run --auto --json --max-turns 48 \
-                  --root "$(git rev-parse --show-toplevel)" \
-                  --task-file /tmp/task.txt \
-                  > /tmp/tc-events.ndjson 2> /tmp/tc-narration.log
-                rc=$?
-                set -e
-                if [ "$rc" = 0 ]; then used="$model"; break; fi
-                echo "::warning::tinycode failed on $model (exit $rc)"
-                tail -5 /tmp/tc-narration.log || true
-              done
-            fi
-            if [ -z "$used" ] \
-                || [ -n "$(git diff --name-only --diff-filter=U)" ]; then
-              git merge --abort 2>/dev/null || true
-              git reset --hard HEAD
-              git clean -fd
-              failed=$((failed + 1))
-              {
-                echo "### tinycode could not merge main"
-                echo
-                echo "_Conflict resolution did not complete; this needs a human. The next sweep (or a new commit) tries again._"
-              } > /tmp/report.md
-              gh pr comment "$pr" --repo "$GH_REPO" --body-file /tmp/report.md
-              continue
-            fi
-            # The agent's session files are its private state, not part of
-            # the resolution.
-            rm -rf .tinycode
-            git add -A
-            git commit -m "merge main: resolve conflicts (tinycode)" \
-              || echo "   the agent committed itself; keeping its commit"
-            if git push origin "HEAD:$head_ref"; then
-              resolved=$((resolved + 1))
-              touched=$(git diff --name-only "$head_sha" HEAD | tr '\n' ' ')
-              touched_count=$(git diff --name-only "$head_sha" HEAD | wc -l | tr -d ' ')
-              {
-                echo "### tinycode merged main"
-                echo
-                echo "_${used} merged origin/main and resolved the conflicts in ${touched_count} path(s) ([sweep](${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}))._"
-                for f in $touched; do echo "- \`$f\`"; done
-              } > /tmp/report.md
-              gh pr comment "$pr" --repo "$GH_REPO" --body-file /tmp/report.md
-            else
-              echo "   push refused (branch moved); the next pass tries again"
-            fi
-          done
-          echo "clean merges: $merged, conflicts resolved: $resolved, unresolved: $failed" \
-            >> "$GITHUB_STEP_SUMMARY"

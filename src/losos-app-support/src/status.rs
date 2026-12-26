@@ -119,6 +119,13 @@ impl Observed {
                      virtualisation (KVM) is off or missing."
                 ),
             ),
+            (Container::Full, _) => Status::new(
+                State::Failed,
+                format!(
+                    "The disk is full and {name} waits where it was; free up some space, \
+                     then try again."
+                ),
+            ),
             (Container::Missing, Unit::Active) => self.pulling(guest),
             (Container::Missing, Unit::Idle) => Status::new(State::New, ""),
             (Container::Says(message), _) if self.set_up => {
@@ -130,6 +137,10 @@ impl Observed {
             (Container::Says(message), _) => Self::preparing(guest, message),
             (Container::Up, _) => self.installing(guest),
             (Container::Stopped, _) if self.set_up => Status::new(State::Off, ""),
+            // Podman is about to start it, or start it again.
+            (Container::Stopped, Unit::Active) => {
+                Self::preparing(guest, &Message::parse("Starting the virtual machine"))
+            }
             (Container::Stopped, _) => self.failed(format!("{name} stopped before it was set up.")),
             (Container::Missing, Unit::Failed) => {
                 self.failed("The setup was stopped. Set up starts it again.".to_owned())

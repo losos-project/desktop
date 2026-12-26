@@ -12,12 +12,13 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::usb::pci_functions;
 
 /// Every PCI function above a mounted block device (through device-mapper,
 /// to the disks under it) and above a keyboard or pointer, under `sys`.
+#[must_use]
 pub fn kept(sys: &Path, mountinfo: &str) -> BTreeSet<String> {
     let mut keep = BTreeSet::new();
     for path in mounted_disks(sys, mountinfo) {
@@ -31,10 +32,22 @@ pub fn kept(sys: &Path, mountinfo: &str) -> BTreeSet<String> {
 
 /// The canonical sysfs paths of every mounted block device and the disks
 /// under it, which the router also keeps the USB devices above on the host.
-pub fn mounted_disks(sys: &Path, mountinfo: &str) -> Vec<std::path::PathBuf> {
+#[must_use]
+pub fn mounted_disks(sys: &Path, mountinfo: &str) -> Vec<PathBuf> {
     mounted(mountinfo)
-        .flat_map(|dev| disks(sys, &sys.join("dev/block").join(dev)))
+        .map(|dev| sys.join("dev/block").join(dev))
+        .chain(btrfs(sys))
+        .flat_map(|dev| disks(sys, &dev))
         .collect()
+}
+
+/// The disks of every mounted btrfs, such as a /home over several, which
+/// has a number of its own in mountinfo and lists its disks here.
+fn btrfs(sys: &Path) -> impl Iterator<Item = PathBuf> {
+    let entries = |dir: PathBuf| fs::read_dir(dir).into_iter().flatten().flatten();
+    entries(sys.join("fs/btrfs"))
+        .flat_map(move |fs| entries(fs.path().join("devices")))
+        .map(|disk| disk.path())
 }
 
 /// The `major:minor` of every mounted block device in /proc/self/mountinfo.
@@ -47,7 +60,7 @@ fn mounted(mountinfo: &str) -> impl Iterator<Item = &str> {
 
 /// The canonical sysfs paths of a block device and everything under it:
 /// the slaves of a device-mapper target such as /usr's verity, and theirs.
-fn disks(sys: &Path, dev: &Path) -> Vec<std::path::PathBuf> {
+fn disks(sys: &Path, dev: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut todo = vec![dev.to_path_buf()];
     while let Some(dev) = todo.pop() {
@@ -67,7 +80,7 @@ fn disks(sys: &Path, dev: &Path) -> Vec<std::path::PathBuf> {
 
 /// The canonical sysfs paths of every input device that is a keyboard or a
 /// pointer.
-fn input_devices(sys: &Path) -> impl Iterator<Item = std::path::PathBuf> {
+fn input_devices(sys: &Path) -> impl Iterator<Item = PathBuf> {
     fs::read_dir(sys.join("class/input"))
         .into_iter()
         .flatten()
@@ -91,6 +104,7 @@ fn input_devices(sys: &Path) -> impl Iterator<Item = std::path::PathBuf> {
 pub struct Bitmap(Vec<u64>);
 
 impl Bitmap {
+    #[must_use]
     pub fn parse(s: &str) -> Bitmap {
         Bitmap(
             s.split_whitespace()
@@ -100,6 +114,7 @@ impl Bitmap {
         )
     }
 
+    #[must_use]
     pub fn has(&self, bit: usize) -> bool {
         self.0
             .get(bit / 64)
@@ -118,14 +133,16 @@ const BTN_LEFT: usize = 0x110;
 const BTN_TOOL_FINGER: usize = 0x145;
 const BTN_TOUCH: usize = 0x14a;
 
-/// udev's own test (input_id): Escape and the first row and a half of
+/// udev's own test (`input_id`): Escape and the first row and a half of
 /// letters, keys 1 to 31, all there.
+#[must_use]
 pub fn is_keyboard(ev: &Bitmap, key: &Bitmap) -> bool {
     ev.has(EV_KEY) && (1..32).all(|k| key.has(k))
 }
 
 /// A mouse (relative X and Y, a left button), or a touchpad or touch
 /// screen (absolute X and Y, touch).
+#[must_use]
 pub fn is_pointer(ev: &Bitmap, key: &Bitmap, rel: &Bitmap, abs: &Bitmap) -> bool {
     let mouse = ev.has(EV_REL) && rel.has(REL_X) && rel.has(REL_Y) && key.has(BTN_LEFT);
     let touch = ev.has(EV_ABS)
@@ -136,43 +153,4 @@ pub fn is_pointer(ev: &Bitmap, key: &Bitmap, rel: &Bitmap, abs: &Bitmap) -> bool
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_keyboard_is_a_keyboard() {
-        // An AT keyboard's, from a real /sys/class/input/input3.
-        let ev = Bitmap::parse("120013");
-        let key = Bitmap::parse("402000000 3803078f800d001 feffffdfffefffff fffffffffffffffe");
-        assert!(is_keyboard(&ev, &key));
-        assert!(!is_pointer(
-            &ev,
-            &key,
-            &Bitmap::default(),
-            &Bitmap::default()
-        ));
-    }
-
-    #[test]
-    fn a_power_button_is_not() {
-        let ev = Bitmap::parse("3");
-        let key = Bitmap::parse("10000000000000 0");
-        assert!(!is_keyboard(&ev, &key));
-    }
-
-    #[test]
-    fn a_mouse_is_a_pointer() {
-        let ev = Bitmap::parse("17");
-        let key = Bitmap::parse("ff0000 0 0 0 0");
-        let rel = Bitmap::parse("1943");
-        assert!(is_pointer(&ev, &key, &rel, &Bitmap::default()));
-    }
-
-    #[test]
-    fn mounted_devices_skip_virtual_filesystems() {
-        let info = "22 1 0:21 / /proc rw - proc proc rw\n\
-                    25 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n\
-                    26 25 254:0 / /usr ro - erofs /dev/mapper/usr ro\n";
-        assert_eq!(mounted(info).collect::<Vec<_>>(), ["259:2", "254:0"]);
-    }
-}
+mod tests;

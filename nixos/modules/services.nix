@@ -14,9 +14,10 @@
   # which NixOS enables already.
   services.journald.settings.Journal.Storage = "persistent";
 
-  # Containers, VMs and portable services: systemd-nspawn, systemd-vmspawn,
-  # machined, importd and portabled are all in the systemd package NixOS ships,
-  # present but not started until someone asks.
+  # systemd-nspawn, systemd-vmspawn, machined, importd and portabled are all in
+  # the systemd package NixOS ships, and start when something calls them.
+  # polkit refuses everyone but root (system-control.nix). libvirtd, which is
+  # root, registers its machines with machined.
   #
   # System and configuration extensions, merged at boot if any are installed.
   # On this OS /usr holds little but the Nix store, so a sysext can add
@@ -28,10 +29,11 @@
   systemd.services.systemd-sysext.wantedBy = [ "sysinit.target" ];
   systemd.services.systemd-confext.wantedBy = [ "sysinit.target" ];
 
-  # Where a person drops an extension, on a root partition that first boot
-  # created empty. /var/lib/portables and /var/lib/machines used to be listed
-  # here too; NixOS installs systemd's own portables.conf and
-  # systemd-nspawn.conf, which create both with the same modes.
+  # Where root drops an extension, from the recovery shell, on a root
+  # partition that first boot created empty. /var/lib/portables and
+  # /var/lib/machines used to be listed here too; NixOS installs systemd's own
+  # portables.conf and systemd-nspawn.conf, which create both with the same
+  # modes.
   systemd.tmpfiles.settings."10-losos" = {
     "/var/lib/extensions".d.mode = "0755";
     "/var/lib/confexts".d.mode = "0755";
@@ -89,6 +91,11 @@
       Type = "dbus";
       BusName = "io.losos.Security1";
       ExecStart = "${lib.getExe pkgs.losos-security} --serve";
+      # The kernel shows this one only to CAP_SYS_ADMIN, root or not, which
+      # the service below gives up. Without a copy the report said that BPF
+      # JIT hardening was off on every machine.
+      RuntimeDirectory = "losos-security";
+      ExecStartPre = "-+${pkgs.coreutils}/bin/cp /proc/sys/net/core/bpf_jit_harden /run/losos-security/net.core.bpf_jit_harden";
 
       # Root, because two of the paths it reads are not world-readable: the
       # SecureBoot efivar and /sys/kernel/security/lockdown. Everything else a
@@ -115,9 +122,8 @@
 
       # The system bus is a unix socket, so nothing here needs IP, and AF_UNIX
       # is all it may open. Not PrivateNetwork=: in a network namespace of its
-      # own /proc/sys/net/core lacks bpf_jit_harden (and the other knobs the
-      # kernel does not make per namespace), so the BPF JIT check read "absent"
-      # and the report said hardening had failed on a machine where it is on.
+      # own /proc/sys/net/core lacks the knobs the kernel does not make per
+      # namespace, and a check of one would say "absent" where it is set.
       RestrictAddressFamilies = "AF_UNIX";
 
       RestrictNamespaces = true;

@@ -5,7 +5,7 @@
 #   runs, and `--image` installs into a disk image laid out like a Windows
 #   disk, which is how the install is checked without Windows;
 # - from windows-installer.nix, through pkgsCross.mingwW64, with the OS's own
-#   channel, release key, layout and Limine compiled in: the .exe a
+#   channel, release keys, layout and Limine compiled in: the .exe a
 #   release carries.
 #
 # The Windows build links with mingw's GNU ld, not mold: mold writes only
@@ -20,6 +20,7 @@
   updateUrl ? null,
   updateIndex ? null,
   pubring ? null,
+  releaseKeys ? null,
   imageId ? null,
   arch ? null,
   usrSize ? null,
@@ -62,6 +63,7 @@ rustPlatform.buildRustPackage (
   // set "LOSOS_UPDATE_URL" updateUrl
   // set "LOSOS_UPDATE_INDEX" updateIndex
   // set "LOSOS_PUBRING" pubring
+  // set "LOSOS_RELEASE_KEYS" releaseKeys
   // set "LOSOS_IMAGE_ID" imageId
   // set "LOSOS_ARCH" arch
   // set "LOSOS_USR_SIZE" usrSize

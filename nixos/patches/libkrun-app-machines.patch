@@ -1,0 +1,101 @@
+diff --git a/src/devices/src/virtio/fs/fuse.rs b/src/devices/src/virtio/fs/fuse.rs
+index 442cdad..5e43037 100644
+--- a/src/devices/src/virtio/fs/fuse.rs
++++ b/src/devices/src/virtio/fs/fuse.rs
+@@ -60,6 +60,9 @@ const FOPEN_NONSEEKABLE: u32 = 4;
+ /// Allow caching this directory.
+ const FOPEN_CACHE_DIR: u32 = 8;
+ 
++/// Don't flush data cache on close.
++const FOPEN_NOFLUSH: u32 = 1 << 5;
++
+ bitflags! {
+     /// Options controlling the behavior of files opened by the server in response
+     /// to an open or create request.
+@@ -68,6 +71,7 @@ bitflags! {
+         const KEEP_CACHE = FOPEN_KEEP_CACHE;
+         const NONSEEKABLE = FOPEN_NONSEEKABLE;
+         const CACHE_DIR = FOPEN_CACHE_DIR;
++        const NOFLUSH = FOPEN_NOFLUSH;
+     }
+ }
+ 
+diff --git a/src/devices/src/virtio/fs/linux/passthrough.rs b/src/devices/src/virtio/fs/linux/passthrough.rs
+index 998dede..cea9b6c 100644
+--- a/src/devices/src/virtio/fs/linux/passthrough.rs
++++ b/src/devices/src/virtio/fs/linux/passthrough.rs
+@@ -195,6 +195,19 @@ fn stat(f: &File) -> io::Result<libc::stat64> {
+     }
+ }
+ 
++/// Whether `f` is on a mount that is read-only here, such as a folder shared
++/// with the guest to read. The guest cannot change what is in it.
++fn on_read_only_mount(f: &File) -> bool {
++    let mut st = MaybeUninit::<libc::statvfs64>::zeroed();
++
++    // Safe because the kernel will only write data in `st`, which is only read
++    // when it says that it did.
++    unsafe {
++        libc::fstatvfs64(f.as_raw_fd(), st.as_mut_ptr()) == 0
++            && st.assume_init().f_flag & libc::ST_RDONLY != 0
++    }
++}
++
+ fn statx(f: &File) -> io::Result<(libc::stat64, u64)> {
+     let mut stx = MaybeUninit::<libc::statx>::zeroed();
+ 
+@@ -702,6 +715,13 @@ impl PassthroughFs {
+             RwLock::new(self.open_inode(inode, flags as i32)?)
+         };
+ 
++        let mut opts = OpenOptions::empty();
++        if flags & (libc::O_DIRECTORY as u32) == 0 && on_read_only_mount(&file.read().unwrap()) {
++            // What the guest has of the file stays good when another of its
++            // programs opens it, and there is nothing to flush.
++            opts |= OpenOptions::KEEP_CACHE | OpenOptions::NOFLUSH;
++        }
++
+         let handle = self.next_handle.fetch_add(1, Ordering::Relaxed);
+         let data = HandleData {
+             inode,
+@@ -711,7 +731,6 @@ impl PassthroughFs {
+ 
+         self.handles.write().unwrap().insert(handle, Arc::new(data));
+ 
+-        let mut opts = OpenOptions::empty();
+         match self.cfg.cache_policy {
+             // We only set the direct I/O option on files.
+             CachePolicy::Never => opts.set(
+@@ -914,6 +933,10 @@ impl FileSystem for PassthroughFs {
+             self.writeback.store(true, Ordering::Relaxed);
+         }
+ 
++        if capable.contains(FsOptions::CACHE_SYMLINKS) {
++            opts |= FsOptions::CACHE_SYMLINKS;
++        }
++
+         if capable.contains(FsOptions::SUBMOUNTS) {
+             opts |= FsOptions::SUBMOUNTS;
+             self.announce_submounts.store(true, Ordering::Relaxed);
+@@ -966,7 +989,20 @@ impl FileSystem for PassthroughFs {
+             )
+         };
+         if fd < 0 {
+-            return Err(io::Error::last_os_error());
++            let error = io::Error::last_os_error();
++            if error.raw_os_error() == Some(libc::ENOENT) && on_read_only_mount(&p.file) {
++                // Inode 0 has the guest remember that there is no such file.
++                return Ok(Entry {
++                    inode: 0,
++                    generation: 0,
++                    // Safe because all of its fields are numbers.
++                    attr: unsafe { MaybeUninit::zeroed().assume_init() },
++                    attr_flags: 0,
++                    attr_timeout: Duration::ZERO,
++                    entry_timeout: self.cfg.entry_timeout,
++                });
++            }
++            return Err(error);
+         }
+ 
+         // Safe because we just opened this fd.

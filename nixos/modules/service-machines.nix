@@ -7,16 +7,21 @@
 # (busybox-guests.nix) booted from its initrd; either way it needs no disk
 # image and is updated with the OS.
 #
-# Each is a libvirt domain like any other, defined again from this image
-# at every start of its unit, losos-service-machine-<name>.service, which
-# nothing starts by itself: the module that declares one says when it runs,
-# with wantedBy, partOf and the like on that unit. They are the OS's, not
-# a person's, so the Machines app does not show them: their pm metadata
-# says `service`, which derisk-machines skips.
+# Each, unless it says `libvirt = false` (service-machine-qemu.nix), is a
+# libvirt domain like any other, defined again from this image at every
+# start of its unit, losos-service-machine-<name>.service. Nothing starts
+# that unit by itself: the module that declares one says when it runs, with
+# wantedBy, partOf and the like on it. They are the OS's, not a person's, so
+# the Machines app does not show them: their pm metadata says `service`,
+# which derisk-machines skips.
 #
 # They are lazy: nothing starts one before it is needed, its state disk is
 # made the first time it starts, and its balloon reports the pages it
 # frees, which the host takes back, so an idle one holds little memory.
+#
+# service-machine-options.nix is what a module says of a machine,
+# service-machine-domain.nix what one boots and its libvirt domain, and
+# service-machine-qemu.nix the unit of one that runs without libvirt.
 {
   config,
   lib,
@@ -27,6 +32,7 @@
 
 let
   libvirt = config.virtualisation.libvirtd.package;
+  watch = import ./service-machine-watch.nix { inherit pkgs libvirt; };
   stateDir = name: "/var/lib/losos-service-machines/${name}";
   # The same UUID at every definition: libvirt takes a definition without
   # one as a new domain, and refuses it while the old one of that name
@@ -40,159 +46,38 @@ let
     "${p 0 8}-${p 8 4}-${p 12 4}-${p 16 4}-${p 20 12}";
   runDir = name: "/run/losos-service-machines/${name}";
 
-  system =
-    name: machine:
-    (import "${modulesPath}/../lib/eval-config.nix" {
-      system = null;
-      modules = [
-        ../guest/service.nix
-        machine.module
-        {
-          losos.service.name = name;
-          nixpkgs.pkgs = pkgs;
-          # The image's own kernel, so host and machines share one in /usr.
-          boot.kernelPackages = lib.mkForce config.boot.kernelPackages;
-        }
-      ];
-    }).config;
+  inherit
+    (import ./service-machine-domain.nix {
+      inherit
+        config
+        lib
+        pkgs
+        modulesPath
+        stateDir
+        uuid
+        ;
+    })
+    system
+    boot
+    domain
+    metadata
+    ;
 
-  # libvirt's view of one: the image's own kernel image, which carries the
-  # certificate of every module the kernel builds (kernel-hardening.nix;
-  # the plain build would load none, and a machine loads no module the
-  # host's tree lacks), and its initrd and command line from
-  # its system, the host's store shared read-only over 9p, its state disk and
-  # its cards. @TYPE@ and @CPU@ are KVM's when the host has it and
-  # emulation's otherwise, filled in when it is defined.
-  # What it boots: a NixOS system's kernel, initrd and command line, or a
-  # BusyBox machine's.
-  boot =
-    name: machine:
-    if machine.busybox != null then
-      config.losos.busyboxGuests.${machine.busybox}.build
-    else
-      let
-        guest = system name machine;
-      in
-      {
-        # The image's kernel image, which carries the certificate of every
-        # module (kernel-hardening.nix); the plain build would load none.
-        # The guest's kernel package is the host's, so its modules are ones
-        # that image trusts.
-        kernel =
-          config.system.build.kernelImage
-            or "${guest.system.build.kernel}/${guest.system.boot.loader.kernelFile}";
-        initrd = "${guest.system.build.initialRamdisk}/${guest.system.boot.loader.initrdFile}";
-        cmdline = "init=${guest.system.build.toplevel}/init ${toString guest.boot.kernelParams}";
-      };
-
-  # A BusyBox machine's shares, which it mounts by tag.
-  shares =
-    machine:
-    lib.optionals (machine.busybox != null) config.losos.busyboxGuests.${machine.busybox}.shares;
-
-  # libvirt's view of one: its kernel, initrd and command line, the host's
-  # store shared read-only over 9p, its state disk and its cards. @TYPE@
-  # and @CPU@ are KVM's when the host has it and emulation's otherwise,
-  # filled in when it is defined.
-  domain =
-    name: machine:
-    let
-      os = boot name machine;
-    in
-    pkgs.writeText "${name}.xml" ''
-      <domain type='@TYPE@'>
-        <name>${name}</name>
-        <uuid>${uuid name}</uuid>
-        <title>${machine.title}</title>
-        <metadata>
-          <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
-            <pm:label>black</pm:label>
-            <pm:service>true</pm:service>
-          </pm:machine>
-        </metadata>
-        <memory unit='MiB'>${toString machine.memory}</memory>
-        <vcpu>${toString machine.cpus}</vcpu>${lib.optionalString machine.sharedMemory ''
-
-          <!-- virtiofs' daemon reads and writes the machine's memory. -->
-          <memoryBacking>
-            <source type='memfd'/>
-            <access mode='shared'/>
-          </memoryBacking>''}
-        <os>
-          <type arch='x86_64' machine='q35'>hvm</type>
-          <kernel>${os.kernel}</kernel>
-          <initrd>${os.initrd}</initrd>
-          <cmdline>${os.cmdline}</cmdline>
-        </os>
-        @CPU@
-        <!-- The kernel finds its devices' interrupts through ACPI, which a
-             domain booted by its kernel has only when asked for. -->
-        <features>
-          <acpi/>
-          <apic/>
-        </features>
-        <on_poweroff>destroy</on_poweroff>
-        <on_reboot>restart</on_reboot>
-        <on_crash>restart</on_crash>
-        <devices>
-          <filesystem type='mount' accessmode='squash'>
-            <source dir='/nix/store'/>
-            <target dir='nix-store'/>
-            <readonly/>
-          </filesystem>${
-            lib.concatMapStrings (share: ''
-
-              <filesystem type='mount' accessmode='${if share.writable or false then "mapped" else "squash"}'>
-                <source dir='${share.source}'/>
-                <target dir='${share.tag}'/>${lib.optionalString (!(share.writable or false)) "\n    <readonly/>"}
-              </filesystem>'') (shares machine)
-          }${lib.optionalString machine.xhci ''
-
-            <controller type='usb' model='qemu-xhci'/>''}${
-            lib.optionalString (machine.stateSize != null) ''
-
-              <disk type='file' device='disk'>
-                <driver name='qemu' type='qcow2' discard='unmap'/>
-                <source file='${stateDir name}/state.qcow2'/>
-                <target dev='vda' bus='virtio'/>
-              </disk>''
-          }${
-            lib.concatMapStrings (card: ''
-
-              <interface type='network'>
-                <source network='${card.network}'/>
-                <mac address='${card.mac}'/>
-                <model type='virtio'/>
-              </interface>'') machine.interfaces
-          }${
-            lib.optionalString (machine.cid != null) ''
-
-              <vsock model='virtio'>
-                <cid auto='no' address='${toString machine.cid}'/>
-              </vsock>''
-          }
-          <serial type='pty'>
-            <!-- Kept after the machine is gone, to read why it went. -->
-            <log file='/var/log/libvirt/qemu/${name}-console.log' append='off'/>
-            <target port='0'/>
-          </serial>
-          <console type='pty'/>
-          <rng model='virtio'>
-            <backend model='random'>/dev/urandom</backend>
-          </rng>
-          <!-- Pages the machine frees go back to the host as it frees
-               them, so an idle machine holds little more than it uses. -->
-          <memballoon model='virtio' freePageReporting='on'/>
-          ${machine.extraDevices}
-          @DEVICES@
-        </devices>
-      </domain>
-    '';
+  # libvirt's, and those whose unit runs QEMU itself.
+  ofLibvirt = lib.filterAttrs (_: machine: machine.libvirt) config.losos.serviceMachines;
+  ofUnits = lib.filterAttrs (_: machine: !machine.libvirt) config.losos.serviceMachines;
 
   unit = name: machine: {
     description = machine.title;
     requires = [ "libvirtd.service" ];
-    after = [ "libvirtd.service" ];
+    # libvirt-guests saves what runs at shutdown and starts it again at boot,
+    # for a person's own machines. After it, this one is stopped before that
+    # looks; beside it, both started the machine and this unit failed, which
+    # also cost the start its good mark (boot.nix).
+    after = [
+      "libvirtd.service"
+      "libvirt-guests.service"
+    ];
     path = [
       libvirt
       pkgs.qemu-utils
@@ -205,7 +90,9 @@ let
       Type = "oneshot";
       RemainAfterExit = true;
       StateDirectory = "losos-service-machines/${name}";
-      StateDirectoryMode = "0700";
+      # QEMU, as libvirt's own user, opens the disk inside, which is that
+      # user's alone.
+      StateDirectoryMode = "0711";
     };
     # Defined again at every start from this image's definition, so an
     # update's machine is the one that starts. KVM when the host has it;
@@ -218,7 +105,10 @@ let
       run=${runDir name}
       mkdir -p "$run/devices"
       ${lib.optionalString (machine.stateSize != null) ''
-        [ -e ${stateDir name}/state.qcow2 ] || qemu-img create -q -f qcow2 ${stateDir name}/state.qcow2 ${machine.stateSize}
+        disk=${stateDir name}/state.qcow2
+        [ -e "$disk" ] || qemu-img create -q -f qcow2 "$disk" ${machine.stateSize}
+        # qemu-img lets everyone read it, and the folder is not closed.
+        chmod 0600 "$disk"
       ''}
       if [ -e /dev/kvm ]; then
         type=kvm cpu="<cpu mode='host-passthrough'/>"
@@ -235,7 +125,11 @@ let
           { print }
         ' > "$run/domain.xml"
       virsh -q define "$run/domain.xml" >/dev/null
-      [ "$(virsh -q domstate ${name})" = running ] || virsh -q start ${name}
+      if [ "$(virsh -q domstate ${name})" != running ]; then
+        # Never from a saved state, which is the definition before this one.
+        virsh -q managedsave-remove ${name}
+        virsh -q start ${name}
+      fi
     '';
     # Asked to shut down, then stopped if it has not within half a minute.
     preStop = ''
@@ -247,160 +141,41 @@ let
       virsh -q destroy ${name} || true
     '';
   };
-  # Follows the machine while its unit is started, and does what it says
-  # when the machine stops without the unit being stopped.
-  watch = name: machine: {
-    description = "Follow ${machine.title}";
-    bindsTo = [ "losos-service-machine-${name}.service" ];
-    after = [ "losos-service-machine-${name}.service" ];
-    wantedBy = [ "losos-service-machine-${name}.service" ];
-    path = [
-      libvirt
-      pkgs.systemd
-      pkgs.coreutils
-    ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
-    serviceConfig.Restart = "on-failure";
-    script = ''
-      while :; do
-        while [ "$(virsh -q domstate ${name} 2>/dev/null)" = running ]; do
-          sleep 2
-        done
-        ${
-          if machine.whenStopped == "restart" then
-            ''
-              echo "${name} stopped; starting it again"
-              sleep 1
-              virsh -q start ${name} || sleep 5
-            ''
-          else
-            ''
-              echo "${name} stopped"
-              exec systemctl stop --no-block losos-service-machine-${name}.service
-            ''
-        }
-      done
-    '';
-  };
 in
 {
-  options.losos.serviceMachines = lib.mkOption {
-    default = { };
-    description = ''
-      The machines the OS runs parts of itself in, by name: each boots from
-      the host's store and is started by losos-service-machine-<name>.service.
-    '';
-    type = lib.types.attrsOf (
-      lib.types.submodule {
-        options = {
-          module = lib.mkOption {
-            type = lib.types.deferredModule;
-            default = { };
-            description = "Its NixOS configuration, on top of nixos/guest/service.nix.";
-          };
-          busybox = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            example = "sys-net";
-            description = ''
-              The losos.busyboxGuests machine it boots instead of a NixOS
-              system, whose shares it is given; `module` is unused then.
-            '';
-          };
-          sharedMemory = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = ''
-              Whether its memory is shared with the host's processes, which
-              virtiofs needs: for a machine handed host directories over
-              virtiofs among the devices its unit is started with.
-            '';
-          };
-          xhci = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = ''
-              Whether it has a USB controller, for USB devices handed to it
-              while it runs.
-            '';
-          };
-          title = lib.mkOption {
-            type = lib.types.str;
-            description = "What it is, in a few words: its unit's description and libvirt's title.";
-          };
-          memory = lib.mkOption {
-            type = lib.types.ints.positive;
-            default = 256;
-            description = "Its memory in MiB.";
-          };
-          cpus = lib.mkOption {
-            type = lib.types.ints.positive;
-            default = 1;
-            description = "Its virtual CPUs.";
-          };
-          stateSize = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            example = "256M";
-            description = ''
-              The size of its state disk, /dev/vda in the machine, kept under
-              /var/lib/losos-service-machines/<name>; none without.
-            '';
-          };
-          interfaces = lib.mkOption {
-            default = [ ];
-            description = "Its network cards, in order.";
-            type = lib.types.listOf (
-              lib.types.submodule {
-                options = {
-                  network = lib.mkOption {
-                    type = lib.types.str;
-                    description = "The libvirt network it is on.";
-                  };
-                  mac = lib.mkOption {
-                    type = lib.types.str;
-                    description = "Its MAC address, which the machine knows the card by.";
-                  };
-                };
-              }
-            );
-          };
-          whenStopped = lib.mkOption {
-            type = lib.types.enum [
-              "restart"
-              "stop"
-            ];
-            default = "stop";
-            description = ''
-              What happens when the machine stops by itself (it powered off,
-              or it was destroyed): started again, for a machine the host
-              cannot do without, or its unit stopped too, for a lazy machine
-              that powers off when idle and is started again when needed.
-            '';
-          };
-          cid = lib.mkOption {
-            type = lib.types.nullOr lib.types.ints.unsigned;
-            default = null;
-            description = "A fixed vsock address, for a host that talks to it; none without.";
-          };
-          extraDevices = lib.mkOption {
-            type = lib.types.lines;
-            default = "";
-            description = "More libvirt <devices>, such as a host device passed through.";
-          };
-        };
-      }
-    );
-  };
+  imports = [
+    ./service-machine-options.nix
+    (import ./service-machine-qemu.nix {
+      inherit
+        boot
+        metadata
+        ofUnits
+        uuid
+        ;
+    })
+  ];
 
   config = {
     systemd.services =
       lib.mapAttrs' (
         name: machine: lib.nameValuePair "losos-service-machine-${name}" (unit name machine)
-      ) config.losos.serviceMachines
+      ) ofLibvirt
       // lib.mapAttrs' (
         name: machine: lib.nameValuePair "losos-service-machine-${name}-watch" (watch name machine)
-      ) config.losos.serviceMachines;
+      ) ofLibvirt
+      // {
+        # Its list of what ran at shutdown can still name these machines: a
+        # version before the ordering above left it, or one's unit had failed.
+        # Started from it, one fails its unit again, and so at every start.
+        libvirt-guests.preStart = ''
+          list=/var/lib/libvirt/libvirt-guests
+          [ ! -f "$list" ] || ${lib.getExe pkgs.gnused} -i ${
+            lib.concatMapStringsSep " " (name: "-e 's/ ${uuid name}//g'") (
+              lib.attrNames config.losos.serviceMachines
+            )
+          } "$list"
+        '';
+      };
 
     system.build.serviceMachines = lib.mapAttrs (
       name: machine:

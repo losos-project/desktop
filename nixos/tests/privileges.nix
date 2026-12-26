@@ -15,7 +15,17 @@
       machine.fail("losos-system run id")
       machine.fail("losos-system start debug-shell")
       machine.fail("systemctl is-active debug-shell.service")
+      # Nor may it stop what keeps schizo mode and the VPN closed.
+      units = [("start", "emergency.target"), ("start", "rescue.service")]
+      units += [("start", "factory-reset.target"), ("stop", "losos-schizo.target")]
+      units += [("stop", "losos-vpn-hold.service"), ("restart", "losos-net-schizo.service")]
+      for verb, unit in units:
+          machine.succeed(f"systemctl show -P LoadState {unit} | grep -qx loaded")
+          machine.fail(f"losos-system {verb} {unit}")
       machine.succeed("ps -o user= -C losos-systemd | grep -qx losos-system")
+      # Nor does root touch files in wpa_supplicant's folder (network.nix).
+      machine.succeed("systemctl cat wpa_supplicant.service")
+      machine.fail("systemctl cat wpa_supplicant.service | grep ^ExecStartPre")
       # pkcheck: 0 authorized, 1 refused, 2 needs authentication. The
       # service may manage units unasked; alice, an administrator, may not
       # herself, which is what kept run0 and `systemctl restart` from her,
@@ -34,14 +44,22 @@
           f" --detail verb restart --detail unit sshd.service --process {alice}"
       )
       assert status == 2, status
-      # pkexec and `machinectl shell` would be ways around all of it. The
-      # programs with a pkexec action of their own are refused as well, but
-      # for GameMode's.
+      # pkexec, systemd's other services and udisks on the system's own
+      # disks would be ways around all of it (admin-call.nix has every one).
+      # The programs with a pkexec action of their own are refused as well,
+      # but for GameMode's.
       actions = machine.succeed("pkaction --verbose").split("\n\n")
       own = [a.split(":")[0].strip() for a in actions if "policykit.exec.path" in a]
       assert "com.feralinteractive.GameMode.governor-helper" in own, own
       others = [a for a in own if not a.startswith("com.feralinteractive.GameMode.")]
-      for action in ["org.freedesktop.policykit.exec", "org.freedesktop.machine1.host-shell", *others]:
+      for action in [
+          "org.freedesktop.policykit.exec",
+          "org.freedesktop.machine1.host-shell",
+          "org.freedesktop.import1.import",
+          "org.freedesktop.portable1.attach-images",
+          "org.freedesktop.udisks2.modify-system-configuration",
+          *others,
+      ]:
           status, _ = machine.execute(f"pkcheck --action-id {action} --process {alice}")
           assert status == 1, (action, status)
       # Without an agent nobody is there to authenticate, so it is refused.
@@ -61,14 +79,28 @@
           machine.succeed(f"systemctl show -p LoadState {unit}.service | grep -qx LoadState=loaded")
       # No agent answers for runuser's process, so being asked reads as
       # "needs an administrator to authenticate"; being refused does not.
-      for command in ["losos-schizo on", "losos-system start losos-schizo@on"]:
+      for command in [
+          "losos-schizo on",
+          "losos-system start losos-schizo@on",
+          "losos-update-channel set weekly",
+          "losos-secure-boot enroll",
+      ]:
           status, output = machine.execute(f"runuser -u alice -- {command} 2>&1")
           assert status != 0 and "needs an administrator to authenticate" in output, output
-      for action in ["losos-vpn", "losos-edge"]:
+      for action in ["losos-vpn", "losos-edge", "losos-adblock", "losos-account"]:
           status, _ = machine.execute(
               f"pkcheck --action-id org.losos.admin-call.{action} --process {alice}"
           )
           assert status == 2, (action, status)
       machine.fail("runuser -u alice -- losos-vpn off")
       machine.fail("runuser -u alice -- losos-edge off")
+      machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")
+
+  with subtest("anyone is told whether an edge is set"):
+      # Together and again, as losos-edge-chain clears the file (edge-exit.nix).
+      machine.wait_until_succeeds(
+          "install -m 600 /dev/null /run/losos-schizo/edge/edge.json"
+          " && runuser -u alice -- losos-schizo status | grep -x edge=set"
+      )
+      machine.succeed("rm -f /run/losos-schizo/edge/edge.json")
 ''

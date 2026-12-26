@@ -33,9 +33,9 @@ pkgs.runCommand "limine-menu-check"
     export LOSOS_LOADER=grubx64.efi
     export MTOOLS_SKIP_CHECK=1
 
-    # The script's two halves in one, as limine.nix joins them.
+    # The script's three parts in one, as limine-menu.nix joins them.
     menu=$PWD/limine-menu.sh
-    cat ${../modules/limine-menu.sh} ${../modules/limine-menu-write.sh} > "$menu"
+    cat ${../modules/limine-menu.sh} ${../modules/limine-menu-entries.sh} ${../modules/limine-menu-write.sh} > "$menu"
     scratch=$(mktemp -d)
 
     # A small dummy file for LOSOS_WALLPAPER; its contents do not matter.
@@ -86,6 +86,12 @@ pkgs.runCommand "limine-menu-check"
     grep -qxF '    protocol: efi' "$scratch/a-boot.conf"
     grep -qF 'path: boot():/EFI/Linux/losos-desktop_20261126.123456+3-0.efi' "$scratch/a-boot.conf"
     grep -qF 'path: boot():/EFI/Linux/losos-desktop_20261126.123456+3-0.efi' "$scratch/a-root.conf"
+
+    # The UEFI menu gives the picture's hash, which Limine asks for under
+    # Secure Boot. The BIOS menu does without.
+    hash=$(b2sum < salmon.png | cut -d ' ' -f 1)
+    grep -qxF "wallpaper: boot():/limine/salmon.png#$hash" "$scratch/a-boot.conf"
+    grep -qxF 'wallpaper: boot():/limine/salmon.png' "$scratch/a-root.conf"
 
     # Case b: an uncounted UKI, with no +left-done suffix, yields an entry
     # naming that file.

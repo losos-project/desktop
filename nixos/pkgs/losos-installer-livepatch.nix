@@ -3,7 +3,7 @@
 # (docs/installer.md, "Updating the installer itself").
 #
 # The archive is imported and run as root, and Nix asks for no signature from
-# root. So the bundle's manifest has to be signed with the key releases are
+# root. So the bundle's manifest has to be signed with the keys releases are
 # signed with, and the archive has to be the one the manifest names.
 {
   lib,
@@ -30,6 +30,7 @@ writeShellApplication {
     work=/run/losos-installer/livepatch-work
     config=${configJson}
     keyring=/etc/systemd/import-pubring.pgp
+    release_signed=/etc/losos/release-signed
 
     if grep -qw 'losos.installer.livepatch=0' /proc/cmdline 2>/dev/null; then
       exit 0
@@ -58,13 +59,17 @@ writeShellApplication {
     }
 
     # With systemd-pull's options, as losos-installer checks a release
-    # (install.rs): only a key in the keyring counts, and any in it does.
+    # (install/verify.rs): only a key in the keyring counts, and any in it does. The
+    # release key has to have signed it as well, on a medium that carries it
+    # (installer/release-key.nix).
     signed() {
       mkdir -m 700 "$work/gnupg" || return 1
       gpg --homedir "$work/gnupg" --no-options --no-default-keyring \
         --no-auto-key-locate --no-auto-check-trustdb --batch \
         --trust-model=always --keyring="$keyring" \
-        --verify "$work/manifest.json.gpg" "$work/manifest.json"
+        --verify "$work/manifest.json.gpg" "$work/manifest.json" || return 1
+      [ ! -e "$release_signed" ] ||
+        { fetch manifest.json.sig && "$release_signed" "$work/manifest.json" "$work/manifest.json.sig"; }
     }
 
     # Whether the channel has a bundle for this medium. Its manifest is in
@@ -76,7 +81,7 @@ writeShellApplication {
       mkdir -p "$work"
       oras manifest fetch "$repository:$channel-$arch" > "$work/oci.json" 2> /dev/null || return 1
       if ! { fetch manifest.json && fetch manifest.json.gpg && signed; }; then
-        echo "The channel's installer bundle has no manifest signed with the update key." >&2
+        echo "The channel's installer bundle has no manifest signed as releases are." >&2
         return 1
       fi
       if ! jq -e --arg channel "$channel" --arg arch "$arch" \

@@ -17,6 +17,10 @@ check:
 fmt:
   nix fmt
 
+# Clippy on every Rust crate, or on the ones named: `just lint -p losos-netd`.
+lint *args="--workspace":
+  cargo clippy {{args}} --all-targets --locked
+
 # No source file over 200 lines; baselined ones may not grow. `just check-lines --update`
 # after splitting one writes the new lengths down.
 check-lines *args:

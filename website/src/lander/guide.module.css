@@ -20,7 +20,7 @@
 
 .ways li { margin: 0; padding-top: 18px; border-top: 2px solid var(--accent); }
 .ways a { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
-.ways p { margin-top: 8px; color: var(--soft); }
+.ways p { margin-top: 8px; color: var(--ink); }
 
 .index {
   columns: 4 220px;
@@ -35,7 +35,7 @@
 .guide .index a {
   display: block;
   padding: 5px 0;
-  color: var(--soft);
+  color: var(--ink);
   font-size: 16px;
   line-height: 1.4;
   text-decoration: none;
@@ -43,7 +43,7 @@
 
 .guide .index a:hover { color: var(--ink); text-decoration: underline; }
 
-.credit { max-width: 60em; margin-top: 40px; color: var(--muted); font-size: 14px; }
+.credit { max-width: 60em; margin-top: 40px; color: var(--ink); font-size: 14px; }
 
 @media (max-width: 820px) {
   .ways { grid-template-columns: minmax(0, 1fr); }

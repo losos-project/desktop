@@ -3,11 +3,15 @@
 # (docs/windows-apps.md, "Its progress").
 #
 # Built from src/losos-app-support. windows-app-support and
-# macos-app-support pass their verbs on to it; podman, systemctl and
-# xdg-open are the person's own, from the PATH.
+# macos-app-support pass their verbs on to it; podman and systemctl are the
+# person's own, from the PATH. virt-viewer, which shows a guest's screen, is
+# there by its store path: it runs inside Podman's network, where /run, and
+# with it the system's own PATH, is another one.
 {
   lib,
   losos-workspace,
+  makeWrapper,
+  virt-viewer,
 }:
 
 losos-workspace.member {
@@ -16,6 +20,11 @@ losos-workspace.member {
 
   # Statuses from dockur's messages and made-up containers; no Podman.
   doCheck = true;
+
+  nativeBuildInputs = [ makeWrapper ];
+  postInstall = ''
+    wrapProgram $out/bin/losos-app-support --prefix PATH : ${lib.makeBinPath [ virt-viewer ]}
+  '';
 
   meta = {
     description = "Status, start and stop for Windows and macOS app support";

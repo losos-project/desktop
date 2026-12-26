@@ -22,7 +22,8 @@ let
 
   # homed's console wizard, kept as the fallback for a machine derisk cannot
   # draw on (no GPU driver, no KMS). It skips itself when the setup made a
-  # user, so it only ever asks after a failure.
+  # user, so it only ever asks after a failure. It runs whatever derisk says:
+  # derisk also ends well when the program that draws the setup crashed.
   consoleWizard = lib.escapeShellArgs [
     "${systemd}/bin/homectl"
     "firstboot"
@@ -32,7 +33,8 @@ let
   ];
 
   setup = pkgs.writeShellScript "derisk-setup" ''
-    ${lib.getExe pkgs.derisk} setup || exec ${consoleWizard}
+    ${config.losos.desktop.deriskCommand} setup
+    exec ${consoleWizard}
   '';
 in
 {
@@ -97,16 +99,22 @@ in
     description = "First-boot setup";
     wantedBy = [ "graphical.target" ];
     # The login screen waits for it, so the two never fight over the seat,
-    # and it waits for homed, so it can tell whether a user exists.
+    # and it waits for homed, so it can tell whether a user exists. Plymouth
+    # has to be gone first, as for the login screen (display-manager.nix): while it
+    # holds the card, logind answers "busy" and only the console wizard is left.
     before = [ "derisk-display-manager.service" ];
     after = [
+      "plymouth-quit.service"
       "systemd-user-sessions.service"
       "systemd-logind.service"
       "systemd-homed.service"
       "systemd-homed-firstboot.service"
       "getty@tty1.service"
     ];
-    wants = [ "systemd-homed.service" ];
+    wants = [
+      "systemd-homed.service"
+      "losos-kms.service"
+    ];
     conflicts = [ "getty@tty1.service" ];
 
     # userdbctl, localectl, timedatectl and homectl; and glibc's `locale`,

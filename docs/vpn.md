@@ -2,9 +2,9 @@
 
 A VPN sends every connection the PC makes, and every connection its
 machines make, through one VPN provider's WireGuard tunnel. The tunnel runs
-in sys-vpn, a small machine of its own. The PC's own networks, its printers
-and LosOS boxes stay in reach. While the tunnel is down, everything else
-goes nowhere.
+in sys-vpn, a small machine of its own. The networks the PC is on stay in
+reach, for printers and LosOS boxes. While the tunnel is down, everything
+else goes nowhere.
 
 It is off until an administrator sets a provider. `set` and `off` ask for their
 password ([What needs elevated privileges](privileges.md)):
@@ -12,14 +12,17 @@ password ([What needs elevated privileges](privileges.md)):
 ```sh
 losos-vpn providers               # the providers it takes, with their owners
 losos-vpn set mullvad < wg.conf   # the provider's WireGuard file on stdin
-losos-vpn                         # vpn=, endpoint= and machine= lines
+losos-vpn                         # vpn= and machine= lines, and endpoint= for root
 losos-vpn off
 ```
 
-The host keeps the choice in `/var/lib/losos-vpn`, readable only by root, so
-it survives restarts and updates. The host's half is
-`nixos/modules/vpn.nix`, the machine `nixos/guest/vpn.nix`, and the program
-on both `src/losos-vpn`.
+`set` fails when sys-vpn does not start. The VPN is still set then, so nothing
+reaches the internet until you set one that works or run `losos-vpn off`.
+
+The host keeps the choice in `/var/lib/losos-vpn`, so it survives restarts and
+updates. Anyone on the PC can see which provider is set. Only root can read the
+WireGuard file. The host's half is `nixos/modules/vpn.nix`, the machine
+`nixos/guest/vpn.nix`, and the program on both `src/losos-vpn`.
 
 > [!WARNING]
 > A VPN moves trust from your network to the provider. The provider sees
@@ -33,17 +36,32 @@ internet:
 
 1. While a VPN is set, sys-net routes the host's and machines' connections to
    sys-vpn's inside address, `10.154.0.10`, instead of out through its cards.
-   Its own networks stay reachable directly. The ad blocker's forwarder asks
+   The networks it is on stay reachable directly. The ad blocker's forwarder asks
    the provider's DNS servers, from the file's `DNS` line, through the tunnel,
    or Quad9's if the file has none.
 2. sys-vpn's inside reaches the tunnel and nothing else. Its uplink, with
    sys-net as router, carries only the tunnel's packets and one DNS lookup for
    the provider's endpoint.
 
-It fails closed. While sys-vpn's link is missing, sys-net's table for it leads
-nowhere, and while the tunnel is down, sys-vpn's does too. If the last
-handshake is more than three minutes old, sys-vpn looks the endpoint up again
-and builds a new tunnel.
+A network counts as the PC's own only within the ranges set aside for private
+networks: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `169.254.0.0/16`.
+A network can claim any range when it gives the PC an address, so one that
+claims others is not believed, and those addresses go through the VPN. A printer
+with a public address, as some universities have, is out of reach while a VPN is
+set.
+
+It fails closed, in three places:
+
+- `losos-vpn-hold` on the host tells sys-net that a VPN is set, before sys-net
+  starts and for as long as a WireGuard file is kept. No other unit has to work
+  for that, and setting another provider does not interrupt it. Only
+  `losos-vpn off` ends it.
+- While that holds, sys-net's firewall lets nothing from the host or its machines
+  out through a card but what is for the PC's own networks, and its table for the
+  VPN leads nowhere when sys-vpn's link is missing.
+- While the tunnel is down, sys-vpn's table leads nowhere too. If the last
+  handshake is more than three minutes old, sys-vpn looks the endpoint up again
+  and builds a new tunnel.
 
 sys-vpn is disposable. It has no disk: every start is a fresh machine from the
 image with the tunnel file the host hands it read-only, and setting a provider
@@ -104,6 +122,7 @@ It also owns VPN review sites that rank its own services
 | Piece | Where |
 | --- | --- |
 | The command, the provider list, the file check, the tunnel | `src/losos-vpn` |
-| The host's half: the networks, the units, sys-net's link | `nixos/modules/vpn.nix`, `vpn-addresses.nix` |
+| The host's half: the networks, the units, sys-net's link | `nixos/modules/vpn.nix`, `vpn-hold.nix`, `vpn-addresses.nix` |
 | The machine | `nixos/guest/vpn.nix` |
-| sys-net's routing to it | `src/losos-netd/src/vpn.rs`, `daemon.rs` |
+| sys-net's routing to it | `src/losos-netd/src/vpn.rs`, `own_range.rs`, `daemon/tunnels.rs` |
+| sys-net's firewall for it and for the edge | `src/losos-netd/src/guard.rs` |

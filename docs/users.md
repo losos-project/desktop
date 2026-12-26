@@ -9,21 +9,22 @@ stay locked while you are logged out, whoever else is logged in.
 ## Settings › Users
 
 The page lists everyone `userdbctl` knows, with full name, user name and role.
-Each change is a `homectl` command:
+Each change is a command:
 
 | Change | Command |
 | --- | --- |
-| Add someone | `homectl create <user> --real-name=… --member-of=…`, the password in `NEWPASSWORD` |
-| Rename | `homectl update <user> --real-name=…` |
-| Administrator or standard | `homectl update <user> --member-of=…`, with `wheel` added or taken out |
+| Add someone | `losos-account create`, the full name and the password on standard input |
+| Rename someone else | `losos-account rename` |
+| Administrator or standard | `losos-account administrator` or `standard`, which adds `wheel` or takes it out |
+| Change your own name | `homectl update <user> --real-name=…` |
 | Remove | `homectl remove <user>`, which deletes their home area and every file in it |
 
 An administrator is a member of `wheel`, which is how polkit, and through it
 `losos-system` and Flatpak, know who runs the machine. Setup's account is an
 administrator. A standard user can use apps and change their own settings.
 
-homed asks polkit before it creates, removes or changes any account, and polkit
-asks for an administrator's password in
+polkit is asked before anyone's account but your own is created, removed or
+changed, and it asks for an administrator's password in
 [derisk's dialog](sign-in.md#polkit-and-losos-system). So a standard user can open the
 page and have an administrator type the password. The page always keeps one
 administrator: the last one can't be made standard or removed, and nobody can
@@ -42,17 +43,30 @@ For a signed-in person it offers to sign them out first with
 their apps and machines will close and unsaved work will be lost.
 
 A logged-out person's home is locked, so homed can't write their record into
-it. Changes go to homed's own copy with `homectl update --offline`. That copy
-is signed by the machine and newer than the one in the home, so homed writes it
-there at their next login. A new account joins the same device groups as
+it. `losos-account` changes homed's own copy with `homectl update --offline`.
+That copy is signed by the machine and newer than the one in the home, so homed
+writes it there at their next login. A new account joins the same device groups as
 setup's, such as `networkmanager` for Wi-Fi, under the same
 [password age](sign-in.md#password-age) policy, so its first login has nothing
 to update.
 
+`losos-account` makes these changes as root, from a user name and at most a
+full name, a password and a role. Where the home goes, how it is encrypted and
+which device groups the account is in are the computer's to say, so polkit
+[refuses](privileges.md#what-is-refused) `homectl create` and `homectl update`
+on someone else to everyone but root. An administrator can run `losos-account`
+from a terminal too, with the full name and the password on standard input,
+a line each:
+
+```sh
+losos-admin-call call losos-account create <user> administrator|standard
+losos-admin-call call losos-account rename <user>
+losos-admin-call call losos-account administrator|standard <user> < /dev/null
+```
+
 New passwords are checked as in setup: libpwquality runs as you type and
 **Add** stays disabled until homed would accept it. If homed refuses anyway,
-the page cancels homectl's request for another password and shows homed's
-reason. The **Sign-in** page does the same when you change your own password.
+the page shows homed's reason. The **Sign-in** page does the same when you change your own password.
 
 ## The login screen
 

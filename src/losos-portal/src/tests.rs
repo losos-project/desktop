@@ -1,3 +1,10 @@
+pub(crate) mod bus;
+
+use std::collections::HashMap;
+use std::io;
+
+use zvariant::{OwnedValue, Value};
+
 use super::*;
 
 #[test]
@@ -21,6 +28,17 @@ fn frames_round_trip() {
     receive_stream(&mut input, &mut out).unwrap();
     assert_eq!(out, b"hello");
     assert_eq!(read_frame(&mut input).unwrap(), None);
+}
+
+#[test]
+fn a_frame_too_large_is_refused_by_its_length() {
+    let most = u32::try_from(MAX_FRAME).unwrap();
+    let error = read_frame(&mut &(most + 1).to_be_bytes()[..]).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    let mut wire = most.to_be_bytes().to_vec();
+    wire.resize(4 + MAX_FRAME, 0);
+    let frame = read_frame(&mut wire.as_slice()).unwrap().unwrap();
+    assert_eq!(frame.len(), MAX_FRAME);
 }
 
 #[test]

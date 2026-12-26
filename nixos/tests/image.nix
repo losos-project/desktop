@@ -48,7 +48,7 @@ rec {
       boot.initrd.systemd.services.systemd-repart.after = lib.mkForce [ "dev-vda.device" ];
 
       # The VM module empties swapDevices with the same override it uses on
-      # fileSystems. Put back what disk.nix gives the real image, so the test
+      # fileSystems. Put back what swap.nix gives the real image, so the test
       # boots the same fstab and zswap has the backing device it asserts on.
       swapDevices = lib.mkVMOverride [
         {
@@ -75,5 +75,62 @@ rec {
       tmp.name, "${size}",
     ], check=True)
     os.environ["NIX_DISK_IMAGE"] = tmp.name
+  '';
+
+  # For a test that acts as alice in her session: `alice` runs a command there.
+  asAlice = ''
+    uid = 60001
+    runtime = f"/run/user/{uid}"
+
+    # As alice, in her session's user manager. The image has no su
+    # (accounts.nix), so runuser, as boot.nix uses.
+    def alice(command, **kwargs):
+        return machine.succeed(
+            f"runuser -u alice -- env XDG_RUNTIME_DIR={runtime}"
+            f" DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus sh -c "
+            + shlex.quote(command),
+            **kwargs,
+        )
+  '';
+
+  # `nudge` and `wait`, for a test that sits longer than derisk lets a person.
+  keepAwake = ''
+    # A key that types nothing, so the desktop never sees the person go
+    # idle: the setup takes longer than derisk waits before dimming and
+    # locking the screen, and the screenshots would show the lock screen.
+    def nudge():
+        machine.send_key("shift")
+
+    def wait(seconds):
+        for _ in range(seconds // 5):
+            nudge()
+            machine.sleep(5)
+  '';
+
+  # `boot`, for a test whose VM may hang before it has a shell.
+  bootWithRetries = ''
+    class Stuck(Exception):
+        pass
+
+    def stuck(signum, frame):
+        raise Stuck()
+
+    def boot():
+        # The VM can hang before it has a shell (a kernel stuck loading
+        # modules; a disk whose partition links never came up): the driver
+        # waits for the shell with no limit and a run used its whole hour
+        # on it. A boot of fifteen minutes is not coming; start it again.
+        signal.signal(signal.SIGALRM, stuck)
+        for attempt in range(3):
+            signal.alarm(900)
+            try:
+                machine.wait_for_unit("multi-user.target")
+                return
+            except Stuck:
+                print(f"the VM had not booted after 15 minutes (try {attempt + 1} of 3)", flush=True)
+                machine.crash()
+            finally:
+                signal.alarm(0)
+        raise Exception("the VM did not boot in three tries")
   '';
 }

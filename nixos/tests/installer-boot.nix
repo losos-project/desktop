@@ -13,10 +13,10 @@ let
     inherit (desktop) pkgs;
     inherit (desktop.config.system.build) updateImages;
   };
-  # It trusts the key the release disk is signed with, in place of LosOS's.
+  # It trusts the keys the release disk is signed with, in place of LosOS's.
   installerSystem = import ./installer-medium.nix {
     inherit self;
-    losos = { inherit (releaseDisk) pubring; };
+    losos = { inherit (releaseDisk) pubring releaseSigned; };
   };
   installerIso = installerSystem.config.system.build.isoImage;
 
@@ -30,7 +30,9 @@ let
   pin = import ./installer-pin.nix {
     inherit backend;
     inherit (installerSystem.config.systemd.services.derisk-installer.serviceConfig) ExecStart;
+    luks = lib.getExe installerSystem.pkgs.cryptsetup;
   };
+  catalogue = import ./installer-catalogue.nix { inherit desktop; };
   request = builtins.toJSON (
     {
       method = "install";
@@ -93,16 +95,22 @@ in
 
     # A disk that already has a partition table, as any used disk does and
     # as a failed install leaves one. repart's ESP format used to fail here
-    # with "Failed to create new partition '/dev/vdb2': Device or resource
-    # busy", since the kernel still had the old partition 2. The install is
-    # run for real, from the release disk, and read back below.
+    # with "Device or resource busy", as the kernel still had the old partition
+    # 2. The install is run for real, from the release disk, and read back.
     machine.succeed("printf 'label: gpt\\n,1M\\n,512M\\n,128M\\n' | sfdisk /dev/vdb")
     machine.succeed("test -b /dev/vdb2")
-    machine.execute(${builtins.toJSON install}, timeout=900)
-    print(machine.succeed("cat /tmp/install.log"))
+    ${import ./installer-refuses.nix { inherit install; }}
+    ${lib.optionalString (!bios) catalogue.prepare}
+    status, _ = machine.execute(${builtins.toJSON install}, timeout=900)
+    install_log = machine.succeed("cat /tmp/install.log")
+    print(install_log)
+    # The installer exits 0 when an install fails, and says why in its log.
+    stopped = [line for line in install_log.splitlines() if '"event":"failed"' in line]
+    assert status == 0 and not stopped, f"the install stopped ({status}): {stopped}"
     machine.succeed("grep -q '\"label\":\"Downloading and writing the system\"' /tmp/install.log")
     machine.fail("grep -q 'resource busy' /tmp/install.log")
 
+    ${if bios then catalogue.offline else catalogue.fetched}
     # The release disk needs no network, so the install above runs to the end
     # and what it wrote can be read back. An install that "finished" with a
     # menu naming no UKI, which Limine refuses to show ("config file contains

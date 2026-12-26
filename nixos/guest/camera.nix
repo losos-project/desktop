@@ -23,6 +23,16 @@
   # libvirt to the machine's own controller.
   boot.kernelModules = [ "vhci_hcd" ];
 
+  services.journald.settings.Journal = {
+    ForwardToConsole = true;
+    MaxLevelConsole = "info";
+  };
+  systemd.services.watch = {
+    wantedBy = [ "multi-user.target" ];
+    script = "while sleep 5; do echo \"WATCH $(cat /proc/loadavg) $(ps -C ffmpeg -o pid=,stat=,wchan=,time= | tr '\\n' ';')\"; done";
+    path = [ pkgs.procps ];
+  };
+
   systemd.services.losos-peripherals-receiver = {
     description = "Plug in the devices the host sends";
     wantedBy = [ "multi-user.target" ];

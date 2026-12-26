@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# What a script and a terminal see of an app in its machine, and that a
+# killed launcher takes the machine with it, in the session `run` made.
+#
+# The app is nixos/tests/flatpak-probe.nix's, a shell and little else. These
+# checks ask nothing of the image, so they are not in
+# nixos/tests/flatpak-apps.nix: a machine starts in seconds here, and takes
+# up to eleven minutes nested in a VM test on the slowest of the runners.
+set -uo pipefail
+
+app=org.losos.Probe
+data=$HOME/.var/app/$app/data
+up=$data/up
+status=0
+ok() { printf 'ok    %s\n' "$*"; }
+wrong() {
+  printf '::error::%s\n' "$*"
+  status=1
+}
+# A script in the app, with nothing between it and its machine's output.
+app_runs() { timeout --foreground 120 flatpak run --command=sh "$app" -c "$@" 2>> "$OUT/probe.log"; }
+# A script that says when it runs, and then outstays any check.
+waiting='echo waiting; : > /var/data/up; sleep 600; echo missed'
+wait_up() {
+  for _ in $(seq 120); do
+    if [ -e "$up" ]; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+# Whatever a machine is made of, or ran beside one, is no more.
+gone() {
+  for _ in $(seq 30); do
+    left=$(pgrep -l -u "$(id -u)" 'VM:|conmon|passt|xdg-dbus-proxy'; "$TOOLS/podman" ps --all --quiet)
+    if [ -z "$left" ]; then return 0; fi
+    sleep 1
+  done
+  echo "still there: $left"
+  return 1
+}
+
+flatpak --user remote-add --if-not-exists --no-gpg-verify probe "file://$PROBE" &&
+  flatpak --user install -y --noninteractive probe "$app" | tail -n 2 || {
+  wrong "the small app cannot be installed"
+  exit 1
+}
+
+# The app's own --help, after its name, is not Flatpak's to answer. Were it
+# taken for that, the app would run on the host.
+kernel=$(app_runs 'cat /proc/sys/kernel/osrelease' sh --help)
+[ -n "$kernel" ] && [ "$kernel" != "$(uname -r)" ] && ok "an app's own --help does not open it on the host" ||
+  wrong "with --help of its own the app ran on '$kernel'"
+
+code=0
+said=$(echo typed | app_runs 'read x; echo got $x; exit 5') || code=$?
+[ "$code" = 5 ] && [ "$said" = "got typed" ] && ok "pipes and the exit status come back to a script" ||
+  wrong "a script got $code and '$said'"
+
+# Typed in a terminal of 33 rows and 101 columns, which Ctrl-C then ends.
+rm -f "$up"
+typed="stty rows 33 cols 101; flatpak run --command=sh $app -c 'test -t 0 && test -t 1 && stty size; $waiting'"
+said=$({ wait_up && printf '\003'; } | timeout 180 "$TOOLS/script" -qec "$typed" /dev/null)
+if [[ $said == *"33 101"* && $said == *waiting* && $said != *missed* ]] && [ -e "$up" ] && gone; then
+  ok "an app in a terminal has its size, and ends with Ctrl-C"
+else
+  wrong "in a terminal the app said: $said"
+fi
+
+# The launcher alone, which leaves the rest for it to have ended.
+rm -f "$up"
+flatpak run --command=sh "$app" -c "$waiting" > "$OUT/killed.log" 2>&1 &
+launcher=$!
+if wait_up && kill -0 "$launcher"; then
+  kill -KILL "$launcher"
+  wait "$launcher" 2> /dev/null
+  gone && ok "killed, it takes the machine with it" || wrong "a killed launcher left its machine"
+else
+  wrong "the app to kill did not run"
+fi
+exit "$status"

@@ -12,6 +12,9 @@ name = "losos-backup"
 path = "src/main.rs"
 
 [dependencies]
+# Which machine is calling, whatever runs it: the code LosOS and LosOS
+# Desktop share.
+losos-machines = { git = "https://github.com/losos-project/common", rev = "da1b86e07cec90475145199700ec552d6047d2f1" }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
@@ -27,9 +30,12 @@ crossbeam-channel = "0.5"
 # whole rustls configuration and a resolver of its own: the box's
 # certificate is self-signed with CA:TRUE, which webpki refuses as a server
 # certificate, so the connection checks it against the pinned one instead
-# (box.rs), and its address is the LosOS boxes machine's, not the box's.
+# (boxes/tls.rs), and its address is the LosOS boxes machine's, not the box's.
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # The pinned certificate's fingerprint, spelled as the box's wizard shows it.
 sha2 = "0.11"
 base64 = "0.23"
+
+[lints]
+workspace = true

@@ -17,6 +17,9 @@ pub struct Held<'a> {
 impl Held<'_> {
     /// Every regular file there, whole, by the name sysupdate asks for.
     /// Links are left out: what they name need not be on this disk.
+    ///
+    /// # Errors
+    /// When the directory cannot be read.
     pub fn files(&self) -> Result<BTreeMap<String, Staged>, String> {
         self.read()
             .map_err(|e| format!("{}: {e}", self.dir.display()))

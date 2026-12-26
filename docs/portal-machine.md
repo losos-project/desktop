@@ -10,8 +10,9 @@ That holds for the host's apps and for the apps in every machine,
 Flatpak's among them.
 
 sys-portal is a small NixOS machine booted from the host's store, like
-the other [service machines](network-machine.md). It is hidden from the
-Machines app. Its dialogs are GTK's file chooser and access dialog and
+the other [service machines](network-machine.md), but its systemd unit runs it
+[without libvirt](hypervisor.md#a-machine-without-libvirt). It is hidden from
+the Machines app. Its dialogs are GTK's file chooser and access dialog and
 derisk's own, and they show on the desktop as windows like any machine's.
 
 ## How a request gets there
@@ -22,12 +23,20 @@ derisk's own, and they show on the desktop as windows like any machine's.
    It hands the request to the host's relay, over a socket on the host and
    over vsock from a machine.
 3. The relay, `losos-portal-relay.service`, knows which machine asks from
-   the vsock address libvirt gave it. On the host it takes requests only
+   its vsock address. On the host it takes requests only
    from the person whose session is in front. It starts sys-portal if it
    is not running and passes the request on.
 4. In sys-portal, `losos-portal serve` puts the request to GTK's or
-   derisk's backend. A file chooser for a machine says which machine
-   asks in its title.
+   derisk's backend. When a machine asks, every dialog says which one,
+   before the app's name or in its title, as in `work: org.example.App`.
+
+An app in a machine gets a screenshot only when the person frames it,
+or agrees to one of the whole screen, and changes the wallpaper only
+when they agree, each time. The machine's own frontend may have asked
+already, and may remember a yes for the app, but the host cannot take a
+machine's word for that. So the first screenshot of such an app can ask
+twice. A machine can make only a picture it sent the wallpaper, not one
+of the person's.
 
 The portals without a dialog stay where they were: the theme, which apps
 run in the background, and screen sharing's chooser, which needs the
@@ -38,6 +47,13 @@ compositor.
 sys-portal runs for the person in front. The relay shares their home and
 the folder their drives are mounted in into it, at the same paths as on
 the host. A file picked for an app on the host is just that file.
+
+Each of the two folders is served by a virtiofsd that runs as the person
+(`losos-portal-home@` and `losos-portal-media@`), and that stops with the
+machine.
+
+So sys-portal can read and change everything in that home, and counts as
+the person. What it protects is the host and the other people on it.
 
 A machine sees none of the host's files. When the person picks a file
 for an app in a machine, the relay records that the machine may have it,
@@ -50,6 +66,13 @@ their own access. What one person picked for a machine counts only while
 that person is in front, and only for that machine: the relay knows it by
 its libvirt UUID, so a new machine under an old name starts with nothing.
 
+A file opened with **Open files read-only** ticked can be read by the
+machine and not written back. The last pick of a file counts, so an app that
+could write it before can't after that. When an app saves several files at once, the
+dialog asks only for the folder, so the names a machine gives for them must
+be plain names of files that are not hidden, or the request is refused. A
+machine cannot choose the folder a dialog opens in.
+
 A folder picked for an app in a machine is copied in whole, and it goes
 back the same way. A file the app saves or adds anywhere in the copy is
 written to the same place in the host's folder, and a file it removes is
@@ -60,9 +83,16 @@ A machine `losos-machine` made for one person, such as their Agent machine, says
 its libvirt definition (`<pm:person>`). The relay answers it only while
 that person is the one in front.
 
+A screenshot, and the picture of the person an app may ask for with their
+name, are copied in too, and never written back.
+
 A picture an app in a machine makes the wallpaper goes the other way:
 the relay copies it to `~/.cache/losos-portal/uploads` on the host, where
-derisk takes it from.
+derisk takes it from. It takes up to 256 MiB, and keeps only the last
+picture of each machine.
+
+A machine can have 16 requests at the relay at once, which leaves room for
+the host's own and the other machines'.
 
 ## Lazy
 
@@ -81,3 +111,6 @@ one picture.
 | The relay and the host's backend | `nixos/modules/portal-machine.nix`, `portal-backend.nix` |
 | Every machine's backend | `nixos/guest/common.nix` |
 | The program | `src/losos-portal` |
+
+[Portal backends](portal-backends.md) says how the frontend chooses a backend,
+what each portal needs, and how to add one to sys-portal.

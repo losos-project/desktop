@@ -14,8 +14,9 @@ losos-schizo status   # mode=, gateway= and tor= lines
 ```
 
 The setting is the file `/var/lib/losos/schizo`, so it survives restarts and
-updates. The host side is `nixos/modules/schizo.nix` and the gateway is
-`nixos/guest/tor-gateway.nix`.
+updates. The host side is `nixos/modules/schizo.nix`, with the kill switch,
+the route and the command in `schizo-kill-switch.nix`, `schizo-network.nix` and
+`schizo-command.nix` beside it. The gateway is `nixos/guest/tor-gateway.nix`.
 
 > [!WARNING]
 > Schizo mode hides where your connections come from. It doesn't make a browser
@@ -89,7 +90,8 @@ apps → gateway → Tor → the edge's onion service → edge → the internet
 
 The edge's onion address and credentials come with the PC's enrolment, so the
 PC never asks the edge for them in the clear. While an edge is set, the host
-keeps them in `/run/losos-schizo/edge/edge.json`, readable only by root. The
+keeps them in `/run/losos-schizo/edge/edge.json`, readable only by root and by
+QEMU's own user, which reads it for the gateway. The
 gateway sees that directory read-only at `/run/losos-edge` and checks every two
 seconds whether the file exists:
 
@@ -179,8 +181,17 @@ routes for the host and every machine. It is then also the gateway's router on
 `losos-torext` and the host's way to it on `losos-tor`, and it handles routing,
 DNS and MAC addresses itself while schizo mode is on. The host's two bridges
 then carry no host address, and its kill switch lets out only traffic to the
-network machine. `schizo.nix` reads `losos.machines.network.enable` to tell
+network machine. `schizo-host.nix` reads `losos.machines.network.enable` to tell
 which case applies.
+
+So the network machine has to know the mode, or it would let the host's
+connections out directly. `losos-schizo-hold` on the host
+(`nixos/modules/schizo-hold.nix`) tells it, before it starts and as soon as the
+mode is turned on, with a file in its share. Nothing but `losos-schizo off`
+takes the file away. If a service the gateway needs stops, starts again or
+fails, libvirt included, the network machine stays in schizo mode and nothing
+goes out until the gateway's link is back. `losos-schizo on` starts again
+whatever has stopped.
 
 ## Testing
 
@@ -197,3 +208,9 @@ pointed at that authority with an `%include`. The test checks that:
 - With the gateway stopped, nothing gets out.
 - The mode survives a restart, with the kill switch up before NetworkManager.
 - Turned off, everything is back as it was.
+
+That test runs without the network machine. `schizo-hold` checks that the
+network machine is told the mode before it starts and for as long as the mode
+is on, whatever else on the host stops. `tunnel-guard` runs the network
+machine's own program and checks that nothing goes out by a card while the
+gateway's link is missing.

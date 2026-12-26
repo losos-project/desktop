@@ -8,9 +8,10 @@ hardware and the desktop: the kernel, systemd, libvirt, derisk and the host's
 settings. Your apps are meant to run in machines. Each machine has a colour
 label, and its windows carry that colour.
 
-[libvirt](https://libvirt.org) is the only control plane. Nothing in the OS
-starts QEMU itself or keeps its own list of machines. `losos-machine`, virsh and
-virt-manager all talk to `qemu:///system` and see the same machines.
+[libvirt](https://libvirt.org) runs the machines. `losos-machine`, virsh and
+virt-manager all talk to `qemu:///system` and see the same machines. The one
+exception is the [portal machine](portal-machine.md), whose QEMU
+[systemd starts](#a-machine-without-libvirt).
 
 ## The host
 
@@ -32,6 +33,20 @@ virt-manager all talk to `qemu:///system` and see the same machines.
   An installed computer that still has libvirt's range moves at its next boot.
   The firewall accepts only DHCP and DNS from machines on `virbr0`, and
   libvirt's nftables table masquerades their traffic.
+- Machines that still run when the PC shuts down are asked to shut down too, and
+  get two minutes for it. They start again with the PC. Their memory is never
+  written to disk, which is libvirt's default on NixOS: it holds sign-ins and
+  the keys of open disks, and root is only encrypted with a
+  [PIN](installer.md#asking-for-a-pin-at-startup).
+- QEMU runs as `qemu-libvirtd`, with no capabilities. NixOS's default is root,
+  and then a guest that breaks out of QEMU is root on the host. libvirtd stays
+  root and opens the vsock, network and TPM devices for QEMU, and gives that
+  account the disks and passed-through devices of a machine while it runs. The
+  folders a machine sees over 9p are read by QEMU itself, so they must be
+  readable by it. `nixos/tests/qemu-user.nix` starts each of LosOS's machines
+  that has one. A machine you define by hand can't use a disk or CD inside your
+  home, because a home is closed to every other account. Put it in the pool, as
+  `losos-machine` does.
 - `vhost_vsock` loads at boot. It is the host's end of each machine's
   virtio-vsock device, which carries the machines' windows.
 - waypipe is installed. The desktop runs `waypipe client` for each running
@@ -48,6 +63,35 @@ virt-manager all talk to `qemu:///system` and see the same machines.
 
 All of this is state under `/var/lib/libvirt` and `/run/libvirt` on the root
 partition. The verity `/usr` and the [update model](systemd.md) stay the same.
+
+## A machine without libvirt
+
+A service machine with `libvirt = false` in `losos.serviceMachines` is run by
+its systemd unit, `losos-service-machine-<name>`
+(`nixos/modules/service-machine-qemu.nix`). It is for a machine with no network
+card and no disk. sys-portal is the only one.
+
+- QEMU runs as a user that only this machine has, `losos-vm-<name>`, with no
+  capabilities, no network and no sight of a home. It can't write outside its
+  own `/tmp`. Every other machine's QEMU shares `qemu-libvirtd`.
+- Of the devices, it can open only `/dev/kvm`. systemd opens
+  `/dev/vhost-vsock` for it, so the unit is the only way to a vsock address. The
+  kernel gives an address to one machine at a time.
+- Before QEMU starts, root puts the machine's definition in
+  `/run/losos-machines`, and removes it once QEMU has ended, also when it was
+  killed. The definition is written the way libvirt writes one.
+- There is no QMP or monitor socket, so nothing can change the machine while it
+  runs. Stopping the unit ends QEMU at once.
+- A folder the machine may write comes from virtiofsd, over a socket that only
+  `losos-vm-<name>` may open. For sys-portal, virtiofsd runs as the person.
+
+The host's services ask one Rust crate, `losos-machines` from
+`losos-project/common`, which machine is calling. It looks in
+`/run/losos-machines` and in libvirt. When both name a machine for one address,
+or libvirt can't be asked, it names none, and the caller is refused.
+
+`nixos/tests/unit-machine.nix` tests all of this but what sys-portal does once
+it is up, which `nixos/tests/portal-machine.nix` tests.
 
 ## Machines
 
@@ -84,9 +128,12 @@ The template becomes a read-only volume named after it and its digest
 shares it. A machine's disk, `pm-machine-<name>.qcow2`, is a qcow2 overlay on
 it, as large as `--disk` says and never smaller than the template. The volume
 and metadata names are the ones machines made by earlier releases have, so
-those machines keep working. Making a machine takes back what it made if a
-later step fails, and removing one deletes only its own disk, never a template
-or CD another machine may share.
+those machines keep working. A qcow2 image that reads part of its disk from
+another file is refused, because libvirt would open the file it names, any disk
+of the host included, as root. `qemu-img convert` makes a complete copy of an
+image you trust. Making a machine takes back what it made if a later step
+fails, and removing one deletes only its own disk, never a template or CD
+another machine may share.
 
 derisk's Machines app lists them, creates new ones from the templates under
 `share/losos/machines` with `losos-machine create`, and starts, shuts down and
@@ -195,7 +242,7 @@ The table fails closed:
   blocked until a hook registers it.
 - An unknown label is treated as red.
 - If the table is missing, the next machine start recreates it.
-  `systemctl reload losos-machine-labels` rebuilds it from the running machines.
+  `losos-system reload losos-machine-labels` rebuilds it from the running machines.
 - A label changed while the machine runs applies from its next start, because
   libvirt runs no hook on a metadata change.
 
@@ -211,12 +258,16 @@ came in, never by anything the guest says:
 
 1. In the guest, the app runs under `waypipe --vsock -s 2:7350 server`, which
    carries its Wayland connection to the host (vsock address 2), port 7350.
-2. The desktop session listens on that port. The kernel stamps each connection
-   with the sender's vsock address, and the session asks libvirt which machine
-   has that address now.
-3. The session hands the connection to that machine's `waypipe client`, which
-   connects to a Wayland socket the compositor opened for that machine alone,
-   under `$XDG_RUNTIME_DIR/derisk/machines`.
+2. systemd listens on that port from boot (`losos-machine-windows.socket`), so
+   no account can take it. The kernel stamps each connection with the sender's
+   vsock address, and `losos-portal windows` asks libvirt which machine has that
+   address now.
+3. It carries on as the person the machine was made for, or as the person in
+   front when the machine is nobody's, and hands the connection to the machine's
+   `waypipe client` in their session. That connects to a Wayland socket the
+   compositor opened for that machine alone, under
+   `$XDG_RUNTIME_DIR/derisk/machines`. The windows of a machine whose person is
+   not signed in are refused.
 4. The compositor tags every client of that socket with the machine's name,
    through the same security-context mechanism as Flatpak's sandbox. The
    machine's windows get none of the privileged protocols, such as reading
@@ -361,8 +412,8 @@ The desktop shows the screen in its own window
 `virt-viewer --attach -c qemu:///system win`.
 
 `losos-machine` also attaches the image's guest tools CD for the machine's
-system, from `share/losos/machines/<system>-tools.iso`. `nixos/modules/machines.nix` builds it
-from `nixos/guest-tools/`.
+system, from `share/losos/machines/<system>-tools.iso`. `nixos/modules/machines-tools.nix`
+builds it from `nixos/guest-tools/`.
 
 ### Windows
 

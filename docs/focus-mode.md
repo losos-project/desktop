@@ -41,7 +41,7 @@ video players and most games do.
 | Waits | How |
 | --- | --- |
 | Your file index, backups, the LosOS boxes browser, the active-user count, Danube's captive portal watch, the Mac downloads watch | frozen in your `background.slice` |
-| Updates, the ad-block lists, firmware metadata, log rotation, SSD trimming, Podman's cleanup | frozen in the system's `losos-background.slice` |
+| Updates, the ad-block lists, Flathub's catalogue, firmware metadata, log rotation, SSD trimming, Podman's cleanup | frozen in the system's `losos-background.slice` |
 | The timers that start that work | stopped, and started again afterwards |
 | Ollama | stopped, and started again afterwards. Its address stays taken, and says so |
 

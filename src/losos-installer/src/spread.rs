@@ -28,10 +28,9 @@ pub struct Spread {
 impl Spread {
     /// The GPT type of `/home`.
     const HOME: &'static str = "933ac7e1-2eb4-4f13-b844-0e14e2aef915";
-    /// And of its part on each other disk, repart's `linux-generic`.
-    const PART: &'static str = "0fc63daf-8483-4772-8e79-3d69d8477de4";
 
     /// The spread `choice` asks for, `None` for a single disk.
+    #[must_use]
     pub fn over(config: &Config, choice: &Choice) -> Option<Self> {
         let layout = choice.layout(config.encryption.as_ref()?);
         let more: Vec<PathBuf> = choice.more.iter().map(|d| d.path.clone()).collect();
@@ -40,6 +39,9 @@ impl Spread {
 
     /// The label that ties a disk to the system disk repart just wrote
     /// `table` on.
+    ///
+    /// # Errors
+    /// When `table` is not repart's JSON or has no ESP.
     pub fn label(table: &str) -> Result<String, String> {
         let table: serde_json::Value =
             serde_json::from_str(table).map_err(|e| format!("systemd-repart's output: {e}"))?;
@@ -76,16 +78,19 @@ impl Spread {
                 &definitions,
                 &disk,
             ];
-            command("systemd-repart", &args, false, events)?;
+            command("systemd-repart", &args, false, events).map_err(|e| format!("{disk}: {e}"))?;
         }
         Ok(())
     }
 
     /// Makes root, /home and swap on `disk`, where `make` says they are not
-    /// there yet, and adds the other disks to /home.
+    /// there yet, and adds the other disks to /home. `table` is the one the
+    /// others were labelled after: the download took a while, and a disk
+    /// unplugged since can have left its name to another.
     pub(crate) fn join(
         &self,
         disk: &str,
+        table: &str,
         work: &Path,
         make: bool,
         events: &Sender<Event>,
@@ -94,12 +99,14 @@ impl Spread {
             self.layout.make(disk, work, true, events)?;
         }
         command("udevadm", &["settle"], false, events)?;
-        let home = Self::partition(disk, Self::HOME, events)?;
+        let home = Self::partition(disk, "PARTTYPE", Self::HOME, events)?;
+        let label = Self::label(table)?;
         let mut args = vec!["device".to_owned(), "add".into(), "--force".into()];
         for disk in &self.more {
             args.push(Self::partition(
                 &disk.to_string_lossy(),
-                Self::PART,
+                "PARTLABEL",
+                &label,
                 events,
             )?);
         }
@@ -114,19 +121,25 @@ impl Spread {
         added.and(unmounted)
     }
 
-    /// The node of the partition of `kind` on `disk`, from udev by way of
-    /// lsblk: the kernel does not say what repart has just added.
-    fn partition(disk: &str, kind: &str, events: &Sender<Event>) -> Result<String, String> {
-        let columns = "PATH,PARTTYPE";
-        let args = ["--raw", "--noheadings", "--output", columns, disk];
+    /// The node of the partition on `disk` whose `column` is `value`, from
+    /// udev by way of lsblk: the kernel does not say what repart has just
+    /// added.
+    fn partition(
+        disk: &str,
+        column: &str,
+        value: &str,
+        events: &Sender<Event>,
+    ) -> Result<String, String> {
+        let columns = format!("PATH,{column}");
+        let args = ["--raw", "--noheadings", "--output", &columns, disk];
         let listing = command("lsblk", &args, true, events)?;
-        Self::of_kind(&listing, kind).ok_or_else(|| format!("{disk} has no partition for /home"))
+        Self::with(&listing, value).ok_or_else(|| format!("{disk} has no partition for /home"))
     }
 
-    fn of_kind(listing: &str, kind: &str) -> Option<String> {
+    fn with(listing: &str, value: &str) -> Option<String> {
         listing.lines().find_map(|line| {
             let (node, found) = line.split_once(' ')?;
-            (found == kind).then(|| node.to_owned())
+            (found == value).then(|| node.to_owned())
         })
     }
 }
@@ -147,14 +160,19 @@ mod tests {
     }
 
     #[test]
-    fn homes_partitions_are_found_by_type() {
+    fn homes_partitions_are_found_by_what_they_are() {
         let listing = "/dev/vda \n\
             /dev/vda2 c12a7328-f81f-11d2-ba4b-00a0c93ec93b\n\
             /dev/vda9 933ac7e1-2eb4-4f13-b844-0e14e2aef915\n";
         assert_eq!(
-            Spread::of_kind(listing, Spread::HOME).as_deref(),
+            Spread::with(listing, Spread::HOME).as_deref(),
             Some("/dev/vda9")
         );
-        assert_eq!(Spread::of_kind(listing, Spread::PART), None);
+        // Another disk under the name of one that was labelled.
+        let other = "/dev/sdb \n/dev/sdb1 My\\x20files\n";
+        assert_eq!(
+            Spread::with(other, "losos-home-f4535585-242a-489b-b85a"),
+            None
+        );
     }
 }

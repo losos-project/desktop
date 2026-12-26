@@ -21,10 +21,13 @@
       compose = pkgs.writeShellScriptBin "podman-compose" ''
         echo "$@" >> /tmp/composed
       '';
-      # No container is there, before or after.
+      # None is listed, before or after; one that was started has a screen.
       podman = pkgs.writeShellScriptBin "podman" ''
         echo "$@" >> /tmp/podman
-        [ "$1" != port ] || echo "8006/tcp -> 127.0.0.1:8006"
+        case "$*" in
+          *Networks*) echo 10.89.0.2 ;;
+          inspect*) [ ! -e /tmp/composed ] || echo running ;;
+        esac
       '';
       puredarwin = pkgs.writeShellScriptBin "puredarwin" ''
         echo "$@" >> /tmp/puredarwin
@@ -75,6 +78,8 @@
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
       hardware.graphics.enable = true;
       virtualisation.memorySize = 3072;
+      # The setup asks for 35 GB; the disk takes up what is written to it.
+      virtualisation.diskSize = 40960;
       virtualisation.cores = 2;
     };
 
@@ -150,7 +155,8 @@
         press("Set up macOS anyway")
         machine.wait_until_succeeds("grep -q 'up --detach' /tmp/composed", timeout=120)
         machine.succeed(f"test -e {STATE}/not-a-mac-accepted")
-        machine.wait_until_succeeds("grep -q '^port ' /tmp/podman", timeout=120)
+        viewer = "^unshare --rootless-netns remote-viewer .*vnc://10.89.0.2:5900$"
+        machine.wait_until_succeeds(f"grep -q '{viewer}' /tmp/podman", timeout=120)
         machine.succeed("[ $(grep -cx show /tmp/puredarwin) = 2 ]")
   '';
 }

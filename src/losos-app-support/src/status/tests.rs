@@ -80,6 +80,26 @@ fn a_setup_that_gave_up_says_why() {
     seen.container = Container::Stopped;
     seen.problem = None;
     assert!(windows(&seen).detail.contains("stopped before"));
+
+    // Down for as long as Podman takes to start it again.
+    seen.unit = Unit::Active;
+    assert_eq!(windows(&seen).state, State::SettingUp);
+}
+
+#[test]
+fn a_full_disk_is_said_and_not_waited_for() {
+    let mut seen = Observed {
+        container: Container::Full,
+        unit: Unit::Active,
+        ..fresh()
+    };
+    let status = windows(&seen);
+    assert_eq!(status.state, State::Failed);
+    assert!(status.detail.contains("disk is full"), "{}", status.detail);
+
+    // One that was set up long ago says so too, rather than that it starts.
+    seen.set_up = true;
+    assert_eq!(windows(&seen).state, State::Failed);
 }
 
 #[test]

@@ -6,9 +6,10 @@ use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
+use losos_machines::Machine;
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
-use super::{machine_at, virsh};
+use super::boxes_machine::{machine_at, uuid};
 
 /// Where the machine reports that it has boxes reachable through their edge.
 pub const PAIRED_PORT: u32 = 7354;
@@ -17,10 +18,9 @@ const PAIRED_DIR: &str = "/var/lib/losos-boxes/paired";
 /// Stores whether the connected machine has boxes reachable through their edge.
 pub fn serve(mut stream: vsock::VsockStream) -> Result<()> {
     let cid = stream.peer_addr().into_diagnostic()?.cid();
-    let Some(name) = machine_at(cid)? else {
+    let Some(machine) = machine_at(cid)? else {
         bail!("refused paired-box state from non-LosOS boxes machine at CID {cid}");
     };
-    let uuid = machine_uuid(&name)?;
     let mut state = [0];
     stream
         .read_exact(&mut state)
@@ -31,7 +31,7 @@ pub fn serve(mut stream: vsock::VsockStream) -> Result<()> {
         1 => true,
         value => return Err(miette!("invalid paired-box state {value}")),
     };
-    set_state(Path::new(PAIRED_DIR), &uuid, is_paired)
+    set_state(Path::new(PAIRED_DIR), uuid(&machine)?, is_paired)
 }
 
 /// Reports this machine's current away-box state to its host.
@@ -47,24 +47,14 @@ pub fn report(is_paired: bool) -> Result<()> {
 }
 
 /// Whether host `machine` was last seen with an away box.
-pub fn is_paired(machine: &str) -> Result<bool> {
-    let uuid = machine_uuid(machine)?;
-    match std::fs::metadata(Path::new(PAIRED_DIR).join(uuid)) {
+pub fn is_paired(machine: &Machine) -> Result<bool> {
+    match std::fs::metadata(Path::new(PAIRED_DIR).join(uuid(machine)?)) {
         Ok(_) => Ok(true),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e)
             .into_diagnostic()
             .wrap_err("cannot read paired-box state"),
     }
-}
-
-fn machine_uuid(machine: &str) -> Result<String> {
-    let uuid = virsh(&["domuuid", machine])?;
-    let uuid = uuid.trim();
-    if uuid.is_empty() || !uuid.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-        bail!("libvirt gave {machine} the UUID {uuid:?}");
-    }
-    Ok(uuid.to_owned())
 }
 
 fn set_state(dir: &Path, uuid: &str, is_paired: bool) -> Result<()> {

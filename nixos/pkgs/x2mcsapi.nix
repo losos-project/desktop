@@ -17,7 +17,7 @@
 
 rustPlatform.buildRustPackage {
   pname = "x2mcsapi";
-  version = "0.1.0-unstable-2026-12-23";
+  version = "0.1.0-unstable-2026-12-25";
 
   # cleanSourceWith gives the source its name for the build tree. The fetched
   # source is already clean — a fetchGit tree has no .git — so this only

@@ -17,5 +17,14 @@ path = "src/main.rs"
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-# PID 1's reaping, mount(2) and power-off.
-libc = "0.2"
+# PID 1's reaping, signals and power-off, which std has no calls for.
+rustix = { version = "1.1", features = ["fs", "process", "system"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

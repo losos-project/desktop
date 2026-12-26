@@ -15,6 +15,8 @@ machines.
 
 ![The derisk overview: the open windows as tiles, workspaces along the top, and the clock, suggested apps, services, calendar and notes beside them](images/overview.png)
 
+[What it looks like](tour.md) has more screenshots.
+
 ## What you get
 
 Apps that the image does not carry come from [Flathub](https://flathub.org)

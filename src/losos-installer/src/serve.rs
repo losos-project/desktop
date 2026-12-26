@@ -30,183 +30,28 @@
 //! interface this replaced did: repart and sysupdate do, from definitions the
 //! OS generated.
 use std::io::{self, BufRead, Write};
-use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::choice::Choice;
-use crate::disks::{self, Disk};
-use crate::encrypt;
-use crate::install::{self, Plan, Step};
-use crate::report::{self, Failure, Progress, Target};
-use crate::spread::Spread;
-use crate::stateless::{
-    self,
-    medium::{MANIFEST, Medium},
-};
+use crate::disks::Disk;
+use crate::report::{Failure, Report};
 
-/// What the backend was started with.
-#[derive(Debug, Clone)]
-pub struct Config {
-    pub name: String,
-    pub repart_definitions: PathBuf,
-    pub sysupdate_templates: PathBuf,
-    pub esp: PathBuf,
-    /// Where the ISO is mounted, so its disk is never offered.
-    pub medium: String,
-    pub work: PathBuf,
-    pub source: Option<String>,
-    /// [`Plan::index`].
-    pub index: Option<String>,
-    /// Where a release disk is mounted when one is attached
-    /// ([`install::has_release`]).
-    pub local_source: Option<PathBuf>,
-    /// [`Plan::bios_boot`].
-    pub bios_boot: Option<PathBuf>,
-    /// The repository whose GitHub release of `release_version` an online
-    /// install reads ([`Plan::release`]).
-    pub release_repo: Option<String>,
-    /// The version the ISO was built as.
-    pub release_version: Option<String>,
-    /// The cadence the ISO was built for; `nightly` when not given.
-    pub release_channel: Option<String>,
-    /// The repository failed installs are reported to, `owner/name`; the
-    /// release's when not given.
-    pub report_repo: Option<String>,
-    /// The GitHub App reports are signed in with ([`Target::client_id`]).
-    /// Without one, nothing is offered.
-    pub report_client_id: Option<String>,
-    /// [`Target::login`], `https://github.com` when not given.
-    pub report_login: Option<String>,
-    /// How root, /home and swap are made when root is encrypted. Without
-    /// it, nothing is offered.
-    pub encryption: Option<encrypt::Layout>,
-    /// [`Target::api`], `https://api.github.com` when not given.
-    pub report_api: Option<String>,
-}
-
-/// Where failed installs are reported, when the ISO says how.
-pub fn report_target(config: &Config) -> Option<Target> {
-    Some(Target {
-        repo: config
-            .report_repo
-            .clone()
-            .or_else(|| config.release_repo.clone())?,
-        client_id: config.report_client_id.clone()?,
-        login: config
-            .report_login
-            .clone()
-            .unwrap_or_else(|| "https://github.com".to_owned()),
-        api: config
-            .report_api
-            .clone()
-            .unwrap_or_else(|| "https://api.github.com".to_owned()),
-    })
-}
-
-/// The GitHub release an install reads, when the ISO was told both halves.
-pub fn github(config: &Config) -> Option<install::GitHub> {
-    Some(install::GitHub {
-        repo: config.release_repo.clone()?,
-        channel: config
-            .release_channel
-            .clone()
-            .unwrap_or_else(|| "nightly".to_owned()),
-        version: config.release_version.clone()?,
-        // The name release files carry, which is the kernel's: x86_64.
-        arch: std::env::consts::ARCH.to_owned(),
-    })
-}
-
-/// The release to install from in place of the channel: an attached release
-/// disk, when it holds one.
-pub fn release(config: &Config) -> Option<&Path> {
-    config
-        .local_source
-        .as_deref()
-        .filter(|dir| install::has_release(dir))
-}
-
-pub fn hello(config: &Config) -> Value {
-    let mut hello = json!({"event": "hello", "name": config.name, "source": config.index.as_ref().or(config.source.as_ref())});
-    if let Some(dir) = release(config) {
-        hello["release"] = json!(dir.to_string_lossy());
-    }
-    if let Some(target) = report_target(config) {
-        hello["report"] = json!(target.repo);
-    }
-    if encryption(config).is_some() {
-        hello["encryption"] = json!(true);
-    }
-    if Choice::several(config) {
-        hello["several_disks"] = json!(true);
-    }
-    if let Ok(text) = std::fs::read_to_string("/run/losos-installer/livepatch-offer.json")
-        && let Ok(offer) = serde_json::from_str::<Value>(&text)
-    {
-        hello["livepatch"] = offer;
-    }
-    hello
-}
-
-/// How root is encrypted, when this ISO and this PC can.
-pub fn encryption(config: &Config) -> Option<&encrypt::Layout> {
-    config
-        .encryption
-        .as_ref()
-        .filter(|_| encrypt::possible(Path::new("/sys"), Path::new("/dev")))
-}
-
-pub fn steps_event(steps: &[Step]) -> Value {
-    let labels: Vec<&str> = steps.iter().map(|s| s.title()).collect();
-    json!({"event": "steps", "labels": labels})
-}
-
-/// A `step` event, among an install's `steps`, with how far a download is
-/// when `percent` has a reading from sysupdate's output.
-pub fn step_event(steps: &[Step], step: Step, fraction: Option<f32>) -> Value {
-    let index = steps.iter().position(|s| *s == step).unwrap_or(0);
-    json!({
-        "event": "step",
-        "index": index,
-        "count": steps.len(),
-        "label": step.title(),
-        "fraction": fraction,
-    })
-}
+mod config;
+mod installing;
+mod messages;
+mod reporting;
 
 pub use crate::events::{disks_event, percent, report_event};
 pub use crate::request::{Request, parse_request};
+pub use config::{Config, encryption, github, release, report_target};
+pub use messages::{hello, step_event, steps_event};
 
-fn failed(message: impl Into<String>) -> Value {
-    json!({"event": "failed", "message": message.into()})
-}
-
-/// Not `failed`: a report that could not be sent is no failed install.
-fn report_failed(message: impl Into<String>) -> Value {
-    json!({"event": "report_failed", "message": message.into()})
-}
-
-/// The disks that can be installed onto, the medium's own left out, and the
-/// release disk's: it is being read from, so it is no more a place to install
-/// onto than the medium is.
-///
-/// sysfs and mountinfo are read before this returns; only the release disk's
-/// filtering is left to the caller's walk.
-fn current_disks(config: &Config) -> impl Iterator<Item = Disk> + use<> {
-    let sys = Path::new("/sys");
-    let info = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
-    let medium = disks::backing_disk(&info, sys, &config.medium);
-    let release =
-        release(config).and_then(|dir| disks::backing_disk(&info, sys, &dir.to_string_lossy()));
-    disks::list(sys, medium.as_deref())
-        .into_iter()
-        .filter(move |disk| Some(&disk.name) != release.as_ref())
-}
+use installing::current_disks;
+use messages::{failed, report_failed};
 
 /// Serves requests from `input` until it closes, writing events to `output`.
 pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'static) {
@@ -224,234 +69,103 @@ pub fn run(config: &Config, input: impl BufRead, output: impl Write + Send + 'st
             }
         }
     });
-    let mut said = hello(config);
-    let _ = events.send(said.clone());
-
-    let mut installing: Option<thread::JoinHandle<()>> = None;
-    // What the last install that failed left, for a report.
-    let failure: Arc<Mutex<Option<Failure>>> = Arc::default();
-    let mut written: Option<report::Report> = None;
-    let mut sending: Option<(thread::JoinHandle<()>, Arc<AtomicBool>)> = None;
+    let mut session = Session::new(config, events);
     for line in input.lines() {
         let Ok(line) = line else { break };
         if line.trim().is_empty() {
             continue;
         }
-        let request = match parse_request(&line) {
-            Ok(request) => request,
+        match parse_request(&line) {
+            Ok(request) => session.answer(request),
             Err(e) => {
-                let _ = events.send(failed(e));
-                continue;
-            }
-        };
-        let busy = installing.as_ref().is_some_and(|t| !t.is_finished());
-        match request {
-            Request::Disks => {
-                // udev mounts a release disk whenever it is plugged in, so
-                // derisk hears of one the next time it asks for the disks.
-                let now = hello(config);
-                if now != said {
-                    let _ = events.send(now.clone());
-                    said = now;
-                }
-                let _ = events.send(disks_event(&current_disks(config).collect::<Vec<_>>()));
-            }
-            Request::Install(..) if busy => {
-                let _ = events.send(failed("An install is already running."));
-            }
-            Request::Install(disks, pin) => {
-                let choice = match Choice::of(&disks, current_disks(config).collect(), config) {
-                    Ok(choice) => choice,
-                    Err(e) => {
-                        let _ = events.send(failed(e));
-                        continue;
-                    }
-                };
-                let described = choice.describe();
-                // LosOS's layout, when the medium carries it (stateless/).
-                if let Some(medium) = Medium::read(Path::new(MANIFEST)) {
-                    let pinned = pin.is_some();
-                    let request = stateless::serve::Request {
-                        disks: choice.nodes(),
-                        described,
-                        work: config.work.join("flake"),
-                    };
-                    installing =
-                        stateless::serve::begin(medium, request, pinned, &events, &failure);
-                    continue;
-                }
-                let encrypt = match (pin, encryption(config)) {
-                    (None, _) => None,
-                    (Some(_), None) => {
-                        let _ = events.send(failed(
-                            "This PC cannot ask for a PIN at startup: it needs a TPM 2.0 and UEFI.",
-                        ));
-                        continue;
-                    }
-                    (Some(pin), Some(layout)) => {
-                        if let Err(e) = encrypt::check_pin(&pin.0) {
-                            let _ = events.send(failed(e));
-                            continue;
-                        }
-                        Some((choice.layout(layout), pin))
-                    }
-                };
-                *failure.lock().expect("never poisoned") = None;
-                let plan = Plan {
-                    spread: Spread::over(config, &choice),
-                    disk: choice.system.path,
-                    repart_definitions: config.repart_definitions.clone(),
-                    sysupdate_templates: config.sysupdate_templates.clone(),
-                    esp: config.esp.clone(),
-                    work: config.work.clone(),
-                    source: config.source.clone(),
-                    index: config.index.clone(),
-                    local: release(config).map(Path::to_path_buf),
-                    release: github(config),
-                    bios_boot: config.bios_boot.clone(),
-                    encrypt,
-                };
-                let events = events.clone();
-                let failure = Arc::clone(&failure);
-                installing = Some(thread::spawn(move || {
-                    install_reporting(&plan, &described, &events, &failure)
-                }));
-            }
-            Request::Reboot | Request::PowerOff if busy => {
-                let _ = events.send(failed("An install is still running."));
-            }
-            Request::Reboot => power("reboot", &events),
-            Request::PowerOff => power("poweroff", &events),
-            Request::Report => {
-                let last = failure.lock().expect("never poisoned").clone();
-                match (report_target(config), last) {
-                    (None, _) => {
-                        let _ =
-                            events.send(report_failed("This installer does not report problems."));
-                    }
-                    (_, None) => {
-                        let _ = events.send(report_failed("There is no failed install to report."));
-                    }
-                    (Some(target), Some(last)) => {
-                        // The ISO's version is its os-release's: the backend
-                        // is told one only when it installs that exact release.
-                        let os_release =
-                            std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-                        let version = report::OsRelease(&os_release)
-                            .version()
-                            .or_else(|| config.release_version.clone())
-                            .unwrap_or_else(|| "unknown version".to_owned());
-                        let release = format!("{version}, {}", std::env::consts::ARCH);
-                        let system = report::this_system(release);
-                        let built = report::build(&last, &system, &report::journal());
-                        let _ = events.send(report_event(&target, &built));
-                        written = Some(built);
-                    }
-                }
-            }
-            Request::ReportSend(_) if sending.as_ref().is_some_and(|(t, _)| !t.is_finished()) => {
-                let _ = events.send(report_failed("The report is already being sent."));
-            }
-            Request::ReportSend(note) => {
-                let (Some(target), Some(built)) = (report_target(config), written.clone()) else {
-                    let _ = events.send(report_failed("Write the report before sending it."));
-                    continue;
-                };
-                let cancel = Arc::new(AtomicBool::new(false));
-                let events = events.clone();
-                let scratch = config.work.join("report");
-                let stop = Arc::clone(&cancel);
-                let thread = thread::spawn(move || {
-                    let tell = |progress| {
-                        let _ = events.send(match progress {
-                            Progress::SignIn { uri, code, .. } => {
-                                json!({"event": "report_sign_in", "uri": uri, "code": code})
-                            }
-                            Progress::Sent { url, existing } => {
-                                json!({"event": "reported", "url": url, "existing": existing})
-                            }
-                        });
-                    };
-                    let body = built.with_note(report::NOTE_HEADING, &note);
-                    if let Err(e) = report::send(&target, &built, &body, &scratch, &stop, tell) {
-                        let _ = events.send(report_failed(e));
-                    }
-                });
-                sending = Some((thread, cancel));
-            }
-            Request::ReportCancel => {
-                if let Some((_, cancel)) = &sending {
-                    cancel.store(true, Ordering::Release);
-                }
+                let _ = session.events.send(failed(e));
             }
         }
     }
-    if let Some((t, cancel)) = sending {
-        cancel.store(true, Ordering::Release);
-        let _ = t.join();
-    }
-    if let Some(t) = installing {
-        let _ = t.join();
-    }
-    drop(events);
+    session.finish();
     let _ = writer.join();
 }
 
-/// Runs the install and turns its events into the protocol's, keeping what
-/// a report of a failure would need in `failure`.
-fn install_reporting(
-    plan: &Plan,
-    disk: &str,
-    events: &mpsc::Sender<Value>,
-    failure: &Mutex<Option<Failure>>,
-) {
-    let steps = plan.steps();
-    let _ = events.send(steps_event(&steps));
-    let (tx, rx) = mpsc::channel();
-    let plan = plan.clone();
-    let worker = thread::spawn(move || install::run(&plan, &tx));
-    let mut step = Step::Partition;
-    let mut log = std::collections::VecDeque::with_capacity(report::LOG_LINES);
-    for event in rx {
-        let out = match event {
-            install::Event::Step(s) => {
-                step = s;
-                step_event(&steps, s, None)
-            }
-            install::Event::Line(text) => {
-                if step == Step::Download
-                    && let Some(fraction) = percent(&text)
-                {
-                    let _ = events.send(step_event(&steps, step, Some(fraction)));
-                }
-                // A download's progress lines would push out everything
-                // that says why it stopped.
-                if percent(&text).is_none() {
-                    if log.len() == report::LOG_LINES {
-                        log.pop_front();
-                    }
-                    log.push_back(text.clone());
-                }
-                json!({"event": "line", "text": text})
-            }
-            // Never in the log a report carries.
-            install::Event::RecoveryKey(key) => json!({"event": "recovery_key", "key": key}),
-            install::Event::Finished(Ok(())) => json!({"event": "installed"}),
-            install::Event::Finished(Err(e)) => {
-                let index = steps.iter().position(|s| *s == step).unwrap_or(0);
-                *failure.lock().expect("never poisoned") = Some(Failure {
-                    step: step.title().to_owned(),
-                    position: (index + 1, steps.len()),
-                    message: e.clone(),
-                    log: std::mem::take(&mut log),
-                    disk: disk.to_owned(),
-                });
-                failed(e)
-            }
-        };
-        let _ = events.send(out);
+/// What the requests so far have started and left behind.
+struct Session<'a> {
+    config: &'a Config,
+    events: mpsc::Sender<Value>,
+    /// The `hello` last said.
+    said: Value,
+    /// The disks as the page last saw them.
+    listed: Vec<Disk>,
+    installing: Option<thread::JoinHandle<()>>,
+    /// What the last install that failed left, for a report.
+    failure: Arc<Mutex<Option<Failure>>>,
+    written: Option<Report>,
+    sending: Option<(thread::JoinHandle<()>, Arc<AtomicBool>)>,
+}
+
+impl<'a> Session<'a> {
+    /// Says `hello`, before anything is asked.
+    fn new(config: &'a Config, events: mpsc::Sender<Value>) -> Self {
+        let said = hello(config);
+        let _ = events.send(said.clone());
+        Session {
+            config,
+            events,
+            said,
+            listed: Vec::new(),
+            installing: None,
+            failure: Arc::default(),
+            written: None,
+            sending: None,
+        }
     }
-    let _ = worker.join();
+
+    fn answer(&mut self, request: Request) {
+        let busy = self.installing.as_ref().is_some_and(|t| !t.is_finished());
+        match request {
+            Request::Disks => self.offer_disks(),
+            Request::Install(..) if busy => {
+                let _ = self.events.send(failed("An install is already running."));
+            }
+            Request::Install(disks, pin) => self.install(&disks, pin),
+            Request::Reboot | Request::PowerOff if busy => {
+                let _ = self.events.send(failed("An install is still running."));
+            }
+            Request::Reboot => power("reboot", &self.events),
+            Request::PowerOff => power("poweroff", &self.events),
+            Request::Report => self.write_report(),
+            Request::ReportSend(_)
+                if self.sending.as_ref().is_some_and(|(t, _)| !t.is_finished()) =>
+            {
+                let _ = self
+                    .events
+                    .send(report_failed("The report is already being sent."));
+            }
+            Request::ReportSend(note) => self.send_report(note),
+            Request::ReportCancel => self.cancel_report(),
+        }
+    }
+
+    fn offer_disks(&mut self) {
+        // udev mounts a release disk whenever it is plugged in, so
+        // derisk hears of one the next time it asks for the disks.
+        let now = hello(self.config);
+        if now != self.said {
+            let _ = self.events.send(now.clone());
+            self.said = now;
+        }
+        self.listed = current_disks(self.config).collect();
+        let _ = self.events.send(disks_event(&self.listed));
+    }
+
+    /// Stops a report being sent and waits for an install to end.
+    fn finish(self) {
+        if let Some((t, cancel)) = self.sending {
+            cancel.store(true, Ordering::Release);
+            let _ = t.join();
+        }
+        if let Some(t) = self.installing {
+            let _ = t.join();
+        }
+    }
 }
 
 fn power(verb: &str, events: &mpsc::Sender<Value>) {

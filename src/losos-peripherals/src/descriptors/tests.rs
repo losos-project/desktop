@@ -30,7 +30,7 @@ fn interface(number: u8, alternate: u8, [class, subclass, protocol]: [u8; 3]) ->
 
 /// The class of each interface `raw` parses to, by number.
 fn classes(raw: &[u8]) -> Vec<(u8, u8)> {
-    let parsed = Descriptors::parse(raw).unwrap();
+    let parsed = Descriptors::parse(raw, None).unwrap();
     parsed
         .interfaces
         .iter()
@@ -40,7 +40,7 @@ fn classes(raw: &[u8]) -> Vec<(u8, u8)> {
 
 fn routed(raw: &[u8]) -> Route {
     let device = Device {
-        interfaces: Descriptors::parse(raw).unwrap().interfaces,
+        interfaces: Descriptors::parse(raw, None).unwrap().interfaces,
         ..Default::default()
     };
     route(&device, ["kernel/drivers/hid/usbhid/usbhid.ko.xz"])
@@ -53,7 +53,7 @@ fn a_flash_drive() {
         1,
         &[configuration(1, 25), interface(0, 0, STORAGE), endpoint],
     );
-    let parsed = Descriptors::parse(&raw).unwrap();
+    let parsed = Descriptors::parse(&raw, None).unwrap();
     assert_eq!(parsed.configuration, 1);
     let drive = Interface {
         number: 0,
@@ -68,7 +68,7 @@ fn a_flash_drive() {
 fn a_zero_length_descriptor_ends_the_walk() {
     let mut raw = device(1, &[configuration(1, 18), interface(0, 0, STORAGE)]);
     raw[27] = 0;
-    assert!(classes(&raw).is_empty());
+    assert_eq!(classes(&raw), []);
 }
 
 #[test]
@@ -128,6 +128,12 @@ fn only_the_first_configuration_counts() {
     );
     assert_eq!(classes(&raw), [(0, 3)]);
     assert_eq!(routed(&raw), Route::Host);
+    // Unless it is in another already, as a device from before the router
+    // may be.
+    let second = Descriptors::parse(&raw, Some(2)).unwrap();
+    assert_eq!(second.configuration, 2);
+    assert!(second.interfaces.iter().all(|i| i.class == 8));
+    assert_eq!(second.interfaces.len(), 2);
 }
 
 #[test]
@@ -176,7 +182,7 @@ fn the_device_descriptor_is_18_bytes_whatever_it_says() {
 
 #[test]
 fn what_is_not_a_device_is_not_parsed() {
-    assert_eq!(Descriptors::parse(&[18, 1, 0]), None);
-    assert_eq!(Descriptors::parse(&[0; 18]), None);
-    assert!(classes(&device(1, &[])).is_empty());
+    assert_eq!(Descriptors::parse(&[18, 1, 0], None), None);
+    assert_eq!(Descriptors::parse(&[0; 18], None), None);
+    assert_eq!(classes(&device(1, &[])), []);
 }

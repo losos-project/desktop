@@ -28,6 +28,15 @@ let
   name = "sys-portal";
   cid = 4104;
   cfg = config.losos.machines.portal;
+
+  # What virtiofsd serves it of the person %i, by tag, and where. Each folder
+  # has a socket of its own that only this machine's user may open.
+  shares = {
+    home = "/home/%i";
+    media = "/run/media/%i";
+  };
+  socket = tag: "/run/losos-service-machines/${name}/${tag}.sock";
+  machineUnit = "losos-service-machine-${name}.service";
 in
 {
   options.losos.machines.portal = {
@@ -57,35 +66,83 @@ in
       memory = 768;
       cpus = 2;
       inherit cid;
-      # Nothing it does needs a network, so it has none.
-      interfaces = [ ];
-      # The relay stops it when idle and starts it when asked.
-      whenStopped = "stop";
-      # The person's home and drives come over virtiofs.
-      sharedMemory = true;
+      # Nothing it does needs a network, so it has none, and it keeps
+      # nothing, so its unit runs it without libvirt.
+      libvirt = false;
+      # Who the person is, which the relay writes before it starts it.
+      folders.person = "/run/losos-portal/person";
+      virtiofs = lib.mapAttrs (tag: _: socket tag) shares;
     };
-    virtualisation.libvirtd.qemu.vhostUserPackages = [ pkgs.virtiofsd ];
 
-    systemd.services.losos-portal-relay = {
-      description = "Pass portal requests to the portal machine";
-      wantedBy = [ "multi-user.target" ];
-      requires = [ "libvirtd.service" ];
-      after = [ "libvirtd.service" ];
-      path = [
-        config.virtualisation.libvirtd.package
-        config.systemd.package
-        pkgs.gnutar
-      ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
-      serviceConfig = {
-        ExecStart = "${lib.getExe pkgs.losos-portal} relay --machine ${name} --idle ${toString cfg.idle} --boot ${toString cfg.boot}";
-        Restart = "on-failure";
-        RuntimeDirectory = "losos-portal";
-        RuntimeDirectoryMode = "0755";
-        # The grants outlive a restart of the relay, not of the host.
-        RuntimeDirectoryPreserve = true;
+    # virtiofsd runs as the person, for as long as the machine does: what
+    # the machine asks for, the kernel lets it have as them. The relay starts
+    # the sockets, and QEMU's connection starts the rest.
+    systemd.sockets = lib.mapAttrs' (
+      tag: folder:
+      lib.nameValuePair "losos-portal-${tag}@" {
+        description = "${folder}, for the portal machine";
+        partOf = [ machineUnit ];
+        socketConfig = {
+          ListenStream = socket tag;
+          SocketUser = "losos-vm-${name}";
+          SocketMode = "0600";
+          RemoveOnStop = true;
+        };
+      }
+    ) shares;
+
+    systemd.services =
+      lib.mapAttrs' (
+        tag: folder:
+        lib.nameValuePair "losos-portal-${tag}@" {
+          description = "Serve ${folder} to the portal machine";
+          partOf = [ machineUnit ];
+          serviceConfig = {
+            # The unit is its sandbox: it has the folder and what every
+            # account may read of the system, and none of root's rights.
+            ExecStart = "${lib.getExe pkgs.virtiofsd} --fd=3 --shared-dir=${folder} --sandbox=none";
+            User = "%i";
+            BindPaths = folder;
+            ProtectHome = "tmpfs";
+            ProtectSystem = "strict";
+            CapabilityBoundingSet = "";
+            NoNewPrivileges = true;
+            PrivateDevices = true;
+            PrivateNetwork = true;
+            PrivateTmp = true;
+            ProtectProc = "invisible";
+            ProtectKernelTunables = true;
+            ProtectControlGroups = true;
+            RestrictAddressFamilies = [ "AF_UNIX" ];
+            RestrictNamespaces = true;
+            RestrictSUIDSGID = true;
+            LimitNOFILE = 1048576;
+          };
+        }
+      ) shares
+      // {
+        losos-portal-relay = {
+          description = "Pass portal requests to the portal machine";
+          wantedBy = [ "multi-user.target" ];
+          requires = [ "libvirtd.service" ];
+          after = [ "libvirtd.service" ];
+          path = [
+            config.systemd.package
+            pkgs.gnutar
+          ];
+          serviceConfig = {
+            ExecStart = "${lib.getExe pkgs.losos-portal} relay --machine ${name} --idle ${toString cfg.idle} --boot ${toString cfg.boot}";
+            Restart = "on-failure";
+            RuntimeDirectory = "losos-portal";
+            RuntimeDirectoryMode = "0755";
+            # The grants outlive a restart of the relay, not of the host.
+            RuntimeDirectoryPreserve = true;
+            # Every machine can reach it. It keeps nothing large: files pass
+            # through in pieces.
+            MemoryMax = "512M";
+          };
+        };
       };
-    };
 
     # The host's apps reach it through the backend here.
     losos.portalBackend.enable = true;
@@ -98,6 +155,7 @@ in
         "gtk"
       ];
       "org.freedesktop.impl.portal.Background" = [ "derisk" ];
+      "org.freedesktop.impl.portal.Inhibit" = [ "derisk" ];
       "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
       "org.freedesktop.impl.portal.FileChooser" = [ "losos" ];
       "org.freedesktop.impl.portal.Access" = [ "losos" ];

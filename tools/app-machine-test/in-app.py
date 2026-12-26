@@ -1,5 +1,7 @@
 """What the test has an app do, by its first argument, in an app's machine."""
 
+import ctypes
+import os
 import socket
 import sys
 
@@ -35,10 +37,33 @@ def network():
     print("connected")
 
 
+def reach(port, *addresses):
+    """Which of the addresses something listens at."""
+    for address in addresses:
+        try:
+            socket.create_connection((address, int(port)), timeout=5).close()
+            print(address)
+        except OSError:
+            pass
+
+
 def picture(path):
     """Reads a picture and says its size."""
     read = GdkPixbuf.Pixbuf.new_from_file(path)
     print(read.get_width(), "by", read.get_height())
+
+
+def opengl():
+    """What draws OpenGL for a window."""
+    gi.require_version("Gdk", "4.0")
+    from gi.repository import Gdk
+
+    context = Gdk.Display.open(None).create_gl_context()
+    context.realize()
+    context.make_current()
+    gl = ctypes.CDLL("libGLESv2.so.2")
+    gl.glGetString.restype = ctypes.c_char_p
+    print(gl.glGetString(0x1F01).decode())  # GL_RENDERER
 
 
 def play():
@@ -53,6 +78,41 @@ def play():
     if message is None or message.type != Gst.MessageType.EOS:
         sys.exit(f"no sound: {message and message.parse_error()}")
     print("played")
+
+
+def secret():
+    """The app's secret from the portal, as libsecret asks for it."""
+    loop = GLib.MainLoop()
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    ours, theirs = os.pipe()
+    files = Gio.UnixFDList.new()
+    files.append(theirs)
+    os.close(theirs)
+    ended = []
+
+    def response(_bus, _sender, _path, _interface, _signal, parameters):
+        ended.append(parameters.unpack()[0])
+        loop.quit()
+
+    request = f"{PORTAL.removesuffix('.Desktop')}.Request"
+    bus.signal_subscribe(PORTAL, request, "Response", None, None, 0, response)
+    bus.call_with_unix_fd_list_sync(
+        PORTAL,
+        OBJECT,
+        "org.freedesktop.portal.Secret",
+        "RetrieveSecret",
+        GLib.Variant("(ha{sv})", (0, {})),
+        None,
+        Gio.DBusCallFlags.NONE,
+        -1,
+        files,
+        None,
+    )
+    del files
+    GLib.timeout_add_seconds(60, lambda: sys.exit("no secret came"))
+    loop.run()
+    with open(ours, "rb") as pipe:
+        print(ended[0], pipe.read().hex())
 
 
 def choose(folder):
@@ -103,7 +163,10 @@ def choose(folder):
 {
     "names": names,
     "network": network,
+    "opengl": opengl,
     "picture": picture,
+    "reach": reach,
+    "secret": secret,
     "play": play,
     "choose": choose,
 }[sys.argv[1]](*sys.argv[2:])

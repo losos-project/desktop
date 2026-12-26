@@ -52,7 +52,7 @@ else
       tools/android-app-support-test)
         android=true
         ;;
-      nixos/pkgs/android-app-support* | nixos/modules/android-apps.nix | flake.nix | flake.lock)
+      nixos/pkgs/android-app-support* | nixos/modules/android-apps.nix | nixos/desktop.nix | flake.nix | flake.lock)
         image=true android=true android_desktop=true
         ;;
       nixos/tests/android-apps.nix | nixos/tests/image.nix)
@@ -71,13 +71,14 @@ else
       # Neither the flake nor CI reads these. The other workflows test
       # what they cover themselves (docs.yml, app-windows.yml).
       .github/* | README.md | AGENTS.md | CLAUDE.md | CONTRIBUTING.md | LICENSES/* | REUSE.toml | .editorconfig | .envrc | .gitignore | \
-        Justfile | quickemu/* | fix-ci-runner.patch | tools/update-lockfiles | tools/nix-refresh-hashes | tools/refresh-linux-image) ;;
+        Justfile | quickemu/* | fix-ci-runner.patch | tools/ci-windows-install | tools/update-lockfiles | tools/nix-refresh-hashes | tools/refresh-linux-image) ;;
       *)
         image=true
         ;;
     esac
     case $path in
-      *.nix) format=true ;;
+      # It checks the keys too, which are not all *.nix.
+      *.nix | nixos/keys/*) format=true ;;
     esac
   done
 fi

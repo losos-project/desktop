@@ -7,31 +7,29 @@
 //! through the host's resolved, as the machine itself does through the relay,
 //! and starts the machine the first time one answers.
 
-use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
-use std::process::Command;
+use losos_machines::Machines;
+use miette::{bail, miette, IntoDiagnostic, Result};
 use tracing::info;
 
 use losos_boxes::Change;
 
-use super::run;
+use super::discover::run;
 
 /// Starts a machine with remembered away boxes immediately; otherwise browses
 /// until a box shows up. Does nothing if it is gone or already running.
 pub fn wake(machine: &str) -> Result<()> {
-    match state(machine)? {
-        None => {
-            info!(%machine, "no such machine; nothing to start");
-            return Ok(());
-        }
-        Some(state) if state != "shut off" => {
-            info!(%machine, %state, "already started");
-            return Ok(());
-        }
-        Some(_) => {}
+    let machines = Machines::manage().into_diagnostic()?;
+    let Some(found) = machines.named(machine).into_diagnostic()? else {
+        info!(%machine, "no such machine; nothing to start");
+        return Ok(());
+    };
+    if found.running {
+        info!(%machine, "already started");
+        return Ok(());
     }
-    if super::paired::is_paired(machine)? {
+    if super::paired::is_paired(&found)? {
         info!(%machine, "remembered away boxes; starting the machine");
-        return virsh(&["start", machine]);
+        return machines.start(machine).into_diagnostic();
     }
     info!(%machine, "waiting for a LosOS box");
     let mut started = false;
@@ -42,7 +40,7 @@ pub fn wake(machine: &str) -> Result<()> {
             return Ok(());
         };
         info!(host = %found.host, %machine, "a box is here: starting the machine");
-        virsh(&["start", machine])?;
+        start(machine)?;
         started = true;
         Err(miette!("started"))
     });
@@ -54,39 +52,10 @@ pub fn wake(machine: &str) -> Result<()> {
     }
 }
 
-/// The machine's state as virsh words it, or None if there is no machine.
-fn state(machine: &str) -> Result<Option<String>> {
-    let output = Command::new("virsh")
-        .args(["-q", "domstate", machine])
-        .output()
+/// Starts it, over a connection of its own: a box may be hours in coming, and
+/// libvirt restarted since.
+fn start(machine: &str) -> Result<()> {
+    Machines::manage()
+        .and_then(|machines| machines.start(machine))
         .into_diagnostic()
-        .wrap_err("cannot run virsh")?;
-    if output.status.success() {
-        return Ok(Some(
-            String::from_utf8_lossy(&output.stdout).trim().to_owned(),
-        ));
-    }
-    let error = String::from_utf8_lossy(&output.stderr);
-    if error.contains("failed to get domain") {
-        return Ok(None);
-    }
-    bail!("virsh domstate {machine} failed: {}", error.trim())
-}
-
-/// virsh on a connection that may change things, which starting needs.
-fn virsh(args: &[&str]) -> Result<()> {
-    let output = Command::new("virsh")
-        .arg("-q")
-        .args(args)
-        .output()
-        .into_diagnostic()
-        .wrap_err("cannot run virsh")?;
-    if !output.status.success() {
-        bail!(
-            "virsh {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    Ok(())
 }

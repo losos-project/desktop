@@ -32,10 +32,26 @@ in
     # every target QEMU has, which is most of its size and nothing a desktop's
     # machines run.
     qemu.package = pkgs.qemu_kvm;
+    # QEMU as qemu-libvirtd, with no capabilities. NixOS runs it as root, so
+    # a machine that breaks out of QEMU would be root on the host. libvirtd
+    # itself stays root: it opens the vsock, network and TPM devices and
+    # hands disks and passed-through devices to that account. Files QEMU
+    # opens by itself, which are the folders shared over 9p, must be
+    # readable by it (nixos/tests/qemu-user.nix).
+    qemu.runAsRoot = false;
     # The TPM a Windows machine is given (from `losos-machine`), which
     # Windows 11 will not install without: libvirt runs an swtpm for each
     # such machine and keeps its state beside the machine's.
     qemu.swtpm.enable = true;
+    # Machines still running when the PC goes off are asked to shut down.
+    # NixOS has libvirt-guests write their memory to /var/lib/libvirt
+    # instead, on a root that only a PIN encrypts: a browser's sessions and
+    # the keys of open disks. All at once, and two minutes for those that do
+    # not listen, such as one still at its installer. They are started
+    # again with the PC, as before.
+    onShutdown = "shutdown";
+    parallelShutdown = 32;
+    shutdownTimeout = 120;
   };
 
   # libvirtd starts at boot, as NixOS has it, rather than only on its socket
@@ -58,10 +74,19 @@ in
   environment.sessionVariables.LIBVIRT_DEFAULT_URI = "qemu:///system";
 
   # virtio-vsock's host side: the device libvirt gives each machine's
-  # <vsock>, and the transport derisk's gate listens on for the guests'
-  # windows. It loads on demand when QEMU opens /dev/vhost-vsock, but the gate
-  # binds its port when the session starts, before any machine has.
+  # <vsock>, and the transport the guests' windows come in over
+  # (machine-windows.nix). It loads on demand when QEMU opens
+  # /dev/vhost-vsock, but the port is there from boot, before any machine.
   boot.kernelModules = [ "vhost_vsock" ];
+
+  # Whoever opens that device picks a machine's address, and the address is
+  # how derisk and the Agent's tools channel know which machine is calling.
+  # systemd leaves it open to every account. libvirtd opens it as root and
+  # hands it to QEMU, so nobody else needs it. static_node is for the node
+  # that is there before the module has loaded.
+  services.udev.extraRules = ''
+    KERNEL=="vhost-vsock", GROUP="root", MODE="0600", OPTIONS+="static_node=vhost-vsock"
+  '';
 
   # The other end of the guests' windows: derisk starts `waypipe client` for
   # each running machine, by name from the session's PATH, and it turns what
@@ -102,7 +127,8 @@ in
   # virt-manager's or GNOME Boxes' has its router and DNS server at
   # 192.168.122.1, and virbr0 would take that address from them. libvirt
   # looks for such a clash before it starts a network, but only in the main
-  # routing table, and the cards' routes are in another (network-machine.nix).
+  # routing table, and the cards' routes are in another
+  # (network-machine-links.nix).
   #
   # In the file libvirt keeps the network in, before it starts and reads it,
   # so a computer installed with the old addresses moves at its next boot,

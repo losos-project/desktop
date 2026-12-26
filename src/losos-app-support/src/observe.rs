@@ -3,18 +3,22 @@
 use std::fs;
 
 use crate::{
-    choice::Choice, guest::Guest, message::Message, places::Places, server::Server, tool::Tool,
+    choice::Choice, guest::Guest, message::Message, monitor::Monitor, places::Places, room::Room,
+    server::Server, tool::Tool,
 };
 
 /// The guest's container.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Container {
     Missing,
+    /// Also one that was made but never started.
     Stopped,
     /// Running, before the guest's screen is up, saying what it does.
     Says(Message),
     /// Running, with the guest's own screen up.
     Up,
+    /// Running, but its guest is paused until the disk has room again.
+    Full,
     /// Running, and the guest's app server answers.
     Ready,
 }
@@ -92,10 +96,13 @@ impl Container {
                 match Tool::new("podman", ["exec", name, "sh", "-c", Self::LOOK]).read() {
                     Some(page) if page.trim().is_empty() => Self::up(guest),
                     Some(page) => Self::Says(Message::parse(&page)),
+                    // Podman itself runs nothing in a container once it
+                    // cannot write its state.
+                    None if Room::of(guest).is_some_and(Room::is_gone) => Self::Full,
                     None => Self::Says(Message::parse("Starting the virtual machine")),
                 }
             }
-            Some("exited" | "stopped") => Self::Stopped,
+            Some("exited" | "stopped" | "created") => Self::Stopped,
             Some(_) => Self::Says(Message::parse("Starting the virtual machine")),
         }
     }
@@ -103,6 +110,8 @@ impl Container {
     fn up(guest: Guest) -> Self {
         if Server(guest).answers() {
             Self::Ready
+        } else if Monitor(guest).is_out_of_room() {
+            Self::Full
         } else {
             Self::Up
         }

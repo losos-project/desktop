@@ -1,4 +1,4 @@
-# GRUB's theme, for LosOS's layout (nixos/modules/grub.nix): the salmon,
+# GRUB's theme, for LosOS's layout (nixos/modules/grub.nix): the logo,
 # the name and the version above the menu, on the palette Limine's menu
 # uses. The pictures come from losos-project/common's branding (`art` and
 # `palette` are losos.common.branding's); common draws no GRUB theme, so
@@ -23,7 +23,7 @@ let
     accent
     ;
 
-  # The menu in the lower half of the screen, under the salmon.
+  # The menu in the lower half of the screen, under the logo.
   theme = pkgs.writeText "theme.txt" ''
     title-text: ""
     desktop-image: "background.png"
@@ -64,7 +64,7 @@ let
     name = "losos-desktop-grub-background.png";
     size = "1024x768";
     inherit ground;
-    box = "280x190";
+    box = "280x176";
     top = 70;
     lines = [
       {

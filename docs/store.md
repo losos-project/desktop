@@ -39,9 +39,10 @@ fetches the catalogue again and checks for updates.
 
 On a PC the Store installs apps on the host, into `/var/lib/flatpak`, by
 running the `flatpak` command. An administrator installs, updates and removes
-apps without a password. Anyone else is asked for an administrator's, and
-without it gets the app for themselves alone. No app's code runs on the host,
-though: each app opens in [a machine of its own](app-machines.md).
+apps without a password. Anyone else gets an app they install for themselves
+alone. They can update one that is there for everyone, but not remove it. No
+app's code runs on the host, though: each app opens in
+[a machine of its own](app-machines.md).
 
 ## Opening a .flatpakref or .flatpakrepo
 
@@ -62,5 +63,14 @@ icons in `icons/64x64/` next to it, and refreshes it with
 catalogue is about 50 MB of XML with every string in dozens of languages, so
 the Store streams it and keeps only what it shows. All of Flathub, over 3000
 apps, loads in about half a second, and category and search pages lay out only
-the rows on screen. A system that has never fetched the catalogue, such as one
-that first booted offline, fetches it the first time the Store opens.
+the rows on screen. [The installer](installer.md#the-stores-catalogue) has
+already fetched the catalogue. A system that has none, such as one installed
+offline, fetches it the first time the Store opens.
+
+Otherwise `flatpak-flathub-catalogue.timer` keeps it fresh
+(`nixos/modules/flathub-catalogue.nix`), two minutes after a start and once a
+day. Without a network it tries again, after half a minute at first and at
+most a quarter of an hour, until it gets through. It fetches nothing
+while you have Flathub disabled. When nothing changed, a fetch is about 40 kB.
+Like the ad blocker's lists, it goes over whatever network there is, a metered
+one too, and through Tor in [schizo mode](schizo-mode.md).

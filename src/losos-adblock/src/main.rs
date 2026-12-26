@@ -16,6 +16,8 @@
 //!     losos-adblock check NAME...    # whether each name is blocked, and by what
 //!     losos-adblock encrypted-dns on|strict|off|status
 //!                                    # DNS over HTTPS or TLS to the forwarder's upstreams
+//!     losos-adblock allow|list|server [add|remove ENTRY]
+//!                                    # the person's own (own.rs)
 //!
 //! `--config DIR` and `--state DIR` replace /etc/losos-adblock and
 //! /var/lib/losos-adblock, and `--listen ADDR` makes `serve` bind its own
@@ -24,6 +26,7 @@
 mod dns;
 mod encrypted;
 mod lists;
+mod own;
 mod portal;
 mod rules;
 mod serve;
@@ -64,7 +67,7 @@ pub enum Error {
     Listen(#[source] std::io::Error),
 }
 
-const USAGE: &str = "usage: losos-adblock [--config DIR] [--state DIR] update|compile|serve [--listen ADDR]|check NAME...|encrypted-dns on|strict|off|status";
+const USAGE: &str = "usage: losos-adblock [--config DIR] [--state DIR] update|compile|serve [--listen ADDR]|check NAME...|encrypted-dns on|strict|off|status|allow|list|server [add|remove ENTRY]";
 
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
@@ -101,7 +104,7 @@ fn run() -> miette::Result<ExitCode> {
                         .ok_or_else(|| miette::miette!(USAGE))?
                         .parse()
                         .into_diagnostic()?,
-                )
+                );
             }
             "-h" | "--help" => {
                 println!("{USAGE}");
@@ -132,7 +135,7 @@ fn run() -> miette::Result<ExitCode> {
                     Error::Listen(std::io::Error::other("no sockets from systemd"))
                 })?,
             };
-            serve::run(sockets, &paths);
+            serve::run(&sockets, &paths);
             Ok(ExitCode::SUCCESS)
         }
         Some("check") if words.len() > 1 => {
@@ -156,6 +159,7 @@ fn run() -> miette::Result<ExitCode> {
             })
         }
         Some("encrypted-dns") => encrypted_dns(&paths, words.get(1).map(String::as_str)),
+        Some("allow" | "list" | "server") => own::Own::run(&paths, &words),
         _ => Err(miette::miette!(USAGE)),
     }
 }
@@ -179,11 +183,10 @@ fn encrypted_dns(paths: &Paths, verb: Option<&str>) -> miette::Result<ExitCode> 
     let mut out = std::io::stdout().lock();
     let _ = match switch.read() {
         Some(encrypted) => {
-            let mut text = format!("{}\n", if encrypted.strict { "strict" } else { "on" });
-            for server in encrypted.servers {
-                text.push_str(&format!("{server:?}\n"));
-            }
-            out.write_all(text.as_bytes())
+            let mode = if encrypted.strict { "strict" } else { "on" };
+            let mut lines = vec![mode.to_owned()];
+            lines.extend(encrypted.servers.iter().map(|s| format!("{s:?}")));
+            out.write_all((lines.join("\n") + "\n").as_bytes())
         }
         None if switch.overridden() => {
             out.write_all(b"off\nforced to /run/losos-adblock/upstreams\n")

@@ -7,7 +7,7 @@ There is no sudo, su or run0. An administrator changes the system with
 | Command | What it does |
 | --- | --- |
 | `losos-system start\|stop\|restart\|reload <unit>` | the same to a system unit; a bare name is a service |
-| `losos-system update [--reboot]` | installs the newest version for the next boot (`systemd-sysupdate.service`), and reboots into it if asked and there was one |
+| `losos-system update [--reboot]` | installs the newest version for the next boot (`systemd-sysupdate-update.service`), returns when that has ended, and reboots into it if asked and there was one |
 
 That is all. It runs no command as root and opens no shell, so an
 administrator's session, or malware that takes it over, can only start and
@@ -23,30 +23,37 @@ this image's settings in `nixos/modules/system-control.nix`. The daemon asks
 polkit whether the caller is allowed. polkit asks an administrator, a member
 of `wheel`, to authenticate as themselves, either in derisk's dialog, as
 [polkit and `losos-system`](sign-in.md#polkit-and-losos-system) shows, or on
-the terminal through `pkttyagent` when the session has no agent. The password
-stays valid for a few minutes. Only then does the daemon act, as
-`losos-system` and through systemd, and the journal records who asked for
-what.
+the terminal through `pkttyagent` when the session has no agent. The answer
+counts for a few minutes, only for the same kind of command typed in the same
+terminal window. Only then does the daemon act, as `losos-system` and through
+systemd, and the journal records who asked for what.
 
 The `losos-system` user owns nothing and holds no capability. Everything it
 may do comes from one polkit rule, which lets it manage units without asking,
-except `debug-shell.service`. That unit is a root shell on tty9 with no
-password, so starting it would hand out a root shell by another name. The
-recovery shell starts it from the kernel's command line instead, where polkit
-has no say.
+with two exceptions:
+
+- It never starts a unit that is a root shell: `debug-shell.service`, and the
+  emergency and rescue shells. The recovery shell starts the debug shell from
+  the kernel's command line instead, where polkit has no say. Nor does it start
+  the factory reset, which Settings asks for on its own.
+- It never stops or restarts the units that keep connections inside
+  [schizo mode](schizo-mode.md) and the [VPN](vpn.md). Use `losos-schizo off`
+  and `losos-vpn off`.
 
 A second rule, evaluated last, refuses unit management to everyone else.
 Without it an administrator could still `systemctl restart` a service, or use
 the run0 that systemd itself carries, and become root without going through
-`losos-system`. A third refuses `pkexec`, for everything but GameMode's
-helpers, and `machinectl shell` on the computer itself, for the same reason.
+`losos-system`. A third refuses, for the same reason, `pkexec` for everything
+but GameMode's helpers, systemd's `machinectl`, `importctl` and `portablectl`,
+changes to the system's own disks through udisks, and whole user records
+through homed ([What is refused](privileges.md#what-is-refused)).
 Root is never asked, so the system's own services and the test driver are
 unaffected. Narrower rules placed before it still answer first, such as the one
 in `nixos/modules/disk.nix` that lets an administrator ask for a factory reset
 from Settings. [What needs elevated privileges](privileges.md) lists every
 action that asks and how each one runs. Everything else polkit governs works as
-before: accounts through homed, the network through NetworkManager, updates
-from Settings through `sysupdated`, and Flatpak.
+before: your own account and removing someone else's through homed, the network
+through NetworkManager, updates from Settings through `sysupdated`, and Flatpak.
 
 The image's boot test, `nixos/tests/boot.nix`, runs `losos-system restart` as
 root. It checks that the daemon runs as `losos-system`, that `losos-system

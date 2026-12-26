@@ -21,7 +21,7 @@
 # Limine without LosOS's signature over one that has it: shim would refuse
 # the next start.
 #
-# Called by limine.nix, whose losos-limine-update.service runs it.
+# Called by limine.nix; losos-limine-update.service (limine-units.nix) runs it.
 {
   config,
   lib,

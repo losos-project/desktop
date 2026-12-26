@@ -40,8 +40,8 @@ let
   ) config.image.repart.partitions.${partitionIds.esp}.contents;
 
   # The ESP and both /usr slots, and nothing else. Root, /home and swap are
-  # made by the installed system's first boot, from disk.nix, as for an image
-  # written with dd. Both slots are made at full size and labelled `_empty`,
+  # made last, from `rootDefinitions` below, or by the installed system's first
+  # boot, as for an image written with dd. Both slots are made at full size and labelled `_empty`,
   # the label sysupdate looks for when it needs a partition to write into.
   # Slot B must be here though nothing is written to it yet: sysupdate refuses
   # a disk with fewer than two partitions of a type it updates ("less than two
@@ -116,9 +116,9 @@ let
     };
 
   # The installed system's own definitions, all of them, for an install that
-  # encrypts root (src/losos-installer's encrypt.rs): it then makes root, /home
-  # and swap itself, as first boot would, and only this drop-in differs, making
-  # root LUKS2 locked to the TPM, a slot the installer replaces with one that
+  # makes root, /home and swap itself (src/losos-installer's layout.rs), as
+  # first boot would. Only this drop-in differs, which with a PIN makes root
+  # LUKS2 locked to the TPM, a slot the installer replaces with one that
   # also asks for the person's PIN. First boot leaves the volume as it finds
   # it: repart's Encrypt= applies to partitions it creates.
   rootDefinitions = pkgs.linkFarm "losos-installer-root-repart.d" (
@@ -153,7 +153,7 @@ let
     specialArgs.losos = {
       inherit (cfg) version channel;
       releaseRepository = cfg.release.repository;
-      inherit (cfg.update) baseUrl pubring;
+      inherit (cfg.update) baseUrl pubring releaseSigned;
       # Where the backend reads which assets make up the channel's files,
       # when baseUrl is losos-update-source's address (update-source.nix).
       updateIndex = config.services.losos-update-source.defaultIndex;

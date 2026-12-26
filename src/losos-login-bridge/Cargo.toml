@@ -34,10 +34,15 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # The pinned certificate's fingerprint, spelled as the box's wizard shows it.
 sha2 = "0.11"
 base64 = "0.23"
-# The PAM module frees what pam_prompt allocates, and the join service reads
-# its caller's credentials off the socket (SO_PEERCRED).
+# The PAM module frees what pam_prompt allocates.
 libc = "0.2"
+# Who is at the other end of the join service's socket, and SIGTERM for a
+# homectl that takes too long.
+nix = { version = "0.31", default-features = false, features = ["signal", "socket"] }
 
 [build-dependencies]
 # Linux-PAM's module API, generated from its headers (build.rs).
 bindgen = "0.73"
+
+[lints]
+workspace = true

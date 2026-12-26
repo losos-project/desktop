@@ -6,13 +6,15 @@ use std::ffi::{c_int, CStr};
 use std::ptr;
 
 mod convert;
+mod open;
 
 #[allow(
     non_camel_case_types,
     non_snake_case,
     non_upper_case_globals,
     dead_code,
-    clippy::all
+    clippy::all,
+    clippy::pedantic
 )]
 mod ffi {
     include!(concat!(env!("OUT_DIR"), "/ffmpeg.rs"));
@@ -20,7 +22,7 @@ mod ffi {
 
 use crate::frames::memory::{Memory, Share};
 use crate::frames::Picture;
-use ffi::{AVCodecID, AVHWDeviceType, AVPixelFormat};
+use ffi::AVPixelFormat;
 
 /// One window's decoder. Every picture of a window depends on the ones
 /// before it back to a keyframe, so each window has its own.
@@ -52,85 +54,7 @@ fn error(code: c_int) -> String {
     }
 }
 
-/// FFmpeg's choice of output format: the GPU's when it offers it, which it
-/// does when the device opened and the GPU decodes this profile and size.
-unsafe extern "C" fn pick_format(
-    _context: *mut ffi::AVCodecContext,
-    formats: *const AVPixelFormat,
-) -> AVPixelFormat {
-    let mut first = AVPixelFormat::AV_PIX_FMT_NONE;
-    let mut at = formats;
-    unsafe {
-        while *at != AVPixelFormat::AV_PIX_FMT_NONE {
-            if *at == AVPixelFormat::AV_PIX_FMT_VAAPI {
-                return *at;
-            }
-            if first == AVPixelFormat::AV_PIX_FMT_NONE && *at != AVPixelFormat::AV_PIX_FMT_VAAPI {
-                first = *at;
-            }
-            at = at.add(1);
-        }
-    }
-    first
-}
-
 impl Decoder {
-    /// A decoder, on the GPU when `hardware` is asked for and VA-API opens.
-    pub fn new(hardware: bool, memory: Memory) -> Result<Self, String> {
-        unsafe {
-            // FFmpeg's own chatter about every frame would drown the log.
-            ffi::av_log_set_level(ffi::AV_LOG_ERROR as c_int);
-            let codec = ffi::avcodec_find_decoder(AVCodecID::AV_CODEC_ID_H264);
-            if codec.is_null() {
-                return Err("this FFmpeg has no H.264 decoder".into());
-            }
-            let context = ffi::avcodec_alloc_context3(codec);
-            if context.is_null() {
-                return Err("allocating a decoder".into());
-            }
-            // Each picture as soon as it is in, no frame held back to look
-            // ahead: the stream has no reordered frames to wait for.
-            (*context).flags |= ffi::AV_CODEC_FLAG_LOW_DELAY as c_int;
-            (*context).thread_type = ffi::FF_THREAD_SLICE as c_int;
-            // A window is never more than 64 megapixels; a stream that says
-            // it is gets nothing decoded, however small it is on the wire.
-            (*context).max_pixels = 1 << 26;
-            let mut on_gpu = false;
-            if hardware {
-                let mut device = ptr::null_mut();
-                let status = ffi::av_hwdevice_ctx_create(
-                    &mut device,
-                    AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
-                    ptr::null(),
-                    ptr::null_mut(),
-                    0,
-                );
-                if status >= 0 {
-                    (*context).hw_device_ctx = device;
-                    (*context).get_format = Some(pick_format);
-                    on_gpu = true;
-                }
-            }
-            let status = ffi::avcodec_open2(context, codec, ptr::null_mut());
-            if status < 0 {
-                let mut context = context;
-                ffi::avcodec_free_context(&mut context);
-                return Err(format!("opening the H.264 decoder: {}", error(status)));
-            }
-            Ok(Decoder {
-                context,
-                packet: ffi::av_packet_alloc(),
-                frame: ffi::av_frame_alloc(),
-                transferred: ffi::av_frame_alloc(),
-                scaler: ptr::null_mut(),
-                scaler_for: (0, 0, AVPixelFormat::AV_PIX_FMT_NONE),
-                hardware: on_gpu,
-                memory,
-                kept: None,
-            })
-        }
-    }
-
     /// Whether pictures are decoded on the GPU.
     pub fn on_gpu(&self) -> bool {
         self.hardware
@@ -159,8 +83,8 @@ impl Decoder {
         // Beside each FFmpeg keeps its motion, half a byte for each pixel.
         // Nothing is kept before the stream has said a size and format.
         let motion = i64::from(width) * i64::from(height) / 2;
-        let bytes = i64::from(size.max(0)) + motion;
-        let bytes = usize::try_from(bytes).unwrap_or(0) * pictures as usize;
+        let bytes = (i64::from(size.max(0)) + motion).saturating_mul(i64::from(pictures));
+        let bytes = usize::try_from(bytes).unwrap_or(0);
         self.kept = None;
         self.kept = self.memory.reserve(bytes);
         if self.kept.is_none() {
@@ -171,10 +95,12 @@ impl Decoder {
     }
 
     fn take_in(&mut self, data: &[u8]) -> Result<Option<Picture>, String> {
+        let size = c_int::try_from(data.len())
+            .map_err(|_| format!("decoding: {} bytes are too many", data.len()))?;
         unsafe {
             // Not reference-counted, so FFmpeg copies what it keeps.
             (*self.packet).data = data.as_ptr().cast_mut();
-            (*self.packet).size = data.len() as c_int;
+            (*self.packet).size = size;
             let status = ffi::avcodec_send_packet(self.context, self.packet);
             (*self.packet).data = ptr::null_mut();
             (*self.packet).size = 0;
@@ -201,10 +127,10 @@ impl Drop for Decoder {
     fn drop(&mut self) {
         unsafe {
             ffi::sws_freeContext(self.scaler);
-            ffi::av_frame_free(&mut self.frame);
-            ffi::av_frame_free(&mut self.transferred);
-            ffi::av_packet_free(&mut self.packet);
-            ffi::avcodec_free_context(&mut self.context);
+            ffi::av_frame_free(&raw mut self.frame);
+            ffi::av_frame_free(&raw mut self.transferred);
+            ffi::av_packet_free(&raw mut self.packet);
+            ffi::avcodec_free_context(&raw mut self.context);
         }
     }
 }
