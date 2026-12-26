@@ -1455,6 +1455,12 @@ jobs:
     concurrency: *publish-concurrency
     needs: [push]
     if: always() && needs.push.result == 'success'
+    # For RELEASE_TOKEN alone, which only main and the nightlies' tags may
+    # read. No deployment of its own: the tags' rule wants the newest one of
+    # the commit to have ended well, and that is `push`.
+    environment:
+      name: secure-boot
+      deployment: false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     # actions: write starts docs.yml at the end, for the site's release index.
@@ -1622,7 +1628,11 @@ jobs:
       - name: Publish the release
         if: steps.pulled.outputs.any == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The job's own token may release a commit only while every
+          # workflow file of it is still the same on some branch, and a
+          # build takes hours: main has often changed one since
+          # (docs/releases.md).
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           TAG: ${{ steps.pulled.outputs.tag }}
           TITLE: ${{ steps.pulled.outputs.title }}
           VERSION: ${{ steps.pulled.outputs.version }}
@@ -1742,7 +1752,7 @@ jobs:
               gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
             fi
           done
-          echo "::error::Publishing $TAG failed three times."
+          echo "::error::Publishing $TAG failed three times. If GitHub answered 403, RELEASE_TOKEN is missing or has expired (docs/releases.md)."
           exit 1
 
       # The documentation site carries each channel's newest release as the

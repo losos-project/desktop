@@ -64,6 +64,15 @@ installer](installer.md) has the details.
 > publishes nothing. There is no moving `nightly` release: GitHub refuses to
 > reuse the tag of a deleted immutable release, so it could not be replaced.
 
+> [!IMPORTANT]
+> Publishing needs the secret `RELEASE_TOKEN` in the `secure-boot`
+> environment: a fine-grained token for this repository alone, with Contents
+> and Workflows write. GitHub lets a job's own token release a commit only
+> while each of its workflow files is still the same on some branch, and
+> answers 403 otherwise. A build takes hours, so main has often changed one by
+> then. Without the secret the job uses its own token and can fail that way. A
+> re-run of the failed `publish` job is enough once the secret is there.
+
 ## Release cadences
 
 Every release belongs to one of four cadences, and its tag says which:
