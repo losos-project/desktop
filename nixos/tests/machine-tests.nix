@@ -36,6 +36,9 @@ in
   # its own, and what the Flatpak machine had comes to the host once, after
   # an offline sign-in too (flatpak-apps.nix).
   flatpak-apps = run ./flatpak-apps.nix;
+  # Flathub and FlatPark remotes at boot, Flathub first, catalogues apart
+  # (flatpak.nix).
+  flatpak-remotes = run ./flatpak-remotes.nix;
   flatpak-leave-offline = import ./flatpak-leave-offline.nix { inherit pkgs; };
   flatpak-leave-machine = run ./flatpak-leave-machine.nix;
   # The games machine's template lists both launchers, so the palette

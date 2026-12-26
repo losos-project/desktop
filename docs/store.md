@@ -1,7 +1,9 @@
 # The Store
 
 The Store is where you find and install apps the image doesn't carry, from
-[Flathub](https://flathub.org). It is one of derisk's own apps,
+[Flathub](https://flathub.org), with [FlatPark](https://flatpark.org) as an
+alternative remote of lower priority, so an app on both comes from Flathub.
+It is one of derisk's own apps,
 `org.derisk.store` from `crates/derisk-store` in derisk, drawn like Settings
 and Files, and the image ships no other store. It replaced Bazaar, whose GTK 4
 window took neither scrolling nor clicks under derisk.
@@ -54,23 +56,26 @@ file, or `flatpak remote-add --user --if-not-exists --from` it, and shows the
 installed apps. Both are per-user, because a file from a
 web page shouldn't be added for everyone on the computer.
 
-## How it reads Flathub
+## How it reads the catalogues
 
 flatpak keeps each remote's catalogue at
-`/var/lib/flatpak/appstream/flathub/<arch>/active/appstream.xml.gz`, with its
+`/var/lib/flatpak/appstream/<remote>/<arch>/active/appstream.xml.gz`, with its
 icons in `icons/64x64/` next to it, and refreshes it with
 `flatpak update --appstream`, which any user may run. Inflated, Flathub's
 catalogue is about 50 MB of XML with every string in dozens of languages, so
 the Store streams it and keeps only what it shows. All of Flathub, over 3000
 apps, loads in about half a second, and category and search pages lay out only
 the rows on screen. [The installer](installer.md#the-stores-catalogue) has
-already fetched the catalogue. A system that has none, such as one installed
+already fetched Flathub's catalogue. FlatPark's is fetched once the installed
+system is online. A system that has none, such as one installed
 offline, fetches it the first time the Store opens.
 
-Otherwise `flatpak-flathub-catalogue.timer` keeps it fresh
+Otherwise `flatpak-flathub-catalogue.timer` and
+`flatpak-flatpark-catalogue.timer` keep them fresh
 (`nixos/modules/flathub-catalogue.nix`), two minutes after a start and once a
-day. Without a network it tries again, after half a minute at first and at
-most a quarter of an hour, until it gets through. It fetches nothing
-while you have Flathub disabled. When nothing changed, a fetch is about 40 kB.
+day. Each remote is its own unit, so one hub that does not answer does not
+hold the other. Without a network it tries again, after half a minute at first
+and at most a quarter of an hour, until it gets through. It fetches nothing
+while you have that remote disabled. When nothing changed, a fetch is about 40 kB.
 Like the ad blocker's lists, it goes over whatever network there is, a metered
 one too, and through Tor in [schizo mode](schizo-mode.md).

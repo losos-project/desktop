@@ -1,6 +1,6 @@
 # App machines
 
-An app from Flathub is someone else's code. So on a PC each one runs in a
+An app from Flathub or FlatPark is someone else's code. So on a PC each one runs in a
 machine of its own: a [libkrun](https://github.com/containers/libkrun)
 machine that starts when the app is opened and ends when the app does. It
 has no disk image, no firmware and no login, and libvirt has no part in it.
