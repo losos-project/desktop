@@ -33,9 +33,6 @@ let
     ln -s ${pkgs.bluez}/libexec/bluetooth/bluetoothd $out/bin/bluetoothd
   '';
 
-  # Only root, which the machine's one program runs as.
-  passwd = pkgs.writeText "passwd" "root:x:0:0:root:/:/bin/sh\n";
-  group = pkgs.writeText "group" "root:x:0:\n";
   # D-Bus wants a machine ID; a new one each boot, as the machine is.
   busSetup = pkgs.writeScript "bus-setup" ''
     #!${pkgs.busybox}/bin/sh
@@ -74,8 +71,6 @@ in
     ];
     files = {
       "/etc/dbus-system.conf" = busConfig;
-      "/etc/passwd" = passwd;
-      "/etc/group" = group;
       "/etc/init.d/10-bus" = busSetup;
     };
   };
