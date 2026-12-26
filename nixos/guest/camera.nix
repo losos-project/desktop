@@ -29,8 +29,8 @@
   };
   systemd.services.watch = {
     wantedBy = [ "multi-user.target" ];
-    script = "while sleep 5; do echo \"WATCH $(cat /proc/loadavg) $(ps -C ffmpeg -o pid=,stat=,wchan=,time= | tr '\\n' ';')\"; done";
-    path = [ pkgs.procps ];
+    script = "while sleep 10; do ls /dev/video* 2>/dev/null; ss --vsock -anp 2>/dev/null; echo \"WATCH $(cat /proc/loadavg) $(ps -C ffmpeg -o pid=,stat=,wchan=,time= | tr '\\n' ';')\"; done";
+    path = [ pkgs.procps pkgs.iproute2 ];
   };
 
   systemd.services.losos-peripherals-receiver = {

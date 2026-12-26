@@ -4,7 +4,9 @@
 # dummy controller has none of, and FunctionFS takes no video class
 # descriptors, so this is the whole device: its descriptors, its answers to
 # the probe and commit uvcvideo makes, and a bulk endpoint sending 160x120
-# YUYV frames of one colour, ten a second, while uvcvideo reads them.
+# YUYV frames of one colour, ten a second, while uvcvideo reads them. The
+# dummy controller has no pace of its own and takes some 250 a second, more
+# than a camera's machine on a slow processor can turn into a stream.
 #
 #     python3 uvc-camera.py
 #
@@ -13,7 +15,6 @@
 import ctypes
 import os
 import struct
-import sys
 import threading
 import time
 
@@ -110,8 +111,6 @@ ep = {"handle": None}
 def stream():
     fid = 0
     n = 0
-    last = shown = time.monotonic()
-    pace = "paced" in sys.argv
     while True:
         streaming.wait()
         payload = bytes([2, 0x80 | 0x02 | fid]) + PIXELS
@@ -120,15 +119,9 @@ def stream():
             ioctl(fd, EP_WRITE, ctypes.create_string_buffer(io, len(io)))
             fid ^= 1
             n += 1
-            now = time.monotonic()
-            if now - last > 1:
-                print(f"TRIALCAM gap {now - last:.2f} s", flush=True)
-            if pace and now - last < 0.1:
-                time.sleep(0.1 - (now - last))
-            last = time.monotonic()
-            if last - shown > 2:
-                print(f"TRIALCAM {n / (last - shown):.1f} frames a second", flush=True)
-                n, shown = 0, last
+            if n % 50 == 1:
+                print(f"TRIALCAM frame {n}", flush=True)
+            time.sleep(INTERVAL / 10_000_000)
         except OSError:
             # A reset, or the endpoint gone with the configuration.
             streaming.clear()
@@ -146,6 +139,7 @@ def ack(length=0):
 
 
 def control(kind, request, value, index, length):
+    print(f"TRIALCAM control {kind:#x} {request:#x} {value:#x} {index:#x} {length}", flush=True)
     if kind == 0x80 and request == 0x06:
         what, n = value >> 8, value & 0xFF
         data = {1: DEVICE, 2: CONFIG, 6: QUALIFIER}.get(what) if what != 3 else STRINGS.get(n)

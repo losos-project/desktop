@@ -72,22 +72,15 @@ fn answer_camera(mut conn: File) -> io::Result<()> {
             let (w, h) = (camera::WIDTH, camera::HEIGHT);
             // Whatever the camera gives as camera.rs' one size and format:
             // scaled to fit, the rest black, at a steady rate.
-            static TURN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let first = if TURN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 2 == 0 {
-                String::new()
-            } else {
-                format!("fps={},", camera::FPS)
-            };
-            info!(first, "TRIAL filter");
             let filter = format!(
-                "{first}scale={w}:{h}:force_original_aspect_ratio=decrease,\
+                "scale={w}:{h}:force_original_aspect_ratio=decrease,\
                  pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,format=yuyv422"
             );
             info!(dev, "streaming");
             // ffmpeg writes the connection itself, and stops when the host
             // hangs up.
             let status = std::process::Command::new("ffmpeg")
-                .args(["-nostdin", "-hide_banner", "-loglevel", "level+verbose", "-stats", "-stats_period", "2"])
+                .args(["-nostdin", "-hide_banner", "-loglevel", "error"])
                 .args(["-f", "v4l2", "-i", &dev, "-vf", &filter])
                 .args(["-r", &camera::FPS.to_string(), "-f", "rawvideo", "-"])
                 .stdin(std::process::Stdio::null())
