@@ -45,9 +45,10 @@ done
 
 upstream=${FLATPAK_UPSTREAM_RUNTIME:-25.08}
 install_dir="$work/install"
-flatpak --user-dir="$install_dir" remote-add --user --if-not-exists \
+export FLATPAK_USER_DIR="$install_dir"
+flatpak remote-add --user --if-not-exists \
   flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak --user-dir="$install_dir" install --user --noninteractive \
+flatpak install --user --noninteractive \
   flathub "org.freedesktop.Platform//${upstream}"
 
 src=$(echo "$install_dir"/runtime/org.freedesktop.Platform/x86_64/"${upstream}"/*)
