@@ -6,12 +6,12 @@
 
 import type { Core } from "./core.ts";
 import type { Env } from "./env.ts";
+import { flatpakIndex, registryObject } from "./flatpak.ts";
+import { MANIFEST, REGISTRY, token } from "./ghcr.ts";
 import { ping } from "./ping.ts";
 
 export { bind, type Core } from "./core.ts";
 
-const REGISTRY = "https://ghcr.io";
-const MANIFEST = "application/vnd.oci.image.manifest.v1+json";
 const TITLE = "org.opencontainers.image.title";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -30,21 +30,8 @@ function text(status: number, body: BodyInit | null, cacheControl: string): Resp
   });
 }
 
-// A pull token for one repository. Anonymous for a public package; with
-// GHCR_TOKEN (a token with read:packages) for a private one. GHCR pairs a
-// personal access token with its owner's login, so GHCR_USERNAME names it.
-// `token` serves for a GitHub Actions token, and is the default.
-async function token(fetchImpl: Fetch, repository: string, env: Env): Promise<string> {
-  const url = `${REGISTRY}/token?service=ghcr.io&scope=repository:${repository}:pull`;
-  const headers: Record<string, string> = {};
-  if (env.GHCR_TOKEN) {
-    const user = env.GHCR_USERNAME || "token";
-    headers.authorization = `Basic ${btoa(`${user}:${env.GHCR_TOKEN}`)}`;
-  }
-  const response = await fetchImpl(url, { headers });
-  if (!response.ok) throw new Error(`token: ${response.status}`);
-  return ((await response.json()) as { token: string }).token;
-}
+// A pull token for one repository lives in ghcr.ts, with the Flatpak
+// remote's index and registry in flatpak.ts.
 
 // Build the request handler. `env` is read as described on Env.
 export function handler(core: Core, env: Env, fetchImpl: Fetch = fetch): Handler {
@@ -78,6 +65,12 @@ export function handler(core: Core, env: Env, fetchImpl: Fetch = fetch): Handler
           "cache-control": "public, max-age=86400",
         },
       });
+    }
+    if (plan.startsWith("flatpak-index ")) {
+      return flatpakIndex(plan, url, fetchImpl, env, head);
+    }
+    if (plan.startsWith("registry ")) {
+      return registryObject(plan, fetchImpl, env, head);
     }
     if (!plan.startsWith("layer ")) {
       return text(404, body(`${plan.slice("missing ".length)}\n`), "public, max-age=3600");

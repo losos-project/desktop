@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Mirror Flathub's Platform under its own ID, patched for LosOS, and
+# publish it to the LosOS Flatpak remote (docs/flatpak-remote.md).
+#
+# What Flathub's apps need is Flathub's runtime: org.freedesktop.Platform
+# is downloaded from Flathub, its tree becomes the staging, and LosOS's
+# overlay (.#flatpakRuntimeOverlay, nixos/pkgs/flatpak/runtime.nix) is
+# merged over it — the hardened allocator, QEMU and libvirt for the apps
+# that run machines, Inter. The patch, such as it is:
+#
+#   * the ID and version stay Flathub's (org.freedesktop.Platform//25.08):
+#     the LosOS remote outranks Flathub (see below), so resolving that ID
+#     finds this patched copy first, whatever remote the app came from;
+#   * the hardened allocator is preloaded (Environment LD_PRELOAD), on
+#     top of the DT_NEEDED the app exporter adds.
+#
+# KVM by default is not in the runtime (flatpak does not inherit a
+# runtime's permissions): it is a global flatpak override, set
+# system-wide by the image (modules/flatpak-losos.nix) and per-user
+# elsewhere (`flatpak override --user --device=kvm`).
+#
+# With --repo-only it only prints the repository it built, for
+# tools/flatpak-build to assemble apps against. Otherwise it also
+# bundles the runtime as a signed OCI image and pushes it to $GHCR_REF
+# (default ghcr.io/losos-project/losos-desktop/flatpak) as
+# platform-x86_64, beside the apps. DRY_RUN=1 builds and bundles but
+# pushes nothing, and needs no signing key.
+set -euo pipefail
+
+repo_only=false
+[ "${1:-}" = "--repo-only" ] && repo_only=true
+
+work=${WORK:-$(mktemp -d)}
+mkdir -p "$work/home"
+export HOME="$work/home"
+export XDG_DATA_HOME="$work/home/.local/share"
+export XDG_CACHE_HOME="$work/home/.cache"
+export XDG_RUNTIME_DIR="$work/run"
+mkdir -p "$XDG_RUNTIME_DIR"
+
+for tool in flatpak ostree skopeo jq; do
+  command -v "$tool" >/dev/null 2>&1 || \
+    nix profile add nixpkgs#flatpak nixpkgs#ostree nixpkgs#skopeo nixpkgs#jq nixpkgs#gnupg nixpkgs#rsync
+done
+
+upstream=${FLATPAK_UPSTREAM_RUNTIME:-25.08}
+install_dir="$work/install"
+flatpak --user-dir="$install_dir" remote-add --user --if-not-exists \
+  flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak --user-dir="$install_dir" install --user --noninteractive \
+  flathub "org.freedesktop.Platform//${upstream}"
+
+src=$(echo "$install_dir"/runtime/org.freedesktop.Platform/x86_64/"${upstream}"/*)
+staging="$work/staging"
+mkdir -p "$staging/usr" "$staging/files"
+# Not -L: the installed runtime's links are absolute (for inside the
+# sandbox) and some name extension directories it does not extract.
+cp -a "$src"/files/. "$staging/usr/"
+overlay=$(nix build --no-link --print-out-paths ".#flatpakRuntimeOverlay" | head -1)
+# rsync, not cp: the mirror has symlinks where the overlay has
+# directories (share/locale/*), and cp will not replace one by the other.
+rsync -a "$overlay"/usr/ "$staging/usr/"
+chmod -R u+w "$staging"
+
+# The patch, on the mirrored metadata: its [Environment] gains the
+# hardened allocator's preload. (KVM by default cannot ride in the
+# runtime — flatpak does not inherit a runtime's permissions — so it
+# is a global flatpak override where the runtime is installed from:
+# the image sets it system-wide, docs/flatpak-remote.md.)
+meta="$staging/metadata"
+cp "$src/metadata" "$meta"
+sed -i "/^\[Environment\]/a LD_PRELOAD = /usr/lib/libhardened_malloc.so" "$meta"
+
+repo="$work/runtime-repo"
+mkdir -p "$repo"
+flatpak build-export --runtime "$repo" "$staging" "${upstream}"
+echo "$repo"
+
+if [ "$repo_only" = true ]; then
+  exit 0
+fi
+
+# Bundle and push, signed when a key is in the environment (CI's flatpak
+# environment; docs/flatpak-remote.md).
+sign_args=()
+if [ -n "${FLATPAK_GPG_PRIVATE_KEY:-}" ]; then
+  export GNUPGHOME="$work/gnupg"
+  mkdir -m 700 "$GNUPGHOME"
+  printf '%s' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --import
+  sign_args=(--gpg-sign="${FLATPAK_GPG_FINGERPRINT:?set FLATPAK_GPG_FINGERPRINT with the key}" --gpg-homedir="$GNUPGHOME")
+fi
+
+oci="$work/oci-runtime"
+flatpak build-bundle --oci --runtime "${sign_args[@]}" "$repo" "$oci" \
+  org.freedesktop.Platform "${upstream}"
+
+if [ "${DRY_RUN:-}" = 1 ]; then
+  echo "built $oci (DRY_RUN: not pushed)"
+  exit 0
+fi
+
+ref=${GHCR_REF:-ghcr.io/losos-project/losos-desktop/flatpak}
+skopeo copy --dest-creds "${GITHUB_ACTOR:?}:$GHCR_TOKEN" \
+  "oci:$oci" "docker://${ref}:platform-x86_64"
+echo "pushed ${ref}:platform-x86_64"
