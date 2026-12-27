@@ -98,6 +98,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-login-health` | reads what the display manager has on the screen, and remembers that it once had something |
 | `losos-update-channel@` | writes the system's settings in `/var/lib/losos` |
 | `flatpak-flathub`, `flatpak-flatpark`, `flatpak-flathub-catalogue`, `flatpak-flatpark-catalogue` | write Flatpak's remotes and each hub's catalogue in `/var/lib/flatpak`, the catalogue units with no capability but to clear away the Store's broken downloads there |
+| `flatpak-losos`, `flatpak-losos-install` | add the LosOS remote (signed by the tree's key) and install derisk and its core apps system-wide in `/var/lib/flatpak`, the install unit with the catalogue units' hardening |
 | `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
 | `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |
 | `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |
