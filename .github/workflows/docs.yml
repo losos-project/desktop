@@ -42,9 +42,15 @@ concurrency:
 jobs:
   demo:
     runs-on: ubuntu-latest
+    container: ghcr.io/losos-project/common:latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - name: Install build tools
+        run: |
+          zlib_lib=$(nix build --no-link --print-out-paths nixpkgs#zlib.out)/lib
+          echo "LD_LIBRARY_PATH=$zlib_lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          nix profile add nixpkgs#jq nixpkgs#rustup nixpkgs#gcc
       - id: derisk
         run: echo "rev=$(jq -er .nodes.derisk.locked.rev flake.lock)" >> "$GITHUB_OUTPUT"
       # One build per derisk revision: every other run takes it from here.
@@ -78,6 +84,7 @@ jobs:
     needs: demo
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    container: ghcr.io/losos-project/common:latest
     env:
       # Publishing happens only from the default branch, read from the
       # repository rather than named here.
@@ -95,7 +102,6 @@ jobs:
       - id: pages
         if: env.PUBLISH == 'true'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: ./.github/actions/bun
         with: { member: losos-desktop-docs }
       # The release index, the callouts and the offline copy's sections.
       - run: bun run test
@@ -145,6 +151,7 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    container: ghcr.io/losos-project/common:latest
     # The wiki is a git repository of its own beside this one, and the job's
     # token writes to it with the same permission it would need to push here.
     permissions:

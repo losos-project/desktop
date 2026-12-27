@@ -85,10 +85,13 @@ jobs:
     name: "ci-fix: tinycode against the failed run"
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     concurrency:
       group: tinycode-autofix-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: false
     steps:
+      - name: Install GitHub CLI and jq
+        run: nix profile add nixpkgs#gh nixpkgs#jq
       - name: triage the failed run
         id: triage
         env:

@@ -25,7 +25,13 @@ jobs:
   autofix:
     name: Format, apply Clippy fixes, and rerun CI
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     steps:
+      - name: Install tools
+        run: |
+          zlib_lib=$(nix build --no-link --print-out-paths nixpkgs#zlib.out)/lib
+          echo "LD_LIBRARY_PATH=$zlib_lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          nix profile add nixpkgs#gh nixpkgs#jq nixpkgs#rustup nixpkgs#gcc
       - name: Validate target branch
         env:
           TARGET_BRANCH: ${{ inputs.branch }}
