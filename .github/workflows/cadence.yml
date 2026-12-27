@@ -46,12 +46,15 @@ concurrency:
 jobs:
   due:
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 10
     # actions: write starts ci.yml.
     permissions:
       actions: write
       contents: read
     steps:
+      - name: Install GitHub CLI and jq
+        run: nix profile add nixpkgs#gh nixpkgs#jq
       - name: Start the nightly and the releases that are due
         env:
           GH_TOKEN: ${{ github.token }}
