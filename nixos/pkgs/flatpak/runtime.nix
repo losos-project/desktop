@@ -25,6 +25,8 @@ let
       pname = "losos-flatpak-runtime-overlay";
       version = "25.08";
       dontUnpack = true;
+      # postFixup sets RUNPATHs; stdenv shrink-rpath would strip them.
+      dontPatchELF = true;
       nativeBuildInputs = with pkgs; [
         nix
         patchelf

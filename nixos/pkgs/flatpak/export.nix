@@ -1,16 +1,13 @@
 # Export a Nix-built program tree as a Flatpak app commit on
 # org.freedesktop.Platform — Flathub's runtime under its own ID, patched
-# by tools/flatpak-runtime (runtime.nix is LosOS's part of it). The ID is
+# by the flatpak runtime script (runtime.nix is its overlay). The ID is
 # Flathub's on purpose: the LosOS remote outranks Flathub, so an app from
 # anywhere resolves its runtime here.
 #
-# A Flatpak runs with /app and the runtime's /usr for the store paths a
-# Nix build linked against, so the staging gets the payload's runtime
-# closure in /app/lib, every ELF pointed at the runtime's ld-linux with
-# RUNPATH /app/lib:/usr/lib (its own glibc first), store prefixes in text
-# rewritten to /app, and libhardened_malloc.so linked into every
-# executable (common.nix). Signing and bundling are tools/flatpak-build's:
-# the key must never enter a Nix build, so nothing here signs.
+# A Flatpak runs with /app (files/) and /usr. Staging gets the payload's
+# closure in /app/lib, ELFs pointed at the runtime's ld-linux with
+# RUNPATH /app/lib:/usr/lib, store prefixes rewritten, hardened_malloc
+# linked in (common.nix). Signing/bundling are the build script's.
 {
   pkgs,
 }:
@@ -90,7 +87,9 @@ let
       pname = "flatpak-${slug}";
       version = "0.1.0";
       dontUnpack = true;
-      dontShrinkRpath = true;
+      # Shrink-rpath/strip would mangle RUNPATHs and exported objects.
+      dontPatchELF = true;
+      dontStrip = true;
       nativeBuildInputs = with pkgs; [
         nix
         flatpak
@@ -104,39 +103,39 @@ let
       buildPhase = ''
         runHook preBuild
         ${common}
-        mkdir -p app/bin app/lib app/files app/share/applications \
-          app/share/metainfo app/share/icons/hicolor/scalable/apps repo
-        cp -aL ${payload}/bin/. app/bin/ || true
-        [ -d ${payload}/share ] && cp -aL ${payload}/share/. app/share/ || true
-        copy_closure_libs app/lib ${payload} \
+        mkdir -p app/files/bin app/files/lib app/files/share/applications \
+          app/files/share/metainfo app/files/share/icons/hicolor/scalable/apps repo
+        cp -aL ${payload}/bin/. app/files/bin/ || true
+        [ -d ${payload}/share ] && cp -aL ${payload}/share/. app/files/share/ || true
+        copy_closure_libs app/files/lib ${payload} \
           ${lib.concatMapStringsSep " " (d: "${d}") extraBins}
         for d in ${lib.concatMapStringsSep " " (d: "${d}") extraBins}; do
-          [ -d "$d/bin" ] && cp -aL "$d"/bin/. app/bin/ || true
-          [ -d "$d/share" ] && cp -aL "$d"/share/. app/share/ || true
+          [ -d "$d/bin" ] && cp -aL "$d"/bin/. app/files/bin/ || true
+          [ -d "$d/share" ] && cp -aL "$d"/share/. app/files/share/ || true
         done
         ${lib.concatMapStringsSep "\n" (
           n: ''
-            printf '#!/usr/bin/bash\n%s\n' ${lib.escapeShellArg (launchers.${n})} > app/bin/${n}
-            chmod +x app/bin/${n}
+            printf '#!/usr/bin/bash\n%s\n' ${lib.escapeShellArg (launchers.${n})} > app/files/bin/${n}
+            chmod +x app/files/bin/${n}
           ''
         ) (builtins.attrNames launchers)}
         # derisk's entries launch through the host session; Exec becomes
         # the app's launcher here (apps.nix), actions keep theirs.
-        install -Dm644 ${desktopFile} app/share/applications/${appId}.desktop
+        install -Dm644 ${desktopFile} app/files/share/applications/${appId}.desktop
         sed -i \
           -e "s|^Exec=derisk launch ${appId} --action \([A-Za-z-]*\)\$|Exec=${command} \1|" \
           -e "s|^Exec=derisk launch ${appId}\(.*\)\$|Exec=${command}\1|" \
           -e "s|^Exec=.*/bin/${command}\([[:space:]]\|$\)|Exec=${command}\1|" \
           -e "/^TryExec=/d" \
           -e "s|^Icon=.*|Icon=${appId}|" \
-          app/share/applications/${appId}.desktop || true
-        install -Dm644 ${metainfo} app/share/metainfo/${appId}.metainfo.xml
-        icon=app/share/icons/hicolor/scalable/apps/${appId}.svg
+          app/files/share/applications/${appId}.desktop || true
+        install -Dm644 ${metainfo} app/files/share/metainfo/${appId}.metainfo.xml
+        icon=app/files/share/icons/hicolor/scalable/apps/${appId}.svg
         [ -e "$icon" ] || install -Dm644 ${genericIcon} "$icon"
-        rewrite_paths /app app ${payload} \
+        rewrite_paths /app app/files ${payload} \
           ${lib.concatMapStringsSep " " (d: "${d}") extraBins}
-        fix_tree app/bin /app/lib:/usr/lib
-        fix_tree app/lib /app/lib:/usr/lib
+        fix_tree app/files/bin /app/lib:/usr/lib
+        fix_tree app/files/lib /app/lib:/usr/lib
         export HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache
         # The metadata, written by hand from finishArgs (build-finish's
         # own permission spellings, --socket=wayland and friends):
@@ -184,7 +183,9 @@ let
             echo ""; echo "[Environment]"; cat env-lines
           fi
         } > app/metadata
-        flatpak build-finish app >/dev/null && flatpak build-export repo app ${branch}
+        # No icon-validator sandbox: bwrap cannot namespace here.
+        flatpak build-finish --no-exports app >/dev/null && \
+          flatpak build-export --disable-sandbox repo app ${branch}
         runHook postBuild
       '';
       installPhase = ''
