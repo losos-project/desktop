@@ -76,14 +76,11 @@ jobs:
         experimental-features = nix-command flakes
         substituters = https://cache.nixos.org/ ${{ vars.LOSOS_PROXY_URL }}
         trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ vars.NIX_CACHE_PUBLIC_KEY }}
-        experimental-features = nix-command flakes
-        substituters = https://cache.nixos.org/ ${{ vars.LOSOS_PROXY_URL }}
-        trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ vars.NIX_CACHE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Build every Flatpak (unsigned, nothing pushed)
-        run: tools/flatpak-build
+        run: nix run --impure .#flatpakBuildScript
 
   publish:
     if: github.event_name != 'pull_request'
@@ -107,14 +104,8 @@ jobs:
         experimental-features = nix-command flakes
         substituters = https://cache.nixos.org/ ${{ vars.LOSOS_PROXY_URL }}
         trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ vars.NIX_CACHE_PUBLIC_KEY }}
-        experimental-features = nix-command flakes
-        substituters = https://cache.nixos.org/ ${{ vars.LOSOS_PROXY_URL }}
-        trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ vars.NIX_CACHE_PUBLIC_KEY }}
-        experimental-features = nix-command flakes
-        substituters = https://cache.nixos.org/ ${{ vars.LOSOS_PROXY_URL }}
-        trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ vars.NIX_CACHE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Mirror the runtime, build, sign and upload every Flatpak
-        run: tools/flatpak-build
+        run: nix run --impure .#flatpakBuildScript

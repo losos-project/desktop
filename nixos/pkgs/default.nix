@@ -186,6 +186,16 @@ in
   # Flatpak on it (flatpak/apps.nix, export.nix).
   flatpakRuntimeOverlay = import ./flatpak/runtime.nix { pkgs = final; };
   flatpakApps = import ./flatpak/apps.nix { pkgs = final; };
+  # The mirror/publish commands as Nix shell applications
+  # (flatpak/runtime-script.nix, flatpak/build-script.nix).
+  flatpakRuntimeScript = import ./flatpak/runtime-script.nix {
+    pkgs = final;
+    overlay = final.flatpakRuntimeOverlay;
+  };
+  flatpakBuildScript = import ./flatpak/build-script.nix {
+    pkgs = final;
+    runtimeScript = final.flatpakRuntimeScript;
+  };
   #
   # Danube replaced Uranium, which was Chromium under the OS's name with a
   # native messaging host for derisk's menus (docs/danube.md, "What it
