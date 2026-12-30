@@ -1,0 +1,478 @@
+diff --git a/kernel/bsd.cpp b/kernel/bsd.cpp
+index 579089b..fd7704f 100644
+--- a/kernel/bsd.cpp
++++ b/kernel/bsd.cpp
+@@ -1350,7 +1350,9 @@ void* map_file(void* addr, size_t len, int prot, int flags, int fd, off_t off,
+     Hold guard(g_open_lock);
+     ownership = mapped_flock(fd);
+   }
+-  if (ownership == MappingLock::None) {
++  // QEMU makes CLONE_VM | CLONE_VFORK a plain fork, whose mapping would be the child's alone.
++  // The mapping then keeps the lock until it goes, as Linux has it.
++  if (ownership == MappingLock::None || emulated()) {
+     void* r = mmap(addr, len, prot, flags, fd, off);
+     if (r != MAP_FAILED) record_meta();
+     return r;
+diff --git a/kernel/bsd_sysctl.cpp b/kernel/bsd_sysctl.cpp
+index fb7cf4b..312910b 100644
+--- a/kernel/bsd_sysctl.cpp
++++ b/kernel/bsd_sysctl.cpp
+@@ -16,6 +16,7 @@
+ #include <ctime>
+ #include <vector>
+ 
++#include "hostmem.h"
+ #include "bluetooth.h"
+ #include "cellular.h"
+ #include "commpage.h"
+@@ -612,15 +613,14 @@ Sys dyn_read(const Dyn& dv, uint64_t oldp, uint64_t oldlenp) {
+ bool copy_in(void* dst, uint64_t src, size_t n) {
+   if (!vm::range_in_guest(src, n)) return false;
+   if (self_thread()) return idroid_guest_write(dst, reinterpret_cast<const void*>(src), n) == 0;
+-  iovec local{dst, n}, remote{reinterpret_cast<void*>(src), n};
+-  return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(n);
++  return hostmem::read(getpid(), dst, reinterpret_cast<const void*>(src), n) == static_cast<ssize_t>(n);
+ }
+ 
+ bool copy_out(uint64_t dst, const void* src, size_t n) {
+   if (!vm::range_in_guest(dst, n)) return false;
+   if (self_thread()) return idroid_guest_write(reinterpret_cast<void*>(dst), src, n) == 0;
+-  iovec local{const_cast<void*>(src), n}, remote{reinterpret_cast<void*>(dst), n};
+-  return process_vm_writev(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(n);
++  // A read of our own memory into the guest's, which a page it may not write still refuses.
++  return hostmem::read(getpid(), reinterpret_cast<void*>(dst), src, n) == static_cast<ssize_t>(n);
+ }
+ 
+ namespace {
+diff --git a/kernel/entry.S b/kernel/entry.S
+index e999f02..f9b383e 100644
+--- a/kernel/entry.S
++++ b/kernel/entry.S
+@@ -288,8 +288,8 @@ idroid_fast_svc_entry:
+     .size idroid_fast_svc_entry, .-idroid_fast_svc_entry
+ 
+ // void idroid_signal_entry(int sig, siginfo_t*, void* ucontext)  (SA_SIGINFO|SA_ONSTACK)
+-// lr is the kernel's restorer (rt_sigreturn); it runs with whatever TPIDR_EL0 we
+-// restore here, which it does not use.
++// It makes the rt_sigreturn itself instead of returning to the kernel's restorer (lr): that
++// one is in the vDSO, above the guest, where the user dispatch of QEMU 11.1 traps it.
+     .globl idroid_signal_entry
+     .type idroid_signal_entry, %function
+ idroid_signal_entry:
+@@ -311,7 +311,8 @@ idroid_signal_entry:
+     ldr x10, [sp, #16]
+     msr tpidr_el0, x10                  // back to the interrupted world's value
+     ldp x29, x30, [sp], #32
+-    ret
++    mov x8, #139                        // rt_sigreturn, with sp at the frame
++    svc #0
+     .size idroid_signal_entry, .-idroid_signal_entry
+ 
+ // Fault-contained guest memory helpers in their own section so host tests linking entry.S
+diff --git a/kernel/hostmem.h b/kernel/hostmem.h
+new file mode 100644
+index 0000000..6167ea6
+--- /dev/null
++++ b/kernel/hostmem.h
+@@ -0,0 +1,43 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++// process_vm_readv and process_vm_writev for one span, on hosts that lack them: QEMU's
++// user-mode emulation answers both with ENOSYS. The span then goes through /proc/PID/mem,
++// where a page that is not mapped fails as it does there. It differs in one way: the kernel
++// also reads pages there that the task itself may not (PROT_NONE).
++#pragma once
++#include <cerrno>
++#include <cstdint>
++#include <cstdio>
++#include <fcntl.h>
++#include <sys/types.h>
++#include <sys/uio.h>
++#include <unistd.h>
++
++namespace idroid::hostmem {
++
++// Copies n bytes at `from` in process pid to `to` here. The count copied, or -1 and errno.
++// It allocates nothing and takes no lock: signal handlers call it.
++inline ssize_t read(pid_t pid, void* to, const void* from, size_t n) {
++  iovec local{to, n}, remote{const_cast<void*>(from), n};
++  ssize_t got = process_vm_readv(pid, &local, 1, &remote, 1, 0);
++  if (got >= 0 || errno != ENOSYS) return got;
++  char name[32] = "/proc/";
++  char digits[12];
++  int count = 0;
++  for (unsigned rest = static_cast<unsigned>(pid); rest || !count; rest /= 10)
++    digits[count++] = static_cast<char>('0' + rest % 10);
++  char* end = name + 6;
++  while (count) *end++ = digits[--count];
++  for (const char* c = "/mem"; *c; ++c) *end++ = *c;
++  *end = 0;
++  const int fd = open(name, O_RDONLY | O_CLOEXEC);
++  if (fd < 0) return -1;
++  got = pread(fd, to, n, static_cast<off_t>(reinterpret_cast<uintptr_t>(from)));
++  // /proc/PID/mem says EIO where process_vm_readv says EFAULT.
++  const int why = got < 0 && errno == EIO ? EFAULT : errno;
++  close(fd);
++  errno = why;
++  return got;
++}
++
++}  // namespace idroid::hostmem
+diff --git a/kernel/isa_compat.cpp b/kernel/isa_compat.cpp
+index 5d2f543..7cc0e9e 100644
+--- a/kernel/isa_compat.cpp
++++ b/kernel/isa_compat.cpp
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ 
++#include "hostmem.h"
+ #include "isa_compat.h"
+ 
+ #include <asm/sigcontext.h>
+@@ -231,11 +232,9 @@ bool address_pac(mcontext_t& m, uint32_t insn) {
+   const uint64_t addr = (rn == 31 ? m.sp : m.regs[rn]) + imm * 8;
+   uint64_t value;
+   if (!vm::range_in_guest(addr, sizeof value)) return false;
+-  iovec local{&value, sizeof value};
+-  iovec remote{reinterpret_cast<void*>(addr), sizeof value};
+   // A bad guest operand should fail without faulting in the host signal handler.
+   const int saved_errno = errno;
+-  const auto bytes = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
++  const auto bytes = hostmem::read(getpid(), &value, reinterpret_cast<const void*>(addr), sizeof value);
+   errno = saved_errno;
+   if (bytes != sizeof value) return false;
+   if (rt != 31) m.regs[rt] = value;
+@@ -259,10 +258,8 @@ bool ldapr(mcontext_t& m, uint32_t insn) {
+   // without touching it, so as not to fault in the signal handler).
+   if ((addr & (size - 1)) || !vm::range_in_guest(addr, size)) return false;
+   uint64_t probe;
+-  iovec local{&probe, size};
+-  iovec remote{reinterpret_cast<void*>(addr), size};
+   const int saved_errno = errno;
+-  const auto bytes = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
++  const auto bytes = hostmem::read(getpid(), &probe, reinterpret_cast<const void*>(addr), size);
+   errno = saved_errno;
+   if (bytes != static_cast<ssize_t>(size)) return false;
+   uint64_t value;
+diff --git a/kernel/kcdata.cpp b/kernel/kcdata.cpp
+index 446c10f..48dea5a 100644
+--- a/kernel/kcdata.cpp
++++ b/kernel/kcdata.cpp
+@@ -2,6 +2,7 @@
+ 
+ // Lightweight corpse kcdata builder and shared object store.
+ // Item types and struct layouts follow Darwin SDK <kern/kcdata.h> and <mach/arm/_structs.h>.
++#include "hostmem.h"
+ #include "kcdata.h"
+ 
+ #include <sys/mman.h>
+@@ -145,9 +146,7 @@ struct Writer {
+ // Safe guest memory read using process_vm_readv on self so bad pointers never re-fault.
+ bool safe_read(uint64_t addr, void* out, size_t len) {
+   if (!len || !vm::range_in_guest(addr, len)) return false;
+-  struct iovec l{out, len};
+-  struct iovec r{reinterpret_cast<void*>(addr), len};
+-  return process_vm_readv(getpid(), &l, 1, &r, 1, 0) == static_cast<ssize_t>(len);
++  return hostmem::read(getpid(), out, reinterpret_cast<const void*>(addr), len) == static_cast<ssize_t>(len);
+ }
+ 
+ uint64_t strip_pac(uint64_t ptr) {
+diff --git a/kernel/memobj.cpp b/kernel/memobj.cpp
+index 946b4f3..7df18ae 100644
+--- a/kernel/memobj.cpp
++++ b/kernel/memobj.cpp
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ 
++#include "hostmem.h"
+ #include "memobj.h"
+ 
+ #include "gpu.h"
+@@ -962,9 +963,7 @@ int read_guest_bytes(void* dst, uint64_t src, uint64_t len, Fault fault) {
+   uint64_t off = 0;
+   while (off < len) {
+     uint64_t rem = len - off;
+-    struct iovec local{static_cast<uint8_t*>(dst) + off, rem};
+-    struct iovec remote{reinterpret_cast<void*>(src + off), rem};
+-    ssize_t got = process_vm_readv(self, &local, 1, &remote, 1, 0);
++    ssize_t got = hostmem::read(self, static_cast<uint8_t*>(dst) + off, reinterpret_cast<const void*>(src + off), rem);
+     if (got > 0) {
+       off += static_cast<uint64_t>(got);
+       continue;
+@@ -1218,9 +1217,7 @@ int write_guest_bytes(uint64_t dst, const void* from, uint64_t size) {
+   uint64_t off = 0;
+   int retries = 0;
+   while (off < size) {
+-    struct iovec target{reinterpret_cast<void*>(dst + off), size - off};
+-    struct iovec source{const_cast<uint8_t*>(static_cast<const uint8_t*>(from) + off), size - off};
+-    ssize_t got = process_vm_readv(self, &target, 1, &source, 1, 0);
++    ssize_t got = hostmem::read(self, reinterpret_cast<void*>(dst + off), static_cast<const uint8_t*>(from) + off, size - off);
+     if (got > 0) {
+       off += static_cast<uint64_t>(got);
+       retries = 0;
+diff --git a/kernel/mig.cpp b/kernel/mig.cpp
+index f94225f..00f879b 100644
+--- a/kernel/mig.cpp
++++ b/kernel/mig.cpp
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ 
++#include "hostmem.h"
+ #include "mig.h"
+ 
+ #include <cstdio>
+@@ -1968,9 +1969,7 @@ uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_
+       // unmapped page leaves `dst` unmodified and overlapping same-task ranges do not alias.
+       static thread_local std::vector<uint8_t> stage;
+       stage.resize(static_cast<size_t>(size));
+-      struct iovec l{stage.data(), static_cast<size_t>(size)};
+-      struct iovec rm{reinterpret_cast<void*>(addr), static_cast<size_t>(size)};
+-      ssize_t got = process_vm_readv(hp, &l, 1, &rm, 1, 0);
++      ssize_t got = hostmem::read(hp, stage.data(), reinterpret_cast<const void*>(addr), static_cast<size_t>(size));
+       if (got < 0 || static_cast<uint64_t>(got) != size || !trap::copy_out(dst, stage.data(), static_cast<size_t>(size))) {
+         n = r.simple(1);  // KERN_INVALID_ADDRESS
+         return 0;
+@@ -1997,8 +1996,7 @@ uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_
+       }
+       static thread_local std::vector<uint8_t> buf;
+       buf.assign(size, 0);
+-      struct iovec l{buf.data(), size}, rm{reinterpret_cast<void*>(addr), size};
+-      if (process_vm_readv(hp, &l, 1, &rm, 1, 0) != static_cast<ssize_t>(size)) {
++      if (hostmem::read(hp, buf.data(), reinterpret_cast<const void*>(addr), size) != static_cast<ssize_t>(size)) {
+         n = r.simple(1);  // KERN_INVALID_ADDRESS
+         return 0;
+       }
+diff --git a/kernel/proc.cpp b/kernel/proc.cpp
+index f547556..f681f97 100644
+--- a/kernel/proc.cpp
++++ b/kernel/proc.cpp
+@@ -1023,7 +1023,13 @@ static void remove_helper(Helper** link) {
+   shm::free(h);
+ }
+ 
++// QEMU's clone takes SIGCHLD alone as the signal of a child's end. The guest can then get a
++// SIGCHLD with no child to show for it, as it can on XNU.
++static int helper_signal() { return emulated() ? SIGCHLD : 0; }
++static int helper_kind() { return emulated() ? __WALL : __WCLONE; }
++
+ int clone_helper(int (*fn)(void*), void* stack, int flags, void* arg) {
++  flags |= helper_signal();
+   if (!g || !g->subreaper || g_self == 0) return clone(fn, stack, flags, arg);
+   Helper* h = shm::make<Helper>();
+   {
+@@ -1048,15 +1054,15 @@ int clone_helper(int (*fn)(void*), void* stack, int flags, void* arg) {
+ 
+ int wait_helper(int pid, int* status, bool nohang) {
+   if (!g || !g->subreaper || g_self == 0)
+-    return waitpid(pid, status, __WCLONE | (nohang ? WNOHANG : 0));
++    return waitpid(pid, status, helper_kind() | (nohang ? WNOHANG : 0));
+   if (!nohang) {
+     siginfo_t info{};
+-    if (waitid(P_PID, pid, &info, __WCLONE | WEXITED | WNOWAIT)) return -1;
++    if (waitid(P_PID, pid, &info, helper_kind() | WEXITED | WNOWAIT)) return -1;
+   }
+   // Consume and unlink together so an adopted helper cannot be mistaken
+   // for an unrelated guest that later reuses its host PID.
+   shm::Hold lock(g->lock);
+-  int result = waitpid(pid, status, __WCLONE | WNOHANG);
++  int result = waitpid(pid, status, helper_kind() | WNOHANG);
+   if (result == pid || (result < 0 && errno == ECHILD)) {
+     for (auto** link = &g->helpers; *link; link = &(*link)->next)
+       if ((*link)->owner == self().pid && (*link)->host == pid) { remove_helper(link); break; }
+@@ -1295,24 +1301,24 @@ static int validate_exec_image(const char* path_in, const char* base = nullptr)
+     auto& r = *static_cast<Request*>(arg);
+     close(0);  // private table: free one slot without touching the caller's stdin
+     r.error = validate_exec_image_impl(r.path, r.base);
+-    return 0;
++    return r.error;  // QEMU's child has a copy of the request
+   };
+   constexpr size_t kStack = 128 * 1024;
+   void* stack = mmap(nullptr, kStack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+   if (stack == MAP_FAILED) return d::err(errno);
+-  int pid = clone(run, static_cast<char*>(stack) + kStack, CLONE_VM | CLONE_VFORK, &request);
++  int pid = clone(run, static_cast<char*>(stack) + kStack, CLONE_VM | CLONE_VFORK | helper_signal(), &request);
+   int error = errno;
+   if (pid < 0) {
+     munmap(stack, kStack);
+     return d::err(error);
+   }
+   int status = 0, result;
+-  do result = waitpid(pid, &status, __WCLONE); while (result < 0 && errno == EINTR);
++  do result = waitpid(pid, &status, helper_kind()); while (result < 0 && errno == EINTR);
+   int wait_error = result < 0 ? errno : 0;
+   munmap(stack, kStack);
+   shm::clear_tid_cache();
+   if (result < 0) return d::err(wait_error);
+-  return request.error;
++  return WIFEXITED(status) ? WEXITSTATUS(status) : request.error;
+ }
+ 
+ static void* resume_warm_main(void*) {
+diff --git a/kernel/signals.cpp b/kernel/signals.cpp
+index ef45dbc..e058665 100644
+--- a/kernel/signals.cpp
++++ b/kernel/signals.cpp
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ 
++#include "hostmem.h"
+ #include "signals.h"
+ 
+ #include <asm/sigcontext.h>
+@@ -470,8 +471,7 @@ namespace {
+ 
+ // Reads guest memory that may not be mapped: false where any of it is not.
+ bool read_guest(uint64_t addr, void* out, size_t n) {
+-  iovec local = {out, n}, remote = {reinterpret_cast<void*>(addr), n};
+-  return process_vm_readv(static_cast<pid_t>(syscall(SYS_getpid)), &local, 1, &remote, 1, 0) ==
++  return hostmem::read(static_cast<pid_t>(syscall(SYS_getpid)), out, reinterpret_cast<const void*>(addr), n) ==
+          static_cast<ssize_t>(n);
+ }
+ 
+@@ -1348,6 +1348,35 @@ uint32_t live_threads(LiveThread* out, uint32_t max) {
+   return n;
+ }
+ 
++// Where the host has no seccomp filters (QEMU's user-mode emulation), Linux's syscall user
++// dispatch traps instead: every call whose pc is outside one range is a SIGSYS. The range is
++// all below the guest, which holds this program (static, linked low). Calls from above the
++// guest (the vDSO's) then trap too, and SIGSYS makes them (host_call).
++bool g_user_dispatch = false;
++
++bool emulated() { return g_user_dispatch; }
++
++bool dispatch_guest_calls() {
++  constexpr int kSet = 59, kOn = 1;  // PR_SET_SYSCALL_USER_DISPATCH, PR_SYS_DISPATCH_ON
++  return prctl(kSet, kOn, 0, vm::kGuestLo, 0) == 0;
++}
++
++// A trapped call that is not the guest's: made as it stands, from this program's own code.
++bool host_call(ucontext_t* uc) {
++  auto& m = uc->uc_mcontext;
++  if (!g_user_dispatch || vm::in_guest(m.pc)) return false;
++  register uint64_t x0 asm("x0") = m.regs[0];
++  register uint64_t x1 asm("x1") = m.regs[1];
++  register uint64_t x2 asm("x2") = m.regs[2];
++  register uint64_t x3 asm("x3") = m.regs[3];
++  register uint64_t x4 asm("x4") = m.regs[4];
++  register uint64_t x5 asm("x5") = m.regs[5];
++  register uint64_t x8 asm("x8") = m.regs[8];
++  asm volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5), "r"(x8) : "memory", "cc");
++  m.regs[0] = x0;
++  return true;
++}
++
+ ThreadHost* thread_prepare() {
+   // 256 KiB, aligned to its size so the handler finds the block from sp.
+   constexpr uint64_t kSize = ThreadHost::kStackSize;
+@@ -1400,6 +1429,8 @@ ThreadHost* thread_prepare() {
+   th->cancel_flags = pthread_cancel::kInitialFlags;
+   g_tls_th = th;
+   live_add(th);
++  // The dispatch is a thread's own: the first gets it in install_seccomp.
++  if (g_user_dispatch) dispatch_guest_calls();
+   stack_t ss{};
+   ss.ss_sp = reinterpret_cast<void*>(base + ThreadHost::kAltStackOffset);
+   ss.ss_size = kSize - ThreadHost::kAltStackOffset;
+@@ -2141,6 +2172,7 @@ extern "C" void idroid_signal_dispatch(int sig, siginfo_t* si, void* ctx) {
+     uc->uc_mcontext.pc = reinterpret_cast<uint64_t>(idroid_guest_word_recover);
+     return;
+   }
++  if (sig == SIGSYS && host_call(uc)) return;
+   if (!vm::in_guest(pc)) {
+     // A fault in the kernel itself: report and die with the default action.
+     logf("ikernel: host fault signal %d pc %#llx lr %#llx addr %#llx (%s)", sig, (unsigned long long)pc,
+@@ -2860,8 +2892,10 @@ void install_seccomp() {
+   struct sock_fprog prog = {sizeof f / sizeof f[0], f};
+   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) fatal("no_new_privs");
+   // TSYNC: every thread of the process gets the filter.
+-  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &prog) != 0)
+-    fatal("seccomp: %s", strerror(errno));
++  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &prog) == 0) return;
++  const int why = errno;
++  g_user_dispatch = why == ENOSYS && dispatch_guest_calls();
++  if (!g_user_dispatch) fatal("seccomp: %s", strerror(why));
+ }
+ 
+ }  // namespace idroid
+diff --git a/kernel/signals.h b/kernel/signals.h
+index b191b2c..201ac50 100644
+--- a/kernel/signals.h
++++ b/kernel/signals.h
+@@ -276,6 +276,8 @@ void probes_enable(bool on);
+ bool probes_configured();
+ extern uint32_t g_probe_after;
+ void probe_tick();  // every trap: arms the probes at the program's 2000th
++// Whether QEMU runs this program: traps come from the syscall user dispatch.
++bool emulated();
+ void install_seccomp();
+ 
+ }  // namespace idroid
+diff --git a/tools/fwprep/cache.go b/tools/fwprep/cache.go
+index cdeb51d..0090ff0 100644
+--- a/tools/fwprep/cache.go
++++ b/tools/fwprep/cache.go
+@@ -1372,7 +1372,9 @@ func hostOptions(goos, goarch string, hwcap func(uint64) bool) Options {
+ 	arm64 := goarch == "arm64"
+ 	return Options{
+ 		Ldar:    linux && arm64 && !hwcap(hwcapLRCPC),
+-		NoPauth: linux && arm64 && !hwcap(hwcapPACA),
++		// Another processor runs ikernel in QEMU's user-mode emulation, which has to go
++		// without PAuth: it lacks the prctl that turns the address keys off.
++		NoPauth: linux && (!arm64 || !hwcap(hwcapPACA)),
+ 		NoLse2:  linux && arm64 && !hwcap(hwcapUSCAT),
+ 	}
+ }
+diff --git a/tools/fwprep/cache_test.go b/tools/fwprep/cache_test.go
+index fbb29f0..7ddd34f 100644
+--- a/tools/fwprep/cache_test.go
++++ b/tools/fwprep/cache_test.go
+@@ -71,7 +71,8 @@ func TestHostOptions(t *testing.T) {
+ 		{"Android without LSE2", "android", "arm64", hw(hwcapLRCPC, hwcapPACA), false, false, true},
+ 		{"Linux without RCpc, PAuth or LSE2", "linux", "arm64", hw(), true, true, true},
+ 		{"a Mac: the defaults", "darwin", "arm64", hw(), false, false, false},
+-		{"not arm64", "android", "386", hw(), false, false, false},
++		{"an emulated arm64", "linux", "amd64", hw(), false, true, false},
++		{"not arm64", "android", "386", hw(), false, true, false},
+ 	} {
+ 		got := hostOptions(c.goos, c.goarch, c.hwcap)
+ 		if want := (Options{Ldar: c.ldar, NoPauth: c.noPauth, NoLse2: c.noLse2}); got != want {
+diff --git a/tools/fwprep/data.go b/tools/fwprep/data.go
+index dbb7876..00cfe79 100644
+--- a/tools/fwprep/data.go
++++ b/tools/fwprep/data.go
+@@ -58,8 +58,12 @@ func prepareData(root, ikernel string, lockscreen bool, islandFill string) error
+ 		return err
+ 	}
+ 
+-	if err := makeDisk(root, ikernel); err != nil {
+-		return err
++	// Without ikernel none of the firmware's own programs runs yet: `fwprep data`
++	// makes the disk before the first boot instead.
++	if ikernel != "" {
++		if err := makeDisk(root, ikernel); err != nil {
++			return err
++		}
+ 	}
+ 
+ 	// The persona manifest restore leaves for usermanagerd: version 1, no users yet (it
+diff --git a/tools/fwprep/install.go b/tools/fwprep/install.go
+index 42d38aa..8c73a38 100644
+--- a/tools/fwprep/install.go
++++ b/tools/fwprep/install.go
+@@ -191,13 +191,13 @@ func install(args []string) error {
+ 	fl := flag.NewFlagSet("install", flag.ExitOnError)
+ 	firmware := fl.String("firmware", "", "directory of the downloaded members")
+ 	root := fl.String("root", "", "the root to make")
+-	ikernel := fl.String("ikernel", "", "ikernel, which runs the firmware's newfs_apfs for the disk")
++	ikernel := fl.String("ikernel", "", "ikernel, which runs the firmware's newfs_apfs for the disk; empty: leave the disk to `fwprep data`")
+ 	local := fl.Bool("local-ipsw", false, "read a seekable IPSW on stdin or a passed descriptor")
+ 	socket := fl.String("local-ipsw-socket", "", "private Unix socket for IPSW descriptor")
+ 	keep := fl.Bool("keep", false, "keep the images afterwards")
+ 	device := fl.String("device", phoneDevice, "the device the firmware is for")
+ 	fl.Parse(args)
+-	if *firmware == "" || *root == "" || *ikernel == "" || fl.NArg() != 0 {
++	if *firmware == "" || *root == "" || fl.NArg() != 0 {
+ 		usage()
+ 	}
+ 	fw, ok := firmwares[*device]
