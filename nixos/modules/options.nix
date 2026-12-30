@@ -35,11 +35,11 @@ in
       url = mkOption {
         type = types.nullOr types.str;
         default = null;
-        example = "https://losos-desktop-proxy.dasmat.us/ping";
+        example = "https://losos-desktop-proxy.onrender.com/ping";
         description = ''
           Where the ping goes: the proxy's `/ping` (proxy/). The flake sets
-          it from LOSOS_PROXY_URL, like `losos.update.baseUrl`; with none,
-          nothing is sent and the choice screens stay hidden. A user turns
+          it from LOSOS_PING_URL, or from LOSOS_PROXY_URL when only that is
+          set; with neither, nothing is sent and the choice screens stay hidden. A user turns
           it off for themselves with Settings, Privacy, which writes
           `privacy.usage_ping = false` (ping.nix).
         '';

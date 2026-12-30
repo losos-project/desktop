@@ -23,7 +23,7 @@ pub enum Region {
 }
 
 impl Region {
-    /// The region of a country code, as the edge network reports it from
+    /// The region of a country code, as Cloudflare reports it from
     /// the request's address. Only the code is used; the address is not.
     #[must_use]
     pub fn of(country: &str) -> Self {
