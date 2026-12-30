@@ -29,7 +29,7 @@ program has ended: VS Code's first one starts the rest and ends at once
 
 ## What the app does not get
 
-Whatever an app's permissions say, it has none of the first column:
+Whatever an app asks for, it has none of the first column:
 
 | Taken | Why | What it has |
 | --- | --- | --- |
@@ -46,6 +46,16 @@ Whatever an app's permissions say, it has none of the first column:
 `src/losos-app-machine/src/limits.rs` has the options and
 `src/losos-app-machine/src/inside.rs` what is hidden. An option you type
 yourself, such as `flatpak run --device=input <app>`, counts more than these.
+
+So does what you give an app for good. A few apps don't open without
+something from the table:
+
+| App | What it says | What gives it that |
+| --- | --- | --- |
+| Sober | your security policy may be preventing Sober from starting | `flatpak override --user --allow=devel org.vinegarhq.Sober` lets its programs look into each other |
+| Hidamari | `ServiceUnknown` at `.login1` | `flatpak override --user --system-talk-name=org.freedesktop.login1 io.github.jeffshee.Hidamari` lets it hear when you sign out, and also restart or turn off the computer |
+
+`flatpak override --user --reset <app>` takes it back.
 
 To take the graphics card away from an app, turn **GPU acceleration** off on
 its page in **Settings > Privacy**, or run
