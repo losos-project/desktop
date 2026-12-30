@@ -1,0 +1,391 @@
+diff --git a/common/flatpak-dir.c b/common/flatpak-dir.c
+index 6ccd75c..8c6a802 100644
+--- a/common/flatpak-dir.c
++++ b/common/flatpak-dir.c
+@@ -281,6 +281,7 @@ struct FlatpakDeploy
+   FlatpakDecomposed *ref;
+   GFile             *dir;
+   GKeyFile          *metadata;
++  FlatpakContext    *losos_overrides;
+   FlatpakContext    *system_overrides;
+   FlatpakContext    *user_overrides;
+   FlatpakContext    *system_app_overrides;
+@@ -1834,6 +1835,7 @@ flatpak_deploy_finalize (GObject *object)
+   g_clear_pointer (&self->ref, flatpak_decomposed_unref);
+   g_clear_object (&self->dir);
+   g_clear_pointer (&self->metadata, g_key_file_unref);
++  g_clear_pointer (&self->losos_overrides, flatpak_context_free);
+   g_clear_pointer (&self->system_overrides, flatpak_context_free);
+   g_clear_pointer (&self->user_overrides, flatpak_context_free);
+   g_clear_pointer (&self->system_app_overrides, flatpak_context_free);
+@@ -1914,6 +1916,12 @@ flatpak_deploy_get_overrides (FlatpakDeploy *deploy)
+ {
+   FlatpakContext *overrides = flatpak_context_new ();
+ 
++  if (deploy->losos_overrides)
++    {
++      flatpak_context_dump (deploy->losos_overrides, "The image's overrides for all apps");
++      flatpak_context_merge (overrides, deploy->losos_overrides);
++    }
++
+   if (deploy->system_overrides)
+     {
+       flatpak_context_dump (deploy->system_overrides,
+@@ -3752,6 +3760,63 @@ flatpak_load_override_file (const char *app_id, gboolean user, GError **error)
+   return g_steal_pointer (&overrides);
+ }
+ 
++/* LosOS: what the image changes in apps' permissions, in the file NAME of
++ * FOLDER, or of no folder. The overrides of the computer and the person come
++ * after these and win. */
++static FlatpakContext *
++losos_load_overrides (const char *folder,
++                      const char *name,
++                      GError    **error)
++{
++  g_autoptr(FlatpakContext) overrides = flatpak_context_new ();
++  g_autoptr(GKeyFile) metakey = g_key_file_new ();
++  g_autoptr(GError) my_error = NULL;
++  g_autofree char *path = g_build_filename (get_config_dir_location (), "overrides",
++                                            folder ? folder : "", name, NULL);
++
++  if (!g_key_file_load_from_file (metakey, path, G_KEY_FILE_NONE, &my_error))
++    {
++      if (g_error_matches (my_error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
++        return g_steal_pointer (&overrides);
++      g_propagate_prefixed_error (error, g_steal_pointer (&my_error), "%s: ", path);
++      return NULL;
++    }
++
++  if (!flatpak_context_load_metadata (overrides, metakey, error))
++    return NULL;
++
++  return g_steal_pointer (&overrides);
++}
++
++/* LosOS: whether SELF gets apps from the computer's remote named ORIGIN. A
++ * person can give any address that name, for themselves. */
++static gboolean
++losos_is_computers_remote (FlatpakDir   *self,
++                           const char   *origin,
++                           GCancellable *cancellable)
++{
++  g_autoptr(FlatpakDir) computer = NULL;
++  g_autofree char *ours = NULL;
++  g_autofree char *theirs = NULL;
++
++  if (!self->user)
++    return TRUE;
++
++  computer = flatpak_dir_get_system_default ();
++  if (!flatpak_dir_maybe_ensure_repo (computer, cancellable, NULL) || computer->repo == NULL ||
++      !ostree_repo_remote_get_url (self->repo, origin, &ours, NULL) ||
++      !ostree_repo_remote_get_url (computer->repo, origin, &theirs, NULL))
++    return FALSE;
++
++  /* The same address with and without a slash at the end */
++  if (g_str_has_suffix (ours, "/"))
++    ours[strlen (ours) - 1] = '\0';
++  if (g_str_has_suffix (theirs, "/"))
++    theirs[strlen (theirs) - 1] = '\0';
++
++  return strcmp (ours, theirs) == 0;
++}
++
+ gboolean
+ flatpak_save_override_keyfile (GKeyFile   *metakey,
+                                const char *app_id,
+@@ -3863,6 +3928,11 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
+ 
+   deploy = flatpak_deploy_new (deploy_dir, ref, metakey, self->repo);
+ 
++  /* For apps that one person installed too */
++  deploy->losos_overrides = losos_load_overrides (NULL, "global", error);
++  if (deploy->losos_overrides == NULL)
++    return NULL;
++
+   /* Only load system global overrides for system installed apps */
+   if (!self->user)
+     {
+@@ -3880,6 +3950,21 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
+   if (flatpak_decomposed_is_app (ref))
+     {
+       g_autofree char *id = flatpak_decomposed_dup_id (ref);
++      g_autofree char *origin = flatpak_dir_get_origin (self, ref, cancellable, error);
++
++      if (origin == NULL)
++        return NULL;
++
++      /* LosOS: the image's for one app go by its remote too. Anyone can
++       * publish an app by the same ID. */
++      if (losos_is_computers_remote (self, origin, cancellable))
++        {
++          g_autoptr(FlatpakContext) losos_app_overrides = losos_load_overrides (origin, id, error);
++
++          if (losos_app_overrides == NULL)
++            return NULL;
++          flatpak_context_merge (deploy->losos_overrides, losos_app_overrides);
++        }
+ 
+       /* Only load system overrides for system installed apps */
+       if (!self->user)
+diff --git a/common/flatpak-run.c b/common/flatpak-run.c
+index 0bceca7..059f2dd 100644
+--- a/common/flatpak-run.c
++++ b/common/flatpak-run.c
+@@ -34,6 +34,10 @@
+ #include <sys/vfs.h>
+ #include <sys/wait.h>
+ #include <sys/personality.h>
++#include <sys/prctl.h>
++#include <linux/landlock.h>
++#include <linux/netlink.h>
++#include <netinet/in.h>
+ #include <grp.h>
+ #include <unistd.h>
+ #include <gio/gunixfdlist.h>
+@@ -372,6 +376,43 @@ flatpak_run_evaluate_conditions (FlatpakContextConditions condition)
+  * @per_app_dir_lock_fd: If >= 0, make use of per-app directories in
+  *  the host's XDG_RUNTIME_DIR to share /tmp between instances.
+  */
++/* LosOS: the folders of the person's that the app has to ask for, as
++ * losos-folders serves them. Without it the app has only its own home. */
++static void
++losos_add_folders (FlatpakBwrap   *bwrap,
++                   FlatpakExports *exports,
++                   GFile          *app_id_dir,
++                   const char     *app_id)
++{
++  g_autofree char *runtime_dir = flatpak_get_real_xdg_runtime_dir ();
++  g_autofree char *base = g_build_filename (runtime_dir, "losos-folders/by-app", app_id, NULL);
++  g_autofree char *user_dirs = g_build_filename (g_get_user_config_dir (), "user-dirs.dirs", NULL);
++  g_autofree char *app_user_dirs = NULL;
++  g_autoptr(GDir) dir = g_dir_open (base, 0, NULL);
++  const char *name;
++  gboolean any = FALSE;
++
++  while (dir != NULL && (name = g_dir_read_name (dir)) != NULL)
++    {
++      g_autofree char *src = g_build_filename (base, name, NULL);
++      g_autofree char *dest = g_build_filename (g_get_home_dir (), name, NULL);
++      g_autofree char *own = g_build_filename (flatpak_file_get_path_cached (app_id_dir), name, NULL);
++
++      /* The app can put a link where the folder goes in its home. */
++      if (flatpak_exports_path_is_visible (exports, dest) ||
++          g_file_test (own, G_FILE_TEST_IS_SYMLINK))
++        continue;
++
++      flatpak_bwrap_add_bind_arg (bwrap, "--bind-try", src, dest);
++      any = TRUE;
++    }
++
++  app_user_dirs = g_build_filename (flatpak_file_get_path_cached (app_id_dir),
++                                    "config/user-dirs.dirs", NULL);
++  if (any && g_file_test (user_dirs, G_FILE_TEST_EXISTS))
++    flatpak_bwrap_add_bind_arg (bwrap, "--ro-bind", user_dirs, app_user_dirs);
++}
++
+ gboolean
+ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
+                                   const char             *app_info_path,
+@@ -626,6 +667,9 @@ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
+   flatpak_context_append_bwrap_filesystem (context, bwrap, app_id, app_id_dir,
+                                            exports, xdg_dirs_conf, home_access);
+ 
++  if (app_id_dir != NULL && !home_access && !sandboxed)
++    losos_add_folders (bwrap, exports, app_id_dir, app_id);
++
+   flatpak_run_add_socket_args_environment (bwrap, shares, sockets, app_id, instance_id);
+   flatpak_run_add_session_dbus_args (bwrap, proxy_arg_bwrap, sockets, context, flags, app_id);
+   flatpak_run_add_system_dbus_args (bwrap, proxy_arg_bwrap, sockets, context, flags);
+@@ -1994,6 +2038,55 @@ cleanup_seccomp (void *p)
+     seccomp_release (*pp);
+ }
+ 
++/* LosOS: of the internet's protocols, apps get TCP, UDP, ping and MPTCP, and
++ * of netlink's what reads the network's state and new devices. The kernel
++ * loads a module for the others as soon as an app asks for one. As above,
++ * this does not work on i386, so failures are ignored. */
++static void
++losos_block_protocols (scmp_filter_ctx seccomp)
++{
++  static const int families[] = { AF_INET, AF_INET6 };
++  static const int protocols[] = {
++    /* NOTE: Keep in numerical order */
++    IPPROTO_IP, IPPROTO_ICMP, IPPROTO_TCP, IPPROTO_UDP, IPPROTO_ICMPV6, IPPROTO_MPTCP
++  };
++  static const int netlink[] = {
++    /* NOTE: Keep in numerical order */
++    NETLINK_ROUTE, NETLINK_KOBJECT_UEVENT, NETLINK_GENERIC
++  };
++  static const int types[] = { SOCK_RDM, SOCK_SEQPACKET, SOCK_DCCP };
++  gsize i, j;
++
++#define BLOCK(family, ...) \
++  seccomp_rule_add_exact (seccomp, SCMP_ACT_ERRNO (EPROTONOSUPPORT), SCMP_SYS (socket), 2, \
++                          SCMP_A0 (SCMP_CMP_EQ, family), __VA_ARGS__)
++#define BLOCK_ALL_BUT(family, allowed) \
++  G_STMT_START { \
++    int next = 0; \
++    for (j = 0; j < G_N_ELEMENTS (allowed); j++) \
++      { \
++        for (; next < allowed[j]; next++) \
++          BLOCK (family, SCMP_A2 (SCMP_CMP_EQ, next)); \
++        next = allowed[j] + 1; \
++      } \
++    BLOCK (family, SCMP_A2 (SCMP_CMP_GE, next)); \
++  } G_STMT_END
++
++  for (i = 0; i < G_N_ELEMENTS (families); i++)
++    {
++      BLOCK_ALL_BUT (families[i], protocols);
++
++      /* The low bits are the type, the others flags such as SOCK_CLOEXEC */
++      for (j = 0; j < G_N_ELEMENTS (types); j++)
++        BLOCK (families[i], SCMP_A1 (SCMP_CMP_MASKED_EQ, 0xf, types[j]));
++    }
++
++  BLOCK_ALL_BUT (AF_NETLINK, netlink);
++
++#undef BLOCK_ALL_BUT
++#undef BLOCK
++}
++
+ static gboolean
+ setup_seccomp (FlatpakBwrap   *bwrap,
+                const char     *arch,
+@@ -2041,6 +2134,7 @@ setup_seccomp (FlatpakBwrap   *bwrap,
+     {SCMP_SYS (acct), EPERM},
+     /* Don't allow reading current quota use */
+     {SCMP_SYS (quotactl), EPERM},
++    {SCMP_SYS (quotactl_fd), EPERM},
+ 
+     /* Don't allow access to the kernel keyring */
+     {SCMP_SYS (add_key), EPERM},
+@@ -2053,6 +2147,7 @@ setup_seccomp (FlatpakBwrap   *bwrap,
+     {SCMP_SYS (get_mempolicy), EPERM},
+     {SCMP_SYS (set_mempolicy), EPERM},
+     {SCMP_SYS (migrate_pages), EPERM},
++    {SCMP_SYS (set_mempolicy_home_node), EPERM},
+ 
+     /* Don't allow subnamespace setups: */
+     {SCMP_SYS (unshare), EPERM},
+@@ -2095,6 +2190,22 @@ setup_seccomp (FlatpakBwrap   *bwrap,
+     {SCMP_SYS (fsmount), ENOSYS},
+     {SCMP_SYS (fspick), ENOSYS},
+     {SCMP_SYS (mount_setattr), ENOSYS},
++    {SCMP_SYS (open_tree_attr), ENOSYS},
++
++    /* LosOS: large parts of the kernel that apps can reach and do without.
++     * ENOSYS is what a kernel built without them says, so what tries them
++     * first goes on to its other way. */
++    {SCMP_SYS (io_uring_setup), ENOSYS},
++    {SCMP_SYS (io_uring_enter), ENOSYS},
++    {SCMP_SYS (io_uring_register), ENOSYS},
++    {SCMP_SYS (userfaultfd), ENOSYS},
++    {SCMP_SYS (bpf), EPERM},
++    {SCMP_SYS (fanotify_init), EPERM},
++    {SCMP_SYS (open_by_handle_at), EPERM},
++
++    /* LosOS: a terminal's line discipline, which loads modules for old
++     * modems and networks */
++    {SCMP_SYS (ioctl), EPERM, &SCMP_A1 (SCMP_CMP_MASKED_EQ, 0xFFFFFFFFu, (int) TIOCSETD)},
+   };
+ 
+   struct
+@@ -2109,7 +2220,11 @@ setup_seccomp (FlatpakBwrap   *bwrap,
+     {SCMP_SYS (perf_event_open), EPERM},
+     /* Don't allow you to switch to bsd emulation or whatnot */
+     {SCMP_SYS (personality), EPERM, &SCMP_A0 (SCMP_CMP_NE, allowed_personality)},
+-    {SCMP_SYS (ptrace), EPERM}
++    {SCMP_SYS (ptrace), EPERM},
++    /* LosOS: the same reach into another process as ptrace */
++    {SCMP_SYS (process_vm_readv), EPERM},
++    {SCMP_SYS (process_vm_writev), EPERM},
++    {SCMP_SYS (pidfd_getfd), EPERM}
+   };
+   /* Blocklist all but unix, inet, inet6 and netlink */
+   struct
+@@ -2277,6 +2392,8 @@ setup_seccomp (FlatpakBwrap   *bwrap,
+   /* Blocklist the rest */
+   seccomp_rule_add_exact (seccomp, SCMP_ACT_ERRNO (EAFNOSUPPORT), SCMP_SYS (socket), 1, SCMP_A0 (SCMP_CMP_GE, last_allowed_family + 1));
+ 
++  losos_block_protocols (seccomp);
++
+   if (!glnx_open_anonymous_tmpfile_full (O_RDWR | O_CLOEXEC, "/tmp", &seccomp_tmpf, error))
+     return FALSE;
+ 
+@@ -2294,6 +2411,51 @@ setup_seccomp (FlatpakBwrap   *bwrap,
+ }
+ #endif
+ 
++/* LosOS: an app with the network shares the host's network namespace, and an
++ * abstract socket belongs to that and to no folder, so bubblewrap cannot hide
++ * the host's from it. Landlock does. It holds for bubblewrap and all it
++ * starts, and nothing can take it off again. It says nothing about files, for
++ * then the kernel would not let bubblewrap mount.
++ *
++ * This runs between fork and exec too, so it may only make system calls. */
++static gboolean
++losos_landlock (void)
++{
++  struct landlock_ruleset_attr attr = { .scoped = LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET };
++  long abi = syscall (__NR_landlock_create_ruleset, NULL, 0, LANDLOCK_CREATE_RULESET_VERSION);
++  int fd;
++  gboolean done;
++
++  /* A kernel without it: an older one, or one where it is turned off */
++  if (abi < 6)
++    return TRUE;
++
++  fd = syscall (__NR_landlock_create_ruleset, &attr, sizeof attr, 0);
++  if (fd < 0)
++    return FALSE;
++
++  done = prctl (PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0
++         && syscall (__NR_landlock_restrict_self, fd, 0) == 0;
++  close (fd);
++  return done;
++}
++
++static void
++losos_child_setup_cb (gpointer user_data)
++{
++  if (!losos_landlock ())
++    _exit (1);
++  flatpak_bwrap_child_setup_cb (user_data);
++}
++
++static void
++losos_child_setup_inherit_fds_cb (gpointer user_data)
++{
++  if (!losos_landlock ())
++    _exit (1);
++  flatpak_bwrap_child_setup_inherit_fds_cb (user_data);
++}
++
+ /*
+  * @runtime_fd: the /usr for the runtime, or -1 if running with no runtime,
+  *  perhaps to unpack extra-data
+@@ -3999,9 +4161,9 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
+         spawn_flags |= G_SPAWN_DO_NOT_REAP_CHILD;
+ 
+       if (flags & FLATPAK_RUN_FLAG_BACKGROUND)
+-        child_setup = flatpak_bwrap_child_setup_cb;
++        child_setup = losos_child_setup_cb;
+       else
+-        child_setup = flatpak_bwrap_child_setup_inherit_fds_cb;
++        child_setup = losos_child_setup_inherit_fds_cb;
+ 
+       /* Even in the case where we want them closed, we use
+        * LEAVE_DESCRIPTORS_OPEN and close them in the child_setup
+@@ -4063,7 +4225,8 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
+       g_assert (bwrap->envp != NULL);
+       g_assert (bwrap->envp[0] == NULL);
+ 
+-      if (execvpe (flatpak_get_bwrap (), (char **) bwrap->argv->pdata, bwrap->envp) == -1)
++      if (!losos_landlock ()
++          || execvpe (flatpak_get_bwrap (), (char **) bwrap->argv->pdata, bwrap->envp) == -1)
+         {
+           g_set_error_literal (error, G_IO_ERROR, g_io_error_from_errno (errno),
+                                _("Unable to start app"));

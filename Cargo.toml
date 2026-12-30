@@ -33,6 +33,7 @@ members = [
     "src/losos-edge-chain",
     "src/losos-filesd",
     "src/losos-focus",
+    "src/losos-folders",
     "src/losos-gaming",
     "src/losos-hardware",
     "src/losos-home-disks",

@@ -21,7 +21,8 @@ programs all open an app the same way:
 3. It has rootless Podman run a container whose runtime is crun's `krun`.
    crun starts the container's first program as the first program of a
    libkrun machine, with a kernel of its own.
-4. In the machine, `flatpak run` opens the app, under Flatpak's own sandbox.
+4. In the machine, `flatpak run` opens the app, under
+   [Flatpak's own sandbox](flatpak-sandbox.md).
 
 Every other `flatpak` command, such as `install` or `list`, is Flatpak's own.
 

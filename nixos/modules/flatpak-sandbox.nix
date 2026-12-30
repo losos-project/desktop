@@ -1,0 +1,50 @@
+# What every Flatpak app is let do, whatever it asks for
+# (docs/flatpak-sandbox.md). Flatpak's own part of it, the system calls and
+# Landlock, is the patch in nixos/pkgs/flatpak-hardened.nix.
+{ pkgs, ... }:
+
+let
+  # Flatpak reads this before the overrides of the computer and the person,
+  # so theirs win: `flatpak override --user --filesystem=home <app>` gives
+  # one app the home folder back.
+  overrides = (pkgs.formats.ini { }).generate "flatpak-overrides" {
+    Context = {
+      # No file of the person's that they did not pick for the app. Its home
+      # is ~/.var/app/<app>, where what it writes stays.
+      filesystems = "!host:reset;";
+      persistent = ".;";
+      # The whole of a bus, with no proxy between, and the keys to other
+      # computers.
+      sockets = "!session-bus;!system-bus;!ssh-auth;!gpg-agent;";
+    };
+    # Each of these starts programs outside the sandbox, answers for the
+    # person, or has every app's passwords.
+    "Session Bus Policy" = {
+      "org.freedesktop.Flatpak" = "none";
+      "org.freedesktop.impl.portal.PermissionStore" = "none";
+      "org.freedesktop.secrets" = "none";
+      "org.freedesktop.systemd1" = "none";
+    };
+  };
+
+  # One app may not take the whole computer: a fork bomb ends at the first,
+  # and an app that eats memory slows itself down at the second.
+  limits =
+    kind:
+    pkgs.writeText "losos-limits.conf" ''
+      [${kind}]
+      TasksMax=8192
+      MemoryHigh=75%
+    '';
+in
+{
+  environment.etc."flatpak/overrides/global".source = overrides;
+
+  # The units of apps: Flatpak's own, and the desktop's.
+  systemd.packages = [
+    (pkgs.linkFarm "losos-app-limits" {
+      "etc/systemd/user/app-flatpak-.scope.d/losos-limits.conf" = limits "Scope";
+      "etc/systemd/user/app-derisk-.service.d/losos-limits.conf" = limits "Service";
+    })
+  ];
+}

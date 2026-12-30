@@ -91,6 +91,8 @@ in
   # Focus mode: background work waits while a game or an editor runs
   # (docs/focus-mode.md).
   losos-focus = callWithMold ./losos-focus.nix { };
+  # A person's folders as Flatpak apps see them (docs/flatpak-folders.md).
+  losos-folders = callWithMold ./losos-folders.nix { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };
@@ -114,6 +116,20 @@ in
   losos-eid-fetch = final.callPackage ./losos-eid-fetch.nix { };
   # Fetches the Epic Games Launcher, which no image may carry (docs/games-machine.md).
   losos-epic-fetch = final.callPackage ./losos-epic-fetch.nix { };
+  # Flatpak with a stricter sandbox around its apps (docs/flatpak-sandbox.md).
+  flatpak = final.callPackage ./flatpak-hardened.nix { inherit (prev) flatpak; };
+  # It only builds with Flatpak's library and runs nothing of it, so it stays
+  # the build nixpkgs tested, and the cache has.
+  xdg-desktop-portal = prev.xdg-desktop-portal.override { inherit (prev) flatpak; };
+  # Xwayland for X11 apps, listening on its folder's socket alone. The abstract
+  # one, which has no folder, is every app's that has the network, and Flatpak
+  # keeps those from its apps with an error that makes an X11 app give up
+  # before it tries the other (docs/flatpak-sandbox.md).
+  xwayland-satellite = prev.xwayland-satellite.override {
+    xwayland = final.writeShellScriptBin "Xwayland" ''
+      exec ${final.lib.getExe prev.xwayland} "$@" -nolisten local
+    '';
+  };
   # Each Flatpak app in a libkrun machine of its own (docs/app-machines.md).
   losos-app-machine = callWithMold ./losos-app-machine.nix { };
   # The Agent's machine's channels to the desktop, both ends (docs/agent.md).
