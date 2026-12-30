@@ -1,5 +1,5 @@
 diff --git a/common/flatpak-dir.c b/common/flatpak-dir.c
-index 6ccd75c..be8d3be 100644
+index 6ccd75c..1630f97 100644
 --- a/common/flatpak-dir.c
 +++ b/common/flatpak-dir.c
 @@ -281,6 +281,7 @@ struct FlatpakDeploy
@@ -31,20 +31,23 @@ index 6ccd75c..be8d3be 100644
    if (deploy->system_overrides)
      {
        flatpak_context_dump (deploy->system_overrides,
-@@ -3752,6 +3760,31 @@ flatpak_load_override_file (const char *app_id, gboolean user, GError **error)
+@@ -3752,6 +3760,34 @@ flatpak_load_override_file (const char *app_id, gboolean user, GError **error)
    return g_steal_pointer (&overrides);
  }
  
-+/* LosOS: what the image changes in every app's permissions, for apps that one
-+ * person installed too. The overrides of the computer and the person come
++/* LosOS: what the image changes in apps' permissions, in the file NAME of
++ * FOLDER, or of no folder. The overrides of the computer and the person come
 + * after these and win. */
 +static FlatpakContext *
-+losos_load_overrides (GError **error)
++losos_load_overrides (const char *folder,
++                      const char *name,
++                      GError    **error)
 +{
 +  g_autoptr(FlatpakContext) overrides = flatpak_context_new ();
 +  g_autoptr(GKeyFile) metakey = g_key_file_new ();
 +  g_autoptr(GError) my_error = NULL;
-+  g_autofree char *path = g_build_filename (get_config_dir_location (), "overrides", "global", NULL);
++  g_autofree char *path = g_build_filename (get_config_dir_location (), "overrides",
++                                            folder ? folder : "", name, NULL);
 +
 +  if (!g_key_file_load_from_file (metakey, path, G_KEY_FILE_NONE, &my_error))
 +    {
@@ -63,17 +66,38 @@ index 6ccd75c..be8d3be 100644
  gboolean
  flatpak_save_override_keyfile (GKeyFile   *metakey,
                                 const char *app_id,
-@@ -3863,6 +3896,10 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
+@@ -3863,6 +3899,11 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
  
    deploy = flatpak_deploy_new (deploy_dir, ref, metakey, self->repo);
  
-+  deploy->losos_overrides = losos_load_overrides (error);
++  /* For apps that one person installed too */
++  deploy->losos_overrides = losos_load_overrides (NULL, "global", error);
 +  if (deploy->losos_overrides == NULL)
 +    return NULL;
 +
    /* Only load system global overrides for system installed apps */
    if (!self->user)
      {
+@@ -3884,6 +3925,19 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
+       /* Only load system overrides for system installed apps */
+       if (!self->user)
+         {
++          /* LosOS: the image's for one app go by its remote too, which only an
++           * administrator adds. Anyone can publish an app by the same ID. */
++          g_autofree char *origin = flatpak_dir_get_origin (self, ref, cancellable, error);
++          g_autoptr(FlatpakContext) losos_app_overrides = NULL;
++
++          if (origin == NULL)
++            return NULL;
++
++          losos_app_overrides = losos_load_overrides (origin, id, error);
++          if (losos_app_overrides == NULL)
++            return NULL;
++          flatpak_context_merge (deploy->losos_overrides, losos_app_overrides);
++
+           deploy->system_app_overrides = flatpak_load_override_file (id, FALSE, error);
+           if (deploy->system_app_overrides == NULL)
+             return NULL;
 diff --git a/common/flatpak-run.c b/common/flatpak-run.c
 index 0bceca7..70a7be7 100644
 --- a/common/flatpak-run.c
