@@ -8,7 +8,7 @@
 # Flathub's, and losos-flatpak-runtimes replaces it afterwards.
 #
 # derisk and its apps are installed from it for the whole system. The session
-# and the menu keep the image's own.
+# opens the apps from there, and the image's own where that fails.
 #
 # The images are on GHCR. The list of them and their signatures are part of
 # the documentation site (website/flatpak-index.js).
