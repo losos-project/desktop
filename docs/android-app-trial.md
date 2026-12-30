@@ -1,0 +1,55 @@
+# Testing Android apps
+
+`.github/workflows/android-app-trial.yml` installs Android apps in the virtual
+Pixel and opens them, as LosOS does, to say in [the Store](store.md) which
+work.
+
+## What it does
+
+1. `tools/android-app-trial/build` builds two programs on the runner:
+   `losos-catalogues`, which the Store installs apps with, and
+   `android-app-trial`.
+2. `android-app-trial plan` picks the most downloaded apps, half from F-Droid
+   and half from IzzyOnDroid, by the numbers both publish. It divides them
+   among up to five jobs at a time.
+3. Each job sets up a Pixel with the image's own
+   [`android-app-support`](android-apps.md) and opens its apps one after the
+   other, each in its own window. It keeps a picture of each.
+4. The last job puts the results together: `report.md` for people, and
+   `apps.json` for the Store.
+
+An app works if it shows a window with something in it for five seconds, within
+a minute of being opened. Something means that at least one pixel in a thousand
+differs from the most common colour. Otherwise it has problems:
+
+| Reason | What happened |
+| --- | --- |
+| doesn't install | Android refused the file |
+| shows no window | no window came within the minute |
+| shows an empty window | the window stayed one colour |
+| closes by itself | the app ended |
+
+An app that has nothing to open, such as an add-on, counts as not tested. So
+does one whose download failed, and one under which the emulator itself
+crashed twice. A result is for the version that was opened, and a newer
+version is "Not tested yet" again.
+
+"Works" says only that much. Nobody signs in to an app or uses it. An app that
+hides its window from screen recordings, as banks' often do, shows an empty
+window here and on LosOS alike, since the window is a recording of the Pixel's
+display.
+
+Google Play and AppGallery are not asked for apps in bulk. Only the apps named
+in the workflow come from them.
+
+## Running it
+
+It runs every week with 100 apps, on a pull request that changes it with four,
+and by hand with as many as you ask for:
+
+```bash
+gh workflow run android-app-trial.yml -f count=100
+```
+
+The apps are other people's programs. They run inside the Pixel, and the jobs
+that run them have no secret.

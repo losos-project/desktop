@@ -1,0 +1,28 @@
+#!/bin/sh
+# Build android-app-trial and losos-catalogues on a runner into OUT.
+#
+#   tools/android-app-trial/build OUT [test]
+#
+# As in proxy/build.sh, the workspace is cut down to these members: Cargo
+# would first fetch the git dependencies of all the others. Cargo.lock keeps
+# its versions. With `test`, android-app-trial's tests run as well.
+set -eu
+
+out=${1:?usage: tools/android-app-trial/build OUT [test]}
+mkdir -p "$out"
+out=$(CDPATH='' cd -- "$out" && pwd)
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+root=$here/../..
+part=$(mktemp -d)
+mkdir -p "$part/tools/android-app-trial" "$part/src/losos-catalogues"
+sed '/^members = \[$/,/^]$/c members = ["tools/android-app-trial", "src/losos-catalogues"]' \
+  "$root/Cargo.toml" > "$part/Cargo.toml"
+cp "$root/Cargo.lock" "$root/clippy.toml" "$part/"
+cp -R "$here/Cargo.toml" "$here/src" "$part/tools/android-app-trial/"
+cp -R "$root/src/losos-catalogues/Cargo.toml" "$root/src/losos-catalogues/src" "$part/src/losos-catalogues/"
+cd "$part"
+if [ "${2:-}" = test ]; then
+  cargo test --quiet -p android-app-trial >&2
+fi
+cargo build --quiet --release
+cp target/release/android-app-trial target/release/losos-catalogues "$out/"

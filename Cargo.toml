@@ -53,6 +53,7 @@ members = [
     "src/losos-vpn",
     "src/losos-windows-installer",
     "src/puredarwin-apps",
+    "tools/android-app-trial",
 ]
 
 # Clippy's rules for every crate, which takes them with `[lints] workspace =

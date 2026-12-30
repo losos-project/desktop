@@ -1,0 +1,180 @@
+//! Opening one job's apps, one after the other.
+
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+    process::Child,
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+use crate::{
+    Failure,
+    phone::{Install, Phone},
+    result::{Opening, Outcome, Trial},
+    window::Window,
+};
+
+pub struct Stage {
+    phone: Phone,
+    /// What was on it before any of the apps.
+    own: HashSet<String>,
+    /// The folder losos-catalogues writes.
+    lists: PathBuf,
+    out: PathBuf,
+}
+
+/// What has been seen of an app since it was opened.
+#[derive(Default)]
+struct Seen {
+    window: bool,
+    alive: bool,
+    drawn_since: Option<Instant>,
+}
+
+impl Stage {
+    /// An app has this long to show something.
+    const PATIENCE: Duration = Duration::from_secs(60);
+    /// It then has to go on showing something for this long.
+    const STAYS: Duration = Duration::from_secs(5);
+
+    pub fn set(lists: &Path, out: &Path) -> Result<Self, Failure> {
+        fs::create_dir_all(out)?;
+        let phone = Phone::running()?;
+        Ok(Self {
+            own: phone.packages()?,
+            phone,
+            lists: lists.to_owned(),
+            out: out.to_owned(),
+        })
+    }
+
+    /// Tries each app, and writes each result as it comes, so that a job
+    /// that ends early leaves what it knows.
+    pub fn open(&self, apps: &[&str]) -> Result<(), Failure> {
+        for app in apps {
+            let trial = self.persist(app)?;
+            println!("{app} {}: {}", trial.version, trial.outcome().words());
+            fs::write(self.file(app, "json"), serde_json::to_vec_pretty(&trial)?)?;
+        }
+        Ok(())
+    }
+
+    /// The emulator itself crashes now and then, which says nothing of the
+    /// app: the Pixel is started again and the app tried once more.
+    fn persist(&self, app: &str) -> Result<Trial, Failure> {
+        let mut why = String::new();
+        for _ in 0..2 {
+            match self.attempt(app) {
+                Ok(trial) => return Ok(trial),
+                Err(error) => why = format!("the Pixel stopped: {error}"),
+            }
+            eprintln!("{app}: {why}");
+            self.phone.start_again(&self.own)?;
+        }
+        Ok(Trial::untried(app, why))
+    }
+
+    fn file(&self, app: &str, ending: &str) -> PathBuf {
+        self.out.join(format!("{}.{ending}", app.replace('/', "_")))
+    }
+
+    fn attempt(&self, app: &str) -> Result<Trial, Failure> {
+        let since = Instant::now();
+        let mut trial = Trial::new(app);
+        let installed = self.phone.install(app)?;
+        trial.install_seconds = since.elapsed().as_secs();
+        let (outcome, why) = match installed {
+            Install::Done(package) => {
+                trial.version = self.phone.version(&package)?;
+                // One that fails gets a second try, as the phone may have
+                // been busy with the install before.
+                for second in [false, true] {
+                    let opening = self.once(app, &package, second)?;
+                    let opened = opening.outcome == Outcome::Opened;
+                    trial.openings.push(opening);
+                    if opened {
+                        break;
+                    }
+                }
+                self.phone.remove(&package)?;
+                trial.package = package;
+                return Ok(trial);
+            }
+            Install::Refused(why) => {
+                trial.version = self.listed(app).unwrap_or_default();
+                (Outcome::Refused, why)
+            }
+            Install::NotGot(why) => (Outcome::Untested, why),
+        };
+        trial.openings.push(Opening::not(outcome, why));
+        Ok(trial)
+    }
+
+    /// The version that a list has of an app that isn't on the phone.
+    fn listed(&self, app: &str) -> Option<String> {
+        let (source, id) = app.split_once('/')?;
+        let leads = fs::read(self.lists.join(source).join("installers.json")).ok()?;
+        let leads: serde_json::Value = serde_json::from_slice(&leads).ok()?;
+        Some(leads[id]["version"].as_str()?.to_owned())
+    }
+
+    fn once(&self, app: &str, package: &str, second: bool) -> Result<Opening, Failure> {
+        self.phone.forget_log()?;
+        let since = Instant::now();
+        let mut run = Phone::open(package)?;
+        let outcome = self.watch(package, &mut run);
+        let ending = if second { "2.png" } else { "png" };
+        // A picture that can't be taken takes nothing from the result.
+        if let Err(error) = Window::keep(&self.file(app, ending)) {
+            eprintln!("{app}: no picture: {error}");
+        }
+        let said = if outcome == Outcome::Opened {
+            Vec::new()
+        } else {
+            self.phone.said(package)
+        };
+        let _ = run.kill();
+        let _ = run.wait();
+        self.phone.shell(&["am", "force-stop", package])?;
+        Ok(Opening {
+            outcome,
+            seconds: since.elapsed().as_secs(),
+            said,
+        })
+    }
+
+    fn watch(&self, package: &str, run: &mut Child) -> Outcome {
+        let since = Instant::now();
+        let mut seen = Seen::default();
+        while since.elapsed() < Self::PATIENCE + Self::STAYS {
+            sleep(Duration::from_secs(1));
+            let window = Window::of(package);
+            seen.window |= window.is_some();
+            let alive = self.phone.is_alive(package);
+            if seen.alive && !alive {
+                return Outcome::Ended;
+            }
+            seen.alive |= alive;
+            // The desktop's window closes when the app's display is gone.
+            if seen.alive && !matches!(run.try_wait(), Ok(None)) {
+                return Outcome::Ended;
+            }
+            if alive && window.is_some_and(|window| window.drawn()) {
+                let drawn = seen.drawn_since.get_or_insert_with(Instant::now);
+                if drawn.elapsed() >= Self::STAYS {
+                    return Outcome::Opened;
+                }
+            } else {
+                seen.drawn_since = None;
+            }
+        }
+        match (seen.window, seen.alive) {
+            (true, true) => Outcome::Empty,
+            // It was gone before the first look.
+            (true, false) => Outcome::Ended,
+            (false, _) => Outcome::NoWindow,
+        }
+    }
+}
