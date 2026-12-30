@@ -160,7 +160,9 @@ another. The update
 source below reads that file again for each request, so a new choice applies
 from the next update. sysupdate never installs a version older than the one
 running, so moving to a slower cadence keeps the current version until that
-cadence has a newer one. A factory reset forgets the choice.
+cadence has a newer one. A factory reset forgets the choice. derisk's Flatpaks
+follow it [from a remote for each cadence](flatpak-remote.md#channels), at once
+and to older ones too.
 
 ![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
 

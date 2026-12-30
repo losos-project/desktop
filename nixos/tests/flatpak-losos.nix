@@ -44,7 +44,14 @@ in
   nodes.machine =
     { pkgs, ... }:
     {
-      imports = [ ../modules/flatpak-losos.nix ];
+      imports = [
+        ../modules/flatpak-losos.nix
+        ../modules/update-source.nix
+      ];
+      services.losos-update-source.channels = [
+        "nightly"
+        "weekly"
+      ];
       services.flatpak.enable = true;
       losos.flatpak.url = "https://site.invalid/flatpak";
       xdg.portal = {
@@ -66,10 +73,24 @@ in
     with subtest("the remote is there, before Flathub, with its key and signatures"):
         remotes = machine.succeed("flatpak remotes --system --columns=name,priority,url")
         print(remotes)
-        assert remotes.split() == ["losos", "2", "oci+https://site.invalid/flatpak/"], remotes
+        assert remotes.split() == ["losos", "2", "oci+https://site.invalid/flatpak/nightly/"], remotes
         config = machine.succeed("cat /var/lib/flatpak/repo/config")
         assert "xa.signature-lookaside=https://site.invalid/flatpak/signatures" in config, config
         machine.succeed("test -s /var/lib/flatpak/repo/losos.trustedkeys.gpg")
+
+    with subtest("the remote follows the update channel, if the image knows it"):
+        machine.wait_for_unit("flatpak-losos-channel.path")
+        for chosen, followed in [("weekly", "weekly"), ("daily", "nightly")]:
+            machine.succeed(
+                "mkdir -p /var/lib/losos",
+                f"echo {chosen} > /var/lib/losos/update-channel.new",
+                "mv /var/lib/losos/update-channel.new /var/lib/losos/update-channel",
+            )
+            machine.wait_until_succeeds(
+                "flatpak remotes --system --columns=url"
+                f" | grep -qx 'oci+https://site.invalid/flatpak/{followed}/'"
+            )
+        machine.wait_until_succeeds("systemctl is-active flatpak-losos-install.service")
 
     with subtest("no app has more permissions because of it"):
         machine.fail("test -e /var/lib/flatpak/overrides/global")
