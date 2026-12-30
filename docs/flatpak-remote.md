@@ -111,8 +111,14 @@ window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
 `settings`, `store`, `machines`, `android`, `windows`, `macos`, `ios`, `ipados`,
 `watchos`, `terminal` and `agent`. LosOS installs all of them for the whole system
 (`flatpak-losos-install.service`, `losos.flatpak.apps`) and updates them at
-every start and once a day. The session and the menu still use the image's own
-copies, which come first (`nixos/modules/system-first.nix`).
+every start and once a day.
+
+The session opens an app from its Flatpak, so a fix to one arrives without a new
+image. The image's own copy opens it when the Flatpak is missing or ends with an
+error in its first 5 seconds. That copy also opens the System Monitor, which as
+a Flatpak lists the processes of its own sandbox only, and files in folders no
+Flatpak sees, such as `/tmp` and `/etc`. The menu shows the image's entries
+(`nixos/modules/system-first.nix`), and they open the same way.
 
 Some of them work with the computer's own programs: the terminal opens the
 computer's shell, Settings calls `systemctl`. They may talk to
@@ -121,7 +127,6 @@ without a sandbox. The file manager, the editor and others see all your files.
 LosOS takes both from every other app, and
 `nixos/modules/flatpak-losos-permissions.nix` leaves them to these.
 
-- The System Monitor lists the processes of its own sandbox only.
 - `org.derisk.Shell` leaves locking the screen to the desktop around it, and
   apps that only know X11 open outside its window.
 - The login screen, the portal and the services with system rights are not
