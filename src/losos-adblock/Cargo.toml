@@ -27,9 +27,10 @@ ureq = { version = "3", default-features = false, features = ["rustls", "platfor
 listenfd = "1.0.2"
 # The number of a link, for a server's link-local IPv6 address.
 nix = { version = "0.31", default-features = false, features = ["net"] }
-# DNS over HTTPS (doh.rs) speaks TLS itself, with the same rustls, ring and
-# platform verifier ureq already brings, so no crate is added.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# DNS over HTTPS (doh.rs) speaks TLS itself, with the rustls and platform
+# verifier ureq already brings. The cryptography is aws-lc's, because ring has
+# no post-quantum key exchange and rustls deprecated its provider for that.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 
 [lints]
