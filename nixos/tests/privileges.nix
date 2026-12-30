@@ -121,6 +121,15 @@
       machine.fail("runuser -u alice -- losos-edge off")
       machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")
 
+  with subtest("polkit knows an administrator while nscd is away"):
+      # Machines are an administrator's to manage unasked (libvirt.nix).
+      manages = f"pkcheck --action-id org.libvirt.unix.manage --process {alice}"
+      machine.succeed(manages)
+      machine.succeed("systemctl stop nscd.service")
+      machine.succeed(manages)
+      machine.succeed("systemctl start nscd.service")
+      machine.succeed(manages)
+
   with subtest("anyone is told whether an edge is set"):
       # Together and again, as losos-edge-chain clears the file (edge-exit.nix).
       machine.wait_until_succeeds(
