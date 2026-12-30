@@ -1,14 +1,14 @@
 # Backups to a LosOS box
 
 A [LosOS](https://losos.dasmat.us) box is the project's home server. It runs
-LosOS cloud, which answers Nextcloud's apps at `/nextcloud`, and LosOS Git,
-its Git server at `/git/`. Once a day, or as often as the person sets, LosOS
-Desktop backs each person's home up to a box on the local network:
+LosOS cloud, which answers Nextcloud's apps at the box's own address, and
+LosOS Repos, its Git server at `/git/`. Once a day, or as often as the person
+sets, LosOS Desktop backs each person's home up to a box on the local network:
 
-- every Git repository in the home goes to LosOS Git, as a private
+- every Git repository in the home goes to LosOS Repos, as a private
   repository of the person's own;
 - the configs, meaning everything in `~/.config` and the dotfiles in the
-  home itself, go to LosOS Git too, as the history of one private
+  home itself, go to LosOS Repos too, as the history of one private
   repository, `<this computer's name>-config`;
 - everything else goes to their LosOS cloud, under
   `Backups/<this computer's name>/`, and only what changed since the last
@@ -34,11 +34,11 @@ The Backups page is under System in Settings. It has three steps.
    and, if your account has one, your second factor, and approve "LosOS
    Desktop backups". Nothing is typed into Settings. The box then makes
    this computer a LosOS cloud app password, named "LosOS on *computer*"
-   and listed under the account's security settings, and a LosOS Git token
+   and listed under the account's security settings, and a LosOS Repos token
    of the same name with the `write:repository` and `read:user` scopes. A
    second sign-in from the same computer replaces both. LosOS Login's own
    token lasts ten minutes, can only ask for those two credentials, and
-   isn't kept. On a box without LosOS Git, repositories and configs go to
+   isn't kept. On a box without LosOS Repos, repositories and configs go to
    LosOS cloud as plain files with everything else.
 
    A box older than this sign-in can still be signed in to LosOS cloud with
@@ -58,7 +58,7 @@ losos-backup choose mattbox.local
 losos-backup sign-in box  # prints the link and code as JSON, then waits
 # or, one app at a time:
 printf '%s' "$password" | losos-backup sign-in cloud matus
-printf '%s' "$token" | losos-backup sign-in git   # a token from LosOS Git's settings
+printf '%s' "$token" | losos-backup sign-in git   # a token from LosOS Repos' settings
 losos-backup on
 losos-backup every 6      # hours between backups, 1 to 168
 losos-backup run          # now
@@ -106,11 +106,12 @@ link, which Git keeps as it is.
   report says why. A submodule stays the commit it is recorded at. A worktree's
   checkout, which has a `.git` file, is skipped, because its commits are in
   the repository it belongs to. A repository that uses Git LFS has the
-  objects in its `.git/lfs/objects` uploaded too, through LosOS Git's LFS
+  objects in its `.git/lfs/objects` uploaded too, through LosOS Repos' LFS
   batch API with the same token and certificate pin, so its large files are
   on the box and not only their pointers. The box answers for the objects
-  it already has without an upload. A box with LFS turned off in Forgejo
-  makes that repository's line in the report say so.
+  it already has without an upload. A box that takes no LFS
+  objects, as LosOS Repos does not, makes that repository's line in the
+  report say so.
 - The configs are every file under `~/.config` and every file directly in
   the home whose name starts with a dot, such as `.bashrc` and
   `.gitconfig`. They are committed together to `main` of the private
@@ -123,7 +124,7 @@ link, which Git keeps as it is.
   ignore file leaves any out. A repository inside `~/.config`, such as an
   editor's config kept in Git, goes as a repository of its own instead. Dot
   directories in the home, like `~/.ssh` or `~/.local`, are not configs and
-  go to LosOS cloud. The configs go there too until they reach LosOS Git,
+  go to LosOS cloud. The configs go there too until they reach LosOS Repos,
   so if a push fails they are still backed up with the rest.
 - Every other file goes to LosOS cloud at its path under the home, with its
   modification time, whenever its size or time differs from what the last
@@ -177,7 +178,7 @@ directory has no machines and reaches the box by name through resolved's mDNS.
 | `~/.config/losos-backup/secrets.json` | The app password and the token, readable by the person alone |
 | `~/.config/losos-backup/box.pem` | The box's pinned certificate, which git reads as its only CA |
 | `~/.local/state/losos-backup/files.json` | What LosOS cloud has, with each file's size and time |
-| `~/.local/state/losos-backup/repos.json` | The name each repository got in LosOS Git |
+| `~/.local/state/losos-backup/repos.json` | The name each repository got in LosOS Repos |
 | `~/.local/state/losos-backup/config.git` | This computer's copy of the configs' repository |
 | `~/.local/state/losos-backup/last.json` | The last run's report |
 
@@ -188,8 +189,8 @@ they live in whenever its owner is signed out.
 
 > [!NOTE]
 > Signing out of LosOS cloud on the Backups page revokes its app password on
-> the box. Signing out of LosOS Git only forgets the token here: remove it
-> in LosOS Git's settings, or sign in again from this computer to replace it.
+> the box. Signing out of LosOS Repos only forgets the token here: remove it
+> in LosOS Repos' settings, or sign in again from this computer to replace it.
 
 ## Tested
 
@@ -198,7 +199,7 @@ hosts files, a snapshot of uncommitted work, and that a repository which names
 programs in every way Git has is backed up whole without one of them running.
 `nixos/tests/backup.nix` boots
 a box with Nextcloud and Forgejo at the paths a LosOS box serves LosOS cloud
-and LosOS Git from, behind a certificate made the way the box makes its own.
+and LosOS Repos from, behind a certificate made the way the box makes its own.
 It also boots a desktop that chooses the box and signs in to both apps, with a
 password and with a token made on the box. The desktop backs up a home with a
 large file, a cache, configs and a repository with uncommitted work. It then
@@ -208,4 +209,4 @@ repeats this through a hosts file written the way the relay writes it, and
 finally checks that a run is skipped once no machine names the box.
 `nixos/tests/losos-box.nix` does it against a real LosOS box: the desktop
 signs in with a code that a browser approves on the box's LosOS Login, and
-its home reaches LosOS Cloud and its repository LosOS Git.
+its home reaches LosOS Cloud and its repository LosOS Repos.

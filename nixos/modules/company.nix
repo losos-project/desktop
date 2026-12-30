@@ -104,7 +104,7 @@ in
   };
 
   # The company's Mesh CI jobs for this computer: `runs-on: [losos-desktop,
-  # <this computer>]` in a workflow of the box's LosOS Git
+  # <this computer>]` in a workflow of the box's LosOS Repos
   # (src/losos-login-bridge/src/manage.rs). It asks the box for work with
   # the same token and runs only the fixed losos/desktop-* steps: status,
   # update, reboot, channel, lock and unlock. It runs while a token exists;

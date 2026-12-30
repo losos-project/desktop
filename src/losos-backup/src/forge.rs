@@ -1,6 +1,5 @@
-//! LosOS Git, the box's Git server at `/git/`: a private repository per
-//! repository in the home, and the push. Its API has Forgejo's shapes for
-//! what this uses, so a box still on Forgejo answered the same.
+//! LosOS Repos, the box's Git server at `/git/`: a private repository per
+//! repository in the home, and the push. [`api`] asks it for both.
 //!
 //! Each repository's branches and tags are pushed as they are, forced, and
 //! a branch deleted at home is deleted on the box, so the box's copy is a
@@ -24,15 +23,16 @@
 
 use std::path::Path;
 
-use serde_json::{json, Value};
-
 use crate::{boxes::Route, encode_segment, Error};
 
+mod api;
 mod configs;
 mod git;
 mod lfs;
 mod names;
 mod push;
+
+use api::Api;
 
 pub(crate) use git::{git, git_bytes, ident};
 pub use names::{repo_name, Names};
@@ -40,38 +40,26 @@ pub use names::{repo_name, Names};
 /// The branch uncommitted work is pushed to.
 pub const UNCOMMITTED: &str = "losos-backup/uncommitted";
 
-/// LosOS Git's address on `box_name`.
+/// LosOS Repos' address on `box_name`.
 #[must_use]
 pub fn base(box_name: &str) -> String {
     format!("https://{box_name}/git")
 }
 
 // There was a sign-in with a name and password here, which asked Forgejo
-// for a token. LosOS Git, which replaced Forgejo on the box, takes no
+// for a token. LosOS Repos, which replaced Forgejo on the box, takes no
 // passwords: the token comes from LosOS Login's sign-in (`crate::login`),
-// or is made in LosOS Git's own settings and checked by `check_token`.
+// or is made in LosOS Repos' own settings and checked by `check_token`.
 
-/// The account `token` belongs to, which also says LosOS Git took it.
+/// The account `token` belongs to, which also says LosOS Repos took it.
 ///
 /// # Errors
 /// When the box cannot be reached, refuses the token or names no account.
 pub fn check_token(agent: &ureq::Agent, base: &str, token: &str) -> Result<String, Error> {
-    let user: Value = agent
-        .get(&format!("{base}/api/v1/user"))
-        .set("Authorization", &format!("token {token}"))
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::Status(401 | 403, _) => Error::new("LosOS Git did not accept that token."),
-            e => Error::from(e),
-        })?
-        .into_json()?;
-    user.get("login")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .ok_or_else(|| Error::new("LosOS Git did not say whose token it is."))
+    Api::new(agent, base, token).login()
 }
 
-/// A person's account in LosOS Git.
+/// A person's account in LosOS Repos.
 pub struct Forge<'a> {
     agent: &'a ureq::Agent,
     route: &'a Route,
@@ -107,27 +95,7 @@ impl<'a> Forge<'a> {
     /// # Errors
     /// When the box cannot be reached or refuses to make it.
     pub fn ensure(&self, name: &str, description: &str) -> Result<(), Error> {
-        let auth = format!("token {}", self.token);
-        let repo = format!(
-            "{}/api/v1/repos/{}/{}",
-            self.base,
-            encode_segment(&self.user),
-            encode_segment(name)
-        );
-        match self.agent.get(&repo).set("Authorization", &auth).call() {
-            Ok(_) => return Ok(()),
-            Err(ureq::Error::Status(404, _)) => {}
-            Err(e) => return Err(e.into()),
-        }
-        self.agent
-            .post(&format!("{}/api/v1/user/repos", self.base))
-            .set("Authorization", &auth)
-            .send_json(json!({
-                "name": name,
-                "private": true,
-                "description": description,
-            }))?;
-        Ok(())
+        Api::new(self.agent, &self.base, &self.token).ensure(&self.user, name, description)
     }
 
     /// The repository's clone URL.

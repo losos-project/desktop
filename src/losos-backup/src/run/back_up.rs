@@ -41,7 +41,7 @@ pub(super) fn back_up(
     let cert_file = paths.cert_file();
     let mut forge = None;
     let mut stopped = None;
-    // The configs first, to their repository in LosOS Git: only once they
+    // The configs first, to their repository in LosOS Repos: only once they
     // are there do they leave LosOS cloud's share, so a failed push leaves
     // them with the rest rather than nowhere.
     if let Some((account, token)) = git {

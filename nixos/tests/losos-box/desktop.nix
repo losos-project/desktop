@@ -1,21 +1,20 @@
 # The desktop in the real box test (../losos-box.nix): a person's session with
 # the backups module, losos-boxes, the losos client and a keychain. `src` is the
-# box's own tree.
-{ src }:
+# box's own tree, `desktopPkgs` the packages the OS ships.
+{ src, desktopPkgs }:
 
 { pkgs, lib, ... }:
 {
   imports = [
     ../../modules/backup.nix
     # The box's own browser for VM tests, which signs in to LosOS
-    # Login and presses Accept on the consent page as matus would.
+    # Login and presses Allow on its page as matus would.
     (import "${src}/nix/tests/screens" { inherit pkgs; }).browser
   ];
-  # Only the programs this test needs, and what they are built from.
+  # Only the programs this test needs.
   nixpkgs.overlays = [
-    (final: prev: {
-      inherit (import ../../pkgs final prev)
-        losos-workspace
+    (_: _: {
+      inherit (desktopPkgs)
         losos
         losos-boxes
         losos-backup

@@ -17,7 +17,7 @@ in
     enable = true;
     package = pkgs.nextcloud33;
     # Its own vhost on loopback; the front one below carries it at
-    # /nextcloud as the box does.
+    # its root, where a box answers Nextcloud's apps.
     hostName = "nextcloud.internal";
     config = {
       dbtype = "sqlite";
@@ -27,7 +27,6 @@ in
       trusted_proxies = [ "127.0.0.1" ];
       overwritehost = boxName;
       overwriteprotocol = "https";
-      overwritewebroot = "/nextcloud";
     };
   };
   services.forgejo = {
@@ -54,8 +53,8 @@ in
       sslCertificate = "${cert}/box.crt";
       sslCertificateKey = "${cert}/box.key";
       locations."/setup/".alias = "${cert}/setup/";
-      locations."/nextcloud/" = {
-        proxyPass = "http://127.0.0.1:8080/";
+      locations."/" = {
+        proxyPass = "http://127.0.0.1:8080";
         extraConfig = ''
           client_max_body_size 512M;
           proxy_request_buffering off;

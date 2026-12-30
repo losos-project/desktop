@@ -47,9 +47,9 @@ pub struct Report {
     pub failed: u64,
     /// The first of those, each with why.
     pub failures: Vec<String>,
-    /// Repositories pushed to LosOS Git.
+    /// Repositories pushed to LosOS Repos.
     pub repos: u64,
-    /// Config files in LosOS Git's configs repository after the run, or 0
+    /// Config files in LosOS Repos' configs repository after the run, or 0
     /// when they went to LosOS cloud with the rest.
     pub configs: u64,
     /// Whether the run committed a change to them.

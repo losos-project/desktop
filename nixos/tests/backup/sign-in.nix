@@ -1,5 +1,5 @@
 # The backup test's sign-in (../backup.nix): the box chosen, then LosOS cloud
-# and LosOS Git.
+# and LosOS Repos.
 {
   boxName,
   cloudPassword,
@@ -14,10 +14,10 @@
       ).strip()
       assert fingerprint == expected, (fingerprint, expected)
 
-  with subtest("signing in to LosOS cloud with a password and to LosOS Git with a token"):
+  with subtest("signing in to LosOS cloud with a password and to LosOS Repos with a token"):
       desktop.fail("su - alice -c 'printf wrong | losos-backup sign-in cloud alice'")
       alice("printf ${cloudPassword} | losos-backup sign-in cloud alice")
-      # LosOS Git takes no passwords: a token made in its settings.
+      # LosOS Repos takes no passwords: a token made in its settings.
       token = box.succeed(
           "su -s /bin/sh forgejo -c '${forgejo} --work-path /var/lib/forgejo"
           " --config /var/lib/forgejo/custom/conf/app.ini admin user generate-access-token"

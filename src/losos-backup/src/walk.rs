@@ -4,9 +4,9 @@
 //! which on this OS mostly point into the Nix store. Nextcloud cannot hold
 //! a link, so each is listed with its target ([`Tree::links`]), and the
 //! list goes to LosOS cloud as one file a restore can make them again
-//! from; a config that is a link goes to LosOS Git as one, which git holds. A directory holding a `.git` directory, or a bare repository,
-//! is a repository: it goes to LosOS Git and the walk does not go into it.
-//! The configs ([`is_config`]) go to LosOS Git as well, when there is an
+//! from; a config that is a link goes to LosOS Repos as one, which git holds. A directory holding a `.git` directory, or a bare repository,
+//! is a repository: it goes to LosOS Repos and the walk does not go into it.
+//! The configs ([`is_config`]) go to LosOS Repos as well, when there is an
 //! account there. Every other regular file goes to LosOS cloud, apart from what can be
 //! fetched or rebuilt again ([`EXCLUDED`], any `node_modules`, and any
 //! directory tagged with a `CACHEDIR.TAG`, which cargo's `target`, ccache

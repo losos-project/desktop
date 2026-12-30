@@ -1,4 +1,4 @@
-//! The names repositories get in LosOS Git.
+//! The names repositories get in LosOS Repos.
 
 use std::collections::{BTreeMap, BTreeSet};
 
