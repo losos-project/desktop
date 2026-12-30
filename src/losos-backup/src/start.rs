@@ -99,7 +99,7 @@ impl Start {
     /// Whether polkit lets this person manage machines without a password.
     fn granted() -> bool {
         Command::new("pkcheck")
-            .args(["--action-id", "org.libvirt.unix.manage", "--process"])
+            .args(["--action-id", "org.losos.machines.manage", "--process"])
             .arg(std::process::id().to_string())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
