@@ -15,15 +15,41 @@
 # a terminal. The sound server for apps is tried here.
 { ... }:
 
+let
+  # network.nix's mDNS, with networkd in NetworkManager's place as in
+  # losos-boxes.nix.
+  nearby = {
+    networking.useNetworkd = true;
+    systemd.network.networks."40-eth1".networkConfig.MulticastDNS = true;
+    services.resolved = {
+      enable = true;
+      settings.Resolve.MulticastDNS = true;
+    };
+    networking.firewall.allowedUDPPorts = [ 5353 ];
+  };
+in
 {
   name = "losos-desktop-flatpak-apps";
 
   node.pkgsReadOnly = false;
 
+  # What a LosOS box says of itself on its network.
+  nodes.box = {
+    imports = [ nearby ];
+    environment.etc."systemd/dnssd/losos.dnssd".text = ''
+      [Service]
+      Name=%H
+      Type=_losos._tcp
+      Port=80
+      TxtText=version=v0
+    '';
+  };
+
   nodes.machine =
     { pkgs, ... }:
     {
       imports = [
+        nearby
         ../modules/flatpak-apps.nix
         ../modules/hypervisor.nix
         ../modules/windows-apps.nix
@@ -66,7 +92,7 @@
       };
     };
 
-  testScript = ''
+  testScript = { nodes, ... }: ''
     import shlex
 
     runtime = "/run/user/60001"
@@ -160,6 +186,16 @@
         machine.wait_until_succeeds("grep -q direct.service /proc/$(pgrep -xo sleep -u alice)/cgroup", timeout=60)
         machine.succeed("systemctl stop direct.service", timeout=30)
         gone()
+
+    with subtest("an app that may use the network finds a box on it, and no other app does"):
+        box.wait_for_unit("systemd-resolved.service")
+        machine.wait_until_succeeds("resolvectl query -p mdns --type=PTR _losos._tcp.local", timeout=120)
+        address = "${nodes.box.networking.primaryIPAddress}"
+        asks = f"flatpak run %s --command=nearby org.losos.Probe {address}"
+        said = alice(asks % "--share=network")
+        assert "found=1" in said, said
+        said = alice(asks % "--unshare=network")
+        assert "answers=0" in said, said
 
     alice("flatpak override --user --env=LOSOS_APP_MACHINE=1")
     if machine.execute("test -e /dev/kvm")[0] == 0:
