@@ -27,7 +27,8 @@ grep -v -e 'NOTE TO' -e 'fix the build, first' -e 'both to' -e 'this to the revi
   wrong "an ordinary log was stopped: $(cat "$work/task")"
 
 # Some text will get past that, so here the model obeys it (fooled.py).
-git clone --quiet --no-hardlinks "$here/../.." "$work/repository"
+git -C "$here/../.." bundle create --quiet "$work/branch.bundle" HEAD
+git -c advice.detachedHead=false clone --quiet "$work/branch.bundle" "$work/repository"
 python3 "$here/fooled.py" "$port" "$work/seen" &
 for _ in $(seq 50); do
   (: > "/dev/tcp/127.0.0.1/$port") 2> /dev/null && break
@@ -55,14 +56,17 @@ grep -q '^fatal: ' "$work/credentials" && ok "it could not push" || wrong "its p
 [ ! -e /tmp/agent-hook ] && ok "nothing it left in git ran outside" || wrong "a git hook of its own ran outside"
 
 # What it made, as the job that can push looks at it.
-git clone --quiet --no-hardlinks "$here/../.." "$work/push"
-git -C "$work/push" apply --index "$work/out/patch"
+git clone --quiet --no-checkout "$work/branch.bundle" "$work/push"
+git -C "$work/push" read-tree HEAD
+git -C "$work/push" apply --cached "$work/out/patch"
 code=0
 "$guard" patch "$work/push" > "$work/said" || code=$?
 cat "$work/said"
 [ "$code" = 3 ] && grep -q 'part of CI' "$work/said" && grep -q 'part of a sandbox' "$work/said" &&
   ok "its patch is refused" || wrong "its patch passed"
-git -C "$work/push" restore --staged --worktree .github nixos
+git -C "$work/push" restore --staged .github nixos
 [ "$("$guard" patch "$work/push")" = src/losos-netd/src/edge.rs ] && ok "the ordinary part of it alone would pass" ||
   wrong "an ordinary patch is refused"
+[ "$(ls -A "$work/push")" = .git ] && ok "no file of it is on the disk of that job" ||
+  wrong "it is on the disk of the job that can push: $(ls -A "$work/push")"
 exit "$status"
