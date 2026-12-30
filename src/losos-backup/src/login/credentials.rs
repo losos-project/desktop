@@ -69,8 +69,8 @@ pub fn parse(reply: &Value) -> Credentials {
     };
     Credentials {
         cloud: one("cloud", "appPassword"),
-        git: one("git", "token"),
-        git_off: reply.get("gitOff").and_then(Value::as_bool) == Some(true),
+        git: one("repos", "token"),
+        git_off: reply.get("reposOff").and_then(Value::as_bool) == Some(true),
         problems: reply
             .get("problems")
             .and_then(Value::as_array)
@@ -91,19 +91,19 @@ mod tests {
     fn reads_both_credentials_or_one() {
         let both = parse(&json!({
             "cloud": {"user": "notshared", "appPassword": "a-b-c", "path": "/remote.php/dav/files/notshared/"},
-            "git": {"user": "notshared", "token": "t0k", "path": "/git/"},
+            "repos": {"user": "notshared", "token": "t0k", "path": "/repos/"},
         }));
         assert_eq!(both.cloud.unwrap().user, "notshared");
         assert_eq!(both.git.unwrap().secret, "t0k");
         let one = parse(&json!({
             "cloud": {"user": "ada", "appPassword": "x"},
-            "git": null,
-            "gitOff": true,
+            "repos": null,
+            "reposOff": true,
         }));
         assert!(one.git.is_none() && one.git_off);
         let refused = parse(&json!({
             "cloud": null,
-            "git": {"user": "ada", "token": "t"},
+            "repos": {"user": "ada", "token": "t"},
             "problems": ["LosOS Cloud could not be reached."],
         }));
         assert!(refused.cloud.is_none());
