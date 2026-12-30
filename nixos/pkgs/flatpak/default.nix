@@ -10,4 +10,5 @@ rec {
     runtime = flatpakRuntime;
   };
   losos-flatpak-publish = import ./publish-script.nix { inherit pkgs; };
+  losos-flatpak-app-results = import ./app-results-script.nix { inherit pkgs; };
 }

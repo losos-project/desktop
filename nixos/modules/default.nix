@@ -46,6 +46,7 @@
     ./android-apps.nix
     ./flatpak-apps.nix
     ./flatpak-losos.nix
+    ./flatpak-app-results.nix
     ./games-machine.nix
     ./danube-machine.nix
     # Security keys and smart card readers, lent to the machines.

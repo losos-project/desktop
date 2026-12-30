@@ -141,6 +141,7 @@ in
   inherit (import ./flatpak { pkgs = final; })
     flatpakHardenedMalloc
     flatpakRuntime
+    losos-flatpak-app-results
     losos-flatpak-mirror
     losos-flatpak-publish
     ;

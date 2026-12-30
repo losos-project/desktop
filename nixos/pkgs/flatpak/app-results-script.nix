@@ -1,0 +1,52 @@
+# losos-flatpak-app-results FILE REPO: what came of opening the apps in CI
+# (docs/app-trial.md) as the runtime org.losos.AppResults in the ostree
+# repository REPO. The Store reads apps.json from it.
+#
+# The jobs before this one ran strangers' programs, and what this makes gets
+# LosOS's signature. So FILE is only read, and has to be exactly what
+# app-trial writes: IDs, versions, and one of three reasons.
+{ pkgs }:
+
+pkgs.writeShellApplication {
+  name = "losos-flatpak-app-results";
+  runtimeInputs = with pkgs; [
+    flatpak
+    jq
+    coreutils
+  ];
+  text = ''
+    file=''${1:?apps.json} repo=''${2:?repository} id=org.losos.AppResults
+    if [ "$(stat -c %s "$file")" -gt 2000000 ]; then
+      echo "$file is larger than 2 MB" >&2
+      exit 1
+    fi
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    export HOME="$work" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
+
+    mkdir -p "$work/runtime/usr" "$work/runtime/files"
+    if ! jq -ceSs '
+      def result:
+        type == "object" and (keys - ["version", "why", "works"] == [])
+        and (.version | type == "string" and test("\\A[^\\p{C}]{1,100}\\z"))
+        and (.works | type == "boolean")
+        and (if .works then has("why") | not
+          else .why | IN("shows an empty window", "shows no window", "closes by itself") end);
+      if length != 1 then empty else .[0] end
+      | if type == "object" and keys == ["apps"]
+          and (.apps | type == "object" and length > 0)
+          and all(.apps | keys[]; test("\\A[A-Za-z0-9_.-]{1,255}\\z"))
+          and all(.apps[]; result)
+        then . else empty end' "$file" > "$work/runtime/usr/apps.json"; then
+      echo "$file is not what app-trial writes" >&2
+      exit 1
+    fi
+    cat > "$work/runtime/metadata" <<END
+    [Runtime]
+    name=$id
+    runtime=$id/x86_64/stable
+    sdk=$id/x86_64/stable
+    END
+    flatpak build-export --runtime --arch=x86_64 "$repo" "$work/runtime" stable
+  '';
+}
