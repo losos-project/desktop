@@ -1,8 +1,8 @@
 # iOS app support (apple-systems.nix, docs/apple-systems.md) in a real session
 # of derisk's: a card says what Apple's licence allows, and Cancel fetches
 # nothing. A system that is set up starts in its own network and sandbox, its
-# screen opens in a window, and Stop ends it. tvOS starts beside its graphics
-# host, which draws with the processor here.
+# screen opens in a window, and Stop ends it. tvOS and macOS start beside their
+# graphics host, which draws with the processor here.
 #
 # Nothing of Apple's is here. The setup ends where the download would start,
 # and the system is a program of our own that calls Apple's kernel and draws
@@ -23,6 +23,10 @@
         "test-tv".source = import ./apple-systems {
           inherit pkgs;
           device = "AppleTV14,1";
+        };
+        "test-mac".source = import ./apple-systems {
+          inherit pkgs;
+          device = "MacBookAir10,1";
         };
       };
 
@@ -117,17 +121,18 @@
         retry(lambda _: state() == "off", timeout_seconds=120)
         machine.fail("pgrep -u alice -f launchd")
 
-    with subtest("tvOS draws through its graphics host"):
-        place("/etc/test-tv", f"{SHARE}/tvos-app-support")
-        support("tvos", "start")
-        assert state("tvos") == "running", state("tvos")
-        log = wait_until_it_draws("tvos")
-        machine.succeed(f"{log} | grep -q 'gpu-host: listening on'", "pgrep -u alice gpu-host")
-        machine.succeed(f"{SESSION} --unit=television tvos-app-support screen")
-        machine.sleep(20)
-        machine.succeed("systemctl is-active television.service")
-        machine.screenshot("television")
-        support("tvos", "stop")
-        machine.fail("pgrep -u alice gpu-host")
+    for system, program in [("tvos", "tv"), ("macos-arm64", "mac")]:
+        with subtest(f"{system} draws through its graphics host"):
+            place(f"/etc/test-{program}", f"{SHARE}/{system}-app-support")
+            support(system, "start")
+            assert state(system) == "running", state(system)
+            log = wait_until_it_draws(system)
+            machine.succeed(f"{log} | grep -q 'gpu-host: listening on'", "pgrep -u alice gpu-host")
+            machine.succeed(f"{SESSION} --unit={program} {system}-app-support screen")
+            machine.sleep(20)
+            machine.succeed(f"systemctl is-active {program}.service")
+            machine.screenshot(program)
+            support(system, "stop")
+            machine.fail("pgrep -u alice gpu-host")
   '';
 }

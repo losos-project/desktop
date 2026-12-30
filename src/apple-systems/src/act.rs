@@ -10,6 +10,7 @@ use std::{
 use crate::{
     installer::Installer,
     kernel::Kernel,
+    mac_apps::MacApps,
     places::Places,
     screen::Screen,
     setup::Setup,
@@ -61,6 +62,7 @@ impl Act {
             Self::Start => Self::start(system, &places),
             Self::Stop => Self::stop(system),
             Self::Screen => Self::screen(system, &places),
+            Self::Install(image) if system.is_mac() => MacApps::of(&places).install(&image),
             Self::Install(file) => Installer::of(&places).install(system, &file),
             Self::OpenUrl(url) => Installer::of(&places).open(system, &url),
             Self::Prepare => Setup::of(system).run(),

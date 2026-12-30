@@ -29,8 +29,8 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir $out
     cd assets
-    cp -r LICENSE NOTICES.txt audio daemons daemons-tv gamepad gpu-watch \
-      hooks-ios hooks-tvos $out/
+    cp -r LICENSE NOTICES.txt audio audio-mac daemons daemons-mac daemons-tv \
+      gamepad gpu-mac gpu-watch hooks-ios hooks-tvos $out/
     runHook postInstall
   '';
 
