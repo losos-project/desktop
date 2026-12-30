@@ -35,8 +35,8 @@ as_person() {
 start() {
   umask 022
   nix profile add --option extra-substituters "" \
-    nixpkgs#systemd nixpkgs#dbus nixpkgs#shadow nixpkgs#util-linux nixpkgs#procps nixpkgs#kmod
-  local systemd dbus cgroup own tool
+    nixpkgs#systemd nixpkgs#dbus nixpkgs#shadow nixpkgs#util-linux nixpkgs#procps nixpkgs#kmod nixpkgs#socat
+  local systemd dbus cgroup own tool resolver
   systemd=$(dirname "$(dirname "$(realpath "$programs/systemctl")")")
   dbus=$(dirname "$(dirname "$(realpath "$programs/dbus-daemon")")")
 
@@ -60,6 +60,13 @@ start() {
   # What udev opens to every account.
   for tool in /dev/kvm /dev/fuse /dev/net/tun; do
     [ ! -e "$tool" ] || chmod 0666 "$tool"
+  done
+
+  # Apps ask systemd-resolved's address for names. The container's own
+  # resolver is on loopback too, but at another one.
+  resolver=$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)
+  for tool in UDP TCP; do
+    nohup "$programs/socat" "$tool-LISTEN:53,bind=127.0.0.53,fork,reuseaddr" "$tool:$resolver:53" > /dev/null 2>&1 &
   done
 
   mkdir -p /etc/dbus-1
