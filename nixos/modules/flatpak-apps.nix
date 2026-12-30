@@ -1,13 +1,14 @@
-# Flatpak on a PC: its apps are installed on the host and each runs in a
-# machine of its own (docs/app-machines.md). `flatpak` here is
-# losos-app-machine's, which opens an app in a libkrun machine and hands
-# every other command to Flatpak. Flatpak writes a plain `flatpak` into the
-# launchers it makes, and /run/current-system/sw/bin/flatpak into D-Bus
-# services, so this one command is what opens an app from anywhere.
+# Flatpak on a PC: its apps are installed on the host, and each runs under
+# Flatpak's own sandbox with less than it asks for, or in a libkrun machine
+# where the person wants one (docs/app-machines.md). `flatpak` here is
+# losos-app-machine's, which opens an app so and hands every other command
+# to Flatpak. Flatpak writes a plain `flatpak` into the launchers it makes,
+# and /run/current-system/sw/bin/flatpak into D-Bus services, so this one
+# command is what opens an app from anywhere.
 #
 # Rootless Podman, which starts the machines, is windows-apps.nix's.
 #
-# An app that may use sound has a sound server of the machines' own: the
+# An app that may use sound has a sound server of the apps' own: the
 # person's loads modules, writes files and opens ports for whoever connects
 # (flatpak-sound.conf, flatpak-sound-access.lua).
 #
@@ -52,6 +53,11 @@ in
   # Ahead of Flatpak's own, which services.flatpak installs.
   environment.systemPackages = [ (lib.hiPrio pkgs.losos-app-machine.flatpak) ];
 
+  # The sandboxes an app starts through Flatpak's portal, as Chromium's tabs
+  # are, belong where the app is and not in the host's network.
+  systemd.user.services.flatpak-portal.environment.FLATPAK =
+    "${pkgs.losos-app-machine.flatpak}/libexec/flatpak-for-portal";
+
   # An app's own secret, which it locks its passwords with. The keyring says
   # it is for GNOME alone, so without this no app has the portal. The
   # portal machine sets every other portal in this file. Without it,
@@ -68,7 +74,7 @@ in
   # Where losos-app-machine looks for it (src/losos-app-machine/src/person.rs).
   # Without it, apps are silent.
   systemd.user.sockets.losos-app-machine-sound = lib.mkIf pipewire.pulse.enable {
-    description = "Sound for apps in machines of their own";
+    description = "Sound for Flatpak apps";
     unitConfig.ConditionUser = "!root";
     wantedBy = [ "sockets.target" ];
     socketConfig = {
@@ -78,7 +84,7 @@ in
     };
   };
   systemd.user.services.losos-app-machine-sound = lib.mkIf pipewire.pulse.enable {
-    description = "Sound for apps in machines of their own";
+    description = "Sound for Flatpak apps";
     unitConfig.ConditionUser = "!root";
     requires = [ "losos-app-machine-sound.socket" ];
     bindsTo = [ "pipewire.service" ];

@@ -71,6 +71,19 @@ impl Permissions {
         asks && !self.lists("devices", "!dri")
     }
 
+    /// Whether it knows X11 and nothing else, or wants it as well.
+    pub fn x11(&self) -> bool {
+        let sockets = |name| self.lists("sockets", name);
+        sockets("x11") || (sockets("fallback-x11") && !sockets("wayland"))
+    }
+
+    /// Whether the person wants it in a machine of its own:
+    /// `flatpak override --user --env=LOSOS_APP_MACHINE=1 <app>`.
+    pub fn machine(&self) -> bool {
+        self.values("Environment")
+            .any(|(name, value)| name == "LOSOS_APP_MACHINE" && value == "1")
+    }
+
     /// The desktop's services it may talk to.
     pub fn services(&self) -> impl Iterator<Item = &'static str> {
         let allowed = |service: &Service| {
@@ -88,7 +101,7 @@ impl Permissions {
     }
 
     /// The keys and values of one group.
-    fn values(&self, group: &str) -> impl Iterator<Item = (&str, &str)> {
+    pub fn values(&self, group: &str) -> impl Iterator<Item = (&str, &str)> {
         let header = format!("[{group}]");
         self.text
             .lines()
@@ -121,6 +134,26 @@ mod tests {
         };
         assert!(of("all;").graphics());
         assert!(!of("!dri;all;").graphics());
+    }
+
+    #[test]
+    fn x11_is_for_apps_that_use_it() {
+        let of = |sockets| Permissions {
+            text: format!("[Context]\nsockets={sockets}\n"),
+        };
+        assert!(of("x11;wayland;").x11());
+        assert!(of("fallback-x11;").x11());
+        assert!(!of("wayland;fallback-x11;").x11());
+    }
+
+    #[test]
+    fn a_machine_is_what_the_person_asks_for() {
+        let of = |value| Permissions {
+            text: format!("[Context]\n\n[Environment]\nLOSOS_APP_MACHINE={value}\n"),
+        };
+        assert!(of("1").machine());
+        assert!(!of("0").machine());
+        assert!(!of("1").x11());
     }
 
     #[test]
