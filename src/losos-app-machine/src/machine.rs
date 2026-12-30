@@ -80,6 +80,7 @@ impl Machine<'_> {
             hold: hold.as_ref().map(Hold::pasta),
         };
         let mut podman = self.podman(walls, &ports);
+        let has_card = card.is_some();
         if let Some(card) = card {
             card.describe(&instance.card())?;
             podman.args(card.options(&instance.card()));
@@ -94,6 +95,8 @@ impl Machine<'_> {
             .args([&root.folder, &program])
             .args(["guest", &format!("{}:{}", self.person.uid, self.person.gid)])
             .arg(Port::list(&ports))
+            // Whether the app asks for the card or not.
+            .args(has_card.then_some("--device=dri"))
             .args(arguments)
             .spawn()
             .into_diagnostic()
