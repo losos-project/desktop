@@ -112,8 +112,8 @@ Linux privilege escalation bugs have gone through it.
 - `kernel.unprivileged_bpf_disabled = 1`. nixpkgs' kernel already starts with
   unprivileged BPF off, through `BPF_UNPRIV_DEFAULT_OFF`, which is the value
   2, and root may turn that back on. The value 1 cannot be undone until the
-  next boot. Every BPF user in the image, such as systemd's cgroup filters
-  and libvirt, runs as root.
+  next boot. Every BPF user in the image, such as systemd's cgroup filters,
+  runs as root.
 - `net.core.bpf_jit_harden = 2` blinds the constants in every JIT-compiled
   program, root's included, so a program cannot plant chosen machine code in
   executable kernel memory. That attack is called JIT spraying. The value 1

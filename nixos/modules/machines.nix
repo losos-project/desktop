@@ -9,7 +9,7 @@
 #
 # Templates live under share/losos/machines, on XDG_DATA_DIRS, where derisk's
 # Machines app looks for them, and `losos-machine create --image` takes them
-# from there into libvirt's default pool. They are in /usr, covered by its
+# from there among the machines' disks. They are in /usr, covered by its
 # verity hash like the rest of the OS, so a template is exactly what the
 # release built; an update brings a new one, which new machines are made
 # from while machines made earlier keep the template they were made from.
@@ -41,9 +41,9 @@ let
   tools = import ./machines-tools.nix { inherit lib pkgs; };
 
   # qcow2, compressed: the raw image is as large as a machine's whole disk,
-  # and all but the store in it is empty. libvirt reads a compressed qcow2
-  # as a backing file like any other, and losos-machine uploads it into the
-  # pool as it is.
+  # and all but the store in it is empty. QEMU reads a compressed qcow2
+  # as a backing file like any other, and losos-machine has it copied among
+  # the machines' disks as it is.
   #
   # Beside each, <name>.apps: the apps the guest has when it is new, as its
   # own `losos-guest-run --list` would print them, read from the system

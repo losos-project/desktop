@@ -1,4 +1,4 @@
-//! The power button, libvirt's way to ask the machine to shut down.
+//! The power button, the host's way to ask the machine to shut down.
 
 use std::io::Read;
 use std::path::PathBuf;
@@ -11,7 +11,7 @@ use super::files::read;
 use super::{shutdown, Shared};
 
 /// Reads the power button and powers the machine off when it is pressed,
-/// which is how libvirt asks a machine to shut down.
+/// which is how the host asks a machine to shut down.
 pub fn power_button(shared: &Shared) {
     loop {
         let device = std::fs::read_dir("/sys/class/input")

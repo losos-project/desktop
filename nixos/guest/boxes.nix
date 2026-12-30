@@ -13,7 +13,7 @@
 
 let
   # The boxes are found by mDNS, which this machine cannot do itself: it
-  # does none (common.nix), and libvirt's NAT would keep its multicast off
+  # does none (common.nix), and the host's NAT would keep its multicast off
   # the host's LAN anyway. So losos-boxes browses through the host's
   # resolved, which does mDNS on every network the host is on: it asks the
   # host's relay on vsock port 7351, which passes it to resolved's Varlink
