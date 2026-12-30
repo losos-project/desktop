@@ -3,9 +3,10 @@
 
 use std::process::{Command, Stdio};
 
+use losos_machine_leases::Leases;
+
 use super::changes::{add, forget};
 use super::{BRIDGE, TABLE};
-use crate::domain::is_mac;
 
 /// The current port-to-MAC map, as nftables prints it.
 pub fn port_macs(listing: &str) -> Vec<(String, String)> {
@@ -34,7 +35,7 @@ pub fn port_macs(listing: &str) -> Vec<(String, String)> {
                 if let (Some(port), Some(mac)) = (port, mac) {
                     let port = port.trim().trim_matches('"');
                     let mac = mac.trim().to_ascii_lowercase();
-                    if crate::domain::is_port(port) && is_mac(&mac) {
+                    if crate::domain::is_port(port) && Leases::is_mac(&mac) {
                         owners.push((port.to_owned(), mac));
                     }
                 }

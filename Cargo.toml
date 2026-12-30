@@ -50,6 +50,7 @@ members = [
     "src/losos-login-pam",
     "src/losos-machine",
     "src/losos-machine-labels",
+    "src/losos-machine-leases",
     "src/losos-netd",
     "src/losos-peripherals",
     "src/losos-portal",
