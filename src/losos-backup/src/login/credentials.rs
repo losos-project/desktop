@@ -67,10 +67,13 @@ pub fn parse(reply: &Value) -> Credentials {
             secret: doc.get(secret)?.as_str()?.to_owned(),
         })
     };
+    // LosOS Repos was LosOS Git before v0.9.
     Credentials {
         cloud: one("cloud", "appPassword"),
-        git: one("repos", "token"),
-        git_off: reply.get("reposOff").and_then(Value::as_bool) == Some(true),
+        git: one("repos", "token").or_else(|| one("git", "token")),
+        git_off: ["reposOff", "gitOff"]
+            .iter()
+            .any(|key| reply.get(key).and_then(Value::as_bool) == Some(true)),
         problems: reply
             .get("problems")
             .and_then(Value::as_array)

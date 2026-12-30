@@ -1,6 +1,5 @@
 //! LosOS Repos, the box's Git server at `/git/`: a private repository per
-//! repository in the home, and the push. Its API has Forgejo's shapes for
-//! what this uses, so a box still on Forgejo answered the same.
+//! repository in the home, and the push. [`api`] asks it for both.
 //!
 //! Each repository's branches and tags are pushed as they are, forced, and
 //! a branch deleted at home is deleted on the box, so the box's copy is a
@@ -24,15 +23,16 @@
 
 use std::path::Path;
 
-use serde_json::{json, Value};
-
 use crate::{boxes::Route, encode_segment, Error};
 
+mod api;
 mod configs;
 mod git;
 mod lfs;
 mod names;
 mod push;
+
+use api::Api;
 
 pub(crate) use git::{git, git_bytes, ident};
 pub use names::{repo_name, Names};
@@ -56,21 +56,7 @@ pub fn base(box_name: &str) -> String {
 /// # Errors
 /// When the box cannot be reached, refuses the token or names no account.
 pub fn check_token(agent: &ureq::Agent, base: &str, token: &str) -> Result<String, Error> {
-    let user: Value = agent
-        .get(&format!("{base}/api/v1/user"))
-        .set("Authorization", &format!("token {token}"))
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::Status(401 | 403, _) => {
-                Error::new("LosOS Repos did not accept that token.")
-            }
-            e => Error::from(e),
-        })?
-        .into_json()?;
-    user.get("login")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .ok_or_else(|| Error::new("LosOS Repos did not say whose token it is."))
+    Api::new(agent, base, token).login()
 }
 
 /// A person's account in LosOS Repos.
@@ -109,27 +95,7 @@ impl<'a> Forge<'a> {
     /// # Errors
     /// When the box cannot be reached or refuses to make it.
     pub fn ensure(&self, name: &str, description: &str) -> Result<(), Error> {
-        let auth = format!("token {}", self.token);
-        let repo = format!(
-            "{}/api/v1/repos/{}/{}",
-            self.base,
-            encode_segment(&self.user),
-            encode_segment(name)
-        );
-        match self.agent.get(&repo).set("Authorization", &auth).call() {
-            Ok(_) => return Ok(()),
-            Err(ureq::Error::Status(404, _)) => {}
-            Err(e) => return Err(e.into()),
-        }
-        self.agent
-            .post(&format!("{}/api/v1/user/repos", self.base))
-            .set("Authorization", &auth)
-            .send_json(json!({
-                "name": name,
-                "private": true,
-                "description": description,
-            }))?;
-        Ok(())
+        Api::new(self.agent, &self.base, &self.token).ensure(&self.user, name, description)
     }
 
     /// The repository's clone URL.
