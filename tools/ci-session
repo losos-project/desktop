@@ -35,8 +35,8 @@ as_person() {
 start() {
   umask 022
   nix profile add --option extra-substituters "" \
-    nixpkgs#systemd nixpkgs#dbus nixpkgs#shadow nixpkgs#util-linux nixpkgs#procps nixpkgs#kmod
-  local systemd dbus cgroup own tool
+    nixpkgs#systemd nixpkgs#dbus nixpkgs#shadow nixpkgs#util-linux nixpkgs#procps nixpkgs#kmod nixpkgs#socat
+  local systemd dbus cgroup own tool resolver
   systemd=$(dirname "$(dirname "$(realpath "$programs/systemctl")")")
   dbus=$(dirname "$(dirname "$(realpath "$programs/dbus-daemon")")")
 
@@ -62,6 +62,13 @@ start() {
     [ ! -e "$tool" ] || chmod 0666 "$tool"
   done
 
+  # Apps ask systemd-resolved's address for names. The container's own
+  # resolver is on loopback too, but at another one.
+  resolver=$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)
+  for tool in UDP TCP; do
+    nohup "$programs/socat" "$tool-LISTEN:53,bind=127.0.0.53,fork,reuseaddr" "$tool:$resolver:53" > /dev/null 2>&1 &
+  done
+
   mkdir -p /etc/dbus-1
   # Without the line by which it includes the file it is copied to.
   sed '/>\/etc\/dbus-1\/session\.conf</d' "$dbus/share/dbus-1/session.conf" > /etc/dbus-1/session.conf
@@ -75,9 +82,14 @@ start() {
   cgroup=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
   own=$cgroup/user.slice/user-$uid.slice/user@$uid.service
   mkdir -p "$cgroup/init.scope" "$own/steps"
-  while read -r tool; do
-    { echo "$tool" > "$cgroup/init.scope/cgroup.procs"; } 2> /dev/null || true # it ended
-  done < "$cgroup/cgroup.procs"
+  # The daemon and what the job left may start others meanwhile.
+  for _ in $(seq 100); do
+    while read -r tool; do
+      { echo "$tool" > "$cgroup/init.scope/cgroup.procs"; } 2> /dev/null || true # it ended
+    done < "$cgroup/cgroup.procs"
+    { echo +memory > "$cgroup/cgroup.subtree_control"; } 2> /dev/null && break
+    sleep 0.1
+  done
   for tool in $(cat "$cgroup/cgroup.controllers"); do
     echo "+$tool" | tee "$cgroup"{,/user.slice,"/user.slice/user-$uid.slice"}/cgroup.subtree_control > /dev/null
   done

@@ -11,8 +11,9 @@ pub struct Size {
 }
 
 impl Size {
-    /// Half the computer's memory and as many processors as it has, up to
-    /// 8 of each: what a browser or an editor takes without squeezing it.
+    /// Half the computer's memory, up to 4 GiB, and as many processors as it
+    /// has, up to 8. The machine's kernel keeps a list of all of the memory it
+    /// could have, so each GiB more costs 18 MiB from the start.
     pub fn for_an_app() -> Self {
         let memory = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
         Self::on(available_parallelism().map_or(2, usize::from), &memory)
@@ -26,7 +27,7 @@ impl Size {
             .unwrap_or(4 << 20);
         Self {
             cpus: processors.clamp(1, 8),
-            mebibytes: (kibibytes / 1024 / 2).clamp(1024, 8192),
+            mebibytes: (kibibytes / 1024 / 2).clamp(1024, 4096),
         }
     }
 }
@@ -50,7 +51,7 @@ mod tests {
             of(32, 64 << 20),
             Size {
                 cpus: 8,
-                mebibytes: 8192
+                mebibytes: 4096
             }
         );
         assert_eq!(

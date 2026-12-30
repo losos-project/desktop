@@ -213,10 +213,13 @@ folders, which the host opens without following links. `Print` would send the
 file's bytes. Those do have the host read what a machine says, so each needs
 more care than the secret.
 
-An app's machine may use up to half the memory, 8 GiB at most, and up to 8
+An app's machine may use up to half the memory, 4 GiB at most, and up to 8
 processors. The memory is a limit. The host gives a part of it only when the
-machine first touches it, 2 MiB at a time where it can: at 4 KiB at a time,
-an app's window took longer to open the more memory its machine could have.
+machine first touches it, and gets back what the machine frees. It gives 2 MiB
+at a time where it can: at 4 KiB at a time a calculator's window takes 1.9 s
+to open, not 1.2 s. A higher limit costs memory in every machine, whose kernel
+keeps a list of all it could have: a calculator that waits takes 356 MiB with
+4 GiB and 431 MiB with 8 GiB.
 
 ## KVM
 
