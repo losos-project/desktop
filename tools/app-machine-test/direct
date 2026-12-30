@@ -75,11 +75,17 @@ app_does play | grep -qx played && ok "it plays sound" || wrong "it could not pl
 flatpak --user override --reset "$app"
 
 flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
+app_x11=$!
 if until_window; then
   sleep 2
   grim "$OUT/x11.png"
+  # The sandbox refuses an app such names, and libxcb gives up at them.
+  names=$(nsenter --preserve-credentials --user --net --target="$(cat "$XDG_RUNTIME_DIR/losos-app-machine/$app_x11/inside")" cat /proc/net/unix)
+  [[ $names == *Num* && $names != *@/tmp/.X11-unix* ]] && ok "no X server has a name in its network" || wrong "the names in its network: $names"
   ok "an app that only knows X11 has a window"
-  closes $!
+  closes "$app_x11"
+  sleep 1
+  pgrep -u "$(id -u)" -l 'Xwayland|xwayland-satel' && wrong "its X server outlives it" || ok "its X server ends with it"
 else
   wrong "no window for X11: $(tail -n 30 "$OUT/x11.log")"
 fi
