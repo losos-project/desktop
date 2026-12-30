@@ -35,6 +35,16 @@
   # put into PureDarwin.
   puredarwin-apps = callWithMold ./puredarwin-apps.nix { };
   puredarwin-predeploy = final.callPackage ./puredarwin-predeploy.nix { };
+  # PureDarwin's end of vsock on this PC. It stopped for good when a program
+  # here gave up before PureDarwin had answered; the patch ends that one
+  # connection instead. Without `backend_vsock`, which passes connections on
+  # to another vsock: PureDarwin's go to a socket file, and that option's
+  # tests need a kernel module that a builder may not have.
+  vhost-device-vsock = prev.vhost-device-vsock.overrideAttrs (old: {
+    cargoBuildNoDefaultFeatures = true;
+    cargoCheckNoDefaultFeatures = true;
+    patches = (old.patches or [ ]) ++ [ ../patches/vhost-device-vsock-closed-early.patch ];
+  });
   macos-app-support = final.callPackage ./macos-app-support.nix { };
   # iOS, iPadOS and watchOS (apple-systems.nix), without a virtual machine.
   apple-systems = callWithMold ./apple-systems { };
