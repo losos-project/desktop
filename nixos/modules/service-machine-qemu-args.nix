@@ -2,8 +2,8 @@
 # Its system call filter, QEMU's own beside systemd's, denies it new processes
 # and privileges.
 {
-  config,
   lib,
+  pkgs,
   card,
 }:
 machine:
@@ -19,7 +19,7 @@ let
 in
 lib.concatLists [
   [
-    "${config.virtualisation.libvirtd.qemu.package}/bin/qemu-system-x86_64"
+    "${pkgs.qemu_kvm}/bin/qemu-system-x86_64"
     "-name"
     machine.name
     "-nodefaults"

@@ -2,7 +2,7 @@
 # Platform by tools/flatpak-runtime (export.nix says why each piece is
 # staged the way it is): Flathub's runtime carries what Flathub's apps
 # need, and this closure is what LosOS adds on top of the mirror — the
-# hardened allocator every app is linked against, QEMU, libvirt and their
+# hardened allocator every app is linked against, QEMU and its
 # helpers so an app granted /dev/kvm can run machines, and Inter, the
 # interface font derisk and GPUI look up by name.
 { pkgs }:
@@ -14,7 +14,7 @@ let
   # The part of the runtime that is ours, merged over the mirrored
   # Flathub Platform by tools/flatpak-runtime: what Flathub's apps need is
   # Flathub's, and what LosOS adds is this closure — the hardened allocator,
-  # QEMU and libvirt so an app may run machines, and the interface font
+  # QEMU so an app may run machines, and the interface font
   # derisk looks up by name. Staged under $out/usr with the runtime's
   # RUNPATH (/usr/lib only: these programs are the runtime's own).
   mkRuntimeOverlay =
@@ -72,9 +72,7 @@ mkRuntimeOverlay {
   pkgsList = with pkgs; [
     graphene-hardened-malloc
     qemu_kvm
-    libvirt
     swtpm
-    dnsmasq
     inter
     bash
     coreutils

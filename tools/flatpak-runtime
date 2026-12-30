@@ -5,7 +5,7 @@
 # What Flathub's apps need is Flathub's runtime: org.freedesktop.Platform
 # is downloaded from Flathub, its tree becomes the staging, and LosOS's
 # overlay (.#flatpakRuntimeOverlay, nixos/pkgs/flatpak/runtime.nix) is
-# merged over it — the hardened allocator, QEMU and libvirt for the apps
+# merged over it — the hardened allocator, QEMU for the apps
 # that run machines, Inter. The patch, such as it is:
 #
 #   * the ID and version stay Flathub's (org.freedesktop.Platform//25.08):

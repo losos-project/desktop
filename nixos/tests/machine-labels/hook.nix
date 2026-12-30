@@ -1,8 +1,10 @@
 # What the machine-labels test checks of the hook itself (../machine-labels.nix):
-# cards it never named, machines that stop, and libvirt running it.
+# cards it never named, machines that stop, and a machine's unit running it.
 { internetAddress, lan }:
 
 ''
+  keeper = "busctl --timeout=120 call org.losos.Machines /org/losos/Machines org.losos.Machines"
+
   with subtest("a card no hook named is red"):
       reaches("unknown", "${internetAddress}")
       not_reaches("unknown", "${lan}")
@@ -44,32 +46,32 @@
           )
           machine.wait_until_succeeds(binding, timeout=10)
 
-  with subtest("libvirt runs the hook for a real machine"):
+  with subtest("a real machine's unit runs the hook"):
       machine.succeed(
           "cat > /tmp/idle.xml <<'EOF'\n"
-          "<domain type='qemu'><name>idle</name><memory unit='MiB'>64</memory><vcpu>1</vcpu>"
+          "<domain type='kvm'><name>idle</name><memory unit='MiB'>64</memory><vcpu>1</vcpu>"
           "<metadata><pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>"
           "<pm:label>purple</pm:label></pm:machine></metadata>"
-          "<os><type arch='x86_64'>hvm</type></os>"
+          "<os><type arch='x86_64' machine='q35'>hvm</type></os>"
           "<devices><interface type='network'><source network='default'/><model type='virtio'/></interface>"
-          "<graphics type='vnc' autoport='yes' listen='127.0.0.1'/></devices></domain>\n"
+          "</devices></domain>\n"
           "EOF",
-          "virsh define /tmp/idle.xml",
-          "virsh start idle",
+          f"{keeper} Define s \"$(cat /tmp/idle.xml)\"",
+          f"{keeper} Start s idle",
       )
-      port = machine.succeed("virsh domiflist idle | awk '/default/ {print $1}'").strip()
+      port = machine.succeed("grep -o 'vnet[0-9a-f]*' /run/losos-machines/idle.xml | head -n 1").strip()
       machine.wait_until_succeeds(f"nft list set bridge losos-machine-labels purple | grep -q '\"{port}\"'", timeout=60)
       machine.succeed(f"nft list set bridge losos-machine-labels trusted | grep -q '\"{port}\"'")
       # Reloading puts the running machines back, and nothing else.
       machine.succeed("systemctl reload losos-machine-labels")
       machine.succeed(f"nft list set bridge losos-machine-labels purple | grep -q '\"{port}\"'")
       machine.fail("nft list set bridge losos-machine-labels blue | grep -q lab-blue")
-      machine.succeed("virsh destroy idle")
+      machine.succeed(f"{keeper} PowerOff s idle")
       machine.wait_until_fails(f"nft list set bridge losos-machine-labels purple | grep -q '\"{port}\"'", timeout=60)
 
   with subtest("a removed table is back with the next machine"):
       machine.succeed("nft delete table bridge losos-machine-labels")
-      machine.succeed("virsh start idle")
+      machine.succeed(f"{keeper} Start s idle")
       machine.wait_until_succeeds("nft list set bridge losos-machine-labels purple | grep -q vnet", timeout=60)
-      machine.succeed("virsh destroy idle")
+      machine.succeed(f"{keeper} PowerOff s idle")
 ''

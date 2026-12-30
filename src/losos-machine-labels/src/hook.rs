@@ -1,4 +1,4 @@
-//! libvirt's hook: the changes for one machine starting or stopping.
+//! The hook: the changes for one machine starting or stopping.
 
 use std::io::Read;
 
@@ -8,7 +8,7 @@ use miette::IntoDiagnostic;
 use crate::lock::{advance_generation, with_lock};
 use crate::{domain, nft};
 
-/// Serializes a lifecycle update without making libvirt wait on a lock while
+/// Serializes a lifecycle update without making a machine wait on a lock while
 /// the sync command is reading domain definitions.
 pub(super) fn hook(operation: &str) -> miette::Result<()> {
     if !matches!(

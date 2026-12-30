@@ -38,7 +38,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = args.first().map(String::as_str);
     // The daemon logs to the console, which is the machine's serial port
-    // and so libvirt's log on the host; a call's stderr is its caller's.
+    // and so its unit's journal on the host; a call's stderr is its caller's.
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| {
             EnvFilter::new(match command {
