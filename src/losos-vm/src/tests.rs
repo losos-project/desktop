@@ -65,10 +65,13 @@ fn refused(class: &str, description: &str) -> Vec<Value> {
     vec![json!({ "error": { "class": class, "desc": description } })]
 }
 
-const CARD: Card = Card {
-    port: "vnet-tor",
-    mac: "52:54:00:4c:1e:03",
-};
+fn port() -> &'static str {
+    "vnet-tor"
+}
+
+fn card() -> Card<'static> {
+    Card::new(port(), "52:54:00:4c:1e:03")
+}
 
 #[test]
 fn a_card_goes_into_the_first_free_port() {
@@ -86,7 +89,7 @@ fn a_card_goes_into_the_first_free_port() {
         ],
     );
     let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
-    monitor.plug_card(CARD).expect("a free port");
+    monitor.plug_card(card()).expect("a free port");
     drop(monitor);
     assert_eq!(
         qemu.commands(),
@@ -99,21 +102,21 @@ fn a_card_that_is_in_is_left_alone() {
     let qemu = Qemu::that_says(
         "again",
         vec![vec![
-            json!({ "return": [{ "name": CARD.port, "type": "child" }] }),
+            json!({ "return": [{ "name": port(), "type": "child" }] }),
         ]],
     );
     let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
-    monitor.plug_card(CARD).expect("nothing to do");
+    monitor.plug_card(card()).expect("nothing to do");
     drop(monitor);
     assert_eq!(qemu.commands(), ["qom-list"]);
 }
 
 #[test]
 fn a_card_is_out_once_the_machine_lets_go() {
-    let gone = json!({ "event": "DEVICE_DELETED", "data": { "device": CARD.port } });
+    let gone = json!({ "event": "DEVICE_DELETED", "data": { "device": port() } });
     let qemu = Qemu::that_says("out", vec![vec![json!({ "return": {} }), gone], done()]);
     let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
-    monitor.unplug_card(CARD.port).expect("it lets go");
+    monitor.unplug_card(port()).expect("it lets go");
     drop(monitor);
     assert_eq!(qemu.commands(), ["device_del", "netdev_del"]);
 }
@@ -123,7 +126,7 @@ fn a_card_that_is_gone_is_out() {
     let missing = || refused("DeviceNotFound", "Device 'vnet-tor' not found");
     let qemu = Qemu::that_says("gone", vec![missing(), missing()]);
     let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
-    monitor.unplug_card(CARD.port).expect("nothing to do");
+    monitor.unplug_card(port()).expect("nothing to do");
 }
 
 #[test]

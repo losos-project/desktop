@@ -14,22 +14,34 @@ use crate::{Error, Monitor, Result};
 /// that is this machine's user's.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Card<'a> {
-    /// The host's port, by which the card is unplugged again too.
-    pub port: &'a str,
-    /// Its MAC address, which the machine knows it by.
-    pub mac: &'a str,
+    port: &'a str,
+    mac: &'a str,
+}
+
+impl<'a> Card<'a> {
+    /// The card on the host's port `port`, by which it is unplugged again
+    /// too, with the MAC address `mac`, which the machine knows it by.
+    #[must_use]
+    pub fn new(port: &'a str, mac: &'a str) -> Card<'a> {
+        Card { port, mac }
+    }
 }
 
 /// A device on one of the host's USB ports.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct UsbDevice {
-    /// The bus it is on.
-    pub bus: u32,
-    /// Its number there, which a device plugged in again does not get.
-    pub number: u32,
+    bus: u32,
+    number: u32,
 }
 
 impl UsbDevice {
+    /// The device with the number `number` on the bus `bus`. One that is
+    /// plugged in again gets another number.
+    #[must_use]
+    pub fn new(bus: u32, number: u32) -> UsbDevice {
+        UsbDevice { bus, number }
+    }
+
     fn id(self) -> String {
         format!("usb-{}-{}", self.bus, self.number)
     }
