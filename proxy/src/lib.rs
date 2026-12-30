@@ -19,13 +19,6 @@
 //!   patched GTK and Qt. `/build-cache/<name>/<arch>/<part>` serves one
 //!   part, so CI rounds and any other builder fetch them here without a
 //!   GHCR login, and with the same names CI pushes them under.
-//! * **A Flatpak remote.** CI pushes the patched Platform runtime and
-//!   every app the image ships as OCI images (`flatpak:<app>-<arch>`, in
-//!   the desktop's and derisk's packages). `/flatpak/` serves them as a
-//!   Flatpak OCI remote: an index built from the images' labels
-//!   (`flatpak.rs`), and a registry for their manifests and blobs by
-//!   digest. The remote outranks Flathub's, so the runtime's ID
-//!   resolves here first (docs/flatpak-remote.md).
 //! * **The active-user count.** `POST /ping` is what each signed-in user's
 //!   `losos-ping` timer sends once a day (`nixos/modules/ping.nix`): a
 //!   per-user id already hashed with the month, and the architecture. The
@@ -50,7 +43,6 @@
 
 #[cfg(target_arch = "wasm32")]
 mod abi;
-mod flatpak;
 mod names;
 mod narinfo;
 mod ping;
