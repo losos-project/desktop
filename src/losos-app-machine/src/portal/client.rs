@@ -1,7 +1,6 @@
 //! A client of the machine's portal bus.
 
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::num::NonZeroU32;
@@ -9,12 +8,10 @@ use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, PoisonError};
-use std::thread;
-use std::time::Duration;
 
 use zbus::message::{Flags, Type};
 
-use super::{NAME, as_call, for_app, signal};
+use super::{Caller, NAME, as_call, for_app, signal};
 use crate::auth::Auth;
 use crate::files::Files;
 use crate::message::Message;
@@ -26,23 +23,28 @@ pub struct Client {
     from_bus: UnixStream,
     serial: AtomicU32,
     pending: Mutex<HashMap<u32, Sender<Message>>>,
+    /// Whose connection it is, to the portal.
+    caller: Option<Caller>,
 }
 
 impl Client {
-    /// Connects, says Hello, and asks for the portal's signals.
-    pub fn connect() -> io::Result<Self> {
+    /// Connects as the program at the other end of `app`, says Hello, and
+    /// asks for the portal's signals.
+    pub fn connect(app: &UnixStream) -> io::Result<Self> {
         let path = super::bus().ok_or_else(|| io::Error::other("no folder for the portal bus"))?;
-        Self::of(Self::dial(&path)?)
+        let (caller, bus) = Caller::connect(app, &path)?;
+        let mut client = Self::of(bus)?;
+        client.caller = Some(caller);
+        Ok(client)
     }
 
     pub(crate) fn of(bus: UnixStream) -> io::Result<Self> {
-        #[cfg(test)]
-        bus.set_read_timeout(Some(Duration::from_secs(2)))?;
         let client = Self {
             to_bus: bus.try_clone()?,
             from_bus: bus,
             serial: AtomicU32::new(3),
             pending: Mutex::new(HashMap::new()),
+            caller: None,
         };
         client.auth()?;
         client.hello()?;
@@ -71,6 +73,9 @@ impl Client {
                 let _ = signal(session, &message);
             }
         }
+        // Whoever waits for a reply learns that none comes.
+        let mut pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
+        pending.clear();
     }
 
     /// Sends `message` to the portal and, unless it asked for none, its reply.
@@ -99,28 +104,14 @@ impl Client {
         Ok(session.write_message(&for_app(&header, &reply, dest)?)?)
     }
 
-    fn dial(path: &std::path::Path) -> io::Result<UnixStream> {
-        let mut last = io::Error::from(io::ErrorKind::NotFound);
-        for _ in 0..50 {
-            match UnixStream::connect(path) {
-                Ok(bus) => return Ok(bus),
-                Err(error) if recoverable(&error) => last = error,
-                Err(error) => return Err(error),
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
-        Err(last)
-    }
-
     fn auth(&self) -> io::Result<()> {
-        let uid = rustix::process::getuid().as_raw();
-        let hex: String = uid.to_string().bytes().fold(String::new(), |mut hex, b| {
-            let _ = write!(hex, "{b:02x}");
-            hex
-        });
         let mut bus = &self.to_bus;
-        bus.write_all(format!("\0AUTH EXTERNAL {hex}\r\n").as_bytes())?;
-        if !Self::line(&self.from_bus)?.starts_with(b"OK ") {
+        // The bus is to look itself: it runs among the person's users, where
+        // the number is another than here.
+        bus.write_all(b"\0AUTH EXTERNAL\r\nDATA\r\n")?;
+        if Self::line(&self.from_bus)? != b"DATA\r\n"
+            || !Self::line(&self.from_bus)?.starts_with(b"OK ")
+        {
             return Err(io::Error::other("the portal bus refused us"));
         }
         bus.write_all(b"NEGOTIATE_UNIX_FD\r\n")?;
@@ -191,10 +182,3 @@ impl Client {
 }
 
 const TWO: NonZeroU32 = NonZeroU32::new(2).unwrap();
-
-fn recoverable(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-    )
-}
