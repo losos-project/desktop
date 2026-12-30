@@ -43,7 +43,7 @@ called `agent-<user>`, which has only these:
 | The person's files | Only what they pick in the [portal machine](portal-machine.md)'s dialog, such as a project's folder. The machine gets a copy, and what the Agent saves goes back. Drives come through the [files machine](files-machine.md) and network shares through the shares machine, as they do for every machine. Nothing of the host's is shared with it. |
 | The desktop's tools | The tools channel, which passes on only the requests `derisk mcp` offers. |
 | Web links | The tools channel, which opens `http` and `https` links in the person's browser on the desktop. Files are never opened there. |
-| The network | One card on libvirt's `default` network, behind the host's NAT, and so behind the network machine when there is one. |
+| The network | One card on the machines' network, `virbr0`, behind the host's NAT, and so behind the network machine when there is one. |
 
 It is a service machine: the host boots it from its own store, so it is part
 of the image, updates with it, and doesn't show in the Machines app. Projects,
