@@ -5056,6 +5056,13 @@ name = "losos-proxy"
 version = "0.1.0"
 
 [[package]]
+name = "losos-proxy-wasm"
+version = "0.1.0"
+dependencies = [
+ "losos-proxy",
+]
+
+[[package]]
 name = "losos-report"
 version = "0.1.0"
 dependencies = [
