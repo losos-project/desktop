@@ -133,7 +133,7 @@ impl Guest {
             }
             System::Windows | System::Macos => self.tell(&["send".as_ref(), package])?,
             System::Ios | System::Ipados | System::Tvos => {
-                self.tell(&["install".as_ref(), package])?
+                self.tell(&["install".as_ref(), package])?;
             }
         }
         self.show()
