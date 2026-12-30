@@ -1,0 +1,27 @@
+# Render Blueprint for this project's public Nix cache address
+# (docs/binary-cache.md). It runs LosOS's tools/ghcr-cache, unchanged, from
+# LosOS's repository, on the package this project's CI pushes store paths to.
+# LosOS's own render.yaml does the same for LosOS's package.
+services:
+  - type: web
+    name: losos-desktop-ghcr-cache
+    runtime: docker
+    plan: free
+    region: frankfurt
+    repo: https://github.com/dasmatus/losos
+    branch: main
+    dockerfilePath: ./tools/ghcr-cache/Dockerfile
+    dockerContext: .
+    healthCheckPath: /nix-cache-info
+    buildFilter:
+      paths:
+        - tools/ghcr-cache/**
+        - tools/ghcr-cache-core/**
+        - Cargo.toml
+        - Cargo.lock
+    envVars:
+      - key: LOSOS_GHCR_CACHE
+        value: ghcr.io/losos-project/desktop/nix-cache
+      # A download comes from GHCR's storage, not through the free plan's CPU.
+      - key: LOSOS_GHCR_CACHE_REDIRECT
+        value: "1"
