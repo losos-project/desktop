@@ -81,6 +81,8 @@ in
   };
   # Each Flatpak app in a libkrun machine of its own (docs/app-machines.md).
   losos-app-machine = callWithMold ./losos-app-machine.nix { };
+  # The terminal's container (docs/terminal-container.md).
+  losos-terminal = callWithMold ./losos-terminal.nix { };
   # The Agent's machine's channels to the desktop, both ends (docs/agent.md).
   losos-agent-machine = callWithMold ./losos-agent-machine.nix { };
   # The host's way into its service machines: `nmcli` on the host runs in
