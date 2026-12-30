@@ -1,21 +1,22 @@
-//! The machine in libvirt: its definition as this host makes it now, and
-//! `virsh`.
+//! The machine as this host makes it now, and who keeps it.
 
 use std::path::Path;
-use std::process::Command;
 
 use losos_gaming::domain::{self, Os, Screen, Spec};
-use losos_gaming::{defined, host};
-use miette::{bail, miette, IntoDiagnostic, WrapErr};
+use losos_gaming::host;
+use losos_machines::{Keeper, Kept};
+use miette::{bail, miette, IntoDiagnostic};
 
 use super::card::BOUND;
 
 /// `start`, `ready` and `screen`: defines the machine again, changed as
 /// `command` asks.
 pub(super) fn redefine(sys: &Path, command: &str, args: &[String]) -> miette::Result<()> {
-    let metadata = virsh(&["metadata", domain::NAME, domain::NAMESPACE])
-        .wrap_err("there is no gaming machine; `losos-gaming create` makes one")?;
-    let recorded = domain::recorded(&metadata);
+    let kept = Kept::default()
+        .definition(domain::NAME)
+        .into_diagnostic()?
+        .ok_or_else(|| miette!("there is no gaming machine; `losos-gaming create` makes one"))?;
+    let recorded = domain::recorded(&kept);
     let os = recorded.os.unwrap_or(Os::Windows);
     let mut screen = recorded.screen.unwrap_or(Screen::LookingGlass);
     let mut installing = recorded.installing.unwrap_or(false);
@@ -33,20 +34,21 @@ pub(super) fn redefine(sys: &Path, command: &str, args: &[String]) -> miette::Re
         _ => {}
     }
     let media = if installing {
-        installed_media()
+        installed_media()?
     } else {
         Vec::new()
     };
     define(&spec(sys, os, screen, installing, media)?)?;
     if command == "ready" {
-        for volume in installed_media() {
-            let _ = virsh(&["vol-delete", "--pool", "default", &volume]);
+        let keeper = keeper()?;
+        for disk in installed_media()? {
+            keeper.delete_disk(&disk).into_diagnostic()?;
         }
     }
     if command == "start" {
-        virsh(&["start", domain::NAME])?;
+        keeper()?.start(domain::NAME).into_diagnostic()?;
         if installing && os == Os::Linux {
-            println!("Started. Ubuntu sets itself up and powers off, which takes a while; `virt-viewer gaming` shows it. Then `losos-gaming ready`, and `losos-gaming start` again.");
+            println!("Started. Ubuntu sets itself up and powers off, which takes a while; the Machines app shows it. Then `losos-gaming ready`, and `losos-gaming start` again.");
         } else if screen == Screen::Monitor {
             println!("Started. Both Ctrl keys at once move the keyboard and pointer between the machine and the desktop.");
         }
@@ -80,20 +82,19 @@ pub(super) fn print_xml(sys: &Path, args: &[String]) -> miette::Result<()> {
     Ok(())
 }
 
-/// The CD volumes `create` uploaded.
-fn installed_media() -> Vec<String> {
-    let list = virsh(&["vol-list", "--pool", "default", "--name"]).unwrap_or_default();
-    let mut media: Vec<String> = list
-        .lines()
-        .map(str::trim)
+/// The CDs `create` copied in.
+fn installed_media() -> miette::Result<Vec<String>> {
+    let disks = keeper()?.disks().into_diagnostic()?;
+    let mut media: Vec<String> = disks
+        .into_iter()
+        .map(|(name, _)| name)
         .filter(|v| {
             v.strip_suffix(".iso")
                 .is_some_and(|name| name.starts_with("losos-gaming-cd"))
         })
-        .map(str::to_owned)
         .collect();
     media.sort();
-    media
+    Ok(media)
 }
 
 /// The machine as this host and what is plugged in now make it.
@@ -136,31 +137,13 @@ pub(super) fn spec(
     })
 }
 
-/// Defines the machine from `spec`, over the one there is, for its next start.
+/// Keeps the machine from `spec`, over the one there is, for its next start.
+/// A part of the computer that it did not have before takes a password.
 pub(super) fn define(spec: &Spec) -> miette::Result<()> {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_else(|| std::env::temp_dir().into());
-    let path = Path::new(&dir).join("losos-gaming.xml");
-    let uuid = virsh(&["domuuid", domain::NAME]).ok();
-    std::fs::write(&path, defined::xml(spec, uuid.as_deref())).into_diagnostic()?;
-    let defined = virsh(&["define", "--validate", &path.to_string_lossy()]);
-    let _ = std::fs::remove_file(&path);
-    defined.map(drop)
+    keeper()?.define(&domain::xml(spec)).into_diagnostic()
 }
 
-/// Runs `virsh` on the system's machines and returns what it printed.
-pub(super) fn virsh(args: &[&str]) -> miette::Result<String> {
-    let out = Command::new("virsh")
-        .args(["-q", "-c", "qemu:///system"])
-        .args(args)
-        .output()
-        .into_diagnostic()
-        .wrap_err("cannot run virsh")?;
-    if !out.status.success() {
-        bail!(
-            "virsh {}: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+/// Who keeps the machines and their disks.
+pub(super) fn keeper() -> miette::Result<Keeper> {
+    Keeper::open().into_diagnostic()
 }
