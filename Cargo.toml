@@ -47,6 +47,7 @@ members = [
     "src/losos-report",
     "src/losos-security",
     "src/losos-tokens",
+    "src/losos-vm",
     "src/losos-vm-call",
     "src/losos-vpn",
     "src/losos-windows-installer",

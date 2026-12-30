@@ -1,24 +1,15 @@
 # losos-peripherals' router on the host (peripherals.nix): it moves each USB
-# device into the machine that drives it, and makes the disposable machines
-# from their definitions.
+# device into the machine that drives it, and starts and stops the disposable
+# machines (peripherals-disposables.nix).
 {
   config,
   lib,
   pkgs,
-  modulesPath,
   ...
 }:
 
 let
   peripherals = lib.getExe pkgs.losos-peripherals;
-  disposables = import ./peripherals-disposables.nix {
-    inherit
-      config
-      lib
-      pkgs
-      modulesPath
-      ;
-  };
 
   # A socket on the host for a port of a machine's, and whose program may
   # use it: root's, a service's, or that of whoever is in front (bridge.rs).
@@ -52,17 +43,18 @@ let
         cid = 4111;
         unit = "losos-service-machine-sys-bluetooth.service";
       };
-      inherit (disposables) disposable;
+      # The units of peripherals-disposables.nix.
+      disposable = "losos-disposable-device";
       disposables.audio = {
-        template = disposables.sound;
+        unit = "losos-disposable-sound";
         bridges = [ (bridge "sound" 3244 "person") ];
       };
       disposables.printer = {
-        template = disposables.printer;
+        unit = "losos-disposable-printer";
         bridges = [ (bridge "printer" 3245 { service = "cups"; }) ];
       };
       disposables.camera = {
-        template = disposables.camera;
+        unit = "losos-disposable-camera";
         bridges = [ (bridge "camera" 3246 "root") ];
       };
       disposable_cids = [
@@ -78,10 +70,7 @@ in
   systemd.services.losos-peripherals = {
     description = "Move USB devices into the machines that drive them";
     wantedBy = [ "multi-user.target" ];
-    requires = [ "libvirtd.service" ];
     after = [
-      "libvirtd.service"
-      "libvirt-defaults.service"
       "losos-passthrough-sys-usb.service"
       # What it adds to /home stays the host's (home-disks.nix).
       "losos-home-disks.service"
@@ -95,7 +84,7 @@ in
       Restart = "always";
       RestartSec = 1;
       StateDirectory = "losos-peripherals";
-      # QEMU, as libvirt's own user, goes through it to the pairings
+      # QEMU, as the Bluetooth machine's user, goes through it to the pairings
       # (peripherals-bluetooth.nix).
       StateDirectoryMode = "0711";
     };

@@ -62,7 +62,7 @@ in
   networking.useDHCP = false;
 
   # The printer comes over USB/IP from sys-usb to vhci-hcd, or through
-  # libvirt to the machine's own controller.
+  # QEMU to the machine's own controller.
   boot.kernelModules = [ "vhci_hcd" ];
 
   systemd.services.losos-peripherals-receiver = {

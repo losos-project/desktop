@@ -12,7 +12,6 @@
     machine = "10.139.0.1";
     host = "10.139.0.2";
     bridge = "losos-up0";
-    libvirt = "losos-up";
     mac = "52:54:00:4c:1e:01";
     link = "up0";
   };
@@ -24,7 +23,6 @@
     host = "10.139.1.1";
     machine = "10.139.1.2";
     bridge = "losos-wan0";
-    libvirt = "losos-wan";
     mac = "52:54:00:4c:1e:02";
     link = "wan0";
     # The routing table the host's own network cards' routes go in, so the

@@ -84,10 +84,10 @@ in
     xhci = true;
   };
 
-  # QEMU writes sys-bluetooth's pairings here, as libvirt's own user. `Z` for
-  # those a version whose QEMU was root left as root's.
+  # QEMU writes sys-bluetooth's pairings here, as the machine's user. `Z` for
+  # those a version that ran it as another user left as theirs.
   systemd.tmpfiles.rules = [
-    "d ${pairings} 0700 qemu-libvirtd qemu-libvirtd -"
-    "Z ${pairings} - qemu-libvirtd qemu-libvirtd -"
+    "d ${pairings} 0700 losos-vm-sys-bluetooth losos-vm-sys-bluetooth -"
+    "Z ${pairings} - losos-vm-sys-bluetooth losos-vm-sys-bluetooth -"
   ];
 }

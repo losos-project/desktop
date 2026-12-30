@@ -18,9 +18,8 @@ def a_sound_card_gets_a_machine():
     silent("sound")
     card = plug("usb-audio", audiodev="snd")
     wait(lambda ds: any(d["route"] == "audio" and d["attached"] for d in ds), "the sound card")
-    dom = f"$({virsh} list --name | grep '^disposable-')"
-    machine.succeed(f"{virsh} dumpxml {dom} | grep -q '<pm:service>true</pm:service>'")
-    machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A sound card&apos;s disposable machine</title>\"")
+    machine.succeed(f"grep -q '<pm:service>true</pm:service>' {disposable}")
+    machine.succeed(f"grep -q \"<title>A sound card&apos;s disposable machine</title>\" {disposable}")
     # The router's socket for it, once its sound server has the card,
     # and the sink alice's PipeWire tunnels to it.
     pactl = "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 pactl list sinks short'"
@@ -49,7 +48,7 @@ def a_sound_card_gets_a_machine():
     machine.succeed("chvt 1")
     machine.wait_until_succeeds(f"{pactl} | grep losos-disposable-", timeout=300)
     unplug(card)
-    retry(lambda _: machine.execute(f"{virsh} list --name | grep -q '^disposable-'")[0] != 0, 300)
+    retry(lambda _: machine.execute(f"ls {disposable}")[0] != 0, 300)
     retry(lambda _: machine.execute(f"{pactl} | grep -q losos-disposable-")[0] != 0, 120)
     machine.fail("ls /run/losos-peripherals/sound/disposable-*")
     machine.succeed("systemctl stop silent-sound")
