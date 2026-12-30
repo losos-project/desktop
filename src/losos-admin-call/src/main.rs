@@ -21,15 +21,12 @@ mod client;
 mod request;
 mod server;
 
-use std::{
-    io::{self, IsTerminal},
-    process::ExitCode,
-};
+use std::process::ExitCode;
 
 use client::Client;
+use losos_trace::Stderr;
 use miette::{miette, Result};
 use server::{Server, Service};
-use tracing_subscriber::EnvFilter;
 
 /// What the command line asks for.
 enum Order {
@@ -75,14 +72,7 @@ impl Order {
 }
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init("info");
     match Order::parse(std::env::args().skip(1)).and_then(Order::run) {
         Ok(code) => code,
         Err(error) => {

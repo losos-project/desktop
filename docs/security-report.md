@@ -18,8 +18,10 @@ This OS answers both sets of questions in one list.
 
 ## Two providers, one shape
 
-`losos-security`, in `src/losos-security/`, runs the OS-level checks and
-serves them on the system bus as `io.losos.Security1`. It answers
+`losos-security`, in `src/losos-security/`, runs the OS-level checks, which
+LosOS shares (`crates/security` in
+[losos-project/common](https://github.com/losos-project/common)), and serves
+them on the system bus as `io.losos.Security1`. It answers
 `GetHostSecurityAttrs`, the same method name fwupd uses, with the same `a{sv}`
 dictionary keys. Because the answers have fwupd's shape, the
 gnome-control-center patch only asks a second bus name and files the answers
@@ -58,10 +60,10 @@ evidence, nobody can tell when it is wrong. The evidence goes in the
 `Description` field, so the panel shows it when the row is expanded.
 
 **Every check is rooted.** No check opens an absolute path. They all go
-through `Context::path`, which prefixes a configurable root. That one
-function call makes the suite testable: `tests/checks.rs` builds a fixture
-directory of sysfs files and tests every check passing and failing, with no
-TPM and no root.
+through the shared crate's `Root`, which prefixes a configurable folder. That
+makes the suite testable: `tests/report.rs` builds a fixture directory of
+sysfs files and tests every check passing and failing, with no TPM and no
+root.
 
 The overall level is the weakest link, the highest level at which every check
 passed. It is not a score or a percentage. A machine with nine passes and one

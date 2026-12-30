@@ -29,15 +29,15 @@ mod open;
 mod socket;
 mod tools;
 
-use std::io::{self, BufRead, BufReader, IsTerminal, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use losos_trace::Stderr;
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 use serde_json::Value;
-use tracing_subscriber::EnvFilter;
 
 use losos_agent_machine::MAX_LINE;
 use machine::{launch, open_uri, relay};
@@ -45,14 +45,7 @@ use open::{open, serve_open};
 
 fn main() -> ExitCode {
     // stderr, which is the journal for a service.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init("info");
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match (args.first().map(String::as_str), args.get(1)) {

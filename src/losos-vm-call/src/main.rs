@@ -29,12 +29,11 @@ mod privileged;
 mod relay;
 mod serve;
 
-use std::io::{self, IsTerminal};
 use std::path::Path;
 use std::process::ExitCode;
 
+use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic, WrapErr};
-use tracing_subscriber::EnvFilter;
 
 use call::call;
 use relay::relay;
@@ -43,14 +42,7 @@ use serve::serve;
 fn main() -> ExitCode {
     // stderr, which is the journal for a service. A caller's stderr is the
     // command's, so `call` logs nothing unless asked.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init("info");
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {

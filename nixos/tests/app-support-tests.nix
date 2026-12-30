@@ -1,10 +1,10 @@
 # Windows app support and macOS', for flake.nix's checks: their containers
 # and questions, and downloads, setups and a Windows that outlast what cuts
 # them off. The scripts' own tests need no VM.
-{ pkgs }:
+{ pkgs, common }:
 
 let
-  run = pkgs.testers.runNixOSTest;
+  run = import ./run.nix { inherit pkgs common; };
 in
 {
   windows-apps = run ./windows-apps.nix;

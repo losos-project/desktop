@@ -1,9 +1,13 @@
 # The VM tests of the service, app and games machines and of what crosses into
 # them, for ./default.nix. ./libvirt-tests.nix has the ones on libvirt itself.
-{ pkgs, templates }:
+{
+  pkgs,
+  common,
+  templates,
+}:
 
 let
-  run = pkgs.testers.runNixOSTest;
+  run = import ./run.nix { inherit pkgs common; };
 in
 {
   # A security key and a smart card reader on the host, used from a

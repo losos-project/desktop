@@ -29,21 +29,30 @@ let
   # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
   edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
 
-  # Two revisions of losos-project/common: the report core, and the machines
-  # with libvirt's protocol (losos-machines, losos-libvirt).
-  reportHash = "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
-  machinesHash = "sha256-Q1s87GVj8XPr85LeRNGd8Pvhh5hyUBx6TNAYUftyDik=";
+  # losos-project/common's crates (src/*/Cargo.toml), from the revision its
+  # modules come from, whose hash flake.lock has. A crate left at another one
+  # would bring a second copy of the shared code, so it stops the build.
+  commonLock = (lib.importJSON ../../flake.lock).nodes.common.locked;
+  commonRev = commonLock.rev;
+  commonHash = commonLock.narHash;
+  commonSource =
+    let
+      source = "git+https://github.com/losos-project/common?rev=${commonRev}#${commonRev}";
+      isCommon = lib.hasInfix "github.com/losos-project/common";
+      others = lib.filter (p: isCommon (p.source or "") && p.source != source) (
+        (lib.importTOML ../../Cargo.lock).package
+      );
+    in
+    assert lib.assertMsg (others == [ ])
+      "Cargo.lock has losos-project/common at another revision than flake.lock's ${commonRev}: ${
+        lib.concatMapStringsSep ", " (p: p.name) others
+      }. Move every `rev` in src/*/Cargo.toml with it.";
+    source;
 
   outputHashes = {
     "git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
       edgePathHash;
-    # The report core (src/losos-report), from losos-project/common.
-    "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
-      reportHash;
-    # The machines and libvirt's own protocol, from the code LosOS and
-    # Desktop share.
-    "git+https://github.com/losos-project/common?rev=da1b86e07cec90475145199700ec552d6047d2f1#da1b86e07cec90475145199700ec552d6047d2f1" =
-      machinesHash;
+    ${commonSource} = commonHash;
   };
 
   common = {
@@ -123,12 +132,8 @@ in
     lockFile = part.cargoLock;
     outputHashes = {
       "losos-edge-path-0.1.0" = edgePathHash;
-      "losos-report-core-0.1.0" = reportHash;
-      "losos-libvirt-0.1.0" = machinesHash;
+      "losos-libvirt-0.1.0" = commonHash;
     };
-    # The installer's install core (losos-project/common, pinned by rev) has
-    # no hash here; crane fetches it by its locked rev, and so does this.
-    allowBuiltinFetchGit = true;
   };
 
   # One program of the workspace, tested when it is built.

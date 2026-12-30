@@ -8,15 +8,14 @@
 //! "Iv…"}`. Without it, `hello` says reports can't be sent and derisk offers
 //! none. The flags override it, and point the sign-in and the API at a
 //! stand-in in tests.
-use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use losos_report::Target;
 use losos_report::serve::{self, Config};
+use losos_trace::Stderr;
 use miette::{IntoDiagnostic, WrapErr, miette};
 use serde_json::Value;
-use tracing_subscriber::EnvFilter;
 
 const USAGE: &str = "usage: losos-report serve [--config FILE] [--repo OWNER/NAME] [--client-id ID] \
 [--login URL] [--api URL]";
@@ -75,13 +74,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> miette::Result<Config> {
 
 fn main() -> ExitCode {
     // stderr, never stdout: stdout is the protocol derisk reads.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
     match parse(std::env::args().skip(1)) {
         Ok(config) => {
             serve::serve_stdio(&config);
