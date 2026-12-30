@@ -19,6 +19,7 @@ members = [
     "src/danube/crates/danube-engine",
     "src/danube/crates/danube-extensions",
     "src/danube/crates/danube-gpc",
+    "src/danube/crates/danube-kernel",
     "src/danube/crates/danube-sandbox",
     "src/danube/crates/danube-shared",
     "src/danube/crates/danube-webauthn",

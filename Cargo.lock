@@ -2026,9 +2026,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "danube-kernel"
+version = "0.1.0"
+dependencies = [
+ "hakoniwa",
+ "libc",
+ "nix 0.29.0",
+]
+
+[[package]]
 name = "danube-sandbox"
 version = "0.1.0"
 dependencies = [
+ "danube-kernel",
  "hakoniwa",
  "libc",
  "miette",

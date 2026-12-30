@@ -1,0 +1,25 @@
+[package]
+name = "danube-kernel"
+description = "Linux as danube-sandbox needs it and no library offers safely: a forked container's first steps with their seccomp call, and virtio-gpu's ioctls"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+# Its containers run what this crate gives them, with the features
+# danube-sandbox builds them with.
+hakoniwa = { version = "1.8.0", features = ["landlock", "seccomp"] }
+libc = "0.2"
+# The same nix as Hakoniwa, for passing file descriptors into the container. A
+# later one has no safe calls for descriptors known by number, as these are.
+nix = { version = "0.29", features = ["socket", "uio", "fs", "process"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

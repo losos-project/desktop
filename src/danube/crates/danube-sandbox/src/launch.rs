@@ -5,11 +5,11 @@
 //! WebKit names by number on its command line. So the container's stdin is
 //! one end of a socket pair: once the container is up, the launcher sends
 //! every descriptor it was given over it (`SCM_RIGHTS`), and the first thing
-//! that runs inside puts each back at its own number, restores the real
-//! stdin, loads WebKit's seccomp program if there is one, and execs.
+//! that runs inside (danube-kernel's [`Entry`]) puts each back at its own
+//! number, restores the real stdin, loads WebKit's seccomp program if there
+//! is one, and execs.
 
 mod container;
-mod enter;
 mod mounts;
 
 use std::collections::BTreeSet;
@@ -18,6 +18,7 @@ use std::io::{IoSlice, Write};
 use std::os::fd::{AsRawFd, RawFd};
 use std::process::ExitCode;
 
+use danube_kernel::Entry;
 use hakoniwa::Stdio;
 use libc::sock_filter;
 use nix::fcntl::{fcntl, FcntlArg};
@@ -32,11 +33,6 @@ use tracing::debug;
 use crate::inherited::Inherited;
 use crate::{Error, Plan};
 use container::container;
-use enter::enter;
-
-/// At most this many descriptors go in one message (the kernel's
-/// `SCM_MAX_FD` is 253).
-const MAX_FDS: usize = 250;
 
 /// Every descriptor this process has open from 3 up, but `skip`.
 fn open_fds(skip: &[RawFd]) -> Vec<RawFd> {
@@ -87,11 +83,6 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     } else {
         open_fds(&plan.consumed_fds)
     };
-    if carried.len() > MAX_FDS {
-        return Err(Error::Pass(std::io::Error::other(
-            "too many open descriptors",
-        )));
-    }
     let (ours, theirs) = socketpair(
         AddressFamily::Unix,
         SockType::Stream,
@@ -109,10 +100,9 @@ pub fn run(plan: Plan) -> Result<ExitCode, Error> {
     let count = carried.len();
 
     let c = container(&plan);
-    // SAFETY: the closure runs in the forked child, and only makes the
-    // async-signal-safe calls `enter` lists before exec.
-    let mut command =
-        unsafe { c.command_from_closure(move || enter(count, seccomp.as_deref(), &program)) };
+    let entry = Entry::new(count, seccomp, program)
+        .ok_or_else(|| Error::Pass(std::io::Error::other("too many open descriptors")))?;
+    let mut command = entry.command(&c);
     let mut env: std::collections::HashMap<String, String> = std::env::vars().collect();
     for (key, value) in plan.env {
         match value {
