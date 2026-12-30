@@ -56,6 +56,10 @@ flatpak --user override --talk-name=org.freedesktop.Flatpak --talk-name=org.free
 names=$(app_does names)
 grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -qE 'impl|\.secrets$|\.Flatpak$' <<< "${names//org.freedesktop.portal.Flatpak/}" &&
   ok "it sees the portals on the bus and nothing that starts programs" || wrong "the bus it sees has: $names"
+flatpak --user override --own-name=com.example.Second --own-name=org.gnome.Shell "$app"
+takes() { in_app "gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.RequestName $1 0"; }
+[[ $(takes com.example.Second) == *uint32\ 1* && $(takes org.gnome.Shell) != *uint32* ]] && ok "it takes a second name of its own, and none of the desktop's" ||
+  wrong "it has other names than it should"
 [ "$(in_app 'ls /dev/kvm /dev/net /dev/input /dev/mapper 2> /dev/null; ls -A /dev/snd 2> /dev/null')" = "" ] && ok "of the devices it has none" ||
   wrong "it has devices: $(in_app 'ls /dev')"
 flatpak --user override --reset "$app"
