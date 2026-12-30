@@ -118,7 +118,11 @@ let
   };
 in
 {
-  imports = [ ./flatpak-losos-rules.nix ];
+  imports = [
+    ./flatpak-losos-permissions.nix
+    ./flatpak-losos-rules.nix
+    ./system-first.nix
+  ];
 
   options.losos.flatpak.url = lib.mkOption {
     type = lib.types.nullOr lib.types.str;
