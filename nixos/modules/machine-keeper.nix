@@ -50,6 +50,8 @@ in
       };
     };
 
+  security.polkit.enable = true;
+
   systemd.services.losos-machine-keeper = {
     description = "Keep the machines on this computer";
     path = [
@@ -97,13 +99,12 @@ in
     };
   };
 
-  # The machines that libvirt kept come along, each once, before libvirtd
-  # could start one. Not the OS's own, which are units (service-machines.nix).
+  # The machines that libvirt kept, on a LosOS that had it, come along, each
+  # once. Not the OS's own, which are units (service-machines.nix).
   systemd.services.losos-machines-carry = {
     description = "Take over the machines that libvirt kept";
     wantedBy = [ "multi-user.target" ];
     before = [
-      "libvirtd.service"
       "losos-machine-keeper.service"
       "losos-machines-resume.service"
     ];

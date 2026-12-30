@@ -34,7 +34,7 @@ pub(super) fn machine_at(cid: u32) -> Result<Option<Machine>> {
 pub(super) fn uuid(machine: &Machine) -> Result<&str> {
     let uuid = machine.uuid.as_str();
     if !uuid.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-        bail!("libvirt gave {} the UUID {uuid:?}", machine.name);
+        bail!("{} has the UUID {uuid:?}", machine.name);
     }
     Ok(uuid)
 }

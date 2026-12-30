@@ -6,7 +6,7 @@
 # One release is named here with its checksum. Each person downloads it from
 # PureDarwin's own releases the first time and keeps a disk of their own.
 # `puredarwin` (puredarwin.sh) makes that disk and runs it in QEMU, with
-# virt-viewer showing its screen as one window.
+# remote-viewer showing its screen as one window.
 {
   writeShellApplication,
   coreutils,
@@ -37,7 +37,7 @@ writeShellApplication {
     libnotify
     # Its network, which QEMU starts by name.
     passt
-    # The QEMU libvirt runs, already in the image.
+    # The QEMU every machine runs in, already in the image.
     qemu_kvm
     socat
     systemd
