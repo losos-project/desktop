@@ -114,7 +114,7 @@ in
     ReadWritePaths = map (f: f.path) (lib.filter (f: f.writable) (lib.attrValues machine.folders));
     DevicePolicy = "closed";
     # The vsock device is here for systemd to open it: QEMU's user may not,
-    # as it is root's (libvirt.nix).
+    # as it is root's (vsock.nix).
     DeviceAllow = [
       "/dev/kvm rw"
     ]
