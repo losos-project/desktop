@@ -131,6 +131,14 @@ Several versions of one app, such as a beta, a long-term version or one for
 each language, are one entry (`src/edition.rs`): the one its maker names
 without an addition, or else the newest.
 
+### Icons
+
+An app has the icon theme's picture of it, which is Papirus's unless you chose
+another theme, and else its own icon. For another system's app the maker has to
+match as well as the name, so that two apps with one name don't share a picture.
+Homebrew's list has no icons: its apps get the picture that the same app has on
+Flathub, or their first letter.
+
 ### An app's page
 
 An app that several stores have is shown once, and its page has a button for
