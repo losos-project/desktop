@@ -5,8 +5,9 @@
 #
 # One release is named here with its checksum. Each person downloads it from
 # PureDarwin's own releases the first time and keeps a disk of their own.
-# `puredarwin` (puredarwin.sh) makes that disk and runs it in QEMU, with
-# virt-viewer showing its screen as one window.
+# `puredarwin` (puredarwin.sh) makes that disk, has puredarwin-predeploy.nix
+# add to it, and runs it in QEMU. Its apps' windows come over vsock and open
+# through waypipe (puredarwin-apps.nix); virt-viewer shows its own screen.
 {
   writeShellApplication,
   coreutils,
@@ -14,12 +15,17 @@
   e2fsprogs,
   gawk,
   libnotify,
+  losos-draws-with-card,
   passt,
+  puredarwin-apps,
+  puredarwin-predeploy,
   qemu_kvm,
   socat,
   systemd,
   util-linux,
+  vhost-device-vsock,
   virt-viewer,
+  vulkan-loader,
   zstd,
 }:
 
@@ -35,13 +41,17 @@ writeShellApplication {
     e2fsprogs
     gawk
     libnotify
+    losos-draws-with-card
     # Its network, which QEMU starts by name.
     passt
+    puredarwin-apps
+    puredarwin-predeploy
     # The QEMU libvirt runs, already in the image.
     qemu_kvm
     socat
     systemd
     util-linux
+    vhost-device-vsock
     virt-viewer
     zstd
   ];
@@ -49,6 +59,8 @@ writeShellApplication {
     url=https://github.com/PureDarwin/PureDarwin/releases/download/v${version}/${image}
     sha256=f5fa46c6b9d020dc620112a17ca6a8884155ef7126f69f01c43343f9d4d598a7
     firmware=${qemu_kvm}/share/qemu
+    vulkan=${vulkan-loader}/lib
+    addition=${puredarwin-predeploy}
   ''
   + builtins.readFile ./puredarwin.sh;
 }

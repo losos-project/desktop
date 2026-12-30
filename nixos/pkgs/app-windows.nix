@@ -21,7 +21,7 @@ losos-workspace.member {
   pname = "app-windows";
   version = "0.1.0";
 
-  cargoTestExtraArgs = "-p app-windows-protocol";
+  cargoTestExtraArgs = "-p app-windows-protocol -p app-windows-entries";
 
   # bindgen reads FFmpeg's headers for the decoder's bindings.
   nativeBuildInputs = [
