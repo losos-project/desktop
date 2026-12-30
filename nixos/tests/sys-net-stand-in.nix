@@ -18,7 +18,7 @@
       ''}"
     ];
     ExecStart = lib.mkForce (toString [
-      "${config.virtualisation.libvirtd.qemu.package}/bin/qemu-system-x86_64"
+      "${pkgs.qemu_kvm}/bin/qemu-system-x86_64"
       "-name sys-net -machine q35 -accel tcg -m 32 -nodefaults -display none"
       "-global ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off"
       "-monitor none -qmp unix:/run/losos-vm/sys-net/monitor.sock,server=on,wait=off"

@@ -9,8 +9,7 @@
 #  - the nftables table `losos-machines` puts the machines behind the host's
 #    address and lets nothing in to them from outside.
 #
-# libvirt only plugs a machine's card into a bridge that is there already:
-# its networks here have no address, no DHCP and no rules of their own.
+# A machine's unit plugs its card into a bridge that is there already.
 {
   config,
   lib,
@@ -30,8 +29,6 @@ let
 
   unit = name: network: {
     description = "The machines' network ${name}";
-    # Before libvirtd, which would make a virbr0 of its own.
-    before = [ "libvirtd.service" ];
     path = [ pkgs.iproute2 ];
     serviceConfig = {
       Type = "oneshot";
