@@ -6,12 +6,12 @@ struct Log;
 
 impl Log {
     fn task(text: &str) -> Outcome {
-        let task = Task {
-            brief: "Fix the build.\n".into(),
-            name: "the failed run's log".into(),
-            text: text.as_bytes().to_vec(),
-            limit: 200,
-        };
+        let task = Task::new(
+            "Fix the build.\n",
+            "the failed run's log",
+            text.as_bytes(),
+            200,
+        );
         task.compose().unwrap()
     }
 

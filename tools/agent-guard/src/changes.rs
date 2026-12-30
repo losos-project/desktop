@@ -5,17 +5,31 @@ use std::process::Command;
 /// One path the patch touches.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Change {
-    pub path: String,
+    path: String,
     /// The path's kind and rights before and after, as git writes them.
     /// `000000` is a path that is not there.
-    pub before: String,
-    pub after: String,
+    before: String,
+    after: String,
+}
+
+impl Change {
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn kinds(&self) -> (&str, &str) {
+        (&self.before, &self.after)
+    }
 }
 
 /// Reads them from a repository that has the patch in its index.
-pub struct Staged<'a>(pub &'a str);
+pub struct Staged<'a>(&'a str);
 
-impl Staged<'_> {
+impl<'a> Staged<'a> {
+    pub fn of(repository: &'a str) -> Self {
+        Self(repository)
+    }
+
     fn git(&self, arguments: &[&str]) -> Result<Vec<u8>, String> {
         let output = Command::new("git")
             .args([

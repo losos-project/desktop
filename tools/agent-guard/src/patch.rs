@@ -24,7 +24,7 @@ impl Patch {
     /// # Errors
     /// When git cannot read it.
     pub fn staged(repository: &str) -> Result<Self, String> {
-        let staged = Staged(repository);
+        let staged = Staged::of(repository);
         Ok(Self {
             changes: staged.changes()?,
             text: staged.text()?,
@@ -38,7 +38,10 @@ impl Patch {
         reasons.extend(self.size());
         reasons.extend(self.hidden());
         if reasons.is_empty() {
-            let paths = self.changes.iter().map(|change| change.path.clone() + "\n");
+            let paths = self
+                .changes
+                .iter()
+                .map(|change| change.path().to_owned() + "\n");
             Outcome::Passed(paths.collect())
         } else {
             Outcome::Refused(reasons)
@@ -46,11 +49,7 @@ impl Patch {
     }
 
     fn refusal(change: &Change) -> Option<String> {
-        let Change {
-            path,
-            before,
-            after,
-        } = change;
+        let path = change.path();
         let odd = |letter: char| letter.is_control() || matches!(letter, '`' | '\\' | '\u{FFFD}');
         if path
             .chars()
@@ -61,7 +60,7 @@ impl Patch {
         if let Some(place) = Place::of(path) {
             return Some(format!("`{path}` is {}", place.name()));
         }
-        match (before.as_str(), after.as_str()) {
+        match change.kinds() {
             (_, "100644" | "000000") | ("100755", "100755") => None,
             (_, "100755") => Some(format!("`{path}` would become a program")),
             (_, "120000") => Some(format!("`{path}` would be a link")),
