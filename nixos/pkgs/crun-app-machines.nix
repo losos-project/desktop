@@ -59,6 +59,7 @@ let
           ../patches/libkrun-no-channels.patch
           ../patches/libkrun-huge-pages.patch
           ../patches/libkrun-early-output.patch
+          ../patches/libkrun-dbg.patch
         ];
       });
   patched = (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {
