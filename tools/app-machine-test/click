@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# A trial: real Flatpak apps in their real machines, opened in derisk by its
+# own launcher, and the time until the screen shows them.
+set -uo pipefail
+here=$(dirname "$(realpath "$0")"); export OUT=${1:?}; mkdir -p "$OUT"; OUT=$(realpath "$OUT"); cd "$here/../.."
+nixpkgs() { nix build --no-link --print-out-paths --inputs-from . "nixpkgs#$1"; }
+package=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.losos-app-machine^flatpak')
+derisk=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.derisk^out' 2> "$OUT/derisk-build.log") || { tail -50 "$OUT/derisk-build.log"; exit 1; }
+echo "derisk: $derisk"; ls "$derisk/bin"
+sudo apt-get install -y --no-install-recommends dbus-user-session xvfb x11-utils xdotool imagemagick libx11-6 > /dev/null
+sudo sh -c 'swapoff -a; fallocate -l 14G /mnt/squeeze.swap && chmod 600 /mnt/squeeze.swap && mkswap -q /mnt/squeeze.swap && swapon /mnt/squeeze.swap
+  echo zstd > /sys/module/zswap/parameters/compressor; echo 1 > /sys/module/zswap/parameters/enabled'
+sudo loginctl enable-linger "$USER"; sleep 3
+export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+systemctl --user is-system-running; systemctl --user status --no-pager | head -5
+cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers"
+mesa=$(nixpkgs mesa); lib=$(for p in libglvnd libxkbcommon wayland libx11 libxcursor libxi libxrandr libxcb fontconfig^lib vulkan-loader; do printf '%s/lib:' "$(nixpkgs "$p" | head -1)"; done)
+export PATH=$package/bin:$derisk/bin:$PATH XDG_DATA_DIRS=$HOME/.local/share/flatpak/exports/share:$derisk/share:/usr/share XDG_CURRENT_DESKTOP=derisk
+systemctl --user set-environment PATH="$PATH" XDG_DATA_DIRS="$XDG_DATA_DIRS"
+flatpak --user remote-add --if-not-exists flathub nixos/modules/flathub.flatpakrepo
+apps=(org.gnome.Calculator org.gnome.TextEditor org.gnome.clocks org.gnome.Characters org.gnome.Weather org.mozilla.firefox)
+flatpak --user install -y --noninteractive flathub "${apps[@]}" | tail -n 1
+mkdir -p "$HOME/.local/state/derisk"; printf '%s.desktop\n' "${apps[@]:0:4}" > "$HOME/.local/state/derisk/used-apps"; touch "$HOME/.local/state/derisk/tutorial-seen"
+free -m; Xvfb :77 -screen 0 1280x800x24 -nolisten tcp > "$OUT/xvfb.log" 2>&1 &
+sleep 2
+env LD_LIBRARY_PATH="$lib" __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" LIBGL_DRIVERS_PATH="$mesa/lib/dri" GBM_BACKENDS_PATH="$mesa/lib/gbm" LIBGL_ALWAYS_SOFTWARE=1 \
+  DISPLAY=:77 WINIT_UNIX_BACKEND=x11 RUST_LOG=derisk=debug,derisk_session=debug,warn "$derisk/bin/derisk" session --execute --size 1280x800 > "$OUT/derisk.log" 2>&1 &
+groups() { find "/sys/fs/cgroup/user.slice/user-$(id -u).slice" -maxdepth 6 -name 'app-derisk-*.service' -type d; }
+costs() { for g in $(groups); do echo "$(basename "$g" | cut -c1-60) frozen $(cat "$g/cgroup.freeze") MiB $(($(cat "$g/memory.current") >> 20)) swapped $(awk '/^zswapped/ { print int($2/1048576) }' "$g/memory.stat") into $(awk '/^zswap / { print int($2/1048576) }' "$g/memory.stat") on disk $(($(cat "$g/memory.swap.current") >> 20))"; done; grep MemAvailable /proc/meminfo; }
+for i in $(seq 40); do sleep 10; n=$(grep -l 1 $(groups | sed 's|$|/cgroup.freeze|') /dev/null 2>/dev/null | wc -l); [ "$n" -ge ${#apps[@]} ] && break; done
+echo "$n apps wait after $((i * 10)) s"; costs; sleep 10; costs
+import -display :77 -window root "$OUT/waiting.png"
+python3 "$here/click.py" "$OUT" "${apps[@]}" || true
+costs
+grep -E 'ready|waits|WARN|ERROR' "$OUT/derisk.log" | sed 's/\x1b\[[0-9;]*m//g' | sort | uniq -c | sort -rn | head -40
+journalctl --user --no-pager -n 60 > "$OUT/journal.log" 2>&1; tail -30 "$OUT/journal.log"
+kill %2 %1 2>/dev/null; exit 0
