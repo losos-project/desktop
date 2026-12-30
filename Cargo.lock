@@ -287,6 +287,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-trial"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "app-windows"
 version = "0.1.0"
 dependencies = [

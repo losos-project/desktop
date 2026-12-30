@@ -1,0 +1,17 @@
+[package]
+name = "app-trial"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+description = "Opens apps from Flathub on stock Flatpak and on LosOS's, and says what differs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[package.metadata.losos]
+std = "it runs Flatpak and other programs, and reads and writes files"
+
+[lints]
+workspace = true

@@ -1,0 +1,4 @@
+All of them open without the overrides for all apps
+(nixos/modules/flatpak-sandbox.nix). You may only add files to
+nixos/flatpak-exceptions/flathub/. An app that needs files of the person's is
+no case for an exception: say so in your answer and leave it.
