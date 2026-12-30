@@ -22,9 +22,8 @@ use super::{keyring, paired};
 /// resolved, which does mDNS on every network the host is on, the LAN
 /// included: a machine behind the host's NAT can multicast only to the other
 /// machines. Each vsock connection is let through to resolved's Varlink
-/// socket if libvirt says the machine at its address was made from the
-/// LosOS boxes template, and refused otherwise; the address is the one the
-/// kernel stamps on the connection, so a machine cannot claim another's.
+/// socket if the machine at its address was made from the LosOS boxes
+/// template, and refused otherwise; the address is the one the kernel stamps on the connection, so a machine cannot claim another's.
 /// What goes through is resolved's lookup API: names, addresses, services,
 /// records and browsing, nothing that changes the host.
 ///

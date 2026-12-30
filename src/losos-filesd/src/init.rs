@@ -12,7 +12,7 @@ use tracing::warn;
 
 use crate::run;
 
-/// Writes out what the disks hold and powers the machine off; libvirt sees
+/// Writes out what the disks hold and powers the machine off; its unit sees
 /// it stop, and the host's Files sees its volumes go.
 pub fn power_off() -> ! {
     rustix::fs::sync();

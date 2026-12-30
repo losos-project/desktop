@@ -4,7 +4,7 @@
 #
 # Built from src/losos-app-support. windows-app-support and
 # macos-app-support pass their verbs on to it; podman and systemctl are the
-# person's own, from the PATH. virt-viewer, which shows a guest's screen, is
+# person's own, from the PATH. remote-viewer, which shows a guest's screen, is
 # there by its store path: it runs inside Podman's network, where /run, and
 # with it the system's own PATH, is another one.
 {

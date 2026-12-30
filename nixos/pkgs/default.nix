@@ -86,7 +86,7 @@ in
   # The host's security keys and smart card readers, lent to its machines
   # (docs/tokens.md).
   losos-tokens = callWithMold ./losos-tokens.nix { };
-  # Keeps machines apart on libvirt's network by their label
+  # Keeps machines apart on their network by their label
   # (machine-labels.nix).
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
   # Keeps the machines and starts QEMU for each (machine-keeper.nix).
@@ -151,9 +151,18 @@ in
   # native messaging host for derisk's menus (docs/danube.md, "What it
   # replaced"); Chromium could not be drawn inside an mcsapi window, so it
   # is not coming back.
-  # QEMU is nixpkgs' build. virt-viewer draws a machine's screen, and the
+  # QEMU is nixpkgs' build. remote-viewer draws a machine's screen, and the
   # VM tests run headless, so nothing here needs a second QEMU.
   qemu = prev.qemu;
+  # Without libvirt, which only its `virt-viewer` needs: `remote-viewer` is
+  # what is used, on a machine's own socket.
+  virt-viewer = prev.virt-viewer.overrideAttrs (old: {
+    buildInputs = prev.lib.subtractLists [
+      prev.libvirt
+      prev.libvirt-glib
+    ] old.buildInputs;
+    mesonFlags = old.mesonFlags ++ [ "-Dlibvirt=disabled" ];
+  });
   # The system-wide ad blocker (docs/adblock.md).
   losos-adblock = callWithMold ./losos-adblock.nix { };
   # Backups to a LosOS box (docs/backup.md).

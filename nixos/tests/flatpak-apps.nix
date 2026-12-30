@@ -24,7 +24,7 @@
     {
       imports = [
         ../modules/flatpak-apps.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/windows-apps.nix
       ];
       nixpkgs.overlays = [
