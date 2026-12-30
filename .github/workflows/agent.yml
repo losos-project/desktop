@@ -28,6 +28,7 @@ on:
       message: { type: string, required: true, description: "The commit's message" }
       pr: { type: string, default: "", description: "The branch's pull request, if it has one" }
       new-branch: { type: string, default: "", description: "Push here and open a pull request, not to `branch`" }
+      only: { type: string, default: "", description: "The folders it may change, if the task is about some alone" }
       new-body: { type: string, default: "", description: "What that pull request says" }
     secrets:
       # The name of the sign-in at OpenCode, no key by itself.
@@ -190,6 +191,8 @@ jobs:
         run: guard/tools/ci-setup cargo rustc gcc gh
       - name: Check the patch
         id: check
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           set -euo pipefail
           guard=$(guard/tools/agent-guard/build)
@@ -199,7 +202,8 @@ jobs:
           git -C work read-tree HEAD
           git -C work apply --cached "$PWD/out/patch"
           code=0
-          "$guard" patch work > said || code=$?
+          read -ra only <<< "$ONLY"
+          "$guard" patch work "${only[@]}" > said || code=$?
           case $code in
             0) name=files ;;
             3) name=refused ;;

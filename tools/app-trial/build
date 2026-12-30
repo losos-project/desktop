@@ -1,0 +1,25 @@
+#!/bin/sh
+# Build app-trial on a runner, and print where it is.
+#
+#   tools/app-trial/build [test]
+#
+# As in proxy/build.sh, the workspace is cut down to this one member: Cargo
+# would first fetch the git dependencies of all the others. Cargo.lock keeps its
+# versions. With `test`, its tests run as well.
+set -eu
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+part=$here/target/workspace
+rm -rf "$part"
+mkdir -p "$part/tools"
+sed '/^members = \[$/,/^]$/c members = ["tools/app-trial"]' "$here/../../Cargo.toml" > "$part/Cargo.toml"
+cp "$here/../../Cargo.lock" "$here/../../clippy.toml" "$part/"
+mkdir "$part/tools/app-trial"
+cp -R "$here/Cargo.toml" "$here/src" "$part/tools/app-trial/"
+cd "$part"
+export CARGO_TARGET_DIR="$here/target"
+if [ "${1:-}" = test ]; then
+  cargo test --quiet >&2
+fi
+cargo build --quiet --release
+echo "$here/target/release/app-trial"
