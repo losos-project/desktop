@@ -147,6 +147,17 @@ impl Stage {
         Ok(Opening::new(outcome, since.elapsed().as_secs(), said))
     }
 
+    /// What a window that something is drawn in came to.
+    fn shown(&self, package: &str) -> Outcome {
+        if self.phone.has_stopped(package) {
+            Outcome::Ended
+        } else if self.phone.hides(package) {
+            Outcome::Empty
+        } else {
+            Outcome::Opened
+        }
+    }
+
     fn watch(&self, package: &str, run: &mut Child) -> Outcome {
         let since = Instant::now();
         let mut seen = Seen::default();
@@ -166,7 +177,7 @@ impl Stage {
             if alive && window.is_some_and(|window| window.drawn()) {
                 let drawn = seen.drawn_since.get_or_insert_with(Instant::now);
                 if drawn.elapsed() >= Wait::Stays.long() {
-                    return Outcome::Opened;
+                    return self.shown(package);
                 }
             } else {
                 seen.drawn_since = None;

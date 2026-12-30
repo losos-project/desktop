@@ -27,6 +27,10 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/android-app-support
 sdk=$data/sdk
 avd=$data/avd
 system_image=system-images/@imageDir@
+# A Pixel keeps the image it was made with when that is the earlier one: its
+# storage was written with 16 KB pages, which the new one has not.
+earlier_image=system-images/@earlierImageDir@
+if [ -e "$sdk/$earlier_image/system.img" ]; then system_image=$earlier_image; fi
 mkdir -p "$data" "$state"
 
 # The emulator and adb read these: the SDK the Pixel runs from, the
