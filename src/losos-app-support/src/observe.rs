@@ -19,6 +19,8 @@ pub enum Container {
     Up,
     /// Running, but its guest is paused until the disk has room again.
     Full,
+    /// Running, but macOS shows the sign that it cannot start.
+    Stuck,
     /// Running, and the guest's app server answers.
     Ready,
 }
@@ -112,6 +114,8 @@ impl Container {
             Self::Ready
         } else if Monitor(guest).is_out_of_room() {
             Self::Full
+        } else if Monitor(guest).shows_stop_sign() {
+            Self::Stuck
         } else {
             Self::Up
         }

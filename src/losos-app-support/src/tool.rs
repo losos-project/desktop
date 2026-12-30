@@ -16,10 +16,15 @@ impl Tool {
     }
 
     /// What it printed, when it succeeded.
-    pub fn read(mut self) -> Option<String> {
+    pub fn read(self) -> Option<String> {
+        let output = self.read_bytes()?;
+        Some(String::from_utf8_lossy(&output).into_owned())
+    }
+
+    /// The same for what is not text.
+    pub fn read_bytes(mut self) -> Option<Vec<u8>> {
         let output = self.0.stderr(Stdio::null()).output().ok()?;
-        let text = String::from_utf8_lossy(&output.stdout).into_owned();
-        output.status.success().then_some(text)
+        output.status.success().then_some(output.stdout)
     }
 
     /// Everything it printed, on either stream.

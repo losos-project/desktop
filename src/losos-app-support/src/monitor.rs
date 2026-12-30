@@ -1,7 +1,7 @@
 //! QEMU's own monitor, on the socket dockur opens for it in the guest's
 //! container.
 
-use crate::{guest::Guest, tool::Tool};
+use crate::{guest::Guest, picture::Picture, tool::Tool};
 
 /// The monitor of a guest's QEMU.
 pub struct Monitor(pub Guest);
@@ -23,6 +23,27 @@ impl Monitor {
     /// still does not fit pauses it again.
     pub fn resume(&self) {
         self.ask("cont");
+    }
+
+    /// Whether macOS shows its sign that it cannot start. It runs on behind
+    /// the sign, so nothing else tells.
+    pub fn shows_stop_sign(&self) -> bool {
+        // QEMU writes the picture beside its socket, in memory.
+        let look = "shot=/run/shm/losos-$$.ppm; \
+                    { echo \"screendump $shot\"; sleep 0.5; } | \
+                    nc -q 0 -w 1 -U /run/shm/monitor.sock > /dev/null; \
+                    cat \"$shot\"; rm -f \"$shot\"";
+        self.0 == Guest::Macos
+            && Tool::new("podman", ["exec", self.0.name(), "sh", "-c", look])
+                .read_bytes()
+                .is_some_and(|file| {
+                    Picture::parse(&file).is_some_and(|picture| picture.is_stop_sign())
+                })
+    }
+
+    /// Restarts the guest, as a PC's reset button does.
+    pub fn reset(&self) {
+        self.ask("system_reset");
     }
 
     fn ask(&self, command: &str) -> Option<String> {

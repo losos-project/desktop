@@ -1,8 +1,7 @@
 # macOS app support: macOS apps as windows of their own on the desktop
 # (docs/macos-apps.md). macOS runs in dockur/macos, a container whose QEMU
-# downloads macOS's recovery from Apple's own servers and installs it, with
-# Reims vGPU drawing its Metal on this PC's GPU through Vulkan. Inside it,
-# macos-app-server sends each window to app-windows here
+# downloads macOS's recovery from Apple's own servers and installs it. Inside
+# it, macos-app-server sends each window to app-windows here
 # (docs/app-windows.md), as windows-app-server does for Windows
 # (windows-app-support.nix).
 #
@@ -33,6 +32,7 @@
   callPackage,
   coreutils,
   gawk,
+  gnugrep,
   jq,
   libnotify,
   losos-container-close,
@@ -66,6 +66,7 @@ let
       losos-app-support
       coreutils
       gawk
+      gnugrep
       jq
       libnotify
       losos-container-download

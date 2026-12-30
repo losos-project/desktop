@@ -1,6 +1,10 @@
 //! Statuses from observations, without Podman or systemd.
 
 use super::*;
+use crate::{
+    message::Message,
+    observe::{Container, Unit},
+};
 
 fn fresh() -> Observed {
     Observed {
@@ -100,6 +104,21 @@ fn a_full_disk_is_said_and_not_waited_for() {
     // One that was set up long ago says so too, rather than that it starts.
     seen.set_up = true;
     assert_eq!(windows(&seen).state, State::Failed);
+}
+
+#[test]
+fn a_macos_that_cannot_start_is_not_setting_up() {
+    let mut seen = Observed {
+        container: Container::Stuck,
+        unit: Unit::Active,
+        ..fresh()
+    };
+    for set_up in [false, true] {
+        seen.set_up = set_up;
+        let status = seen.status(Guest::Macos);
+        assert_eq!(status.state, State::Failed);
+        assert!(status.detail.contains("the disk it starts from"));
+    }
 }
 
 #[test]

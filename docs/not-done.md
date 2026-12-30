@@ -342,7 +342,8 @@ working part.
   tests macOS only on Apple hardware, because Apple's licence allows it
   nowhere else, and CI's Macs run macOS. The installer inside macOS builds
   the app server with Rust and Apple's command line tools instead of
-  installing a prebuilt one. Reims vGPU hasn't drawn macOS here.
+  installing a prebuilt one. macOS draws without the graphics card until
+  dockur/macos releases an image with Reims vGPU.
 - [PureDarwin](macos-apps.md#puredarwin) has only run emulated, with a
   software driver in place of a graphics card. Nobody has tried it here on a
   real card or with KVM. Its apps' pictures come through shared memory. Files

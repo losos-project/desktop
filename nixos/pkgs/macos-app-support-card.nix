@@ -7,12 +7,17 @@
 # is in its storage folder and is not touched. One that runs is left as it is
 # until it is next stopped.
 {
+  lib,
   writeShellApplication,
   coreutils,
   jq,
   losos-draws-with-card,
   podman-compose,
   util-linux,
+  # Whether dockur's image has Reims vGPU, as its releases after 3.12 will.
+  # 3.12 takes GPU=Y on a PC with an Intel or AMD card, then hands QEMU a
+  # device it does not have, and macOS never starts.
+  reims ? false,
 }:
 
 writeShellApplication {
@@ -32,7 +37,7 @@ writeShellApplication {
     # drawn by this GPU through Vulkan. Without one, QEMU's VMware adapter,
     # drawn in software.
     gpu=N
-    if losos-draws-with-card org.derisk.macos; then gpu=Y; fi
+    if ${lib.boolToString reims} && losos-draws-with-card org.derisk.macos; then gpu=Y; fi
     if [ "''${1:-}" = wanted ]; then
       echo "$gpu"
       exit
