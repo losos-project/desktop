@@ -21,7 +21,7 @@ in
     script = ''
       mark=/run/losos-agent-idle
       if pgrep -u ${user} -x derisk-agent >/dev/null ||
-        compgen -G '/home/${user}/.config/systemd/user/timers.target.wants/derisk-agent-routine-*.timer' >/dev/null; then
+        [ -n "$(find /home/${user}/.config/systemd/user/timers.target.wants -name 'derisk-agent-routine-*.timer' 2>/dev/null)" ]; then
         rm -f "$mark"
       elif [ ! -e "$mark" ]; then
         touch "$mark"

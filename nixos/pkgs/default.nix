@@ -38,6 +38,8 @@ in
   # Focus mode: background work waits while a game or an editor runs
   # (docs/focus-mode.md).
   losos-focus = callWithMold ./losos-focus.nix { };
+  # A person's folders as Flatpak apps see them (docs/flatpak-folders.md).
+  losos-folders = callWithMold ./losos-folders.nix { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };
@@ -104,27 +106,9 @@ in
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
   # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
   losos-machine = callWithMold ./losos-machine.nix { };
-  # What runs inside Windows for app windows (docs/app-windows.md): a Windows
-  # program, so built through mingw-w64, as the Windows installer is.
-  windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
-  # What the app supports share: their state, and downloads (the container's
-  # image, the guest's system) that outlast a network that goes away.
-  losos-app-support = callWithMold ./losos-app-support.nix { };
-  losos-container-pull = final.callPackage ./container-pull.nix { };
-  losos-container-close = final.callPackage ./container-close.nix { };
-  losos-container-download = final.callPackage ./container-download.nix { };
-  # Windows app support (windows-apps.nix), set up without asking anything.
-  windows-app-support = final.callPackage ./windows-app-support.nix { };
-  # A guest's apps and windows on the desktop, from macOS's app server or
-  # any other that speaks its protocol (docs/app-windows.md).
-  app-windows = callWithMold ./app-windows.nix { };
   # Schizo mode's way out through the person's LosOS edge: in the Tor
   # gateway, each connection over Tor to the edge's onion exit.
   losos-edge-chain = callWithMold ./losos-edge-chain.nix { };
-  # macOS app support (macos-apps.nix): macOS in dockur/macos, and
-  # its windows through app-windows, or PureDarwin in QEMU.
-  puredarwin = final.callPackage ./puredarwin.nix { };
-  macos-app-support = final.callPackage ./macos-app-support.nix { };
   # This repository's documentation, offline; built by Node, nothing to link.
   losos-docs = final.callPackage ./losos-docs.nix { };
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
@@ -132,12 +116,6 @@ in
   shim-signed = final.callPackage ./shim-signed.nix { };
   # Post-build Secure Boot signing CLI for UKIs, installer ISOs, and disk images.
   losos-desktop-sign = final.callPackage ./losos-desktop-sign.nix { };
-  # Android app support (android-apps.nix): a virtual Pixel of each
-  # person's own and its apps as windows. scrcpy and the emulator's sandbox
-  # are nixpkgs' packages.
-  android-app-support = final.callPackage ./android-app-support.nix {
-    inherit (prev) scrcpy buildFHSEnv;
-  };
   inherit (import ./flatpak { pkgs = final; })
     flatpakHardenedMalloc
     flatpakRuntime
@@ -160,3 +138,4 @@ in
   # gigabyte of /usr for an editor, and its agent, the part the OS wanted,
   # is derisk's Agent now (derisk.nix, docs/agent.md).
 }
+// import ./app-support-packages.nix { inherit final prev callWithMold; }

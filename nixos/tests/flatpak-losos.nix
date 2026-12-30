@@ -85,6 +85,7 @@ in
         machine.wait_until_succeeds("systemctl show -p Result --value flatpak-losos-runtimes | grep -x success")
         machine.fail("systemctl is-failed flatpak-losos-runtimes.service")
         machine.succeed("systemctl is-active flatpak-losos-runtimes.path")
+        machine.succeed("systemctl is-active flatpak-losos-install.timer flatpak-losos-clean.timer")
 
     def at_the_screen(command):
         """What `command` returns in the administrator's session."""

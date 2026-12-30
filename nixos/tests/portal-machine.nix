@@ -107,25 +107,10 @@
   testScript =
     builtins.readFile ./qemu-user.py
     + builtins.readFile ./unit-machine.py
+    + builtins.readFile ./portal-steps.py
     + ''
 
       portal = "losos-service-machine-sys-portal.service"
-
-      def diagnose():
-          print(host.execute("tail -n 150 /var/log/libvirt/qemu/app-console.log")[1])
-          print(host.execute("journalctl -b --no-pager -n 40 -u 'losos-portal-home@*' -u 'losos-portal-media@*'")[1])
-          print(host.execute("journalctl -b --no-pager -n 120 -u losos-portal-relay -u losos-service-machine-sys-portal -u libvirtd")[1])
-
-      import contextlib
-
-      @contextlib.contextmanager
-      def step(name):
-          with subtest(name):
-              try:
-                  yield
-              except Exception:
-                  diagnose()
-                  raise
 
       host.wait_for_unit("losos-portal-relay.service")
       host.wait_until_succeeds("loginctl show-seat seat0 -p ActiveSession --value | grep -q .")
@@ -154,9 +139,8 @@
 
       with step("a host app's request starts the portal machine and is answered there"):
           out = host.succeed(
-              as_alice + "busctl --user --timeout=2400 call org.freedesktop.impl.portal.desktop.losos "
-              + "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser "
-              + "OpenFile osssa{sv} /org/test/1 org.example.App \"\" Open 0'",
+              as_alice + f"busctl --user --timeout=2400 call {losos} {opens} "
+              + "/org/test/1 org.example.App \"\" Open 0'",
               timeout=2500,
           )
           assert "file:///home/alice/Documents/report.txt" in out, out
@@ -167,6 +151,16 @@
           # Their drives' folder is root's; that alice reads it in there is the stand-in's part.
           host.succeed("test \"$(stat -c '%U %a' /run/media/alice)\" = 'root 750'")
           host.fail("su alice -c 'mkdir /run/media/alice/mine'")
+
+      with step("a question about a folder, as losos-folders asks it, is answered there"):
+          out = host.succeed(
+              as_alice + f"busctl --user --timeout=600 call {losos} /org/freedesktop/portal/desktop "
+              + "org.freedesktop.impl.portal.Access AccessDialog osssssa{sv} /org/test/2 org.example.App \"\" "
+              + "\"Open Music?\" org.example.App \"It can read it.\" 1 grant_label s Allow'",
+              timeout=700,
+          )
+          assert out.startswith("ua{sv} 0 "), out
+          host.succeed("grep -qx 'org.example.App: Open Music[?] Allow' /home/alice/.portal-test-titles")
 
       with step("an app in a machine gets a copy, and its save reaches the host"):
           host.succeed("systemctl start losos-service-machine-app.service")

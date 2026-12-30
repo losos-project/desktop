@@ -49,10 +49,8 @@
       nixpkgs.overlays = [
         (import ../pkgs)
         (_: prev: {
-          macos-app-support = prev.macos-app-support.override {
-            inherit puredarwin;
-            podman-compose = compose;
-          };
+          inherit puredarwin;
+          macos-app-support = prev.macos-app-support.override { podman-compose = compose; };
         })
       ];
       # The module wants the real one there; the stand-in is found first.
@@ -134,12 +132,15 @@
         machine.wait_until_fails(APP, timeout=120)
         machine.fail("test -e /tmp/composed", "test -e /tmp/puredarwin", f"test -e {STATE}")
 
-    with subtest("PureDarwin opens, and is not asked about again"):
+    with subtest("PureDarwin starts, and is not asked about again"):
         launch()
         press("Use PureDarwin")
-        machine.wait_until_succeeds("grep -qx show /tmp/puredarwin", timeout=120)
+        machine.wait_until_succeeds("grep -qx run /tmp/puredarwin", timeout=120)
+        machine.wait_until_fails(APP, timeout=120)
         launch()
-        machine.wait_until_succeeds("[ $(grep -cx show /tmp/puredarwin) = 2 ]", timeout=120)
+        machine.wait_until_succeeds("[ $(grep -cx run /tmp/puredarwin) = 2 ]", timeout=120)
+        launch("open", "org.example.App")
+        machine.wait_until_succeeds("grep -qx 'open org.example.App' /tmp/puredarwin", timeout=120)
         machine.fail("test -e /tmp/composed")
         # What derisk's macOS app draws: PureDarwin, still to be downloaded.
         status = json.loads(
@@ -157,6 +158,6 @@
         machine.succeed(f"test -e {STATE}/not-a-mac-accepted")
         viewer = "^unshare --rootless-netns remote-viewer .*vnc://10.89.0.2:5900$"
         machine.wait_until_succeeds(f"grep -q '{viewer}' /tmp/podman", timeout=120)
-        machine.succeed("[ $(grep -cx show /tmp/puredarwin) = 2 ]")
+        machine.succeed("[ $(grep -cx run /tmp/puredarwin) = 2 ]")
   '';
 }

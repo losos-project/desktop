@@ -58,7 +58,7 @@ let
 
   # What dockur runs in Windows at the first sign-in, from C:\OEM
   # (windows-guest-install.nix).
-  install = import ./windows-guest-install.nix { inherit writeText guestPort; };
+  guest = import ./windows-guest-install.nix { inherit writeText guestPort; };
 
   # app-windows against this Windows, whose apps' entries run the launcher.
   client = "app-windows --prefix windows --name Windows --server 127.0.0.1:${port} --exec windows-app-support";
@@ -83,7 +83,7 @@ let
       keep
       image
       compose
-      install
+      guest
       client
       ;
   };
@@ -136,7 +136,7 @@ symlinkJoin {
     setup
   ];
   passthru = {
-    inherit setup install keep;
+    inherit setup guest keep;
   };
   meta = {
     description = "Windows apps as windows of their own, from Windows in a container";

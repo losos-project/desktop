@@ -1,11 +1,9 @@
 //! `PureDarwin`, which a PC that is not a Mac can run in macOS's place
 //! (docs/macos-apps.md#puredarwin): puredarwin.sh's files and unit.
 
-use std::{
-    path::PathBuf,
-    thread,
-    time::{Duration, Instant},
-};
+use std::time::Duration;
+
+use puredarwin_apps::Machine;
 
 use crate::{
     act::Act,
@@ -26,8 +24,8 @@ pub struct PureDarwin {
     pub making: bool,
     /// Bytes downloaded so far.
     pub downloaded: u64,
-    /// Its screen can be shown.
-    pub screen: bool,
+    /// Its app server is up, so its apps can be opened.
+    pub answers: bool,
 }
 
 impl PureDarwin {
@@ -46,18 +44,13 @@ impl PureDarwin {
                 .join("download.img.zst")
                 .metadata()
                 .map_or(0, |file| file.len()),
-            screen: Self::socket().exists(),
+            answers: Machine::mine().answers(),
         }
-    }
-
-    fn socket() -> PathBuf {
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_default();
-        PathBuf::from(runtime).join("puredarwin/screen")
     }
 
     pub fn status(&self) -> Status {
         let status = match (self.disk, self.unit) {
-            (true, Unit::Active) if self.screen => Status::new(State::Running, ""),
+            (true, Unit::Active) if self.answers => Status::new(State::Running, ""),
             (true, Unit::Active) => Status::new(State::Starting, "PureDarwin is starting"),
             (true, _) => Status::new(State::Off, ""),
             (false, Unit::Active) => self.setting_up(),
@@ -98,39 +91,33 @@ impl PureDarwin {
 
     pub fn act(act: Act) -> Result<(), String> {
         match act {
-            Act::SetUp => Self::show_apart(),
-            Act::Start => Self::start(),
+            Act::SetUp => Self::set_up(),
+            Act::Start => {
+                Self::set_up()?;
+                Self::wait(Duration::from_mins(5))
+            }
             Act::Stop => Tool::new("puredarwin", ["stop"]).run(),
             Act::Screen => Tool::new("puredarwin", ["show"]).run(),
             // Its own unit goes on with a download when the person opens it.
             Act::Resume | Act::Room => Ok(()),
-            Act::Ready | Act::Wait => Err("PureDarwin has no app server".to_owned()),
+            Act::Ready if Machine::mine().answers() => Ok(()),
+            Act::Ready => Err("PureDarwin is not ready".to_owned()),
+            Act::Wait => Self::wait(Duration::MAX),
         }
     }
 
-    /// `puredarwin show` in a unit of its own, since its window stays open
-    /// for as long as the person likes.
-    fn show_apart() -> Result<(), String> {
-        let unit = ["--user", "--collect", "--quiet", "--slice=app.slice", "--"];
-        Tool::new(
-            "systemd-run",
-            unit.into_iter().chain(["puredarwin", "show"]),
-        )
-        .run()
+    /// Starts its unit, which makes its disk first if there is none, and
+    /// carries on by itself. Its apps are in the app grid once it is up.
+    fn set_up() -> Result<(), String> {
+        // Only a unit that failed has something to reset.
+        let _ = Tool::new("systemctl", ["--user", "reset-failed", Self::UNIT]).run();
+        Tool::new("systemctl", ["--user", "start", Self::UNIT]).run()
     }
 
-    /// Everything it opens is in its one window, so starting it shows that.
-    fn start() -> Result<(), String> {
-        const PATIENCE: Duration = Duration::from_mins(1);
-        Tool::new("systemctl", ["--user", "start", Self::UNIT]).run()?;
-        let started = Instant::now();
-        while !Self::socket().exists() {
-            if Unit::named(Self::UNIT) != Unit::Active || started.elapsed() > PATIENCE {
-                return Err("PureDarwin could not start".to_owned());
-            }
-            thread::sleep(Duration::from_millis(200));
-        }
-        Self::show_apart()
+    /// Waits until its apps can be opened.
+    fn wait(patience: Duration) -> Result<(), String> {
+        let there = Machine::mine().wait(patience);
+        there.map(drop).map_err(|why| why.to_string())
     }
 }
 

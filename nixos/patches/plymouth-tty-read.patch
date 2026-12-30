@@ -1,0 +1,32 @@
+Keep plymouthd from waiting for a key press that never comes. systemd asks the
+console questions while it starts, and reads or drops the answers itself. When
+it takes one between plymouthd's poll and its read, the read waits for good.
+plymouthd then no longer empties the console, systemd waits to write to it, and
+the start stops before the login screen until someone presses a key.
+--- a/src/libply/ply-buffer.c
++++ b/src/libply/ply-buffer.c
+@@ -211,6 +211,7 @@
+ {
+         char bytes[PLY_BUFFER_MAX_APPEND_SIZE] = "";
+         ssize_t bytes_read;
++        int flags;
+ 
+         assert (buffer != NULL);
+         assert (fd >= 0);
+@@ -218,8 +219,16 @@
+         if (!ply_fd_has_data (fd))
+                 return;
+ 
++        /* Another process, such as systemd, may take the data first */
++        flags = fcntl (fd, F_GETFL);
++        if (flags != -1 && !(flags & O_NONBLOCK))
++                fcntl (fd, F_SETFL, flags | O_NONBLOCK);
++
+         bytes_read = read (fd, bytes, sizeof(bytes));
+ 
++        if (flags != -1 && !(flags & O_NONBLOCK))
++                fcntl (fd, F_SETFL, flags);
++
+         if (bytes_read > 0)
+                 ply_buffer_append_bytes (buffer, bytes, bytes_read);
+ }
