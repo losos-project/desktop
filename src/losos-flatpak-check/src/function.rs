@@ -58,11 +58,13 @@ impl Function {
         &self.0
     }
 
-    /// Who provides it without the preloaded allocator.
+    /// Who provides it without the preloaded allocator. The `_sized` ones are
+    /// the C library's since 2.43, and older runtimes call neither. The
+    /// preload's go to the program's own `free`, as they do.
     pub fn origin(&self) -> Origin {
         if Self::is_operator(&self.0) {
             Origin::Cxx
-        } else if self.0.starts_with("malloc_object") || self.0.ends_with("_sized") {
+        } else if self.0.starts_with("malloc_object") {
             Origin::Allocator
         } else {
             Origin::Libc
