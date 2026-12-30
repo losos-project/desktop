@@ -73,6 +73,7 @@ module.exports = {
         'android-apps',
         'android-app-trial',
         'macos-apps',
+        'apple-systems',
         'macos-arm64',
         'app-windows',
         'backup',
