@@ -1,6 +1,7 @@
 # Settings > Graphics card, as Android and macOS follow it: what
 # losos-draws-with-card reads in derisk's settings, and a stopped macOS made
-# again with the card or without it (macos-app-support-card.nix). The rest
+# again with the card or without it, and with the speed of a clock that is not
+# marked as steady (macos-app-support-card.nix). The rest
 # of its answers, and its storage, stay as they were. Podman is a stand-in.
 { pkgs }:
 
@@ -16,6 +17,7 @@ let
   card = pkgs.callPackage ../pkgs/macos-app-support-card.nix {
     inherit losos-draws-with-card;
     reims = true;
+    cpuinfo = "/build/cpuinfo";
     podman-compose = stub "podman-compose" "echo \"$*\" > \"$HOME/made\"";
   };
   # The image LosOS has now draws nothing with a card.
@@ -57,6 +59,18 @@ pkgs.runCommand "losos-macos-card"
     ! losos-draws-with-card org.derisk.macos
     losos-draws-with-card org.derisk.android
 
+    # The clock's speed is told only in a virtual machine without the mark.
+    cpu() {
+      printf 'flags\t\t: %s\ncpu MHz\t\t: %s\n' "$1" 1996.249 "$1" 1996.249 > cpuinfo
+    }
+    cpu "fpu constant_tsc nonstop_tsc svm"
+    is "$(macos-app-support-card clock)" ""
+    cpu "fpu tsc nonstop_tsc hypervisor"
+    is "$(macos-app-support-card clock)" ""
+    cpu "fpu tsc hypervisor"
+    is "$(macos-app-support-card clock)" tsc-frequency=1996249000
+    cpu "fpu constant_tsc nonstop_tsc svm"
+
     macos() {
       rm -f made
       echo "$1" > container
@@ -85,5 +99,13 @@ pkgs.runCommand "losos-macos-card"
     macos exited
     is "$(has)" "$with"
     [ -e made ]
+
+    # A macOS from before gets the clock's speed the next time it starts.
+    cpu "fpu tsc hypervisor"
+    macos exited
+    is "$(has)" "$with"
+    is "$(jq -r .services.macos.environment.CPU_FLAGS "$compose")" tsc-frequency=1996249000
+    macos created
+    [ ! -e made ]
     touch $out
   ''
