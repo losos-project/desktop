@@ -84,7 +84,10 @@ jobs:
         run: |
           failed=
           for name in service-machines schizo; do
-            if nix build -L --no-link ".#checks.x86_64-linux.$name"; then
+            # Both failures come and go, so each test runs three times.
+            if nix build -L --no-link ".#checks.x86_64-linux.$name" &&
+              nix build -L --no-link --rebuild ".#checks.x86_64-linux.$name" &&
+              nix build -L --no-link --rebuild ".#checks.x86_64-linux.$name"; then
               echo "::notice::$name passed"
             else
               echo "::error::$name failed"; failed=1
