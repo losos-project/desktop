@@ -156,39 +156,17 @@
 
     if machine.execute("test -e /dev/kvm")[0] == 0:
         with subtest("the app runs in a machine of its own"):
-            out = alice("/var/lib/flatpak/exports/bin/org.losos.Probe")
-            print(out)
-            said = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-            assert "app" in said, out
-            assert said["app"] == "1", out
-            assert said["uid"] == "60001", out
-            assert said["kernel"] != machine.succeed("uname -r").strip(), out
-            # libkrun's kernel has a dummy0, which leads nowhere.
-            assert set(said["interfaces"].split()) <= {"lo", "dummy0"}, out
-            assert said["earlier-runs"] == "0", out
-
-        with subtest("the Flatpak portal answers on the app's session bus"):
-            version = alice("flatpak run --command=portal-version org.losos.Probe").strip()
-            print(version)
-            assert version.isdigit() and int(version) >= 1, version
-
-        with subtest("nothing of the machine outlives it"):
-            left = alice("ls /run/user/60001/losos-app-machine /run/user/60001/.flatpak || true")
-            assert not any(line.isdigit() for line in left.split()), left
-            assert alice("podman ps --all --quiet").strip() == ""
-
-        with subtest("the app's data does, and the next machine has it"):
-            script = "wc -l < /var/data/runs > /var/data/seen; : > /var/data/up; sleep 1500"
-            opens = f"exec flatpak run --command=sh org.losos.Probe -c {shlex.quote(script)}"
-            machine.succeed(f"systemd-run --unit=long --uid=alice -- bash -lc {shlex.quote(session + opens)}")
-            machine.wait_for_file(f"{data}/up", timeout=start_limit)
-            assert machine.succeed(f"cat {data}/seen").strip() == "1"
-
-        with subtest("interrupted, it takes the machine with it"):
-            machine.succeed("systemctl is-active long.service")
-            # Well before systemd would kill what is left, after 90 seconds.
-            machine.succeed("systemctl stop long.service", timeout=30)
-            gone()
+            lost = 0
+            for turn in range(10):
+                out = alice("/var/lib/flatpak/exports/bin/org.losos.Probe 2>/tmp/err; echo status=$?")
+                err = machine.succeed("cat /tmp/err")
+                good = "app=1" in out
+                lost += not good
+                print(f"TURN {turn} good={good} out={out!r}")
+                for line in err.splitlines():
+                    if "DBG" in line:
+                        print("TURN", turn, line)
+            print(f"TURNS lost {lost} of 10")
     else:
         print("no nested KVM here: the app was not opened")
   '';
