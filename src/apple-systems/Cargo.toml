@@ -1,0 +1,28 @@
+[package]
+name = "apple-systems"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# The status is a line of JSON, as android-app-support's is, and so is what
+# the system's own installer is asked.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Two of the files taken out of Apple's archive are compressed there, and
+# every one has a checksum.
+flate2 = "1"
+crc32fast = "1"
+# The lock by which a system knows that its network's description is current.
+rustix = { version = "1", features = ["fs"] }
+# The system's screen as a window, and where in it the mouse is.
+num-traits = "0.2"
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
