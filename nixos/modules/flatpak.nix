@@ -62,7 +62,8 @@ in
   # flatpak run with -y does not let polkit ask for a password. Updating
   # what is installed asks nobody at the screen, because an update has to be
   # signed by its remote's key and may not be older than what it replaces;
-  # changing a remote asks everyone, administrators included.
+  # changing a remote asks everyone, administrators included. derisk
+  # and the hardened runtimes cannot be removed (flatpak-losos-rules.nix).
   services.flatpak.enable = true;
 
   systemd.services.flatpak-flathub = addRemote {
