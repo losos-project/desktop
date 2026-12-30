@@ -61,8 +61,7 @@
 
   # Other services would run an administrator's own code as root, or write
   # root's files, for the same password, so polkit refuses them too. Root is
-  # never asked, so libvirt still registers its machines with machined, and
-  # sysupdate still installs updates.
+  # never asked, so sysupdate still installs updates.
   #
   # - pkexec, which is in the image for GameMode's helpers (focus.nix). They
   #   have polkit actions of their own, so refusing pkexec's general one

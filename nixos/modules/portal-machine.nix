@@ -122,8 +122,6 @@ in
         losos-portal-relay = {
           description = "Pass portal requests to the portal machine";
           wantedBy = [ "multi-user.target" ];
-          requires = [ "libvirtd.service" ];
-          after = [ "libvirtd.service" ];
           path = [
             config.systemd.package
             pkgs.gnutar

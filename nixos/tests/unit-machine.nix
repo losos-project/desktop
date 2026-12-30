@@ -12,7 +12,7 @@
   nodes.host = {
     imports = [
       ./emulated-guests.nix
-      ../modules/libvirt.nix
+      ../modules/hypervisor.nix
       ../modules/service-machines.nix
       ../modules/busybox-guests.nix
       ../modules/portal-backend.nix
@@ -50,12 +50,13 @@
 
     unit = "losos-service-machine-sys-portal.service"
     shares = "losos-portal-home@alice losos-portal-media@alice"
-    virsh = "virsh -c qemu:///system"
+    keeper = "busctl --timeout=120 call org.losos.Machines /org/losos/Machines org.losos.Machines"
 
-    # One of libvirt's machines, by default at the portal machine's address.
-    def by_libvirt(name, cid=4104, disk=""):
+    # A machine that is not the OS's own, by default at the portal machine's
+    # address.
+    def another(name, cid=4104, disk=""):
         return f"""
-    <domain type='qemu'>
+    <domain type='kvm'>
       <name>{name}</name>
       <memory unit='MiB'>64</memory>
       <os><type arch='x86_64' machine='q35'>hvm</type></os>
@@ -76,14 +77,14 @@
             raise
 
     host.start()
-    host.wait_for_unit("libvirtd.service")
-    host.succeed("systemctl start libvirt-defaults.service")
+    host.wait_for_unit("losos-machines-carry.service")
 
-    with subtest("a definition an older LosOS gave libvirt is gone"):
-        host.succeed(f"cat > /tmp/old.xml <<'EOF'\n{by_libvirt('sys-portal')}\nEOF")
+    with subtest("what an older LosOS had of it in libvirt does not come along"):
         host.succeed(
-            f"{virsh} define /tmp/old.xml",
-            "systemctl restart losos-service-machines-left-libvirt.service",
+            "mkdir -p /var/lib/libvirt/qemu",
+            f"cat > /var/lib/libvirt/qemu/sys-portal.xml <<'EOF'\n{another('sys-portal')}\nEOF",
+            "systemctl restart losos-machines-carry.service",
+            "test ! -e /var/lib/losos-machine-definitions/sys-portal",
         )
 
     # What the relay does before it starts the machine.
@@ -102,35 +103,39 @@
             host.succeed(f"grep -qx 'CapBnd:\\s*0*' /proc/{pid}/status")
         # Nobody but QEMU's user reaches the person's files through it.
         host.fail(
-            "runuser -u qemu-libvirtd -- test -w /run/losos-service-machines/sys-portal/home.sock"
+            "runuser -u nobody -- test -w /run/losos-service-machines/sys-portal/home.sock"
         )
 
     with subtest("no other machine gets its address"):
-        host.succeed(f"cat > /tmp/impostor.xml <<'EOF'\n{by_libvirt('impostor')}\nEOF")
-        host.succeed(f"({virsh} create /tmp/impostor.xml 2>&1 || true) | grep -i 'guest cid'")
-        host.succeed(f"systemctl is-active {unit}")
+        host.succeed(f"cat > /tmp/impostor.xml <<'EOF'\n{another('impostor')}\nEOF")
+        host.succeed(f"{keeper} Define s \"$(cat /tmp/impostor.xml)\"")
+        host.fail(f"{keeper} Start s impostor")
+        host.succeed(f"systemctl is-active {unit}", "test ! -e /run/losos-machines/impostor.xml")
 
     with subtest("neither it nor another machine's QEMU reaches the other's"):
         image = "/var/lib/libvirt/images/neighbour.qcow2"
-        disk = f"<disk type='file'><driver name='qemu' type='qcow2'/><source file='{image}'/><target dev='vda'/></disk>"
+        disk = "<disk type='volume'><driver name='qemu' type='qcow2'/><source pool='default' volume='neighbour.qcow2'/><target dev='vda' bus='virtio'/></disk>"
         host.succeed(
+            f"cat > /tmp/neighbour.xml <<'EOF'\n{another('neighbour', 4105, disk)}\nEOF",
             # As losos-machine makes a person's machine its disk.
-            f"{virsh} vol-create-as default neighbour.qcow2 1M --format qcow2",
-            f"cat > /tmp/neighbour.xml <<'EOF'\n{by_libvirt('neighbour', 4105, disk)}\nEOF",
-            f"{virsh} create /tmp/neighbour.xml",
+            f"{keeper}.Disks Create stss neighbour.qcow2 1048576 \"\" \"\"",
+            f"{keeper} Define s \"$(cat /tmp/neighbour.xml)\"",
+            f"{keeper} Start s neighbour",
         )
-        monitor = host.succeed("ls /var/lib/libvirt/qemu/domain-*-neighbour/monitor.sock").strip()
-        theirs = host.succeed("pgrep -f '[g]uest=neighbour'").split()[0]
+        theirs = host.succeed("systemctl show -P MainPID losos-machine@neighbour.service").strip()
         ours = host.succeed(f"systemctl show -P MainPID {unit}").strip()
+        them = host.succeed(f"stat -c %u /proc/{theirs}").strip()
+        us = host.succeed("id -u losos-vm-sys-portal").strip()
         for user, kind, path in (
-            ("losos-vm-sys-portal", "r", image),
-            ("losos-vm-sys-portal", "w", monitor),
-            ("losos-vm-sys-portal", "r", f"/proc/{theirs}/mem"),
-            ("qemu-libvirtd", "r", f"/proc/{ours}/mem"),
+            (us, "r", image),
+            (us, "w", "/run/losos-vm/neighbour/monitor.sock"),
+            (us, "r", f"/proc/{theirs}/mem"),
+            (them, "w", "/run/losos-vm/sys-portal/monitor.sock"),
+            (them, "r", f"/proc/{ours}/mem"),
         ):
             host.succeed(f"test -e {path}")
-            host.fail(f"runuser -u {user} -- test -{kind} {path}")
-        host.succeed(f"{virsh} destroy neighbour")
+            host.fail(f"setpriv --reuid {user} --regid 65534 --clear-groups test -{kind} {path}")
+        host.succeed(f"{keeper} PowerOff s neighbour")
 
     with subtest("a QEMU that is killed takes everything with it"):
         host.succeed(f"systemctl kill -s KILL {unit}")

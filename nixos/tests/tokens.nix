@@ -17,7 +17,7 @@
 #
 # Not the whole image, only the host's module, so it boots the test
 # driver's kernel quickly and runs without KVM too. machines.nix runs the
-# same with the guest template in libvirt.
+# same with the guest template.
 { lib, ... }:
 
 {

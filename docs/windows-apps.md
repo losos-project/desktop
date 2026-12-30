@@ -182,7 +182,7 @@ buttons. [macOS app support](macos-apps.md) has the same commands.
 
 ## Its screen
 
-**Show screen** opens Windows' own screen in a window, with virt-viewer. The
+**Show screen** opens Windows' own screen in a window, with remote-viewer. The
 same command, `losos-app-support windows screen`, works in a terminal. It
 waits until the virtual machine runs, so while Windows still downloads, the
 Home page is the place that shows how far it is.
@@ -298,5 +298,5 @@ hand. After that, WinBoat did the installing and showed each app as a
 FreeRDP RemoteApp window, but it brought an Electron app, a Go guest server
 and X11 windows with it, and none of it could be restyled or told what the
 desktop wanted. A Windows machine made with `losos-machine create --system
-windows` still works, with its screen in virt-viewer, as
+windows` still works, with its screen in remote-viewer, as
 [Windows](hypervisor.md#windows) describes. It just has no app windows.

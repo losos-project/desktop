@@ -4,7 +4,7 @@ On a PC, LosOS Desktop is a hypervisor with a desktop on top, like
 [Qubes OS](https://www.qubes-os.org). Linux with KVM runs the machines
 directly on the processor's virtualisation extensions, which makes it a type-1
 hypervisor the way Xen is under Qubes. The host keeps only what drives the
-hardware and the desktop: the kernel, systemd, libvirt, derisk and the host's
+hardware and the desktop: the kernel, systemd, QEMU, derisk and the host's
 settings. Your apps are meant to run in machines. Each machine has a colour
 label, and its windows carry that colour.
 
@@ -15,48 +15,24 @@ parts of itself in are [units of the image](#lososs-own-machines).
 
 ## The host
 
-`nixos/modules/libvirt.nix` turns the PC into the host. None of LosOS's machines
-are libvirt's any more, and a later version goes without it:
+`nixos/modules/hypervisor.nix` turns the PC into the host:
 
-- libvirtd runs from boot, with QEMU for the PC's architecture and KVM where
-  the processor has it. Without hardware virtualisation the image is the same,
-  and machines run slowly under emulation.
-- `LIBVIRT_DEFAULT_URI` is `qemu:///system` in every session, so `virsh`
-  and virt-manager find the machines without being told. A per-user
-  `qemu:///session` would see none of them, and could not give a machine a
-  vsock device, because `/dev/vhost-vsock` belongs to root.
-- The `default` storage pool (`/var/lib/libvirt/images`) and network start with
-  the host. The oneshot `libvirt-defaults` defines the pool through libvirt's
-  API at boot, so changes you make to it in virt-manager stick. The network is
-  [LosOS's own](#the-machines-network).
-- Machines that still run when the PC shuts down are asked to shut down too, and
-  get two minutes for it. They start again with the PC. Their memory is never
-  written to disk, which is libvirt's default on NixOS: it holds sign-ins and
-  the keys of open disks, and root is only encrypted with a
-  [PIN](installer.md#asking-for-a-pin-at-startup).
-- QEMU runs as `qemu-libvirtd`, with no capabilities. NixOS's default is root,
-  and then a guest that breaks out of QEMU is root on the host. libvirtd stays
-  root and opens the vsock, network and TPM devices for QEMU, and gives that
-  account the disks and passed-through devices of a machine while it runs. The
-  folders a machine sees over 9p are read by QEMU itself, so they must be
-  readable by it. A machine you define by hand can't use a disk or CD inside your
-  home, because a home is closed to every other account. Put it in the pool, as
-  `losos-machine` does.
+- QEMU for the PC's architecture runs each machine, with KVM where the processor
+  has it. Without hardware virtualisation the image is the same, and machines
+  run slowly under emulation.
+- There is no libvirt, and nothing else through which a program could have QEMU
+  started with a disk of the PC. libvirt's permission, which administrators
+  need to manage machines at all, also lets any program of theirs give a machine
+  the PC's own disk, without a password.
 - `vhost_vsock` loads at boot. It is the host's end of each machine's
-  virtio-vsock device, which carries the machines' windows.
+  virtio-vsock device, which carries the machines' windows. `/dev/vhost-vsock`
+  belongs to root, and a machine's unit opens it for QEMU.
 - waypipe is installed. The desktop runs `waypipe client` for each running
   machine to turn the guest's output back into Wayland.
-- swtpm and virt-viewer are installed for
-  [machines that install from a CD](#machines-from-an-installer-cd). swtpm is
-  the TPM for a Windows machine, and virt-viewer shows a machine's own screen.
-- polkit lets the `wheel` group, where first-boot setup puts the first account,
-  use `org.libvirt.unix.manage` without a prompt. Giving a machine a host disk
-  is an administrator's power anyway. Everyone else gets asked for an
-  administrator's password. Every account gets a read-only connection, so every
-  session can frame machine windows: it shows which machines exist and run,
-  their labels, and which vsock address belongs to which machine.
+- `remote-viewer` is installed. It shows a machine's own screen, which
+  [machines that install from a CD](#machines-from-an-installer-cd) have.
 
-All of this is state under `/var/lib/libvirt` and `/run/libvirt` on the root
+What there is of a machine is state under `/var/lib` and `/run` on the root
 partition. The verity `/usr` and the [update model](systemd.md) stay the same.
 
 ## LosOS's own machines

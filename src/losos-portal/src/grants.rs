@@ -2,7 +2,7 @@
 //!
 //! A machine that belongs to nobody in particular serves everyone who signs
 //! in, so what one person picked for it is no business of the next: every
-//! grant is one person's and one machine's. A machine is known by its libvirt
+//! grant is one person's and one machine's. A machine is known by its
 //! UUID, not its name, so a new machine under an old name starts with nothing.
 
 use std::collections::HashMap;
@@ -51,7 +51,7 @@ impl Access {
 pub struct Holder<'a> {
     /// The person who picked them, by uid.
     pub person: u32,
-    /// The machine, by its libvirt UUID.
+    /// The machine, by its UUID.
     pub machine: &'a str,
 }
 
