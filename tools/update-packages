@@ -9,9 +9,6 @@
 # each check rewrites the hash from the same source it read the version
 # from:
 #
-# - wpewebkit: the WPE release of the WebKit version nixpkgs' WebKitGTK
-#   (webkitgtk_6_0) is at, which is what the pin's own comment asks it to
-#   follow. The hash is the new tarball's, downloaded once.
 # - the Android emulator: Google's stable channel, whose repository XML
 #   lists the revision and the archive. The zip is downloaded to hash it,
 #   and Google's listed SHA-1 confirms the download before the pin moves.
@@ -21,9 +18,6 @@
 # Pins left deliberate, not touched here: shim-signed's Fedora build,
 # reims' chosen commit, and the losos client, which the losos
 # repository's desktop-pin workflow updates in a pull request of its own.
-#
-# wpewebkit needs gh signed in, as tools/update-lockfiles does; without it
-# the pin stays where it is.
 #
 # Progress goes to stderr; stdout is a Markdown summary.
 set -euo pipefail
@@ -38,7 +32,7 @@ summary=$work/summary
 : > "$summary"
 
 # True when NEW is a strictly newer version than OLD. sort -V orders the
-# dotted forms both these upstreams use.
+# dotted form Google uses.
 newer_version() {
   local old=$1 new=$2
   [ "$old" != "$new" ] &&
@@ -49,55 +43,6 @@ newer_version() {
 pinned_version() {
   sed -n 's/^[[:space:]]*version = "\([^"]*\)";$/\1/p' "$1" | head -1
 }
-
-# The first SRI hash in a package file, the form nixpkgs' fetchers pin.
-pinned_hash() {
-  grep -om1 'sha256-[A-Za-z0-9+/]\{43\}=' "$1"
-}
-
-# SRI of a file, which is what fetchurl pins: the archive's own hash, not
-# the unpacked tree's. The download stays in $work/dl for the caller to
-# size or checksum.
-download() {
-  local hex
-  curl -fsSL "$1" -o "$work/dl"
-  hex=$(sha256sum "$work/dl" | cut -d' ' -f1)
-  hex_to_sri "$hex"
-}
-
-# SRI of a SHA-256 some upstream lists as hex, the form nixpkgs' fetchers
-# pin. nix hash convert names it the new way; to-sri is the same thing
-# under the old name, for the Nix versions that only know it.
-hex_to_sri() {
-  if nix hash convert --help > /dev/null 2>&1; then
-    nix hash convert --hash-algo sha256 --to sri "$1" 2>/dev/null
-  else
-    nix hash to-sri --type sha256 "$1"
-  fi
-}
-
-if command -v gh > /dev/null && gh auth status > /dev/null 2>&1; then
-  echo "Checking wpewebkit" >&2
-  file=nixos/pkgs/wpewebkit.nix
-  pinned=$(pinned_version "$file")
-  # The WebKitGTK the overlay's wpewebkit is built from (pkgs/default.nix
-  # passes webkitgtk_6_0); the alias without an ABI is a throw.
-  upstream=$(nix eval --raw --inputs-from . nixpkgs#webkitgtk_6_0.version 2>/dev/null) || upstream=
-  if [ -n "$upstream" ] && newer_version "$pinned" "$upstream"; then
-    if hash=$(download "https://wpewebkit.org/releases/wpewebkit-$upstream.tar.xz"); then
-      # The version is in the version, the name and the tarball URL.
-      sed -i "s|$pinned|$upstream|g" "$file"
-      sed -i "s|$(pinned_hash "$file")|$hash|g" "$file"
-      echo "- \`$file\`: $pinned to $upstream" >> "$summary"
-    else
-      echo "::warning::wpewebkit.org has no $upstream tarball; wpewebkit stays at $pinned" >&2
-    fi
-  else
-    echo "wpewebkit stays at $pinned; nixpkgs' webkitgtk_6_0 is at $upstream" >&2
-  fi
-else
-  echo "warning: gh is not signed in, so wpewebkit stays where it is" >&2
-fi
 
 echo "Checking the Android emulator" >&2
 file=nixos/pkgs/android-app-support.nix
