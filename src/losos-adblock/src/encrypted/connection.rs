@@ -30,7 +30,7 @@ fn config(https: bool) -> io::Result<Arc<ClientConfig>> {
         (&TLS, b"dot")
     };
     cell.get_or_init(|| {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut config = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .and_then(rustls_platform_verifier::BuilderVerifierExt::with_platform_verifier)
