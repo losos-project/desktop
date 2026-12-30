@@ -121,6 +121,8 @@ working part.
   Mesa llvmpipe under the existing EGL/GBM path ([rendering](rendering.md)),
   and no real card has run it yet; the VM tests are llvmpipe all the way. Apps
   drawing on the card meanwhile have run only with QEMU's virtual 3D card.
+  With NVIDIA's own OpenGL, that an app switched off in Settings > Graphics
+  card stays off it is untried, and so is that the desktop's own windows do.
   X11 apps run through xwayland-satellite, a user unit started with the session. It has served an X11 client under headless weston,
   not yet under derisk's compositor.
 - Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
@@ -311,8 +313,9 @@ working part.
 - [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
   The setup and rootless Podman ran, but dockur's Windows needs
   KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
-  Windows runner, not yet inside a dockur Windows. With no GPU, Windows draws
-  apps and encodes H.264 in software. USB passthrough is not offered, the
+  Windows runner, not yet inside a dockur Windows. Windows draws apps and
+  encodes H.264 on the processor, on every PC: no driver for QEMU's virtual 3D
+  card that Microsoft has signed exists. USB passthrough is not offered, the
   pointer is always the arrow, and only text crosses the clipboard. Apps that
   draw their own menus (browsers, Office, Store apps) have none to show in the
   global menu. Windows is not activated.
@@ -327,10 +330,14 @@ working part.
   nowhere else, and CI's Macs run macOS. The installer inside macOS builds
   the app server with Rust and Apple's command line tools instead of
   installing a prebuilt one. Reims vGPU hasn't drawn macOS here.
-- [PureDarwin](macos-apps.md#puredarwin) is one window, not one per app, and
-  draws in software: it can use the GPU through virtio-gpu, which nobody has
-  tried here. Files don't cross between it and this desktop. A new release
-  needs a new version and checksum in `nixos/pkgs/puredarwin.nix`.
+- [PureDarwin](macos-apps.md#puredarwin) has only run emulated, with a
+  software driver in place of a graphics card. Nobody has tried it here on a
+  real card or with KVM. Its apps' pictures come through shared memory. Files
+  and sound don't cross between them and this desktop: sound plays only while
+  PureDarwin's own screen is open. An app that a Mac keeps running after its
+  last window has closed does so here too, unseen. A new release needs a new version and
+  checksum in `nixos/pkgs/puredarwin.nix`, and its kernel extension checked
+  against it.
 - arm64 macOS. The image doesn't build `qemu-vmapple` or Reims, and stock QEMU
   has no `vmapple` machine. Nobody has booted macOS on the old port, and
   nothing in derisk starts it ([arm64 macOS machines](macos-arm64.md)).

@@ -47,7 +47,10 @@ pub fn lock_path(options: &Options) -> PathBuf {
 
 pub fn open(options: &Options, id: &str) -> Result<(), String> {
     let (_, link, mut reader) = connect_waiting(options)?;
-    link.send(Message::Launch(Launch { id: id.to_owned() }));
+    link.send(Message::Launch(Launch {
+        id: id.to_owned(),
+        windows: None,
+    }));
     // The guest says nothing when the app starts, and an error at once
     // when it cannot; a moment is enough to tell.
     let socket = reader.get_ref().get_ref();
