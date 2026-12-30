@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# A trial: the same apps in their machines and directly under Flatpak's own
+# sandbox: the time to the first window, and the memory.
+set -uo pipefail
+group=/sys/fs/cgroup/app-machine-direct
+sudo sh -c 'swapoff -a; fallocate -l 14G /mnt/squeeze.swap && chmod 600 /mnt/squeeze.swap && mkswap -q /mnt/squeeze.swap && swapon /mnt/squeeze.swap
+  echo zstd > /sys/module/zswap/parameters/compressor; echo 1 > /sys/module/zswap/parameters/enabled
+  mkdir -p '$group'; echo "+memory" > /sys/fs/cgroup/cgroup.subtree_control; chown -R '$(id -u)' '$group
+ms() { echo $((($(date +%s%N) - $1) / 1000000)); }
+until_true() { for _ in $(seq 6000); do "$@" && return 0; sleep 0.004; done; return 1; }
+window() { swaymsg -t get_tree | jq -e --arg id "$1" '[.. | objects | select($id == (.sandbox_app_id?, .app_id?))] | length > 0' > /dev/null; }
+no_window() { ! window "$1"; }
+grouped() { sudo sh -c "echo $BASHPID > $group/cgroup.procs" && exec "$@"; }
+stat() { awk -v k="$1" '$1 == k { print int($2 / 1048576) }' "$group/memory.stat"; }
+costs() { echo "$(($(cat $group/memory.current) >> 20)) MiB (anon $(stat anon), file $(stat file), shmem $(stat shmem), zswap $(stat zswap))"; }
+direct=$TOOLS/flatpak
+machine=$(command -v flatpak)
+"$direct" --version; nproc; grep -m1 'model name' /proc/cpuinfo; t=$(date +%s%N); swaymsg -t get_tree | jq -e . > /dev/null; echo "a look takes $(ms "$t") ms"
+"$machine" --user install -y --noninteractive flathub org.gnome.TextEditor org.mozilla.firefox org.kde.kcalc | tail -n 2
+for app in org.gnome.Calculator org.gnome.TextEditor org.kde.kcalc org.mozilla.firefox; do
+  "$direct" run --command=true "$app" 2> /dev/null
+  for i in 1 2 3; do t=$(date +%s%N); "$direct" run --command=true "$app"; echo "DIRECT $app: nothing but the sandbox $(ms "$t") ms"; done
+  for how in direct machine; do
+    for turn in "cold disk" warm warm warm; do
+      [ "$turn" = warm ] || { sync; echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null; }
+      t=$(date +%s%N)
+      (grouped "${!how}" run "$app") > "$OUT/direct.log" 2>&1 &
+      until_true window "$app" || { echo "DIRECT $app $how: no window"; tail -5 "$OUT/direct.log"; echo 1 > $group/cgroup.kill; sleep 2; continue; }
+      echo "DIRECT $app $how, $turn: window after $(ms "$t") ms"
+      sleep 5; [ "$turn" = warm ] || { grim "$OUT/direct-$app-$how.png"; }
+      echo 1 > $group/cgroup.freeze; until grep -q 'frozen 1' $group/cgroup.events; do sleep 0.01; done
+      echo "DIRECT $app $how takes $(costs)"
+      echo 0 > $group/memory.zswap.writeback; cat $group/memory.current > $group/memory.reclaim 2> /dev/null
+      echo "DIRECT $app $how squeezed $(costs)"
+      t=$(date +%s%N); echo 0 > $group/cgroup.freeze; until grep -q 'frozen 0' $group/cgroup.events; do :; done
+      echo "DIRECT $app $how goes on in $(ms "$t") ms"
+      echo 1 > $group/cgroup.kill; until_true no_window "$app"; sleep 2
+    done
+  done
+done
