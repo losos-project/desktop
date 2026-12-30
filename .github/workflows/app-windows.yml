@@ -46,10 +46,12 @@ jobs:
     runs-on: ubuntu-latest
     container: ghcr.io/losos-project/common:latest
     # In the flake's shell with FFmpeg, xkbcommon and rustup. The image's own
-    # LD_LIBRARY_PATH is for the runner's node and breaks its programs.
+    # LD_LIBRARY_PATH is for the runner's node and breaks its programs. A
+    # job's defaults replace the workflow's, so the folder is here again.
     defaults:
       run:
         shell: env -u LD_LIBRARY_PATH nix develop .#app-windows -c bash -e {0}
+        working-directory: src/app-windows
     env:
       CARGO_BUILD_JOBS: "1"
     steps:
