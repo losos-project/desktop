@@ -255,15 +255,7 @@ jobs:
             2>&1 | tee build.log "$RUNNER_TEMP/nix-build.log"
           status=${PIPESTATUS[0]}
           set -e
-          if [ "$status" = 0 ]; then
-            echo "complete=true" >> "$GITHUB_OUTPUT"
-          elif [ "$status" = 124 ] && ! grep -q "^error: builder for .* failed" build.log; then
-            echo "::warning::The build ran out of time with nothing failed. What finished goes to the cache, and the next run continues from there."
-            echo "complete=false" >> "$GITHUB_OUTPUT"
-          else
-            grep -A20 "^error: builder for .* failed" build.log | head -80 || true
-            exit 1
-          fi
+          tools/ci-build-result "$status" build.log
 
       - name: file an issue for the failed nix build
         if: failure() && steps.build.outcome == 'failure'
@@ -485,15 +477,7 @@ jobs:
             status=$?
           fi
           set -e
-          if [ "$status" = 0 ]; then
-            echo "complete=true" >> "$GITHUB_OUTPUT"
-          elif [ "$status" = 124 ] && ! grep -q "^error: builder for .* failed" build.log; then
-            echo "::warning::The build ran out of time with nothing failed. What finished goes to the cache, and the next run continues from there."
-            echo "complete=false" >> "$GITHUB_OUTPUT"
-          else
-            grep -A20 "^error: builder for .* failed" build.log | head -80 || true
-            exit 1
-          fi
+          tools/ci-build-result "$status" build.log
 
       - name: file an issue for the failed nix build
         if: failure() && steps.build.outcome == 'failure'
