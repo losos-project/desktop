@@ -176,7 +176,15 @@ jobs:
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
+    permissions:
+      # For the results of the run before.
+      actions: read
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup gh jq
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: kit, path: kit }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -189,6 +197,21 @@ jobs:
           chmod +x kit/app-trial
           kit/app-trial report results report
           cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+      # What is published replaces what was, and most runs open a part of the
+      # apps alone. A fork can have a branch `main` too.
+      - name: Keep the results of the other apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          before=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=linux-results&per_page=100" --jq '
+            [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
+              and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+            | max_by(.created_at).workflow_run.id // empty')
+          if [ -n "$before" ]; then
+            gh run download "$before" --repo "$GITHUB_REPOSITORY" --name linux-results --dir before
+            jq --slurp --compact-output '.[0].apps += .[1].apps | .[0]' before/apps.json report/apps.json > all.json
+            mv all.json report/apps.json
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: report
@@ -198,6 +221,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store
+          path: report/apps.json
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-results
           path: report/apps.json
           retention-days: 90
 
