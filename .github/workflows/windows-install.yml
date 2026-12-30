@@ -4,6 +4,9 @@
 # tools/ci-windows-install runs the image's own package and user unit on the
 # runner itself, which has KVM, as the runner's user in rootless Podman.
 #
+# Then programs that use Direct3D and OpenGL draw with the card in it, for
+# which Mesa's lavapipe stands in here (tools/windows-card-test).
+#
 # It takes one to two hours and depends on Microsoft, so no pull request waits
 # for it, and it is never a required check. A run that could not test the
 # setup (Microsoft refused the runner's address, the disk filled up) is red
@@ -38,7 +41,7 @@ jobs:
     runs-on: ubuntu-24.04
     # More than the parts of tools/ci-windows-install add up to, so that it
     # ends by itself and says why.
-    timeout-minutes: 180
+    timeout-minutes: 230
     env:
       # The project's cache, as ci.yml reads it.
       NIX_CACHE_URL: http://127.0.0.1:8484
@@ -108,12 +111,26 @@ jobs:
         run: |
           sed -i 's/VERSION = "11";/VERSION = "11e";/' nixos/pkgs/windows-container.nix
           grep 'VERSION = "11e";' nixos/pkgs/windows-container.nix
+      - name: Give the runner a card to draw Windows' apps with
+        run: tools/windows-card-test/prepare
       - name: Set Windows up
         id: setup
         run: |
           status=0
           tools/ci-windows-install "$RUNNER_TEMP/windows-install" || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
+      # docs/windows-graphics.md. A step apart, so that a Windows that is set
+      # up and cannot draw with the card says just that.
+      - name: Draw with the card in Windows
+        if: steps.setup.outputs.status == '0'
+        timeout-minutes: 40
+        run: |
+          status=0
+          tools/windows-card-test/run "$RUNNER_TEMP/windows-install/card" || status=$?
+          journalctl --user --no-pager -o short-iso -u losos-windows-card.service \
+            > "$RUNNER_TEMP/windows-install/card.txt" 2>&1 || true
+          tail -n 40 "$RUNNER_TEMP/windows-install/card.txt"
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -121,6 +138,7 @@ jobs:
           path: |
             ${{ runner.temp }}/windows-install/*.png
             ${{ runner.temp }}/windows-install/*.txt
+            ${{ runner.temp }}/windows-install/card/
           if-no-files-found: ignore
           retention-days: 14
       - name: Could not test the setup (Microsoft, the network or the runner)
