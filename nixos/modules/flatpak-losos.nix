@@ -119,6 +119,7 @@ let
 in
 {
   imports = [
+    ./flatpak-losos-daily.nix
     ./flatpak-losos-permissions.nix
     ./flatpak-losos-rules.nix
     ./system-first.nix
@@ -182,14 +183,6 @@ in
       pathConfig.PathChanged = "/var/lib/flatpak/.changed";
     };
     systemd.services.flatpak-losos-runtimes = service "Give installed Flatpak apps the hardened runtimes" runtimes;
-    systemd.timers.flatpak-losos-clean = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = "daily";
-        RandomizedDelaySec = "6h";
-        Persistent = true;
-      };
-    };
     systemd.services.flatpak-losos-clean = service "Remove Flatpak runtimes no app uses" clean // {
       wantedBy = [ ];
     };
