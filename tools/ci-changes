@@ -44,7 +44,7 @@ else
     [ -n "$path" ] || continue
     case $path in
       # How CI runs is itself the change, so all of it runs.
-      .github/workflows/ci.yml | tools/ci-changes | tools/ci-setup | tools/ci-serve-cache)
+      .github/workflows/ci.yml | tools/ci-build-result | tools/ci-changes | tools/ci-setup | tools/ci-serve-cache)
         why "$path: every job"
         all
         ;;
