@@ -18,6 +18,7 @@ mod bus;
 mod card;
 mod direct;
 mod documents;
+mod drawing;
 mod earlier;
 mod environment;
 mod files;
