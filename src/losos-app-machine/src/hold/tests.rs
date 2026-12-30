@@ -1,10 +1,11 @@
 use std::io::Read;
 use std::os::unix::net::UnixStream;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 
 use super::*;
 
-/// A person's runtime folder, and a `sleep` that goes by the name of pasta.
+/// A person's runtime folder, and a shell that goes by the name of pasta.
+/// Not `sleep`: Nix's looks at its name, and ends at once with this one.
 struct Desk {
     _folder: tempfile::TempDir,
     person: Person,
@@ -24,14 +25,17 @@ impl Desk {
         };
         let app = AppId::parse("org.gimp.GIMP").unwrap();
         let instance = Instance::create(&person, &app).unwrap();
-        let sleep = std::env::split_paths(&std::env::var_os("PATH").unwrap())
-            .map(|folder| folder.join("sleep"))
-            .find(|sleep| sleep.exists())
+        let shell = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|folder| folder.join("sh"))
+            .find(|shell| shell.exists())
             .unwrap();
         // Its name is that of the link it was started by.
         let link = folder.path().join("passt.avx2");
-        std::os::unix::fs::symlink(sleep, &link).unwrap();
-        let pasta = Command::new(link).arg("60").spawn().unwrap();
+        std::os::unix::fs::symlink(shell, &link).unwrap();
+        // It waits for a line that never comes.
+        let mut pasta = Command::new(link);
+        pasta.args(["-c", "read _"]).stdin(Stdio::piped());
+        let pasta = pasta.spawn().unwrap();
         Self {
             _folder: folder,
             person,
