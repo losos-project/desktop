@@ -1,0 +1,35 @@
+{
+  "src/losos-adblock/src/dns.rs": {
+    "open-field": 2
+  },
+  "src/losos-adblock/src/encrypted.rs": {
+    "open-field": 1
+  },
+  "src/losos-adblock/src/encrypted/http.rs": {
+    "inline-test": 1
+  },
+  "src/losos-adblock/src/encrypted/line.rs": {
+    "inline-test": 1
+  },
+  "src/losos-adblock/src/lists.rs": {
+    "open-field": 2
+  },
+  "src/losos-adblock/src/portal.rs": {
+    "inline-test": 1
+  },
+  "src/losos-adblock/src/serve/local.rs": {
+    "inline-test": 1
+  },
+  "src/losos-adblock/src/serve/sockets.rs": {
+    "open-field": 2
+  },
+  "src/losos-adblock/src/serve/state.rs": {
+    "open-field": 10
+  },
+  "src/losos-adblock/src/serve/switch.rs": {
+    "open-field": 3
+  },
+  "src/losos-adblock/src/upstreams.rs": {
+    "inline-test": 1
+  }
+}

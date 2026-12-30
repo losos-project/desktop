@@ -1,0 +1,85 @@
+{
+  "src/losos-app-machine/src/answer.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-app-machine/src/auth.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/bridge.rs": {
+    "open-field": 1
+  },
+  "src/losos-app-machine/src/bus.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/card.rs": {
+    "open-field": 3
+  },
+  "src/losos-app-machine/src/documents.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-app-machine/src/earlier.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/instance.rs": {
+    "open-field": 1
+  },
+  "src/losos-app-machine/src/machine.rs": {
+    "open-field": 4
+  },
+  "src/losos-app-machine/src/message/args.rs": {
+    "open-field": 2
+  },
+  "src/losos-app-machine/src/message/mod.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/names.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/permissions.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/losos-app-machine/src/person.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "src/losos-app-machine/src/port.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/portal.rs": {
+    "inline-test": 2
+  },
+  "src/losos-app-machine/src/request.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "src/losos-app-machine/src/retrieval.rs": {
+    "open-field": 3
+  },
+  "src/losos-app-machine/src/root.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-app-machine/src/secrets.rs": {
+    "open-field": 1
+  },
+  "src/losos-app-machine/src/session.rs": {
+    "open-field": 6
+  },
+  "src/losos-app-machine/src/size.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-app-machine/src/spawner.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/tool.rs": {
+    "inline-test": 1
+  },
+  "src/losos-app-machine/src/walls.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  }
+}

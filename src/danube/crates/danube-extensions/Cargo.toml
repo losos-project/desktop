@@ -5,9 +5,6 @@ version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 
-[lints.rust]
-unsafe_code = "forbid"
-
 [dependencies]
 base64 = "0.23"
 danube-shared = { path = "../danube-shared" }
@@ -25,8 +22,5 @@ tracing = "0.1.44"
 # the lock already has, with no zopfli encoder, bzip2, zstd or AES.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+{
+  "src/danube/crates/danube-webkit/src/bus.rs": {
+    "open-field": 4
+  },
+  "src/danube/crates/danube-webkit/src/event.rs": {
+    "open-field": 6
+  },
+  "src/danube/crates/danube-webkit/src/gpc.rs": {
+    "inline-test": 1
+  }
+}

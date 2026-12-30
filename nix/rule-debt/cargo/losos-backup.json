@@ -1,0 +1,76 @@
+{
+  "src/losos-backup/src/boxes.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "src/losos-backup/src/boxes/certificate.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/cloud.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/config.rs": {
+    "inline-test": 1,
+    "open-field": 10
+  },
+  "src/losos-backup/src/config/paths.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "src/losos-backup/src/direct.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/forge/lfs.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/forge/lfs/store.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/forge/names.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "src/losos-backup/src/lib.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-backup/src/login.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/login/code.rs": {
+    "inline-test": 1,
+    "open-field": 6
+  },
+  "src/losos-backup/src/login/credentials.rs": {
+    "inline-test": 1,
+    "open-field": 6
+  },
+  "src/losos-backup/src/run/due.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/run/links.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/run/report.rs": {
+    "open-field": 18
+  },
+  "src/losos-backup/src/run/status.rs": {
+    "open-field": 12
+  },
+  "src/losos-backup/src/run/upload.rs": {
+    "open-field": 10
+  },
+  "src/losos-backup/src/start.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/walk.rs": {
+    "open-field": 2
+  },
+  "src/losos-backup/src/walk/excluded.rs": {
+    "inline-test": 1
+  },
+  "src/losos-backup/src/walk/tree.rs": {
+    "inline-test": 1,
+    "open-field": 13
+  }
+}

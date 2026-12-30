@@ -24,11 +24,5 @@ serde_json = "1"
 # redirected it here, which std has no call for.
 nix = { version = "0.31", default-features = false, features = ["net"] }
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

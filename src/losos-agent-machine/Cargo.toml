@@ -28,11 +28,5 @@ vsock = "0.5.4"
 # source port for the host's root end, which the vsock crate cannot bind.
 nix = { version = "0.31", default-features = false, features = ["socket"] }
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

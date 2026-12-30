@@ -1,0 +1,26 @@
+{
+  "src/danube/crates/danube-extensions/src/crx.rs": {
+    "open-field": 2
+  },
+  "src/danube/crates/danube-extensions/src/manifest.rs": {
+    "open-field": 30
+  },
+  "src/danube/crates/danube-extensions/src/manifest/locale.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-extensions/src/manifest/parts.rs": {
+    "open-field": 4
+  },
+  "src/danube/crates/danube-extensions/src/manifest/patterns.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-extensions/src/pattern.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-extensions/src/store.rs": {
+    "open-field": 6
+  },
+  "src/danube/crates/danube-extensions/src/token.rs": {
+    "inline-test": 1
+  }
+}

@@ -63,7 +63,7 @@ jobs:
         working-directory: proxy
         run: |
           set -euo pipefail
-          cargo clippy --fix --allow-dirty --allow-staged -- -D warnings
+          ../tools/losos-rules --clippy --fix --allow-dirty --allow-staged
 
       - name: Commit fixes to the selected branch
         env:

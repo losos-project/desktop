@@ -1,0 +1,15 @@
+{
+  "src/losos-vm-call/src/access.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "src/losos-vm-call/src/frame.rs": {
+    "inline-test": 1
+  },
+  "src/losos-vm-call/src/peer.rs": {
+    "inline-test": 1
+  },
+  "src/losos-vm-call/src/ports.rs": {
+    "inline-test": 1
+  }
+}

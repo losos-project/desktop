@@ -1,0 +1,39 @@
+{
+  "src/losos-portal/src/body.rs": {
+    "open-field": 2
+  },
+  "src/losos-portal/src/files.rs": {
+    "inline-test": 1
+  },
+  "src/losos-portal/src/files/replace.rs": {
+    "inline-test": 1
+  },
+  "src/losos-portal/src/grants.rs": {
+    "open-field": 5
+  },
+  "src/losos-portal/src/person.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "src/losos-portal/src/picture.rs": {
+    "inline-test": 1
+  },
+  "src/losos-portal/src/question.rs": {
+    "open-field": 4
+  },
+  "src/losos-portal/src/relay.rs": {
+    "open-field": 3
+  },
+  "src/losos-portal/src/relay/identity.rs": {
+    "inline-test": 1
+  },
+  "src/losos-portal/src/serve/withdrawal.rs": {
+    "open-field": 4
+  },
+  "src/losos-portal/src/slots.rs": {
+    "inline-test": 1
+  },
+  "src/losos-portal/src/wire.rs": {
+    "open-field": 6
+  }
+}
