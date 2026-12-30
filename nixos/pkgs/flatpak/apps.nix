@@ -9,11 +9,10 @@
 # at the pinned revision): the export rewrites their `derisk launch`
 # Exec lines to the launcher, actions and all.
 #
-# What is not here, on purpose: the image's daemons (losos-machine,
-# losos-netd, the *-machine programs under src/) talk to systemd, libvirt
-# and devices as the system, which is the NixOS image's job, not a
-# sandbox's; the installer and first-boot setup need root and the disk,
-# which no Flatpak may have. They install with the image.
+# Not here, on purpose, but in the image: the daemons (losos-machine,
+# losos-netd, the *-machine programs under src/), which talk to systemd,
+# libvirt and devices as the system, and the installer and first-boot setup,
+# which need root and the disk.
 {
   pkgs,
 }:
@@ -47,6 +46,10 @@ let
       license = "GPL-3.0-only";
       homepage = "https://github.com/losos-project/derisk";
     };
+
+  machineApp =
+    name: title: summary:
+    gpuiApp "org.derisk.${name}" "derisk-${name}" title summary machines;
 
   machines = [
     "--device=kvm"
@@ -127,14 +130,13 @@ in
     "--system-talk-name=org.freedesktop.Flatpak.SystemHelper"
     "--talk-name=org.freedesktop.Flatpak"
   ];
-  derisk-machines =
-    gpuiApp "org.derisk.machines" "derisk-machines" "Machines" "Make, start and stop the machines apps run in" machines;
-  derisk-android =
-    gpuiApp "org.derisk.android" "derisk-android" "Android" "Your own Pixel, and its apps in windows of their own" machines;
-  derisk-windows =
-    gpuiApp "org.derisk.windows" "derisk-windows" "Windows" "Your own Windows, and its apps in windows of their own" machines;
-  derisk-macos =
-    gpuiApp "org.derisk.macos" "derisk-macos" "macOS" "Your own macOS, and its apps in windows of their own" machines;
+  derisk-machines = machineApp "machines" "Machines" "Make, start and stop the machines apps run in";
+  derisk-android = machineApp "android" "Android" "Your own Pixel, and its apps in windows of their own";
+  derisk-windows = machineApp "windows" "Windows" "Your own Windows, and its apps in windows of their own";
+  derisk-macos = machineApp "macos" "macOS" "Your own macOS, and its apps in windows of their own";
+  derisk-ios = machineApp "ios" "iOS" "Your own iOS, without a virtual machine";
+  derisk-ipados = machineApp "ipados" "iPadOS" "Your own iPadOS, without a virtual machine";
+  derisk-watchos = machineApp "watchos" "watchOS" "Your own watchOS, without a virtual machine";
 
   derisk-terminal = mkApp {
     appId = "org.derisk.terminal";
