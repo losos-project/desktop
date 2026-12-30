@@ -53,7 +53,7 @@
   };
   # virbr0, where every other machine is (machine-networks.nix): the first
   # three numbers of its addresses, a /24 with the host at .1. Not libvirt's
-  # own 192.168.122.0/24, which LosOS as a machine of virt-manager's or GNOME
+  # 192.168.122.0/24, which LosOS as a machine of virt-manager's or GNOME
   # Boxes' gets its own network from, with its router at 192.168.122.1.
   machines = "10.139.122";
   # The network shares machine (shares-machine.nix), on the host's link
