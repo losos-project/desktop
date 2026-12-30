@@ -104,12 +104,15 @@ window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
 `settings`, `store`, `machines`, `android`, `windows`, `macos`, `terminal` and
 `agent`. LosOS installs all of them for the whole system
 (`flatpak-losos-install.service`, `losos.flatpak.apps`). The session and the
-menu still use the image's own copies.
+menu still use the image's own copies, which come first
+(`nixos/modules/system-first.nix`).
 
 Some of them work with the computer's own programs: the terminal opens the
 computer's shell, Settings calls `systemctl`. They may talk to
 `org.freedesktop.Flatpak`, which gives them as much access as a program
-without a sandbox.
+without a sandbox. The file manager, the editor and others see all your files.
+LosOS takes both from every other app, and
+`nixos/modules/flatpak-losos-permissions.nix` leaves them to these.
 
 - The System Monitor lists the processes of its own sandbox only.
 - `org.derisk.Shell` leaves locking the screen to the desktop around it, and
