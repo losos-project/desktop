@@ -4783,6 +4783,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-machine-keeper"
+version = "0.1.0"
+dependencies = [
+ "blocking",
+ "losos-machine-leases",
+ "losos-vm",
+ "miette",
+ "roxmltree 0.21.3",
+ "rustix",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.23",
+ "tracing",
+ "tracing-subscriber",
+ "zbus 5.19.0",
+]
+
+[[package]]
 name = "losos-machine-labels"
 version = "0.1.0"
 dependencies = [
