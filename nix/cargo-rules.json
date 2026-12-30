@@ -578,21 +578,15 @@
     "src/danube/crates/danube-extensions/src/store/unpack.rs": {
       "free-function": 3
     },
-    "src/danube/crates/danube-gpc/Cargo.toml": {
-      "local-lints": 1,
-      "no-std": 1
-    },
     "src/danube/crates/danube-gpc/src/ffi.rs": {
       "allow-attribute": 1
     },
     "src/danube/crates/danube-gpc/src/lib.rs": {
       "constant": 1,
       "free-function": 1,
-      "long-doc-comment": 1,
-      "unsafe-code": 10
+      "long-doc-comment": 1
     },
     "src/danube/crates/danube-sandbox/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
     },
     "src/danube/crates/danube-sandbox/src/browser.rs": {
@@ -601,10 +595,8 @@
       "short-name": 1
     },
     "src/danube/crates/danube-sandbox/src/browser/gpu.rs": {
-      "constant": 3,
-      "free-function": 4,
-      "long-doc-comment": 1,
-      "unsafe-code": 2
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "src/danube/crates/danube-sandbox/src/browser/proxy.rs": {
       "free-function": 1
@@ -620,18 +612,12 @@
       "long-doc-comment": 1
     },
     "src/danube/crates/danube-sandbox/src/launch.rs": {
-      "constant": 1,
       "free-function": 3,
-      "long-doc-comment": 2,
-      "unsafe-code": 1
+      "long-doc-comment": 2
     },
     "src/danube/crates/danube-sandbox/src/launch/container.rs": {
       "free-function": 2,
       "long-doc-comment": 1
-    },
-    "src/danube/crates/danube-sandbox/src/launch/enter.rs": {
-      "free-function": 1,
-      "unsafe-code": 1
     },
     "src/danube/crates/danube-sandbox/src/launch/mounts.rs": {
       "free-function": 2,
@@ -717,75 +703,48 @@
       "constant": 3,
       "free-function": 6
     },
-    "src/danube/crates/danube-webkit/Cargo.toml": {
-      "local-lints": 1,
-      "no-std": 1
-    },
-    "src/danube/crates/danube-webkit/src/address.rs": {
-      "unsafe-code": 2
-    },
-    "src/danube/crates/danube-webkit/src/bus.rs": {
-      "unsafe-code": 14
-    },
     "src/danube/crates/danube-webkit/src/bus/signal.rs": {
       "free-function": 2,
-      "short-name": 3,
-      "unsafe-code": 7
+      "short-name": 3
     },
     "src/danube/crates/danube-webkit/src/bus/value.rs": {
-      "free-function": 2,
-      "unsafe-code": 7
+      "free-function": 2
     },
     "src/danube/crates/danube-webkit/src/context.rs": {
       "free-function": 2,
-      "short-name": 1,
-      "unsafe-code": 12
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/cstrings.rs": {
       "free-function": 7,
-      "short-name": 2,
-      "unsafe-code": 5
+      "short-name": 2
     },
     "src/danube/crates/danube-webkit/src/display.rs": {
       "free-function": 1,
-      "short-name": 1,
-      "unsafe-code": 7
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/download.rs": {
       "free-function": 3,
-      "short-name": 3,
-      "unsafe-code": 12
+      "short-name": 3
     },
     "src/danube/crates/danube-webkit/src/download/handover.rs": {
       "free-function": 1,
-      "short-name": 1,
-      "unsafe-code": 8
-    },
-    "src/danube/crates/danube-webkit/src/event.rs": {
-      "unsafe-code": 5
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/ffi.rs": {
       "allow-attribute": 1,
       "long-doc-comment": 1
     },
     "src/danube/crates/danube-webkit/src/filter_store.rs": {
-      "free-function": 1,
-      "unsafe-code": 16
+      "free-function": 1
     },
     "src/danube/crates/danube-webkit/src/find.rs": {
       "constant": 1,
       "free-function": 2,
-      "short-name": 2,
-      "unsafe-code": 8
+      "short-name": 2
     },
     "src/danube/crates/danube-webkit/src/finish.rs": {
       "free-function": 3,
-      "short-name": 1,
-      "unsafe-code": 7
-    },
-    "src/danube/crates/danube-webkit/src/gpc.rs": {
-      "constant": 2,
-      "long-doc-comment": 1
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/lib.rs": {
       "constant": 2,
@@ -795,63 +754,39 @@
     },
     "src/danube/crates/danube-webkit/src/main_loop.rs": {
       "free-function": 5,
-      "short-name": 2,
-      "unsafe-code": 10
+      "short-name": 2
     },
     "src/danube/crates/danube-webkit/src/network_session.rs": {
       "free-function": 1,
-      "short-name": 1,
-      "unsafe-code": 12
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/notification.rs": {
       "free-function": 1,
-      "short-name": 1,
-      "unsafe-code": 7
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/object.rs": {
       "free-function": 3,
       "long-doc-comment": 1,
-      "short-name": 1,
-      "unsafe-code": 5
-    },
-    "src/danube/crates/danube-webkit/src/page_request.rs": {
-      "unsafe-code": 15
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/script_message.rs": {
       "free-function": 1,
-      "short-name": 1,
-      "unsafe-code": 9
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/settings.rs": {
-      "long-doc-comment": 1,
-      "unsafe-code": 5
-    },
-    "src/danube/crates/danube-webkit/src/uri_scheme.rs": {
-      "unsafe-code": 5
-    },
-    "src/danube/crates/danube-webkit/src/user_content.rs": {
-      "unsafe-code": 13
+      "long-doc-comment": 1
     },
     "src/danube/crates/danube-webkit/src/view.rs": {
       "free-function": 1,
-      "short-name": 1,
-      "unsafe-code": 13
-    },
-    "src/danube/crates/danube-webkit/src/web_view.rs": {
-      "unsafe-code": 20
-    },
-    "src/danube/crates/danube-webkit/src/web_view/evaluate.rs": {
-      "unsafe-code": 5
+      "short-name": 1
     },
     "src/danube/crates/danube-webkit/src/web_view/requests.rs": {
       "free-function": 5,
-      "short-name": 5,
-      "unsafe-code": 13
+      "short-name": 5
     },
     "src/danube/crates/danube-webkit/src/web_view/signals.rs": {
       "free-function": 6,
-      "short-name": 7,
-      "unsafe-code": 16
+      "short-name": 7
     },
     "src/danube/crates/danube-window/Cargo.toml": {
       "no-std": 1
@@ -2077,7 +2012,6 @@
       "free-function": 6
     },
     "src/losos-peripherals/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
     },
     "src/losos-peripherals/src/bridge/user.rs": {
@@ -2089,8 +2023,7 @@
       "long-doc-comment": 1
     },
     "src/losos-peripherals/src/camera/loopback.rs": {
-      "free-function": 4,
-      "unsafe-code": 1
+      "free-function": 4
     },
     "src/losos-peripherals/src/camera/running.rs": {
       "free-function": 1
@@ -2099,11 +2032,6 @@
       "constant": 3,
       "free-function": 2,
       "short-name": 1
-    },
-    "src/losos-peripherals/src/camera/v4l2.rs": {
-      "constant": 15,
-      "free-function": 1,
-      "unsafe-code": 1
     },
     "src/losos-peripherals/src/descriptors.rs": {
       "long-doc-comment": 1
@@ -2163,10 +2091,8 @@
       "long-doc-comment": 1
     },
     "src/losos-peripherals/src/ports.rs": {
-      "constant": 2,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "unsafe-code": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "src/losos-peripherals/src/route.rs": {
       "constant": 11,
@@ -2510,7 +2436,6 @@
       "free-function": 6
     },
     "src/losos-windows-installer/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
     },
     "src/losos-windows-installer/build.rs": {
@@ -2521,8 +2446,7 @@
       "long-doc-comment": 1
     },
     "src/losos-windows-installer/src/disk/aligned.rs": {
-      "constant": 1,
-      "unsafe-code": 4
+      "constant": 1
     },
     "src/losos-windows-installer/src/disk/xz.rs": {
       "free-function": 1
@@ -2621,7 +2545,7 @@
       "free-function": 1
     },
     "src/losos-windows-installer/src/windows.rs": {
-      "free-function": 5,
+      "free-function": 2,
       "long-doc-comment": 1,
       "short-name": 2
     },
@@ -2629,41 +2553,24 @@
       "constant": 1,
       "free-function": 2
     },
-    "src/losos-windows-installer/src/windows/disk.rs": {
-      "unsafe-code": 4
-    },
-    "src/losos-windows-installer/src/windows/esp.rs": {
-      "unsafe-code": 1
-    },
     "src/losos-windows-installer/src/windows/firmware.rs": {
-      "free-function": 5,
-      "unsafe-code": 8
-    },
-    "src/losos-windows-installer/src/windows/ioctl.rs": {
-      "free-function": 3,
-      "unsafe-code": 2
+      "free-function": 5
     },
     "src/losos-windows-installer/src/windows/layout.rs": {
-      "free-function": 1,
-      "unsafe-code": 4
+      "free-function": 1
     },
     "src/losos-windows-installer/src/windows/machine.rs": {
       "constant": 2,
-      "free-function": 6,
-      "unsafe-code": 9
+      "free-function": 4
     },
     "src/losos-windows-installer/src/windows/powershell.rs": {
       "free-function": 2
-    },
-    "src/losos-windows-installer/src/windows/target.rs": {
-      "unsafe-code": 1
     },
     "src/losos-windows-installer/src/windows/uninstall.rs": {
       "free-function": 6
     },
     "src/losos-windows-installer/src/windows/volume.rs": {
-      "free-function": 5,
-      "unsafe-code": 2
+      "free-function": 5
     },
     "src/losos-windows-installer/tests/disk.rs": {
       "constant": 1
