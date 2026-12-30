@@ -1,6 +1,6 @@
 //! The decisions behind the GHCR proxy, compiled to WebAssembly.
 //!
-//! The proxy (`api/proxy.ts`) serves these from one host, all out of this
+//! The proxy (`serve.ts`) serves these from one host, all out of this
 //! project's GitHub Container Registry namespace:
 //!
 //! * **A Nix binary cache.** `nix copy --to file://...` writes a narinfo and a

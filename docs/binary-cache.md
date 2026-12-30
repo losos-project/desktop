@@ -1,8 +1,10 @@
 # Binary cache
 
-`proxy/` is a Vercel edge function. A WebAssembly module compiled from Rust,
-`proxy/src/lib.rs`, makes every decision, and the JavaScript around it only
-fetches. `proxy/wasm/` holds the functions the JavaScript calls. It serves four things from this project's GHCR namespace:
+`proxy/` is a small web server. A WebAssembly module compiled from Rust,
+`proxy/src/lib.rs`, makes every decision, and the TypeScript around it, run by
+node, only fetches. `proxy/wasm/` holds the functions the TypeScript calls. It
+answers the daily [ping](choice-screens.md) and serves three things from this
+project's GHCR namespace:
 
 - **A Nix binary cache.** `tools/nix-cache-push` pushes each store path as
   one OCI artifact, `nix-cache:<store hash>`, holding its signed narinfo and
@@ -15,7 +17,7 @@ fetches. `proxy/wasm/` holds the functions the JavaScript calls. It serves four 
   The OCI artifacts do not require a hosted proxy to consume: a client with
   `oras` can pull an individual path directly from GHCR by its store hash,
   and serve the resulting signed narinfo/NAR locally. LosOS's installer uses
-  this path, so cache substitution works without deploying `proxy/` to Vercel.
+  this path, so cache substitution works without deploying `proxy/`.
 - **Build caches.** `/build-cache/<name>/<arch>/<part>` still redirects to
   a `losos-ccache:<arch>` artifact if one was pushed earlier. CI no longer
   fills it. Nothing in the overlay compiles through ccache. GTK and Qt
@@ -49,7 +51,7 @@ The Nix cache also has a public address on [Render](https://render.com),
 [`tools/ghcr-cache`](https://github.com/dasmatus/losos/tree/main/tools/ghcr-cache),
 unchanged, which `render.yaml` at the root of this repository points at this
 project's package. It serves store paths only, so updates, `/ping` and the
-build caches still need `proxy/`, and `LOSOS_PROXY_URL` must not name it.
+build caches need `proxy/`, and `LOSOS_PROXY_URL` must not name it.
 derisk's CI pushes its packages to the same place, signed with a key of its
 own, `losos-derisk-1`, so they come from this address too. The plan is
 Render's free one: after 15 minutes without a request the first answer takes
@@ -72,16 +74,17 @@ trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDS
 
 Six things are set up once, outside the repository:
 
-1. **Vercel (optional for the binary cache).** A deployment with root
-   directory `proxy/` and `GHCR_REPOSITORY=losos-project/desktop` hosts the
-   proxy's update, ping and shared-cache HTTP routes. Direct Nix cache
-   consumers can pull `nix-cache:<store hash>` from GHCR with `oras` and do
-   not need this deployment for cache substitution. `vercel.json` has the
-   rest. Its build installs a pinned Rust with rustup when Rust is missing,
-   and adds the WebAssembly target when it is there.
+1. **Render.** A Blueprint of `render.yaml` creates both services on the free
+   plan, `losos-desktop-ghcr-cache` and `losos-desktop-proxy`, and follows the
+   file on `main`. The second is `proxy/`, built with `proxy/Dockerfile`, at
+   `https://losos-desktop-proxy.onrender.com`. It hosts the proxy's update,
+   ping and build cache routes. All free services of a Render workspace share
+   750 hours a month, and a sleeping one uses none.
+   [Setting up the count](choice-screens.md#setting-up-the-count) has the
+   store for the pings.
 2. **GHCR.** Make the `desktop/nix-cache`, `desktop/images` and
    `desktop/losos-ccache` packages public once CI has created them.
-   Or put a read-only token in Vercel as `GHCR_TOKEN`, with its owner's
+   Or give the proxy a read-only token as `GHCR_TOKEN`, with its owner's
    GitHub login as `GHCR_USERNAME`.
 3. **A signing key.** Run `nix key generate-secret --key-name
    losos-desktop-1` and store the result as the secret
@@ -133,13 +136,13 @@ Six things are set up once, outside the repository:
    access, derisk's CI warns and pushes nothing.
 
 > [!WARNING]
-> Before setting `LOSOS_PROXY_URL`, check the public deployment without a
-> Vercel login. `/nix-cache-info` must return the cache metadata, an absent
+> Before setting `LOSOS_PROXY_URL`, check the public deployment.
+> `/nix-cache-info` must return the cache metadata, an absent
 > store hash must return 404 rather than `502 token: 403`, and a published
 > release's `/updates/<channel>/<arch>/SHA256SUMS` must be readable. A ready
 > deployment alone does not prove GHCR access works. The variable also changes
-> the pm image's update source, so leave it unset while the registry is
-> inaccessible. Vercel deployment protection must allow anonymous clients.
+> image's update source, so leave it unset while the registry is
+> inaccessible.
 
 ## Replacing the update key
 

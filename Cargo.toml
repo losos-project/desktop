@@ -120,7 +120,7 @@ opt-level = 3
 inherits = "release"
 opt-level = 3
 
-# proxy/'s WebAssembly. The edge runtime compiles the module on a cold start,
+# proxy/'s WebAssembly. Node compiles the module on every start,
 # so size is latency; a panic aborts, which cannot be set for one package.
 [profile.proxy]
 inherits = "release"
