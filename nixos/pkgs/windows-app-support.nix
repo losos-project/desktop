@@ -25,8 +25,8 @@
   losos-app-support,
   losos-container-close,
   windows-app-server,
+  windows-card-guest,
   writeShellApplication,
-  writeText,
   symlinkJoin,
   callPackage,
   coreutils,
@@ -57,20 +57,25 @@ let
   };
 
   # What dockur runs in Windows at the first sign-in, from C:\OEM
-  # (windows-guest-install.nix).
-  guest = import ./windows-guest-install.nix { inherit writeText guestPort; };
+  # (windows-guest-files.nix).
+  files = callPackage ./windows-guest-files.nix {
+    inherit windows-app-server windows-card-guest guestPort;
+  };
 
   # app-windows against this Windows, whose apps' entries run the launcher.
   client = "app-windows --prefix windows --name Windows --server 127.0.0.1:${port} --exec windows-app-support";
 
   keep = callPackage ./windows-app-support-keep.nix { };
+  card = callPackage ./windows-app-support-card.nix {
+    inherit podman-compose systemd;
+    windows-card-qemu = callPackage ./windows-card/qemu.nix { };
+  };
 
   setup = import ./windows-app-support-setup.nix {
     inherit
       writeShellApplication
       app-windows
       losos-app-support
-      windows-app-server
       coreutils
       gawk
       jq
@@ -83,7 +88,8 @@ let
       keep
       image
       compose
-      guest
+      card
+      files
       client
       ;
   };
@@ -93,6 +99,7 @@ let
     runtimeInputs = [
       systemd
       app-windows
+      card
       keep
       losos-app-support
       losos-container-close
@@ -104,6 +111,7 @@ let
         # Before anything that may start its container, in this order.
         windows-app-support-keep if-answered
         losos-container-close windows-app-support Windows || true
+        windows-app-support-card || true
       fi
       case ''${1:-} in
         status | setup | start | stop | screen) exec losos-app-support windows "$1" ;;
@@ -113,7 +121,7 @@ let
       # app-windows, whose entries for Windows' apps run this again.
       # The setup also runs for a new image, whose server Windows needs.
       from=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support/oem/from
-      if [ "$(cat "$from" 2> /dev/null)" != ${windows-app-server} ] ||
+      if [ "$(cat "$from" 2> /dev/null)" != ${files} ] ||
         ! losos-app-support windows ready 2> /dev/null; then
         losos-app-support windows setup
         systemctl --user start --wait windows-app-support-setup.service
@@ -136,7 +144,7 @@ symlinkJoin {
     setup
   ];
   passthru = {
-    inherit setup guest keep;
+    inherit setup files keep card;
   };
   meta = {
     description = "Windows apps as windows of their own, from Windows in a container";

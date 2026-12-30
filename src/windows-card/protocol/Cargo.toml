@@ -1,0 +1,11 @@
+[package]
+name = "windows-card-protocol"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[package.metadata.losos]
+std = "its errors are std::io's"
+
+[lints]
+workspace = true

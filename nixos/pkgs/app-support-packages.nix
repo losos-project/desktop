@@ -21,6 +21,10 @@
   losos-container-download = final.callPackage ./container-download.nix { };
   # Windows app support (windows-apps.nix), set up without asking anything.
   windows-app-support = final.callPackage ./windows-app-support.nix { };
+  # What draws Windows' apps with the PC's card (docs/windows-graphics.md):
+  # the program here, and what is installed in Windows.
+  losos-windows-card = callWithMold ./windows-card/host.nix { };
+  windows-card-guest = final.callPackage ./windows-card/guest.nix { };
   # A guest's apps and windows on the desktop, from macOS's app server or
   # any other that speaks its protocol (docs/app-windows.md).
   app-windows = callWithMold ./app-windows.nix { };

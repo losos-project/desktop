@@ -53,6 +53,12 @@ members = [
     "src/losos-vpn",
     "src/losos-windows-installer",
     "src/puredarwin-apps",
+    "src/windows-card/host",
+    "src/windows-card/protocol",
+    "src/windows-card/renderer",
+    "src/windows-card/server",
+    "src/windows-card/shared-memory",
+    "src/windows-card/system",
     "tools/android-app-trial",
 ]
 

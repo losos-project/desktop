@@ -5047,6 +5047,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-windows-card"
+version = "0.1.0"
+dependencies = [
+ "landlock",
+ "losos-app-machine",
+ "miette",
+ "rustix",
+ "tracing",
+ "tracing-subscriber",
+ "windows-card-protocol",
+ "windows-card-renderer",
+ "windows-card-shared-memory",
+]
+
+[[package]]
 name = "losos-windows-installer"
 version = "0.1.0"
 dependencies = [
@@ -10034,6 +10049,37 @@ dependencies = [
  "thiserror 2.0.24",
  "windows 0.62.2",
  "windows-future 0.3.2",
+]
+
+[[package]]
+name = "windows-card-protocol"
+version = "0.1.0"
+
+[[package]]
+name = "windows-card-renderer"
+version = "0.1.0"
+
+[[package]]
+name = "windows-card-server"
+version = "0.1.0"
+dependencies = [
+ "windows-card-protocol",
+ "windows-card-system",
+]
+
+[[package]]
+name = "windows-card-shared-memory"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "windows-card-system"
+version = "0.1.0"
+dependencies = [
+ "windows-card-protocol",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

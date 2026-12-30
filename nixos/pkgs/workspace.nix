@@ -90,6 +90,11 @@ let
     "losos-windows-installer"
     "macos-app-server"
     "windows-app-server"
+    "windows-card-protocol"
+    "windows-card-renderer"
+    "windows-card-server"
+    "windows-card-shared-memory"
+    "windows-card-system"
     "windows-console"
   ];
   programs =
