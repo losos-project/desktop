@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Gives a CI runner, which has no graphics card, what stands in for one: a
+# render node that draws nothing (vgem), Mesa's lavapipe to draw on the
+# processor, and the image's losos-windows-card in the runner's user manager.
+# Before Windows is set up there, as the setup starts that unit.
+set -euo pipefail
+
+cd "$(dirname "$(realpath "$0")")/../.."
+
+# Some of the runners' kernels have vgem in a package apart.
+modinfo vgem > /dev/null ||
+  sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+sudo modprobe vgem
+[ -e /dev/udmabuf ] || sudo modprobe udmabuf
+sudo chmod 0666 /dev/dri/renderD* /dev/udmabuf
+# As nixos/modules/windows-card.nix has them on a LosOS PC.
+echo 4096 | sudo tee /sys/module/udmabuf/parameters/size_limit_mb
+echo 2048 | sudo tee /sys/module/udmabuf/parameters/list_limit
+
+mesa=$(nix build --no-link --print-out-paths .#legacyPackages.x86_64-linux.mesa^out)
+driver=$(echo "$mesa"/share/vulkan/icd.d/lvp_icd.*.json)
+[ -e "$driver" ]
+systemctl --user set-environment "VK_DRIVER_FILES=$driver"
+[ -z "${GITHUB_ENV:-}" ] || echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
+
+unit=losos-windows-card.service
+file=$(nix build --no-link --print-out-paths \
+  ".#nixosConfigurations.losos-desktop-x86_64.config.systemd.user.units.\"$unit\".unit")
+install -D -m 0644 "$file/$unit" "$XDG_RUNTIME_DIR/systemd/user/$unit"
+systemctl --user daemon-reload

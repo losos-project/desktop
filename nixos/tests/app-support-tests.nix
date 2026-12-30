@@ -14,6 +14,7 @@ in
   android-frozen = run ./android-frozen.nix;
   app-support-screen = run ./app-support-screen.nix;
   windows-keep = import ./windows-keep.nix { inherit pkgs; };
+  windows-card = import ./windows-card.nix { inherit pkgs; };
   windows-guest-install = import ./windows-guest-install.nix { inherit pkgs; };
   macos-card = import ./macos-card.nix { inherit pkgs; };
   macos-shared-folder = import ./macos-shared-folder.nix { inherit pkgs; };

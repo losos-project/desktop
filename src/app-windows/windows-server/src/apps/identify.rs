@@ -1,5 +1,6 @@
 //! Which app a window belongs to, and starting one.
 
+use std::path::PathBuf;
 use std::process::Command;
 
 use windows_capture::window::Window;
@@ -7,10 +8,10 @@ use windows_capture::window::Window;
 use super::Apps;
 
 impl Apps {
-    /// Starts an app as the Start menu would.
+    /// Starts an app as the Start menu would, through windows-card-server
+    /// (docs/windows-graphics.md), which has it draw with the PC's card.
     ///
     /// # Errors
-    ///
     /// When there is no such app or Windows cannot start it.
     pub fn launch(&self, id: &str) -> Result<(), String> {
         let apps = self.table();
@@ -18,11 +19,26 @@ impl Apps {
             .iter()
             .find(|a| a.id == id)
             .ok_or_else(|| format!("no app {id}"))?;
+        if Self::card_open(&app.target) {
+            return Ok(());
+        }
         Command::new("explorer.exe")
             .arg(format!("shell:AppsFolder\\{}", app.target))
             .spawn()
             .map(drop)
             .map_err(|e| format!("Windows could not start {}: {e}", app.name))
+    }
+
+    /// Has windows-card-server start an app, if install-quiet.bat put it
+    /// there and it can.
+    fn card_open(target: &str) -> bool {
+        std::env::var_os("ProgramFiles").is_some_and(|programs| {
+            let server = r"LosOS Graphics Card\windows-card-server.exe";
+            Command::new(PathBuf::from(programs).join(server))
+                .args(["open", target])
+                .status()
+                .is_ok_and(|status| status.success())
+        })
     }
 
     /// The id of the app a window belongs to: its entry in the Start menu,

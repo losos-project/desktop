@@ -21,14 +21,9 @@
 # keeps only a few of those as the environment, and this one was last.
 #
 # A machine may be given the graphics card (docs/app-machines.md), whose
-# commands virglrenderer takes from it: Venus alone, which passes Vulkan on.
-# What else it can do has had holes too and is not built, or, with
-# VIRGLRENDERER_NO_VIRGL, not started. Its patch takes out copies between
-# images and the host's memory, whose size it does not check
-# (CVE-2026-130505), and Mesa does without. It has a program of its own talk
-# to the card, which crun would start by paths NixOS lacks, so virglrenderer
-# starts it. libkrun would also pass a machine with a card on to sockets of
-# the desktop's in the container. There are none, and its patch has it not try.
+# commands virglrenderer takes from it (virglrenderer-venus.nix). libkrun would
+# also pass a machine with a card on to sockets of the desktop's in the
+# container. There are none, and its patch has it not try.
 {
   runCommand,
   crun,
@@ -38,14 +33,7 @@
 }:
 
 let
-  virglrenderer' =
-    (virglrenderer.override {
-      nativeContextSupport = false;
-      vaapiSupport = false;
-    }).overrideAttrs
-      (old: {
-        patches = (old.patches or [ ]) ++ [ ../patches/virglrenderer-app-machines.patch ];
-      });
+  virglrenderer' = import ./virglrenderer-venus.nix { inherit virglrenderer; };
   # With a network card, so that a machine is offline when its container is.
   libkrun' =
     (libkrun.override {

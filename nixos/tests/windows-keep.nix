@@ -35,6 +35,7 @@ let
     windows-app-server =
       pkgs.runCommand "server" { }
         "mkdir -p $out/bin; touch $out/bin/s.exe $out/bin/s.dll";
+    windows-card-guest = pkgs.emptyDirectory;
     libnotify = stub "notify-send" "true";
     podman-compose = stub "podman-compose" "exit 1";
     losos-container-close = close;

@@ -1,0 +1,17 @@
+[package]
+name = "windows-card-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[package.metadata.losos]
+std = "a server: threads, pipes and channels"
+
+[dependencies]
+windows-card-protocol = { path = "../protocol" }
+
+[target.'cfg(windows)'.dependencies]
+windows-card-system = { path = "../system" }
+
+[lints]
+workspace = true

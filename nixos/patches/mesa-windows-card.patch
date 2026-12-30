@@ -1,0 +1,254 @@
+diff --git a/src/virtio/vulkan/meson.build b/src/virtio/vulkan/meson.build
+index ff48d24..5562d80 100644
+--- a/src/virtio/vulkan/meson.build
++++ b/src/virtio/vulkan/meson.build
+@@ -124,7 +124,15 @@ vn_link_args = [
+ 
+ vn_libs = []
+ 
+-if not with_platform_windows
++if with_platform_windows
++  vn_deps += idep_vtn
++  libvn_files += files(
++    'vn_renderer_losos.c',
++    'vn_renderer_losos_memory.c',
++    'vn_renderer_losos_pipe.c',
++    'vn_renderer_losos_sync.c',
++  )
++else
+   libvn_files += files('vn_renderer_vtest.c')
+ endif
+ 
+diff --git a/src/virtio/vulkan/vn_common.h b/src/virtio/vulkan/vn_common.h
+index 86235f6..cf4b51b 100644
+--- a/src/virtio/vulkan/vn_common.h
++++ b/src/virtio/vulkan/vn_common.h
+@@ -58,6 +58,19 @@
+ #include "util/libsync.h"
+ #endif
+ 
++#ifdef _WIN32
++#include <process.h>
++
++/* Windows has no sync files: vn_sync_valid_fd() takes only -1, which has
++ * already signaled, so nothing waits here.
++ */
++static inline int
++sync_wait(UNUSED int fd, UNUSED int timeout)
++{
++   return 0;
++}
++#endif
++
+ #include "vn_entrypoints.h"
+ 
+ #define VN_DEFAULT_ALIGN             8
+diff --git a/src/virtio/vulkan/vn_instance.c b/src/virtio/vulkan/vn_instance.c
+index 3af0561..b6db597 100644
+--- a/src/virtio/vulkan/vn_instance.c
++++ b/src/virtio/vulkan/vn_instance.c
+@@ -56,7 +56,9 @@ static const struct vk_instance_extension_table
+ #ifdef VK_USE_PLATFORM_XLIB_XRANDR_EXT
+       .EXT_acquire_xlib_display = true,
+ #endif
+-#ifndef VK_USE_PLATFORM_WIN32_KHR
++#ifdef VK_USE_PLATFORM_WIN32_KHR
++      .KHR_win32_surface = true,
++#else
+       .EXT_headless_surface = true,
+ #endif
+ #ifdef VK_USE_PLATFORM_DISPLAY_KHR
+diff --git a/src/virtio/vulkan/vn_physical_device.c b/src/virtio/vulkan/vn_physical_device.c
+index 1eb8ff7..27c5487 100644
+--- a/src/virtio/vulkan/vn_physical_device.c
++++ b/src/virtio/vulkan/vn_physical_device.c
+@@ -1059,6 +1059,19 @@ vn_physical_device_init_memory_properties(
+       props->memoryTypes[first_coherent].propertyFlags |=
+          VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+    }
++
++#ifdef _WIN32
++   /* What a program maps here is Windows' own memory, which is cached. Such
++    * memory cannot be of a type that the card reads around the caches, nor
++    * lie on the card.
++    */
++   for (uint32_t i = 0; i < props->memoryTypeCount; i++) {
++      VkMemoryPropertyFlags *flags = &props->memoryTypes[i].propertyFlags;
++      if (!(*flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT))
++         *flags &= ~(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
++                     VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
++   }
++#endif
+ }
+ 
+ static void
+diff --git a/src/virtio/vulkan/vn_queue.c b/src/virtio/vulkan/vn_queue.c
+index dd8fc48..33f093f 100644
+--- a/src/virtio/vulkan/vn_queue.c
++++ b/src/virtio/vulkan/vn_queue.c
+@@ -1509,7 +1509,7 @@ vn_QueueSubmit2(VkQueue queue,
+       });
+    }
+ 
+-   return vn_wsi_fence_wait(queue);
++   return vn_wsi_fence_wait(queue, fence);
+ }
+ 
+ VKAPI_ATTR VkResult VKAPI_CALL
+diff --git a/src/virtio/vulkan/vn_renderer.h b/src/virtio/vulkan/vn_renderer.h
+index ea224ea..dc671f5 100644
+--- a/src/virtio/vulkan/vn_renderer.h
++++ b/src/virtio/vulkan/vn_renderer.h
+@@ -213,6 +213,13 @@ struct vn_renderer {
+    struct vn_renderer_sync_ops sync_ops;
+ };
+ 
++#ifdef _WIN32
++VkResult
++vn_renderer_create_losos(struct vn_instance *instance,
++                         const VkAllocationCallbacks *alloc,
++                         struct vn_renderer **renderer);
++#endif
++
+ #ifdef HAVE_LIBDRM
+ VkResult
+ vn_renderer_create_virtgpu(struct vn_instance *instance,
+@@ -230,7 +237,9 @@ vn_renderer_create(struct vn_instance *instance,
+                    const VkAllocationCallbacks *alloc,
+                    struct vn_renderer **renderer)
+ {
+-#ifdef HAVE_LIBDRM
++#ifdef _WIN32
++   return vn_renderer_create_losos(instance, alloc, renderer);
++#elif defined(HAVE_LIBDRM)
+    VkResult result;
+    if (VN_DEBUG(VTEST)) {
+       result = vn_renderer_create_vtest(instance, alloc, renderer);
+diff --git a/src/virtio/vulkan/vn_sync.c b/src/virtio/vulkan/vn_sync.c
+index b5f71bb..eda515f 100644
+--- a/src/virtio/vulkan/vn_sync.c
++++ b/src/virtio/vulkan/vn_sync.c
+@@ -255,7 +255,12 @@ vn_sync_valid_fd(int fd)
+    /* the special value -1 for fd is treated like a valid sync file descriptor
+     * referring to an object that has already signaled
+     */
++#ifdef _WIN32
++   /* Windows has no sync files, so -1 is the only one there is. */
++   return fd == -1;
++#else
+    return (fd >= 0 && sync_valid_fd(fd)) || fd == -1;
++#endif
+ }
+ 
+ VKAPI_ATTR VkResult VKAPI_CALL
+diff --git a/src/virtio/vulkan/vn_wsi.c b/src/virtio/vulkan/vn_wsi.c
+index 0721e05..4ee2152 100644
+--- a/src/virtio/vulkan/vn_wsi.c
++++ b/src/virtio/vulkan/vn_wsi.c
+@@ -83,6 +83,25 @@ vn_wsi_chain_lookup(struct vn_device *dev, VkSwapchainKHR swapchain)
+    return chain;
+ }
+ 
++/* Windows' swapchain waits for a free image with this held, which the present
++ * thread needs to free one. It has its own lock, so nothing is taken there.
++ */
++static void
++vn_wsi_acquire_lock(struct vn_swapchain *chain)
++{
++#ifndef _WIN32
++   simple_mtx_lock(&chain->acquire_mutex);
++#endif
++}
++
++static void
++vn_wsi_acquire_unlock(struct vn_swapchain *chain)
++{
++#ifndef _WIN32
++   simple_mtx_unlock(&chain->acquire_mutex);
++#endif
++}
++
+ static void
+ vn_wsi_chains_lock(struct vn_device *dev,
+                    const VkPresentInfoKHR *pi,
+@@ -97,7 +116,7 @@ vn_wsi_chains_lock(struct vn_device *dev,
+       if (all)
+          simple_mtx_lock(&chain->mutex);
+ 
+-      simple_mtx_lock(&chain->acquire_mutex);
++      vn_wsi_acquire_lock(chain);
+    }
+ }
+ 
+@@ -112,7 +131,7 @@ vn_wsi_chains_unlock(struct vn_device *dev,
+ 
+       assert(chain);
+ 
+-      simple_mtx_unlock(&chain->acquire_mutex);
++      vn_wsi_acquire_unlock(chain);
+ 
+       if (all)
+          simple_mtx_unlock(&chain->mutex);
+@@ -388,7 +407,7 @@ vn_wsi_validate_image_format_info(struct vn_physical_device *physical_dev,
+ }
+ 
+ VkResult
+-vn_wsi_fence_wait(VkQueue queue_handle)
++vn_wsi_fence_wait(VkQueue queue_handle, VkFence fence)
+ {
+    struct vn_queue *queue = vn_queue_from_handle(queue_handle);
+    struct vn_device *dev = vn_device_from_vk(queue->base.vk.base.device);
+@@ -406,6 +425,18 @@ vn_wsi_fence_wait(VkQueue queue_handle)
+        queue->async_present.tid != vn_gettid())
+       return VK_SUCCESS;
+ 
++   /* A present fence takes a submit of its own, after the one with the common
++    * wsi's fence. Only the last may unlock the queue, or the app submits at
++    * the same time as this thread, and its wait covers the first.
++    */
++   const VkSwapchainPresentFenceInfoKHR *present_fence =
++      vk_find_struct_const(queue->async_present.info->pNext,
++                           SWAPCHAIN_PRESENT_FENCE_INFO_KHR);
++   if (queue->async_present.info->swapchainCount == 1 && present_fence &&
++       present_fence->pFences && present_fence->pFences[0] != VK_NULL_HANDLE &&
++       present_fence->pFences[0] != fence)
++      return VK_SUCCESS;
++
+    /* lazily create wsi wait fence for present fence waiting */
+    VkDevice dev_handle = vn_device_to_handle(dev);
+    VkResult result;
+@@ -897,10 +928,10 @@ vn_AcquireNextImage2KHR(VkDevice device,
+    struct vn_swapchain *chain =
+       vn_wsi_chain_lookup(dev, pAcquireInfo->swapchain);
+ 
+-   simple_mtx_lock(&chain->acquire_mutex);
++   vn_wsi_acquire_lock(chain);
+    result = wsi_common_acquire_next_image2(&dev->physical_device->wsi_device,
+                                            device, pAcquireInfo, pImageIndex);
+-   simple_mtx_unlock(&chain->acquire_mutex);
++   vn_wsi_acquire_unlock(chain);
+ 
+    if (VN_DEBUG(WSI) && result != VK_SUCCESS) {
+       const int idx = result >= VK_SUCCESS ? *pImageIndex : -1;
+diff --git a/src/virtio/vulkan/vn_wsi.h b/src/virtio/vulkan/vn_wsi.h
+index 2231556..64d13a6 100644
+--- a/src/virtio/vulkan/vn_wsi.h
++++ b/src/virtio/vulkan/vn_wsi.h
+@@ -40,7 +40,7 @@ vn_wsi_validate_image_format_info(
+    const VkPhysicalDeviceImageFormatInfo2 *info);
+ 
+ VkResult
+-vn_wsi_fence_wait(VkQueue queue_handle);
++vn_wsi_fence_wait(VkQueue queue_handle, VkFence fence);
+ 
+ void
+ vn_wsi_sync_wait(struct vn_device *dev, int fd);
+@@ -85,7 +85,7 @@ vn_wsi_validate_image_format_info(struct vn_physical_device *physical_dev,
+ }
+ 
+ static inline VkResult
+-vn_wsi_fence_wait(VkQueue queue_handle)
++vn_wsi_fence_wait(VkQueue queue_handle, VkFence fence)
+ {
+    return VK_SUCCESS;
+ }
