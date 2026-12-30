@@ -82,6 +82,9 @@ impl Router {
         };
         if name.starts_with("usb") {
             self.ports.claim(dir, &name);
+            if let Err(e) = ports::ask_first(&dir.join("authorized_default")) {
+                warn!(hub = %name, error = %e, "the kernel uses new devices unasked");
+            }
             return;
         }
         if !is_busid(&name) {
@@ -105,6 +108,10 @@ impl Router {
             .controller
             .as_ref()
             .is_some_and(|c| self.usb_controllers.contains(c));
+        if let Err(e) = device.allow(dir) {
+            warn!(busid = %name, error = %e, "cannot allow a device");
+            return;
+        }
         if matches!(route, Route::Hub | Route::Host) {
             self.ports.give_back(&name);
         }
