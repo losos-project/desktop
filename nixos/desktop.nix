@@ -18,11 +18,18 @@ let
     in
     "${lib.substring 0 8 d}.${lib.substring 8 6 d}";
 
-  # A hosted proxy (proxy/) to update from and ping, when there is one.
-  # Without it the images update from GitHub Releases through the
-  # documentation site's index (nixos/modules/update-source.nix) and
-  # send no ping.
+  # A hosted proxy (proxy/) to update from, when there is one. Without it the
+  # images update from GitHub Releases through the documentation site's index
+  # (nixos/modules/update-source.nix).
   proxyUrl = builtins.getEnv "LOSOS_PROXY_URL";
+
+  # Where the images send the daily ping (nixos/modules/ping.nix): this
+  # address, or else that proxy's. With neither they send none.
+  pingUrl =
+    let
+      named = builtins.getEnv "LOSOS_PING_URL";
+    in
+    if named == "" && proxyUrl != "" then "${lib.removeSuffix "/" proxyUrl}/ping" else named;
 
   # The cadence CI builds for: `nightly` (ci.yml), or `weekly`, `monthly` or
   # `yearly` (cadence.yml). Empty outside Actions: release-options.nix's nightly.
@@ -35,11 +42,11 @@ let
   # (docs/installer.md), a CI variable; empty elsewhere, so no report.
   reportClientId = builtins.getEnv "LOSOS_REPORT_CLIENT_ID";
 
-  # What the images built for release take from the proxy's URL, which
-  # is a repository variable in CI rather than anything written here.
-  proxySettings =
-    lib.optionalAttrs (proxyUrl != "") {
-      losos.ping.url = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/ping";
+  # What the images built for release take from the environment, which CI
+  # fills from repository variables rather than anything written here.
+  releaseSettings =
+    lib.optionalAttrs (pingUrl != "") {
+      losos.ping.url = lib.mkDefault pingUrl;
     }
     // lib.optionalAttrs (releaseRepo != "") {
       losos.release.repository = lib.mkDefault releaseRepo;
@@ -54,7 +61,7 @@ in
 lib.nixosSystem {
   modules = [
     self.nixosModules.default
-    proxySettings
+    releaseSettings
     {
       # Use nixpkgs' standard glibc platform so its stock package
       # closures can substitute from cache.nixos.org.

@@ -1,8 +1,9 @@
-# Render Blueprint for this project's public Nix cache address
-# (docs/binary-cache.md). It runs LosOS's tools/ghcr-cache, unchanged, from
-# LosOS's repository, on the package this project's CI pushes store paths to.
-# LosOS's own render.yaml does the same for LosOS's package.
+# Render Blueprint for what this project hosts, all on the free plan
+# (docs/binary-cache.md, docs/choice-screens.md).
 services:
+  # The public Nix cache address: LosOS's tools/ghcr-cache, unchanged, from
+  # LosOS's repository, on the package this project's CI pushes store paths to.
+  # LosOS's own render.yaml does the same for LosOS's package.
   - type: web
     name: losos-desktop-ghcr-cache
     runtime: docker
@@ -25,3 +26,34 @@ services:
       # A download comes from GHCR's storage, not through the free plan's CPU.
       - key: LOSOS_GHCR_CACHE_REDIRECT
         value: "1"
+
+  # proxy/, for the daily ping. It serves updates too, for systems whose image
+  # was built to ask a proxy. No repo or branch: it is built from this
+  # Blueprint's own.
+  - type: web
+    name: losos-desktop-proxy
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./proxy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /nix-cache-info
+    buildFilter:
+      paths:
+        - proxy/**
+        - Cargo.toml
+        - Cargo.lock
+    envVars:
+      - key: GHCR_REPOSITORY
+        value: losos-project/desktop
+      # What ids are counted under. Render makes it once and keeps it.
+      - key: PING_KEY
+        generateValue: true
+      # Where the counts are kept: another project's store, so it is only
+      # referred to and never declared here, which would change its settings.
+      # The proxy puts "losos:" before every key (docs/choice-screens.md).
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: karticky-cache-imbv
+          property: connectionString

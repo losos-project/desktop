@@ -1,6 +1,4 @@
 /target/
-/api/losos_proxy.wasm
-/.vercel/
-/public/
+/losos_proxy.wasm
 .env*
 /node_modules/

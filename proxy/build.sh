@@ -1,19 +1,11 @@
 #!/bin/sh
-# Compile the proxy's decisions to WebAssembly, where api/proxy.ts imports them.
+# Compile the proxy's decisions to WebAssembly, which serve.ts loads.
 #
-# Vercel's build image may have Rust without the WebAssembly target. Install
-# a pinned toolchain when absent, and add the target to an existing toolchain.
+# A Rust from rustup may lack the WebAssembly target, so it is added.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$here"
-
-if ! command -v cargo >/dev/null 2>&1; then
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-        | sh -s -- -y --profile minimal --default-toolchain 1.95.0 \
-            --target wasm32-unknown-unknown
-    . "$HOME/.cargo/env"
-fi
 
 if command -v rustup >/dev/null 2>&1; then
     rustup target add wasm32-unknown-unknown
@@ -33,8 +25,4 @@ cp -R Cargo.toml src "$part/proxy/"
 cp -R wasm/Cargo.toml wasm/src "$part/proxy/wasm/"
 CARGO_BUILD_JOBS=1 cargo build --manifest-path "$part/Cargo.toml" --target-dir target \
     -p losos-proxy-wasm --profile proxy --target wasm32-unknown-unknown
-cp target/wasm32-unknown-unknown/proxy/losos_proxy_wasm.wasm api/losos_proxy.wasm
-
-# Vercel rejects an empty output directory even when every route is a function.
-mkdir -p public
-printf '%s\n' 'LosOS GHCR proxy' > public/index.txt
+cp target/wasm32-unknown-unknown/proxy/losos_proxy_wasm.wasm losos_proxy.wasm

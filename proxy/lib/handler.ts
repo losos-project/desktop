@@ -1,12 +1,13 @@
 // The proxy's I/O: everything src/lib.rs decides, carried out against GHCR.
 //
-// Kept apart from api/proxy.ts so the same code runs under Vercel's edge
-// runtime and under `node --test` with a fake registry (test/handler.test.ts).
+// Kept apart from serve.ts so the same code runs under `node --test` with a
+// fake registry (test/handler.test.ts).
 // Nothing here chooses what a path means; it asks the module.
 
 import type { Core } from "./core.ts";
 import type { Env } from "./env.ts";
 import { ping } from "./ping.ts";
+import type { Store } from "./store.ts";
 
 export { bind, type Core } from "./core.ts";
 
@@ -46,18 +47,16 @@ async function token(fetchImpl: Fetch, repository: string, env: Env): Promise<st
   return ((await response.json()) as { token: string }).token;
 }
 
-// Build the request handler. `env` is read as described on Env.
-export function handler(core: Core, env: Env, fetchImpl: Fetch = fetch): Handler {
+// Build the request handler. `env` is read as described on Env; without a
+// `store`, pings are answered but not counted.
+export function handler(core: Core, env: Env, fetchImpl: Fetch = fetch, store?: Store): Handler {
   const namespace = (env.GHCR_REPOSITORY || "").toLowerCase();
 
   return async function handle(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    // vercel.json rewrites every path to this function and passes the
-    // original one as ?path=, without its leading slash.
-    const path = url.searchParams.has("path") ? `/${url.searchParams.get("path")}` : url.pathname;
+    const path = new URL(request.url).pathname;
     if (path === "/ping") {
       if (request.method !== "POST") return text(405, "POST\n", "no-store");
-      return ping(core, env, fetchImpl, request);
+      return ping(core, env, store, request);
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return text(405, "GET or HEAD\n", "no-store");

@@ -16,8 +16,8 @@
 #   tools/nix-prebuild-plan > plan.txt
 #   nix build --stdin < plan.txt
 #
-# Reads LOSOS_PROXY_URL when it is set, as building the release does, so the
-# plan matches the release.
+# Reads LOSOS_PROXY_URL and LOSOS_PING_URL when they are set, as building the
+# release does, so the plan matches the release.
 set -euo pipefail
 
 [ $# = 0 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
