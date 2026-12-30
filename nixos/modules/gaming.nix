@@ -37,7 +37,7 @@ in
     pkgs.looking-glass-client
   ];
 
-  # Where src/losos-gaming's domain.rs points libvirt.
+  # Where src/losos-gaming's domain.rs points the machine.
   environment.etc."losos-gaming/OVMF_CODE.fd".source = "${ovmf}/FV/OVMF_CODE.fd";
   environment.etc."losos-gaming/OVMF_VARS.ms.fd".source = "${ovmf}/FV/OVMF_VARS.ms.fd";
 
@@ -85,12 +85,11 @@ in
     };
   };
 
-  # Looking Glass's frames, shared between QEMU, which runs as
-  # qemu-libvirtd, and the client in the session of whoever runs the
-  # machine: an administrator, the only people libvirt lets manage
-  # machines (libvirt.nix), so wheel's. Made at boot, before libvirt would
-  # make it its own user's alone.
+  # Looking Glass's frames, shared between QEMU, whose account the file is
+  # given to while the machine runs, and the client in the session of whoever
+  # runs the machine: an administrator, the only people who manage machines
+  # without a password (machine-keeper-bus.nix), so wheel's.
   systemd.tmpfiles.rules = [
-    "f /dev/shm/looking-glass 0660 qemu-libvirtd wheel -"
+    "f /dev/shm/looking-glass 0660 root wheel -"
   ];
 }
