@@ -68,6 +68,13 @@ in
   config = lib.mkIf config.losos.machines.files.enable {
     environment.systemPackages = [ pkgs.losos-files ];
 
+    # Files is a Flatpak, and a sandbox never sees a folder that was made
+    # after it started: neither the drives in it nor which ones are open.
+    systemd.tmpfiles.settings."10-losos-files" = {
+      "/run/media".d.mode = "0755";
+      "/run/losos-files-drives".d.mode = "0755";
+    };
+
     systemd.services."losos-files-drive@" = drive "Drive";
     systemd.services."losos-files-card@" = drive "Card";
 
