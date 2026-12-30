@@ -1,5 +1,5 @@
-//! What an app that runs without a machine does not get, whatever its
-//! permissions say.
+//! What an app that runs without a machine does not get, whatever it asks
+//! for. What the person gives it by hand (`flatpak override`), it has.
 
 use crate::permissions::Permissions;
 
@@ -34,6 +34,15 @@ impl Taken {
         ]
     }
 
+    /// Whether the person gave it to the app.
+    fn given(self, permissions: &Permissions) -> bool {
+        match self {
+            Self::Device(name) => permissions.changed("devices", name),
+            Self::Feature(name) => permissions.changed("features", name),
+            Self::Socket(name) => permissions.changed("sockets", name),
+        }
+    }
+
     fn option(self) -> String {
         match self {
             Self::Device(name) => format!("--nodevice={name}"),
@@ -47,7 +56,8 @@ impl Permissions {
     /// The options of `flatpak run` that take it. Flatpak's portal gives
     /// them to the sandboxes the app starts as well.
     pub fn limits(&self) -> Vec<String> {
-        let mut limits: Vec<_> = Taken::all().into_iter().map(Taken::option).collect();
+        let taken = Taken::all().into_iter().filter(|taken| !taken.given(self));
+        let mut limits: Vec<_> = taken.map(Taken::option).collect();
         if self.graphics() {
             limits.push("--device=dri".into());
         }
@@ -57,9 +67,10 @@ impl Permissions {
         // Players, which other apps may show and stop, and take the names of.
         let player = |name: &str| name.starts_with("org.mpris.MediaPlayer2.");
         let kept = |name: &str| services.contains(&name) || owned.contains(&name) || player(name);
-        let names = names.filter(|name| !kept(name));
+        let names = names.filter(|name| !kept(name) && !self.allowed("Session Bus Policy", name));
         limits.extend(names.map(|name| format!("--no-talk-name={name}")));
         let names = self.values("System Bus Policy").map(|(name, _)| name);
+        let names = names.filter(|name| !self.allowed("System Bus Policy", name));
         limits.extend(names.map(|name| format!("--system-no-talk-name={name}")));
         limits
     }
