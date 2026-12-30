@@ -10,8 +10,8 @@
   libnotify,
   losos-container-download,
   losos-container-pull,
+  macos-app-support-card,
   podman-compose,
-  puredarwin,
   systemd,
   choose,
   share,
@@ -31,7 +31,7 @@ writeShellApplication {
     libnotify
     losos-app-support
     losos-container-pull
-    puredarwin
+    macos-app-support-card
     share
     systemd
     # Podman is the person's own, from the image's PATH, beside the
@@ -59,8 +59,7 @@ writeShellApplication {
 
     # Started without the launcher, it is still not set up unasked.
     system=$(macos-app-support-choose) || exit 1
-    [ "$system" = macos ] ||
-      exec systemd-run --user --collect --quiet --slice=app.slice -- puredarwin show
+    [ "$system" = macos ] || exec losos-app-support macos setup
 
     if ! exists && ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
       notify "macOS could not be set up" "This PC has no hardware virtualisation (KVM) for macOS to run on. It may be off in the firmware, or, in a virtual machine, on the host."
@@ -94,15 +93,9 @@ writeShellApplication {
       cores=$(( $(nproc) / 2 ))
       cores=$(( cores < 2 ? 2 : cores > 8 ? 8 : cores ))
 
-      # Reims vGPU where this PC has a render node for it: Metal inside
-      # macOS drawn by this GPU through Vulkan. Without one, QEMU's
-      # VMware adapter, drawn in software.
-      gpu=N
+      gpu=$(macos-app-support-card wanted)
       devices='[]'
-      if [ -e /dev/dri ]; then
-        gpu=Y
-        devices='["/dev/dri"]'
-      fi
+      [ "$gpu" = N ] || devices='["/dev/dri"]'
 
       jq \
         --arg memory "''${memory}G" --arg cores "$cores" --arg gpu "$gpu" \

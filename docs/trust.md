@@ -60,7 +60,8 @@ input is pinned.
   [macOS app support](macos-apps.md#puredarwin). It is a prebuilt system
   image from PureDarwin's GitHub releases, at the version and checksum in
   `nixos/pkgs/puredarwin.nix`. It runs in a virtual machine of that person's
-  own, and nothing of it is in the image.
+  own, and nothing of it is in the image. What
+  [shows its apps here](macos-apps.md#its-apps-windows) is built from source.
 - dockur's container images, only for a person who sets up
   [Windows](windows-apps.md) or [macOS](macos-apps.md) app support:
   `dockur/windows` 6.05 and `dockur/macos` 3.12, prebuilt, from `ghcr.io`,
@@ -147,10 +148,8 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   the release by hand stays until a newer release passes it.
 - Runs `tools/update-packages` to move the custom packages' upstream pins,
   forward only, with the hash each upstream lists, so an unreachable fetch
-  never leaves a stale hash:
-  - wpewebkit to the WPE release matching nixpkgs' WebKitGTK version.
-  - The Android emulator to Google's stable channel, downloaded once to hash
-    and checked against Google's SHA-1.
+  never leaves a stale hash. That is the Android emulator, to Google's stable
+  channel, downloaded once to hash and checked against Google's SHA-1.
 
   The emulator's system image, shim-signed's Fedora build and reims' commit
   stay hand decisions. The losos client's pin belongs to the losos

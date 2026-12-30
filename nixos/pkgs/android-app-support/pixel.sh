@@ -84,8 +84,9 @@ EOF
 # on the GPU (docs/android-apps.md, "The GPU"). The emulator reaches the
 # host's OpenGL through GLX, which on the desktop is Xwayland's, so it
 # needs DISPLAY; the unit starts after xwayland-satellite has set it.
-# Without a GPU, or without Xwayland, it draws with SwiftShader on the
-# processor. ANDROID_APP_SUPPORT_GPU names the mode instead, and
+# Without a GPU, without Xwayland, or when the person has switched the card
+# off for Android in Settings, it draws with SwiftShader on the processor.
+# ANDROID_APP_SUPPORT_GPU names the mode instead, and
 # ANDROID_APP_SUPPORT_EMULATOR_FLAGS adds to the emulator's command line:
 # CI sets `host` on Mesa's llvmpipe, whose Vulkan cannot export the memory
 # gfxstream asks for, with `-feature -Vulkan`.
@@ -101,7 +102,7 @@ cmd_emulator() {
   local gpu=${ANDROID_APP_SUPPORT_GPU:-}
   if [ -z "$gpu" ]; then
     gpu=swiftshader_indirect
-    if compgen -G '/dev/dri/renderD*' > /dev/null && [ -n "${DISPLAY:-}" ]; then gpu=host; fi
+    if [ -n "${DISPLAY:-}" ] && losos-draws-with-card org.derisk.android; then gpu=host; fi
   fi
   if [ -e "$state/swiftshader" ]; then
     rm -f "$state/swiftshader"

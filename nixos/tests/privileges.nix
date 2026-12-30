@@ -121,11 +121,26 @@
       machine.fail("runuser -u alice -- losos-edge off")
       machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")
 
+  with subtest("polkit knows an administrator while nscd is away"):
+      # Machines are an administrator's to manage unasked (libvirt.nix).
+      manages = f"pkcheck --action-id org.libvirt.unix.manage --process {alice}"
+      machine.succeed(manages)
+      machine.succeed("systemctl stop nscd.service")
+      machine.succeed(manages)
+      machine.succeed("systemctl start nscd.service")
+      machine.succeed(manages)
+
   with subtest("anyone is told whether an edge is set"):
-      # Together and again, as losos-edge-chain clears the file (edge-exit.nix).
-      machine.wait_until_succeeds(
-          "install -m 600 /dev/null /run/losos-schizo/edge/edge.json"
-          " && runuser -u alice -- losos-schizo status | grep -x edge=set"
+      # losos-edge-chain takes the file away every two seconds while no edge
+      # is set (edge-exit-chain.nix), sooner than a slow machine's runuser
+      # gets to look.
+      machine.succeed(
+          "systemctl stop losos-edge-chain.service",
+          "install -m 600 /dev/null /run/losos-schizo/edge/edge.json",
+          "runuser -u alice -- losos-schizo status | grep -x edge=set",
       )
-      machine.succeed("rm -f /run/losos-schizo/edge/edge.json")
+      machine.succeed("systemctl start losos-edge-chain.service")
+      machine.wait_until_succeeds(
+          "runuser -u alice -- losos-schizo status | grep -x edge=none"
+      )
 ''

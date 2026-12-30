@@ -7,61 +7,8 @@ final: prev:
 let
   # The component sources, at the commits flake.lock pins (sources.nix).
   sources = import ./sources.nix;
-  # What this overlay builds itself links with mold too, Rust and C alike:
-  # callWithMold hands a package nixpkgs' stdenv and a rustPlatform on it,
-  # both through useMoldLinker, so buildRustPackage's cc, which rustc links
-  # with, carries -fuse-ld=mold. Only the arguments a package
-  # asks for are passed, so a new one needs nothing beyond being called
-  # through here. Nothing else in nixpkgs is touched, so it all still
-  # substitutes from cache.nixos.org.
-  moldStdenv = final.stdenvAdapters.useMoldLinker final.stdenv;
-  rustPlatformMold =
-    jobs:
-    let
-      rp = final.makeRustPlatform {
-        inherit (final) rustc cargo;
-        stdenv = moldStdenv;
-      };
-      # Every Cargo build runs `jobs` jobs, whatever the package asks for.
-      # nixpkgs' hooks pass NIX_BUILD_CORES to cargo as -j, which wins over
-      # CARGO_BUILD_JOBS, so both are set. Tests run one at a time.
-      setCargoJobs =
-        args:
-        let
-          env =
-            (args.cargoEnv or { })
-            // (args.env or { })
-            // {
-              CARGO_BUILD_JOBS = toString jobs;
-              RUST_TEST_THREADS = "1";
-              NIX_BUILD_CORES = toString jobs;
-            };
-        in
-        builtins.removeAttrs args [ "cargoEnv" ]
-        // {
-          inherit env;
-          dontUseCargoParallelTests = true;
-        };
-    in
-    rp
-    // {
-      buildRustPackage =
-        args:
-        rp.buildRustPackage (
-          if builtins.isFunction args then finalAttrs: setCargoJobs (args finalAttrs) else setCargoJobs args
-        );
-    };
-  callWithJobs =
-    jobs:
-    final.lib.callPackageWith (
-      final
-      // {
-        stdenv = moldStdenv;
-        rustPlatform = rustPlatformMold jobs;
-      }
-    );
-  # One job, because Rust builds on every core can run the host out of memory.
-  callWithMold = callWithJobs 1;
+  # Our own packages link with mold (call-with-mold.nix).
+  inherit (import ./call-with-mold.nix final) callWithJobs callWithMold;
 in
 {
   # The Rust programs under src/, one workspace and one build of their
@@ -91,6 +38,8 @@ in
   # Focus mode: background work waits while a game or an editor runs
   # (docs/focus-mode.md).
   losos-focus = callWithMold ./losos-focus.nix { };
+  # A person's folders as Flatpak apps see them (docs/flatpak-folders.md).
+  losos-folders = callWithMold ./losos-folders.nix { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };
@@ -114,6 +63,20 @@ in
   losos-eid-fetch = final.callPackage ./losos-eid-fetch.nix { };
   # Fetches the Epic Games Launcher, which no image may carry (docs/games-machine.md).
   losos-epic-fetch = final.callPackage ./losos-epic-fetch.nix { };
+  # Flatpak with a stricter sandbox around its apps (docs/flatpak-sandbox.md).
+  flatpak = final.callPackage ./flatpak-hardened.nix { inherit (prev) flatpak; };
+  # It only builds with Flatpak's library and runs nothing of it, so it stays
+  # the build nixpkgs tested, and the cache has.
+  xdg-desktop-portal = prev.xdg-desktop-portal.override { inherit (prev) flatpak; };
+  # Xwayland for X11 apps, listening on its folder's socket alone. The abstract
+  # one, which has no folder, is every app's that has the network, and Flatpak
+  # keeps those from its apps with an error that makes an X11 app give up
+  # before it tries the other (docs/flatpak-sandbox.md).
+  xwayland-satellite = prev.xwayland-satellite.override {
+    xwayland = final.writeShellScriptBin "Xwayland" ''
+      exec ${final.lib.getExe prev.xwayland} "$@" -nolisten local
+    '';
+  };
   # Each Flatpak app in a libkrun machine of its own (docs/app-machines.md).
   losos-app-machine = callWithMold ./losos-app-machine.nix { };
   # The Agent's machine's channels to the desktop, both ends (docs/agent.md).
@@ -143,27 +106,9 @@ in
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
   # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
   losos-machine = callWithMold ./losos-machine.nix { };
-  # What runs inside Windows for app windows (docs/app-windows.md): a Windows
-  # program, so built through mingw-w64, as the Windows installer is.
-  windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
-  # What the app supports share: their state, and downloads (the container's
-  # image, the guest's system) that outlast a network that goes away.
-  losos-app-support = callWithMold ./losos-app-support.nix { };
-  losos-container-pull = final.callPackage ./container-pull.nix { };
-  losos-container-close = final.callPackage ./container-close.nix { };
-  losos-container-download = final.callPackage ./container-download.nix { };
-  # Windows app support (windows-apps.nix), set up without asking anything.
-  windows-app-support = final.callPackage ./windows-app-support.nix { };
-  # A guest's apps and windows on the desktop, from macOS's app server or
-  # any other that speaks its protocol (docs/app-windows.md).
-  app-windows = callWithMold ./app-windows.nix { };
   # Schizo mode's way out through the person's LosOS edge: in the Tor
   # gateway, each connection over Tor to the edge's onion exit.
   losos-edge-chain = callWithMold ./losos-edge-chain.nix { };
-  # macOS app support (macos-apps.nix): macOS in dockur/macos, and
-  # its windows through app-windows, or PureDarwin in QEMU.
-  puredarwin = final.callPackage ./puredarwin.nix { };
-  macos-app-support = final.callPackage ./macos-app-support.nix { };
   # This repository's documentation, offline; built by Node, nothing to link.
   losos-docs = final.callPackage ./losos-docs.nix { };
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
@@ -171,12 +116,6 @@ in
   shim-signed = final.callPackage ./shim-signed.nix { };
   # Post-build Secure Boot signing CLI for UKIs, installer ISOs, and disk images.
   losos-desktop-sign = final.callPackage ./losos-desktop-sign.nix { };
-  # Android app support (android-apps.nix): a virtual Pixel of each
-  # person's own and its apps as windows. scrcpy and the emulator's sandbox
-  # are nixpkgs' packages.
-  android-app-support = final.callPackage ./android-app-support.nix {
-    inherit (prev) scrcpy buildFHSEnv;
-  };
   # Danube for the image is the Danube machine, against Arch's WPE WebKit
   # (danube-machine.nix); this build, against nixpkgs' wpewebkit from the
   # binary cache, is the Flatpak's payload (flatpak/apps.nix).
@@ -213,3 +152,4 @@ in
   # gigabyte of /usr for an editor, and its agent, the part the OS wanted,
   # is derisk's Agent now (derisk.nix, docs/agent.md).
 }
+// import ./app-support-packages.nix { inherit final prev callWithMold; }

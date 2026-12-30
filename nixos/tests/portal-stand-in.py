@@ -48,6 +48,11 @@ class Backends(dbus.service.Object):
         seen(title)
         return (0, {"uris": dbus.Array(["file://" + home + "/Documents/saved.txt"], signature="s")})
 
+    @dbus.service.method("org.freedesktop.impl.portal.Access", in_signature="osssssa{sv}", out_signature="ua{sv}")
+    def AccessDialog(self, handle, app_id, parent, title, subtitle, body, options):
+        seen(f"{app_id}: {title} {options.get('grant_label')}")
+        return (0, {})
+
     @dbus.service.method("org.freedesktop.impl.portal.Screenshot", in_signature="ossa{sv}", out_signature="ua{sv}", sender_keyword="sender")
     def Screenshot(self, handle, app_id, parent, options, sender):
         # derisk's backend refuses everyone but the frontend.
