@@ -102,13 +102,14 @@
       import base64
       import json
       import re
+      import shlex
       import time
 
       virsh = "virsh -c qemu:///system"
       guest_run = "/run/current-system/sw/bin/losos-guest-run"
 
       def agent(command, domain="work"):
-          reply = machine.succeed(f"{virsh} qemu-agent-command {domain} '{json.dumps(command)}'")
+          reply = machine.succeed(f"{virsh} qemu-agent-command {domain} {shlex.quote(json.dumps(command))}")
           return json.loads(reply)["return"]
 
       def in_guest(path, *args, domain="work"):

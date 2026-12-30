@@ -42,39 +42,46 @@ pub fn sftp(name: &str) -> Result<()> {
         .wrap_err("cannot start sftp-server")
 }
 
+/// The sftp-servers that serve the volume at `path`: each one started in it.
+fn serving(path: &Path) -> Vec<Pid> {
+    std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| Pid::from_raw(e.file_name().to_str()?.parse().ok()?))
+        .filter(|pid| {
+            std::fs::read_link(format!("/proc/{}/cwd", pid.as_raw_pid()))
+                .is_ok_and(|cwd| cwd == path)
+        })
+        .collect()
+}
+
 /// Unmounts a volume, writing out what it holds, and tells the kernel its
 /// device is gone, so it can be pulled out; it stays unmounted until it is
 /// plugged in again.
 pub fn eject(name: &str) -> Result<()> {
     let text = volumes();
     let device = device_of(&text, name).ok_or_else(|| miette!("no volume {name}"))?;
-    std::fs::write(Path::new(EJECTED).join(&device), "").into_diagnostic()?;
     let path = Path::new(MEDIA).join(name);
-    // The host's connections to it end first: each sftp-server started in
-    // the volume, whose host side then lets go of its mount.
-    for _ in 0..20 {
-        let serving: Vec<Pid> = std::fs::read_dir("/proc")
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter_map(|e| Pid::from_raw(e.file_name().to_str()?.parse().ok()?))
-            .filter(|pid| {
-                std::fs::read_link(format!("/proc/{}/cwd", pid.as_raw_pid()))
-                    .is_ok_and(|cwd| cwd == path)
-            })
-            .collect();
-        if serving.is_empty() {
-            break;
+    // The host's connections to it end first, and its side then lets go of
+    // its mount. One it opens meanwhile, from the list it had, ends as well.
+    let unmounted = (0..20).any(|_| {
+        let servers = serving(&path);
+        if servers.is_empty() && run("umount", &[&path.to_string_lossy()]) {
+            return true;
         }
-        for pid in serving {
+        for pid in servers {
             let _ = kill_process(pid, Signal::TERM);
         }
         std::thread::sleep(Duration::from_millis(100));
-    }
-    if !run("umount", &[&path.to_string_lossy()]) {
-        let _ = std::fs::remove_file(Path::new(EJECTED).join(&device));
+        false
+    });
+    if !unmounted {
         bail!("{name} is in use");
     }
+    // Only now: the daemon unmounts whatever is marked, without waiting for
+    // what is still to be written.
+    std::fs::write(Path::new(EJECTED).join(&device), "").into_diagnostic()?;
     let _ = std::fs::remove_dir(&path);
     // A share is let go of until the machine next starts.
     if device.starts_with("share:") {
