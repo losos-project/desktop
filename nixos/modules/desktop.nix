@@ -15,6 +15,7 @@
   imports = [
     ./display-manager.nix
     ./desktop-services.nix
+    ./fonts.nix
     ./xwayland.nix
   ];
 
@@ -98,22 +99,4 @@
   # name of the theme in use from derisk instead, which is what lets a
   # theme file name another one.
   environment.sessionVariables.XCURSOR_THEME = lib.mkDefault "phinger-cursors-light";
-
-  # derisk-terminal draws with the theme's monospace family through its Nerd
-  # Font build, the same letters with the icons prompts and TUIs print. Hack
-  # is the theme's default; the symbols-only Nerd Font gives the icons to a
-  # theme that names another family.
-  #
-  # Inter is the theme's interface font, the one the LosOS web interface is
-  # drawn in. That interface asks for the system UI font, and fontconfig
-  # answers sans-serif, so making Inter sans-serif here also gives it to
-  # what does not read derisk's theme: Danube's pages, Flatpak apps and
-  # every `system-ui` stylesheet. derisk's shell and apps look it up
-  # by name, so it has to be installed here.
-  fonts.packages = [
-    pkgs.inter
-    pkgs.nerd-fonts.hack
-    pkgs.nerd-fonts.symbols-only
-  ];
-  fonts.fontconfig.defaultFonts.sansSerif = [ "Inter" ];
 }
