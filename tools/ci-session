@@ -75,9 +75,14 @@ start() {
   cgroup=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
   own=$cgroup/user.slice/user-$uid.slice/user@$uid.service
   mkdir -p "$cgroup/init.scope" "$own/steps"
-  while read -r tool; do
-    { echo "$tool" > "$cgroup/init.scope/cgroup.procs"; } 2> /dev/null || true # it ended
-  done < "$cgroup/cgroup.procs"
+  # The daemon and what the job left may start others meanwhile.
+  for _ in $(seq 100); do
+    while read -r tool; do
+      { echo "$tool" > "$cgroup/init.scope/cgroup.procs"; } 2> /dev/null || true # it ended
+    done < "$cgroup/cgroup.procs"
+    { echo +memory > "$cgroup/cgroup.subtree_control"; } 2> /dev/null && break
+    sleep 0.1
+  done
   for tool in $(cat "$cgroup/cgroup.controllers"); do
     echo "+$tool" | tee "$cgroup"{,/user.slice,"/user.slice/user-$uid.slice"}/cgroup.subtree_control > /dev/null
   done
