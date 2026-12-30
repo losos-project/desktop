@@ -70,5 +70,7 @@ builtins.replaceStrings
     + builtins.readFile ./pixel.sh
     + builtins.readFile ./apps.sh
     + builtins.readFile ./windows.sh
+    + builtins.readFile ./links.sh
+    + builtins.readFile ./device.sh
     + builtins.readFile ./android-app-support.sh
   )

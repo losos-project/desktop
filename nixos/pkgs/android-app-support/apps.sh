@@ -95,9 +95,20 @@ name_of() {
   awk -F '\t' -v p="$1" '$1 == p { print $2; exit }' "$data/apps.tsv" 2> /dev/null
 }
 
+# With --together the files are one app, in the parts Google Play hands out.
 cmd_install() {
-  [ $# -gt 0 ] || { say "usage: android-app-support install APK..."; exit 2; }
+  local together=
+  if [ "${1:-}" = --together ]; then
+    together=1
+    shift
+  fi
+  [ $# -gt 0 ] || { say "usage: android-app-support install [--together] APK..."; exit 2; }
   cmd_start
+  if [ -n "$together" ]; then
+    adb -s "$serial" install-multiple -r "$@" || { say "android-app-support: the app did not install"; exit 1; }
+    cmd_sync
+    return
+  fi
   local apk
   for apk in "$@"; do
     adb -s "$serial" install -r "$apk" || { say "android-app-support: $apk did not install"; exit 1; }

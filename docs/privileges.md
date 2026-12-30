@@ -48,8 +48,9 @@ asks every time.
 Whoever is signed in at the screen can, without being asked, restart or shut
 down the computer, restart into the firmware's settings, use security keys and
 smart cards, pause background work with their own
-[focus mode](focus-mode.md), turn [schizo mode](schizo-mode.md) on or off, and
-change [encrypted DNS](adblock.md). Members of `networkmanager`, which Setup
+[focus mode](focus-mode.md), turn [schizo mode](schizo-mode.md) or [Tor for the
+Store](store.md#through-tor) on or off, and change
+[encrypted DNS](adblock.md). Members of `networkmanager`, which Setup
 and Settings put new accounts in, can change networks, but not the computer's
 name or NetworkManager's own settings. Everyone can change their own account's
 name, password and security keys.
