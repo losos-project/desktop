@@ -96,7 +96,8 @@ writeShellApplication {
       most=16
       if grep -q '^vendor_id.*AuthenticAMD' /proc/cpuinfo; then most=8; fi
       memory=$(( memory < 4 ? 4 : memory > most ? most : memory ))
-      cores=$(( $(nproc) / 4 * 2 ))
+      cores=$(( $(nproc) / 2 ))
+      cores=$(( cores - cores % 2 ))
       cores=$(( cores < 2 ? 2 : cores > 8 ? 8 : cores ))
 
       gpu=$(macos-app-support-card wanted)
