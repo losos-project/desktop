@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img">
 <title>How the active-user count reaches the choice screens</title>
-<desc>A daily user timer posts a monthly-changing id and the architecture to the proxy's /ping. The proxy adds the id to HyperLogLogs in Redis, by month, architecture and, for the EU, by day. It answers with the region and whether the browser and search choice screens are on, which the timer writes to policy.conf; derisk then opens Settings, Default apps at login.</desc>
+<desc>A daily user timer posts a monthly-changing id and the architecture to the proxy's /ping. The proxy adds the id to HyperLogLogs, by month, architecture and, for the EU, by day. It answers with the region and whether the browser and search choice screens are on, which the timer writes to policy.conf; derisk then opens Settings, Default apps at login.</desc>
 <style>
 text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px; fill: #e2e8f0; }
 .b { font-weight: 600; }
@@ -22,7 +22,7 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <text x="427.5" y="139.5" class="s" text-anchor="middle">reads the country</text>
 <text x="427.5" y="156.5" class="s" text-anchor="middle">header, not the address</text>
 <rect x="600" y="95" width="275" height="80" rx="8" fill="#263518" stroke="#a3e635" stroke-width="1.5"/>
-<text x="737.5" y="122.5" class="b" text-anchor="middle">Redis HyperLogLogs</text>
+<text x="737.5" y="122.5" class="b" text-anchor="middle">HyperLogLogs</text>
 <text x="737.5" y="139.5" class="ms" text-anchor="middle">actives:&lt;YYYY-MM&gt;[:&lt;arch&gt;|:eu]</text>
 <text x="737.5" y="156.5" class="ms" text-anchor="middle">actives:&lt;YYYY-MM-DD&gt;:eu</text>
 <path d="M205,120 L343,120" fill="none" stroke="#48b3c0" stroke-width="1.6" marker-end="url(#h48b3c0)"/>

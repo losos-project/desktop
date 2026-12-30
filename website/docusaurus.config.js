@@ -68,8 +68,11 @@ module.exports = {
   },
 
   // Read by the landing page, which leaves out what the offline copy has no
-  // use for.
-  customFields: { offline: Boolean(process.env.DOCS_OFFLINE) },
+  // use for, and shows the count of the service images ping, if one is named.
+  customFields: {
+    offline: Boolean(process.env.DOCS_OFFLINE),
+    ping: process.env.DOCS_OFFLINE ? undefined : process.env.LOSOS_PING_URL,
+  },
 
   plugins: [
     // Every page by its sidebar category and title, for the landing page's
