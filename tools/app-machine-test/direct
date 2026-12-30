@@ -38,6 +38,9 @@ for run in 1 2 3; do
   closes $!
 done
 
+# The runner's card is one that cannot draw (app-machines.yml).
+[ "$(in_app 'echo $GSK_RENDERER')" = cairo ] && [ "$(flatpak run --env=GSK_RENDERER=gl --command=printenv "$app" GSK_RENDERER)" = gl ] &&
+  ok "without a graphics card GTK is told so, unless the person chose" || wrong "GTK is not told that there is no graphics card"
 app_does network | grep -qx connected && ok "it is online" || wrong "it is offline: $(tail -n 3 "$OUT/network.log")"
 python3 -m http.server 18080 --directory "$OUT" > "$OUT/listener.log" 2>&1 &
 listener=$!

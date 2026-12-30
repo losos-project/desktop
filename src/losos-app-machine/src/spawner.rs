@@ -8,6 +8,7 @@ use miette::{IntoDiagnostic, Result};
 
 use crate::background::Background;
 use crate::card::Card;
+use crate::drawing::Drawing;
 use crate::tool::{Reason, Tool, Tools};
 
 /// What an app starts its own sandboxed programs with: Chromium its tabs,
@@ -68,15 +69,15 @@ impl Spawner {
             // The card takes Vulkan only, which Mesa's zink draws OpenGL
             // with. Windows cross to the host as pixels, not as buffers of
             // the card's, so Mesa hands them to waypipe that way.
-            &[
-                ("GSK_RENDERER", "vulkan"),
-                ("MESA_LOADER_DRIVER_OVERRIDE", "zink"),
-                ("MESA_VK_WSI_DEBUG", "sw"),
-            ]
+            const {
+                &[
+                    (Drawing::variable(), "vulkan"),
+                    ("MESA_LOADER_DRIVER_OVERRIDE", "zink"),
+                    ("MESA_VK_WSI_DEBUG", "sw"),
+                ]
+            }
         } else {
-            // GTK would load Mesa and LLVM to find out that there is no
-            // graphics card: half of what a window waits for.
-            &[("GSK_RENDERER", "cairo")]
+            const { &[(Drawing::variable(), Drawing::on_the_processor())] }
         }
     }
 
