@@ -26,7 +26,7 @@ Every app above runs on `org.freedesktop.Platform` — Flathub's runtime,
 under its own ID and its own version (`//25.08`), mirrored from Flathub
 by `tools/flatpak-runtime` and patched in two places:
 
-- **LosOS's overlay rides in it.** QEMU, libvirt and their helpers
+- **LosOS's overlay rides in it.** QEMU and its helpers
   (`nixos/pkgs/flatpak/runtime.nix`), so the apps that run machines
   (`org.derisk.machines`, the Android, Windows and macOS support apps,
   and derisk's session) have something to run them with once granted
@@ -95,7 +95,7 @@ Published, from this tree: `org.losos.Danube`. From derisk's tree:
 
 Not Flatpaks, on purpose: the image's daemons (`losos-machine`,
 `losos-netd`, the machine programs), which are the system acting
-through systemd, libvirt and devices; the installer and first-boot
+through systemd, D-Bus and devices; the installer and first-boot
 setup, which need root and the disk; and derisk's portal backend,
 which is the session's own. Those install with the image.
 

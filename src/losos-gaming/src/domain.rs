@@ -1,4 +1,4 @@
-//! The gaming machine's definition, written as libvirt's XML.
+//! The gaming machine's definition, in libvirt's XML, which every definition is in.
 //!
 //! A Windows PC as close to the person's own as QEMU makes it, because
 //! the games it is for check: their anti-cheat looks for signs of a virtual

@@ -11,7 +11,7 @@
 #
 # Not here, on purpose, but in the image: the daemons (losos-machine,
 # losos-netd, the *-machine programs under src/), which talk to systemd,
-# libvirt and devices as the system, and the installer and first-boot setup,
+# D-Bus and devices as the system, and the installer and first-boot setup,
 # which need root and the disk.
 {
   pkgs,
@@ -47,15 +47,16 @@ let
       homepage = "https://github.com/losos-project/derisk";
     };
 
+  keeper = import ./keeper.nix;
+
   machineApp =
     name: title: summary:
     gpuiApp "org.derisk.${name}" "derisk-${name}" title summary machines;
 
-  machines = [
+  machines = keeper ++ [
     "--device=kvm"
     "--share=network"
     "--filesystem=home"
-    "--system-talk-name=org.libvirt.XX"
     "--talk-name=org.freedesktop.Notifications"
   ];
 in
@@ -74,7 +75,7 @@ in
     summary = "The derisk desktop session, nested in your compositor";
     license = "GPL-3.0-only";
     homepage = "https://github.com/losos-project/derisk";
-    finishArgs = wayland ++ [
+    finishArgs = wayland ++ keeper ++ [
       "--device=kvm"
       "--share=network"
       "--filesystem=home"
@@ -85,7 +86,6 @@ in
       "--system-talk-name=org.freedesktop.home1"
       "--system-talk-name=org.freedesktop.timedate1"
       "--system-talk-name=org.freedesktop.hostname1"
-      "--system-talk-name=org.libvirt.XX"
     ];
     desktop.categories = "System;";
   };
