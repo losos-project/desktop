@@ -32,7 +32,7 @@ let
   # Two revisions of losos-project/common: the report core, and the machines
   # with libvirt's protocol (losos-machines, losos-libvirt).
   reportHash = "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
-  machinesHash = "sha256-Q1s87GVj8XPr85LeRNGd8Pvhh5hyUBx6TNAYUftyDik=";
+  machinesHash = "sha256-eDKN4cDEVkKCkpeyfWe38p2xm6mt+0U7KA+CAnwQSeI=";
 
   outputHashes = {
     "git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
@@ -42,7 +42,7 @@ let
       reportHash;
     # The machines and libvirt's own protocol, from the code LosOS and
     # Desktop share.
-    "git+https://github.com/losos-project/common?rev=da1b86e07cec90475145199700ec552d6047d2f1#da1b86e07cec90475145199700ec552d6047d2f1" =
+    "git+https://github.com/losos-project/common?rev=9bd15bb2425286ae33b0603eb78c65d447211bfa#da1b86e07cec90475145199700ec552d6047d2f1" =
       machinesHash;
   };
 
