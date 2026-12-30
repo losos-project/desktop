@@ -54,8 +54,8 @@ in
 pkgs.runCommand "losos-desktop-flatpak-app-results"
   {
     nativeBuildInputs = with pkgs; [
+      (import ../pkgs/flatpak/app-results-script.nix { inherit pkgs; })
       jq
-      losos-flatpak-app-results
       ostree
     ];
     good = json good;
