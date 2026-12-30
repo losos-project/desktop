@@ -28,11 +28,11 @@ fn a_command_has_the_callers_files_and_not_its_environment() {
     let (files, mut output) = files();
     let script = "echo $LANG $PAGER ${LANGUAGE-none} ${LD_PRELOAD-none}; pwd; exit 7";
     let request = request(&["-c", script]);
-    let reply = waits.run(Path::new("/bin/sh"), Path::new("/usr"), &request, files);
+    let reply = waits.run(Path::new("/bin/sh"), Path::new("/dev"), &request, files);
     assert!(matches!(reply.unwrap(), Reply::Ended(7)));
     let mut said = String::new();
     output.read_to_string(&mut said).unwrap();
-    assert_eq!(said, "sk_SK.UTF-8 cat none none\n/usr\n");
+    assert_eq!(said, "sk_SK.UTF-8 cat none none\n/dev\n");
 }
 
 #[test]
