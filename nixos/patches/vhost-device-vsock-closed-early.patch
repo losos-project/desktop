@@ -1,0 +1,109 @@
+--- a/vhost-device-vsock/src/main.rs
++++ b/vhost-device-vsock/src/main.rs
+@@ -325,7 +325,7 @@
+ 
+                         #[cfg(not(feature = "backend_vsock"))]
+                         let backend_info = match p.uds_path {
+-                            Some(path) => BackendType::UnixDomainSocket(path.trim().to_string()),
++                            Some(path) => BackendType::UnixDomainSocket(path),
+                             _ => return Some(Err(CliError::ConfigParse)),
+                         };
+ 
+@@ -384,7 +384,7 @@
+ 
+                     #[cfg(not(feature = "backend_vsock"))]
+                     let backend_info = match p.uds_path {
+-                        Some(path) => BackendType::UnixDomainSocket(path.trim().to_string()),
++                        Some(path) => BackendType::UnixDomainSocket(path),
+                         _ => return Err(CliError::ConfigParse),
+                     };
+ 
+@@ -1111,7 +1111,7 @@
+         assert_matches!(error, CliError::NoArgsProvided);
+         assert_eq!(format!("{error:?}"), "NoArgsProvided");
+ 
+-        let args = VsockArgs::from_args_unix(0, "", "", 0, 0, "");
++        let args = VsockArgs::from_args_unix(0, Path::new(""), Path::new(""), 0, 0, "");
+         assert_eq!(format!("{args:?}"), "VsockArgs { param: Some(VsockParam { guest_cid: 0, socket: \"\", uds_path: Some(\"\"), tx_buffer_size: 0, queue_size: 0, groups: \"\" }), vm: None, config: None }");
+ 
+         let param = args.param.unwrap().clone();
+@@ -1119,8 +1119,8 @@
+ 
+         let config = ConfigFileVsockParam {
+             guest_cid: None,
+-            socket: String::new(),
+-            uds_path: Some(String::new()),
++            socket: PathBuf::new(),
++            uds_path: Some(PathBuf::new()),
+             tx_buffer_size: None,
+             queue_size: None,
+             groups: None,
+--- a/vhost-device-vsock/src/vsock_conn.rs
++++ b/vhost-device-vsock/src/vsock_conn.rs
+@@ -233,9 +233,14 @@
+             VSOCK_OP_RESPONSE => {
+                 if self.stream.is_hybrid_vsock() {
+                     // Confirmation for a host initiated connection
+-                    // TODO: Handle stream write error in a better manner
+                     let response = format!("OK {}\n", self.peer_port);
+-                    self.stream.write_all(response.as_bytes()).unwrap();
++                    if let Err(err) = self.stream.write_all(response.as_bytes()) {
++                        // The application closed the stream before the guest
++                        // answered. Only this connection ends.
++                        info!("Nobody waits for the answer of a connection: {err:?}");
++                        self.rx_queue.enqueue(RxOps::Reset);
++                        return Ok(());
++                    }
+                 }
+                 self.connect = true;
+             }
+@@ -398,6 +403,7 @@
+         collections::VecDeque,
+         io::{Read, Result as IoResult},
+         ops::Deref,
++        os::unix::net::UnixStream,
+         sync::{Arc, Mutex},
+     };
+ 
+@@ -414,6 +420,7 @@
+     };
+ 
+     use super::*;
++    use crate::thread_backend::StreamType;
+     use crate::vhu_vsock::{VSOCK_HOST_CID, VSOCK_OP_RW, VSOCK_TYPE_STREAM};
+ 
+     const CONN_TX_BUF_SIZE: u32 = 64 * 1024;
+@@ -833,6 +840,33 @@
+     }
+ 
+     #[test]
++    fn test_vsock_conn_response_after_close() {
++        let head_params = HeadParams::new(PKT_HEADER_SIZE, 5);
++        let (host_socket, backend_socket) = UnixStream::pair().unwrap();
++        let mut conn = VsockConnection::new_local_init(
++            StreamType::Unix(backend_socket),
++            VSOCK_HOST_CID,
++            5000,
++            3,
++            5001,
++            -1,
++            CONN_TX_BUF_SIZE,
++        );
++        let (mem, mut descr_chain) = prepare_desc_chain_vsock(false, &head_params, 1, 5);
++        let mem = mem.memory();
++        let mut pkt =
++            VsockPacket::from_tx_virtq_chain(mem.deref(), &mut descr_chain, CONN_TX_BUF_SIZE)
++                .unwrap();
++        pkt.set_op(VSOCK_OP_RESPONSE);
++
++        // The application gives up before the guest answers
++        drop(host_socket);
++        conn.send_pkt(&pkt).unwrap();
++        assert!(!conn.connect);
++        assert_eq!(conn.rx_queue.peek(), Some(RxOps::Reset));
++    }
++
++    #[test]
+     fn test_vsock_conn_send_pkt() {
+         // parameters for packet head construction
+         let head_params = HeadParams::new(PKT_HEADER_SIZE, 5);
