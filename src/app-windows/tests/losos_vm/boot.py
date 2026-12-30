@@ -97,9 +97,9 @@ def limine(args, machine, run):
     if not run.step("Limine editor", machine.wait_serial("Discard and Exit", 120)):
         return False
     machine.key("down", "down", "down", "down", "end", every=0.4)
-    # No libvirt, so none of the image's own machines. The image finds KVM
+    # None of the image's own machines. The image finds KVM
     # on the emulated CPU, and starting one there crashed its kernel.
-    extra = " systemd.mask=libvirtd.service console=ttyS0 systemd.debug_shell=ttyS1"
+    extra = " systemd.mask=machine.slice console=ttyS0 systemd.debug_shell=ttyS1"
     for attempt in range(3):
         since = len(machine.serial())
         machine.type(extra, every=0.08)
