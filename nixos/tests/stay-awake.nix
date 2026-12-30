@@ -15,7 +15,11 @@
     { pkgs, ... }:
     {
       imports = [ ../modules/stay-awake.nix ];
-      nixpkgs.overlays = [ (import ../pkgs) ];
+      nixpkgs.overlays = [
+        (import ../pkgs)
+        # The image's derisk (allocator.nix), which the cache has.
+        (_: prev: { derisk = prev.derisk.override { withHardenedMalloc = true; }; })
+      ];
 
       users.users.alice = {
         isNormalUser = true;
@@ -28,7 +32,10 @@
         environment.WLR_RENDERER = "pixman";
       };
       # derisk runs it to learn when nobody uses the session (desktop.nix).
-      environment.systemPackages = [ pkgs.swayidle ];
+      environment.systemPackages = [
+        pkgs.derisk
+        pkgs.swayidle
+      ];
       systemd.tmpfiles.settings.derisk = {
         "/home/alice/.config".d.user = "alice";
         "/home/alice/.config/derisk".d.user = "alice";
@@ -83,6 +90,7 @@
         return machine.succeed(f"systemctl --user --machine=alice@ {command}")
 
 
+    DERISK = "XDG_RUNTIME_DIR=/run/user/1000 runuser -u alice -- derisk send"
     LOCKS = "systemd-inhibit --list --no-legend --no-pager"
     LOCKED = "loginctl list-sessions --no-legend | awk '$3 == \"alice\" { print $1 }' | xargs -n1 loginctl show-session -P LockedHint | grep -qx yes"
 
@@ -92,8 +100,9 @@
     machine.succeed("udevadm settle")
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_for_unit("user@1000.service", timeout=600)
-    # Before that the session has no lock for the film to put off.
-    machine.wait_until_succeeds("journalctl -b | grep -q 'derisk session on WAYLAND_DISPLAY'", timeout=600)
+    # A session that starts stops the portal's service, and the film's request
+    # with it. Asked of the session itself: the journal has the first one's lines.
+    machine.wait_until_succeeds(f"{DERISK} '{{\"method\": \"tree\"}}' | grep -q 'Top bar'", timeout=900)
 
     with subtest("the screen stays on while an app asks for it"):
         alice("start film.service")
