@@ -88,7 +88,8 @@
       assert found, f"the running machine has no vsock address: {xml}"
       cid = found.group(1)
       machine.succeed("systemd-run --unit=vsock-listen python3 /etc/vsock-listen.py /tmp/peer")
-      machine.wait_until_succeeds("ss -l --vsock | grep -q 7350")
+      # A program in the machine may have reached it before anyone looks.
+      machine.wait_until_succeeds("ss -l --vsock | grep -q 7350 || test -s /tmp/peer")
       in_guest(guest_run, "org.derisk.terminal")
       machine.wait_until_succeeds("test -s /tmp/peer", timeout=120)
       peer = machine.succeed("cat /tmp/peer").strip()
