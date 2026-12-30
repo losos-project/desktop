@@ -201,6 +201,10 @@ rm -f "$OUT/sound.raw"
 flatpak --user override --unshare=network "$app"
 app_does network && wrong "an offline app is online" || ok "an app kept offline is offline"
 
+# Flatpak clears its own folders away the next time it looks, if they are
+# older than three seconds.
+sleep 4
+flatpak ps > /dev/null
 left=$(ls "$XDG_RUNTIME_DIR/losos-app-machine" "$XDG_RUNTIME_DIR/.flatpak" 2> /dev/null | grep -c '^[0-9]' || true)
 [ "$left" = 0 ] && ok "nothing is left behind" || wrong "$left folders are left behind"
 
