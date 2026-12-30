@@ -145,14 +145,32 @@ impl Phone {
 
     /// Whether the app forbids pictures of its window. Such a window is
     /// black on a display that isn't the phone's own.
-    fn hides(&self, package: &str) -> bool {
+    pub fn hides(&self, package: &str) -> bool {
+        Self::is_secure(&self.windows(), package)
+    }
+
+    /// Whether Android says in a window of its own that the app stopped,
+    /// which looks like a window of the app's from outside.
+    pub fn has_stopped(&self, package: &str) -> bool {
+        Self::tells_a_stop(&self.windows(), package)
+    }
+
+    fn windows(&self) -> String {
         let windows = self.shell(&["dumpsys", "window", "windows"]);
-        let windows = windows.unwrap_or_default();
-        let mut parts = windows.split("Window #");
-        parts.any(|window| {
+        windows.unwrap_or_default()
+    }
+
+    fn is_secure(windows: &str, package: &str) -> bool {
+        windows.split("Window #").any(|window| {
             let mut words = window.split([' ', '=', '\n', '\r']);
             window.contains(package) && words.any(|word| word == "SECURE")
         })
+    }
+
+    fn tells_a_stop(windows: &str, package: &str) -> bool {
+        ["Application Error: ", "Application Not Responding: "]
+            .iter()
+            .any(|title| windows.contains(&format!("{title}{package}")))
     }
 
     /// Leaves the phone as it was before `package` came.

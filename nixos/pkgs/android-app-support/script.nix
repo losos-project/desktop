@@ -22,10 +22,10 @@ builtins.replaceStrings
     "@imageSize@"
     "@imageName@"
     "@imageTarget@"
-    "@imageTag@"
     "@imageTagDisplay@"
     "@imageRevision@"
     "@imageDir@"
+    "@earlierImageDir@"
     "@playStore@"
     "@deviceId@"
     "@deviceName@"
@@ -48,10 +48,10 @@ builtins.replaceStrings
     (toString image.size)
     image.name
     image.target
-    image.tag
     image.tagDisplay
     image.revision
     "${image.target}/${image.tag}/x86_64"
+    "${image.target}/${image.earlierTag}/x86_64"
     "true"
     device.id
     device.name
