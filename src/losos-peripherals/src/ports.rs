@@ -20,24 +20,19 @@
 //! is told to use none before the router allows it (ports/allowed.rs).
 
 use std::collections::HashMap;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io;
-use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use losos_device_calls::UsbHub;
 use tracing::warn;
 
 mod allowed;
 
-/// _IOR('U', 24, unsigned int) and _IOR('U', 25, unsigned int), from
-/// `linux/usbdevice_fs.h`.
-const USBDEVFS_CLAIM_PORT: libc::c_ulong = 0x8004_5518;
-const USBDEVFS_RELEASE_PORT: libc::c_ulong = 0x8004_5519;
-
 /// One hub's claimed ports, by the file that holds them.
 struct Claim {
-    hub: File,
+    hub: UsbHub,
     ports: u32,
 }
 
@@ -95,15 +90,6 @@ impl Ports {
     }
 }
 
-fn port_ioctl(hub: &File, request: libc::c_ulong, port: u32) -> io::Result<()> {
-    let mut n: libc::c_uint = port;
-    if unsafe { libc::ioctl(hub.as_raw_fd(), request as _, &mut n) } < 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
-}
-
 impl Claim {
     /// Claims every port of the hub at sysfs `dir`, such as
     /// /sys/bus/usb/devices/usb1 or /sys/bus/usb/devices/1-2.
@@ -116,7 +102,7 @@ impl Claim {
         );
         let claim = Claim {
             ports: attr("maxchild")?.parse().unwrap_or(0),
-            hub: OpenOptions::new().read(true).write(true).open(&node)?,
+            hub: UsbHub::from_node(OpenOptions::new().read(true).write(true).open(&node)?)?,
         };
         claim
             .take_all()
@@ -133,7 +119,7 @@ impl Claim {
 
     /// Claims one port again, once what the host kept on it is gone.
     fn take(&self, port: u32) -> io::Result<()> {
-        match port_ioctl(&self.hub, USBDEVFS_CLAIM_PORT, port) {
+        match self.hub.claim(port) {
             // Claimed already, by this claim.
             Err(e) if e.raw_os_error() == Some(libc::EBUSY) => Ok(()),
             r => r,
@@ -144,7 +130,7 @@ impl Claim {
     /// interface driver will not bind to a device on a claimed port
     /// (`usb_probe_interface`), not even after a suspend.
     fn give_back(&self, port: u32) -> io::Result<()> {
-        match port_ioctl(&self.hub, USBDEVFS_RELEASE_PORT, port) {
+        match self.hub.release(port) {
             // Not claimed.
             Err(e) if e.raw_os_error() == Some(libc::ENOENT) => Ok(()),
             r => r,

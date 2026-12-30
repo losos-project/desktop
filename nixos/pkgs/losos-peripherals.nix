@@ -13,8 +13,10 @@ losos-workspace.member {
   version = "0.1.0";
 
   # Routes, descriptors, input capabilities and the virtual controller's
-  # ports, from what sysfs would say; no devices or root needed.
+  # ports, from what sysfs would say; no devices or root needed. The ioctls
+  # it makes are tested with it.
   doCheck = true;
+  cargoTestExtraArgs = "-p losos-device-calls";
 
   meta = {
     description = "Move USB devices into the machines that drive them";

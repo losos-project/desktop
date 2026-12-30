@@ -16,7 +16,7 @@ use crate::ffi::{
 
 use super::finish::{boxed, Finish};
 use super::object::{connect, counted, never_null, object, ManuallyDrop, NonNull, PhantomData};
-use super::{cpath, cstring, string, take_error};
+use super::{cpath, cstring, string, take_error, WebKitThread};
 
 counted!(
     /// A compiled content blocker rule set.
@@ -101,6 +101,7 @@ impl Finish for IdentifiersFinish {
 impl FilterStore {
     #[must_use]
     pub fn new(path: &Path) -> Self {
+        WebKitThread::check();
         let path = cpath(path);
         never_null(unsafe { Self::owned(webkit_user_content_filter_store_new(path.as_ptr())) })
     }

@@ -16,17 +16,18 @@
 //! the camera is off.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io;
 use std::os::unix::fs::FileTypeExt;
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
+use losos_device_calls::LoopbackControl;
+
 mod loopback;
 mod running;
 mod stream;
-mod v4l2;
 
 use loopback::Loopback;
 use running::Running;
@@ -79,10 +80,7 @@ fn sockets(dir: &Path) -> HashSet<String> {
 pub fn cameras(dir: &Path) -> io::Result<()> {
     // Devices left from before a restart, which only this makes, as the
     // module makes none: v4l2loopback's are the virtual video devices.
-    let control = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open("/dev/v4l2loopback")?;
+    let control = LoopbackControl::open()?;
     for e in fs::read_dir("/sys/devices/virtual/video4linux")
         .into_iter()
         .flatten()

@@ -17,7 +17,7 @@ use crate::ffi::{
 
 use super::cstrings::{world, StringList};
 use super::object::{connect, counted, never_null, object, ManuallyDrop, NonNull, PhantomData};
-use super::{cstring, Filter};
+use super::{cstring, Filter, WebKitThread};
 
 object!(
     /// The scripts, style sheets and content filters injected into every
@@ -34,6 +34,7 @@ impl Default for UserContentManager {
 impl UserContentManager {
     #[must_use]
     pub fn new() -> Self {
+        WebKitThread::check();
         never_null(unsafe { Self::owned(webkit_user_content_manager_new()) })
     }
 
@@ -96,6 +97,7 @@ impl UserScript {
         allow: &[String],
         block: &[String],
     ) -> Self {
+        WebKitThread::check();
         let source = cstring(source);
         let time = if at_start {
             WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START
@@ -148,6 +150,7 @@ impl UserStyleSheet {
         allow: &[String],
         block: &[String],
     ) -> Self {
+        WebKitThread::check();
         let source = cstring(source);
         let (allow, block) = (StringList::new(allow), StringList::new(block));
         // As the page's own styles, which an extension's are meant to

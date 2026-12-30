@@ -35,7 +35,7 @@ impl WindowsTarget {
             .ok_or_else(|| miette!("the disk Windows is on has no EFI system partition"))?;
         Ok(WindowsTarget {
             device: disk.device()?,
-            esp_offset: esp.StartingOffset.cast_unsigned(),
+            esp_offset: esp.start(),
             esp_uuid: Layout::uuid_of(esp),
             disk,
             before: None,
@@ -51,9 +51,9 @@ impl WindowsTarget {
             .esp()
             .ok_or_else(|| miette!("the ESP is gone from the partition table"))?;
         let partition = efi::Partition {
-            number: esp.PartitionNumber,
-            start_lba: esp.StartingOffset.cast_unsigned() / self.disk.sector,
-            size_lba: esp.PartitionLength.cast_unsigned() / self.disk.sector,
+            number: esp.number(),
+            start_lba: esp.start() / self.disk.sector,
+            size_lba: esp.size() / self.disk.sector,
             uuid: self.esp_uuid,
         };
         efi::load_option(description, &partition, loader)
@@ -68,8 +68,7 @@ impl Target for WindowsTarget {
 
     fn add_partitions(&mut self, plan: &Plan) -> Result<()> {
         let before = self.disk.read_layout()?;
-        // SAFETY: GPT layout, checked by read_layout.
-        let max = unsafe { before.header.Anonymous.Gpt.MaxPartitionCount } as usize;
+        let max = before.header.max_partitions() as usize;
         if before.entries.len() + 3 > max {
             bail!("the partition table has no room for three more partitions");
         }
@@ -83,7 +82,7 @@ impl Target for WindowsTarget {
         let written = self.disk.read_layout()?;
         for p in plan.partitions() {
             let found = written.at(p.start).is_some_and(|e| {
-                e.PartitionLength.cast_unsigned() == p.size
+                e.size() == p.size
                     && Layout::type_of(e) == p.type_guid
                     && Layout::uuid_of(e) == p.uuid
             });

@@ -12,7 +12,7 @@ use crate::ffi::{
 
 use super::finish::{boxed, Finish};
 use super::object::{connect, object, ManuallyDrop, NonNull, PhantomData};
-use super::{cstring, string, take_error};
+use super::{cstring, string, take_error, WebKitThread};
 
 mod signal;
 mod value;
@@ -64,6 +64,7 @@ impl Bus {
     /// # Errors
     /// Why there is none (the sandbox may have been given no bus at all).
     pub fn session() -> Result<Self, String> {
+        WebKitThread::check();
         let mut error = ptr::null_mut();
         let bus = unsafe { g_bus_get_sync(G_BUS_TYPE_SESSION, ptr::null_mut(), &raw mut error) };
         unsafe { Self::owned(bus) }.ok_or_else(|| unsafe { take_error(error) })

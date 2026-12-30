@@ -11,11 +11,7 @@
 //!
 //! None of this has run on a Windows machine yet; docs/windows-installer.md
 //! says what has been tested and how.
-use std::ffi::OsStr;
-use std::io;
-use std::os::windows::ffi::OsStrExt;
-
-use windows_sys::core::GUID;
+use losos_windows_calls::GUID;
 
 use crate::guid::Guid;
 
@@ -23,7 +19,6 @@ mod bitlocker;
 mod disk;
 mod esp;
 mod firmware;
-mod ioctl;
 mod layout;
 mod machine;
 mod powershell;
@@ -43,19 +38,6 @@ pub use uninstall::{
 };
 pub use volume::{free_space, resize, supported_size, volume_extent};
 
-fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
-    text.as_ref().encode_wide().chain(Some(0)).collect()
-}
-
-/// The size of a `T`, as the Windows calls take it.
-fn size_of_u32<T>() -> u32 {
-    u32::try_from(size_of::<T>()).unwrap_or(u32::MAX)
-}
-
-fn last_error() -> io::Error {
-    io::Error::last_os_error()
-}
-
 fn to_guid(g: Guid) -> GUID {
     let (data1, data2, data3, data4) = g.as_fields();
     GUID {
@@ -66,6 +48,6 @@ fn to_guid(g: Guid) -> GUID {
     }
 }
 
-fn from_guid(g: &GUID) -> Guid {
+fn from_guid(g: GUID) -> Guid {
     Guid::from_fields(g.data1, g.data2, g.data3, &g.data4)
 }
