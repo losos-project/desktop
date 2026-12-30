@@ -67,6 +67,7 @@ module.exports = {
         'battery',
         'android-apps',
         'macos-apps',
+        'apple-systems',
         'macos-arm64',
         'app-windows',
         'backup',
