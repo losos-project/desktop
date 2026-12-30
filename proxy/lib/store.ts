@@ -1,6 +1,6 @@
-// Where the counts are while the service is stopped: a Redis, over its own
-// protocol, which for the two commands used here is less code than a client
-// library.
+// The cache in front of the database (neon.ts), which the counts come back
+// from when the service starts: a Redis, over its own protocol, which for the
+// two commands used here is less code than a client library.
 //
 // The Redis may be shared with something else, so every key gets PREFIX here,
 // and no command that reaches past the keys it names is ever sent.
@@ -10,10 +10,13 @@ import { connect } from "node:net";
 const PREFIX = "losos:";
 const TIMEOUT_MS = 3000;
 
+export type Entry = [key: string, seconds: string, value: string];
+
+/** What keeps counts: the cache here, or the database. */
 export interface Store {
   /** The value of each key, or null for one that is not there. */
   get(keys: string[]): Promise<(string | null)[]>;
-  set(entries: [key: string, seconds: string, value: string][]): Promise<void>;
+  set(entries: Entry[]): Promise<void>;
 }
 
 type Reply = string | null;
