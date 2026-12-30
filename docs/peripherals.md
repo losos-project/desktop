@@ -53,9 +53,11 @@ before udev acts on them, and moves each device one of two ways:
   router parses the descriptors itself, and counts every interface the kernel
   would bind a driver to, including one that has no alternate setting 0. Then
   it either gives the port back to the kernel, for a device the host keeps, or
-  has libvirt pass the device to its machine. It judges a device by the
-  configuration the device is in, or else by its first, which is then the one it
-  configures on the host.
+  configures the device and has libvirt pass it to its machine. The port stays
+  claimed then, so no driver of the host's binds to it. QEMU doesn't configure a
+  device that has only one configuration, so without this step the machine would
+  see a device it can't use. The router judges a device by the configuration the
+  device is in, or else by its first, which is then the one it configures.
   The port is claimed again the moment a kept device goes, whatever the router is
   busy with, and if the kernel had more to say than the router could follow, it
   claims every port and looks at every device again.
