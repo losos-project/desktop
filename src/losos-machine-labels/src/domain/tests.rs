@@ -73,10 +73,3 @@ fn ports_that_could_inject_are_left_out() {
     assert!(!is_port("a-very-long-name0"));
     assert!(!is_port("\"vnet\""));
 }
-
-#[test]
-fn mac_addresses_are_checked_before_they_enter_nft() {
-    assert!(is_mac("52:54:00:12:34:56"));
-    assert!(!is_mac("52:54:00:12:34:zz"));
-    assert!(!is_mac("52:54:00:12:34"));
-}

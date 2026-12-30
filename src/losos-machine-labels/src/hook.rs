@@ -2,9 +2,9 @@
 
 use std::io::Read;
 
+use losos_machine_leases::{LeaseFile, Leases};
 use miette::IntoDiagnostic;
 
-use crate::leases::Leases;
 use crate::lock::{advance_generation, with_lock};
 use crate::{domain, nft};
 
@@ -46,7 +46,7 @@ pub(super) fn locked_hook(operation: &str) -> miette::Result<()> {
         };
         nft::apply(&nft::unassign(&machine)).into_diagnostic()?;
         let mut script = nft::mac_bindings(&machine);
-        script.push_str(&nft::arp_bindings(&machine, &hook_leases()));
+        script.push_str(&nft::arp_bindings(&machine, hook_leases().pairs()));
         match nft::apply(&script) {
             Ok(()) => {}
             Err(error) => tracing::warn!("cannot register machine ports: {error}"),
@@ -65,7 +65,7 @@ pub(super) fn locked_hook(operation: &str) -> miette::Result<()> {
         nft::apply(&nft::unassign(&machine)).into_diagnostic()?;
         let mut script = nft::current_gateways();
         script.push_str(&nft::started(&machine));
-        script.push_str(&nft::arp_bindings(&machine, &hook_leases()));
+        script.push_str(&nft::arp_bindings(&machine, hook_leases().pairs()));
         match nft::apply(&script) {
             Ok(()) => tracing::info!(
                 group = machine.group.set(),
@@ -89,12 +89,9 @@ pub(super) fn locked_hook(operation: &str) -> miette::Result<()> {
     Ok(())
 }
 
-fn hook_leases() -> Vec<(String, std::net::Ipv4Addr)> {
-    match Leases::snapshot().and_then(|record| Leases::read(&record)) {
-        Ok(leases) => leases.0,
-        Err(error) => {
-            tracing::warn!("cannot read DHCP leases: {error}");
-            Vec::new()
-        }
-    }
+fn hook_leases() -> Leases {
+    LeaseFile::default().leases().unwrap_or_else(|error| {
+        tracing::warn!("cannot read DHCP leases: {error}");
+        Leases::default()
+    })
 }

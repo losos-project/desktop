@@ -18,9 +18,10 @@
 
 let
   libvirt = config.virtualisation.libvirtd.package;
-  addresses = import ./network-addresses.nix;
 in
 {
+  imports = [ ./machine-networks.nix ];
+
   # libvirt is nixpkgs' own build, untouched, so it substitutes from
   # cache.nixos.org instead of compiling in CI. Only the daemon is here:
   # derisk speaks to it in its own protocol over the socket (derisk-libvirt)
@@ -122,34 +123,32 @@ in
     });
   '';
 
-  # The default network's addresses. libvirt's own are 192.168.122.0/24, the
-  # same on every computer with libvirt, so LosOS running as a machine of
-  # virt-manager's or GNOME Boxes' has its router and DNS server at
-  # 192.168.122.1, and virbr0 would take that address from them. libvirt
-  # looks for such a clash before it starts a network, but only in the main
-  # routing table, and the cards' routes are in another
-  # (network-machine-links.nix).
-  #
-  # In the file libvirt keeps the network in, before it starts and reads it,
-  # so a computer installed with the old addresses moves at its next boot,
-  # with no machine on the network yet. A range someone chose in
-  # virt-manager is left alone.
+  # libvirt's `default` network is virbr0, which LosOS keeps itself
+  # (machine-networks.nix), so libvirtd must not start its own version of it,
+  # with the same bridge and addresses. That one stays on the disk as it was,
+  # for a version of LosOS from before this, should the computer go back to it.
   systemd.services.libvirtd-config.script = lib.mkAfter ''
-    sed -i 's/192\.168\.122\./${addresses.machines}./g' /var/lib/libvirt/qemu/networks/default.xml
+    rm -f /var/lib/libvirt/qemu/networks/autostart/default.xml
   '';
 
-  # The `default` storage pool and the `default` network are where `losos-machine`
-  # puts every machine's disk and network card, as virt-manager
-  # does when told nothing else. NixOS copies libvirt's own definition of the
-  # network into /var/lib/libvirt but leaves it stopped, and defines no pool
-  # at all; virt-manager offers to make both the first time it is opened. Here
-  # they exist and start with the host before anyone asks, through libvirt's
-  # own API, so a definition someone changed in virt-manager stays theirs.
+  # The `default` storage pool and the `default` network are where
+  # `losos-machine` puts every machine's disk and network card, as virt-manager
+  # does when told nothing else. NixOS defines no pool, so it is made here
+  # through libvirt's own API, and a definition someone changed in
+  # virt-manager stays theirs. The network is made for as long as the computer
+  # runs, over whatever is on the disk under its name: a bridge that is there
+  # already, with nothing for libvirt to do but plug cards into it.
   systemd.services.libvirt-defaults = {
     description = "Define and start libvirt's default storage pool and network";
     wantedBy = [ "multi-user.target" ];
-    requires = [ "libvirtd.service" ];
-    after = [ "libvirtd.service" ];
+    requires = [
+      "libvirtd.service"
+      "losos-bridge-virbr0.service"
+    ];
+    after = [
+      "libvirtd.service"
+      "losos-bridge-virbr0.service"
+    ];
     # Before machines that were running at shutdown come back, so their
     # disks and network are there.
     before = [ "libvirt-guests.service" ];
@@ -162,8 +161,9 @@ in
     # libvirtd starts what is marked to autostart itself as it comes up, and
     # may still be doing so when this runs. A start that loses that race
     # fails with "already active", so a failed start counts as long as the
-    # pool or network is up afterwards; otherwise this unit failed, and
-    # losos-boxes-dns after it, and no machine had a network to start on.
+    # pool is up afterwards; otherwise this unit failed, and no machine had a
+    # disk to start from. A machine someone marked so in virt-manager found
+    # no network then, and is started here.
     script = ''
       pool_running() { [ "$(virsh -q pool-info default | sed -n 's/^State: *//p')" = running ]; }
       net_active() { [ "$(virsh -q net-info default | sed -n 's/^Active: *//p')" = yes ]; }
@@ -175,22 +175,21 @@ in
       virsh -q pool-autostart default
       pool_running || virsh -q pool-start default || pool_running
 
-      virsh -q net-autostart default
-      net_active || virsh -q net-start default || net_active
-    '';
-  };
+      if ! net_active; then
+        uuid=$(virsh -q net-uuid default 2>/dev/null) || uuid=
+        virsh -q net-create /dev/stdin <<EOF
+      <network>
+        <name>default</name>
+        ''${uuid:+<uuid>$uuid</uuid>}
+        <forward mode='bridge'/>
+        <bridge name='virbr0'/>
+      </network>
+      EOF
+      fi
 
-  # libvirt's network hands its machines addresses and names with dnsmasq on
-  # virbr0, and NixOS's firewall drops whatever it was not told to accept,
-  # which libvirt's own nftables table cannot overrule: a packet another
-  # table drops stays dropped. So the guests could not get an address. DHCP
-  # and DNS on that bridge only; forwarding their traffic out is libvirt's
-  # own masquerading, which the firewall leaves alone (it filters input).
-  networking.firewall.interfaces.virbr0 = {
-    allowedUDPPorts = [
-      53
-      67
-    ];
-    allowedTCPPorts = [ 53 ];
+      virsh -q list --inactive --autostart --name | while read -r machine; do
+        [ -z "$machine" ] || virsh -q start "$machine" </dev/null || true
+      done
+    '';
   };
 }

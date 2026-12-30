@@ -1,5 +1,5 @@
-# Schizo mode's route to the Tor gateway (schizo.nix): the two libvirt
-# networks it is on, the routing table that leads there, and its DNS.
+# Schizo mode's route to the Tor gateway (schizo.nix): the two networks it
+# is on, the routing table that leads there, and its DNS.
 {
   config,
   lib,
@@ -18,24 +18,17 @@ let
     ;
   libvirt = config.virtualisation.libvirtd.package;
 
-  # The two networks. Plain bridges when the network machine routes
-  # them. Otherwise `open` forwarding, because libvirt's own rules for an
-  # isolated or NAT network would reject what the kill switch routes here
-  # from the other machines' networks, and a packet one table rejects stays
-  # rejected (libvirt.nix); the kill switch is the only firewall either has.
-  # No dnsmasq: the gateway's addresses are fixed and it asks no one for
-  # names. The host has an address on them only when it is the one routing.
-  network =
-    net:
-    pkgs.writeText "${net.bridge}.xml" ''
-      <network>
-        <name>${net.bridge}</name>
-        ${lib.optionalString standalone "<forward mode='open'/>"}
-        <bridge name='${net.bridge}' stp='off' delay='0'/>
-        <dns enable='no'/>
-        ${lib.optionalString standalone "<ip address='${net.host}' prefix='${toString net.prefix}'/>"}
-      </network>
-    '';
+  libvirtNetwork = import ./libvirt-bridge.nix { inherit pkgs; };
+
+  # Fenced by the kill switch before either is there, and gone with the mode.
+  bridgeOf = {
+    after = [ "losos-schizo-kill-switch.service" ];
+    partOf = [ "losos-schizo.target" ];
+  };
+  bridges = [
+    "losos-bridge-${inside.bridge}.service"
+    "losos-bridge-${uplink.bridge}.service"
+  ];
 
   # The ad blocker's forwarder asks these servers while the file is there,
   # and only these, without its encrypted DNS, while `forced` is there too
@@ -94,23 +87,35 @@ let
 in
 {
   config = {
-    # libvirt makes the two bridges; NetworkManager leaves them be, as it
-    # does virbr0 (network.nix).
-    networking.networkmanager.unmanaged = [
-      "interface-name:${inside.bridge}"
-      "interface-name:${uplink.bridge}"
-    ];
+    # The two bridges (machine-networks.nix). The gateway's addresses are
+    # fixed and it asks no one for names. The host has an address on them only
+    # when it is the one routing, and the kill switch is the only firewall
+    # either has.
+    losos.machineNetworks = {
+      ${inside.bridge} = {
+        mac = "52:54:00:4c:1e:11";
+        address = lib.mkIf standalone "${inside.host}/${toString inside.prefix}";
+      };
+      ${uplink.bridge} = {
+        mac = "52:54:00:4c:1e:12";
+        address = lib.mkIf standalone "${uplink.host}/${toString uplink.prefix}";
+      };
+    };
+    systemd.services."losos-bridge-${inside.bridge}" = bridgeOf;
+    systemd.services."losos-bridge-${uplink.bridge}" = bridgeOf;
 
     systemd.services.losos-schizo-network = lib.recursiveUpdate partOf {
       description = "Schizo mode's route to the Tor gateway";
       requires = [
         "losos-schizo-kill-switch.service"
         "libvirt-defaults.service"
-      ];
+      ]
+      ++ bridges;
       after = [
         "losos-schizo-kill-switch.service"
         "libvirt-defaults.service"
-      ];
+      ]
+      ++ bridges;
       path = [
         libvirt
         pkgs.iproute2
@@ -127,9 +132,8 @@ in
       # an update that changes it is taken.
       script = ''
         ${builtins.readFile ./define-network.sh}
-        for net in ${network inside} ${network uplink}; do
-          define_network "$net"
-        done
+        define_network ${libvirtNetwork inside.bridge inside.bridge}
+        define_network ${libvirtNetwork uplink.bridge uplink.bridge}
         for name in ${inside.bridge} ${uplink.bridge}; do
           [ "$(virsh -q net-info "$name" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$name"
         done
