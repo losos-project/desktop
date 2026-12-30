@@ -1,4 +1,4 @@
-//! The command line: `losos-machine create|list|start|stop|kill|remove`.
+//! The command line: `losos-machine create|list|start|stop|kill|screen|remove|service`.
 
 use std::path::PathBuf;
 
@@ -14,7 +14,9 @@ pub enum Command {
     Start(String),
     Stop(String),
     Kill(String),
+    Screen(String),
     Remove(String),
+    Service(String),
 }
 
 /// `losos-machine create`'s arguments, as given.
@@ -38,7 +40,8 @@ impl Command {
     pub const USAGE: &'static str = "\
 usage: losos-machine create NAME (--image PATH | --installer PATH...) [options]
        losos-machine list
-       losos-machine start|stop|kill|remove NAME
+       losos-machine start|stop|kill|screen|remove NAME
+       losos-machine service NAME   (root: mark it as the system's own)
 
 create options:
   --image PATH           the template's disk image, raw or qcow2
@@ -72,7 +75,9 @@ create options:
             ["start", name] => Ok(Self::Start((*name).to_owned())),
             ["stop", name] => Ok(Self::Stop((*name).to_owned())),
             ["kill", name] => Ok(Self::Kill((*name).to_owned())),
+            ["screen", name] => Ok(Self::Screen((*name).to_owned())),
             ["remove", name] => Ok(Self::Remove((*name).to_owned())),
+            ["service", name] => Ok(Self::Service((*name).to_owned())),
             _ => Err(miette!("{}", Self::USAGE)),
         }
     }

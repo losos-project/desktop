@@ -11,6 +11,10 @@ fn the_simple_commands() {
     assert_eq!(parse("stop work").unwrap(), Command::Stop("work".into()));
     assert_eq!(parse("kill work").unwrap(), Command::Kill("work".into()));
     assert_eq!(
+        parse("screen work").unwrap(),
+        Command::Screen("work".into())
+    );
+    assert_eq!(
         parse("remove work").unwrap(),
         Command::Remove("work".into())
     );
