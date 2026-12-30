@@ -11,14 +11,12 @@ let
   addresses = import ./schizo-addresses.nix;
   inherit (addresses) edge;
   inherit (import ./schizo-host.nix { inherit config; }) flag name standalone;
-  libvirt = config.virtualisation.libvirtd.package;
 
   command = pkgs.writeShellApplication {
     name = "losos-schizo";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.systemd
-      libvirt
     ];
     text = ''
       mode=off
@@ -35,8 +33,9 @@ let
           ;;
         status)
           echo "mode=$mode"
-          state=$(virsh -r -c qemu:///system domstate ${name} 2>/dev/null | head -n1 || true)
-          echo "gateway=''${state:-none}"
+          gateway="shut off"
+          systemctl -q is-active losos-service-machine-${name}.service && gateway=running
+          echo "gateway=$gateway"
           # Tor's DNSPort answers once Tor has built a circuit, so a name it
           # resolves means Tor is through. Only asked while on: off, it
           # would be asked of the network directly.
@@ -88,9 +87,9 @@ in
             # And the network machine's file, which nothing else takes away
             # (schizo-hold.nix).
             rm -f ${flag} /run/losos-net/schizo
-            # The target is gone before the units that go with it, and
-            # NetworkManager reads below what this one takes away.
-            systemctl stop losos-schizo.target${lib.optionalString standalone " losos-schizo-identity.service"}
+            # Stopping the target does not wait for its parts, and
+            # NetworkManager must not read the random addresses again below.
+            systemctl stop losos-schizo.target ${lib.optionalString standalone "losos-schizo-identity.service"}
             ;;
           *)
             echo "losos-schizo: '$1' is neither on nor off" >&2

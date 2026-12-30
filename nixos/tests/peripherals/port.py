@@ -3,8 +3,8 @@
 
 
 # With sys-usb stopped its controller is the host's, and so is a keyboard
-# plugged into it. libvirt does not answer meanwhile, so the router is stuck
-# on a printer when the keyboard goes and a sound card takes its port. (Not
+# plugged into it. The machine for a printer does not start meanwhile, so the
+# router is stuck on it when the keyboard goes and a sound card takes its port. (Not
 # a stick: QEMU would plug that into the USB 3 side of the same port.)
 def a_port_waits_for_a_busy_router():
     keyboard = "grep -q 'QEMU USB Keyboard' /proc/bus/input/devices"
@@ -12,10 +12,17 @@ def a_port_waits_for_a_busy_router():
     machine.wait_until_succeeds(keyboard, timeout=300)
     assert controller_driver() == "xhci_hcd", controller_driver()
 
-    machine.succeed("modprobe dummy_hcd", f"{virsh} list")
-    machine.succeed("systemctl kill --signal=STOP --kill-whom=main libvirtd.service")
-    machine.succeed("modprobe g_printer")
-    machine.wait_until_succeeds("pgrep -x virsh", timeout=60)
+    slow = "/run/systemd/system/losos-disposable-printer@.service.d"
+    machine.succeed(
+        "modprobe dummy_hcd",
+        f"mkdir -p {slow}",
+        f"printf '[Service]\\nTimeoutStartSec=infinity\\nExecStartPre=/bin/sh -c \"while [ -e /run/hold ]; do sleep 1; done\"\\n' > {slow}/slow.conf",
+        "touch /run/hold",
+        "systemctl daemon-reload",
+        "modprobe g_printer",
+    )
+    stuck = "pgrep -f '[s]ystemctl start losos-disposable-printer'"
+    machine.wait_until_succeeds(stuck, timeout=60)
 
     unplug(held)
     machine.wait_until_fails(keyboard, timeout=60)
@@ -26,12 +33,13 @@ def a_port_waits_for_a_busy_router():
     # There, in no configuration, and so with no driver of the host's.
     value = machine.succeed(f"cat $(dirname $({there}))/bConfigurationValue")
     assert value.strip() == "", value
-    machine.succeed("pgrep -x virsh")
+    machine.succeed(stuck)
 
-    machine.succeed("systemctl kill --signal=CONT --kill-whom=main libvirtd.service")
+    machine.succeed("rm /run/hold")
     sound = lambda ds: any(d["route"] == "audio" and d["attached"] for d in ds)
-    wait(sound, "the sound card, once libvirt answers")
+    wait(sound, "the sound card, once the printer's machine starts")
     machine.succeed("rmmod g_printer dummy_hcd")
     unplug(card)
     wait(nothing_plugged, "the sound card to go")
     sys_usb_stopped()
+    machine.succeed(f"rm -r {slow}", "systemctl daemon-reload")

@@ -38,8 +38,8 @@ in
           description = ''
             Whether the devices leave the host at boot, so the host never
             drives them. Without, they stay on the host until the machine
-            starts and come back when it stops (managed <hostdev>s), for a
-            machine started only when it is needed.
+            starts and come back when it stops, for a machine started only
+            when it is needed.
           '';
         };
         options.passthrough.pciClasses = lib.mkOption {
@@ -62,39 +62,61 @@ in
   config = lib.mkIf (machines != { }) {
     environment.systemPackages = [ passthrough ];
 
-    systemd.services = lib.mapAttrs' (
-      name: machine:
-      lib.nameValuePair "losos-passthrough-${name}" {
-        description = "Hand ${machine.title} its devices";
-        # Early, with the devices udev has found but before the services
-        # that would use them: the module declaring the machine adds those
-        # to `before`.
-        unitConfig.DefaultDependencies = false;
-        after = [
-          "systemd-udev-trigger.service"
-          "systemd-modules-load.service"
-        ];
-        before = [
-          "losos-service-machine-${name}.service"
-          "sysinit.target"
-          "shutdown.target"
-        ];
-        conflicts = [ "shutdown.target" ];
-        wantedBy = [ "sysinit.target" ];
-        requiredBy = [ "losos-service-machine-${name}.service" ];
-        environment.LOSOS_PASSTHROUGH_MANAGED = if machine.passthrough.bindAtBoot then "0" else "1";
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = lib.escapeShellArgs (
-            [
-              (lib.getExe passthrough)
-              name
-            ]
-            ++ machine.passthrough.pciClasses
-          );
-        };
-      }
-    ) machines;
+    systemd.services =
+      lib.mapAttrs' (
+        name: machine:
+        lib.nameValuePair "losos-passthrough-${name}" {
+          description = "Hand ${machine.title} its devices";
+          # Early, with the devices udev has found but before the services
+          # that would use them: the module declaring the machine adds those
+          # to `before`.
+          unitConfig.DefaultDependencies = false;
+          after = [
+            "systemd-udev-trigger.service"
+            "systemd-modules-load.service"
+          ];
+          before = [
+            "losos-service-machine-${name}.service"
+            "sysinit.target"
+            "shutdown.target"
+          ];
+          conflicts = [ "shutdown.target" ];
+          wantedBy = [ "sysinit.target" ];
+          requiredBy = [ "losos-service-machine-${name}.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = lib.escapeShellArgs (
+              [
+                (lib.getExe passthrough)
+                "choose"
+                name
+                (if machine.passthrough.bindAtBoot then "now" else "later")
+              ]
+              ++ machine.passthrough.pciClasses
+            );
+          };
+        }
+      ) machines
+      // lib.mapAttrs' (
+        name: machine:
+        lib.nameValuePair "losos-service-machine-${name}" {
+          serviceConfig = {
+            ExecStartPre = lib.mkBefore [ "+${lib.getExe passthrough} take ${name} losos-vm-${name}" ];
+            ExecStopPost = lib.mkIf (!machine.passthrough.bindAtBoot) (
+              lib.mkAfter [ "+${lib.getExe passthrough} give-back ${name}" ]
+            );
+            # An IOMMU group's file is root's until the machine's user is
+            # given it, so it opens those of its own devices.
+            DeviceAllow = [
+              "/dev/vfio/vfio rw"
+              "char-vfio rw"
+            ];
+            # A device writes to the machine's memory by itself, so all of it
+            # stays where it is.
+            LimitMEMLOCK = "infinity";
+          };
+        }
+      ) machines;
   };
 }

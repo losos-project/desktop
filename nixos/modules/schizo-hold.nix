@@ -4,7 +4,7 @@
 #
 # A unit of its own, which needs none of the mode's others: the file is there
 # before the network machine starts, and stays when anything else stops,
-# starts again or fails, libvirt included. Stopping this unit does not take it
+# starts again or fails. Stopping this unit does not take it
 # away either. Only `losos-schizo off` does (schizo-command.nix), after the
 # flag. So there is nothing to remain started for, and every `on` writes it
 # again.

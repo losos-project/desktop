@@ -1,5 +1,5 @@
 # What keeps the network machine in schizo mode (schizo-hold.nix), with
-# libvirt and its networks real and the machines stand-ins (vpn-host.nix): the
+# its bridges real and the machines stand-ins (vpn-host.nix): the
 # file that tells it the mode is there before it starts, stays while the
 # host's other units stop and start again, and goes only with `losos-schizo
 # off`. What losos-netd does by that file is tunnel-guard.nix's.
@@ -9,19 +9,21 @@
   node.pkgsReadOnly = false;
 
   nodes.host =
-    { lib, ... }:
+    { lib, pkgs, ... }:
     {
       imports = [
         ./vpn-host.nix
         ../modules/schizo.nix
       ];
       # What the real one would find in its share as it starts.
-      systemd.services.losos-service-machine-sys-net.preStart = "cp /run/losos-net/schizo /run/sys-net-was-told || true";
-      systemd.services.losos-service-machine-losos-tor-gateway = {
-        script = lib.mkForce "true";
-        preStop = lib.mkForce "true";
+      systemd.services.losos-service-machine-sys-net.serviceConfig.ExecStartPre = [
+        "+-${pkgs.coreutils}/bin/cp /run/losos-net/schizo /run/sys-net-was-told"
+      ];
+      systemd.services.losos-service-machine-losos-tor-gateway.serviceConfig = lib.mkForce {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${pkgs.coreutils}/bin/true";
       };
-      systemd.services.losos-service-machine-losos-tor-gateway-watch.enable = false;
     };
 
   testScript = ''
@@ -50,15 +52,13 @@
             "systemd-run --unit=eyes sh -c"
             f" 'while :; do [ -e {held} ] || touch /run/let-go; done'"
         )
-        host.succeed("systemctl stop libvirt-defaults.service")
+        host.succeed("systemctl stop losos-bridge-losos-tor.service")
         host.fail("systemctl is-active losos-net-schizo.service")
         host.succeed(f"systemctl is-active {net}")
         # Another `on` starts again what stopped.
         on()
         host.succeed(f"systemctl restart {net}")
         host.succeed("test -e /run/sys-net-was-told")
-        host.succeed("systemctl restart libvirtd.service")
-        on()
         host.succeed("systemctl is-active eyes.service")
         host.fail("test -e /run/let-go")
         host.succeed("systemctl stop eyes.service")

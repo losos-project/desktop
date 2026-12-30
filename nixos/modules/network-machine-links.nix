@@ -1,6 +1,6 @@
 # The network machine's links to the host (network-machine.nix): the two
-# bridges NetworkManager keeps, their networks in libvirt, and the way out
-# through the cards the host had to keep.
+# bridges NetworkManager keeps, and the way out through the cards the host had
+# to keep.
 #
 # Where the IOMMU cannot fence a card off (none, or a group shared with
 # something else), the card stays on the host and the topology does not
@@ -18,67 +18,44 @@
 
 let
   addresses = import ./network-addresses.nix;
-  inherit (addresses) up wan share;
-  libvirt = config.virtualisation.libvirtd.package;
-
-  # libvirt's view of the two bridges NetworkManager makes, so a machine's
-  # card can be put on them by network name like any other.
-  bridgeNetwork =
-    link:
-    pkgs.writeText "${link.libvirt}.xml" ''
-      <network>
-        <name>${link.libvirt}</name>
-        <forward mode='bridge'/>
-        <bridge name='${link.bridge}'/>
-      </network>
-    '';
+  inherit (addresses)
+    name
+    up
+    wan
+    share
+    ;
 in
 {
   config = lib.mkIf config.losos.machines.network.enable {
-    # The bridges' libvirt networks, defined from the image every boot, and
-    # the networks the host had saved, shared once for the machine to take
-    # in. Waits for NetworkManager to have made the bridges.
+    # The bridges are there, for the machines that are put on them, and the
+    # networks the host had saved are shared once for the machine to take in.
     systemd.services.losos-network-links = {
       description = "The network machine's links to the host";
-      requires = [ "libvirtd.service" ];
-      after = [
-        "libvirtd.service"
-        "NetworkManager.service"
-      ];
+      after = [ "NetworkManager.service" ];
       path = [
-        libvirt
         pkgs.coreutils
-        pkgs.gnused
         pkgs.iproute2
       ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         StateDirectory = "losos-network";
       };
       script = ''
+        # Waits for NetworkManager to have made them.
         for _ in $(seq 60); do
           ip link show ${up.bridge} >/dev/null 2>&1 && ip link show ${wan.bridge} >/dev/null 2>&1 && break
           sleep 0.5
         done
-        ${builtins.readFile ./define-network.sh}
-        for net in ${bridgeNetwork up} ${bridgeNetwork wan}; do
-          define_network "$net"
-        done
-        for net in ${up.libvirt} ${wan.libvirt}; do
-          virsh -q net-autostart "$net" --disable >/dev/null 2>&1 || true
-          [ "$(virsh -q net-info "$net" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$net"
-        done
 
-        # QEMU reads the share as libvirt's QEMU user, so the copies are
-        # that user's alone.
+        # QEMU reads the share as the machine's user, so the copies are that
+        # user's alone.
         if [ ! -e "$STATE_DIRECTORY/imported" ]; then
           mkdir -p ${share}/import
           for file in /etc/NetworkManager/system-connections/*.nmconnection; do
-            [ -e "$file" ] && install -m 0600 -o qemu-libvirtd "$file" ${share}/import/
+            [ -e "$file" ] && install -m 0600 -o losos-vm-${name} "$file" ${share}/import/
           done
-          chown qemu-libvirtd ${share}/import
+          chown losos-vm-${name} ${share}/import
           chmod 0700 ${share}/import
           touch "$STATE_DIRECTORY/imported"
         fi
@@ -90,7 +67,7 @@ in
     networking.networkmanager = {
       # The host's link to the machine, with the machine as its router and
       # nothing else. Bridges with no address of their own on the far side:
-      # libvirt puts the machine's card on each (bridgeNetwork).
+      # the machine's unit puts its card on each (service-machine-card.nix).
       ensureProfiles.profiles = {
         losos-up = {
           connection = {

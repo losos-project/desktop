@@ -1,4 +1,4 @@
-//! losos-machine-labels: machines on libvirt's `default` network kept apart
+//! losos-machine-labels: machines on the network virbr0 kept apart
 //! by their colour label (docs/hypervisor.md, "Labels on the network").
 //!
 //! A red machine, the untrusted one, gets the host's DHCP and DNS and the
@@ -15,7 +15,6 @@
 
 mod domain;
 mod hook;
-mod leases;
 mod lock;
 mod nft;
 mod sync;
