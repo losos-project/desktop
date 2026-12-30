@@ -15,6 +15,8 @@ work.
 3. Each job sets up a Pixel with the image's own
    [`android-app-support`](android-apps.md) and opens its apps one after the
    other, each in its own window. It keeps a picture of each.
+   A job in which no app opens fails, and the results of a failed job are
+   left out, since the fault is then not the apps'.
 4. The last job puts the results together: `report.md` for people, and
    `apps.json` for the Store. On main,
    [`app-results.yml`](app-trial.md#what-the-store-shows) then publishes it.

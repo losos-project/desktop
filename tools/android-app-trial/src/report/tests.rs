@@ -33,3 +33,14 @@ fn the_stores_file_has_only_what_is_known() {
     assert!(page.contains("| izzy/b | 2 | `it says  [a](http://b)` |"));
     assert!(page.contains("| fdroid/d | 4 | opened at the second try |"));
 }
+
+#[test]
+fn a_report_of_nothing_fails() {
+    let folder = std::env::temp_dir().join(format!("android-app-trial-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    assert!(Report::read(&folder).is_err());
+    let one = serde_json::to_vec(&trial("fdroid/a", "1", &[Outcome::Opened])).unwrap();
+    fs::write(folder.join("a.json"), one).unwrap();
+    assert_eq!(Report::read(&folder).unwrap().trials.len(), 1);
+    fs::remove_dir_all(&folder).unwrap();
+}
