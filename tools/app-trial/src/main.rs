@@ -8,6 +8,7 @@
 mod account;
 mod app;
 mod cause;
+mod computer;
 mod hardened;
 mod kit;
 mod plan;
@@ -32,6 +33,7 @@ fn run(args: &[&str]) -> Result<(), Failure> {
             plan::Plan::divide(Path::new(popular), count.parse()?, jobs.parse()?)
         }
         ["try", kit, work, accounts, out, apps @ ..] if !apps.is_empty() => {
+            computer::Computer::default().check()?;
             let stage = trial::Stage::set(Path::new(kit), Path::new(work), Path::new(out))?;
             stage.open_all(apps, accounts.parse()?)
         }

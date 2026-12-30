@@ -152,6 +152,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -qq --no-install-recommends fuse3 > /dev/null
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 vm.max_map_count=1048576
+          # Apps get their network through it. app-trial checks this, and that
+          # systemd-resolved answers.
+          sudo chmod 666 /dev/net/tun
           sudo tar --extract --zstd --absolute-names --file kit/store.tar.zst
           rm kit/store.tar.zst
           df -h /
