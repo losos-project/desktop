@@ -1,6 +1,6 @@
-# apple-systems (docs/apple-systems.md): iOS, iPadOS, watchOS, tvOS and
-# HomeView without a virtual machine, and `ios-app-support` and the others like
-# it, which the desktop's apps for them run.
+# apple-systems (docs/apple-systems.md): iOS, iPadOS, watchOS, tvOS, HomeView
+# and macOS for Apple silicon without a virtual machine, and `ios-app-support`
+# and the others like it, which the desktop's apps for them run.
 #
 # The program itself is src/apple-systems. This gives it what it starts:
 # iDroid's kernel program in QEMU's user-mode emulation, its firmware
@@ -72,7 +72,7 @@ losos-workspace.member {
           systemd
         ]
       }
-    for system in ios ipados watchos tvos homeview; do
+    for system in ios ipados watchos tvos homeview macos-arm64; do
       makeWrapper $out/bin/apple-systems $out/bin/$system-app-support --add-flags $system
     done
   '';

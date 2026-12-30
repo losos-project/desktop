@@ -27,7 +27,7 @@ pub enum Typing {
 impl Typing {
     pub const fn on(system: System) -> Self {
         match system {
-            System::Ios | System::Ipados | System::Watchos => Self::Keyboard,
+            System::Ios | System::Ipados | System::Watchos | System::MacosArm64 => Self::Keyboard,
             System::Tvos => Self::Remote(Vec::new()),
             System::Homeview => Self::Nothing,
         }

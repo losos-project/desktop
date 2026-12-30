@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use crate::places::Places;
+use crate::{places::Places, system::System};
 
 /// The graphics host of a system that runs.
 pub struct Graphics {
@@ -105,14 +105,20 @@ impl Graphics {
         Err("The graphics host did not start".to_owned())
     }
 
-    /// What the system's kernel is told of it. Core Animation leaves out
+    /// What the kernel of `system` is told of it. Core Animation leaves out
     /// what Vulkan has no equal for (iDroid's Gpu.java).
-    pub fn tell(&self, kernel: &mut Command) {
+    pub fn tell(&self, system: System, kernel: &mut Command) {
         kernel.arg("--gpu").arg(&self.socket);
         kernel.args(["--gpu-not", "cameracaptured"]);
+        if !system.is_mac() {
+            for setting in [
+                "CA_DISABLE_PRECOMPILED_PIPELINES=1",
+                "CA_DISABLE_COMPRESSED_CG_IMAGES=1",
+            ] {
+                kernel.args(["--system-env", setting]);
+            }
+        }
         for setting in [
-            "CA_DISABLE_PRECOMPILED_PIPELINES=1",
-            "CA_DISABLE_COMPRESSED_CG_IMAGES=1",
             "RB_DISABLE_GPU=1",
             "CA_DISABLE_COMPUTE_BLUR=1",
             "CA_DISABLE_BACKDROP_COMPUTE=1",

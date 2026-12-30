@@ -6,8 +6,8 @@ use std::{
 };
 
 use crate::{
-    graphics::Graphics, guest_files::GuestFiles, installer::Installer, network::Network,
-    places::Places, system::System,
+    graphics::Graphics, guest_files::GuestFiles, installer::Installer, mac_files::MacFiles,
+    network::Network, places::Places, system::System,
 };
 
 /// A system to run.
@@ -39,7 +39,8 @@ impl Kernel {
     pub fn boot(&self) -> Result<(), String> {
         let places = Places::of(self.0);
         let _described = Network::describe(places.data())?;
-        if !places.data().join("disks/disk0s1").exists() {
+        // macOS's is its folder, and ready once it is unpacked.
+        if !self.0.is_mac() && !places.data().join("disks/disk0s1").exists() {
             self.format(&places)?;
         }
         if self.0.is_ios() {
@@ -72,7 +73,7 @@ impl Kernel {
         let graphics = Graphics::new(&places, display);
         let _host = graphics.start()?;
         let mut kernel = Command::new(Self::name());
-        graphics.tell(&mut kernel);
+        graphics.tell(self.0, &mut kernel);
         self.wait_for(kernel.args(self.options(&places)))
     }
 
@@ -123,6 +124,9 @@ impl Kernel {
             // Drawn without a graphics card, going Home can otherwise end
             // the system's screen (iDroid's Kernel.java).
             add(&["--system-env", "CA_DISABLE_ASYNCHRONOUS=1"]);
+        }
+        if let Some(panel) = MacFiles::panel(self.0) {
+            add(&["--panel", &panel, "--touch-rotate", "0"]);
         }
         add(&["--refresh", "60", "/sbin/launchd"]);
         options

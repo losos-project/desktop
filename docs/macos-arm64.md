@@ -4,7 +4,9 @@ macOS 26 is the last release for Intel Macs. Every macOS after it runs on
 Apple silicon only, so a macOS machine that keeps getting updates has to be
 an arm64 one. The image does not build a patched QEMU for it. Stock QEMU
 comes from cache.nixos.org, and it does not include this `vmapple` work.
-The notes below describe that port, which is no longer compiled here.
+The notes below describe that port, which is no longer compiled here. What
+LosOS runs macOS 27 with on a PC is [app support](apple-systems.md), which
+needs no virtual machine.
 
 > [!WARNING]
 > Apple's licence lets macOS run in a virtual machine only on Apple

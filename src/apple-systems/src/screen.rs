@@ -1,5 +1,5 @@
 //! A system's screen as a window of this desktop. The mouse is a finger on
-//! it, and the keyboard is the system's own. Closing the window leaves the
+//! it, and a Mac's mouse on a Mac's, and the keyboard is the system's own. Closing the window leaves the
 //! system running.
 
 use std::{
@@ -45,6 +45,7 @@ mod seat;
 mod talk;
 
 use keys::Typing;
+use pointer::Pointing;
 
 /// Whose turn it is to draw.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -80,7 +81,7 @@ pub struct Screen {
     size: (u32, u32),
     turn: Turn,
     is_on: bool,
-    is_pressed: bool,
+    pointing: Pointing,
     is_over: bool,
 }
 
@@ -155,7 +156,7 @@ impl Screen {
             size: Self::first_size(system),
             turn: Turn::Unplaced,
             is_on: true,
-            is_pressed: false,
+            pointing: Pointing::on(system),
             is_over: false,
         })
     }
@@ -167,7 +168,7 @@ impl Screen {
             System::Ios => (390, 844),
             System::Ipados => (744, 1133),
             System::Watchos => (352, 430),
-            System::Tvos => (1280, 720),
+            System::Tvos | System::MacosArm64 => (1280, 720),
             System::Homeview => (544, 544),
         }
     }

@@ -76,7 +76,7 @@ input is pinned.
   `nixos/pkgs/apple-systems/guest.nix`: the installer of apps, the sound
   driver, the hooks and the graphics driver. They are free software, prebuilt
   because building them takes Apple's Xcode, and they run only inside a
-  person's own iOS, iPadOS, tvOS or HomeView. `ikernel`, `fwprep` and
+  person's own iOS, iPadOS, tvOS, HomeView or macOS. `ikernel`, `fwprep` and
   `gpu-host` are built here from iDroid's and reims-vgpu's source. The systems
   themselves come from Apple, only for a person who sets one up, at the
   addresses in `src/apple-systems/src/firmware.rs`.
