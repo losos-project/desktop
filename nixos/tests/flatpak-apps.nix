@@ -15,41 +15,18 @@
 # a terminal. The sound server for apps is tried here.
 { ... }:
 
-let
-  # network.nix's mDNS, with networkd in NetworkManager's place as in
-  # losos-boxes.nix.
-  nearby = {
-    networking.useNetworkd = true;
-    systemd.network.networks."40-eth1".networkConfig.MulticastDNS = true;
-    services.resolved = {
-      enable = true;
-      settings.Resolve.MulticastDNS = true;
-    };
-    networking.firewall.allowedUDPPorts = [ 5353 ];
-  };
-in
 {
   name = "losos-desktop-flatpak-apps";
 
   node.pkgsReadOnly = false;
 
-  # What a LosOS box says of itself on its network.
-  nodes.box = {
-    imports = [ nearby ];
-    environment.etc."systemd/dnssd/losos.dnssd".text = ''
-      [Service]
-      Name=%H
-      Type=_losos._tcp
-      Port=80
-      TxtText=version=v0
-    '';
-  };
+  nodes.box = ./flatpak/box.nix;
 
   nodes.machine =
     { pkgs, ... }:
     {
       imports = [
-        nearby
+        ./flatpak/nearby.nix
         ../modules/flatpak-apps.nix
         ../modules/hypervisor.nix
         ../modules/windows-apps.nix
@@ -142,16 +119,7 @@ in
         exec_line = machine.succeed(f"grep ^Exec= {launcher}")
         assert exec_line.startswith("Exec=flatpak run "), exec_line
 
-    with subtest("apps' sound server plays, and does nothing else for them"):
-        # A computer without a card has the null sink of the person's server.
-        alice("pactl info")
-        server = f"PULSE_SERVER=unix:{runtime}/losos-app-machine/sound timeout 60 "
-        written = "/home/alice/written"
-        alice(f"head -c 200000 /dev/zero | {server} pacat --raw --property=debug.wav-path={written}")
-        machine.fail(f"test -e {written}")
-        assert "denied" in alice(server + "pactl load-module module-null-sink 2>&1 || true")
-        assert alice(server + "pactl list clients short | wc -l").strip() == "1"
-
+    ${builtins.readFile ./flatpak/sound.py}
     def opened():
         out = alice("/var/lib/flatpak/exports/bin/org.losos.Probe")
         print(out)
@@ -187,16 +155,8 @@ in
         machine.succeed("systemctl stop direct.service", timeout=30)
         gone()
 
-    with subtest("an app that may use the network finds a box on it, and no other app does"):
-        box.wait_for_unit("systemd-resolved.service")
-        machine.wait_until_succeeds("resolvectl query -p mdns --type=PTR _losos._tcp.local", timeout=120)
-        address = "${nodes.box.networking.primaryIPAddress}"
-        asks = f"flatpak run %s --command=nearby org.losos.Probe {address}"
-        said = alice(asks % "--share=network")
-        assert "found=1" in said, said
-        said = alice(asks % "--unshare=network")
-        assert "answers=0" in said, said
-
+    address = "${nodes.box.networking.primaryIPAddress}"
+    ${builtins.readFile ./flatpak/nearby.py}
     alice("flatpak override --user --env=LOSOS_APP_MACHINE=1")
     if machine.execute("test -e /dev/kvm")[0] == 0:
         with subtest("the app runs in a machine of its own"):

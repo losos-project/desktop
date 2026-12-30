@@ -80,6 +80,7 @@ impl Bus {
             filter.push(format!("--call={name}=*"));
             filter.push(format!("--broadcast={name}=@/org/freedesktop/portal/*"));
         }
+        filter.extend(permissions.owned().map(|name| format!("--own={name}")));
         filter.extend(permissions.services().map(|name| format!("--talk={name}")));
         filter
     }
