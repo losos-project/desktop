@@ -86,7 +86,9 @@ impl Own {
         let (added, entry) = match change {
             ["add", entry @ ..] => (true, self.checked(entry)?),
             ["remove", entry] => (false, (*entry).to_owned()),
-            _ => bail!(USAGE),
+            _ => {
+                bail!(USAGE);
+            }
         };
         let known = self.entries(text).any(|line| self.same(line, &entry));
         if !added && !known {

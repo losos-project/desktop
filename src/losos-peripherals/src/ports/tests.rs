@@ -26,12 +26,12 @@ fn a_device_is_configured_as_it_was_judged() {
         ("1\n", 1, "1\n"),
     ] {
         fs::write(&value, active).unwrap();
-        configure(&dir, &device(7, judged)).unwrap();
+        device(7, judged).configure(&dir).unwrap();
         assert_eq!(fs::read_to_string(&value).unwrap(), then);
     }
     // Another device, at the same port since.
     fs::write(&value, "").unwrap();
-    assert!(configure(&dir, &device(6, 1)).is_err());
+    assert!(device(6, 1).configure(&dir).is_err());
     assert_eq!(fs::read_to_string(&value).unwrap(), "");
     fs::remove_dir_all(&dir).unwrap();
 }

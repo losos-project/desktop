@@ -18,7 +18,7 @@ impl Made {
 
     fn best(versions: Value) -> Option<String> {
         let versions: Vec<Version> = serde_json::from_value(versions).unwrap();
-        Version::best(versions.into_iter()).map(|version| version.file.name)
+        Version::best(versions.into_iter()).map(|version| version.path().to_owned())
     }
 
     /// A repository's `entry.jar`, signed as they are, and its key's digest.
@@ -40,7 +40,7 @@ impl Made {
             .write("entry.json", br#"{"index":{"name":"/i.json","sha256":""}}"#)
             .unwrap();
         let folder = scratch.path("");
-        let output = Tool("sh")
+        let output = Tool::named("sh")
             .output(&["-c", script, "sh", &folder, entry])
             .unwrap();
         let digest = String::from_utf8(output).unwrap().trim().to_owned();
@@ -67,7 +67,7 @@ fn a_repository_is_known_by_its_key() {
     let scratch = Scratch::new("test-entry").unwrap();
     let (jar, key) = Made::jar(&scratch, "");
     assert_eq!(
-        Entry::verified(&jar, &key, "A").unwrap().index.name,
+        Entry::verified(&jar, &key, "A").unwrap().index_path(),
         "/i.json"
     );
     let other = "0".repeat(64);

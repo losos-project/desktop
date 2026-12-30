@@ -1,15 +1,17 @@
 use crate::winget::{manifest::Manifest, versions::Versions};
 
-/// A list of two versions, deflated.
-const DEFLATED: &str = "2b0eb35230e42a73b1e2d25528b3525032d23350e25250280ab052c84dcccb4c4b2d2e29d6\
-4fd44fd2ab4ccccd014a141b999a79582924262543351862d79088a62125358d0b00";
-
 struct Packed(Vec<u8>);
 
 impl Packed {
+    /// A list of two versions, deflated.
+    fn deflated() -> &'static str {
+        "2b0eb35230e42a73b1e2d25528b3525032d23350e25250280ab052c84dcccb4c4b2d2e29d6\
+         4fd44fd2ab4ccccd014a141b999a79582924262543351862d79088a62125358d0b00"
+    }
+
     /// As compress.exe writes it: a header, and one block with its length.
     fn list() -> Self {
-        let hex = DEFLATED.as_bytes().chunks(2);
+        let hex = Self::deflated().as_bytes().chunks(2);
         let byte = |pair: &[u8]| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16);
         let mut block = b"CK".to_vec();
         block.extend(hex.map(|pair| byte(pair).unwrap()));
@@ -23,8 +25,8 @@ impl Packed {
 #[test]
 fn the_first_version_is_the_newest() {
     let newest = Versions::newest(&Packed::list().0).unwrap();
-    assert_eq!(newest.path, "manifests/a/b.yaml");
-    assert_eq!(newest.sha256, "abc");
+    assert_eq!(newest.path(), "manifests/a/b.yaml");
+    assert_eq!(newest.sha256(), "abc");
 }
 
 #[test]
@@ -46,7 +48,7 @@ fn a_computers_own_installer_is_taken() {
          - {{Architecture: x64, InstallerUrl: https://a/64, InstallerSha256: {sha}}}\n"
     );
     let part = Manifest::read(yaml.as_bytes()).unwrap().part("A.A");
-    assert_eq!(part.unwrap().url, "https://a/64");
+    assert_eq!(part.unwrap().url(), "https://a/64");
 }
 
 #[test]

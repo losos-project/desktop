@@ -20,9 +20,9 @@ pub struct Versions {
 pub struct Version {
     /// Where its manifest is, below the same address.
     #[serde(rename = "rP")]
-    pub path: String,
+    path: String,
     #[serde(rename = "s256H")]
-    pub sha256: String,
+    sha256: String,
 }
 
 /// The sizes MSZIP is made of.
@@ -35,6 +35,16 @@ enum Size {
     Block = 1 << 15,
     /// Far more than any list of versions.
     Most = 1 << 25,
+}
+
+impl Version {
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
 }
 
 impl Versions {

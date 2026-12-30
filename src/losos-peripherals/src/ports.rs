@@ -30,8 +30,6 @@ use tracing::warn;
 
 mod allowed;
 
-pub use allowed::{ask_first, configure, is_still};
-
 /// _IOR('U', 24, unsigned int) and _IOR('U', 25, unsigned int), from
 /// `linux/usbdevice_fs.h`.
 const USBDEVFS_CLAIM_PORT: libc::c_ulong = 0x8004_5518;

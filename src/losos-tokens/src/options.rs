@@ -31,7 +31,9 @@ pub(super) fn host_options(args: &[String]) -> Result<HostOptions> {
             "--pcscd" => options.pcscd = PathBuf::from(value),
             "--loopback-machine" => options.loopback = Some(value.clone()),
             "--forward" => options.forward.push(port(value)?),
-            _ => bail!("unknown option {flag}"),
+            _ => {
+                bail!("unknown option {flag}");
+            }
         }
     }
     Ok(options)
@@ -84,7 +86,9 @@ pub(super) fn guest_options(args: &[String]) -> Result<GuestOptions> {
                     .filter(Ipv4Addr::is_loopback)
                     .ok_or_else(|| miette!("--localhost takes a loopback address"))?;
             }
-            _ => bail!("unknown option {flag}"),
+            _ => {
+                bail!("unknown option {flag}");
+            }
         }
     }
     Ok(options)

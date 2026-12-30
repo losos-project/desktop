@@ -24,6 +24,7 @@ pub use device::Device;
 use crate::{app::App, error::Error, http::Client, lead::Part};
 
 use delivery::Delivery;
+use listing::Listing;
 use session::Session;
 use web::Web;
 
@@ -43,16 +44,13 @@ impl<'a> Play<'a> {
     pub fn about(&self, id: &str) -> Result<App, Error> {
         let mut apps = Web::new(self.client).about(&[id.to_owned()])?;
         apps.pop()
-            .map(|listing| listing.app)
+            .map(Listing::into_app)
             .ok_or_else(|| Error::Unknown(id.to_owned(), "Google Play"))
     }
 
     pub fn icon(&self, id: &str) -> Result<Option<String>, Error> {
         let mut apps = Web::new(self.client).about(&[id.to_owned()])?;
-        Ok(apps
-            .pop()
-            .map(|listing| listing.icon)
-            .filter(|url| !url.is_empty()))
+        Ok(apps.pop().and_then(Listing::into_icon))
     }
 
     /// The APK files of a free app: its own, and the parts for this phone's

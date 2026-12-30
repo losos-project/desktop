@@ -11,9 +11,13 @@ use serde_json::Value;
 
 /// A value somewhere in an answer, or nothing there.
 #[derive(Clone, Copy)]
-pub struct Dig<'a>(pub Option<&'a Value>);
+pub struct Dig<'a>(Option<&'a Value>);
 
 impl<'a> Dig<'a> {
+    pub fn of(answer: Option<&'a Value>) -> Self {
+        Self(answer)
+    }
+
     pub fn at(self, path: &[usize]) -> Self {
         let found = |start| {
             path.iter()

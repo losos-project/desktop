@@ -57,9 +57,11 @@ impl Made {
 #[test]
 fn an_app_is_put_together_from_its_cards() {
     let app = AppGallery::app(&Made::page(&Made::card("0"))).unwrap();
-    assert_eq!((app.developer.as_str(), app.screenshots.len()), ("Bank", 2));
-    assert!(app.price.is_empty() && app.checked && app.icon);
     let xml = App::catalogue(Source::AppGallery, &[app]);
+    assert!(xml.contains("<developer><name>Bank</name>"), "{xml}");
+    assert_eq!(xml.matches("<screenshot>").count(), 2);
+    assert!(xml.contains("<value key=\"losos::icon\">yes</value>"));
+    assert!(!xml.contains("losos::price") && !xml.contains("losos::unchecked"));
     assert!(
         xml.contains("<value key=\"losos::package\">sk.a</value>"),
         "{xml}"
@@ -70,7 +72,7 @@ fn an_app_is_put_together_from_its_cards() {
 #[test]
 fn a_paid_app_or_one_without_a_digest_is_not_downloaded() {
     let file = |card| AppGallery::file("C1", &Made::page(&card));
-    assert_eq!(file(Made::card("0")).unwrap().size, Some(7));
+    assert_eq!(file(Made::card("0")).unwrap().size(), Some(7));
     assert!(matches!(
         file(Made::card("1.99")),
         Err(Error::Unsupported(_))
@@ -99,7 +101,7 @@ fn the_time_zone_says_the_country() {
     let zones = "# comment\nCZ\t+5005+01426\tEurope/Prague\nSK\t+4809+01707\tEurope/Bratislava\n";
     let zones = scratch.write("zone.tab", zones.as_bytes()).unwrap();
     symlink("/etc/zoneinfo/Europe/Bratislava", &clock).unwrap();
-    let country = || Locale::country(Path::new(&clock), Path::new(&zones));
+    let country = || Locale::country_of(Path::new(&clock), Path::new(&zones));
     assert_eq!(country().as_deref(), Some("SK"));
     fs::remove_file(&clock).unwrap();
     symlink("/etc/zoneinfo/UTC", &clock).unwrap();

@@ -38,12 +38,14 @@ pub(super) fn choose_size(
     }
     Ok(match o.size {
         Some(s) if (least..=most).contains(&s) => s,
-        Some(s) => bail!(
-            "--size {} is outside what fits: {} to {}",
-            size_text(s),
-            size_text(least),
-            size_text(most)
-        ),
+        Some(s) => {
+            bail!(
+                "--size {} is outside what fits: {} to {}",
+                size_text(s),
+                size_text(least),
+                size_text(most)
+            );
+        }
         None => {
             let suggested = (64 * GIB).clamp(least, most);
             let answer = ask(&format!(

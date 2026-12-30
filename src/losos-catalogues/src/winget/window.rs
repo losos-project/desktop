@@ -7,14 +7,24 @@ use std::collections::HashSet;
 use crate::part::Part;
 
 pub struct Window<'a> {
-    pub name: &'a str,
-    pub tags: HashSet<String>,
-    pub listed: bool,
-    /// Whether it adds commands for a terminal.
-    pub commands: bool,
+    name: &'a str,
+    tags: HashSet<String>,
+    listed: bool,
+    commands: bool,
 }
 
-impl Window<'_> {
+impl<'a> Window<'a> {
+    /// `listed` says whether Windows lists it, `commands` whether it adds
+    /// commands for a terminal.
+    pub fn new(name: &'a str, tags: HashSet<String>, listed: bool, commands: bool) -> Self {
+        Self {
+            name,
+            tags,
+            listed,
+            commands,
+        }
+    }
+
     pub fn is_app(&self) -> bool {
         let part = Part::of(self.name);
         if part.is_part() || part.is_for_terminals() {

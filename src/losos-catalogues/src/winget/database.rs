@@ -5,8 +5,14 @@ use std::collections::HashSet;
 use serde::Deserialize;
 
 use crate::{
-    app::App, edition::Edition, error::Error, lead::Lead, scratch::Scratch, shelf::Listing,
-    source::Source, tool::Tool,
+    app::{App, Detail},
+    edition::Edition,
+    error::Error,
+    lead::Lead,
+    scratch::Scratch,
+    shelf::Listing,
+    source::Source,
+    tool::Tool,
 };
 
 use super::window::Window;
@@ -28,8 +34,13 @@ struct Row {
 pub struct Database;
 
 impl Database {
+    pub fn listing(package: &[u8]) -> Result<Listing, Error> {
+        Ok(Self::apps(Self::rows(package)?))
+    }
+
     /// Each table is read once: they have no index by app.
-    const QUESTION: &'static str = "\
+    fn question() -> &'static str {
+        "\
         WITH l AS (SELECT package FROM productcodes2 UNION SELECT package FROM pfns2 \
         UNION SELECT package FROM upgradecodes2), \
         c AS (SELECT DISTINCT package FROM commands2_map), \
@@ -37,18 +48,16 @@ impl Database {
         FROM tags2_map m JOIN tags2 n ON n.rowid = m.tag GROUP BY m.package) \
         SELECT p.id, p.name, p.moniker, p.latest_version, lower(hex(p.hash)) AS hash, \
         p.rowid IN l AS listed, p.rowid IN c AS commands, t.tags \
-        FROM packages p LEFT JOIN t ON t.package = p.rowid";
-
-    pub fn listing(package: &[u8]) -> Result<Listing, Error> {
-        Ok(Self::apps(Self::rows(package)?))
+        FROM packages p LEFT JOIN t ON t.package = p.rowid"
     }
 
     fn rows(package: &[u8]) -> Result<Vec<Row>, Error> {
         let scratch = Scratch::new("winget")?;
         let package = scratch.write("source2.msix", package)?;
-        let bytes = Tool("unzip").output(&["-p", &package, "Public/index.db"])?;
+        let bytes = Tool::named("unzip").output(&["-p", &package, "Public/index.db"])?;
         let database = scratch.write("index.db", &bytes)?;
-        let json = Tool("sqlite3").output(&["-readonly", "-json", &database, Self::QUESTION])?;
+        let json =
+            Tool::named("sqlite3").output(&["-readonly", "-json", &database, Self::question()])?;
         serde_json::from_slice(&json).map_err(|e| Error::Unexpected("winget", e.to_string()))
     }
 
@@ -58,7 +67,7 @@ impl Database {
             .into_iter()
             .filter(|row| !row.is_translation(&ids) && row.has_window())
             .filter_map(Row::listed)
-            .map(|(app, lead)| (Edition::winget(&app.id), (app, lead)))
+            .map(|(app, lead)| (Edition::winget(app.id()), (app, lead)))
             .collect();
         Edition::newest(apps)
     }
@@ -79,13 +88,8 @@ impl Row {
     }
 
     fn has_window(&self) -> bool {
-        let window = Window {
-            name: &self.name,
-            tags: self.tags().map(str::to_lowercase).collect(),
-            listed: self.listed != 0,
-            commands: self.commands != 0,
-        };
-        window.is_app()
+        let tags = self.tags().map(str::to_lowercase).collect();
+        Window::new(&self.name, tags, self.listed != 0, self.commands != 0).is_app()
     }
 
     fn tags(&self) -> impl Iterator<Item = &str> {
@@ -101,21 +105,17 @@ impl Row {
             .chain(self.moniker.as_deref())
             .map(str::to_owned)
             .collect();
-        let lead = Lead {
-            sha256: self.hash.filter(|hash| hash.len() == 64)?,
-            ..Lead::default()
-        };
-        let app = App {
-            developer: self.id.split('.').next().unwrap_or_default().to_owned(),
-            // Its English version stands for all of them.
-            name: self.name.trim_end_matches(" (en-US)").to_owned(),
-            version: self.latest_version,
-            keywords,
-            icon: true,
-            checked: true,
-            id: self.id,
-            ..App::default()
-        };
+        // Its list of versions says where the file is.
+        let lead = Lead::new(String::new(), self.hash.filter(|hash| hash.len() == 64)?);
+        let developer = self.id.split('.').next().unwrap_or_default().to_owned();
+        // Its English version stands for all of them.
+        let app = App::new(self.id, self.name.trim_end_matches(" (en-US)")).with([
+            Detail::Developer(developer),
+            Detail::Version(self.latest_version),
+            Detail::Keywords(keywords),
+            Detail::Icon(true),
+            Detail::Checked(true),
+        ]);
         Some((app, lead))
     }
 }

@@ -16,10 +16,9 @@ use losos_vm_call::{
 /// Runs `command` with `fixed` and then each caller's arguments, for every
 /// call from root on the host to vsock `port`.
 pub(super) fn serve(port: u32, command: &str, fixed: &[String]) -> Result<()> {
-    let listener =
-        vsock::VsockListener::bind(&vsock::VsockAddr::new(vsock::VMADDR_CID_ANY, port))
-            .into_diagnostic()
-            .wrap_err_with(|| format!("cannot listen on vsock port {port}"))?;
+    let listener = vsock::VsockListener::bind(&vsock::VsockAddr::new(vsock::VMADDR_CID_ANY, port))
+        .into_diagnostic()
+        .wrap_err_with(|| format!("cannot listen on vsock port {port}"))?;
     info!(port, command, "taking calls from the host");
     std::thread::scope(|scope| {
         for stream in listener.incoming() {
@@ -59,7 +58,9 @@ fn run_one(stream: vsock::VsockStream, command: &str, fixed: &[String]) -> Resul
     let closer = stream.try_clone().into_diagnostic()?;
     let args = match read_frame(&mut from_host).into_diagnostic()? {
         Some((ARGS, payload)) => decode_args(&payload).into_diagnostic()?,
-        _ => bail!("a call that did not start with its arguments"),
+        _ => {
+            bail!("a call that did not start with its arguments");
+        }
     };
     debug!(command, ?args, "call");
     let mut child = Command::new(command)
@@ -111,22 +112,20 @@ fn run_one(stream: vsock::VsockStream, command: &str, fixed: &[String]) -> Resul
         // whose caller went away (Ctrl-C on `nmcli monitor`) stops its
         // command rather than running on with nobody to read it.
         let child = &child;
-        scope.spawn(move || {
-            loop {
-                match read_frame(&mut from_host) {
-                    Ok(Some((STDIN, data))) => {
-                        if let Some(pipe) = stdin.as_mut() {
-                            if pipe.write_all(&data).is_err() {
-                                stdin = None;
-                            }
+        scope.spawn(move || loop {
+            match read_frame(&mut from_host) {
+                Ok(Some((STDIN, data))) => {
+                    if let Some(pipe) = stdin.as_mut() {
+                        if pipe.write_all(&data).is_err() {
+                            stdin = None;
                         }
                     }
-                    Ok(Some((STDIN_END, _))) => stdin = None,
-                    Ok(Some(_)) => {}
-                    Ok(None) | Err(_) => {
-                        stop(&mut child.lock().unwrap());
-                        break;
-                    }
+                }
+                Ok(Some((STDIN_END, _))) => stdin = None,
+                Ok(Some(_)) => {}
+                Ok(None) | Err(_) => {
+                    stop(&mut child.lock().unwrap());
+                    break;
                 }
             }
         });

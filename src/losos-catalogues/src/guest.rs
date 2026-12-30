@@ -42,7 +42,7 @@ impl Guest {
 
     fn status(&self) -> Result<Status, Error> {
         // A platform whose support is not in this version of LosOS.
-        let output = Tool(self.0.command())
+        let output = Tool::named(self.0.command())
             .output(&["status"])
             .map_err(|_| Error::NotSetUp(self.0))?;
         serde_json::from_slice(&output).map_err(|e| Error::Tool(self.0.command(), e.to_string()))
@@ -98,12 +98,12 @@ impl Guest {
     }
 
     fn tell(&self, args: &[String]) -> Result<(), Error> {
-        let ran = Tool(self.0.command()).run(args)?;
-        if ran.ok {
+        let ran = Tool::named(self.0.command()).run(args)?;
+        if ran.ok() {
             return Ok(());
         }
         // adb and the others end with the line that says why.
-        let why = ran.errors.lines().last().unwrap_or("it did not say why");
+        let why = ran.errors().lines().last().unwrap_or("it did not say why");
         Err(Error::Guest(self.0, why.to_owned()))
     }
 }

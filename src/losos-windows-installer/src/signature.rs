@@ -64,7 +64,7 @@ impl ReleaseKeys {
         {
             return Ok(());
         }
-        bail!("the release is not signed with the LosOS Desktop release key")
+        bail!("the release is not signed with the LosOS Desktop release key");
     }
 }
 
@@ -99,7 +99,7 @@ pub fn verify_signature(sums: &[u8], signature: &[u8], keyring: &[u8]) -> Result
     if !any {
         bail!("the release keyring holds no key");
     }
-    bail!("SHA256SUMS is not signed by the GPG update key")
+    bail!("SHA256SUMS is not signed by the GPG update key");
 }
 
 #[cfg(test)]

@@ -2164,7 +2164,7 @@
     },
     "src/losos-peripherals/src/ports.rs": {
       "constant": 2,
-      "free-function": 4,
+      "free-function": 2,
       "long-doc-comment": 1,
       "unsafe-code": 1
     },

@@ -349,6 +349,13 @@ working part.
   last window has closed does so here too, unseen. A new release needs a new version and
   checksum in `nixos/pkgs/puredarwin.nix`, and its kernel extension checked
   against it.
+- [iOS, iPadOS and watchOS app support](apple-systems.md) hasn't started a
+  system of Apple's. The project doesn't start them on hardware that Apple
+  didn't make, so its tests download and unpack iOS, and then run a program of
+  our own the same way. Sound, the camera and the battery's level don't reach
+  the system. Files and the clipboard don't cross between it and this desktop,
+  and its apps don't open in windows of their own. A new release of Apple's
+  needs new addresses and sizes in `src/apple-systems/src/firmware.rs`.
 - arm64 macOS. The image doesn't build `qemu-vmapple` or Reims, and stock QEMU
   has no `vmapple` machine. Nobody has booted macOS on the old port, and
   nothing in derisk starts it ([arm64 macOS machines](macos-arm64.md)).

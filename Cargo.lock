@@ -318,6 +318,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "apple-systems"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "num-traits",
+ "rustix",
+ "serde",
+ "serde_json",
+ "smithay-client-toolkit",
+]
+
+[[package]]
 name = "approx"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4835,7 +4848,7 @@ version = "0.1.0"
 [[package]]
 name = "losos-install-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
+source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d7558c63897acddb2cef54#7b0ac763317e916132d7558c63897acddb2cef54"
 dependencies = [
  "serde",
  "serde_json",
@@ -4858,7 +4871,7 @@ dependencies = [
 [[package]]
 name = "losos-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
+source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d7558c63897acddb2cef54#7b0ac763317e916132d7558c63897acddb2cef54"
 
 [[package]]
 name = "losos-login-bridge"
@@ -4908,7 +4921,7 @@ dependencies = [
 [[package]]
 name = "losos-machines"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
+source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d7558c63897acddb2cef54#7b0ac763317e916132d7558c63897acddb2cef54"
 dependencies = [
  "losos-libvirt",
  "roxmltree 0.21.3",
@@ -4993,7 +5006,7 @@ dependencies = [
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
+source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d7558c63897acddb2cef54#7b0ac763317e916132d7558c63897acddb2cef54"
 dependencies = [
  "serde_json",
 ]
@@ -5014,7 +5027,7 @@ dependencies = [
 [[package]]
 name = "losos-security-checks"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
+source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d7558c63897acddb2cef54#7b0ac763317e916132d7558c63897acddb2cef54"
 
 [[package]]
 name = "losos-tokens"
@@ -5033,7 +5046,7 @@ dependencies = [
 [[package]]
 name = "losos-trace"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
+source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d7558c63897acddb2cef54#7b0ac763317e916132d7558c63897acddb2cef54"
 dependencies = [
  "tracing",
  "tracing-subscriber",
