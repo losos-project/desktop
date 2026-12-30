@@ -1,4 +1,4 @@
-# The virtual machine desktop's host and its template (libvirt.nix,
+# The virtual machine desktop's host and its template (machine-keeper.nix,
 # machines.nix, docs/hypervisor.md), on the image's own network
 # (network.nix, adblock.nix): the host takes its address and resolver from
 # the LAN's DHCP and resolves names through the ad blocker, which blocks
@@ -6,16 +6,16 @@
 # the image ships, the machine boots and takes an address on the machines'
 # network, its user pings the host and past it and NetworkManager finds it
 # online, its guest agent lists its apps, and opening one sends its window
-# to the host over vsock from the address libvirt gave that machine, which
+# to the host over vsock from the address the host gave that machine, which
 # is how the desktop tells whose window it is. The machine looks .local
 # names up through the host, so it finds a box on the host's network that
-# its own multicast could never reach past libvirt's NAT. The LosOS boxes
+# its own multicast could never reach past the machines' NAT. The LosOS boxes
 # machine, made at boot and started once the box answers, finds that box
 # through the host's resolved and offers it as an app, its keyring opens
 # with the password the host keeps for it, and the first machine's
 # connections to the box go through it. Then
 # a Windows machine, as
-# far as libvirt goes without Windows: defined with the image's drivers CD
+# far as it goes without Windows: defined with the image's drivers CD
 # and started with its TPM.
 #
 # The desktop's own half, the gate that hands that connection to the
@@ -49,7 +49,8 @@
         # firewall, and the ad blocker's forwarder every name goes through.
         ../modules/network.nix
         ../modules/adblock.nix
-        ../modules/libvirt.nix
+        ../modules/machine-networks.nix
+        ../modules/machine-keeper.nix
         ../modules/machines.nix
         # The LosOS boxes machine is the only one that talks to boxes: the
         # host has neither losos nor losos-boxes' service of its own.
@@ -68,7 +69,7 @@
         cores = 4;
         # The two machines it runs at once, and itself.
         memorySize = 6144;
-        # The template is uploaded into libvirt's pool and the machine's
+        # The template is copied among the machines' disks and the machine's
         # disk grows on top of it.
         diskSize = 12 * 1024;
       };
@@ -101,12 +102,33 @@
       import re
       import time
 
-      virsh = "virsh -c qemu:///system"
+      definitions = "/var/lib/losos-machine-definitions"
+      images = "/var/lib/libvirt/images"
       guest_run = "/run/current-system/sw/bin/losos-guest-run"
 
+      def asked(command, domain):
+          """What asks a machine's agent, over the bus as the desktop does."""
+          return (
+              "busctl --json=short call org.losos.Machines /org/losos/Machines"
+              f" org.losos.Machines Agent ssu {domain} '{json.dumps(command)}' 10"
+          )
+
       def agent(command, domain="work"):
-          reply = machine.succeed(f"{virsh} qemu-agent-command {domain} '{json.dumps(command)}'")
-          return json.loads(reply)["return"]
+          reply = machine.succeed(asked(command, domain))
+          return json.loads(json.loads(reply)["data"][0])["return"]
+
+      def wait_for_agent(domain):
+          machine.wait_until_succeeds(asked({"execute": "guest-ping"}, domain), timeout=900)
+
+      def wait_until_runs(domain):
+          machine.wait_for_file(f"/run/losos-machines/{domain}.xml", timeout=120)
+
+      def uuid_of(domain):
+          return machine.succeed(f"sed -n 's|.*<uuid>\\(.*\\)</uuid>.*|\\1|p' {definitions}/{domain}/machine.xml").strip()
+
+      def shut_down(domain):
+          machine.succeed(f"losos-machine stop {domain}")
+          machine.wait_until_fails(f"test -e /run/losos-machines/{domain}.xml", timeout=120)
 
       def in_guest(path, *args, domain="work"):
           """Runs a program in the machine through its agent, as the desktop does."""
@@ -126,13 +148,13 @@
 
       def address_of(name):
           """The address DHCP gave a machine, by its card's MAC."""
-          mac = f"$({virsh} domiflist {name} | awk '/default/ {{print $5}}')"
+          mac = f"$(sed -n \"s/.*<mac address='\\([^']*\\)'.*/\\1/p\" /run/losos-machines/{name}.xml)"
           lease = f'grep -i " {mac} " /var/lib/losos-machine-network/leases | cut -d" " -f3'
           machine.wait_until_succeeds(f"{lease} | grep -q '^10.139.122.'", timeout=300)
           return machine.succeed(lease).strip()
 
       start_all()
-      machine.wait_for_unit("libvirt-defaults.service")
+      machine.wait_for_unit("losos-machine-dns.service")
 
       with subtest("the host resolves names through the ad blocker, which blocks"):
           internet.wait_for_unit("dnsmasq.service")
@@ -153,15 +175,8 @@
           # network.nix turns mDNS on for every link NetworkManager hands resolved.
           machine.succeed("resolvectl mdns eth1 | grep -q ': yes'")
 
-      with subtest("libvirt is the host's control plane"):
-          machine.succeed("systemctl is-active libvirtd.service")
-          machine.succeed(f"{virsh} pool-info default | grep -E '^State: +running'")
-          machine.succeed(f"{virsh} pool-info default | grep -E '^Autostart: +yes'")
-          machine.succeed(f"{virsh} net-info default | grep -E '^Active: +yes'")
-          # A bridge of LosOS's own, which libvirt only plugs cards into.
-          machine.succeed(f"{virsh} net-dumpxml default | grep -q \"forward mode='bridge'\"")
+      with subtest("the host is ready for machines"):
           machine.succeed("systemctl is-active losos-bridge-virbr0.service losos-machine-dns.service")
-          machine.succeed("bash -lc 'test \"$LIBVIRT_DEFAULT_URI\" = qemu:///system'")
           root_only = "test \"$(stat -c %a:%U /dev/vhost-vsock)\" = 600:root"
           machine.succeed(root_only, "udevadm trigger --settle /dev/vhost-vsock", root_only)
           machine.fail("runuser -u nobody -- sh -c ': < /dev/vhost-vsock'")
@@ -173,9 +188,9 @@
     ''
       with subtest("losos-machine removes it and keeps the template"):
           machine.succeed("losos-machine remove work")
-          machine.fail(f"{virsh} dominfo work")
-          machine.fail(f"{virsh} vol-info --pool default pm-machine-work.qcow2")
-          machine.succeed(f"{virsh} vol-list default | grep -q 'pm-template-losos-guest-'")
+          machine.fail(f"test -e {definitions}/work")
+          machine.fail(f"test -e {images}/pm-machine-work.qcow2")
+          machine.succeed(f"ls {images} | grep -q '^pm-template-losos-guest-'")
     ''
     (import ./machines/windows.nix)
   ];

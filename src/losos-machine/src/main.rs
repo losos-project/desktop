@@ -1,7 +1,7 @@
 //! `losos-machine`: make, list, start, stop and remove machines.
 
-use losos_libvirt::Connection;
-use losos_machine::{Command, Creation, Machines, Store};
+use losos_machine::{Command, Creation, Machines};
+use losos_machines::Keeper;
 use miette::IntoDiagnostic;
 use tracing_subscriber::EnvFilter;
 
@@ -15,18 +15,19 @@ fn main() -> miette::Result<()> {
         .with_target(false)
         .init();
     let command = Command::parse(std::env::args().skip(1))?;
-    // Looking needs no permission; managing machines may ask for a password.
-    let read_only = matches!(command, Command::List);
-    let connection = Connection::open(read_only).into_diagnostic()?;
-    let machines = Machines {
-        connection: &connection,
-    };
     match command {
-        Command::Create(args) => Creation::run(&Store::open(&connection)?, &args.into_spec()?),
-        Command::List => machines.list(),
-        Command::Start(name) => machines.start(&name),
-        Command::Stop(name) => machines.stop(&name),
-        Command::Kill(name) => machines.kill(&name),
-        Command::Remove(name) => machines.remove(&name),
+        Command::Create(args) => {
+            let spec = args.into_spec()?;
+            Creation::run(&Keeper::open().into_diagnostic()?, &spec)
+        }
+        // Looking needs no permission; managing machines may ask for a
+        // password.
+        Command::List => Machines::look()?.list(),
+        Command::Start(name) => Machines::manage()?.start(&name),
+        Command::Stop(name) => Machines::manage()?.stop(&name),
+        Command::Kill(name) => Machines::manage()?.kill(&name),
+        Command::Screen(name) => Machines::manage()?.screen(&name),
+        Command::Remove(name) => Machines::manage()?.remove(&name),
+        Command::Service(name) => Machines::mark_service(&name),
     }
 }
