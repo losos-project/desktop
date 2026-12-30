@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Trial: what a machine's start and memory are with each change.
+app=$1
+group=/sys/fs/cgroup/lean
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+until_window() { for _ in $(seq 3000); do if window; then return 0; fi; sleep 0.01; done; return 1; }
+closes() { swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null; wait "$1"; sleep 1; }
+grouped() { sudo sh -c "echo $BASHPID > $group/cgroup.procs" && exec "$@"; }
+starts() {
+  name=$1 n=$2; shift 2
+  all=()
+  for _ in $(seq "$n"); do
+    started=$(date +%s%N)
+    env "$@" flatpak run "$app" > "$OUT/lean.log" 2>&1 &
+    until_window; all+=($((($(date +%s%N) - started) / 1000000)))
+    sleep 1; closes $!
+  done
+  echo "start $name: ${all[*]} median $(printf '%s\n' "${all[@]}" | sort -n | sed -n "$(((n + 1) / 2))p")"
+}
+waits() {
+  name=$1; shift
+  for round in 1 2; do
+    sudo mkdir -p "$group"; sudo chown -R "$(id -u)" "$group"
+    sync; echo 1 | sudo tee /proc/sys/vm/compact_memory > /dev/null
+    free=$(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)
+    (grouped env "$@" flatpak run --ready "$app") > "$OUT/lean-wait.log" 2>&1 &
+    until_window; sleep 3
+    [ -n "${LONGER:-}" ] && sleep "$LONGER"
+    echo 1 > "$group/cgroup.freeze"; sleep 0.5
+    took=$(((free - $(awk '/^MemAvailable/ { print $2 }' /proc/meminfo)) / 1024))
+    echo "waits $name: $took MiB of memory, $(($(cat "$group/memory.current") >> 20)) by cgroup; $(awk '$1 ~ /^(anon|file|kernel|anon_thp|pagetables)$/ { printf "%s %d, ", $1, $2 / 1048576 }' "$group/memory.stat")"
+    [ "$round" = 1 ] && grep trial: "$OUT/lean-wait.log" | tail -4
+    # A click: the processor time and the time until it draws again.
+    echo 0 > "$group/cgroup.freeze"
+    python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' "$XDG_RUNTIME_DIR/losos-app-machine/waiting/$app"
+    a=$(date +%s%N)
+    swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
+    before=$(grim - | sha256sum); wtype 7
+    for _ in $(seq 200); do [ "$(grim - | sha256sum)" != "$before" ] && break; done
+    echo "waits $name: a key shows after $((($(date +%s%N) - a) / 1000000)) ms"
+    closes $!
+    sudo rmdir "$group"
+  done
+}
+flatpak run --command=true "$app"
+echo "direct"
+starts "direct cairo" 9
+starts "direct cairo again" 5
+all=(); for _ in 1 2 3 4 5; do s=$(date +%s%N); flatpak run --env=GSK_RENDERER=vulkan "$app" > /dev/null 2>&1 & until_window; all+=($((($(date +%s%N) - s) / 1000000))); sleep 1; closes $!; done; echo "start direct vulkan: ${all[*]}"
+waits "direct cairo"
+flatpak --user override --env=GSK_RENDERER=vulkan "$app"; waits "direct vulkan"; flatpak --user override --reset "$app"
+for _ in 1 2 3; do
+  rm -rf ~/.var/app/$app/cache; sync; echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null
+  starts "direct first, disk cold" 1
+done
+flatpak --user override --env=LOSOS_APP_MACHINE=1
+starts "machine warm-up" 2
+for round in 1 2; do
+  starts "machine as it is" 7 TRIAL_NOTHING=1
+  starts "machine ahead 512" 7 TRIAL_AHEAD=512
+  starts "machine ahead 2048" 7 TRIAL_AHEAD=2048
+  starts "machine 4 GiB" 7 TRIAL_MB=4096
+  starts "machine 2 GiB" 7 TRIAL_MB=2048
+done
+waits "machine as it is" TRIAL_SAY=1
+waits "machine drop 1500" TRIAL_SAY=1 TRIAL_DROP=1500
+waits "machine drop 2500" TRIAL_SAY=1 TRIAL_DROP=2500
+LONGER=4 waits "machine as it is, later" TRIAL_SAY=1
+LONGER=4 waits "machine drop 2500, later" TRIAL_SAY=1 TRIAL_DROP=2500
+waits "machine 4 GiB" TRIAL_MB=4096 TRIAL_SAY=1
+waits "machine 2 GiB" TRIAL_MB=2048 TRIAL_SAY=1
+waits "machine ahead 2048" TRIAL_AHEAD=2048 TRIAL_SAY=1
+LONGER=4 waits "machine 4 GiB drop 2500" TRIAL_MB=4096 TRIAL_DROP=2500 TRIAL_SAY=1
+exit 0
