@@ -7,7 +7,7 @@
 //! on to that box as it is. The host's `losos-boxes relay` writes the boxes
 //! each such machine sees into `/run/losos-boxes/hosts/<machine>`, one
 //! `<machine's address> <box>.local` line each. The backups use those
-//! files the same way libvirt's DNS does for the machines: the box's name
+//! files the same way the machines' DNS does for the machines: the box's name
 //! goes to that address, so the box's own certificate is what answers.
 //!
 //! That directory exists on every PC with machines, and is empty while no

@@ -32,7 +32,8 @@ password in [the dialog](sign-in.md#polkit-and-losos-system).
 | Sign someone else out | Settings › Users | `loginctl` |
 | Enroll a fingerprint | Settings › Sign-in | fprintd, which asks for your own password |
 | Change the computer's name, time zone or language | Terminal | `hostnamectl`, `timedatectl`, `localectl` |
-| Manage the system's machines as a standard user | Machines, `virsh` | libvirt |
+| Manage the system's [machines](hypervisor.md) as a standard user | Machines, `losos-machine` | `org.losos.Machines` |
+| Give a machine a disk, a file, a folder, a network or a device of the computer | Machines, `losos-machine` | `org.losos.Machines`, which asks every time |
 
 Settings asks for each of these. In a terminal window, an answer counts for a
 few minutes for the same action in that window, except where the table says it
@@ -40,8 +41,8 @@ asks every time.
 
 ## What an administrator isn't asked for
 
-- Managing the system's [machines](hypervisor.md) through libvirt. A machine
-  can be given any of the host's disks, so this is worth as much as root.
+- Making, starting, stopping and removing [machines](hypervisor.md), as long as
+  a machine gets nothing of the computer's.
 - Installing, updating and removing Flatpak apps for everyone.
 - Setting up printers.
 
@@ -64,8 +65,7 @@ the factory reset and focus mode. [System control](system-control.md) says why,
 and what to use instead.
 
 These are refused the same way, because each would run an administrator's own
-code as root or write root's files. Root itself, such as libvirt starting a
-machine, is never asked.
+code as root or write root's files. Root itself is never asked.
 
 - `pkexec`. It is in the image for GameMode, which sets the processor's
   governor through it, and it runs nothing but GameMode's own helpers.

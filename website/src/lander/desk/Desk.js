@@ -18,7 +18,7 @@ import swim from '../swim.module.css';
 // desktop draws a machine's windows in.
 const sheets = [
   { hardware: ['Wi-Fi card', 'USB ports', 'Graphics', 'Processor and memory', 'Disk'] },
-  { host: { title: 'The host', text: 'Linux with KVM, systemd, libvirt and the derisk desktop. No Wi-Fi driver, no USB drive, no app from the internet.' } },
+  { host: { title: 'The host', text: 'Linux with KVM, systemd, QEMU and the derisk desktop. No Wi-Fi driver, no USB drive, no app from the internet.' } },
   {
     guards: [
       { title: 'Network', text: 'Holds the network cards', label: 'orange' },
