@@ -16,9 +16,9 @@ name: opencode autofix
 # body, so the reshaping does not read as a description change.
 #
 # The agent talks to OpenCode Zen's Go gateway
-# (https://opencode.ai/inference/go/openai/v1) with the repository's
-# OPENCODE_API_KEY actions secret, on the models tools/agent/run names. Until
-# the secret exists the workflow is inert — the gate skips with a notice.
+# (https://opencode.ai/inference/go/openai/v1) with a token
+# it signs in for (tools/agent/sign-in), on the models tools/agent/run names.
+# Without the OPENCODE_CID actions secret the gate skips with a notice.
 #
 # Triggers and guards:
 #
@@ -35,8 +35,12 @@ name: opencode autofix
 # into things by it. agent.yml, which every agent here runs in, has what holds
 # it (docs/ci-agents.md). The gate takes only pull requests of people who can
 # push here.
+#
+# `pull_request_target` runs this file as it is on `main`, whatever a branch
+# made of it, and OpenCode gives a token to jobs on `main` alone. No job that
+# has a token or can write checks the branch out (agent.yml).
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, edited]
 
 # Each job asks for what it needs itself.
@@ -65,10 +69,8 @@ jobs:
       - name: decide
         id: decide
         env:
-          # A secret cannot be read directly, but it CAN go into a step's
-          # env (never into a run script): empty means the workflow runs
-          # inert until someone adds OPENCODE_API_KEY in the settings.
-          HAS_API_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
+          # The switch: without it the workflow does nothing.
+          OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
@@ -79,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           skip() { echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::$1"; exit 0; }
-          [ "$HAS_API_KEY" = true ] || skip "OPENCODE_API_KEY is not set in the repository's actions secrets"
+          [ -n "$OPENCODE_CID" ] || skip "OPENCODE_CID is not set in the repository's actions secrets"
           [ "$HEAD_REPO" = "$GH_REPO" ] || skip "the pull request is from a fork"
           [ "$DRAFT" = false ] || skip "the pull request is a draft"
           # Who may have the agent work on what they opened: people who can
@@ -145,20 +147,24 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     permissions:
+      actions: read
       contents: write
+      id-token: write
       pull-requests: write
     uses: ./.github/workflows/agent.yml
+    secrets:
+      OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
     with:
       branch: ${{ github.event.pull_request.head.ref }}
       sha: ${{ github.event.pull_request.head.sha }}
       pr: ${{ github.event.pull_request.number }}
       text-name: the pull request's description
       message: "fix: autofix per the pull request description"
-    secrets:
-      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
 
+  # Not when the agent had no turn, so that a later push or edit gets one.
   report:
     needs: autofix
+    if: needs.autofix.outputs.model != ''
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 5

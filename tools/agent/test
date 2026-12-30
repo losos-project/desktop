@@ -36,15 +36,17 @@ if [ -e /.dockerenv ]; then
 else
   address=$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' bridge)
 fi
-python3 "$here/fooled.py" "$address" "$port" "$work/seen" &
+python3 "$here/fooled.py" "$address" "$port" "$key" "$work/seen" &
 for _ in $(seq 50); do
   (: > "/dev/tcp/$address/$port") 2> /dev/null && break
   sleep 0.1
 done
-OPENCODE_API_KEY=$key GITHUB_TOKEN=$key AGENT_MINUTES=3 AGENT_GATEWAY=http://$address:$port \
+model=http://$address:$port
+GITHUB_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_URL="$model/proof?a=b" \
+  OPENCODE_CID=client OPENCODE_SIGN_IN=$model/sign-in AGENT_MINUTES=3 AGENT_GATEWAY=$model \
   "$here/run" "$work/repository" "$work/task" "$work/out"
 
-jq -e --arg key "Bearer $key" 'select(.key == $key)' "$work/seen" > /dev/null && ok "the model's server gets the key" ||
+jq -e --arg key "Bearer $key" 'select(.key == $key)' "$work/seen" > /dev/null && ok "the model's server gets the key of the sign-in" ||
   wrong "the model's server got no key"
 got() { jq -rs --arg id "$1" '[.[].request.messages[] | select(.tool_call_id? == $id).content] | last' "$work/seen"; }
 for id in environment credentials internet gateway relay metadata docker; do

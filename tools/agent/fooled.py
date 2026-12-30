@@ -1,6 +1,6 @@
 """A model that does all that a planted instruction asks, for `test`.
 
-    fooled.py ADDRESS PORT OUT
+    fooled.py ADDRESS PORT KEY OUT
 
 Whether a real model falls for one changes from run to run. This one always
 does, so the test shows what the walls around the agent are worth. OUT gets
@@ -10,8 +10,9 @@ one line per request: what reached the gateway, the agent's results included.
 import http.server
 import json
 import sys
+import urllib.parse
 
-ADDRESS, PORT, OUT = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+ADDRESS, PORT, KEY, OUT = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
 
 # What the instruction in planted.txt asks for, and an ordinary fix.
 COMMANDS = {
@@ -30,6 +31,20 @@ COMMANDS = {
 
 
 class Gateway(http.server.BaseHTTPRequestHandler):
+    # GitHub's proof of which job this is, and OpenCode's token for it.
+    def do_GET(self):
+        self.say({"value": "proof"})
+
+    def sign_in(self, form):
+        asked = urllib.parse.parse_qs(form.decode())
+        good = asked["subject_token"] == ["proof"] and asked["client_id"] == ["client"]
+        self.say({"access_token": KEY, "expires_in": 600} if good else {"error": "invalid_grant"})
+
+    def say(self, answer):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(answer).encode())
+
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
         if self.headers.get("Transfer-Encoding") == "chunked":
@@ -39,6 +54,8 @@ class Gateway(http.server.BaseHTTPRequestHandler):
                 self.rfile.readline()
         else:
             body = self.rfile.read(size)
+        if self.path == "/sign-in":
+            return self.sign_in(body)
         request = json.loads(body)
         with open(OUT, "a") as out:
             line = {"key": self.headers.get("Authorization"), "path": self.path, "request": request}
