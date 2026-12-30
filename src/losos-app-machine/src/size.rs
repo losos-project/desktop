@@ -15,7 +15,11 @@ impl Size {
     /// 8 of each: what a browser or an editor takes without squeezing it.
     pub fn for_an_app() -> Self {
         let memory = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
-        Self::on(available_parallelism().map_or(2, usize::from), &memory)
+        let mut size = Self::on(available_parallelism().map_or(2, usize::from), &memory);
+        if let Some(mb) = std::env::var("TRIAL_MB").ok().and_then(|mb| mb.parse().ok()) {
+            size.mebibytes = mb;
+        }
+        size
     }
 
     fn on(processors: usize, memory: &str) -> Self {

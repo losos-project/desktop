@@ -44,6 +44,7 @@ impl Guest {
         let (uid, gid) = user.split_once(':').into_diagnostic_or("no <uid>:<gid>")?;
         let ports = Port::listed(ports);
         self.mount()?;
+        Self::trial();
         self.bridge(&ports)?;
         if ports.contains(&Port::Start) {
             Self::wait()?;
@@ -58,6 +59,40 @@ impl Guest {
             .code()
             .and_then(|code| u8::try_from(code).ok())
             .map_or(ExitCode::FAILURE, ExitCode::from))
+    }
+
+    fn trial() {
+        let read = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+        if let Some(ahead) = read("TRIAL_AHEAD") {
+            for bdi in std::fs::read_dir("/sys/class/bdi").into_iter().flatten().flatten() {
+                let file = bdi.path().join("read_ahead_kb");
+                let was = std::fs::read_to_string(&file).unwrap_or_default();
+                let done = std::fs::write(&file, &ahead);
+                eprintln!("trial: {} was {} {done:?}", file.display(), was.trim());
+            }
+        }
+        if let Some(after) = read("TRIAL_DROP").and_then(|ms| ms.parse().ok()) {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(after));
+                let _ = std::fs::write("/proc/sys/vm/compact_memory", "1");
+                let done = std::fs::write("/proc/sys/vm/drop_caches", "3");
+                eprintln!("trial: dropped {done:?}");
+            });
+        }
+        if read("TRIAL_SAY").is_some() {
+            std::thread::spawn(|| {
+                for _ in 0..5 {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    let memory = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+                    let line: Vec<_> = memory
+                        .lines()
+                        .filter(|l| ["MemTotal", "MemFree", "Cached", "AnonPages", "Mapped", "Slab", "Shmem:"].iter().any(|n| l.starts_with(n)))
+                        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+                        .collect();
+                    eprintln!("trial: {}", line.join(", "));
+                }
+            });
+        }
     }
 
     /// Until the host holds the network, for an app nobody has asked for.
