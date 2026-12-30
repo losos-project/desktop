@@ -1,8 +1,9 @@
 //! The files machine, as the host reaches it.
 
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
-use losos_machines::Machines;
+use losos_vm::Monitor;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::Plug;
@@ -44,6 +45,10 @@ impl Listed {
 }
 
 impl FilesMachine {
+    const fn name() -> &'static str {
+        "sys-files"
+    }
+
     fn call(args: &[&str]) -> Command {
         let mut call = Command::new("losos-vm-call");
         call.arg("call").args(args).stdin(Stdio::null());
@@ -96,8 +101,9 @@ impl FilesMachine {
     /// # Errors
     /// The machine does not run, or does not take it.
     pub fn plug(self, plug: &Plug) -> Result<()> {
-        Machines::manage()
-            .and_then(|machines| machines.plug("sys-files", &plug.xml()))
+        // One started for this drive listens within moments.
+        Monitor::soon(Self::name(), Duration::from_secs(20))
+            .and_then(|mut monitor| monitor.plug_disk(&plug.disk()))
             .into_diagnostic()
             .wrap_err("cannot hand the drive to the files machine")
     }
@@ -107,8 +113,8 @@ impl FilesMachine {
     /// # Errors
     /// The machine does not run, or does not let it go.
     pub fn unplug(self, plug: &Plug) -> Result<()> {
-        Machines::manage()
-            .and_then(|machines| machines.unplug("sys-files", &plug.xml()))
+        Monitor::of(Self::name())
+            .and_then(|mut monitor| monitor.unplug_disk(&plug.disk()))
             .into_diagnostic()
             .wrap_err("cannot take the drive from the files machine")
     }
