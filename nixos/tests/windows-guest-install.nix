@@ -19,9 +19,10 @@ pkgs.runCommand "losos-windows-guest-install"
     grep -F 'windows-app-server.exe" quiet "%~dp0install-quiet.bat"' "$install"
     grep -F 'schtasks /create /f /tn "LosOS App Server"' "$installQuiet"
     grep -F '/tr "\"%DIR%\windows-app-server.exe\""' "$installQuiet"
-    # Each task starts the server, never cmd.exe or powershell.exe itself.
+    grep -F '/ru SYSTEM /rl highest /tr "\"%CARD%\windows-card-server.exe\""' "$installQuiet"
+    # Each task starts a server, never cmd.exe or powershell.exe itself.
     test "$(grep -c '/create' "$installQuiet")" = \
-      "$(grep -cF '/tr "\"%DIR%\windows-app-server.exe\"' "$installQuiet")"
+      "$(grep -cE '/tr "\\"%(DIR|CARD)%\\windows-(app|card)-server.exe\\"' "$installQuiet")"
     # Every line ends as Windows' do.
     ! grep -v $'\r$' "$install" "$installQuiet"
     touch $out

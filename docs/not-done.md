@@ -319,12 +319,15 @@ working part.
 - [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
   The setup and rootless Podman ran, but dockur's Windows needs
   KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
-  Windows runner, not yet inside a dockur Windows. Windows draws apps and
-  encodes H.264 on the processor, on every PC: no driver for QEMU's virtual 3D
-  card that Microsoft has signed exists. USB passthrough is not offered, the
+  Windows runner, not yet inside a dockur Windows. Windows encodes H.264 on the
+  processor, on every PC. USB passthrough is not offered, the
   pointer is always the arrow, and only text crosses the clipboard. Apps that
   draw their own menus (browsers, Office, Store apps) have none to show in the
   global menu. Windows is not activated.
+- [Windows apps on the graphics card](windows-graphics.md) has drawn with
+  Mesa's software driver in place of a card, never yet with a real one. Apps
+  from the Store draw on the processor. So does everything on a PC with
+  NVIDIA's own driver.
 - [App windows](app-windows.md) has run on GitHub's Macs, from scripts and from
   LosOS booted in a VM on them. Pictures go to the compositor through shared
   memory, not GPU buffers. The pointer is always the arrow, only text crosses

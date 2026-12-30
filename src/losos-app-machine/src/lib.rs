@@ -51,6 +51,7 @@ mod walls;
 mod windows;
 mod x_server;
 
+pub use card::Card;
 pub use flatpak::Flatpak;
 pub use guest::Guest;
 pub use inside::Inside;

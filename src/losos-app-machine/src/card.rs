@@ -90,6 +90,7 @@ impl Card {
 
     /// The card the screen is on, or else the first that can draw. One that
     /// a virtual machine has is not in the kernel's list.
+    #[must_use]
     pub fn find() -> Option<Self> {
         let places = Places {
             cards: Path::new("/sys/class/drm"),
@@ -136,13 +137,14 @@ impl Card {
             .into_owned()
     }
 
+    #[must_use]
     pub fn node(&self) -> PathBuf {
         Path::new("/dev/dri").join(Self::name(&self.folder))
     }
 
     /// The options of `podman run` that give it to a machine, whose `/sys`
     /// `described` is. `GUEST` tells the machine that it has one.
-    pub fn options(&self, described: &Path) -> Vec<String> {
+    pub(crate) fn options(&self, described: &Path) -> Vec<String> {
         vec![
             format!("--device={}", self.node().display()),
             format!("--volume={}:/sys:ro", described.display()),
@@ -156,7 +158,7 @@ impl Card {
     /// Writes what a driver reads of the card in `/sys` into `folder`, which
     /// is all of `/sys` the machine's container has: the computer's other
     /// devices are none of an app's business.
-    pub fn describe(&self, folder: &Path) -> Result<()> {
+    pub(crate) fn describe(&self, folder: &Path) -> Result<()> {
         self.copy(folder)
             .into_diagnostic()
             .wrap_err("describing the graphics card")

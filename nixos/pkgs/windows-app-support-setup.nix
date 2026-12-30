@@ -5,7 +5,6 @@
   writeShellApplication,
   app-windows,
   losos-app-support,
-  windows-app-server,
   coreutils,
   gawk,
   jq,
@@ -18,7 +17,8 @@
   keep,
   image,
   compose,
-  guest,
+  card,
+  files,
   client,
 }:
 
@@ -32,6 +32,7 @@ writeShellApplication {
   name = "windows-app-support-setup";
   runtimeInputs = [
     app-windows
+    card
     coreutils
     gawk
     jq
@@ -68,23 +69,17 @@ writeShellApplication {
       (umask 077 && head -c 32 /dev/urandom | base64 > "$token")
     fi
 
-    # The folder dockur copies to C:\OEM: the installer, the server and the
+    # The folder dockur copies to C:\OEM (windows-guest-files.nix), and the
     # token. Filled again, in place as the container has it mounted, whenever
-    # this image brings another server. Only the server's own version talks
-    # to app-windows, so a Windows that is set up has to take it too.
-    if [ "$(cat "$oem/from" 2> /dev/null)" != ${windows-app-server} ]; then
+    # this image brings another. Only the server's own version talks to
+    # app-windows, so a Windows that is set up has to take it too.
+    if [ "$(cat "$oem/from" 2> /dev/null)" != ${files} ]; then
       mkdir -p "$oem"
       chmod 0700 "$state"
       rm -rf "''${oem:?}"/*
-      install -m 0644 ${guest.install} "$oem/install.bat"
-      install -m 0644 ${guest.installQuiet} "$oem/install-quiet.bat"
-      install -m 0644 ${../../src/app-windows/windows-server/oem/win7games.ps1} "$oem/win7games.ps1"
-      # The exe and the mingw runtime DLLs it loads from its own folder
-      # (symlinks in the store, so followed).
-      cp -L ${windows-app-server}/bin/*.exe ${windows-app-server}/bin/*.dll "$oem/"
-      chmod 0755 "$oem"/*.exe "$oem"/*.dll
+      cp -r --no-preserve=mode ${files}/. "$oem/"
       install -m 0600 "$token" "$oem/token"
-      printf %s ${windows-app-server} > "$oem/from"
+      printf %s ${files} > "$oem/from"
       if exists; then
         notify "Update Windows' app server" "On Windows' own screen (Show screen in the Windows app), run this as administrator: "'\\host.lan\Data\.local\state\windows-app-support\oem\install.bat'
       fi

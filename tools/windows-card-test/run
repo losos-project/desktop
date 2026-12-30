@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Windows' apps on this PC's graphics card (docs/windows-graphics.md), in the
+# Windows that app support has set up here: a program for each way to draw, for
+# 64-bit and for 32-bit Windows, goes into its Start menu, is started as a
+# person starts an app, and says in its title what draws it.
+#
+#   tools/windows-card-test/run OUT
+#
+# OUT gets their pictures. Fails if one of them did not draw with the card.
+# tools/ci-windows-install sets such a Windows up. Without a card, have
+# losos-windows-card take lavapipe, and udmabuf open to you.
+set -euo pipefail
+
+out=$(realpath -m "${1:?usage: run OUT}")
+here=$(dirname "$(realpath "$0")")
+cd "$here/../.."
+mkdir -p "$out"
+share=$HOME/.local/state/windows-app-support/card-test
+settings=${XDG_CONFIG_HOME:-$HOME/.config}/derisk/settings.conf
+
+pkgs=.#legacyPackages.x86_64-linux
+PATH=$(nix build --no-link --print-out-paths "$pkgs.app-windows^out" "$pkgs.podman^out" | sed 's|$|/bin|' | paste -sd:):$PATH
+programs=$(nix build --no-link --print-out-paths --impure --expr \
+  "(builtins.getFlake \"git+file://$PWD?shallow=1\").legacyPackages.x86_64-linux.callPackage $here/programs.nix { }")
+rm -rf "$share"
+mkdir -p "$share"
+install -m 0644 "$programs"/* "$share"
+
+windows() {
+  app-windows --server 127.0.0.1:7181 --token-file "${XDG_CONFIG_HOME:-$HOME/.config}/app-windows/windows/token" \
+    --prefix windows --name Windows --software "$@"
+}
+
+# Types into Windows through its keyboard, as QEMU's monitor has it.
+press() {
+  local key
+  for key in "$@"; do echo "sendkey $key"; done |
+    timeout 60 podman exec -i Windows sh -c 'while read -r line; do echo "$line"; sleep 0.1; done | nc -q 1 -w 2 -U /run/shm/monitor.sock' > /dev/null
+}
+type_keys() {
+  local text=$1 keys=() i c
+  for ((i = 0; i < ${#text}; i++)); do
+    c=${text:i:1}
+    case $c in
+      ' ') keys+=(spc) ;;
+      '.') keys+=(dot) ;;
+      '-') keys+=(minus) ;;
+      '/') keys+=(slash) ;;
+      "\\") keys+=(backslash) ;;
+      *) keys+=("$c") ;;
+    esac
+  done
+  press "${keys[@]}"
+}
+
+echo "Putting the programs into Windows' Start menu"
+kind=card
+[ -z "${VK_DRIVER_FILES:-}" ] || kind=software
+for try in 1 2 3; do
+  press esc meta_l-r
+  sleep 5
+  type_keys 'cmd /c \\host.lan\data\.local\state\windows-app-support\card-test\install.cmd '$kind
+  press ret
+  # windows-app-server reads the Start menu once a minute.
+  for _ in $(seq 10); do
+    sleep 15
+    windows apps > "$out/apps.txt" || true
+    [ "$(grep -cE $'\t(direct3d11|direct3d12|opengl)-(32|64)$' "$out/apps.txt")" != 6 ] || break 2
+  done
+  echo "Not there after try $try"
+done
+
+failed=0
+# Starts a program and looks for WHO in its title.
+draws() {
+  local name=$1 who=$2 to=$out/$3 id
+  id=$(awk -F '\t' -v name="$name" '$2 == name { print $1; exit }' "$out/apps.txt")
+  [ -n "$id" ] || { echo "::error::$name is not in Windows' Start menu"; failed=1; return; }
+  mkdir -p "$to"
+  cat > "$to/steps" <<END
+launch $id
+window $id 120
+expect-title $who 60
+shot 01
+expect-change 20
+shot 02
+close
+expect-closed 30
+END
+  echo "$name, with $who"
+  windows record "$to/steps" "$to" || { echo "::error::$name was not drawn with $who"; failed=1; }
+  rm -f "$to/session.rec" "$to/steps"
+}
+
+for name in direct3d11-64 direct3d12-64 opengl-64 direct3d11-32 direct3d12-32 opengl-32; do
+  draws "$name" "Virtio-GPU Venus" "$name"
+done
+
+# Switched off in Settings > Graphics card, an app starts without it.
+if [ ! -e "$settings" ]; then
+  mkdir -p "$(dirname "$settings")"
+  echo "graphics.off = org.derisk.windows" > "$settings"
+  draws direct3d11-64 "Microsoft Basic Render Driver" switched-off
+  rm "$settings"
+fi
+exit "$failed"

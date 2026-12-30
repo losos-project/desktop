@@ -1,0 +1,14 @@
+[package]
+name = "windows-card-shared-memory"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[package.metadata.losos]
+unsafe = "Linux's udmabuf"
+std = "opens /dev/udmabuf"
+
+# The kernel's /dev/udmabuf, so losos-windows-card can forbid unsafe code
+# (docs/windows-graphics.md).
+[dependencies]
+libc = "0.2"
