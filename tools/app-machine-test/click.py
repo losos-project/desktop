@@ -77,7 +77,7 @@ for app in sys.argv[2:]:
     s = socket.socket(socket.AF_UNIX)
     s.connect(os.environ["XDG_RUNTIME_DIR"] + "/derisk/agent.sock")
     s.sendall((json.dumps({"method": "dispatch", "actions": [{"action": "launch", "app": app + ".desktop"}]}) + "\n").encode())
-    first = wait(before, 0.04, 60)
+    first = wait(before, 0.008, 60)
     print(f"CLICK {app}: on screen after {first and round(first, 1)} ms (a look takes {look:.1f} ms)", flush=True)
     now = rows(LINES)
     t = time.perf_counter()
