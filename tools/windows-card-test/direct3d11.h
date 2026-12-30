@@ -48,5 +48,6 @@ direct3d11(HWND window)
                                         &place, 1);
       }
       must(window, "a frame", IDXGISwapChain_Present(frames, 1, 0));
+      must_be_blue(window);
    }
 }
