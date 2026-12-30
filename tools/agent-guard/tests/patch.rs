@@ -86,6 +86,8 @@ fn what_only_people_change_is_refused() {
         ("src/losos-app-machine/src/hold/tests.rs", "a test"),
         ("nixos/modules/losos-gpgkey.asc", "keys"),
         ("nixos/modules/flatpak-sandbox.nix", "a sandbox"),
+        ("nixos/pkgs/flatpak/runtime.nix", "a sandbox"),
+        ("nixos/modules/allocator.nix", "a sandbox"),
         ("nixos/patches/flatpak-sandbox.patch", "a sandbox"),
         ("src/.gitattributes", "developers' tools"),
         ("CLAUDE.md", "developers' tools"),
