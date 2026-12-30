@@ -114,6 +114,17 @@ in
   losos-eid-fetch = final.callPackage ./losos-eid-fetch.nix { };
   # Fetches the Epic Games Launcher, which no image may carry (docs/games-machine.md).
   losos-epic-fetch = final.callPackage ./losos-epic-fetch.nix { };
+  # Flatpak with a stricter sandbox around its apps (docs/flatpak-sandbox.md).
+  flatpak = final.callPackage ./flatpak-hardened.nix { inherit (prev) flatpak; };
+  # Xwayland for X11 apps, listening on its folder's socket alone. The abstract
+  # one, which has no folder, is every app's that has the network, and Flatpak
+  # keeps those from its apps with an error that makes an X11 app give up
+  # before it tries the other (docs/flatpak-sandbox.md).
+  xwayland-satellite = prev.xwayland-satellite.override {
+    xwayland = final.writeShellScriptBin "Xwayland" ''
+      exec ${final.lib.getExe prev.xwayland} "$@" -nolisten local
+    '';
+  };
   # Each Flatpak app in a libkrun machine of its own (docs/app-machines.md).
   losos-app-machine = callWithMold ./losos-app-machine.nix { };
   # The Agent's machine's channels to the desktop, both ends (docs/agent.md).

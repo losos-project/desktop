@@ -46,7 +46,10 @@ let
     };
 in
 {
-  imports = [ ./flathub-catalogue.nix ];
+  imports = [
+    ./flathub-catalogue.nix
+    ./flatpak-sandbox.nix
+  ];
 
   # Installs flatpak's D-Bus system helper, its polkit rules, the `flatpak`
   # system user and the /var/lib/flatpak/exports entries on XDG_DATA_DIRS. It
