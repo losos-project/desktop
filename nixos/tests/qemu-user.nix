@@ -2,7 +2,7 @@
 # machine of the OS's own that is handed a folder of the host's still starts and
 # can read it: sys-vpn its tunnel, the Tor gateway the edge and its state disk, the eID machine the eID
 # klient, and sys-bluetooth its pairings, which it also writes. Disks and
-# pairings an older LosOS left as root's or libvirt's are theirs.
+# pairings an older LosOS left as root's are theirs.
 #
 # What the machines do once they run is their own tests'; here each only has to
 # be started, which is when QEMU opens its folders and disks. sys-net is a
@@ -19,7 +19,7 @@
       ./sys-net-stand-in.nix
       ../modules/network.nix
       ../modules/adblock.nix
-      ../modules/libvirt.nix
+      ../modules/hypervisor.nix
       ../modules/service-machines.nix
       ../modules/busybox-guests.nix
       ../modules/busybox-host-kernel.nix

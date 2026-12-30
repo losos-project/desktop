@@ -3,8 +3,7 @@
 
 use losos_machine_leases::Leases;
 
-/// The XML namespace pm records a machine's label and template in (pm's
-/// libvirt plugin, `LABEL_NAMESPACE`).
+/// The XML namespace pm records a machine's label and template in.
 const PM_NAMESPACE: &str = "https://losos-project.github.io/xmlns/pm-machine/1";
 
 /// The template the LosOS boxes machine is made from (losos-boxes.nix),
@@ -63,12 +62,12 @@ pub struct Machine {
 /// Why a domain's XML could not be read.
 #[derive(Debug, thiserror::Error, miette::Diagnostic)]
 pub enum Error {
-    #[error("libvirt's domain XML does not parse")]
+    #[error("the machine's definition does not parse")]
     #[diagnostic(code(losos_machine_labels::xml))]
     Xml(#[from] roxmltree::Error),
 }
 
-/// Reads `xml`, a running domain's definition as libvirt gives its hooks.
+/// Reads `xml`, a running machine's definition as its unit gives it.
 pub fn read(xml: &str) -> Result<Machine, Error> {
     let doc = roxmltree::Document::parse(xml)?;
     let pm = doc

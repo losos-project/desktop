@@ -3,7 +3,7 @@
 An app from Flathub or FlatPark is someone else's code. So on a PC each one runs in a
 machine of its own: a [libkrun](https://github.com/containers/libkrun)
 machine that starts when the app is opened and ends when the app does. It
-has no disk image, no firmware and no login, and libvirt has no part in it.
+has no disk image, no firmware and no login, and does not appear among your [machines](hypervisor.md).
 
 `losos-app-machine` (`src/losos-app-machine`) makes these machines, and
 `nixos/modules/flatpak-apps.nix` puts it in the image.

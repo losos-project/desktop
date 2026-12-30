@@ -12,7 +12,7 @@
 # machine formats the first time.
 #
 # Nobody signs in to one: it has no password, no guest agent and no screen.
-# Its console is the serial port `virsh console` shows, for its journal.
+# Its console is its serial port, which its unit's journal has.
 {
   config,
   lib,

@@ -75,7 +75,7 @@ in
     createHome = false;
   };
 
-  # One network card on libvirt's `default` network, which reaches out
+  # One network card on the machines' network, which reaches out
   # through the host's NAT and so through the network machine when there is
   # one, as every machine does. networkd, as the other service machines
   # have: one card, one DHCP lease, nothing a person configures.
@@ -119,9 +119,8 @@ in
   };
 
   # perlless.nix, through service.nix, refuses Perl anywhere in the
-  # closure. Here it came with `derisk mcp`, when derisk linked libvirt
-  # for its machines and libvirt's Xen support carried syslinux's Perl
-  # scripts. derisk links no libvirt now (derisk-libvirt), so this may
+  # closure. Here it came with `derisk mcp`, when derisk linked a library
+  # that carried syslinux's Perl scripts. It links that no more, so this may
   # no longer be needed: dropping it is a change to try on its own,
   # with the machine's VM test.
   system.forbiddenDependenciesRegexes = lib.mkForce [ ];
