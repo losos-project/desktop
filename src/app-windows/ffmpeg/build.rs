@@ -28,6 +28,8 @@ fn main() {
         .allowlist_var("AV_.*|SWS_.*|AVERROR_.*|FF_THREAD_.*")
         .newtype_enum("AVPixelFormat|AVHWDeviceType|AVCodecID|AVColorRange")
         .layout_tests(false)
+        // FFmpeg's comments hold indented C, which `cargo test` would run as Rust.
+        .generate_comments(false)
         .generate()
         .expect("generating FFmpeg's bindings");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("ffmpeg.rs");
