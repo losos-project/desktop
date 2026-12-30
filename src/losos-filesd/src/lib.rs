@@ -9,14 +9,14 @@
 
 mod config;
 pub mod fstab;
+mod list;
 mod share;
 mod volume;
 
 pub use config::Config;
+pub use list::VolumeList;
 pub use share::{parse_url, Share};
-pub use volume::{
-    device_of, mount_name, mount_options, names, parse_blkid, valid_name, volume_line, Volume,
-};
+pub use volume::{mount_name, mount_options, parse_blkid, valid_name, Volume};
 
 /// Where each volume is mounted, by its name.
 pub const MEDIA: &str = "/media";

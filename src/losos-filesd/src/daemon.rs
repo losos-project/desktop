@@ -2,12 +2,13 @@
 //! powers the machine off once nothing has been here for a while.
 
 mod mounted;
+mod way;
 
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use losos_filesd::{Config, Share, EJECTED, MEDIA};
+use losos_filesd::{Config, Share, Volume, EJECTED, MEDIA};
 use miette::{IntoDiagnostic, Result};
 use tracing::info;
 
@@ -42,6 +43,8 @@ struct Daemon {
     mounted: BTreeMap<String, Mounted>,
     /// When each device was last tried, whether it mounted or not.
     tried: BTreeMap<String, Instant>,
+    /// The volumes that could not be mounted.
+    refused: Vec<Volume>,
     programs: Programs,
     /// Since when nothing has been here.
     idle_since: Instant,
@@ -61,11 +64,12 @@ pub fn daemon(config_path: &str) -> Result<()> {
     let mut daemon = Daemon {
         mounted: BTreeMap::new(),
         tried: BTreeMap::new(),
+        refused: Vec::new(),
         programs: Programs::new(&config.run),
         idle_since: Instant::now(),
         config,
     };
-    write_volumes(&daemon.mounted);
+    write_volumes(&daemon.mounted, &daemon.refused);
     loop {
         daemon.look();
         std::thread::sleep(TICK);
@@ -80,8 +84,7 @@ impl Daemon {
             .config
             .shares
             .as_deref()
-            .map(load_shares)
-            .unwrap_or_default();
+            .map_or_else(Default::default, load_shares);
         // A share is "present" as a device of its own name.
         present.extend(shares.iter().map(|s| format!("share:{}", s.name)));
 
@@ -89,7 +92,7 @@ impl Daemon {
         self.forget_gone(&present);
         let added = self.mount_new(&present, &shares);
         if released || added {
-            write_volumes(&self.mounted);
+            write_volumes(&self.mounted, &self.refused);
         }
 
         // The programs the configuration keeps running.
@@ -115,7 +118,9 @@ impl Daemon {
                 info!(device, name = m.name, "gone");
             }
         }
-        !gone.is_empty()
+        let refused = self.refused.len();
+        self.refused.retain(|v| present.contains(&v.device));
+        !gone.is_empty() || refused != self.refused.len()
     }
 
     /// Lets devices that left be tried again when they come back. One that
@@ -135,7 +140,7 @@ impl Daemon {
     }
 
     /// Mounts each device that has not been tried since it was plugged in,
-    /// and says whether any mounted.
+    /// and says whether the list of them changed.
     fn mount_new(&mut self, present: &[String], shares: &[Share]) -> bool {
         let mut changed = false;
         for device in present {
@@ -153,7 +158,11 @@ impl Daemon {
                 Mounted::share(device, share)
             } else {
                 let taken: Vec<String> = self.mounted.values().map(|m| m.name.clone()).collect();
-                Mounted::volume(device, &taken)
+                Mounted::volume(device, &taken).unwrap_or_else(|volume| {
+                    self.refused.push(volume);
+                    changed = true;
+                    None
+                })
             };
             if let Some(mounted) = mounted {
                 self.mounted.insert(device.clone(), mounted);

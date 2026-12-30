@@ -7,6 +7,8 @@
   # The machine, and the name its calls and its state start with.
   machine,
   kind,
+  # What else to let go of when another person comes to the screen.
+  leave ? ":",
   extraInputs ? [ ],
 }:
 
@@ -32,7 +34,7 @@ pkgs.writeShellApplication {
   ];
   text =
     builtins.replaceStrings
-      [ "@machine@" "@sftp@" "@list@" "@state@" ]
-      [ machine "${sftp}" "${kind}-list" "/run/losos-${kind}" ]
+      [ "@machine@" "@sftp@" "@list@" "@state@" "@leave@" ]
+      [ machine "${sftp}" "${kind}-list" "/run/losos-${kind}" leave ]
       (builtins.readFile ./losos-files-host.sh);
 }
