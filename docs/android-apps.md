@@ -11,7 +11,7 @@ makes a Pixel 10 Pro. It runs on x86-64 only, and it needs KVM.
 | | |
 | --- | --- |
 | The Pixel | Google's Android Emulator, a QEMU with KVM, as the person's user unit `android-app-support` |
-| Android | Android 17 (API level 37.2) with Google Play, in its 16 KB page size build, as a Pixel 10's kernel uses |
+| Android | Android 17 (API level 37.2) with Google Play, in its 4 KB page size build, which also runs apps whose native code was built before Android 15's 16 KB pages |
 | The device | Android Studio's Pixel 10 Pro profile: a 1280 by 2856 screen at 480 dpi, its buttons and sensors |
 | Each app's window | a scrcpy window onto a display of the Pixel's made for that app alone |
 | Sound | the emulator's own output, to the person's PipeWire |
@@ -23,7 +23,9 @@ lets a person download and use them and lets nobody hand them on, so the
 image does not carry them. Each person's setup downloads both from Google's
 own SDK repository, the same files Android Studio's SDK Manager fetches,
 and checks them against hashes the release pinned
-(`nixos/pkgs/android-app-support.nix`). Everything else is this
+(`nixos/pkgs/android-app-support.nix`). A Pixel set up before 30 December
+2026 has the 16 KB build and keeps it, because its storage was written with
+that page size. Everything else is this
 repository's and open source: the setup, the units, the libraries the
 emulator links, and the small program that lists the Pixel's apps.
 
