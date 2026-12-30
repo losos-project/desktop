@@ -118,7 +118,7 @@ in
               </filesystem>'') (shares machine)
           }${lib.optionalString machine.xhci ''
 
-            <controller type='usb' model='qemu-xhci'/>''}${
+            <controller type='usb' model='qemu-xhci' ports='15'/>''}${
             lib.optionalString (machine.stateSize != null) ''
 
               <disk type='file' device='disk'>
