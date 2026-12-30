@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Set up the container
-        run: tools/ci-setup cargo rustc gcc jq
+        run: tools/ci-setup cargo rustc gcc jq openssl unzip
       - name: Build the programs
         run: tools/android-app-trial/build kit test
       - name: Get the stores' lists
