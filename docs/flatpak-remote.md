@@ -95,7 +95,8 @@ working:
 The first one is not theory: the allocator's own C++ operators made Firefox
 stop at its start, so `hardened-malloc.nix` builds without them.
 `hardened-malloc.c` has what else apps needed: GLib's `free_sized` reaches the
-allocator the program uses, and a limit on a program's address space, which
+allocator the program uses, glibc's internal names such as `__libc_free`, which
+Chromium's code calls, reach the hardened one, and a limit on a program's address space, which
 the allocator reserves terabytes of, becomes one on the memory it can write.
 
 The report also counts the apps that are not protected, and why. What only

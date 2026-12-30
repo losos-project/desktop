@@ -1,5 +1,5 @@
 // What hardened_malloc needs besides its own code to be preloaded into every
-// app. hardened-malloc.nix adds it to util.c, which defines EXPORT.
+// app. hardened-malloc.nix adds it to h_malloc.c, which defines EXPORT.
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -21,6 +21,18 @@ EXPORT void free_aligned_sized(void *p, size_t alignment, size_t size) {
     (void)size;
     free(p);
 }
+
+// Chromium's code, which Spotify has as a library, calls glibc's allocator by
+// these names, also for memory that came from `malloc`. They are not looked
+// up: a program's own `malloc` may call them.
+#define LIBC_NAME(name)                                                        \
+    EXPORT __typeof__(name) __libc_##name __attribute__((alias(#name), copy(name)))
+
+LIBC_NAME(malloc);
+LIBC_NAME(calloc);
+LIBC_NAME(realloc);
+LIBC_NAME(memalign);
+LIBC_NAME(free);
 
 // GNOME's picture loaders limit their address space, of which hardened_malloc
 // reserves terabytes at its start. The same limit on the memory that can be
