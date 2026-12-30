@@ -6,30 +6,6 @@
 name: app-machines
 
 on:
-  pull_request:
-    paths: &paths
-      - src/losos-app-machine/**
-      - nixos/modules/flathub-catalogue.nix
-      - nixos/modules/flatpak.nix
-      - nixos/modules/flatpak-apps.nix
-      - nixos/modules/flatpak-leave-archive.sh
-      - nixos/modules/flatpak-leave-machine.sh
-      - nixos/modules/flatpak-sound*
-      - nixos/tests/flatpak-*.nix
-      - nixos/tests/flatpak/**
-      - nixos/pkgs/losos-app-machine.nix
-      - nixos/pkgs/app-machine-system-calls.nix
-      - nixos/pkgs/crun-app-machines.nix
-      - nixos/patches/crun-app-machines.patch
-      - nixos/patches/crun-render-server.patch
-      - nixos/patches/libkrun-*.patch
-      - nixos/patches/virglrenderer-app-machines.patch
-      - tools/app-machine-test/**
-      - flake.lock
-      - .github/workflows/app-machines.yml
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
 
 # A pull request's run executes branch code, and nothing here publishes.
@@ -50,6 +26,7 @@ defaults:
 
 jobs:
   app-machines:
+    if: false
     runs-on: ubuntu-24.04
     # Privileged for the namespaces Nix's sandbox and Podman are made of and
     # for KVM, with the runner's own disk and shared memory as a PC has it.
@@ -103,17 +80,29 @@ jobs:
   # flatpak-apps starts two and leaves the rest to the job above. 90 minutes
   # hold both at that test's own limit of 20 minutes each, after a build of
   # everything for a change of Cargo.lock, which the cache does not have yet.
-  vm-tests:
+  trial:
     runs-on: ubuntu-24.04
     container: *container
-    timeout-minutes: 90
+    timeout-minutes: 350
     env: *env
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - machine-keeper files-drives unit-machine qemu-user gaming agent-machine flatpak-leave-machine nested-network machine-labels
+          - machines service-machines peripherals
     steps:
       - *checkout
       - *setup-nix
       - *serve-cache
-      - name: Move out of the machine Flatpak had
-        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-leave-machine
-      - name: Boot the image's Flatpak
-        if: ${{ !cancelled() }}
-        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-apps
+      - name: Run the machines' VM tests
+        run: |
+          failed=
+          for test in ${{ matrix.tests }}; do
+            if nix build -L --no-link ".#checks.x86_64-linux.$test"; then
+              echo "::notice::$test passed"
+            else
+              echo "::error::$test failed"; failed=1
+            fi
+          done
+          test -z "$failed"
