@@ -105,3 +105,7 @@ $(tools/app-trial/build) try "$kit" /srv/app-trial 1 out org.gnome.Calculator
 
 It makes accounts named `apptrial0` and up, and empties them for each
 opening.
+
+Apps get their network from systemd-resolved and `/dev/net/tun`, as on a
+LosOS PC. If one of them doesn't work, app-trial stops at once: Discord, for
+example, shows no window without a network.
