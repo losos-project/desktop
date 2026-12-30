@@ -157,7 +157,7 @@ impl Stage {
             .stdout(Stdio::from(log.try_clone()?))
             .stderr(log)
             .spawn()?;
-        // It ends itself in 70 seconds at the latest.
+        // It ends itself in 90 seconds at the latest.
         while session.try_wait()?.is_none() && started.elapsed() < Duration::from_secs(120) {
             thread::sleep(Duration::from_millis(100));
         }

@@ -9,8 +9,8 @@ whole catalogue against the allocator without running anything
 
 ## What counts as opening
 
-An app works if it has a window with something drawn in it for five seconds in
-a row, within a minute of its start. That is all the test sees. It doesn't
+An app works if it has a window with something drawn in it for twenty seconds
+in a row, within a minute of its start. That is all the test sees. It doesn't
 click, sign in or open files.
 
 ## How the cause is found
