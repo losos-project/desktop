@@ -1,0 +1,100 @@
+diff --git a/src/devices/src/virtio/console/port.rs b/src/devices/src/virtio/console/port.rs
+index caae5bc..306558b 100644
+--- a/src/devices/src/virtio/console/port.rs
++++ b/src/devices/src/virtio/console/port.rs
+@@ -133,6 +133,7 @@ impl Port {
+             self.shutdown();
+         };
+ 
++        eprintln!("DBG start of port {} {:?}", self.port_id, self.name);
+         let input = self.input.as_ref().cloned();
+         let output = self.output.as_ref().cloned();
+ 
+@@ -170,6 +171,7 @@ impl Port {
+     }
+ 
+     pub fn shutdown(&mut self) {
++        eprintln!("DBG shutdown of port {} {:?}, active {}", self.port_id, self.name, matches!(self.state, PortState::Active { .. }));
+         if let PortState::Active {
+             stopfd,
+             stop,
+diff --git a/src/devices/src/virtio/console/port_io.rs b/src/devices/src/virtio/console/port_io.rs
+index be515ab..b494c86 100644
+--- a/src/devices/src/virtio/console/port_io.rs
++++ b/src/devices/src/virtio/console/port_io.rs
+@@ -209,7 +209,7 @@ impl PortOutput for PortOutputLog {
+         let mut start = 0;
+         for (i, ch) in self.buf.iter().cloned().enumerate() {
+             if ch == b'\n' {
+-                log::log!(target: PortOutputLog::LOG_TARGET, Level::Error, "{}", String::from_utf8_lossy(&self.buf[start..i]));
++                eprintln!("DBG guest {}", String::from_utf8_lossy(&self.buf[start..i]));
+                 start = i + 1;
+             }
+         }
+diff --git a/src/devices/src/virtio/console/process_tx.rs b/src/devices/src/virtio/console/process_tx.rs
+index d1c7f69..ef7b02c 100644
+--- a/src/devices/src/virtio/console/process_tx.rs
++++ b/src/devices/src/virtio/console/process_tx.rs
+@@ -14,8 +14,12 @@ pub(crate) fn process_tx(
+     output: Arc<Mutex<Box<dyn PortOutput + Send>>>,
+     stop: Arc<AtomicBool>,
+ ) {
++    let me = thread::current().id();
++    eprintln!("DBG {me:?} tx starts, {} waiting", queue.len(&mem));
++    let mut all = 0;
+     loop {
+         let Some(head) = pop_head_blocking(&mut queue, &mem, &interrupt, &stop) else {
++            eprintln!("DBG {me:?} tx ends, wrote {all}, {} waiting", queue.len(&mem));
+             return;
+         };
+ 
+@@ -33,7 +37,7 @@ pub(crate) fn process_tx(
+                     bytes_written += n;
+                 }
+                 Err(e) => {
+-                    log::error!("Failed to write output: {e}");
++                    eprintln!("DBG Failed to write output: {e}");
+                     if matches!(e, GuestMemoryError::IOError(e) if e.kind() == io::ErrorKind::BrokenPipe)
+                     {
+                         // Errors could conceivably be spurious. Broken
+@@ -45,6 +49,7 @@ pub(crate) fn process_tx(
+             }
+         }
+ 
++        all += bytes_written;
+         if bytes_written == 0 {
+             log::trace!("Tx Add used {bytes_written}");
+             queue.undo_pop();
+diff --git a/src/init_blob/init/init.c b/src/init_blob/init/init.c
+index ef95b60..87fe1df 100644
+--- a/src/init_blob/init/init.c
++++ b/src/init_blob/init/init.c
+@@ -1171,6 +1171,7 @@ static void wait_for_ports()
+     for (int i = 0; i < 120000 && count_ports() < wanted; i++) {
+         usleep(1000);
+     }
++    printf("DBG init: %d of %d ports have a name\n", count_ports(), wanted);
+     unsetenv("KRUN_PIPES");
+ }
+ 
+@@ -1211,14 +1212,20 @@ int setup_redirects()
+         if (port_name != NULL && strcmp(port_name, "krun-stdin\n") == 0) {
+             // if previous snprintf didn't fail, this one cannot fail either
+             snprintf(path, sizeof(path), "/dev/%s", port_identifier);
++            printf("DBG init: %s is %s", path, port_name);
++            fflush(stdout);
+             reopen_fd(STDIN_FILENO, path, O_RDONLY);
+         } else if (port_name != NULL &&
+                    strcmp(port_name, "krun-stdout\n") == 0) {
+             snprintf(path, sizeof(path), "/dev/%s", port_identifier);
++            printf("DBG init: %s is %s", path, port_name);
++            fflush(stdout);
+             reopen_fd(STDOUT_FILENO, path, O_WRONLY);
+         } else if (port_name != NULL &&
+                    strcmp(port_name, "krun-stderr\n") == 0) {
+             snprintf(path, sizeof(path), "/dev/%s", port_identifier);
++            printf("DBG init: %s is %s", path, port_name);
++            fflush(stdout);
+             reopen_fd(STDERR_FILENO, path, O_WRONLY);
+         }
+     }
