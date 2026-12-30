@@ -16,9 +16,6 @@ let
     table
     mark
     ;
-  libvirt = config.virtualisation.libvirtd.package;
-
-  libvirtNetwork = import ./libvirt-bridge.nix { inherit pkgs; };
 
   # Fenced by the kill switch before either is there, and gone with the mode.
   bridgeOf = {
@@ -106,56 +103,34 @@ in
 
     systemd.services.losos-schizo-network = lib.recursiveUpdate partOf {
       description = "Schizo mode's route to the Tor gateway";
-      requires = [
-        "losos-schizo-kill-switch.service"
-        "libvirt-defaults.service"
-      ]
-      ++ bridges;
-      after = [
-        "losos-schizo-kill-switch.service"
-        "libvirt-defaults.service"
-      ]
-      ++ bridges;
+      requires = [ "losos-schizo-kill-switch.service" ] ++ bridges;
+      after = [ "losos-schizo-kill-switch.service" ] ++ bridges;
       path = [
-        libvirt
         pkgs.iproute2
         pkgs.systemd
         pkgs.coreutils
-        pkgs.gnused
       ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      # Each network is defined from the image's definition every time, so
-      # an update that changes it is taken.
-      script = ''
-        ${builtins.readFile ./define-network.sh}
-        define_network ${libvirtNetwork inside.bridge inside.bridge}
-        define_network ${libvirtNetwork uplink.bridge uplink.bridge}
-        for name in ${inside.bridge} ${uplink.bridge}; do
-          [ "$(virsh -q net-info "$name" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$name"
-        done
+      # With the network machine there is nothing to do but have the bridges.
+      script =
+        if !standalone then
+          ":"
+        else
+          ''
+            ip -4 route replace default via ${inside.gateway} dev ${inside.bridge} table ${table}
+            ${rulesWith "del"}
+            ${rulesWith "add"}
 
-      ''
-      + lib.optionalString standalone ''
-        ip -4 route replace default via ${inside.gateway} dev ${inside.bridge} table ${table}
+            ${dnsOn}
+          '';
+      preStop = lib.optionalString standalone ''
+        ${dnsOff}
         ${rulesWith "del"}
-        ${rulesWith "add"}
-
-        ${dnsOn}
+        ip -4 route flush table ${table} || true
       '';
-      preStop =
-        lib.optionalString standalone ''
-          ${dnsOff}
-          ${rulesWith "del"}
-          ip -4 route flush table ${table} || true
-        ''
-        + ''
-          virsh -q net-destroy ${inside.bridge} || true
-          virsh -q net-destroy ${uplink.bridge} || true
-        '';
     };
   };
 }

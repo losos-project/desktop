@@ -9,7 +9,7 @@
 #   sys-files, the network and files machines (network-machines.nix).
 # - Anything else, a camera, a sound card, a printer, gets a disposable
 #   machine made when it is plugged in and destroyed when it is pulled
-#   out, from the templates in peripherals-disposables.nix. A sound card's
+#   out, from the template units in peripherals-disposables.nix. A sound card's
 #   is NixOS with Kicksecure's hardening and a sound server (nixos/guest/sound.nix),
 #   which the host's PipeWire plays to through a socket the router makes;
 #   a printer's is too, with CUPS (nixos/guest/printer.nix), which the
@@ -38,6 +38,7 @@ in
 {
   imports = [
     ./peripherals-router.nix
+    ./peripherals-disposables.nix
     ./peripherals-bluetooth.nix
     ./peripherals-printers.nix
     ./peripherals-sound.nix
@@ -82,8 +83,8 @@ in
     cid = 4110;
     # USB controllers: UHCI, OHCI, EHCI and xHCI, and USB4's.
     passthrough.pciClasses = [ "0x0c03" ];
-    # The host's while the machine is stopped, ports held by the router;
-    # libvirt takes them as it starts.
+    # The host's while the machine is stopped, ports held by the router; its
+    # unit takes them as it starts.
     passthrough.bindAtBoot = false;
   };
 

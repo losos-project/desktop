@@ -4833,6 +4833,7 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "losos-machines",
+ "losos-vm",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
@@ -4917,6 +4918,16 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "vsock",
+]
+
+[[package]]
+name = "losos-vm"
+version = "0.1.0"
+dependencies = [
+ "miette",
+ "rustix",
+ "serde_json",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
