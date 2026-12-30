@@ -65,7 +65,7 @@ impl Drop for Desk {
 fn the_app_starts_with_its_network_held_and_gets_it_when_shown() {
     let desk = Desk::new();
     let hold = Hold::new(&desk.person, &desk.app, &desk.instance).unwrap();
-    let kept = hold.keep(true);
+    let kept = hold.keep(true, None);
     let mut start = UnixStream::connect(desk.instance.socket(Port::Start)).unwrap();
     std::fs::write(desk.instance.pasta(), format!("{}\n", desk.pasta.id())).unwrap();
     assert_eq!(start.read(&mut [0]).unwrap(), 0);
@@ -82,7 +82,7 @@ fn an_app_that_ends_unseen_leaves_nothing_held() {
     let desk = Desk::new();
     let hold = Hold::new(&desk.person, &desk.app, &desk.instance).unwrap();
     std::fs::write(desk.instance.pasta(), format!("{}\n", desk.pasta.id())).unwrap();
-    let kept = hold.keep(true);
+    let kept = hold.keep(true, None);
     assert!(desk.comes_to(true));
     drop(kept);
     assert!(desk.comes_to(false));
@@ -95,7 +95,7 @@ fn a_launcher_that_was_killed_leaves_nothing_held() {
     let hold = Hold::new(&desk.person, &desk.app, &desk.instance).unwrap();
     std::fs::write(desk.instance.pasta(), format!("{}\n", desk.pasta.id())).unwrap();
     // As a kill has it: nothing is dropped.
-    std::mem::forget(hold.keep(true));
+    std::mem::forget(hold.keep(true, None));
     assert!(desk.comes_to(true));
     Kept::left_by(&desk.person, &desk.app, std::process::id());
     assert!(desk.comes_to(false));

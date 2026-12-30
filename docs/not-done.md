@@ -180,14 +180,16 @@ working part.
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
 - [Flatpak apps](flatpak-apps.md). The X server and waypipe of an app that
   uses X11 run outside of Flatpak's sandbox.
-- [App machines](app-machines.md). Apps in one draw on an AMD or Intel
-  graphics card, which no test does with a real one, and on the processor with
-  NVIDIA's own driver. Their windows are copied to the desktop, so Flathub
-  games run slower than they would without a machine, and they decode video on
-  the processor. Screen sharing and the camera don't work in them, because an
-  open file cannot cross into a machine. Apps leave the old Flatpak machine
-  by themselves only for administrators, because anyone else would get an
-  unexpected password dialog.
+- [App machines](app-machines.md). Apps in one find no devices on the local
+  network by themselves ([Finding
+  devices](flatpak-apps.md#finding-devices-on-the-network)). They draw on an
+  AMD or Intel graphics card, which no test does with a real one, and on the
+  processor with NVIDIA's own driver. Their windows are copied to the desktop,
+  so Flathub games run slower than they would without a machine, and they
+  decode video on the processor. Screen sharing and the camera don't work in
+  them, because an open file cannot cross into a machine. Apps leave the old
+  Flatpak machine by themselves only for administrators, because anyone else
+  would get an unexpected password dialog.
 - [Folders for Flatpak apps](flatpak-folders.md). The question has been seen
   with the GTK portal backend itself, and a VM test sends one through the
   portal machine, but nobody has seen it on a real PC. An app cannot hand a file from such a folder to a portal. The

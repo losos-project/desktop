@@ -128,7 +128,7 @@ impl<'a> Machine<'a> {
             .spawn()
             .into_diagnostic()
             .wrap_err("starting Podman")?;
-        let hold = hold.map(|hold| hold.keep(network));
+        let hold = hold.map(|hold| hold.keep(network, None));
         let status = podman.wait().into_diagnostic();
         drop(hold);
         status
