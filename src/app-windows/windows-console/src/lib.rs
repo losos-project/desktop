@@ -36,8 +36,7 @@ mod sys {
         // returns null when there is none.
         let hwnd = unsafe { GetConsoleWindow() };
         // HWND values fit in 32 bits, which is how the window list names them.
-        #[allow(clippy::cast_possible_truncation)]
-        let id = hwnd as usize as u32;
+        let id = u32::try_from(hwnd.addr() & 0xffff_ffff).ok()?;
         (id != 0).then_some(id)
     }
 

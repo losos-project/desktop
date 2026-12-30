@@ -18,6 +18,9 @@
 //! macOS asks the person once to allow Screen Recording and Accessibility
 //! for it; until then a client is told what is missing (`Welcome::missing`).
 
+// Tested on any system.
+#[cfg(any(target_os = "macos", test))]
+mod annex_b;
 #[cfg(target_os = "macos")]
 mod apps;
 #[cfg(target_os = "macos")]

@@ -2,17 +2,11 @@
   "src/app-windows/server/src/capture/encoder.rs": {
     "open-field": 2
   },
-  "src/app-windows/server/src/capture/encoder/sink.rs": {
-    "open-field": 6
-  },
   "src/app-windows/server/src/capture/kinds.rs": {
     "inline-test": 1
   },
   "src/app-windows/server/src/capture/list.rs": {
     "open-field": 8
-  },
-  "src/app-windows/server/src/capture/shareable.rs": {
-    "open-field": 2
   },
   "src/app-windows/server/src/capture/stream.rs": {
     "open-field": 6

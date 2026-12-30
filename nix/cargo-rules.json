@@ -56,24 +56,10 @@
       "constant": 2
     },
     "src/app-windows/client/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
     },
     "src/app-windows/client/src/apps.rs": {
       "free-function": 4
-    },
-    "src/app-windows/client/src/decode.rs": {
-      "allow-attribute": 1,
-      "free-function": 1,
-      "unsafe-code": 6
-    },
-    "src/app-windows/client/src/decode/convert.rs": {
-      "constant": 1,
-      "unsafe-code": 2
-    },
-    "src/app-windows/client/src/decode/open.rs": {
-      "free-function": 1,
-      "unsafe-code": 3
     },
     "src/app-windows/client/src/derisk.rs": {
       "free-function": 3,
@@ -228,50 +214,30 @@
       "free-function": 1
     },
     "src/app-windows/server/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
     },
     "src/app-windows/server/src/apps.rs": {
-      "allow-attribute": 2,
+      "allow-attribute": 1,
       "constant": 3,
-      "free-function": 12,
-      "unsafe-code": 6
+      "free-function": 9
     },
     "src/app-windows/server/src/ax.rs": {
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "unsafe-code": 11
+      "free-function": 4
     },
     "src/app-windows/server/src/ax/menu.rs": {
-      "free-function": 4,
-      "unsafe-code": 3
+      "free-function": 4
     },
     "src/app-windows/server/src/capture.rs": {
       "constant": 2,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "unsafe-code": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "src/app-windows/server/src/capture/backoff.rs": {
       "constant": 2
     },
     "src/app-windows/server/src/capture/encoder.rs": {
       "constant": 1,
-      "free-function": 1,
-      "unsafe-code": 6
-    },
-    "src/app-windows/server/src/capture/encoder/annex_b.rs": {
-      "constant": 1,
-      "free-function": 1,
-      "unsafe-code": 9
-    },
-    "src/app-windows/server/src/capture/encoder/session.rs": {
-      "free-function": 2,
-      "unsafe-code": 6
-    },
-    "src/app-windows/server/src/capture/encoder/sink.rs": {
-      "free-function": 1,
-      "unsafe-code": 4
+      "free-function": 1
     },
     "src/app-windows/server/src/capture/kinds.rs": {
       "constant": 1,
@@ -279,30 +245,20 @@
       "short-name": 1
     },
     "src/app-windows/server/src/capture/list.rs": {
-      "free-function": 3,
-      "unsafe-code": 6
-    },
-    "src/app-windows/server/src/capture/output.rs": {
-      "unsafe-code": 1
+      "free-function": 2
     },
     "src/app-windows/server/src/capture/output/pictures.rs": {
       "constant": 4,
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "unsafe-code": 4
+      "long-doc-comment": 1
     },
     "src/app-windows/server/src/capture/screenshot.rs": {
-      "long-doc-comment": 1,
-      "unsafe-code": 2
+      "long-doc-comment": 1
     },
     "src/app-windows/server/src/capture/shareable.rs": {
-      "free-function": 2,
-      "unsafe-code": 8
+      "free-function": 2
     },
     "src/app-windows/server/src/capture/stream.rs": {
-      "allow-attribute": 1,
-      "free-function": 6,
-      "unsafe-code": 4
+      "free-function": 5
     },
     "src/app-windows/server/src/capture/windows.rs": {
       "constant": 1,
@@ -312,12 +268,10 @@
       "free-function": 2
     },
     "src/app-windows/server/src/input/keyboard.rs": {
-      "free-function": 3,
-      "unsafe-code": 2
+      "free-function": 3
     },
     "src/app-windows/server/src/input/permissions.rs": {
-      "free-function": 2,
-      "unsafe-code": 2
+      "free-function": 2
     },
     "src/app-windows/server/src/input/pointer.rs": {
       "constant": 1,
@@ -339,13 +293,10 @@
       "free-function": 3
     },
     "src/app-windows/windows-console/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
     },
     "src/app-windows/windows-console/src/lib.rs": {
-      "allow-attribute": 1,
-      "free-function": 4,
-      "unsafe-code": 2
+      "free-function": 4
     },
     "src/app-windows/windows-server/Cargo.toml": {
       "no-std": 1

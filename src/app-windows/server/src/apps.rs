@@ -1,20 +1,16 @@
 //! The Mac's apps: which are installed, their icons, starting and bringing
-//! them forward, and the clipboard they share.
+//! them forward.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use app_windows_protocol::AppInfo;
 use base64::Engine;
-use objc2::rc::Retained;
-use objc2::AllocAnyThread;
-use objc2_app_kit::{
-    NSApplicationActivationOptions, NSBitmapImageFileType, NSBitmapImageRep, NSPasteboard,
-    NSPasteboardTypeString, NSRunningApplication, NSWorkspace,
-};
-use objc2_application_services::AXUIElement;
-use objc2_core_foundation::{CFBoolean, CFRunLoop, CFString, CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSBundle, NSDictionary, NSProcessInfo, NSString};
+use macos_calls::accessibility::Element;
+use macos_calls::app_kit::Icon;
+use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+use objc2_core_foundation::CFRunLoop;
+use objc2_foundation::{NSBundle, NSProcessInfo, NSString};
 
 /// This program's own bundle identifier, whose windows (it has none) and
 /// whose entry in the app list are left out.
@@ -97,21 +93,8 @@ fn describe(path: &Path) -> Option<AppInfo> {
 
 /// An app's icon as Finder shows it, as a base64 PNG.
 fn icon(path: &Path) -> Option<String> {
-    let workspace = NSWorkspace::sharedWorkspace();
-    let image = workspace.iconForFile(&NSString::from_str(path.to_str()?));
-    let mut rect = CGRect {
-        origin: CGPoint { x: 0.0, y: 0.0 },
-        size: CGSize {
-            width: ICON,
-            height: ICON,
-        },
-    };
-    let cg = unsafe { image.CGImageForProposedRect_context_hints(&raw mut rect, None, None) }?;
-    let rep = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), &cg);
-    let png = unsafe {
-        rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
-    }?;
-    Some(base64::engine::general_purpose::STANDARD.encode(png.to_vec()))
+    let png = Icon::png(path.to_str()?, ICON)?;
+    Some(base64::engine::general_purpose::STANDARD.encode(png))
 }
 
 /// The bundle identifier of a running process, or `None` for one that is
@@ -144,10 +127,7 @@ pub fn activate(pid: i32) {
         #[allow(deprecated)]
         app.activateWithOptions(NSApplicationActivationOptions::ActivateIgnoringOtherApps);
     }
-    let element = unsafe { AXUIElement::new_application(pid) };
-    unsafe {
-        element.set_attribute_value(&CFString::from_str("AXFrontmost"), CFBoolean::new(true))
-    };
+    Element::application(pid).set_flag("AXFrontmost", true);
 }
 
 pub fn computer_name() -> String {
@@ -173,24 +153,7 @@ pub fn system_version() -> String {
     }
 }
 
-/// The clipboard's text and its change count, which goes up with every
-/// change anyone makes.
-pub fn clipboard() -> (isize, Option<String>) {
-    let board = NSPasteboard::generalPasteboard();
-    let text = unsafe { board.stringForType(NSPasteboardTypeString) }.map(|s| s.to_string());
-    (board.changeCount(), text)
-}
-
-pub fn set_clipboard(text: &str) {
-    let board = NSPasteboard::generalPasteboard();
-    board.clearContents();
-    unsafe { board.setString_forType(&NSString::from_str(text), NSPasteboardTypeString) };
-}
-
 /// Runs the main thread's run loop, forever.
 pub fn run_main_loop() {
     CFRunLoop::run();
 }
-
-#[allow(dead_code)]
-fn _unused(_: Retained<NSString>) {}

@@ -20,12 +20,12 @@ mod list;
 mod output;
 mod screenshot;
 mod shareable;
+mod sink;
 mod stream;
 mod streams;
 mod windows;
 
 use std::collections::HashMap;
-use std::ptr;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -43,15 +43,6 @@ const TICK: Duration = Duration::from_millis(100);
 
 /// The most pictures a second any window sends.
 const FPS: i32 = 60;
-
-/// A CoreFoundation object as the Foundation class it is toll-free bridged
-/// with.
-fn toll_free<C: ?Sized, F>(cf: &C) -> &F {
-    // SAFETY: only used between toll-free bridged pairs (CFString and
-    // NSString, CFDictionary and NSDictionary, CFArray and NSArray), which
-    // are the same object.
-    unsafe { &*ptr::from_ref(cf).cast::<F>() }
-}
 
 /// The window thread: forever, the window list, its changes, the streams.
 pub fn track(hub: &Arc<Hub>) {
