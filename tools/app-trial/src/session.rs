@@ -69,14 +69,16 @@ pub struct Watch {
 }
 
 impl Watch {
-    /// How long an app has. A first start may download things.
+    /// How long an app has: a minute, as a first start may download things,
+    /// and then the time its window has to be there.
     const fn patience() -> Duration {
-        Duration::from_secs(60)
+        Duration::from_secs(80)
     }
 
-    /// How long its window has to be there.
+    /// How long its window has to be there. An app's start screen can stay for
+    /// ten seconds, and the app still end after it.
     const fn proof() -> Duration {
-        Duration::from_secs(5)
+        Duration::from_secs(20)
     }
 
     /// How long an app may be without a window after what started it has
