@@ -36,6 +36,9 @@ in
   # its own, and what the Flatpak machine had comes to the host once, after
   # an offline sign-in too (flatpak-apps.nix).
   flatpak-apps = run ./flatpak-apps.nix;
+  # The same app with no machine around it: what Flatpak's sandbox refuses
+  # (flatpak-sandbox.nix).
+  flatpak-sandbox = run ./flatpak-sandbox.nix;
   # Flathub and FlatPark remotes at boot, Flathub first, catalogues apart
   # (flatpak.nix).
   flatpak-remotes = run ./flatpak-remotes.nix;
