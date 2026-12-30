@@ -14,6 +14,8 @@
 #   and Google's listed SHA-1 confirms the download before the pin moves.
 #   The system image beside it stays a hand decision: a new Android
 #   version changes what runs, and is not a bump.
+# - the image ci.yml's jobs run in, ghcr.io/losos-project/common, to the
+#   digest its `latest` names, which that repository builds from its main.
 #
 # Pins left deliberate, not touched here: shim-signed's Fedora build,
 # reims' chosen commit, and the losos client, which the losos
@@ -101,6 +103,21 @@ if [ -n "$latest" ]; then
   fi
 else
   echo "::warning::Google's repository XML did not name an emulator revision; it stays at $pinned" >&2
+fi
+
+echo "Checking the image ci.yml runs in" >&2
+file=.github/workflows/ci.yml
+image=losos-project/common
+pinned=$(sed -n "s|.*ghcr\.io/$image:latest@\(sha256:[0-9a-f]\{64\}\)$|\1|p" "$file")
+token=$(curl -fsSL "https://ghcr.io/token?scope=repository:$image:pull" | jq -er .token) || token=
+latest=$(curl -fsSIL "https://ghcr.io/v2/$image/manifests/latest" -H "Authorization: Bearer $token" \
+  -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json" |
+  tr -d '\r' | sed -n 's/^docker-content-digest: *\(sha256:[0-9a-f]\{64\}\)$/\1/Ip') || latest=
+if [ -z "$latest" ] || [ -z "$pinned" ]; then
+  echo "::warning::GHCR did not name the digest of $image, or $file does not; it stays at ${pinned:-none}" >&2
+elif [ "$latest" != "$pinned" ]; then
+  sed -i "s|$pinned|$latest|" "$file"
+  echo "- \`$file\`: ghcr.io/$image ${pinned:0:19} to ${latest:0:19}" >> "$summary"
 fi
 
 cat "$summary"

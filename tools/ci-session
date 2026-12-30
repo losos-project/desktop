@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Run a command in LosOS's CI image as a person signed in to a LosOS PC. The
+# image has root alone and no init, and app support is tested as people use
+# it: from an account of their own, with systemd's user manager, a session
+# bus, a journal, subordinate IDs, sudo and an open /dev/kvm.
+#
+#   tools/ci-setup --nix ...        first, in a privileged container
+#   tools/ci-session COMMAND...
+#
+# The checkout and $RUNNER_TEMP become the person's. Everything started here
+# stays up for the job's later steps, and a second call uses it.
+#
+# `systemd-journald`, the user manager and the Nix daemon are the only
+# services: nothing here is a booted system, and what needs one belongs in a
+# VM test (nixos/tests).
+set -euo pipefail
+
+[ $# -gt 0 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
+name=person uid=1001
+home=/home/$name runtime=/run/user/$uid
+programs=/nix/var/nix/profiles/default/bin
+host=
+if [ -d /host ]; then host=/host; fi
+
+as_person() {
+  # The image's LD_LIBRARY_PATH is for the runner's own node. A program of
+  # the flake's nixpkgs has another glibc, and breaks on the image's.
+  env -u LD_LIBRARY_PATH -u XDG_CACHE_HOME -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME \
+    HOME="$home" USER="$name" LOGNAME="$name" NIX_REMOTE=daemon \
+    PATH="/run/wrappers/bin:$PATH" XDG_RUNTIME_DIR="$runtime" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus" \
+    "$programs/setpriv" --reuid "$uid" --regid "$uid" --init-groups -- "$@"
+}
+
+start() {
+  umask 022
+  nix profile add --option extra-substituters "" \
+    nixpkgs#systemd nixpkgs#dbus nixpkgs#shadow nixpkgs#util-linux nixpkgs#procps nixpkgs#kmod
+  local systemd dbus cgroup own tool
+  systemd=$(dirname "$(dirname "$(realpath "$programs/systemctl")")")
+  dbus=$(dirname "$(dirname "$(realpath "$programs/dbus-daemon")")")
+
+  # The account, which may read the journal, as an administrator's does.
+  echo "$name:x:$uid:$uid::$home:/bin/bash" >> /etc/passwd
+  printf '%s\n' "$name:x:$uid:" "systemd-journal:x:62:$name" >> /etc/group
+  echo "$name ALL=(ALL:ALL) NOPASSWD: ALL" >> /etc/sudoers # as the runner's user has
+  echo "$name:100000:65536" | tee /etc/subuid > /etc/subgid
+  install -d -m 0755 /run/user /run/systemd/system
+  install -d -m 2755 -g systemd-journal /var/log/journal
+  install -d -m 1777 /var/tmp /tmp/.X11-unix
+  # On the runner's own disk: Podman's layers cannot lie on the container's.
+  install -d -m 0700 -o "$uid" -g "$uid" "$home" "$runtime" ${host:+"$host$home"}
+  [ -z "$host" ] || mount --bind "$host$home" "$home"
+  mount --make-rshared / # as systemd makes it
+  for tool in newuidmap newgidmap fusermount3; do
+    [ ! -e "$programs/$tool" ] || install -m 4755 "$(realpath "$programs/$tool")" "/run/wrappers/bin/$tool"
+  done
+  chown -R "$uid:$uid" "$GITHUB_WORKSPACE" "${RUNNER_TEMP:?}"
+
+  # What udev opens to every account.
+  for tool in /dev/kvm /dev/fuse /dev/net/tun; do
+    [ ! -e "$tool" ] || chmod 0666 "$tool"
+  done
+
+  mkdir -p /etc/dbus-1
+  # Without the line by which it includes the file it is copied to.
+  sed '/>\/etc\/dbus-1\/session\.conf</d' "$dbus/share/dbus-1/session.conf" > /etc/dbus-1/session.conf
+  systemd-machine-id-setup 2> /dev/null
+  nohup "$systemd/lib/systemd/systemd-journald" > /dev/null 2>&1 &
+  nohup nix daemon > "$RUNNER_TEMP/nix-daemon.log" 2>&1 &
+
+  # A cgroup of the person's own, as logind delegates one, and named so,
+  # since the journal tells units by it. A cgroup with processes in it can
+  # hand no controller down, so the job's move aside.
+  cgroup=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+  own=$cgroup/user.slice/user-$uid.slice/user@$uid.service
+  mkdir -p "$cgroup/init.scope" "$own/steps"
+  while read -r tool; do
+    { echo "$tool" > "$cgroup/init.scope/cgroup.procs"; } 2> /dev/null || true # it ended
+  done < "$cgroup/cgroup.procs"
+  for tool in $(cat "$cgroup/cgroup.controllers"); do
+    echo "+$tool" | tee "$cgroup"{,/user.slice,"/user.slice/user-$uid.slice"}/cgroup.subtree_control > /dev/null
+  done
+  chown "$uid:$uid" "$own"{,/steps} "$own"{,/steps}/cgroup.{procs,threads,subtree_control}
+  echo "$own/steps/cgroup.procs" > /run/person-steps
+  (
+    echo "$BASHPID" > "$own/cgroup.procs"
+    # Nix's systemd does not look for its own units; the empty end is the
+    # folders a person's units are in.
+    export SYSTEMD_UNIT_PATH="$systemd/example/systemd/user:$dbus/etc/systemd/user:"
+    as_person nohup "$systemd/lib/systemd/systemd" --user > "$RUNNER_TEMP/user-manager.log" 2>&1
+  ) &
+  for _ in $(seq 30); do
+    if [ -S "$runtime/bus" ] && as_person systemctl --user is-system-running > /dev/null; then
+      journalctl --flush
+      # Its own has systemd's programs alone; Ubuntu's has the distribution's.
+      as_person systemctl --user import-environment PATH
+      return
+    fi
+    sleep 1
+  done
+  cat "$RUNNER_TEMP/user-manager.log"
+  as_person systemctl --user --no-pager --failed || true
+  echo "::error::The person's user manager did not start."
+  exit 1
+}
+
+[ -d "$home" ] || start
+# In the person's own cgroup, out of which their user manager may move it.
+echo "$$" > "$(cat /run/person-steps)"
+as_person "$@"

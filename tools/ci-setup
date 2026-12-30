@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Set up a CI job in LosOS's CI image, ghcr.io/losos-project/common, which has
+# Nix, git, curl and little else (losos-project/common, ci/README.md).
+#
+#   tools/ci-setup jq gnupg         add these programs of the image's nixpkgs
+#   tools/ci-setup --nix jq         and make Nix ready to build the flake
+#
+# --nix is for a privileged container with the runner's own disk at /host. A
+# build then runs as on a PC with Nix installed: in Nix's sandbox, as a build
+# user that sees neither the job's environment nor its files, with the
+# runner's KVM. `sudo` works as it does for the runner's user, since tools/
+# call it, which people run too. NIX_CACHE_URL and NIX_CACHE_PUBLIC_KEY name a
+# cache to read beside cache.nixos.org (proxy/serve.ts, tools/ci-serve-cache).
+#
+# The programs come before the job notes what is in the store, so nothing
+# here goes to the project's cache.
+set -euo pipefail
+
+[ "$(cat /etc/losos-ci-image 2> /dev/null)" = losos-project/common ] ||
+  { echo "ci-setup: this is not LosOS's CI image, and nothing else is set up here" >&2; exit 1; }
+# For a step's `with:`, where the runner.temp of a job in a container is the
+# runner's own path.
+echo "CI_TEMP=${RUNNER_TEMP:-/tmp}" >> "${GITHUB_ENV:-/dev/null}"
+
+builds=
+if [ "${1:-}" = --nix ]; then builds=1; shift; fi
+
+if [ -n "$builds" ]; then
+  [ -w /sys ] || { echo "ci-setup: --nix needs a privileged container" >&2; exit 1; }
+
+  # What GitHub ships on the runner and no job here uses, some 40 GB. The
+  # container's own files are on the same disk. The tool cache is mounted in
+  # the container, so only what is in it goes. Never on a person's PC.
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    for unused in usr/share/dotnet usr/local/lib/android opt/ghc usr/local/.ghcup \
+      usr/share/swift usr/local/share/boost usr/local/share/powershell; do
+      rm -rf "/host/${unused:?}"
+    done
+    if [ -d /host/opt/hostedtoolcache ]; then
+      find /host/opt/hostedtoolcache -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+    fi
+  fi
+
+  # The image has root alone. Nix gives each build a user of this group.
+  if ! grep -q '^nixbld:' /etc/group; then
+    members=$(printf 'nixbld%d,' $(seq 32))
+    cp --remove-destination "$(realpath /etc/passwd)" /etc/passwd
+    chmod 0644 /etc/passwd /etc/group
+    echo "nixbld:x:30000:${members%,}" >> /etc/group
+    for n in $(seq 32); do
+      echo "nixbld$n:x:$((30000 + n)):30000:Nix build user $n:/var/empty:/bin/false" >> /etc/passwd
+    done
+  fi
+
+  # Ubuntu 24.04's AppArmor stops unprivileged processes making user
+  # namespaces, and a Nix build user is one. The image's systemd-repart runs
+  # under `unshare --map-root-user` (nixos/modules/image.nix).
+  apparmor=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+  if [ -e "$apparmor" ]; then echo 0 > "$apparmor"; fi
+  features="nixos-test benchmark big-parallel"
+  if [ -e /dev/kvm ]; then
+    chmod 0666 /dev/kvm
+    features="$features kvm"
+  fi
+  {
+    echo "sandbox = true"
+    echo "sandbox-fallback = false"
+    echo "filter-syscalls = true"
+    echo "build-users-group = nixbld"
+    echo "system-features = $features"
+    if [ -n "${NIX_CACHE_URL:-}" ] && [ -n "${NIX_CACHE_PUBLIC_KEY:-}" ]; then
+      echo "extra-substituters = $NIX_CACHE_URL"
+      echo "extra-trusted-public-keys = $NIX_CACHE_PUBLIC_KEY"
+    fi
+  } >> /etc/nix/nix.conf
+  df -h /
+
+  # A program in the store cannot be setuid, so sudo is copied out of it.
+  sudo=$(nix build --no-link --print-out-paths --option extra-substituters "" "nixpkgs#sudo^out")
+  pam=$(nix build --no-link --print-out-paths --option extra-substituters "" "nixpkgs#linux-pam^out")
+  mkdir -p /run/wrappers/bin /etc/pam.d
+  install -m 4755 "$sudo/bin/sudo" /run/wrappers/bin/sudo
+  printf "%s sufficient $pam/lib/security/pam_permit.so\n" auth account session > /etc/pam.d/sudo
+  printf '%s\n' 'Defaults !env_reset' 'root ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers
+  chmod 0440 /etc/sudoers
+  echo /run/wrappers/bin >> "${GITHUB_PATH:-/dev/null}"
+fi
+
+if [ $# -gt 0 ]; then
+  # cache.nixos.org alone: the project's cache is not up yet.
+  nix profile add --option extra-substituters "" "${@/#/nixpkgs#}"
+fi
