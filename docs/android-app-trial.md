@@ -16,7 +16,8 @@ work.
    [`android-app-support`](android-apps.md) and opens its apps one after the
    other, each in its own window. It keeps a picture of each.
 4. The last job puts the results together: `report.md` for people, and
-   `apps.json` for the Store.
+   `apps.json` for the Store. On main,
+   [`app-results.yml`](app-trial.md#what-the-store-shows) then publishes it.
 
 An app works if it shows a window with something in it for five seconds, within
 a minute of being opened. Something means that at least one pixel in a thousand
