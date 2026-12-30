@@ -10,12 +10,12 @@ use std::thread;
 use std::time::Duration;
 
 use crossbeam_channel::{bounded, select, tick, unbounded, Receiver, Sender};
-use tracing::{info, warn};
+use tracing::warn;
 
 use super::bluetooth::Bluetooth;
 use super::bluetoothctl::{bluetoothctl, control_socket};
 use super::usb_machine::{bound_to_vfio, controllers, listen_to_usb_machine};
-use super::{Config, Msg, Router, Source, DISPOSABLE};
+use super::{Config, Msg, Router, Source};
 use crate::control::Callers;
 use crate::guest::Report;
 use crate::keep::mounted_disks;
@@ -90,8 +90,8 @@ fn hear_kernel(kernel: uevent::Socket, ports: Ports) -> Receiver<Msg> {
                 let Some(name) = ev.usb_device() else {
                     continue;
                 };
-                // Before the router hears of it, which may be a minute with
-                // libvirt: whatever comes next into that port waits for it.
+                // Before the router hears of it, which may be a while with
+                // a machine: whatever comes next into that port waits for it.
                 if ev.get("ACTION") == "remove" {
                     ports.gone(name);
                 }
@@ -145,11 +145,8 @@ impl Router {
             // Anyone signed in may look in, as at the control socket.
             fs::set_permissions(&bridge.dir, fs::Permissions::from_mode(0o755))?;
         }
-        for name in machines::running(DISPOSABLE).unwrap_or_default() {
-            info!(machine = %name, "destroying a disposable machine left from before");
-            let _ = machines::destroy(&name);
-        }
-        Ok(())
+        // None left is no failure of systemctl's.
+        machines::end_disposable(None)
     }
 
     /// Answers the control socket, each caller on a thread of its own.

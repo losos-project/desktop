@@ -12,7 +12,6 @@
     machine = "10.139.0.1";
     host = "10.139.0.2";
     bridge = "losos-up0";
-    libvirt = "losos-up";
     mac = "52:54:00:4c:1e:01";
     link = "up0";
   };
@@ -24,7 +23,6 @@
     host = "10.139.1.1";
     machine = "10.139.1.2";
     bridge = "losos-wan0";
-    libvirt = "losos-wan";
     mac = "52:54:00:4c:1e:02";
     link = "wan0";
     # The routing table the host's own network cards' routes go in, so the
@@ -55,7 +53,7 @@
   };
   # virbr0, where every other machine is (machine-networks.nix): the first
   # three numbers of its addresses, a /24 with the host at .1. Not libvirt's
-  # own 192.168.122.0/24, which LosOS as a machine of virt-manager's or GNOME
+  # 192.168.122.0/24, which LosOS as a machine of virt-manager's or GNOME
   # Boxes' gets its own network from, with its router at 192.168.122.1.
   machines = "10.139.122";
   # The network shares machine (shares-machine.nix), on the host's link

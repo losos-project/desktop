@@ -1,6 +1,6 @@
-//! The gaming machine's libvirt definition.
+//! The gaming machine's definition, in libvirt's XML, which every definition is in.
 //!
-//! A Windows PC as close to the person's own as libvirt makes it, because
+//! A Windows PC as close to the person's own as QEMU makes it, because
 //! the games it is for check: their anti-cheat looks for signs of a virtual
 //! machine and some refuse to start in one (docs/gaming-machine.md says
 //! which signs remain). So KVM hides its signature, Hyper-V's vendor ID is
@@ -21,15 +21,15 @@ mod xml;
 
 pub use xml::xml;
 
-/// The domain's name, and what `virsh` calls it.
+/// The machine's name.
 pub const NAME: &str = "gaming";
-/// Its disk, a qcow2 volume in libvirt's `default` pool.
+/// Its disk, a qcow2 image among the machines' disks.
 pub const DISK: &str = "losos-gaming.qcow2";
 /// The XML namespace of what this program records in its `<metadata>`.
 pub const NAMESPACE: &str = "https://losos-project.github.io/xmlns/gaming-machine/1";
 /// OVMF built for Secure Boot, and the variables it starts from, with
 /// Microsoft's keys enrolled (gaming.nix links both from nixpkgs'
-/// `OVMFFull`). Named here rather than chosen by libvirt from QEMU's own
+/// `OVMFFull`). Named here rather than taken from QEMU's own
 /// firmware, none of which has the keys Windows' boot loader is signed
 /// with.
 pub const FIRMWARE: &str = "/etc/losos-gaming/OVMF_CODE.fd";
@@ -137,8 +137,7 @@ pub struct Input {
 }
 
 /// What a previous definition recorded: its system, its screen and
-/// whether it is still installing, from
-/// `virsh metadata gaming <NAMESPACE>`.
+/// whether it is still installing.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Recorded {
     pub os: Option<Os>,
@@ -146,7 +145,11 @@ pub struct Recorded {
     pub installing: Option<bool>,
 }
 
-pub fn recorded(metadata: &str) -> Recorded {
+/// What the definition `kept` recorded.
+#[must_use]
+pub fn recorded(kept: &str) -> Recorded {
+    let own = kept.split("<gaming:machine").nth(1).unwrap_or_default();
+    let metadata = own.split('>').next().unwrap_or_default();
     let attr = |name: &str| {
         let start = metadata
             .find(&format!(" {name}='"))

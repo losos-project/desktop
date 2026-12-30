@@ -1,26 +1,32 @@
-# A sys-net that boots nothing, for tests of what the host does around it.
-{ lib, pkgs, ... }:
+# A sys-net that boots nothing, for tests of what the host does around it: its
+# unit (service-machine-unit.nix) with a QEMU that has a monitor, and ports for
+# cards to be plugged into. PCI Express's own hotplug lets a card go without a
+# guest to agree.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
-  # sys-net as libvirt sees it: a machine with nothing to boot, for its
-  # cards to be plugged into.
-  systemd.services.losos-service-machine-sys-net = {
-    script = lib.mkForce ''
-      # What the real one would find in its share as it starts.
-      cp /run/losos-net/vpn /run/sys-net-found 2>/dev/null || true
-      virsh -q domstate sys-net 2>/dev/null | grep -qx running ||
-        virsh -q create ${pkgs.writeText "sys-net.xml" ''
-          <domain type='qemu'>
-            <name>sys-net</name>
-            <memory unit='MiB'>32</memory>
-            <os><type arch='x86_64' machine='pc'>hvm</type></os>
-            <!-- Without it QEMU plugs nothing into a running machine. -->
-            <features><acpi/></features>
-          </domain>
-        ''}
-    '';
-    preStop = lib.mkForce "virsh -q destroy sys-net || true";
-    path = [ pkgs.gnugrep ];
+  systemd.services.losos-service-machine-sys-net.serviceConfig = {
+    # What the real one would find in its share as it starts.
+    ExecStartPre = [
+      "+${pkgs.writeShellScript "sys-net-finds" ''
+        cp /run/losos-net/vpn /run/sys-net-found 2>/dev/null || true
+      ''}"
+    ];
+    ExecStart = lib.mkForce (toString [
+      "${pkgs.qemu_kvm}/bin/qemu-system-x86_64"
+      "-name sys-net -machine q35 -accel tcg -m 32 -nodefaults -display none"
+      "-global ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off"
+      "-monitor none -qmp unix:/run/losos-vm/sys-net/monitor.sock,server=on,wait=off"
+      (map (n: "-device pcie-root-port,id=free${toString n},chassis=${toString (100 + n)}") (
+        lib.range 0 3
+      ))
+    ]);
+    # It has no one in it to ask.
+    ExecStop = lib.mkForce [ ];
   };
-  systemd.services.losos-service-machine-sys-net-watch.enable = false;
 }

@@ -21,8 +21,8 @@ const HYPERV: &str = "
     </hyperv>
     <vmport state='off'/>";
 
-/// libvirt picks the firmware file itself, from the descriptors QEMU installs,
-/// and keeps the machine's own copy of the variables. Secure Boot is off: the
+/// The machines' keeper picks the firmware file among those QEMU installs, and
+/// keeps the machine's own copy of the variables. Secure Boot is off: the
 /// template's boot loader is whatever its maker signed it with, if anything,
 /// and the host's keys would refuse it. Windows 11's Setup asks for Secure Boot
 /// too, and the answer file the host's drivers CD carries tells it not to.
@@ -49,10 +49,7 @@ impl Board {
     /// The host's architecture is not one machines run on.
     pub fn of(spec: &Spec) -> miette::Result<Self> {
         if spec.arch != "x86_64" {
-            return Err(miette!(
-                "libvirt machines on {} are not supported",
-                spec.arch
-            ));
+            return Err(miette!("machines on {} are not supported", spec.arch));
         }
         let firmware = match Self::firmware_of(&spec.source) {
             Firmware::Uefi => UEFI,

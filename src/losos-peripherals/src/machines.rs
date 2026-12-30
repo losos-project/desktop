@@ -1,78 +1,62 @@
-//! The machines devices go to, as libvirt runs them.
+//! The machines devices go to, each a systemd unit that runs QEMU.
 //!
-//! The service machines (the USB, Bluetooth, network and files machines)
-//! are libvirt's, defined at boot from the NixOS configuration and hidden
-//! from the Machines app. A disposable machine is a transient copy of the
-//! template definition the NixOS configuration writes, under a name and
-//! vsock address of its own: libvirt forgets a transient machine when it
-//! stops, and it has no disk to keep anything on, so a device's machine is
+//! The service machines (the USB, Bluetooth, network and files machines) are
+//! units of the NixOS configuration, hidden from the Machines app. A
+//! disposable machine is an instance of a template unit, named by its vsock
+//! address: it has no disk to keep anything on, so a device's machine is
 //! gone, and all it saw, once the device is.
 
-use std::fs;
 use std::io;
-use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
-use losos_machines::{Machines, Result as Asked};
+use losos_vm::{Monitor, UsbDevice};
 
 use crate::usb::Device;
 
-/// Does `what` over a connection of its own, as libvirt may have been
-/// restarted since the last device came.
-fn manage<T>(what: impl FnOnce(&Machines) -> Asked<T>) -> io::Result<T> {
-    Machines::manage()
-        .and_then(|machines| what(&machines))
+/// Which of the host's USB devices it is, for QEMU.
+fn on_the_host(device: &Device) -> UsbDevice {
+    UsbDevice::new(device.busnum, device.devnum)
+}
+
+/// Plugs a host port's device into a running machine: QEMU is handed it
+/// open, configured already (`Device::configure`).
+///
+/// # Errors
+/// When the machine does not run yet, or QEMU refuses.
+pub fn attach(machine: &str, device: &Device) -> io::Result<()> {
+    // One started just now listens within moments.
+    Monitor::soon(machine, Duration::from_secs(2))
+        .and_then(|mut monitor| monitor.plug_usb(on_the_host(device)))
         .map_err(io::Error::other)
 }
 
-/// A device on one of the host's own ports, as libvirt passes it through:
-/// QEMU opens it through usbfs, configured already (`Device::configure`).
-#[must_use]
-pub fn hostdev(device: &Device) -> String {
-    format!(
-        "<hostdev mode='subsystem' type='usb' managed='yes'>\
-         <source startupPolicy='optional'><address bus='{}' device='{}'/></source>\
-         </hostdev>",
-        device.busnum, device.devnum
-    )
-}
-
-/// Plugs a host port's device into a running machine.
+/// Unplugs it again. A device that is gone already is not a failure.
 ///
 /// # Errors
-/// When libvirt cannot be asked or refuses.
-pub fn attach(machine: &str, device: &Device) -> io::Result<()> {
-    manage(|machines| machines.plug(machine, &hostdev(device)))
-}
-
-/// Unplugs it again. A device that was pulled out is unplugged by QEMU
-/// already, which is not a failure.
-///
-/// # Errors
-/// When libvirt cannot be asked or refuses for another reason.
+/// When the machine does not run, or QEMU refuses.
 pub fn detach(machine: &str, device: &Device) -> io::Result<()> {
-    manage(|machines| machines.unplug(machine, &hostdev(device)))
+    Monitor::of(machine)
+        .and_then(|mut monitor| monitor.unplug_usb(on_the_host(device)))
+        .map_err(io::Error::other)
 }
 
-/// Starts a disposable machine from `template`, a domain definition with
-/// @NAME@, @CID@, @TYPE@ and @CPU@ left to fill.
+/// Starts the disposable machine at the vsock address `cid`, from the
+/// template unit `template`.
 ///
 /// # Errors
-/// When `template` cannot be read, or libvirt does not start the machine.
-pub fn start_disposable(template: &Path, name: &str, cid: u32) -> io::Result<()> {
-    // KVM and the host's CPU when the host has KVM, QEMU's emulation of its
-    // own otherwise.
-    let (kind, cpu) = if Path::new("/dev/kvm").exists() {
-        ("kvm", "<cpu mode='host-passthrough'/>")
-    } else {
-        ("qemu", "<cpu mode='maximum'/>")
-    };
-    let xml = fs::read_to_string(template)?
-        .replace("@NAME@", name)
-        .replace("@CID@", &cid.to_string())
-        .replace("@TYPE@", kind)
-        .replace("@CPU@", cpu);
-    manage(|machines| machines.start_once(&xml))
+/// When its QEMU does not start.
+pub fn start_disposable(template: &str, cid: u32) -> io::Result<()> {
+    systemctl(&["start", &format!("{template}@{cid}.service")])
+}
+
+/// Ends the disposable machine at `cid`, whichever its kind is, or all of them.
+///
+/// # Errors
+/// When systemd does not stop it.
+pub fn end_disposable(cid: Option<u32>) -> io::Result<()> {
+    let instance = cid.map_or_else(|| "*".to_owned(), |cid| cid.to_string());
+    systemctl(&["stop", &format!("losos-disposable-*@{instance}.service")])
 }
 
 /// Starts or stops a service machine's unit, without waiting for it.
@@ -80,35 +64,20 @@ pub fn start_disposable(template: &Path, name: &str, cid: u32) -> io::Result<()>
 /// # Errors
 /// When systemctl cannot be run or fails.
 pub fn unit(action: &str, unit: &str) -> io::Result<()> {
-    let status = Command::new("systemctl")
-        .args([action, "--no-block", unit])
-        .status()?;
-    if status.success() {
+    systemctl(&[action, "--no-block", unit])
+}
+
+fn systemctl(arguments: &[&str]) -> io::Result<()> {
+    if Command::new("systemctl")
+        .args(arguments)
+        .status()?
+        .success()
+    {
         Ok(())
     } else {
         Err(io::Error::other(format!(
-            "systemctl {action} {unit} failed"
+            "systemctl {} failed",
+            arguments.join(" ")
         )))
     }
-}
-
-/// Stops one, which libvirt then forgets.
-///
-/// # Errors
-/// When libvirt cannot be asked or refuses.
-pub fn destroy(name: &str) -> io::Result<()> {
-    manage(|machines| machines.stop_now(name))
-}
-
-/// Disposable machines left from a router that stopped, by name.
-///
-/// # Errors
-/// When libvirt cannot be asked.
-pub fn running(prefix: &str) -> io::Result<Vec<String>> {
-    let running = manage(Machines::running)?;
-    Ok(running
-        .into_iter()
-        .map(|machine| machine.name)
-        .filter(|name| name.starts_with(prefix))
-        .collect())
 }

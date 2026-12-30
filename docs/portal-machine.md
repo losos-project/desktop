@@ -10,8 +10,7 @@ That holds for the host's apps and for the apps in every machine,
 Flatpak's among them.
 
 sys-portal is a small NixOS machine booted from the host's store, like
-the other [service machines](network-machine.md), but its systemd unit runs it
-[without libvirt](hypervisor.md#a-machine-without-libvirt). It is hidden from
+the other [service machines](hypervisor.md#lososs-own-machines), and hidden from
 the Machines app. Its dialogs are GTK's file chooser and access dialog and
 derisk's own, and they show on the desktop as windows like any machine's.
 
@@ -64,7 +63,7 @@ place picked the same way. A machine can fetch and write only the files
 picked for it, and the relay does both as the person, so the kernel checks
 their own access. What one person picked for a machine counts only while
 that person is in front, and only for that machine: the relay knows it by
-its libvirt UUID, so a new machine under an old name starts with nothing.
+its UUID, so a new machine under an old name starts with nothing.
 
 A file opened with **Open files read-only** ticked can be read by the
 machine and not written back. The last pick of a file counts, so an app that
@@ -80,7 +79,7 @@ removed there. The relay lets the machine write only under that folder,
 and a link in the folder that leads out of it does not count as under it.
 
 A machine `losos-machine` made for one person, such as their Agent machine, says so in
-its libvirt definition (`<pm:person>`). The relay answers it only while
+its definition (`<pm:person>`). The relay answers it only while
 that person is the one in front.
 
 A screenshot, and the picture of the person an app may ask for with their

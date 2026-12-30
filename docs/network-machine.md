@@ -132,7 +132,7 @@ host through the balloon device's free page reporting.
 The `service-machines` VM test (`nix flake check`) stresses it with hundreds of
 parallel web requests, downloads checked byte for byte, 2000 simultaneous DNS
 queries, 200 nmcli calls, schizo mode toggled with no reachable gateway (which
-must cut the host off), and the machine destroyed mid-download.
+must cut the host off), and its QEMU killed mid-download.
 
 ## The pieces
 
@@ -142,7 +142,7 @@ must cut the host off), and the machine destroyed mid-download.
 | The host's links and DNS, nmcli, schizo mode | `nixos/modules/network-machine-links.nix`, `network-machine-dns.nix`, `network-machine-calls.nix`, `network-machine-schizo.nix`, `schizo-hold.nix` |
 | Handing PCI devices to a machine | `nixos/modules/passthrough.nix`, `losos-passthrough.sh` |
 | BusyBox machines and the host's modules in them | `nixos/modules/busybox-guests.nix`, `busybox-host-kernel.nix` |
-| Booting and following service machines | `nixos/modules/service-machines.nix` |
+| Booting service machines, and their QEMU | `nixos/modules/service-machines.nix`, `service-machine-unit.nix`, `src/losos-vm` |
 | The machine's program | `src/losos-netd` |
 | The edge it leaves through, the host's half | `nixos/modules/edge-exit.nix`, `src/losos-netd/src/edge.rs`, `edge_run.rs`, `guard.rs`, `dnssd.rs` |
 | Routing through sys-vpn ([VPN](vpn.md)) | `src/losos-netd/src/vpn.rs`, `nixos/modules/vpn.nix` |
