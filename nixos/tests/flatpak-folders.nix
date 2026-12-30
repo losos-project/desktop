@@ -2,7 +2,7 @@
 # folder (modules/flatpak-folders.nix, docs/flatpak-folders.md): it sees their
 # names, and waits for the person when it opens one. A stand-in for the portal
 # backend answers (folder-answers.py), because the portal machine needs KVM.
-{ ... }:
+{ lib, pkgs, ... }:
 
 {
   name = "losos-desktop-flatpak-folders";
@@ -116,6 +116,21 @@
         machine.succeed(f"rm {own}/up")
         machine.wait_for_file(f"{own}/end")
         machine.succeed(f"test ! -s {own}/got")
+        assert len(questions()) == 1, questions()
+
+    with subtest("an app that was opened ahead of time asks once it is shown"):
+        machine.succeed(as_alice("flatpak permission-remove losos-folders Music org.losos.Probe"))
+        answer(0)
+        looks = "echo up > ~/up; ls ~/Music > ~/seen; echo end > ~/shown"
+        ready = f"flatpak run --ready --command=sh org.losos.Probe -c {shlex.quote(looks)}"
+        machine.succeed(f"systemd-run --unit=ahead {as_alice(ready)}")
+        machine.wait_for_file(f"{own}/up")
+        machine.sleep(3)
+        assert questions() == []
+        waiting = "/run/user/1000/losos-app-machine/waiting/org.losos.Probe"
+        machine.succeed(as_alice(f"${lib.getExe pkgs.socat} -u /dev/null UNIX-CONNECT:{waiting}"))
+        machine.wait_for_file(f"{own}/shown")
+        machine.succeed(f"grep -qx song {own}/seen")
         assert len(questions()) == 1, questions()
 
     with subtest("an app that is killed while it waits ends, and its dialog closes"):

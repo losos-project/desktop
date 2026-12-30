@@ -48,6 +48,11 @@ impl<'a> Earlier<'a> {
     /// if it could; this start has files or arguments, or comes from a
     /// terminal, and the app would hand them to the one nobody sees.
     pub fn end_waiting(&self) {
+        if self.launchers.is_empty() {
+            // One that was killed left it, and what asks the person would
+            // take this app for one they have not opened.
+            let _ = std::fs::remove_file(self.person.waiting(self.app));
+        }
         if !self.waits {
             return;
         }
@@ -121,5 +126,9 @@ mod tests {
         Earlier::of(&person, &app).end_waiting();
         assert!(!ended.join().unwrap().success());
         assert!(!other.exists());
+
+        std::fs::write(&waiting, "").unwrap();
+        Earlier::of(&person, &app).end_waiting();
+        assert!(!waiting.exists());
     }
 }

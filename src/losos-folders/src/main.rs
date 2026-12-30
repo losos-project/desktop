@@ -54,7 +54,8 @@ fn serve(at: &Path, backend: &str) -> Result<()> {
         .into_diagnostic()
         .wrap_err("the session bus")?;
     let store = Store(bus.clone());
-    let desk = SessionDesk::new(bus, backend.to_owned(), Arc::clone(&installed));
+    let unseen = folder("XDG_RUNTIME_DIR", home.join(".cache")).join("losos-app-machine/waiting");
+    let desk = SessionDesk::new(bus, backend.to_owned(), Arc::clone(&installed), unseen);
     let answers = Answers::new(desk);
     let heard = Arc::clone(&answers);
     thread::spawn(move || {
