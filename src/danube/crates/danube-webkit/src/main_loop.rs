@@ -8,7 +8,7 @@ use crate::ffi::{
 };
 
 use super::object::{counted, never_null, NonNull, PhantomData};
-use super::{gbool, FALSE, G_PRIORITY_DEFAULT};
+use super::{gbool, WebKitThread, FALSE, G_PRIORITY_DEFAULT};
 
 counted!(
     /// The thread's main loop; WebKit runs inside it.
@@ -24,6 +24,7 @@ impl Default for MainLoop {
 impl MainLoop {
     #[must_use]
     pub fn new() -> Self {
+        WebKitThread::check();
         never_null(unsafe { Self::owned(g_main_loop_new(ptr::null_mut(), FALSE)) })
     }
 
@@ -60,8 +61,9 @@ pub fn idle_add<F: FnMut() -> bool + Send + 'static>(f: F) {
 }
 
 /// Runs `f` every `millis` while it returns `true`; the source's id, for
-/// [`source_remove`].
+/// [`source_remove`]. Only on WebKit's thread, whose loop runs `f`.
 pub fn timeout_add<F: FnMut() -> bool + 'static>(millis: u32, f: F) -> u32 {
+    WebKitThread::check();
     let data = Box::into_raw(Box::new(f)) as gpointer;
     unsafe {
         g_timeout_add_full(
@@ -76,5 +78,6 @@ pub fn timeout_add<F: FnMut() -> bool + 'static>(millis: u32, f: F) -> u32 {
 
 /// Stops a source [`timeout_add`] made, before it returned `false`.
 pub fn source_remove(id: u32) {
+    WebKitThread::check();
     unsafe { g_source_remove(id) };
 }

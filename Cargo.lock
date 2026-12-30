@@ -2057,9 +2057,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "danube-kernel"
+version = "0.1.0"
+dependencies = [
+ "hakoniwa",
+ "libc",
+ "nix 0.29.0",
+]
+
+[[package]]
 name = "danube-sandbox"
 version = "0.1.0"
 dependencies = [
+ "danube-kernel",
  "hakoniwa",
  "libc",
  "miette",
@@ -2101,7 +2111,6 @@ version = "0.1.0"
 dependencies = [
  "bindgen 0.73.2",
  "pkg-config",
- "tracing",
 ]
 
 [[package]]
@@ -4783,6 +4792,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-device-calls"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "losos-edge-chain"
 version = "0.1.0"
 dependencies = [
@@ -4981,6 +4997,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "libc",
+ "losos-device-calls",
  "losos-machines",
  "losos-trace",
  "losos-vm-call",
@@ -5120,12 +5137,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-windows-calls"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "losos-windows-installer"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
  "fatfs",
  "liblzma",
+ "losos-windows-calls",
  "miette",
  "pgp",
  "serde",
@@ -5134,7 +5159,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
- "windows-sys 0.101.0",
 ]
 
 [[package]]

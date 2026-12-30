@@ -17,9 +17,6 @@
   "src/losos-peripherals/src/camera/stream.rs": {
     "inline-test": 1
   },
-  "src/losos-peripherals/src/camera/v4l2.rs": {
-    "open-field": 29
-  },
   "src/losos-peripherals/src/control.rs": {
     "inline-test": 1,
     "open-field": 1

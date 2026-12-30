@@ -36,14 +36,14 @@ impl Job {
         check(&machine, &settings.arch)?;
 
         let (drive, disk, table, windows) = system_disk()?;
-        let offset = windows.StartingOffset.cast_unsigned();
+        let offset = windows.start();
         if Layout::type_of(&windows) != types::MICROSOFT_BASIC_DATA {
             bail!("{drive} is not an ordinary Windows partition");
         }
         if table.esp().is_none() {
             bail!("the disk Windows is on has no EFI system partition");
         }
-        let c_size = windows.PartitionLength.cast_unsigned();
+        let c_size = windows.size();
         let behind = table
             .free_behind(offset)
             .expect("the partition is in the table");

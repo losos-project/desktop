@@ -1,7 +1,7 @@
 //! The web context: the schemes Danube serves in it, its security manager, and
 //! what it is told before its first web process starts.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::ffi::{
     g_object_ref, g_object_unref, gpointer,
@@ -14,7 +14,7 @@ use crate::ffi::{
 };
 
 use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
-use super::{cpath, cstring, gbool, URISchemeRequest};
+use super::{cpath, cstring, gbool, URISchemeRequest, WebKitThread};
 
 object!(
     /// The web context every view shares: its URI schemes, its security
@@ -25,6 +25,7 @@ object!(
 impl WebContext {
     #[must_use]
     pub fn global() -> Self {
+        WebKitThread::check();
         never_null(unsafe { Self::borrowed(webkit_web_context_get_default()) })
     }
 
@@ -77,18 +78,6 @@ impl WebContext {
         let dir = cpath(dir);
         unsafe {
             webkit_web_context_set_web_process_extensions_directory(self.as_ptr(), dir.as_ptr());
-        }
-    }
-
-    /// Shows the web processes the files a page is given to upload: the
-    /// document portal's, where only the files the person chose are.
-    pub fn share_documents(&self) {
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-        if let Some(doc) = runtime
-            .map(|dir| dir.join("doc"))
-            .filter(|doc| doc.is_dir())
-        {
-            self.add_path_to_sandbox(&doc, true);
         }
     }
 }

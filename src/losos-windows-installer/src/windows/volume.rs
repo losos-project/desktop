@@ -1,21 +1,11 @@
 //! A drive letter's volume: how far it can shrink, its new size, its free
 //! space, and the disk it is on.
-use std::fs::OpenOptions;
-use std::mem::size_of;
-use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 
+use losos_windows_calls::{Extent, Volume};
 use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
-use windows_sys::Win32::Foundation::HANDLE;
-use windows_sys::Win32::Storage::FileSystem::{
-    FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
-};
-use windows_sys::Win32::System::Ioctl::{DISK_EXTENT, VOLUME_DISK_EXTENTS};
 
-use super::ioctl::{buffer, bytes_of, ioctl};
 use super::powershell::powershell;
-use super::{last_error, wide};
 
 fn letter(drive: &str) -> char {
     drive.chars().next().unwrap_or('C')
@@ -57,50 +47,25 @@ pub fn resize(drive: &str, size: u64) -> Result<()> {
 /// # Errors
 /// When Windows does not say.
 pub fn free_space(path: &Path) -> Result<u64> {
-    let path = wide(path);
-    let mut free = 0u64;
-    // SAFETY: free is valid for the call; the other outputs may be null.
-    if unsafe {
-        GetDiskFreeSpaceExW(
-            path.as_ptr(),
-            &raw mut free,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        )
-    } == 0
-    {
-        return Err(last_error()).into_diagnostic();
-    }
-    Ok(free)
+    Volume::free_space(path).into_diagnostic()
 }
 
 /// Which disk a drive letter's volume is on, and where.
 ///
 /// # Errors
 /// When Windows does not say, or the volume spans several disks.
-pub fn volume_extent(drive: &str) -> Result<DISK_EXTENT> {
-    let file = OpenOptions::new()
-        .access_mode(0)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-        .open(format!(r"\\.\{drive}"))
+pub fn volume_extent(drive: &str) -> Result<Extent> {
+    let extents = Volume::open(drive)
         .into_diagnostic()
-        .wrap_err_with(|| format!("opening {drive}"))?;
-    let mut out = buffer(size_of::<VOLUME_DISK_EXTENTS>() + 8 * size_of::<DISK_EXTENT>());
-    ioctl(
-        file.as_raw_handle() as HANDLE,
-        IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
-        &[],
-        bytes_of(&mut out),
-    )
-    .into_diagnostic()
-    .wrap_err_with(|| format!("finding {drive}'s disk"))?;
-    // SAFETY: the call filled a VOLUME_DISK_EXTENTS at the buffer's start.
-    let extents = unsafe { &*out.as_ptr().cast::<VOLUME_DISK_EXTENTS>() };
-    if extents.NumberOfDiskExtents != 1 {
+        .wrap_err_with(|| format!("opening {drive}"))?
+        .extents()
+        .into_diagnostic()
+        .wrap_err_with(|| format!("finding {drive}'s disk"))?;
+    if extents.count() != 1 {
         bail!(
             "{drive} spans {} disks (a dynamic or Storage Spaces volume), which LosOS cannot share",
-            extents.NumberOfDiskExtents
+            extents.count()
         );
     }
-    Ok(extents.Extents[0])
+    Ok(extents.first())
 }

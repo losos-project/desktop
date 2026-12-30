@@ -10,7 +10,7 @@ use crate::ffi::{
 };
 
 use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
-use super::{cstring, gbool, string, FALSE};
+use super::{cstring, gbool, string, WebKitThread, FALSE};
 
 object!(
     /// What pages may do, shared by every view.
@@ -27,6 +27,7 @@ impl Settings {
     /// developer tools is the only place it is seen.
     #[must_use]
     pub fn new(popups: bool, console: bool) -> Self {
+        WebKitThread::check();
         let settings = unsafe {
             g_object_new(
                 webkit_settings_get_type(),

@@ -12,6 +12,8 @@ name = "danube-sandbox"
 path = "src/main.rs"
 
 [dependencies]
+# The forked child's first steps and the GPU's ioctls: the unsafe calls.
+danube-kernel = { path = "../danube-kernel" }
 hakoniwa = { version = "1.8.0", features = ["landlock", "seccomp"] }
 libc = "0.2"
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
@@ -24,5 +26,5 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # later one has no safe calls for descriptors known by number, as these are.
 nix = { version = "0.29", features = ["socket", "uio", "fs", "process", "signal"] }
 
-# No `[lints] workspace = true`: this crate has unsafe code, which the
-# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.
+[lints]
+workspace = true

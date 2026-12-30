@@ -18,12 +18,12 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 uuid = { version = "1.28.0", features = ["v4"] }
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Ioctl", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_Security", "Win32_System_Registry", "Win32_UI_Shell", "Win32_System_Memory"] }
+losos-windows-calls = { path = "../losos-windows-calls" }
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds.
 [profile.release]
 lto = "thin"
 codegen-units = 1
 
-# No `[lints] workspace = true`: this crate has unsafe code, which the
-# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.
+[lints]
+workspace = true

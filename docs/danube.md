@@ -52,6 +52,7 @@ The crates are in `src/danube/crates/`:
 | `danube-shared` | What the window and the engine send each other, the settings, the library and aria2 |
 | `danube-webkit` | WebKit, GLib and D-Bus as safe Rust types |
 | `danube-sandbox` | The launcher that sandboxes the browser and WebKit's web processes |
+| `danube-kernel` | The launcher's calls into Linux that no library offers safely |
 | `danube-gpc` | The library in each web process that sends Global Privacy Control |
 
 The browser runs in the Danube machine and links Arch's `wpewebkit` package.

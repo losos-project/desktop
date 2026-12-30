@@ -29,7 +29,7 @@ fn main() {
         // the whole of GLib, which would be most of the output.
         .allowlist_function("(webkit|wpe)_.*")
         .allowlist_function(
-            "g_(main_loop_(new|run|quit|ref|unref)|idle_add_full|timeout_add_full|source_remove|free|memdup2|strfreev|error_(free|new_literal)|io_error_quark|bytes_(get_data|unref)|object_(new|ref|unref)|signal_connect_data|type_name_from_instance|file_new_for_path|memory_input_stream_new_from_data|cancellable_new)",
+            "g_(main_loop_(new|run|quit|ref|unref)|main_context_(acquire|is_owner)|idle_add_full|timeout_add_full|source_remove|free|memdup2|strfreev|error_(free|new_literal)|io_error_quark|bytes_(get_data|unref)|object_(new|ref|unref)|signal_connect_data|type_name_from_instance|file_new_for_path|memory_input_stream_new_from_data|cancellable_new)",
         )
         // libsoup's header objects, for the headers an extension's page is
         // served with (its content security policy) and the Referer it is
@@ -43,7 +43,7 @@ fn main() {
         .allowlist_function("soup_cookie_(get_name|get_value|free)|g_list_free")
         .allowlist_function("g_bus_get_sync|g_dbus_connection_(call|call_finish|call_sync|signal_subscribe|get_unique_name)")
         .allowlist_function(
-            "g_variant_(new_(string|int32|uint32|boolean|variant|dict_entry|tuple|array|strv)|get_child_value|get_variant|get_uint32|get_string|get_type_string|n_children|unref)",
+            "g_variant_(type_string_is_valid|new_(string|int32|uint32|boolean|variant|dict_entry|tuple|array|strv)|get_child_value|get_variant|get_uint32|get_string|get_type_string|n_children|unref)",
         )
         .allowlist_function("jsc_value_(to_string|to_json|new_string|get_context)")
         .allowlist_type("(JSC|Soup).*")

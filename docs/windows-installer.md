@@ -144,6 +144,9 @@ and left C: and recovery byte-for-byte as they were.
 > That check was made when the loader was still systemd-boot; with GRUB and
 > then Limine it has not been run again.
 
+Every call to Windows itself is in `src/losos-windows-calls`, whose tests make
+the ones that change nothing.
+
 Only a Windows machine can test what `windows.rs` does: shrinking C:,
 writing the partition table through `IOCTL_DISK_SET_DRIVE_LAYOUT_EX`,
 mounting the ESP, writing firmware variables, suspending BitLocker, and how

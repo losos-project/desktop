@@ -13,21 +13,16 @@ pub(super) fn uninstall(o: &Options) -> Result<()> {
     println!("Removing LosOS\n");
     let s = settings(o)?;
     let (drive, disk, table, windows) = system_disk()?;
-    let windows_end = (windows.StartingOffset + windows.PartitionLength).cast_unsigned();
+    let windows_end = windows.start() + windows.size();
     let usr = [s.arch.usr_type, s.arch.verity_type, s.arch.root_type];
     let ours = win::losos_partitions(&table, windows_end, &usr);
-    let size: u64 = ours
-        .iter()
-        .map(|&i| table.entries[i].PartitionLength.cast_unsigned())
-        .sum();
+    let size: u64 = ours.iter().map(|&i| table.entries[i].size()).sum();
     let esp = table
         .esp()
         .ok_or_else(|| miette!("the disk Windows is on has no EFI system partition"))?;
     // Partitions of LosOS's kinds are not proof that this installer
     // made them: its marker on the ESP is.
-    if !ours.is_empty()
-        && !win::has_install_marker(disk.number, esp.StartingOffset.cast_unsigned())?
-    {
+    if !ours.is_empty() && !win::has_install_marker(disk.number, esp.start())? {
         bail!(
             "this installer did not install LosOS on this disk (its marker is not on the EFI system partition), so it will not delete partitions"
         );
@@ -42,8 +37,8 @@ pub(super) fn uninstall(o: &Options) -> Result<()> {
         println!(
             "  partition {} at {} ({})",
             i + 1,
-            size_text(table.entries[i].StartingOffset.cast_unsigned()),
-            size_text(table.entries[i].PartitionLength.cast_unsigned())
+            size_text(table.entries[i].start()),
+            size_text(table.entries[i].size())
         );
     }
     println!("Everything in LosOS, its users' homes included, is lost.");
@@ -59,7 +54,7 @@ pub(super) fn uninstall(o: &Options) -> Result<()> {
     let loader = format!("\\{}", install::loader_path(&s.arch).replace('/', "\\"));
     win::remove_boot_entry(&loader)?;
     console.step("Removing Limine from the EFI system partition");
-    win::remove_esp_files(disk.number, esp.StartingOffset.cast_unsigned())?;
+    win::remove_esp_files(disk.number, esp.start())?;
     if !ours.is_empty() {
         console.step("Deleting LosOS's partitions");
         win::remove_partitions(&disk, &table, &ours)?;

@@ -2,8 +2,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use losos_windows_calls::System;
 use miette::{IntoDiagnostic, Result, bail, miette};
-use windows_sys::Win32::Storage::FileSystem::GetLogicalDrives;
 
 use super::powershell::system_tool;
 use super::volume::volume_extent;
@@ -22,8 +22,7 @@ impl MountedEsp {
     /// When no drive letter is free, `mountvol` fails, or the ESP Windows
     /// booted from is not the one at `esp_offset` on `disk`.
     pub fn mount(disk: u32, esp_offset: u64) -> Result<MountedEsp> {
-        // SAFETY: no arguments.
-        let used = unsafe { GetLogicalDrives() };
+        let used = System::drive_letters();
         let free = (b'D'..=b'Z')
             .rev()
             .find(|l| used & (1 << (l - b'A')) == 0)
@@ -44,7 +43,7 @@ impl MountedEsp {
         // on the disk LosOS goes on, since that is where Limine looks for
         // LosOS and for Windows' boot manager.
         let extent = volume_extent(&drive)?;
-        if extent.DiskNumber != disk || extent.StartingOffset.cast_unsigned() != esp_offset {
+        if extent.disk() != disk || extent.start() != esp_offset {
             bail!(
                 "Windows boots from an EFI system partition on another disk than the one it is installed on"
             );

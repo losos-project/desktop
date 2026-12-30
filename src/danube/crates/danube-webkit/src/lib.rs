@@ -7,6 +7,7 @@
 //!
 //! Every object belongs to the thread that made it, which is the GLib main
 //! loop's; none of these types is `Send`, so the compiler keeps it there.
+//! What makes the first of them panics on any other thread (thread.rs).
 
 use crate::ffi::gboolean;
 
@@ -15,6 +16,7 @@ pub mod ffi;
 mod cstrings;
 mod finish;
 mod object;
+mod thread;
 
 // GLib's main loop and its sources.
 mod main_loop;
@@ -42,8 +44,6 @@ mod web_view;
 mod context;
 mod script_message;
 mod uri_scheme;
-
-pub mod gpc;
 
 // GDBus, for the desktop's notifications: calls on the session bus with
 // arguments built from [`Var`]s, and signals as [`Arg`]s.
@@ -73,6 +73,7 @@ pub use web_view::WebView;
 
 use cstrings::{cpath, cstring, string};
 use finish::take_error;
+use thread::WebKitThread;
 
 // GLib's TRUE, FALSE and G_PRIORITY_DEFAULT are macros bindgen leaves
 // out; their values have been these since GLib 1.
