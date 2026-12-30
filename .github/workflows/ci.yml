@@ -1285,7 +1285,9 @@ jobs:
       group: ci-build-ci-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes, prebuild, flake, vm-tests, start, keys, proxy, android, android-desktop, docs]
-    if: always()
+    # Runs when a job before it failed, but not in a cancelled run: nobody reads
+    # that one, and it would still wait for a runner.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     container: *image
     timeout-minutes: 5
