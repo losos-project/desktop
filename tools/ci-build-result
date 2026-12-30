@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# What a `nix build` of ci.yml came to, from its exit status and its output:
+#
+#   tools/ci-build-result STATUS LOG
+#
+# It writes `complete` to $GITHUB_OUTPUT: `true` when everything was built,
+# `false` when `timeout` stopped the build (status 124) with nothing failed.
+# That is no failure, because the next run goes on from what the cache got.
+# Everything else is one: it prints what Nix says about each derivation that
+# failed by itself, not about those that only needed it, and exits with 1.
+#
+# Nix 2.35 begins a failure with "error: Cannot build '….drv'." and gives the
+# reason on the next line; older ones wrote "error: builder for '….drv' failed".
+# A source that is not what its hash says has a message of its own. All of
+# them come when they happen, also with --keep-going, and a build that
+# `timeout` interrupts gets none.
+set -euo pipefail
+
+status="${1:?usage: ci-build-result STATUS LOG}"
+log="${2:?usage: ci-build-result STATUS LOG}"
+output="${GITHUB_OUTPUT:-/dev/stdout}"
+failure="^error: (Cannot build '|builder for '.*' failed|hash mismatch in )"
+
+if [ "$status" = 0 ]; then
+  echo "complete=true" >> "$output"
+elif [ "$status" = 124 ] && ! grep -qE "$failure" "$log"; then
+  echo "::warning::The build ran out of time with nothing failed. What finished goes to the cache, and the next run continues from there."
+  echo "complete=false" >> "$output"
+else
+  # A message is its first line and the indented ones after it.
+  awk -v failure="$failure" '
+    $0 ~ failure { if (held != "") print held; held = $0; next }
+    held != "" { shown = !/^ +Reason: [0-9]+ dependenc/; if (shown) print held; held = "" }
+    !/^ / { shown = 0 }
+    shown { print }
+    END { if (held != "") print held }
+  ' "$log" | sed -n '1,200p'
+  exit 1
+fi
