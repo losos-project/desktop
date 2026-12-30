@@ -57,8 +57,8 @@ impl Message {
 }
 
 /// A message that was received, read as far as its fields are asked for.
-#[derive(Clone, Copy)]
-pub struct Fields<'a>(pub &'a [u8]);
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Fields<'a>(&'a [u8]);
 
 enum Value<'a> {
     Number(u64),
@@ -66,6 +66,10 @@ enum Value<'a> {
 }
 
 impl<'a> Fields<'a> {
+    pub fn of(message: &'a [u8]) -> Self {
+        Self(message)
+    }
+
     /// The last such field, as the format has it.
     pub fn number(self, field: u32) -> Option<u64> {
         self.values(field).fold(None, |last, value| match value {

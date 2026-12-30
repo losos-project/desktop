@@ -37,39 +37,76 @@ impl Outcome {
 /// One opening of an app.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Opening {
-    pub outcome: Outcome,
-    pub seconds: u64,
-    /// What the phone's log says of it, or the install's error.
-    pub said: Vec<String>,
+    outcome: Outcome,
+    seconds: u64,
+    said: Vec<String>,
 }
 
 impl Opening {
-    /// It came to none.
-    pub fn not(outcome: Outcome, why: String) -> Self {
+    /// `said` is what the phone's log says of it, or the install's error.
+    pub fn new(outcome: Outcome, seconds: u64, said: Vec<String>) -> Self {
         Self {
             outcome,
-            seconds: 0,
-            said: vec![why],
+            seconds,
+            said,
         }
+    }
+
+    /// It came to none.
+    pub fn not(outcome: Outcome, why: String) -> Self {
+        Self::new(outcome, 0, vec![why])
     }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Trial {
-    /// `SOURCE/ID`, as the Store has it.
-    pub app: String,
-    pub package: String,
-    pub version: String,
-    pub install_seconds: u64,
-    pub openings: Vec<Opening>,
+    app: String,
+    package: String,
+    version: String,
+    install_seconds: u64,
+    openings: Vec<Opening>,
 }
 
 impl Trial {
+    /// Of `SOURCE/ID`, as the Store has it.
     pub fn new(app: &str) -> Self {
         Self {
             app: app.to_owned(),
             ..Self::default()
         }
+    }
+
+    pub fn install_took(&mut self, seconds: u64) {
+        self.install_seconds = seconds;
+    }
+
+    pub fn is_version(&mut self, version: String) {
+        self.version = version;
+    }
+
+    pub fn is_package(&mut self, package: String) {
+        self.package = package;
+    }
+
+    /// Adds an opening, and says whether the app opened.
+    pub fn came_to(&mut self, opening: Opening) -> bool {
+        let opened = opening.outcome == Outcome::Opened;
+        self.openings.push(opening);
+        opened
+    }
+
+    pub fn app(&self) -> &str {
+        &self.app
+    }
+
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
+    /// The first thing said of the last opening.
+    pub fn said(&self) -> &str {
+        let line = self.openings.last().and_then(|last| last.said.first());
+        line.map_or("", String::as_str)
     }
 
     /// One that nothing is known of, and why.
@@ -93,13 +130,4 @@ impl Trial {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_app_the_pixel_stopped_under_is_not_known() {
-        let trial = Trial::untried("fdroid/org.example", "the Pixel stopped".to_owned());
-        assert_eq!(trial.outcome(), Outcome::Untested);
-        assert!(!trial.wavers());
-    }
-}
+mod tests;

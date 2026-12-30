@@ -20,10 +20,12 @@ pub struct Web<'a> {
     locale: Locale,
 }
 
-impl<'a> Web<'a> {
+enum Ask {
     /// Aurora asks for at most this many apps at once.
-    const TOGETHER: usize = 20;
+    Together = 20,
+}
 
+impl<'a> Web<'a> {
     pub fn new(client: &'a Client) -> Self {
         Self {
             client,
@@ -32,21 +34,18 @@ impl<'a> Web<'a> {
     }
 
     fn rpc(&self) -> Rpc<'_> {
-        Rpc {
-            client: self.client,
-            locale: &self.locale,
-        }
+        Rpc::new(self.client, &self.locale)
     }
 
     /// A search answers with names of packages alone, so the apps are asked
     /// for after it.
     pub fn search(&self, words: &str) -> Result<Vec<App>, Error> {
         let answers = self.rpc().ask(&[Question::search(words)])?;
-        let mut ids = Self::found(Dig(answers.get(words)));
+        let mut ids = Self::found(Dig::of(answers.get(words)));
         // Two requests' worth, which is more than anyone scrolls through.
-        ids.truncate(2 * Self::TOGETHER);
+        ids.truncate(2 * Ask::Together as usize);
         let listings = self.about(&ids)?;
-        Ok(listings.into_iter().map(|listing| listing.app).collect())
+        Ok(listings.into_iter().map(Listing::into_app).collect())
     }
 
     /// The packages in a search's answer, in Google Play's order.
@@ -69,12 +68,12 @@ impl<'a> Web<'a> {
     /// The pages of these apps, without those Google Play has none for here.
     pub fn about(&self, ids: &[String]) -> Result<Vec<Listing>, Error> {
         let mut listings = Vec::new();
-        for some in ids.chunks(Self::TOGETHER) {
+        for some in ids.chunks(Ask::Together as usize) {
             let questions: Vec<_> = some.iter().map(|id| Question::app(id)).collect();
             let answers = self.rpc().ask(&questions)?;
             listings.extend(
                 some.iter()
-                    .filter_map(|id| Listing::read(id, Dig(answers.get(id)))),
+                    .filter_map(|id| Listing::read(id, Dig::of(answers.get(id)))),
             );
         }
         Ok(listings)

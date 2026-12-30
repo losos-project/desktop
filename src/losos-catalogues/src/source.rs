@@ -30,18 +30,22 @@ pub enum Platform {
 
 impl Source {
     /// The sources with a list that can be downloaded whole.
-    pub const LISTED: [Self; 4] = [Self::FDroid, Self::Izzy, Self::Winget, Self::Homebrew];
+    pub fn listed() -> [Self; 4] {
+        [Self::FDroid, Self::Izzy, Self::Winget, Self::Homebrew]
+    }
 
     /// The sources that are only asked, one search at a time.
-    pub const ASKED: [Self; 7] = [
-        Self::Play,
-        Self::AppGallery,
-        Self::MacStore,
-        Self::IphoneStore,
-        Self::IpadStore,
-        Self::WatchStore,
-        Self::TvStore,
-    ];
+    pub fn asked() -> [Self; 7] {
+        [
+            Self::Play,
+            Self::AppGallery,
+            Self::MacStore,
+            Self::IphoneStore,
+            Self::IpadStore,
+            Self::WatchStore,
+            Self::TvStore,
+        ]
+    }
 
     /// The name it has on the command line, in the catalogue and as the
     /// folder its list is in.
@@ -78,9 +82,9 @@ impl Source {
     }
 
     pub fn named(key: &str) -> Option<Self> {
-        Self::ASKED
+        Self::asked()
             .into_iter()
-            .chain(Self::LISTED)
+            .chain(Self::listed())
             .find(|source| source.key() == key)
     }
 

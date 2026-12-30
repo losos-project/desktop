@@ -8,16 +8,31 @@ use std::{
 
 use crate::error::Error;
 
-pub struct Tool(pub &'static str);
+pub struct Tool(&'static str);
 
 /// What a program that ran left behind.
 pub struct Ran {
-    pub ok: bool,
-    pub output: Vec<u8>,
-    pub errors: String,
+    ok: bool,
+    output: Vec<u8>,
+    errors: String,
+}
+
+impl Ran {
+    /// Whether it said it went well.
+    pub fn ok(&self) -> bool {
+        self.ok
+    }
+
+    pub fn errors(&self) -> &str {
+        &self.errors
+    }
 }
 
 impl Tool {
+    pub fn named(program: &'static str) -> Self {
+        Self(program)
+    }
+
     pub fn run<S: AsRef<OsStr>>(&self, args: &[S]) -> Result<Ran, Error> {
         let done = Command::new(self.0)
             .args(args)

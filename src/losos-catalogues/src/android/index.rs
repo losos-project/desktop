@@ -4,7 +4,14 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::{app::App, lead::Lead, part::Part, shelf::Listing, source::Source, words::Words};
+use crate::{
+    app::{App, Detail},
+    lead::Lead,
+    part::Part,
+    shelf::Listing,
+    source::Source,
+    words::Words,
+};
 
 use super::choose::Version;
 
@@ -79,49 +86,41 @@ impl Package {
             categories,
         } = self.metadata;
         let name = Self::local(name).unwrap_or_else(|| id.clone());
-        let summary = Words(&Self::local(summary).unwrap_or_default()).line();
+        let summary = Words::of(&Self::local(summary).unwrap_or_default()).line();
         if Self::is_part(&id, &name, &summary) {
             return None;
         }
         let icon = Self::local(icon).unwrap_or_default();
-        let lead = Lead {
-            signer: version.signer(),
-            version: version.manifest.version_name.clone(),
-            url: format!("{address}{}", version.file.name),
-            sha256: version.file.sha256,
-            icon: if icon.name.is_empty() {
-                String::new()
-            } else {
-                format!("{address}{}", icon.name)
-            },
-            icon_sha256: icon.sha256,
-        };
+        let has_icon = !icon.name.is_empty();
+        let mut lead = version.lead(address);
+        if has_icon {
+            lead = lead.with_icon(format!("{address}{}", icon.name), icon.sha256);
+        }
         let shots = Self::local(screenshots.phone).unwrap_or_default();
-        let app = App {
-            name,
-            summary,
-            description: Words(&Self::local(description).unwrap_or_default()).plain(),
-            developer: author_name,
-            license,
-            homepage: if web_site.is_empty() {
+        let description = Self::local(description).unwrap_or_default();
+        let app = App::new(id, name).with([
+            Detail::Summary(summary),
+            Detail::Description(Words::of(&description).plain()),
+            Detail::Developer(author_name),
+            Detail::License(license),
+            Detail::Homepage(if web_site.is_empty() {
                 source_code
             } else {
                 web_site
-            },
-            version: version.manifest.version_name,
+            }),
+            Detail::Version(version.name().to_owned()),
             // The Store has categories of its own and places apps by words.
-            categories: Self::game(&categories),
-            keywords: categories,
-            screenshots: shots
-                .iter()
-                .take(6)
-                .map(|shot| format!("{address}{}", shot.name))
-                .collect(),
-            icon: !lead.icon.is_empty(),
-            checked: true,
-            id,
-            ..App::default()
-        };
+            Detail::Game(categories.iter().any(|name| name.contains("Game"))),
+            Detail::Keywords(categories),
+            Detail::Screenshots(
+                shots
+                    .iter()
+                    .map(|shot| format!("{address}{}", shot.name))
+                    .collect(),
+            ),
+            Detail::Icon(has_icon),
+            Detail::Checked(true),
+        ]);
         Some((app, lead))
     }
 
@@ -137,15 +136,6 @@ impl Package {
         id.split('.').skip(1).any(is_kind)
             || Part::of(name).is_addition()
             || Part::of(summary).is_addition()
-    }
-
-    fn game(categories: &[String]) -> Vec<String> {
-        let is_game = categories.iter().any(|name| name.contains("Game"));
-        if is_game {
-            vec!["Game".into()]
-        } else {
-            Vec::new()
-        }
     }
 
     /// English, which most apps have and the Store's lists are read in, or

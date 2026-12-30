@@ -50,7 +50,7 @@ impl<'a> Delivery<'a> {
         headers.push(("x-dfe-item-field-mask", "IgEE".to_owned()));
         let url = "https://play.googleapis.com/fdfe/getItems";
         let answer = self.client.post(url, &headers, &request, 8)?;
-        Fields(&answer)
+        Fields::of(&answer)
             .at(&[11, 2, 3, 2])
             .and_then(|version| version.number(1))
             .ok_or(Error::NotForGuest)
@@ -58,7 +58,7 @@ impl<'a> Delivery<'a> {
 
     pub fn read(answer: &[u8]) -> Result<Vec<Part>, Error> {
         let wrong = || Error::Unexpected("Google Play", "an app without files".into());
-        let delivery = Fields(answer).at(&[1, 21]).ok_or_else(wrong)?;
+        let delivery = Fields::of(answer).at(&[1, 21]).ok_or_else(wrong)?;
         match delivery.number(1) {
             Some(1) => {}
             // Not in this country, or not for this phone; Google says no more.
@@ -84,11 +84,8 @@ impl<'a> Delivery<'a> {
     }
 
     fn part(file: Fields<'_>, url: u32, sha256: u32, size: u32) -> Option<Part> {
-        Some(Part {
-            url: file.text(url).filter(|url| !url.is_empty())?.to_owned(),
-            sha256: Some(Digest::base64_url(file.text(sha256)?)?),
-            size: file.number(size),
-            signer: None,
-        })
+        let url = file.text(url).filter(|url| !url.is_empty())?;
+        let sha256 = Digest::base64_url(file.text(sha256)?)?;
+        Some(Part::new(url.to_owned(), Some(sha256)).sized(file.number(size)))
     }
 }

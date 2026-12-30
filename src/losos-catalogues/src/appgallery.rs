@@ -4,8 +4,15 @@
 use serde_json::Value;
 
 use crate::{
-    app::App, digest::Digest, error::Error, http::Client, lead::Part, locale::Locale, shelf::Shelf,
-    source::Source, words::Words,
+    app::{App, Detail},
+    digest::Digest,
+    error::Error,
+    http::Client,
+    lead::Part,
+    locale::Locale,
+    shelf::Shelf,
+    source::Source,
+    words::Words,
 };
 
 pub struct AppGallery<'a> {
@@ -16,17 +23,19 @@ pub struct AppGallery<'a> {
 }
 
 impl<'a> AppGallery<'a> {
-    const ADDRESS: &'static str = "https://web-dre.hispace.dbankcloud.com/edge";
-
     pub fn open(client: &'a Client) -> Result<Self, Error> {
         let form = [("Content-Type", "application/json".to_owned())];
-        let url = format!("{}/webedge/getInterfaceCode", Self::ADDRESS);
+        let url = format!("{}/webedge/getInterfaceCode", Self::address());
         let answer = client.post(&url, &form, b"{}", 1)?;
         Ok(Self {
             client,
             locale: Locale::of_session(),
             pass: serde_json::from_slice(&answer).map_err(|e| Self::wrong(&e))?,
         })
+    }
+
+    fn address() -> &'static str {
+        "https://web-dre.hispace.dbankcloud.com/edge"
     }
 
     pub fn search(&self, words: &str) -> Result<Vec<App>, Error> {
@@ -47,14 +56,14 @@ impl<'a> AppGallery<'a> {
 
     pub fn part(&self, id: &str) -> Result<Part, Error> {
         let answer = self.ask(&format!("app|{id}"))?;
-        let mut part = Self::file(id, &answer)?;
+        let part = Self::file(id, &answer)?;
         // IzzyOnDroid hands out the makers' own files, so where it has the
         // app too, the two are signed alike. Asked of its list, not online.
-        if let Some(card) = Self::one(&answer, "package") {
+        let signer = Self::one(&answer, "package").and_then(|card| {
             let known = Shelf::of(Source::Izzy).lead(&Self::text(card, "package"));
-            part.signer = known.ok().and_then(|lead| Digest::hex(&lead.signer));
-        }
-        Ok(part)
+            known.ok()?.signer()
+        });
+        Ok(part.signed(signer))
     }
 
     /// The file and the digest AppGallery lists for it.
@@ -66,21 +75,17 @@ impl<'a> AppGallery<'a> {
         }
         let sha256 = Digest::hex(&Self::text(card, "sha256"))
             .ok_or_else(|| Error::Unexpected("AppGallery", "an app without a digest".into()))?;
-        Ok(Part {
-            url: format!("https://appgallery.cloud.huawei.com/appdl/{id}"),
-            sha256: Some(sha256),
-            size: card.get("size").and_then(Value::as_u64),
-            signer: None,
-        })
+        let url = format!("https://appgallery.cloud.huawei.com/appdl/{id}");
+        Ok(Part::new(url, Some(sha256)).sized(card.get("size").and_then(Value::as_u64)))
     }
 
     fn ask(&self, what: &str) -> Result<Value, Error> {
-        let what = Words(what).encoded();
-        let Locale { language, country } = &self.locale;
+        let what = Words::of(what).encoded();
+        let (country, language) = (self.locale.country(), self.locale.name());
         let url = format!(
             "{}/uowap/index?method=internal.getTabDetail&serviceType=20&reqPageNum=1\
-             &maxResults=25&version=10.0.0&uri={what}&zone={country}&locale={language}_{country}",
-            Self::ADDRESS
+             &maxResults=25&version=10.0.0&uri={what}&zone={country}&locale={language}",
+            Self::address()
         );
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
         let pass = format!("{}_{}", self.pass, now.unwrap_or_default().as_millis());
@@ -113,16 +118,11 @@ impl<'a> AppGallery<'a> {
             .and_then(|card| card.get("images")?.as_array())
             .into_iter()
             .flatten();
-        Some(App {
-            description: Words(&field("appIntro").unwrap_or_default()).plain(),
-            developer: field("developer").unwrap_or_default(),
-            screenshots: shots
-                .filter_map(Value::as_str)
-                .take(6)
-                .map(str::to_owned)
-                .collect(),
-            ..app
-        })
+        Some(app.with([
+            Detail::Description(Words::of(&field("appIntro").unwrap_or_default()).plain()),
+            Detail::Developer(field("developer").unwrap_or_default()),
+            Detail::Screenshots(shots.filter_map(Value::as_str).map(str::to_owned).collect()),
+        ]))
     }
 
     pub fn found(card: &Value) -> Option<App> {
@@ -135,20 +135,21 @@ impl<'a> AppGallery<'a> {
                 .filter(|one| !one.is_empty())
                 .unwrap_or_else(|| text(other))
         };
-        known.then(|| App {
-            id,
-            package: text("package"),
-            name: text("name"),
-            summary: Words(&either("memo", "editorDescribe")).line(),
-            version: either("appVersionName", "versionName"),
-            keywords: Some(text("kindName"))
-                .filter(|word| !word.is_empty())
-                .into_iter()
-                .collect(),
-            price: price.unwrap_or_default(),
-            icon: !text("icon").is_empty(),
-            checked: !text("sha256").is_empty(),
-            ..App::default()
+        known.then(|| {
+            App::new(id, text("name")).with([
+                Detail::Package(text("package")),
+                Detail::Summary(Words::of(&either("memo", "editorDescribe")).line()),
+                Detail::Version(either("appVersionName", "versionName")),
+                Detail::Keywords(
+                    Some(text("kindName"))
+                        .filter(|word| !word.is_empty())
+                        .into_iter()
+                        .collect(),
+                ),
+                Detail::Price(price.unwrap_or_default()),
+                Detail::Icon(!text("icon").is_empty()),
+                Detail::Checked(!text("sha256").is_empty()),
+            ])
         })
     }
 

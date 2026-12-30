@@ -90,6 +90,8 @@ fn main() -> miette::Result<()> {
             }
             Ok(())
         }
-        _ => bail!("usage: losos-hardware plan|fallback ..."),
+        _ => {
+            bail!("usage: losos-hardware plan|fallback ...");
+        }
     }
 }

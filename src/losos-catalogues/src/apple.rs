@@ -4,7 +4,13 @@
 
 use serde::Deserialize;
 
-use crate::{app::App, error::Error, http::Client, source::Source, words::Words};
+use crate::{
+    app::{App, Detail},
+    error::Error,
+    http::Client,
+    source::Source,
+    words::Words,
+};
 
 pub struct AppleStore<'a> {
     client: &'a Client,
@@ -36,7 +42,7 @@ impl<'a> AppleStore<'a> {
     }
 
     pub fn search(&self, words: &str) -> Result<Vec<App>, Error> {
-        let term = Words(words).encoded();
+        let term = Words::of(words).encoded();
         let entity = match self.source {
             Source::MacStore => "macSoftware",
             Source::IpadStore => "iPadSoftware",
@@ -74,7 +80,7 @@ impl<'a> AppleStore<'a> {
     }
 
     fn country() -> String {
-        crate::locale::Locale::of_session().country.to_lowercase()
+        crate::locale::Locale::of_session().country().to_lowercase()
     }
 }
 
@@ -88,30 +94,23 @@ impl Found {
     }
 
     fn app(self, source: Source) -> App {
-        App {
-            id: self.track_id.to_string(),
-            name: self.track_name,
-            summary: Words(&self.description).line(),
-            description: Words(&self.description).plain(),
-            developer: self.seller_name,
-            version: self.version,
-            price: if self.price > 0.0 {
+        App::new(self.track_id.to_string(), self.track_name).with([
+            Detail::Summary(Words::of(&self.description).line()),
+            Detail::Description(Words::of(&self.description).plain()),
+            Detail::Developer(self.seller_name),
+            Detail::Version(self.version),
+            Detail::Price(if self.price > 0.0 {
                 self.formatted_price
             } else {
                 String::new()
-            },
-            categories: if self.primary_genre_name == "Games" {
-                vec!["Game".to_owned()]
-            } else {
-                Vec::new()
-            },
-            keywords: vec![self.primary_genre_name],
+            }),
+            Detail::Game(self.primary_genre_name == "Games"),
+            Detail::Keywords(vec![self.primary_genre_name]),
             // Apple lets its icons be shown only beside its own badge.
-            icon: false,
-            checked: true,
-            problem: Self::problem(source).to_owned(),
-            ..App::default()
-        }
+            Detail::Icon(false),
+            Detail::Checked(true),
+            Detail::Problem(Self::problem(source).to_owned()),
+        ])
     }
 
     /// Said before anyone pays for something that will not start.

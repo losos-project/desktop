@@ -26,14 +26,16 @@ pub struct Winget<'a> {
 }
 
 impl<'a> Winget<'a> {
-    const ADDRESS: &'static str = "https://cdn.winget.microsoft.com/cache";
-
     pub fn new(client: &'a Client) -> Self {
         Self { client }
     }
 
+    fn address() -> &'static str {
+        "https://cdn.winget.microsoft.com/cache"
+    }
+
     pub fn fetch(&self, last: &Shelf) -> Result<Option<(Listing, String)>, Error> {
-        let url = format!("{}/source2.msix", Self::ADDRESS);
+        let url = format!("{}/source2.msix", Self::address());
         match self.client.changed(&url, &last.stamp(), 64)? {
             Changed::No => Ok(None),
             Changed::Yes { body, etag } => {
@@ -59,14 +61,17 @@ impl<'a> Winget<'a> {
 
     /// Each step's digest is in the one before.
     fn manifest(&self, id: &str, lead: &Lead) -> Result<Manifest, Error> {
-        let short = lead.sha256.get(..8).unwrap_or_default();
-        let url = format!("{}/packages/{id}/{short}/versionData.mszyml", Self::ADDRESS);
+        let short = lead.sha256().get(..8).unwrap_or_default();
+        let url = format!(
+            "{}/packages/{id}/{short}/versionData.mszyml",
+            Self::address()
+        );
         let packed = self.client.get(&url, 8)?;
-        Self::check(&packed, &lead.sha256)?;
+        Self::check(&packed, lead.sha256())?;
         let newest = Versions::newest(&packed)?;
-        let url = format!("{}/{}", Self::ADDRESS, newest.path);
+        let url = format!("{}/{}", Self::address(), newest.path());
         let manifest = self.client.get(&url, 8)?;
-        Self::check(&manifest, &newest.sha256)?;
+        Self::check(&manifest, newest.sha256())?;
         Manifest::read(&manifest)
     }
 

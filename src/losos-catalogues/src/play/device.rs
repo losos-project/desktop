@@ -38,7 +38,7 @@ enum Layout {
 
 impl Device {
     pub fn of_guest() -> Result<Self, Error> {
-        let output = Tool("android-app-support").output(&["device"])?;
+        let output = Tool::named("android-app-support").output(&["device"])?;
         Self::read(&String::from_utf8_lossy(&output))
     }
 

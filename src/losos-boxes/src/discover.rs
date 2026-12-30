@@ -41,7 +41,7 @@ fn browse(
             break;
         }
     }
-    bail!("systemd-resolved stopped browsing {service_type}")
+    bail!("systemd-resolved stopped browsing {service_type}");
 }
 
 /// What `instance` is, if it is a box: resolved for its host, and, for a

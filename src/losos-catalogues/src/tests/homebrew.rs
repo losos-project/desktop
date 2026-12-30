@@ -1,4 +1,4 @@
-use crate::homebrew::Homebrew;
+use crate::{app::App, homebrew::Homebrew, source::Source};
 
 #[test]
 fn casks_are_read_for_the_guests_macos() {
@@ -15,16 +15,19 @@ fn casks_are_read_for_the_guests_macos() {
         {"token":"gone","name":["Gone"],"url":"https://a/g","version":"1","sha256":"ee",
          "disabled":true,"artifacts":[{"app":["Gone.app"]}]}]"#;
     let found = Homebrew::listing(json).unwrap();
-    let ids: Vec<_> = found.iter().map(|(app, _)| app.id.as_str()).collect();
+    let ids: Vec<_> = found.iter().map(|(app, _)| app.id()).collect();
     assert_eq!(ids, ["one", "open@6"]);
+    let shown = |app: &App| App::catalogue(Source::Homebrew, std::slice::from_ref(app));
     let (one, lead) = &found[0];
-    assert_eq!((one.version.as_str(), one.checked), ("2.0", true));
-    assert_eq!(
-        (lead.url.as_str(), lead.sha256.as_str()),
-        ("https://a/old", "bb")
-    );
-    assert_eq!(found[1].0.name, "Open (6)");
-    assert!(!found[1].0.checked && found[1].1.sha256.is_empty());
+    let one = shown(one);
+    assert!(one.contains("<release version=\"2.0\"/>"), "{one}");
+    assert!(!one.contains("losos::unchecked"));
+    assert_eq!(lead.part().url(), "https://a/old");
+    assert_eq!(lead.sha256(), "bb");
+    let (open, lead) = &found[1];
+    let open = shown(open);
+    assert!(open.contains("<name>Open (6)</name>"), "{open}");
+    assert!(open.contains("losos::unchecked") && lead.sha256().is_empty());
 }
 
 #[test]
@@ -50,6 +53,6 @@ fn casks_without_a_window_and_older_versions_are_left_out() {
     ];
     let json = format!("[{}]", json.join(","));
     let found = Homebrew::listing(json.as_bytes()).unwrap();
-    let ids: Vec<_> = found.iter().map(|(app, _)| app.id.as_str()).collect();
+    let ids: Vec<_> = found.iter().map(|(app, _)| app.id()).collect();
     assert_eq!(ids, ["editor", "office"]);
 }
