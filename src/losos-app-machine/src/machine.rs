@@ -30,6 +30,7 @@ pub struct Machine<'a> {
     pub tools: &'a Tools,
     pub person: &'a Person,
     pub app: &'a AppId,
+    pub permissions: &'a Permissions,
     /// Whether nobody has asked for the app yet ([`Hold`]).
     pub ready: bool,
 }
@@ -37,12 +38,13 @@ pub struct Machine<'a> {
 impl Machine<'_> {
     /// Runs `flatpak run <arguments>` in a machine, to the app's end.
     pub fn run(&self, arguments: &[String]) -> Result<ExitStatus> {
-        let permissions = Permissions::of(self.tools, self.app)?;
-        let instance = Instance::create(self.person, self.app, &permissions)?;
+        let permissions = self.permissions;
+        let instance = Instance::create(self.person, self.app)?;
+        instance.tell_portals(self.app, permissions)?;
         let card = permissions.graphics().then(Card::find).flatten();
         let mut background = Background::default();
         let mut ports = vec![Port::Bus];
-        let bus = Bus::start(self.tools, self.person, &instance, self.app, &permissions)?;
+        let bus = Bus::start(self.tools, self.person, &instance, self.app, permissions)?;
         background.add(bus, instance.socket(Port::Bus));
         if let Some(windows) = Windows::start(self.tools, &instance, self.app)? {
             background.add(windows, instance.socket(Port::Windows));

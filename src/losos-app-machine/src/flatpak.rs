@@ -1,19 +1,22 @@
 //! `flatpak` on the host.
 
 use std::os::unix::process::{CommandExt, ExitStatusExt};
-use std::process::ExitCode;
+use std::process::{ExitCode, ExitStatus};
 
 use miette::{IntoDiagnostic, Result};
 
+use crate::direct::{Direct, Sibling};
 use crate::documents::Documents;
 use crate::earlier::Earlier;
 use crate::machine::Machine;
+use crate::permissions::Permissions;
 use crate::person::Person;
 use crate::request::Request;
 use crate::tool::{Tool, Tools};
 
 /// What a person, the Store and every app's launcher call. `flatpak run`
-/// opens the app in a machine; everything else is Flatpak's own.
+/// opens the app under Flatpak's sandbox and what [`Direct`] adds, or in a
+/// machine; everything else is Flatpak's own.
 #[derive(Debug)]
 pub struct Flatpak {
     tools: Tools,
@@ -46,6 +49,16 @@ impl Flatpak {
         }
     }
 
+    /// `flatpak <arguments>`, as Flatpak's portal calls it for an app.
+    ///
+    /// # Errors
+    /// When the app does not run, or its new sandbox cannot start.
+    pub fn for_portal(&self, arguments: &[String]) -> Result<ExitCode> {
+        let person = Person::from_environment()?;
+        let error = Sibling::command(&self.tools, &person, arguments)?.exec();
+        Err(error).into_diagnostic()
+    }
+
     fn run(&self, arguments: &[String]) -> Result<ExitCode> {
         let request = Request::parse(arguments)?;
         let person = Person::from_environment()?;
@@ -55,11 +68,37 @@ impl Flatpak {
         } else {
             earlier.end_waiting();
         }
+        let permissions = Permissions::of(&self.tools, &request.app)?;
+        let status = if request.machine() || permissions.machine() {
+            self.in_machine(&person, &request, &permissions)?
+        } else {
+            let direct = Direct {
+                tools: &self.tools,
+                person: &person,
+                request: &request,
+                permissions: &permissions,
+            };
+            direct.run()?
+        };
+        // As a shell reports it: a program's own status, or 128 and the
+        // signal that ended it.
+        let code = status.code().or(status.signal().map(|s| 128 + s));
+        Ok(code
+            .and_then(|code| u8::try_from(code).ok())
+            .map_or(ExitCode::FAILURE, ExitCode::from))
+    }
+
+    fn in_machine(
+        &self,
+        person: &Person,
+        request: &Request,
+        permissions: &Permissions,
+    ) -> Result<ExitStatus> {
         let documents = Documents {
             tools: &self.tools,
             app: &request.app,
         };
-        documents.start(&person);
+        documents.start(person);
         let arguments = if request.forwards_files() {
             documents.forward(&request.arguments)?
         } else {
@@ -67,16 +106,11 @@ impl Flatpak {
         };
         let machine = Machine {
             tools: &self.tools,
-            person: &person,
+            person,
             app: &request.app,
+            permissions,
             ready: request.ready(),
         };
-        let status = machine.run(&request.in_machine(arguments))?;
-        // As a shell reports it: a program's own status, or 128 and the
-        // signal that ended it.
-        let code = status.code().or(status.signal().map(|s| 128 + s));
-        Ok(code
-            .and_then(|code| u8::try_from(code).ok())
-            .map_or(ExitCode::FAILURE, ExitCode::from))
+        machine.run(&request.in_machine(arguments))
     }
 }
