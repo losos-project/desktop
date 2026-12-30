@@ -31,7 +31,7 @@ the route and the command in `schizo-kill-switch.nix`, `schizo-network.nix` and
   DHCP server. It loads before NetworkManager brings up any link, so nothing
   leaks during boot. Programs that bind to a network card, and routes added by
   hand, still reach nothing.
-- The host's connections, and those of every machine on libvirt's networks,
+- The host's connections, and those of every machine on the machines' network,
   are routed to the gateway's inside address, `10.152.152.10`.
 - Every DNS query goes to the gateway, where Tor resolves it. With the
   [ad blocker](adblock.md) on, its forwarder still answers blocked names itself
@@ -122,13 +122,12 @@ image's kernel, so it costs `/usr` only what it doesn't share with the host, is
 covered by the verity hash, and gets updated the next time it starts. Its root
 is a tmpfs, and anything it keeps lives on its state disk.
 
-Each one is a libvirt domain, redefined from the image every time its unit,
-`losos-service-machine-<name>.service`, starts. It runs on KVM when available
-and emulated otherwise. Its `pm:` metadata marks it as a service, so the Machines
-app, palette, overview and top bar hide it, though `virsh` and virt-manager
-show it. `virsh console losos-tor-gateway` shows the gateway's journal,
-including Tor's bootstrap, and the last output is kept in
-`/var/log/libvirt/qemu/losos-tor-gateway-console.log` for a gateway that died.
+Each one is a unit, `losos-service-machine-<name>.service`, that
+[runs QEMU itself](hypervisor.md#lososs-own-machines), on KVM when available and
+emulated otherwise. Its `pm:` metadata marks it as a service, so the Machines
+app, palette, overview and top bar hide it.
+`journalctl -u losos-service-machine-losos-tor-gateway` has what the gateway said
+on its console.
 
 Every NixOS service machine gets Kicksecure's hardening
 (`nixos/guest/kicksecure.nix`). Kicksecure is the Debian derivative Whonix is
@@ -167,7 +166,7 @@ makes things work:
   every other way out is dropped.
 - If Tor hasn't built a circuit yet, the gateway accepts connections and closes
   them.
-- If libvirt's networks are gone, so is the route, and the kill switch still
+- If the gateway's bridges are gone, so is the route, and the kill switch still
   drops everything else.
 
 Settings shows which applies. Turning the mode off removes the kill switch,
@@ -189,7 +188,7 @@ connections out directly. `losos-schizo-hold` on the host
 (`nixos/modules/schizo-hold.nix`) tells it, before it starts and as soon as the
 mode is turned on, with a file in its share. Nothing but `losos-schizo off`
 takes the file away. If a service the gateway needs stops, starts again or
-fails, libvirt included, the network machine stays in schizo mode and nothing
+fails, the network machine stays in schizo mode and nothing
 goes out until the gateway's link is back. `losos-schizo on` starts again
 whatever has stopped.
 
@@ -204,7 +203,7 @@ pointed at that authority with an `%include`. The test checks that:
 - With it on, the kill switch drops traffic sent straight out of the card, and
   the card has a random MAC address.
 - The web server sees a Tor exit for the host's connections, its DNS lookups,
-  and a machine on libvirt's network.
+  and a machine on the machines' network.
 - With the gateway stopped, nothing gets out.
 - The mode survives a restart, with the kill switch up before NetworkManager.
 - Turned off, everything is back as it was.
