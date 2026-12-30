@@ -118,8 +118,13 @@ int main(void)
     if (xfer(fd, "BEGIN\r\n", 7, 1) < 0 || xfer(fd, (void *)HELLO, sizeof HELLO, 1) < 0
         || message(fd, buf, sizeof buf, &got) < 0)
         return perror("hello"), 1;
-    if (xfer(fd, (void *)GET, sizeof GET, 1) < 0 || message(fd, buf, sizeof buf, &got) < 0)
+    if (xfer(fd, (void *)GET, sizeof GET, 1) < 0)
         return perror("get"), 1;
+    /* The bus also says, in signals, that the program has its name. */
+    do {
+        if (message(fd, buf, sizeof buf, &got) < 0)
+            return perror("get"), 1;
+    } while (buf[1] == 4);
     if (got < 16 || buf[1] != 2)
         return fprintf(stderr, "not a reply\n"), 1;
     uint32_t body = u32le(buf + 4), fields = u32le(buf + 12);
