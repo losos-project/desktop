@@ -111,7 +111,7 @@ fn updates_only_what_changed_and_keeps_other_groups() {
     );
     let renamed = Record {
         real_name: Some("Ada".into()),
-        member_of: vec!["libvirtd".into()],
+        member_of: vec!["video".into()],
         locked: true,
         ..record
     };
@@ -122,7 +122,7 @@ fn updates_only_what_changed_and_keeps_other_groups() {
             "ada",
             "--offline",
             "--real-name=Ada Lovelace",
-            "--member-of=wheel,libvirtd",
+            "--member-of=wheel,video",
             "--locked=no",
         ]
     );

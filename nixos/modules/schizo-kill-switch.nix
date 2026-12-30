@@ -86,7 +86,7 @@ let
       # What the host forwards: the gateway's uplink out to the internet and
       # its answers back, and the machines' connections to the gateway and
       # its answers back. Not the machines' connections anywhere else,
-      # which libvirt's own rules would otherwise let out through its NAT.
+      # which `losos-machines` would otherwise let out through its NAT.
       chain forward {
         type filter hook forward priority filter; policy drop;
         iifname "${uplink.bridge}" ip saddr ${uplink.gateway} oifname != "${inside.bridge}" oifname != "virbr*" oifname != "vnet*" accept
