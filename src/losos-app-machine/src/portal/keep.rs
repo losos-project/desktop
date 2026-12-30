@@ -6,7 +6,6 @@ use std::thread::Scope;
 use crate::message::Message;
 use crate::retrieval::Retrieval;
 use crate::session::Session;
-use crate::taken;
 
 use super::{answer, asks, is};
 
@@ -18,12 +17,9 @@ pub fn route<D>(
     files: Vec<OwnedFd>,
     keep: &impl Fn(Message, Vec<OwnedFd>),
 ) -> Option<Message> {
-    if message
-        .header()
-        .is_ok_and(|h| taken::is(session, &h, &message))
-    {
+    if message.header().is_ok_and(|h| session.stays(&h, &message)) {
         if let Ok(header) = message.header() {
-            let _ = taken::answer(session, &header);
+            let _ = session.give(&header);
         }
         return None;
     }

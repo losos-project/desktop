@@ -111,9 +111,7 @@ mod tests {
         assert_eq!(filter[0], "--filter");
         assert!(filter.contains(&"--own=org.gimp.GIMP.*".to_owned()));
         let once = Bus::filter(&app, &permissions, Downloaded::File);
-        let names = |f: &&String| f.starts_with("--own=");
-        let names: Vec<_> = once.iter().filter(names).collect();
-        assert!(names.is_empty());
+        assert!(!once.iter().any(|f| f.starts_with("--own=")));
         assert_eq!(
             filter.last().unwrap(),
             "--talk=org.freedesktop.Notifications"

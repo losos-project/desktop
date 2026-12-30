@@ -16,9 +16,9 @@ fn stays(names: &str, member: &str, name: &str) -> bool {
     let bytes = call.data().to_vec();
     let message = Message::read(bytes[0], &mut &bytes[1..]).unwrap();
     let (app, _) = UnixStream::pair().unwrap();
-    let mut session = Session::with(&app, || Ok::<_, std::io::Error>(std::io::empty()));
-    session.taken = Owned::listed(names);
-    is(&session, &message.header().unwrap(), &message)
+    let session = Session::with(&app, || Ok::<_, std::io::Error>(std::io::empty()));
+    let session = session.keeping(Owned::listed(names));
+    session.stays(&message.header().unwrap(), &message)
 }
 
 #[test]

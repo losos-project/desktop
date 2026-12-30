@@ -48,8 +48,7 @@ impl Bridge {
         if self.port == Port::Bus {
             let dial =
                 || VsockStream::connect_with_cid_port(VMADDR_CID_HOST, Port::Secret.number());
-            let mut session = Session::with(app, dial);
-            session.taken = Owned::from_environment();
+            let session = Session::with(app, dial).keeping(Owned::from_environment());
             session.run(&host, &host, end);
             return Ok(());
         }

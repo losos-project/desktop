@@ -27,7 +27,7 @@ pub struct Session<'a, D> {
     pub name: OnceLock<BusName<'static>>,
     pub writing: Mutex<()>,
     /// The names the host's bus is not asked for ([`crate::taken`]).
-    pub taken: Owned,
+    taken: Owned,
     /// The app's connection to Flatpak's portal, from its first call.
     pub portal: OnceLock<Client>,
     /// Held while that is made. Whether the app is gone.
@@ -46,6 +46,15 @@ impl<'a, D> Session<'a, D> {
             portal: OnceLock::new(),
             gone: Mutex::new(false),
         }
+    }
+
+    /// The same, where the app keeps the names that `taken` lists.
+    pub fn keeping(self, taken: Owned) -> Self {
+        Self { taken, ..self }
+    }
+
+    pub fn keeps(&self, name: &str) -> bool {
+        self.taken.has(name)
     }
 
     pub fn write(&self, bytes: &[u8]) -> Result<()> {
