@@ -1,6 +1,6 @@
 //! What an app asks for, and who is asked.
 
-use crate::app::AppId;
+use losos_asking::AppId;
 
 /// One of the person's folders, for one app.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

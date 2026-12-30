@@ -9,11 +9,12 @@ use std::sync::Arc;
 use std::thread;
 
 use fuser::{Config, MountOption, Session};
+use losos_asking::Installations;
 use losos_folders::answers::Answers;
 use losos_folders::desk::SessionDesk;
 use losos_folders::store::Store;
 use losos_folders::view::View;
-use losos_folders::{Folders, Installations};
+use losos_folders::Folders;
 use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use tracing::warn;
@@ -44,11 +45,7 @@ fn serve(at: &Path, backend: &str) -> Result<()> {
         .map(PathBuf::from)
         .ok_or_else(|| miette!("no HOME"))?;
     let config = folder("XDG_CONFIG_HOME", home.join(".config"));
-    let data = folder("XDG_DATA_HOME", home.join(".local/share"));
-    let installed = Arc::new(Installations {
-        person: folder("FLATPAK_USER_DIR", data.join("flatpak")),
-        computer: folder("FLATPAK_SYSTEM_DIR", "/var/lib/flatpak".into()),
-    });
+    let installed = Arc::new(Installations::of_home(&home));
 
     let bus = Connection::session()
         .into_diagnostic()

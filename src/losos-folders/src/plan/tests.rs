@@ -4,8 +4,8 @@ use std::path::Path;
 use tempfile::TempDir;
 
 use super::{Entry, Plan};
-use crate::app::{AppId, Installations};
 use crate::home::Home;
+use losos_asking::{AppId, Installations};
 
 /// A person with some folders, and one app.
 struct Person(TempDir);
@@ -44,10 +44,7 @@ impl Person {
 
     fn installed(&self) -> Installations {
         let at = |name| self.0.path().join(name);
-        Installations {
-            person: at("person"),
-            computer: at("computer"),
-        }
+        Installations::new(at("person"), at("computer"))
     }
 
     fn plan(&self) -> Plan {
