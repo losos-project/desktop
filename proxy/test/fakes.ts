@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { bind, type Fetch, type Handler } from "../lib/handler.ts";
-import type { Count, Store } from "../lib/store.ts";
+import type { Store } from "../lib/store.ts";
 
 export const HASH = "0c0x1c0lyb5dh3dkw4mv1bmp8vd6gn8f";
 export const NAR = "1w1fff338fvdw53sqgamddn1b2xgds473pv6y13gizdbqjv4i5p3.nar.xz";
@@ -66,11 +66,12 @@ export const get = (h: Handler, path: string, method = "GET", headers: Record<st
 
 export const ID = "0123456789abcdef".repeat(4);
 
-// A store that keeps each HyperLogLog as a plain set.
-export function memory(sets: Map<string, Set<string>>, log: Count[] = []): Store {
-  return async (count) => {
-    log.push(count);
-    for (const [key] of count.adds) sets.set(key, (sets.get(key) ?? new Set()).add(count.id));
-    return count.reads.map((key) => sets.get(key)?.size ?? 0);
+// A store that holds its values in `values`.
+export function memory(values = new Map<string, string>()): Store {
+  return {
+    get: async (keys) => keys.map((key) => values.get(key) ?? null),
+    async set(entries) {
+      for (const [key, , value] of entries) values.set(key, value);
+    },
   };
 }
