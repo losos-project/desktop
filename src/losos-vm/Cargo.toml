@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 
+[package.metadata.losos]
+std = "talks to QEMU over a socket"
+
 [dependencies]
 # Hands QEMU an open device over its monitor's socket.
 rustix = { version = "1.1", features = ["net"] }
