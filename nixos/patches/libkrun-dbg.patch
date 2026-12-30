@@ -66,7 +66,7 @@ index d1c7f69..ef7b02c 100644
              log::trace!("Tx Add used {bytes_written}");
              queue.undo_pop();
 diff --git a/src/init_blob/init/init.c b/src/init_blob/init/init.c
-index ef95b60..87fe1df 100644
+index 985be6e..7b67042 100644
 --- a/src/init_blob/init/init.c
 +++ b/src/init_blob/init/init.c
 @@ -1171,6 +1171,7 @@ static void wait_for_ports()
@@ -77,7 +77,7 @@ index ef95b60..87fe1df 100644
      unsetenv("KRUN_PIPES");
  }
  
-@@ -1211,14 +1212,20 @@ int setup_redirects()
+@@ -1226,14 +1227,20 @@ int setup_redirects()
          if (port_name != NULL && strcmp(port_name, "krun-stdin\n") == 0) {
              // if previous snprintf didn't fail, this one cannot fail either
              snprintf(path, sizeof(path), "/dev/%s", port_identifier);
