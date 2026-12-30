@@ -1,7 +1,7 @@
 # Out of the Flatpak machine (flatpak-leave-machine.sh, docs/app-machines.md):
 # at an administrator's sign-in their apps are installed on the host, their
 # data and files come over, what the host had is kept, and the machine is
-# gone from libvirt while its disk is not.
+# gone while its disk is not.
 #
 # The machine is a stand-in, a BusyBox with QEMU's agent and a home folder,
 # made from the same template as far as its description says. It runs under
@@ -43,7 +43,7 @@
         printf '%s\n' org.example.One org.example.Two org.example.Link '../../evil' '--user'
       '';
       domain = pkgs.writeText "flatpak.xml" ''
-        <domain type="qemu">
+        <domain type="kvm">
           <name>flatpak</name>
           <metadata>
             <pm:machine xmlns:pm="https://losos-project.github.io/pm/machine/1">
@@ -64,7 +64,6 @@
               <source file="/var/lib/libvirt/images/flatpak.raw"/>
               <target dev="vda" bus="virtio"/>
             </disk>
-            <serial type="file"><source path="/var/log/flatpak-machine.log"/></serial>
             <channel type="unix">
               <target type="virtio" name="org.qemu.guest_agent.0"/>
             </channel>
@@ -74,9 +73,10 @@
     in
     {
       imports = [
+        ./emulated-guests.nix
         ../modules/busybox-guests.nix
         ../modules/flatpak-apps.nix
-        ../modules/libvirt.nix
+        ../modules/machine-keeper.nix
       ];
       nixpkgs.overlays = [
         (import ../pkgs)
@@ -125,10 +125,6 @@
         linger = true;
       };
       environment.etc."flatpak.xml".source = domain;
-      boot.blacklistedKernelModules = [
-        "kvm_intel"
-        "kvm_amd"
-      ];
       virtualisation = {
         cores = 2;
         diskSize = 4096;
@@ -137,10 +133,12 @@
     };
 
   testScript = ''
-    virsh = "virsh -q -c qemu:///system"
+    ask = "busctl call org.losos.Machines /org/losos/Machines org.losos.Machines"
+    definition = "/var/lib/losos-machine-definitions/flatpak/machine.xml"
+    disk = "/var/lib/libvirt/images/flatpak.raw"
     leave = "systemctl --user -M alice@ start --wait losos-flatpak-leave-machine.service"
 
-    machine.wait_for_unit("libvirt-defaults.service")
+    machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("user@1000.service")
 
     with subtest("without the machine there is nothing to do"):
@@ -148,8 +146,8 @@
         machine.fail("test -e /home/alice/installed")
 
     machine.succeed(
-        f"{virsh} vol-create-as default flatpak.raw 64M --format raw",
-        f"{virsh} define /etc/flatpak.xml",
+        f"truncate -s 64M {disk}",
+        f'{ask} Define s "$(cat /etc/flatpak.xml)"',
         "install -d -o alice -g users /home/alice/.var /home/alice/.var/app"
         " /home/alice/.var/app/org.example.One /home/alice/.ssh",
         "echo older > /home/alice/.var/app/org.example.One/older",
@@ -158,7 +156,8 @@
 
     with subtest("without Flathub the machine is left as it is"):
         machine.succeed("touch /home/alice/offline", leave)
-        assert "shut off" in machine.succeed(f"{virsh} domstate flatpak")
+        machine.succeed(f"test -e {definition}")
+        machine.fail("systemctl is-active losos-machine@flatpak.service")
         machine.fail("test -e /home/alice/installed")
         machine.succeed("rm /home/alice/offline")
 
@@ -167,7 +166,7 @@
             machine.succeed(leave, timeout=1500)
         finally:
             print(machine.execute("journalctl --no-pager _SYSTEMD_USER_UNIT=losos-flatpak-leave-machine.service")[1])
-            print(machine.execute("cat /var/log/flatpak-machine.log")[1])
+            print(machine.execute("journalctl --no-pager -u losos-machine@flatpak.service")[1])
         installed = machine.succeed("cat /home/alice/installed").split()
         assert installed == ["org.example.Link", "org.example.One", "org.example.Two"], installed
         for app in ["One", "Two"]:
@@ -183,9 +182,9 @@
 
     with subtest("nothing is lost"):
         machine.succeed("grep -qx older /home/alice/.var/app.before/org.example.One/older")
-        machine.fail(f"{virsh} dominfo flatpak")
-        volumes = machine.succeed(f"{virsh} vol-list default")
-        assert "flatpak.raw" in volumes and "losos-flatpak-leave" not in volumes, volumes
+        machine.fail(f"test -e {definition}")
+        machine.succeed(f"test -e {disk}")
+        machine.fail("systemctl is-active losos-machine@flatpak.service")
         assert machine.succeed("ls -A /home/alice/.var/app").split() == ["org.example.One", "org.example.Two"]
   '';
 }
