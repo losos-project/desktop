@@ -6,7 +6,7 @@ publish = false
 description = "WebAssembly's linear memory: the exports of losos_proxy.wasm"
 
 [lib]
-# What proxy/build.sh installs as api/losos_proxy.wasm.
+# What proxy/build.sh installs as losos_proxy.wasm.
 crate-type = ["cdylib"]
 
 [dependencies]

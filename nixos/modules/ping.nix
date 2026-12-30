@@ -7,7 +7,7 @@
 # month and cannot follow anyone from one month to the next. No account, no
 # hardware id, no version, nothing about the machine but its architecture.
 # The proxy (proxy/src/ping.rs) adds the id to the month's HyperLogLog, and
-# to the EU's when the edge network places the request in the EU, and
+# to the EU's when Cloudflare places the request in the EU, and
 # answers with a policy: whether the browser and search engine choice
 # screens are on. Those are the EU's Digital Markets Act rules, so they
 # come on for users in the EEA once the EU's monthly count passes the DMA's

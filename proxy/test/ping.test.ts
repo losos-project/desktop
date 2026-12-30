@@ -6,10 +6,10 @@ import { ID, core, env, get, kv, redis, registry, type Logged } from "./fakes.ts
 
 const post = (h: Handler, body: string, country = "SK") =>
   h(
-    new Request("https://cache.example/api/proxy?path=ping", {
+    new Request("https://cache.example/ping", {
       method: "POST",
       body,
-      headers: country ? { "x-vercel-ip-country": country } : {},
+      headers: country ? { "cf-ipcountry": country } : {},
     }),
   );
 

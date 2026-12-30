@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" width="900" height="420" role="img">
 <title>From CI to every machine: GHCR, the proxy and what reads through it</title>
-<desc>CI pushes store paths, releases and compiler caches to GHCR. The proxy, a Vercel edge function, answers Nix, systemd-sysupdate and CI itself: it redirects to GHCR storage for NARs, updates and build caches. The publish job also puts each nightly on a GitHub release of its own.</desc>
+<desc>CI pushes store paths, releases and compiler caches to GHCR. The proxy answers Nix, systemd-sysupdate and CI itself: it redirects to GHCR storage for NARs, updates and build caches. The publish job also puts each nightly on a GitHub release of its own.</desc>
 <style>
 text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px; fill: #e2e8f0; }
 .b { font-weight: 600; }
@@ -42,7 +42,7 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <text x="206" y="207" class="s" text-anchor="middle">push</text>
 <rect x="470" y="90" width="175" height="250" rx="8" fill="#2d2614" stroke="#fbbf24" stroke-width="1.5"/>
 <text x="557.5" y="114" class="b" text-anchor="middle">proxy/</text>
-<text x="557.5" y="131" class="s" text-anchor="middle">Vercel, Rust in Wasm</text>
+<text x="557.5" y="131" class="s" text-anchor="middle">node, Rust in Wasm</text>
 <rect x="482" y="153.0" width="151" height="40" rx="8" fill="#141b22" stroke="#3a4853" stroke-width="1.5"/>
 <text x="557.5" y="170.0" class="ms" text-anchor="middle">/&lt;hash&gt;.narinfo</text>
 <text x="557.5" y="185.0" class="s" text-anchor="middle">redirects NARs</text>

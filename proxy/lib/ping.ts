@@ -59,9 +59,11 @@ export async function ping(core: Core, env: Env, fetchImpl: Fetch, request: Requ
   const body = await bounded(request, PING_MAX);
   if (body === null) return json(413, '{"error":"too long"}');
   const date = new Date().toISOString().slice(0, 10);
-  // Vercel's edge network names the request's country; only the code goes
-  // on, to decide whether the EU's rules apply. The address does not.
-  const country = request.headers.get("x-vercel-ip-country") || "";
+  // Cloudflare, in front of every Render service, names the request's
+  // country. Only the code goes on, to decide whether the EU's rules apply;
+  // the address does not.
+  const country = request.headers.get("cf-ipcountry") || "";
+  if (!country) console.warn("a ping without cf-ipcountry: it counts as from outside the EU");
   const verdict = core.ping(`${date}\n${country}\n${body}`);
   if (!verdict.startsWith("count ")) {
     return json(400, JSON.stringify({ error: verdict.slice("bad ".length) }));

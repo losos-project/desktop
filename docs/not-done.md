@@ -59,18 +59,17 @@ working part.
   ([Hibernation](hibernation.md)).
 - sysext. Extensions merge into `/usr`, which holds little but the Nix store,
   so an extension can add a program but not replace one.
-- No hosted proxy. GitHub Pages serves only files. Updates moved to GitHub
-  Releases ([Updating from GitHub Releases](releases.md#updating-from-github-releases)),
-  and CI reads the Nix cache through the proxy's code on its runner. Two
-  things still need a deployment of [`proxy/`](binary-cache.md) set as
-  `LOSOS_PROXY_URL`:
-  - The daily `/ping` and the [choice screens](choice-screens.md) it turns on.
-  - A public cache URL for builders outside CI, though `proxy/serve.ts` runs
-    the same cache locally.
-
-  Systems installed from an image built with a proxy URL keep asking that
-  proxy for updates until they are reinstalled or the proxy serves one more
-  update.
+- Counting active users. [`proxy/`](binary-cache.md) answers the daily `/ping`
+  on Render, but no store for the [counts](choice-screens.md#setting-up-the-count)
+  is set up yet, and images ping it only once CI's variable `LOSOS_PING_URL`
+  is set.
+- Systems installed from an image built with a proxy URL, which are the
+  releases up to 23 October 2026. They ask that proxy for updates and send it
+  their pings, not the one on Render. The nightly of 10 October asks
+  `proxy.losos-desktop.dasmat.us`, which has no DNS record any more. The later
+  ones ask a deployment on Vercel that still answers with the nightly of 17
+  October. They get newer versions when they are reinstalled, or when what
+  they ask passes on to the proxy on Render.
 - Choosing a cadence with a proxy. An image built with `LOSOS_PROXY_URL` names
   the proxy's `/updates/<cadence>/<arch>/` in its sysupdate transfers in
   `/usr`. Settings still lists the cadences, but `losos-update-channel` only

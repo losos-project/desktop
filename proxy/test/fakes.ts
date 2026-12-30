@@ -56,12 +56,12 @@ export function registry(log: Logged[] = []): Fetch {
 }
 
 export const core = bind(
-  (await WebAssembly.instantiate(await readFile(new URL("../api/losos_proxy.wasm", import.meta.url))))
+  (await WebAssembly.instantiate(await readFile(new URL("../losos_proxy.wasm", import.meta.url))))
     .instance,
 );
 export const env = { GHCR_REPOSITORY: "dasMatus/losos-desktop" };
 export const get = (h: Handler, path: string, method = "GET", headers: Record<string, string> = {}) =>
-  h(new Request(`https://cache.example/api/proxy?path=${encodeURIComponent(path)}`, { method, headers }));
+  h(new Request(`https://cache.example/${path}`, { method, headers }));
 
 export const ID = "0123456789abcdef".repeat(4);
 

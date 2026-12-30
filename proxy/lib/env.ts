@@ -3,8 +3,7 @@
 // The settings the handler reads: GHCR_REPOSITORY (owner/name, the
 // namespace every artifact lives under) and optionally GHCR_TOKEN and
 // GHCR_USERNAME. For /ping, a Redis REST endpoint and its token, under the
-// names Vercel's Upstash integration sets (KV_* for stores made as Vercel
-// KV); without one, pings are answered but not counted. CHOICE_SCREENS
+// names Upstash gives them, or KV_*; without one, pings are answered but not counted. CHOICE_SCREENS
 // (on, off or auto), CHOICE_SCREENS_AT (monthly active EU users) and
 // CHOICE_SCREENS_DAILY_AT (daily EU pings, by distinct user) are read by
 // src/lib.rs's `policy`.
@@ -23,8 +22,7 @@ export interface Env {
   PING_KEY?: string;
 }
 
-// Each is named, as the edge runtime wants; the type has the compiler refuse
-// a setting that Env has and this leaves out.
+// The type has the compiler refuse a setting that Env has and this leaves out.
 export function settings(): Env {
   return {
     GHCR_REPOSITORY: process.env.GHCR_REPOSITORY,

@@ -1,7 +1,7 @@
 // The proxy's I/O: everything src/lib.rs decides, carried out against GHCR.
 //
-// Kept apart from api/proxy.ts so the same code runs under Vercel's edge
-// runtime and under `node --test` with a fake registry (test/handler.test.ts).
+// Kept apart from serve.ts so the same code runs under `node --test` with a
+// fake registry (test/handler.test.ts).
 // Nothing here chooses what a path means; it asks the module.
 
 import type { Core } from "./core.ts";
@@ -51,10 +51,7 @@ export function handler(core: Core, env: Env, fetchImpl: Fetch = fetch): Handler
   const namespace = (env.GHCR_REPOSITORY || "").toLowerCase();
 
   return async function handle(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    // vercel.json rewrites every path to this function and passes the
-    // original one as ?path=, without its leading slash.
-    const path = url.searchParams.has("path") ? `/${url.searchParams.get("path")}` : url.pathname;
+    const path = new URL(request.url).pathname;
     if (path === "/ping") {
       if (request.method !== "POST") return text(405, "POST\n", "no-store");
       return ping(core, env, fetchImpl, request);

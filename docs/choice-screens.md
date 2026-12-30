@@ -12,7 +12,7 @@ a count of active users turns them on. This page describes that count.
 
 `nixos/modules/ping.nix` gives every signed-in user a
 systemd user timer, `losos-ping`, that runs a few minutes into each session
-and then daily. It POSTs two lines to `$LOSOS_PROXY_URL/ping`. One is `id`,
+and then daily. It POSTs two lines to `losos.ping.url`. One is `id`,
 the SHA-256 of a random secret in `~/.local/state/losos/ping-secret` and the
 current month. The other is `arch`. The id changes every month, so the proxy
 can count a person once a month but can't link one month to the next. Nothing
@@ -20,14 +20,16 @@ else is sent: no account, no hardware id, no version.
 
 > [!TIP]
 > Turn it off with **Count me as an active user** on the **Privacy** page in
-> Settings, which writes `privacy.usage_ping = false`. A build without
-> `LOSOS_PROXY_URL`, or with `losos.ping.url = null`, has no timer at all.
+> Settings, which writes `privacy.usage_ping = false`. A build with neither
+> `LOSOS_PING_URL` nor `LOSOS_PROXY_URL`, or with `losos.ping.url = null`, has
+> no timer at all.
 
 ## What is counted
 
 `proxy/` adds the id to the month's HyperLogLogs in
-Redis, `actives:<YYYY-MM>` and `actives:<YYYY-MM>:<arch>`. When Vercel's
-`x-vercel-ip-country` header names an EU member state, it also adds the id
+Redis, `actives:<YYYY-MM>` and `actives:<YYYY-MM>:<arch>`. Cloudflare, which
+is in front of every Render service, names the request's country in the header
+`cf-ipcountry`. When that is an EU member state, the proxy also adds the id
 to `actives:<YYYY-MM>:eu` and to the day's `actives:<YYYY-MM-DD>:eu`. Month
 keys are kept for 100 days and day keys for 3. The proxy reads only that
 country code, to pick the keys. It never reads or stores the address, and a
@@ -52,13 +54,22 @@ browsers and installs others from Flathub.
 
 ## Setting up the count
 
-Add an Upstash Redis database to the Vercel project from the
-Marketplace. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, and
-`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` work too. Without a
-database, the proxy answers pings with both screens off and counts nothing.
+The proxy runs on [Render](https://render.com), on the free plan, as the
+service `losos-desktop-proxy` that `render.yaml` describes, at
+`https://losos-desktop-proxy.onrender.com`. Images ping it when CI's Actions
+variable `LOSOS_PING_URL` is `https://losos-desktop-proxy.onrender.com/ping`.
+The service sleeps after 15 minutes without a request, and the next answer
+takes about a minute; `losos-ping` retries for longer than that.
 
-Set `PING_KEY` to a long random secret, such as the output of
-`openssl rand -hex 32`. The proxy counts each id keyed with it. Without it, the
+The counts need a Redis that keeps its data and has a REST endpoint, such as
+an [Upstash](https://upstash.com) database. Render's own free store loses
+everything at a restart. In the service's Environment page on Render, set
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to the database's
+address and token. Without them, the proxy answers pings with both screens off
+and counts nothing.
+
+`PING_KEY` is a long random secret, which Render generates when it creates the
+service. The proxy counts each id keyed with it. Without it, the
 count takes ids as they are given, and someone who picks them carefully can
 make one machine count as very many. Setting or changing the key in the middle
 of a month counts that month's people a second time.

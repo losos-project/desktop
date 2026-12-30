@@ -7,7 +7,7 @@ import { settings } from "../lib/env.ts";
 import { bind, handler, type Fetch } from "../lib/handler.ts";
 
 const module = await WebAssembly.compile(
-  await readFile(new URL("../api/losos_proxy.wasm", import.meta.url)),
+  await readFile(new URL("../losos_proxy.wasm", import.meta.url)),
 );
 const core = bind(await WebAssembly.instantiate(module, {}));
 const ID = "0123456789abcdef".repeat(4);
@@ -23,7 +23,7 @@ async function counted(environment: Record<string, string>): Promise<Set<string>
   const before = { ...process.env };
   Object.assign(process.env, environment);
   try {
-    const request = new Request("https://cache.example/api/proxy?path=ping", {
+    const request = new Request("https://cache.example/ping", {
       method: "POST",
       body: `id=${ID}\narch=x86_64`,
     });
