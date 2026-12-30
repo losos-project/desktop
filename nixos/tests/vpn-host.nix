@@ -2,7 +2,7 @@
 # tunnel-guard.nix. Neither machine boots: a guest inside a guest has no KVM
 # (emulated-guests.nix), and what the tests ask is the host's units and
 # losos-netd's rules. Each test puts a stand-in where the machine would be.
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 {
   imports = [
@@ -34,11 +34,12 @@
   ];
 
   # sys-vpn: slow to go, as a machine is, and one the test can break.
-  systemd.services.losos-service-machine-sys-vpn = {
-    script = lib.mkForce "test ! -e /var/lib/sys-vpn-is-broken";
-    preStop = lib.mkForce "sleep 3";
+  systemd.services.losos-service-machine-sys-vpn.serviceConfig = lib.mkForce {
+    Type = "oneshot";
+    RemainAfterExit = true;
+    ExecStart = "${pkgs.coreutils}/bin/test ! -e /var/lib/sys-vpn-is-broken";
+    ExecStop = "${pkgs.coreutils}/bin/sleep 3";
   };
-  systemd.services.losos-service-machine-sys-vpn-watch.enable = false;
 
   virtualisation.memorySize = 2048;
 }

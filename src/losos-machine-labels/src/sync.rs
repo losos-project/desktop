@@ -5,10 +5,10 @@ use std::io::Read;
 use std::thread::sleep;
 use std::time::Duration;
 
+use losos_machine_leases::{LeaseFile, Leases};
 use losos_machines::Machines;
 use miette::IntoDiagnostic;
 
-use crate::leases::Leases;
 use crate::lock::{advance_generation, read_generation, with_lock};
 use crate::{domain, nft};
 
@@ -24,7 +24,7 @@ pub(super) fn locked_load() -> miette::Result<()> {
 /// Rebuilds the table from the running machines, as their hooks would have.
 pub(super) fn sync() -> miette::Result<()> {
     let generation = read_generation()?;
-    let leases = Leases::snapshot()?;
+    let leases = LeaseFile::default().snapshot().into_diagnostic()?;
     let definitions = Machines::look()
         .and_then(|machines| machines.definitions())
         .into_diagnostic()?;
@@ -48,7 +48,7 @@ pub(super) fn sync() -> miette::Result<()> {
     }
     script.push_str(&nft::arp_owners(
         &ports.into_iter().collect::<Vec<_>>(),
-        &Leases::read(&leases)?.0,
+        &Leases::read(&leases).0,
     ));
 
     let mut input = leases;
@@ -62,14 +62,14 @@ pub(super) fn sync() -> miette::Result<()> {
 }
 
 /// Refreshes DHCP address bindings without deriving labels from live XML.
-/// libvirt touches the record before it writes a lease to it, and systemd
-/// does not watch the record while this runs: go on until it stays the same.
+/// dnsmasq rewrites the file in place, and systemd does not watch it while
+/// this runs: go on until it stays the same.
 pub(super) fn refresh_arp() -> miette::Result<()> {
-    let mut leases = Leases::snapshot()?;
+    let mut leases = LeaseFile::default().snapshot().into_diagnostic()?;
     loop {
         with_lock("locked-arp", &[], &leases)?;
         sleep(Duration::from_millis(500));
-        let now = Leases::snapshot()?;
+        let now = LeaseFile::default().snapshot().into_diagnostic()?;
         if now == leases {
             return Ok(());
         }
@@ -89,7 +89,9 @@ pub(super) fn locked_sync(expected_generation: &str, lease_len: &str) -> miette:
     }
     let (expected_leases, script) = input.split_at(lease_len);
     let expected_generation = expected_generation.parse::<u64>().into_diagnostic()?;
-    if read_generation()? != expected_generation || Leases::snapshot()? != expected_leases {
+    if read_generation()? != expected_generation
+        || LeaseFile::default().snapshot().into_diagnostic()? != expected_leases
+    {
         tracing::info!("discarding stale machine snapshot");
         return Ok(());
     }
@@ -104,7 +106,7 @@ pub(super) fn locked_arp() -> miette::Result<()> {
     std::io::stdin()
         .read_to_end(&mut leases)
         .into_diagnostic()?;
-    if Leases::snapshot()? != leases {
+    if LeaseFile::default().snapshot().into_diagnostic()? != leases {
         tracing::info!("discarding stale DHCP lease snapshot");
         return Ok(());
     }
@@ -114,7 +116,7 @@ pub(super) fn locked_arp() -> miette::Result<()> {
     let mut script = nft::forget_gone();
     script.push_str(&nft::arp_owners(
         &nft::current_port_macs().into_diagnostic()?,
-        &Leases::read(&leases)?.0,
+        &Leases::read(&leases).0,
     ));
     nft::apply(&script).into_diagnostic()
 }

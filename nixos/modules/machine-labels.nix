@@ -1,6 +1,6 @@
-# Machines on libvirt's default network, kept apart by their colour label
+# Machines on the network virbr0, kept apart by their colour label
 # (docs/hypervisor.md, "Labels on the network"). pm puts every machine on
-# that one network (libvirt.nix), and libvirt's NAT alone lets each reach
+# that one network (machine-networks.nix), whose NAT alone lets each reach
 # the host, the LAN and every other machine. Here
 #
 #  - a red machine, the untrusted one, gets the host's DHCP and DNS and the
@@ -37,7 +37,11 @@
     description = "Keep libvirt's machines apart by their label";
     requiredBy = [ "libvirtd.service" ];
     before = [ "libvirtd.service" ];
-    after = [ "nftables.service" ];
+    # After the bridge, whose address is one the table names.
+    after = [
+      "nftables.service"
+      "losos-bridge-virbr0.service"
+    ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -53,33 +57,21 @@
 
   systemd.paths.losos-machine-labels-leases = {
     wantedBy = [ "multi-user.target" ];
-    # No `after = libvirtd.service` here: it closed an ordering cycle
-    # paths.target → basic.target → libvirtd-config → this path →
-    # libvirtd, which systemd broke by deleting libvirtd-config's job, so
-    # libvirtd never started and every machine with it. The path only
-    # watches the lease file and starts the service for it, whose own
-    # requires are what wait for libvirt.
     pathConfig = {
-      # libvirt's record of the leases on virbr0 (src/leases.rs).
-      PathChanged = "/var/lib/libvirt/dnsmasq/virbr0.status";
+      # The machines' DHCP server keeps its lease file open and writes to it
+      # in place (machine-dns.nix), so it is never closed: Modified.
+      PathModified = "/var/lib/losos-machine-network/leases";
       Unit = "losos-machine-labels-leases.service";
     };
   };
 
   systemd.services.losos-machine-labels-leases = {
-    description = "Bind guest ARP addresses to their libvirt ports";
+    description = "Bind the machines' ARP addresses to their ports";
     # DHCP lease bursts must not exhaust the per-service start limit.
     startLimitIntervalSec = 0;
     wantedBy = [ "multi-user.target" ];
-    requires = [
-      "libvirt-defaults.service"
-      "losos-machine-labels.service"
-    ];
-    after = [
-      "libvirt-defaults.service"
-      "losos-machine-labels.service"
-      "libvirtd.service"
-    ];
+    requires = [ "losos-machine-labels.service" ];
+    after = [ "losos-machine-labels.service" ];
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${pkgs.losos-machine-labels}/bin/losos-machine-labels refresh-arp";

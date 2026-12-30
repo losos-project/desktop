@@ -1,8 +1,8 @@
 //! The nftables table that keeps machines apart by label, and the changes a
 //! machine starting or stopping makes to it.
 //!
-//! It filters in the bridge family, on libvirt's `default` network's
-//! bridge, between the machines' own ports: libvirt's NAT sees only what
+//! It filters in the bridge family, on the machines' bridge,
+//! between the machines' own ports: the host's NAT sees only what
 //! the bridge hands up to the host, so machines on the same bridge reach
 //! each other past it, and a rule there could not tell which machine a
 //! packet came from anyway. Here each port is one machine's card.
@@ -27,8 +27,8 @@ pub use table::table;
 /// The table, in the bridge family.
 pub const TABLE: &str = "losos-machine-labels";
 
-/// libvirt's `default` network's bridge, the one pm puts every machine on
-/// (libvirt.nix). Other bridges, libvirt's or not, are left alone.
+/// The bridge every machine is put on (machine-networks.nix). The others are
+/// left alone.
 pub const BRIDGE: &str = "virbr0";
 
 /// The sets beside the labels'.

@@ -22,7 +22,7 @@
 #  - the host's link to it, losos-up0, a bridge NetworkManager keeps up
 #    with the host's address and the machine as its router, so every app
 #    that asks NetworkManager whether it is online is told it is; the other
-#    machines' traffic leaves the host the same way, through libvirt's NAT;
+#    machines' traffic leaves the host the same way, through its NAT;
 #  - DNS: resolved asks the machine, where the ad blocker's forwarder
 #    answers (adblock.nix leaves the host's own off);
 #  - `nmcli`, which on the host is the machine's (losos-vm-call), answered
@@ -167,12 +167,10 @@ in
       xhci = true;
       interfaces = [
         {
-          network = up.libvirt;
-          inherit (up) mac;
+          inherit (up) bridge mac;
         }
         {
-          network = wan.libvirt;
-          inherit (wan) mac;
+          inherit (wan) bridge mac;
         }
       ];
       passthrough.pciClasses = [

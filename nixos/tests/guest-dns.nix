@@ -20,10 +20,10 @@ pkgs.runCommand "losos-guest-dns" { } ''
   grep -F '"${guestDns.guest}"' ${windows} ${macos}
   grep -F '"DNS":"${guestDns.guest}"' ${windows} ${macos}
   grep -F -- '-dns-server ${guestDns.host}' ${../pkgs/android-app-support/pixel.sh}
-  grep -F 'const GUEST_DNS: &str = "${guestDns.guest}"' ${../src/losos-app-machine/src/walls.rs}
-  grep -F 'const HOST_DNS: &str = "${guestDns.host}"' ${../src/losos-app-machine/src/walls.rs}
-  grep -F -- '--map-host-loopback,none' ${../src/losos-app-machine/src/walls.rs}
-  grep -F -- '--dns-host,{HOST_DNS}' ${../src/losos-app-machine/src/walls.rs}
+  grep -F 'const GUEST_DNS: &str = "${guestDns.guest}"' ${../../src/losos-app-machine/src/walls.rs}
+  grep -F 'const HOST_DNS: &str = "${guestDns.host}"' ${../../src/losos-app-machine/src/walls.rs}
+  grep -F -- '--map-host-loopback,none' ${../../src/losos-app-machine/src/walls.rs}
+  grep -F -- '--dns-host,{HOST_DNS}' ${../../src/losos-app-machine/src/walls.rs}
   grep -F -- '--dns-host' ${../patches/crun-app-machines.patch}
   grep -F -- '--map-host-loopback' ${../patches/crun-app-machines.patch}
   grep -F '${guestDns.guest}' ${../patches/crun-app-machines.patch}
