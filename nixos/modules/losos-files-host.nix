@@ -24,6 +24,7 @@ in
 pkgs.writeShellApplication {
   name = "losos-${kind}-host";
   runtimeInputs = extraInputs ++ [
+    pkgs.acl
     pkgs.losos-vm-call
     pkgs.sshfs
     pkgs.fuse3
