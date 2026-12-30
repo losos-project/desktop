@@ -1,6 +1,7 @@
 //! What the machine's definition holds, and that it is read back.
 
 use losos_gaming::domain::{recorded, xml, Input, Os, Recorded, Screen, Spec};
+use losos_machine_keeper::Keeper;
 
 fn spec(screen: Screen, installing: bool) -> Spec {
     Spec {
@@ -74,10 +75,8 @@ fn installing_adds_a_screen_and_the_cd() {
 #[test]
 fn what_was_recorded_is_read_back() {
     let xml = xml(&spec(Screen::Monitor, true));
-    let start = xml.find("<gaming:machine").unwrap();
-    let end = start + xml[start..].find("/>").unwrap() + 2;
     assert_eq!(
-        recorded(&xml[start..end]),
+        recorded(&xml),
         Recorded {
             os: Some(Os::Windows),
             screen: Some(Screen::Monitor),
@@ -134,7 +133,30 @@ fn windows_has_no_iommu() {
 #[test]
 fn the_linux_machine_is_read_back_as_linux() {
     let xml = xml(&linux());
-    let start = xml.find("<gaming:machine").unwrap();
-    let end = start + xml[start..].find("/>").unwrap() + 2;
-    assert_eq!(recorded(&xml[start..end]).os, Some(Os::Linux));
+    assert_eq!(recorded(&xml).os, Some(Os::Linux));
+}
+
+#[test]
+fn the_keeper_takes_every_kind_and_asks_about_what_is_the_computers() {
+    let asked = |spec: &Spec| -> Vec<String> {
+        let proposal = Keeper::default().propose(&xml(spec)).unwrap();
+        assert!(proposal.wants().reserved().is_empty());
+        proposal.wants().given().iter().cloned().collect()
+    };
+    let shared = "the memory /dev/shm/looking-glass";
+    let parts = [
+        "the PC's serial numbers",
+        "the USB device 045e:0b12",
+        "the device 0000:01:00.0",
+        "the device 0000:01:00.1",
+    ];
+    for installing in [true, false] {
+        let window = asked(&spec(Screen::LookingGlass, installing));
+        assert_eq!(window[..4], parts);
+        assert_eq!(window[4..], [shared]);
+        let monitor = asked(&spec(Screen::Monitor, installing));
+        assert!(parts.iter().all(|part| monitor.iter().any(|a| a == part)));
+        assert!(monitor.iter().any(|a| a.contains("usb-kbd-event-kbd")));
+    }
+    assert!(asked(&linux()).iter().any(|a| a == parts[2]));
 }
