@@ -15,8 +15,11 @@ let
   losos-draws-with-card = pkgs.callPackage ../pkgs/draws-with-card.nix { dri = "/build/dri"; };
   card = pkgs.callPackage ../pkgs/macos-app-support-card.nix {
     inherit losos-draws-with-card;
+    reims = true;
     podman-compose = stub "podman-compose" "echo \"$*\" > \"$HOME/made\"";
   };
+  # The image LosOS has now draws nothing with a card.
+  shipped = card.override { reims = false; };
 in
 pkgs.runCommand "losos-macos-card"
   {
@@ -44,6 +47,8 @@ pkgs.runCommand "losos-macos-card"
 
     # Every app draws with it, until it is on the list, by its whole name.
     losos-draws-with-card org.derisk.macos
+    is "$(${pkgs.lib.getExe shipped} wanted)" N
+    is "$(macos-app-support-card wanted)" Y
     echo "power.dim_after_min = 5" > "$settings"
     losos-draws-with-card org.derisk.macos
     echo "graphics.off = steam,org.derisk.macos.more" >> "$settings"
