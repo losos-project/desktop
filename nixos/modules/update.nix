@@ -109,9 +109,10 @@ in
     };
   });
 
-  services.losos-update-source = lib.mkIf local {
-    inherit (cfg.update) index releaseSigned;
+  services.losos-update-source = {
     inherit (cfg) channel channels;
+    index = lib.mkIf local cfg.update.index;
+    releaseSigned = lib.mkIf local cfg.update.releaseSigned;
   };
 
   assertions = [

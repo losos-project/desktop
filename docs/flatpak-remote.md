@@ -113,11 +113,11 @@ window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
 `ios`, `ipados`, `watchos`, `tvos`, `homeview`, `terminal` and `agent`. LosOS
 installs all of them for the whole system
 (`flatpak-losos-install.service`, `losos.flatpak.apps`) and updates them at
-every start and once a day.
+every start and once a day, [as the update channel has them](#channels).
 
 The session opens an app from its Flatpak, so a fix to one arrives without a new
-image. The image's own copy opens it when the Flatpak is missing or ends with an
-error in its first 5 seconds. That copy also opens the System Monitor, which as
+image. The image's own copy opens it when that is newer, and when the Flatpak is
+missing or ends with an error in its first 5 seconds. That copy also opens the System Monitor, which as
 a Flatpak lists the processes of its own sandbox only, and files in folders no
 Flatpak sees, such as `/tmp` and `/etc`. The menu shows the image's entries
 (`nixos/modules/system-first.nix`), and they open the same way.
@@ -134,15 +134,37 @@ LosOS takes both from every other app, and
 - The login screen, the portal and the services with system rights are not
   Flatpaks. They come with the image.
 
+## Channels
+
+There is a remote for each [update channel](releases.md#choosing-a-cadence):
+
+| Remote | derisk's Flatpaks |
+| --- | --- |
+| `…/flatpak/nightly/` | Of derisk's newest nightly release |
+| `…/flatpak/weekly/` | Of its newest weekly release |
+| `…/flatpak/monthly/` | Of its newest monthly release |
+| `…/flatpak/yearly/` | Of its newest yearly release |
+
+The hardened runtimes are the same in all of them and follow Flathub every day,
+so that a slow channel does not delay their security updates.
+
+On LosOS, the remote `losos` is the one of the channel chosen in Settings ›
+System (`nixos/modules/flatpak-losos-remote.nix`). When you choose another,
+derisk's apps become that channel's at once. They can be older than before, and
+then the image's copies open until the channel has newer ones. An app that the
+channel does not have yet stays as it is.
+
 ## On other distributions
 
 ```sh
 curl -O https://raw.githubusercontent.com/losos-project/desktop/main/nixos/modules/losos-gpgkey.asc
 flatpak remote-add --user --no-use-for-deps --gpg-import=losos-gpgkey.asc \
   --signature-lookaside=https://losos-project.github.io/desktop/flatpak/signatures \
-  losos oci+https://losos-project.github.io/desktop/flatpak/
+  losos oci+https://losos-project.github.io/desktop/flatpak/weekly/
 flatpak install --user losos org.derisk.Shell
 ```
+
+Any of the [channels](#channels) can stand in place of `weekly`.
 
 With `--no-use-for-deps`, apps keep Flathub's runtimes. To use the hardened
 ones, leave it out and add `--prio=2`. derisk's apps bring the allocator with
@@ -152,12 +174,14 @@ them and are protected on either.
 
 The images are OCI images on GHCR: this repository's `flatpak.yml` uploads the
 runtimes to `losos-project/desktop/flatpak`, every day if Flathub has
-updated them, and derisk's uploads derisk to `losos-project/derisk/flatpak`. A
-pull request builds them and uploads nothing.
+updated them. derisk's nightly releases on GitHub hold its Flatpaks, and its
+slower releases copy them. After a release, derisk's `release.yml` signs those
+files and uploads them to `losos-project/derisk/flatpak`, with the channel in
+front of the image's tag. A pull request builds the images and uploads nothing.
 
 Flatpak needs a list of the images, and looks for their signatures outside
-the registry. Both are files on this site, under `flatpak/`
-(`website/flatpak-index.js`). `flatpak-index.yml` compares them with GHCR every
+the registry. Both are files on this site, under `flatpak/`, with a list for
+each channel (`website/flatpak-index.js`). `flatpak-index.yml` compares them with GHCR every
 30 minutes and publishes the site again when an image is new.
 
 CI signs the digest of each image with a GPG key that only the `flatpak`
