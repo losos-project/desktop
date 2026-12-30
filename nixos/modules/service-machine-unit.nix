@@ -86,6 +86,8 @@ in
   startLimitIntervalSec = lib.mkIf (machine.whenStopped == "restart") 0;
   serviceConfig = {
     Type = "exec";
+    # Where every machine is, so that masking it keeps them all off.
+    Slice = "machine.slice";
     # Root's part, the `+`: its cards, and to say that it runs.
     ExecStartPre =
       lib.optional (machine.disk != null) "${disk}"
