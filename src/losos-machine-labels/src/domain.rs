@@ -1,6 +1,8 @@
 //! What a running machine's domain XML says about its network: which group
 //! its label puts it in, and the host's end of each of its network cards.
 
+use losos_machine_leases::Leases;
+
 /// The XML namespace pm records a machine's label and template in (pm's
 /// libvirt plugin, `LABEL_NAMESPACE`).
 const PM_NAMESPACE: &str = "https://losos-project.github.io/xmlns/pm-machine/1";
@@ -112,7 +114,7 @@ pub fn read(xml: &str) -> Result<Machine, Error> {
                 .find(|child| child.has_tag_name("mac"))?
                 .attribute("address")?
                 .to_ascii_lowercase();
-            is_mac(&mac).then_some((mac, port.to_owned()))
+            Leases::is_mac(&mac).then_some((mac, port.to_owned()))
         })
         .collect();
     Ok(Machine { group, ports, macs })
@@ -126,14 +128,6 @@ pub fn is_port(name: &str) -> bool {
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-}
-
-pub fn is_mac(address: &str) -> bool {
-    let parts: Vec<_> = address.split(':').collect();
-    parts.len() == 6
-        && parts
-            .iter()
-            .all(|part| part.len() == 2 && part.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 #[cfg(test)]

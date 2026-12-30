@@ -18,8 +18,8 @@
   networking = {
     networkmanager = {
       enable = true;
-      # libvirt makes virbr0 and a vnet port per machine, and runs DHCP and
-      # DNS on them itself (libvirt.nix); NetworkManager leaves them be.
+      # virbr0 and a vnet port per machine, with DHCP and DNS of their own
+      # (machine-networks.nix); NetworkManager leaves them be.
       unmanaged = [
         "interface-name:virbr*"
         "interface-name:vnet*"
@@ -39,7 +39,7 @@
 
     # systemd has no packet filter, so this is the one piece of networking that
     # is not NetworkManager's or systemd's. nftables rather than the iptables
-    # default, because libvirt's own rules are nftables here too.
+    # default, as the machines' networks (machine-networks.nix) are too.
     nftables.enable = true;
 
     firewall = {

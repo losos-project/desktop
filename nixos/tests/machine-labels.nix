@@ -1,4 +1,4 @@
-# Machines kept apart by their label on libvirt's default network
+# Machines kept apart by their label on the network virbr0
 # (machine-labels.nix, src/losos-machine-labels, docs/hypervisor.md,
 # "Labels on the network").
 #
@@ -56,6 +56,13 @@ in
 
       # The image's firewall is nftables (network.nix), as libvirt's rules are.
       networking.nftables.enable = true;
+      # A name the host's DNS for machines answers itself, so the answer
+      # does not depend on a resolver past it.
+      losos.machineNames = [
+        (pkgs.writeTextDir "known" ''
+          10.139.122.50 known.test
+        '')
+      ];
       # The way to the internet's address, through the LAN's router.
       networking.interfaces.eth1.ipv4.routes = [
         {
@@ -109,12 +116,6 @@ in
         machine.wait_for_unit("host-service.service")
         machine.wait_for_open_port(8000)
         machine.succeed("nft list table bridge losos-machine-labels")
-        # A name the host's DNS for machines answers itself, so the answer
-        # does not depend on a resolver past it.
-        machine.succeed(
-            "virsh net-update default add dns-host"
-            " \"<host ip='10.139.122.50'><hostname>known.test</hostname></host>\" --live"
-        )
       ''
       (import ./machine-labels/reach.nix { inherit internetAddress lan; })
       (import ./machine-labels/forged.nix)

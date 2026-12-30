@@ -20,7 +20,7 @@ use super::{keyring, paired};
 
 /// Lets the LosOS boxes machine browse and resolve through this host's
 /// resolved, which does mDNS on every network the host is on, the LAN
-/// included: a machine behind libvirt's NAT can multicast only to the other
+/// included: a machine behind the host's NAT can multicast only to the other
 /// machines. Each vsock connection is let through to resolved's Varlink
 /// socket if libvirt says the machine at its address was made from the
 /// LosOS boxes template, and refused otherwise; the address is the one the
@@ -29,7 +29,7 @@ use super::{keyring, paired};
 /// records and browsing, nothing that changes the host.
 ///
 /// On a second port it takes the names of the boxes that machine found, and
-/// writes them into a hosts file for libvirt's dnsmasq at that machine's
+/// writes them into a hosts file for the machines' dnsmasq at that machine's
 /// address, so the other machines' connections to a box go to it. The file
 /// goes when the machine hangs up: a stopped machine routes nothing.
 ///
