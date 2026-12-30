@@ -23,7 +23,9 @@ app grid, the terminal, D-Bus and other programs all open an app the same way.
 
 Every other `flatpak` command, such as `install` or `list`, is Flatpak's own.
 Pipes, terminals, Ctrl-C and the exit status are those of `flatpak run`. The
-app ends when the launcher does.
+app ends when the launcher does. The launcher stays until the app's last
+program has ended: VS Code's first one starts the rest and ends at once
+(`src/losos-app-machine/src/keeper.rs`).
 
 ## What the app does not get
 

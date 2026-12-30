@@ -1,5 +1,6 @@
 //! One app under Flatpak's own sandbox, without a machine.
 
+use std::io::Write;
 use std::process::{Child, Command, ExitStatus, Stdio};
 
 use miette::{Context, IntoDiagnostic, Result};
@@ -65,15 +66,16 @@ impl<'a> Direct<'a> {
             .then(|| Hold::new(self.person, app, &instance));
         let hold = hold.transpose()?;
         let mut program = self.start(&instance, hold.is_some(), x11)?;
-        let inside = door.accept(&mut program)?;
+        let mut inside = door.accept(&mut program)?;
         background.ready()?;
         if network {
             Network::attach(self.tools, &instance, program.id())?;
         }
         let hold = hold.map(|hold| hold.keep(network));
-        // It reads to the end of this.
-        drop(inside);
+        inside.write_all(&[1]).into_diagnostic()?;
         let status = program.wait().into_diagnostic();
+        // The app ends with this.
+        drop(inside);
         drop(hold);
         status
     }
@@ -81,7 +83,7 @@ impl<'a> Direct<'a> {
     /// `flatpak run` in new namespaces, where it waits until the door is
     /// open. The person has every right over those namespaces and no other.
     fn start(&self, instance: &Instance, ready: bool, x11: bool) -> Result<Child> {
-        let mut program = self.tools.companion(Tool::Unshare);
+        let mut program = self.tools.command(Tool::Unshare);
         program
             .args(["--user", "--keep-caps", "--net", "--mount", "--ipc"])
             // The document portal may mount its folder later than this.
@@ -94,8 +96,7 @@ impl<'a> Direct<'a> {
             .arg(instance.folder())
             .arg(if ready { "waits" } else { "opens" })
             .arg(if x11 { "x11" } else { "wayland" })
-            // What it starts ends with it.
-            .args(["run", "--die-with-parent"])
+            .arg("run")
             .args(self.permissions.limits())
             .args(self.request.for_flatpak());
         let card = self.permissions.graphics() && Drawing::has_card();

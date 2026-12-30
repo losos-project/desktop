@@ -9,6 +9,8 @@ use miette::{IntoDiagnostic, Result};
 use crate::background::Background;
 use crate::card::Card;
 use crate::drawing::Drawing;
+use crate::keeper::Keeper;
+use crate::terminal::Terminal;
 use crate::tool::{Reason, Tool, Tools};
 
 /// What an app starts its own sandboxed programs with: Chromium its tabs,
@@ -40,15 +42,20 @@ impl Spawner {
         })
     }
 
-    /// Runs the app under Flatpak in this process's place, with the bus
-    /// beside it. The bus starts the portal when the first program asks.
+    /// Runs the app under Flatpak, to the end of its last program, with the
+    /// bus beside it. The bus starts the portal when the first one asks.
     ///
     /// # Errors
-    /// Always, when it returns: Flatpak did not start.
+    /// When Flatpak does not start.
     pub fn main(&self, arguments: &[String]) -> Result<std::process::ExitCode> {
-        if let Err(error) = self.start_bus() {
-            tracing::warn!(%error, "the app cannot start sandboxed programs of its own");
+        let mut keeper = Keeper::new()?;
+        match self.start_bus() {
+            Ok(bus) => keeper.beside(bus),
+            Err(error) => {
+                tracing::warn!(%error, "the app cannot start sandboxed programs of its own");
+            }
         }
+        keeper.in_terminal(Terminal::of_the_launcher()?);
         let mut flatpak = self.tools.command(Tool::Flatpak);
         // The bus here is the host's proxy, which already keeps the app to
         // its part, and which refuses a second proxy's messages.
@@ -60,7 +67,7 @@ impl Spawner {
             )
             .args(["run", "--socket=session-bus"])
             .args(arguments);
-        Err(flatpak.exec()).into_diagnostic()
+        keeper.run(&mut flatpak)
     }
 
     /// How Mesa and GTK are to draw. An app's own settings win.
@@ -81,7 +88,8 @@ impl Spawner {
         }
     }
 
-    fn start_bus(&self) -> Result<()> {
+    /// Its process number.
+    fn start_bus(&self) -> Result<u32> {
         std::fs::create_dir_all(&self.folder).into_diagnostic()?;
         let bus = self
             .tools
@@ -94,12 +102,13 @@ impl Spawner {
             .process_group(0)
             .spawn()
             .into_diagnostic()?;
+        let number = bus.id();
         let mut background = Background::default();
         background.add(bus, self.bus());
         background.ready()?;
         // It outlives this program, and ends with the machine.
         std::mem::forget(background);
-        Ok(())
+        Ok(number)
     }
 
     fn address(&self) -> String {
