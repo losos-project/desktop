@@ -50,15 +50,19 @@ The Nix cache also has a public address on [Render](https://render.com),
 unchanged, which `render.yaml` at the root of this repository points at this
 project's package. It serves store paths only, so updates, `/ping` and the
 build caches still need `proxy/`, and `LOSOS_PROXY_URL` must not name it.
-derisk's CI pushes its packages to the same place, signed with the same key,
-so they come from this address too. The plan is Render's free one: after 15
-minutes without a request the first answer takes about a minute.
+derisk's CI pushes its packages to the same place, signed with a key of its
+own, `losos-derisk-1`, so they come from this address too. The plan is
+Render's free one: after 15 minutes without a request the first answer takes
+about a minute.
 
-To use it for a build:
+`flake.nix` here and in derisk names this address and both public keys in
+`nixConfig`. Nix asks whether to use them, and `--accept-flake-config` says
+yes. On a machine with a Nix daemon only a user in `trusted-users` can say so;
+elsewhere, put the same in `/etc/nix/nix.conf`:
 
 ```
 substituters = https://cache.nixos.org/ https://losos-desktop-ghcr-cache.onrender.com/   # or http://127.0.0.1:8484/
-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= losos-desktop-1:dyW7JUBM96cVu8Ai3qEe0iubFqvI00IcOqyocI2Row0=
+trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= losos-desktop-1:dyW7JUBM96cVu8Ai3qEe0iubFqvI00IcOqyocI2Row0= losos-derisk-1:4TJVvrpDe+4R4ge+3xBp4sclapqt2p6WO2vPpwkONjs=
 ```
 
 > [!IMPORTANT]
@@ -123,8 +127,10 @@ Six things are set up once, outside the repository:
 6. **derisk's builds.** In the settings of the `desktop/nix-cache` package,
    under Manage Actions access, add the repository `derisk` with the role
    Write. In derisk's settings, give the environment `rust-binaries` the
-   secret `NIX_CACHE_SIGNING_KEY` from step 3 and let only `main` deploy to
-   it. Without either, derisk's CI warns and pushes nothing.
+   secret `NIX_CACHE_SIGNING_KEY` with a key named `losos-derisk-1`, made as
+   in step 3, and let only `main` deploy to it. Its public half goes in
+   `nixConfig` in both repositories' `flake.nix`. Without the secret or the
+   access, derisk's CI warns and pushes nothing.
 
 > [!WARNING]
 > Before setting `LOSOS_PROXY_URL`, check the public deployment without a
