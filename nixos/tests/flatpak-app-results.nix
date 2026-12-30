@@ -36,6 +36,11 @@ let
       works = false;
     })
     (one {
+      version = "2.0";
+      works = false;
+      why = "doesn't install";
+    })
+    (one {
       version = "2\n0";
       works = true;
     })
@@ -53,6 +58,17 @@ let
     "no JSON"
     ""
   ];
+  android = json {
+    platform = "android";
+    apps = {
+      "fdroid/org.example.Paint" = good.apps."org.example.Paint";
+      "play/org.example.Paint" = {
+        version = "2.0";
+        works = false;
+        why = "doesn't install";
+      };
+    };
+  };
 in
 pkgs.runCommand "losos-desktop-flatpak-app-results"
   {
@@ -62,9 +78,11 @@ pkgs.runCommand "losos-desktop-flatpak-app-results"
       ostree
     ];
     good = json good;
+    inherit android;
     bad = json bad;
     passAsFile = [
       "good"
+      "android"
       "bad"
     ];
   }
@@ -73,6 +91,9 @@ pkgs.runCommand "losos-desktop-flatpak-app-results"
     ostree --repo=repo cat runtime/org.losos.AppResults/x86_64/linux /files/apps.json > apps.json
     jq -e --slurpfile good "$goodPath" '. == $good[0]' apps.json
 
+    losos-flatpak-app-results android "$androidPath" repo
+    ostree --repo=repo cat runtime/org.losos.AppResults/x86_64/android /files/apps.json | cmp - <(jq -cS . "$androidPath")
+
     for i in $(seq 0 ${toString (builtins.length bad - 1)}); do
       jq -j ".[$i]" "$badPath" > bad.json
       if losos-flatpak-app-results linux bad.json refused; then
@@ -80,6 +101,9 @@ pkgs.runCommand "losos-desktop-flatpak-app-results"
         exit 1
       fi
     done
+    sed 's|fdroid/|../|' "$androidPath" > bad.json
+    ! losos-flatpak-app-results android bad.json refused
+    ! losos-flatpak-app-results windows "$goodPath" refused
     [ ! -e refused ]
     touch $out
   ''
