@@ -13,7 +13,8 @@ pub struct Report {
 }
 
 impl Report {
-    /// Every `.json` in a folder.
+    /// Every `.json` in a folder, of which there has to be one: the Store
+    /// would lose what it knows to an empty report.
     pub fn read(folder: &Path) -> Result<Self, Failure> {
         let mut trials = Vec::new();
         for entry in fs::read_dir(folder)? {
@@ -22,6 +23,9 @@ impl Report {
                 let trial: Trial = serde_json::from_slice(&fs::read(&path)?)?;
                 trials.push(trial);
             }
+        }
+        if trials.is_empty() {
+            return Err("there is no result to report".into());
         }
         trials.sort_by(|a, b| a.app().cmp(b.app()));
         Ok(Self { trials })
