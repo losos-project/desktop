@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use app_server_core::{Guest, Hub, Session};
 use app_windows_protocol::{self as protocol, AppInfo, Message, Welcome};
+use macos_calls::app_kit::Clipboard;
 
 use crate::{apps, capture, input};
 pub use run::main;
@@ -66,12 +67,12 @@ impl Guest for Mac {
     }
 
     fn clipboard(&self) -> (u64, Option<String>) {
-        let (count, text) = apps::clipboard();
+        let (count, text) = Clipboard::read();
         (count.cast_unsigned() as u64, text)
     }
 
     fn set_clipboard(&self, text: &str) {
-        apps::set_clipboard(text);
+        Clipboard::write(text);
     }
 
     /// The person's Downloads folder, where browsers put what they fetch.

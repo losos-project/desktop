@@ -1,0 +1,18 @@
+[package]
+name = "app-windows-ffmpeg"
+version = "0.1.0"
+edition = "2021"
+description = "FFmpeg's calls: H.264 to BGRX pixels, for app-windows"
+
+[build-dependencies]
+bindgen = "0.73"
+pkg-config = "0.3"
+
+[dev-dependencies]
+# A keyframe written down in the tests.
+base64 = "0.23"
+
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+std = "allocates pictures"
+unsafe = "FFmpeg"

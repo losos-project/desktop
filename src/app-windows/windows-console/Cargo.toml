@@ -2,6 +2,7 @@
 name = "windows-console"
 version = "0.1.0"
 edition = "2021"
+description = "The Windows console API, called safely"
 
 # GetConsoleWindow and AttachConsole, so windows-app-server can forbid
 # unsafe and still know its console (docs/app-windows.md).
@@ -11,5 +12,6 @@ windows-sys = { version = "0.101", features = [
   "Win32_System_Threading",
 ] }
 
-# No `[lints] workspace = true`: this crate has unsafe code, which the
-# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+unsafe = "the Windows console"

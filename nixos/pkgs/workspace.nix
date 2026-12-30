@@ -86,11 +86,13 @@ let
   others = [
     "app-server-core"
     "app-windows-entries"
+    "app-windows-ffmpeg"
     "app-windows-protocol"
     "losos-device-calls"
     "losos-windows-calls"
     "losos-windows-installer"
     "macos-app-server"
+    "macos-calls"
     "windows-app-server"
     "windows-card-protocol"
     "windows-card-renderer"
