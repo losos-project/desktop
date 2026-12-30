@@ -44,6 +44,8 @@ in
   flatpak-remotes = run ./flatpak-remotes.nix;
   # The LosOS remote at higher priority than Flathub, derisk system-wide.
   flatpak-losos = run ./flatpak-losos.nix;
+  # What an exception for one app can say (flatpak/exceptions.nix).
+  flatpak-exceptions = import ./flatpak-exceptions.nix { inherit pkgs; };
   # What the Store is told of each app (flatpak/app-results-script.nix).
   flatpak-app-results = import ./flatpak-app-results.nix { inherit pkgs; };
   flatpak-leave-offline = import ./flatpak-leave-offline.nix { inherit pkgs; };
