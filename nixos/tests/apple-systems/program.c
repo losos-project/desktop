@@ -62,16 +62,17 @@ static void draw(struct picture to, u32 width, u32 height, u32 turn) {
       corner[y * row + x] = 0xfffa8072;
 }
 
-/* Puts a picture on the display. */
+/* Puts a picture on the display. The state has the length of tvOS 27.3's,
+ * which ikernel reads alike for every device. */
 static void show(u32 display, struct picture shown, u32 width, u32 height) {
-  static u32 state[0x14c / 4];
+  static u32 state[0x830 / 4];
   u64 swap = 0;
   method(display, 4, (struct in){0}, (struct out){&swap, 1, 0, 0});
-  state[0x98 / 4] = swap;
-  state[0x9c / 4] = shown.id;
+  state[0xd8 / 4] = swap;
+  state[0xdc / 4] = shown.id;
   /* Which part of the picture, and where it goes. */
-  state[0xac / 4 + 2] = state[0x10c / 4 + 2] = width;
-  state[0xac / 4 + 3] = state[0x10c / 4 + 3] = height;
+  state[0xec / 4 + 2] = state[0x14c / 4 + 2] = width;
+  state[0xec / 4 + 3] = state[0x14c / 4 + 3] = height;
   method(display, 5, (struct in){0, 0, state, sizeof state}, (struct out){0});
 }
 

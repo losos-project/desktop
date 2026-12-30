@@ -18,11 +18,6 @@ impl Entry {
         self.start
     }
 
-    /// The bytes it takes up in the archive.
-    pub const fn packed(self) -> u64 {
-        self.packed
-    }
-
     /// The size and checksum of the file itself.
     pub const fn whole(self) -> (u64, u32) {
         (self.size, self.checksum)
