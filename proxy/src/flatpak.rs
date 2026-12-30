@@ -106,6 +106,21 @@ pub const FLATPAK_IMAGES: &[FlatpakImage] = &[
     },
     FlatpakImage {
         repository: DERISK,
+        tag: "derisk-ios-x86_64",
+        arch: "amd64",
+    },
+    FlatpakImage {
+        repository: DERISK,
+        tag: "derisk-ipados-x86_64",
+        arch: "amd64",
+    },
+    FlatpakImage {
+        repository: DERISK,
+        tag: "derisk-watchos-x86_64",
+        arch: "amd64",
+    },
+    FlatpakImage {
+        repository: DERISK,
         tag: "derisk-terminal-x86_64",
         arch: "amd64",
     },
