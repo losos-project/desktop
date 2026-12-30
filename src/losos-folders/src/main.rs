@@ -2,7 +2,6 @@
 //! apps see them (docs/flatpak-folders.md), mounted at MOUNTPOINT until this
 //! program ends. BACKEND is the portal backend that asks the person.
 
-use std::io::IsTerminal;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -15,20 +14,13 @@ use losos_folders::desk::SessionDesk;
 use losos_folders::store::Store;
 use losos_folders::view::View;
 use losos_folders::{Folders, Installations};
+use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use tracing::warn;
-use tracing_subscriber::EnvFilter;
 use zbus::blocking::Connection;
 
 fn main() -> ExitCode {
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("warn,fuser=error,losos_folders=info"));
-    tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init("warn,fuser=error,losos_folders=info");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match words.as_slice() {

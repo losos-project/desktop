@@ -32,13 +32,13 @@ mod rules;
 mod serve;
 mod upstreams;
 
-use std::io::{IsTerminal, Write};
+use std::io::Write;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use losos_trace::Stderr;
 use miette::IntoDiagnostic;
-use tracing_subscriber::EnvFilter;
 
 use lists::Paths;
 use rules::{Blocklist, Verdict};
@@ -70,13 +70,7 @@ pub enum Error {
 const USAGE: &str = "usage: losos-adblock [--config DIR] [--state DIR] update|compile|serve [--listen ADDR]|check NAME...|encrypted-dns on|strict|off|status|allow|list|server [add|remove ENTRY]";
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
     match run() {
         Ok(code) => code,
         Err(report) => {

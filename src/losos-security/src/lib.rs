@@ -1,8 +1,6 @@
-//! The checks, as a library, so `tests/` can drive them directly.
+//! The report, as a library, so `tests/` can drive it directly.
 //!
-//! The binary is a thin shell over this: the interesting part is a pure
-//! function from a directory tree to a list of verdicts, and that is worth
-//! testing without a process boundary in the way.
+//! The checks themselves are losos-project/common's. What is here is how
+//! their findings read on the bus.
 pub mod attr;
-pub mod checks;
-pub mod context;
+pub mod report;

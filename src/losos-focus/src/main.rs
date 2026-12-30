@@ -21,13 +21,12 @@
 mod system;
 mod units;
 
-use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use losos_trace::Stderr;
 use miette::{bail, miette};
 use tracing::{info, warn};
-use tracing_subscriber::EnvFilter;
 
 use system::{hold, system_resume, STOPPED, SYSTEM_SLICE};
 use units::{pause, resume, state, systemctl};
@@ -37,13 +36,7 @@ use units::{pause, resume, state, systemctl};
 const USER_SLICE: &str = "background.slice";
 
 fn main() -> miette::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();

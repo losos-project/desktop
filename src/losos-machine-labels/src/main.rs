@@ -20,25 +20,18 @@ mod lock;
 mod nft;
 mod sync;
 
-use std::io::IsTerminal;
 use std::process::ExitCode;
 
 use hook::{hook, locked_hook};
 use lock::with_lock;
+use losos_trace::Stderr;
 use sync::{locked_arp, locked_load, locked_sync, refresh_arp, sync};
-use tracing_subscriber::EnvFilter;
 
 const USAGE: &str =
     "usage: losos-machine-labels load|sync|refresh-arp|hook DOMAIN OPERATION SUB-OPERATION EXTRA";
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(report) => {

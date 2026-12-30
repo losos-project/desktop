@@ -20,20 +20,12 @@
 //! which provisions itself at its first start and powers off, ready for
 //! `ready` and `start`, with Epic's launcher on the card's screen.
 
-use std::io::IsTerminal;
-
-use tracing_subscriber::EnvFilter;
+use losos_trace::Stderr;
 
 mod commands;
 
 fn main() -> miette::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     commands::run(&args)

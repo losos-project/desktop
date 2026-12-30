@@ -13,7 +13,7 @@
 //! encrypted with the PIN read from stdin, and the recovery key printed.
 //! nixos/tests/installer-boot.nix runs it, as the test has no release to
 //! download.
-use std::io::{IsTerminal, Read};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -21,8 +21,8 @@ use std::sync::mpsc;
 use losos_installer::encrypt::{self, Layout};
 use losos_installer::install::Event;
 use losos_installer::serve::{self, Config};
+use losos_trace::Stderr;
 use miette::miette;
-use tracing_subscriber::EnvFilter;
 
 // The name and every path are required: the one caller, the ISO's
 // (nixos/installer/session.nix), always passes them, so a default here could
@@ -166,13 +166,7 @@ fn encrypt_command(mut args: impl Iterator<Item = String>) -> miette::Result<()>
 
 fn main() -> ExitCode {
     // stderr, never stdout: stdout is the protocol `derisk installer` reads.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
     let mut args = std::env::args().skip(1).peekable();
     if args.peek().map(String::as_str) == Some("encrypt") {
         args.next();

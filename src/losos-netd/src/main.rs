@@ -16,12 +16,11 @@ mod init;
 mod mdns;
 mod start;
 
-use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 
+use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic};
 use rustix::system::{reboot, RebootCommand};
-use tracing_subscriber::EnvFilter;
 
 use client::client;
 use init::init;
@@ -42,17 +41,10 @@ fn main() -> ExitCode {
     // The daemon and init log to the console, which is the machine's
     // serial port and so `virsh console` and libvirt's log on the host. A
     // client's stderr is its caller's, so it logs only what goes wrong.
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-            EnvFilter::new(match command {
-                Some("init" | "daemon") => "info",
-                _ => "warn",
-            })
-        }))
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init(match command {
+        Some("init" | "daemon") => "info",
+        _ => "warn",
+    });
 
     let config_path = || args.get(1).map_or(CONFIG, String::as_str);
     let result = match command {

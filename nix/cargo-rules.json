@@ -2358,26 +2358,8 @@
       "constant": 2,
       "long-doc-comment": 1
     },
-    "src/losos-security/src/checks.rs": {
-      "free-function": 3,
-      "long-doc-comment": 2
-    },
-    "src/losos-security/src/checks/boot.rs": {
-      "constant": 1,
-      "free-function": 3,
-      "long-doc-comment": 1
-    },
-    "src/losos-security/src/checks/disks.rs": {
-      "free-function": 2
-    },
-    "src/losos-security/src/checks/kernel.rs": {
-      "free-function": 4
-    },
     "src/losos-security/src/main.rs": {
       "free-function": 1,
-      "long-doc-comment": 1
-    },
-    "src/losos-security/tests/checks.rs": {
       "long-doc-comment": 1
     },
     "src/losos-tokens/Cargo.toml": {

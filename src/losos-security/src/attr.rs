@@ -15,6 +15,7 @@
 
 use std::collections::HashMap;
 
+use losos_security_checks::{Check, Finding, Outcome, Verdict};
 use serde::Serialize;
 use zbus::zvariant::{OwnedValue, Value};
 
@@ -38,6 +39,28 @@ pub enum AttrResult {
     NotFound = 12,
     Supported = 13,
     NotSupported = 14,
+}
+
+impl AttrResult {
+    /// What fwupd calls a finding, which depends on the check: a kernel is
+    /// locked, a disk is encrypted, a TPM is found.
+    fn of(check: Check, finding: Finding) -> Self {
+        match (check, finding) {
+            (_, Finding::Unknown) => Self::Unknown,
+            (_, Finding::Unsupported) => Self::NotSupported,
+            (Check::Tpm20, Finding::Met) => Self::Found,
+            (Check::SecureBoot | Check::Tpm20 | Check::KernelLockdown, Finding::Absent)
+            | (Check::Tpm20, Finding::NotMet) => Self::NotFound,
+            (Check::DiskEncryption, Finding::Met) => Self::Encrypted,
+            (Check::DiskEncryption, _) => Self::NotEncrypted,
+            (Check::VerityUsr, Finding::Met) => Self::Valid,
+            (Check::VerityUsr, _) => Self::NotValid,
+            (Check::KernelLockdown, Finding::Met) => Self::Locked,
+            (Check::KernelLockdown, _) => Self::NotLocked,
+            (_, Finding::Met) => Self::Enabled,
+            (_, _) => Self::NotEnabled,
+        }
+    }
 }
 
 /// `FWUPD_SECURITY_ATTR_FLAG_SUCCESS`. The panel uses it to colour the row, so
@@ -73,6 +96,21 @@ pub struct Attr {
 }
 
 impl Attr {
+    /// One of the shared checks' outcomes, as the panel reads it.
+    #[must_use]
+    pub fn of(outcome: &Outcome) -> Self {
+        let check = outcome.check();
+        Self {
+            appstream_id: format!("io.losos.SecurityAttr.{}", check.id()),
+            summary: check.summary().to_string(),
+            description: check.description().to_string(),
+            result: AttrResult::of(check, outcome.finding()),
+            hsi_level: check.level().number().into(),
+            success: outcome.verdict() == Verdict::Pass,
+            evidence: outcome.evidence().to_string(),
+        }
+    }
+
     #[must_use]
     pub fn to_dbus(&self) -> HashMap<String, OwnedValue> {
         let mut map: HashMap<String, OwnedValue> = HashMap::new();

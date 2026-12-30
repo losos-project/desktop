@@ -11,14 +11,14 @@ import ./program-tests.nix { inherit self pkgs common; }
 # needs KVM, which the test driver asks for, so a builder without it
 # refuses rather than running for hours.
 // import ./boot-tests.nix { inherit self pkgs; }
-// import ./libvirt-tests.nix { inherit pkgs; }
+// import ./libvirt-tests.nix { inherit pkgs common; }
 // import ./system-tests.nix { inherit pkgs common; }
 // import ./admin-tests.nix { inherit pkgs common; }
 // import ./machine-tests.nix {
-  inherit pkgs;
+  inherit pkgs common;
   templates = self.nixosConfigurations.losos-desktop-x86_64.config.system.build.machineTemplates;
 }
 // import ./box-tests.nix { inherit pkgs; }
-// import ./app-support-tests.nix { inherit pkgs; }
+// import ./app-support-tests.nix { inherit pkgs common; }
 # The installer ISO under UEFI, legacy BIOS and Secure Boot.
 // import ./installer-tests.nix { inherit self pkgs; }

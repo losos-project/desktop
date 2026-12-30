@@ -2,6 +2,9 @@
 # guards the network, for ./default.nix.
 { pkgs, common }:
 
+let
+  run = import ./run.nix { inherit pkgs common; };
+in
 {
   # losos-shares starts the shares machine and keeps a share's password.
   shares-add = pkgs.testers.runNixOSTest (import ./shares-add.nix { inherit common; });
@@ -12,11 +15,11 @@
   # A failed download of the eID klient is not recorded as done.
   eid-fetch = import ./eid-fetch.nix { inherit pkgs; };
   # The VPN's units start every time (vpn.nix).
-  vpn = pkgs.testers.runNixOSTest ./vpn.nix;
+  vpn = run ./vpn.nix;
   # sys-net stays in schizo mode whatever else stops (schizo-hold.nix).
-  schizo-hold = pkgs.testers.runNixOSTest ./schizo-hold.nix;
+  schizo-hold = run ./schizo-hold.nix;
   # Nothing goes around the VPN or an edge (losos-netd's guard.rs).
-  tunnel-guard = pkgs.testers.runNixOSTest ./tunnel-guard.nix;
+  tunnel-guard = run ./tunnel-guard.nix;
   # losos-account adds and changes accounts, for an administrator alone.
   accounts = pkgs.testers.runNixOSTest ./accounts.nix;
   # losos-system update waits for the update and fails when it does.
