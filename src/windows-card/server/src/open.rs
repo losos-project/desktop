@@ -2,9 +2,8 @@
 
 use std::io;
 use std::process::Command;
-use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows_card_system::{App, Desktop, Libraries};
 
@@ -33,7 +32,7 @@ impl Open {
     /// Starts the app. What it starts itself draws with the card, too.
     pub fn start(&self) -> io::Result<()> {
         let libraries = Libraries::new()?;
-        if libraries.prefer().is_err() || !Self::draws(libraries) {
+        if libraries.prefer().is_err() || !Self::draws().unwrap_or(false) {
             Libraries::leave();
         }
         App::new(&self.0).start().or_else(|_| {
@@ -45,12 +44,18 @@ impl Open {
     }
 
     /// An app that waits for a card that does not answer never opens, so
-    /// that is asked aside, and not for long.
-    fn draws(libraries: Libraries) -> bool {
-        let (sender, answer) = mpsc::channel();
-        thread::spawn(move || sender.send(libraries.draw()));
-        answer
-            .recv_timeout(Duration::from_secs(10))
-            .unwrap_or(false)
+    /// that is asked aside, and not for long. It is a process of its own, as
+    /// a driver that fails can end the one that it is in.
+    fn draws() -> io::Result<bool> {
+        let mut draws = Command::new(std::env::current_exe()?).arg("draws").spawn()?;
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(10) {
+            if let Some(status) = draws.try_wait()? {
+                return Ok(status.success());
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        draws.kill()?;
+        Ok(false)
     }
 }

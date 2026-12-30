@@ -18,6 +18,11 @@ fn main() -> std::io::Result<()> {
         (None, _) => windows::Windows::serve(),
         (Some("open"), Some(app)) => open::Open::new(app)?.ask(),
         (Some("start"), Some(app)) => open::Open::new(app)?.start(),
+        // `start` asks this of a process of its own.
+        (Some("draws"), None) => windows_card_system::Libraries::new()?
+            .draw()
+            .then_some(())
+            .ok_or_else(|| std::io::ErrorKind::Unsupported.into()),
         _ => Err(std::io::ErrorKind::InvalidInput.into()),
     }
 }
