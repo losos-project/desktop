@@ -32,6 +32,7 @@
       ../modules/schizo.nix
       ../modules/edge-exit-chain.nix
       ../modules/eid-signin.nix
+      ({ pkgs, ... }: { environment.systemPackages = [ pkgs.qemu-utils ]; })
     ];
     # The OS's overlay without its patched GTK and Qt, which nothing here
     # draws with (service-machines.nix does the same).
