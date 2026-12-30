@@ -17,7 +17,7 @@
 		}
 		reverse_proxy {$AGENT_GATEWAY} {
 			header_up Host {upstream_hostport}
-			header_up Authorization "Bearer {env.OPENCODE_API_KEY}"
+			header_up Authorization "Bearer {file./key/token}"
 			header_up -X-Api-Key
 			flush_interval -1
 		}

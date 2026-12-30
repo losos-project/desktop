@@ -14,9 +14,9 @@ name: tinycode autofix
 # can drive on a LosOS Desktop system (docs/assistant.md), exercised here
 # against the losos-desktop codebase itself.
 #
-# Key: the repository's OPENCODE_API_KEY actions secret, for OpenCode Zen's Go
-# gateway; tools/agent/run names the models. Until the secret exists the
-# workflow runs inert, its triage skipping with a notice.
+# Key: a token for OpenCode Zen's Go gateway that the job signs in for
+# (tools/agent/sign-in); tools/agent/run names the models. Without the
+# OPENCODE_CID actions secret the triage skips with a notice.
 #
 # Triggers and guards:
 #
@@ -71,10 +71,8 @@ jobs:
       - name: triage the failed run
         id: triage
         env:
-          # A secret cannot be read directly, but it CAN go into a step's
-          # env (never into a run script): empty means the workflow runs
-          # inert until someone adds OPENCODE_API_KEY in the settings.
-          HAS_API_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
+          # The switch: without it the workflow does nothing.
+          OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -83,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           skip() { echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::$1"; exit 0; }
-          [ "$HAS_API_KEY" = true ] || skip "OPENCODE_API_KEY is not set in the repository's actions secrets"
+          [ -n "$OPENCODE_CID" ] || skip "OPENCODE_CID is not set in the repository's actions secrets"
           [ "$HEAD_REPO" = "$GH_REPO" ] || skip "the failed run is on a fork"
           default_branch=$(gh api "repos/$GH_REPO" --jq .default_branch)
           # A pull request whose head is this commit, if there is one.
@@ -181,9 +179,13 @@ jobs:
     needs: triage
     if: needs.triage.outputs.run == 'true'
     permissions:
+      actions: read
       contents: write
+      id-token: write
       pull-requests: write
     uses: ./.github/workflows/agent.yml
+    secrets:
+      OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
     with:
       branch: ${{ needs.triage.outputs.branch }}
       sha: ${{ github.event.workflow_run.head_sha }}
@@ -195,8 +197,6 @@ jobs:
         tinycode's fix for [this failed run](${{ github.event.workflow_run.html_url }})
         of ${{ github.event.workflow_run.head_sha }} on the default branch.
         Nobody has read it yet.
-    secrets:
-      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
 
   # Only once the agent has answered, so that a provider with no room does not
   # spend the attempt. A refused patch does.

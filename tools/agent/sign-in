@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Sign in to OpenCode as this workflow, and keep the token in a file.
+#
+#   tools/agent/sign-in FILE
+#
+# No key is stored anywhere: GitHub says which repository and branch a job
+# belongs to, and OpenCode gives a token for that, which soon ends. So this
+# goes on until it is stopped, and puts a new one in FILE in time. It needs a
+# job with `id-token: write` on `main`, the only branch OpenCode takes, and the
+# sign-in's name in OPENCODE_CID.
+set -euo pipefail
+
+file=$1
+audience=https://opencode.ai/console
+: "${OPENCODE_CID:?the actions secret OPENCODE_CID is not set}"
+: "${ACTIONS_ID_TOKEN_REQUEST_URL:?the job has no id-token: write}"
+
+# Prints how many seconds the token lasts.
+sign_in() {
+  local proof answer token
+  proof=$(curl -sSf --retry 3 --max-time 30 --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+    "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$audience" | jq -er .value) || return 1
+  answer=$(curl -sS --fail-with-body --retry 3 --max-time 30 "${OPENCODE_SIGN_IN:-$audience/auth/oauth/token}" \
+    -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+    -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+    -d "client_id=$OPENCODE_CID" --data-urlencode "subject_token@"<(printf %s "$proof")) &&
+    token=$(jq -er .access_token <<< "$answer") || {
+    echo "::error::OpenCode did not take the sign-in: $(jq -r '.error_description // .error' <<< "$answer" 2> /dev/null)" >&2
+    return 1
+  }
+  echo "::add-mask::$token" >&2
+  # In one step, as relay reads the file for every request.
+  (umask 022 && printf %s "$token" > "$file.new") && mv "$file.new" "$file" || return 1
+  jq -r '.expires_in // 600 | floor' <<< "$answer"
+}
+
+trap 'kill "$!" 2> /dev/null; exit' TERM
+while true; do
+  # Later on, the token before is still good for the next try.
+  lasts=$(sign_in) || { [ -e "$file" ] || exit 1; lasts=60; }
+  sleep $((lasts > 120 ? lasts / 2 : 30)) &
+  wait "$!"
+done

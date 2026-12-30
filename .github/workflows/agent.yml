@@ -3,7 +3,9 @@
 #
 # An agent reads text that strangers can shape, and can be talked into things
 # by it. So the job it runs in has nothing to misuse: a read-only token that
-# it never sees, and the model's key only outside its container. What it
+# it never sees, and the model's key only outside its container. The key is no
+# secret of this repository but a token that OpenCode gives to jobs on `main`
+# (tools/agent/sign-in), so a workflow with an agent has to run there. What it
 # makes leaves as a patch. Another job, which has a token that can push and
 # no key, refuses the patch if it touches what only people change, takes the
 # pull request off auto-merge and pushes it.
@@ -28,7 +30,8 @@ on:
       new-branch: { type: string, default: "", description: "Push here and open a pull request, not to `branch`" }
       new-body: { type: string, default: "", description: "What that pull request says" }
     secrets:
-      OPENCODE_API_KEY: { required: true }
+      # The name of the sign-in at OpenCode, no key by itself.
+      OPENCODE_CID: { required: true }
     outputs:
       model: { value: "${{ jobs.agent.outputs.model }}" }
       changed: { value: "${{ jobs.agent.outputs.changed }}" }
@@ -73,7 +76,11 @@ jobs:
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 120
     permissions:
+      # To count today's runs.
+      actions: read
       contents: read
+      # To sign in to OpenCode.
+      id-token: write
     outputs:
       refused: ${{ steps.task.outputs.refused }}
       model: ${{ steps.work.outputs.model }}
@@ -92,8 +99,27 @@ jobs:
         with: { name: agent-task, path: task }
       - name: Set up the container
         run: guard/tools/ci-setup cargo rustc gcc jq docker-client
+      # Models cost money.
+      - name: Look how often it ran today
+        id: today
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARK: agent-ran-${{ github.workflow }}
+          MOST: 10
+        run: |
+          set -euo pipefail
+          runs=$(curl -sSf --retry 3 --oauth2-bearer "$GH_TOKEN" --get --data-urlencode "name=$MARK" -d per_page=100 \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts" |
+            jq --arg day "$(date -u +%F)" '[.artifacts[] | select(.created_at | startswith($day))] | length')
+          if [ "$runs" -lt "$MOST" ]; then
+            echo "$GITHUB_RUN_ID" > ran
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::This agent ran $runs times today, and $MOST is the most"
+          fi
       - name: Check the text
         id: task
+        if: steps.today.outputs.go == 'true'
         env:
           TEXT_NAME: ${{ inputs.text-name }}
         run: |
@@ -108,12 +134,18 @@ jobs:
               { echo "refused<<$end"; cat task/said; echo "$end"; } >> "$GITHUB_OUTPUT" ;;
             *) exit "$code" ;;
           esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.today.outputs.go == 'true' && steps.task.outputs.refused == ''
+        with:
+          name: agent-ran-${{ github.workflow }}
+          path: ran
+          retention-days: 1
+          overwrite: true
       - name: Let the agent work
         id: work
-        if: steps.task.outputs.refused == ''
+        if: steps.today.outputs.go == 'true' && steps.task.outputs.refused == ''
         env:
-          # tools/agent/run gives it to the relay alone.
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
         run: |
           set -euo pipefail
           TINYCODE=$(guard/tools/agent/tinycode "$RUNNER_TEMP")
@@ -124,7 +156,7 @@ jobs:
           [ -s out/patch ] && changed=true || changed=false
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && steps.task.outputs.refused == '' }}
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
         with:
           name: agent-result
           path: out/
