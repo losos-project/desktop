@@ -97,6 +97,33 @@ in
     };
   };
 
+  # The machines that libvirt kept come along, each once, before libvirtd
+  # could start one. Not the OS's own, which are units (service-machines.nix),
+  # nor the gaming machine, which is still libvirt's (gaming.nix).
+  systemd.services.losos-machines-carry = {
+    description = "Take over the machines that libvirt kept";
+    wantedBy = [ "multi-user.target" ];
+    before = [
+      "libvirtd.service"
+      "losos-machine-keeper.service"
+      "losos-machines-resume.service"
+    ];
+    after = [ "systemd-tmpfiles-setup.service" ];
+    unitConfig.ConditionPathExists = "/var/lib/libvirt/qemu";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = toString (
+        [
+          keeper
+          "carry"
+          "gaming"
+        ]
+        ++ lib.attrNames (config.losos.serviceMachines or { })
+      );
+    };
+  };
+
   # What ran when the computer was turned off runs again, and what someone
   # marked to start with it. Turned off, each is asked to shut down
   # (machine-unit.nix), all at once.
@@ -104,6 +131,7 @@ in
     description = "Start the machines that ran before";
     wantedBy = [ "multi-user.target" ];
     after = [
+      "losos-machines-carry.service"
       "losos-bridge-virbr0.service"
       "losos-machine-labels.service"
     ];

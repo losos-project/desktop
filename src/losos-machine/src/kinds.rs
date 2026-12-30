@@ -126,7 +126,7 @@ pub enum DiskFormat {
 }
 
 impl DiskFormat {
-    /// The name QEMU and libvirt spell it with.
+    /// The name QEMU spells it with.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
