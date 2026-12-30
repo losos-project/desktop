@@ -8,14 +8,7 @@
   ],
   "baseline": {
     "proxy/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
-    },
-    "proxy/src/abi.rs": {
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 1,
-      "unsafe-code": 14
     },
     "proxy/src/flatpak.rs": {
       "constant": 5,
@@ -1605,7 +1598,6 @@
       "constant": 1
     },
     "src/losos-login-bridge/Cargo.toml": {
-      "local-lints": 1,
       "no-std": 1
     },
     "src/losos-login-bridge/src/account.rs": {
@@ -1680,16 +1672,11 @@
       "free-function": 3
     },
     "src/losos-login-bridge/src/pam.rs": {
-      "allow-attribute": 1,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "unsafe-code": 3
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "src/losos-login-bridge/src/pam/decide.rs": {
       "free-function": 1
-    },
-    "src/losos-login-bridge/src/pam/handle.rs": {
-      "unsafe-code": 7
     },
     "src/losos-login-bridge/src/schizo.rs": {
       "constant": 1,

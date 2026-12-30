@@ -27,9 +27,6 @@
   "src/losos-login-bridge/src/manage/log.rs": {
     "inline-test": 1
   },
-  "src/losos-login-bridge/src/pam/handle.rs": {
-    "open-field": 1
-  },
   "src/losos-login-bridge/src/schizo.rs": {
     "open-field": 5
   },
