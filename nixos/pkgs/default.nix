@@ -89,6 +89,8 @@ in
   # Keeps machines apart on libvirt's network by their label
   # (machine-labels.nix).
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
+  # Keeps the machines and starts QEMU for each (machine-keeper.nix).
+  losos-machine-keeper = callWithMold ./losos-machine-keeper.nix { };
   # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
   losos-machine = callWithMold ./losos-machine.nix { };
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
