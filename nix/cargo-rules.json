@@ -2017,7 +2017,7 @@
       "long-doc-comment": 1
     },
     "src/losos-peripherals/src/machines.rs": {
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "src/losos-peripherals/src/main.rs": {
