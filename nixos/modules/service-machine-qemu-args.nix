@@ -58,8 +58,8 @@ lib.concatLists [
     # What plugs something in, or asks the machine to shut down (src/losos-vm).
     "-chardev"
     "socket,id=monitor,path=/run/losos-vm/${machine.name}/monitor.sock,server=on,wait=off"
-    "-mon"
-    "chardev=monitor,mode=control"
+    "-object"
+    "monitor-qmp,id=qmp,chardev=monitor"
     "-object"
     "rng-random,id=random,filename=/dev/urandom"
     "-device"
