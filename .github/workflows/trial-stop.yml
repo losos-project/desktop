@@ -1,0 +1,15 @@
+name: trial stop
+on:
+  push:
+    branches: [claude/project-thread-xuqyfo]
+permissions: {}
+jobs:
+  matrix:
+    strategy: { matrix: { workflow: [trial-wait-1] } }
+    concurrency: { group: "${{ matrix.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    steps: [{ run: "true" }]
+  called:
+    strategy: { matrix: { workflow: [trial-wait-2] } }
+    concurrency: { group: "${{ matrix.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+    uses: ./.github/workflows/trial-nothing.yml
