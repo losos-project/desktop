@@ -76,6 +76,13 @@ input is pinned.
   tree. The image adds the remote from that copy at boot and never fetches the
   key. Apps are Flathub's builds, sandboxed by Flatpak, and nothing in the
   image depends on them.
+- The stores of apps for the guests ([the
+  Store](store.md#apps-for-other-systems)), for what someone installs from them:
+  F-Droid and IzzyOnDroid, whose lists are checked against the signing keys in
+  `src/losos-catalogues`; winget's list from Microsoft and Homebrew's, each
+  over HTTPS, with a SHA-256 for almost every installer; and Google Play and
+  AppGallery when someone searches them. The apps run in the guests, never on
+  the host.
 - FlatPark, as an alternative Flatpak remote. Its repo file, with the signing
   key every install from it is checked against, is
   `nixos/modules/flatpark.flatpakrepo` in this tree. The image adds the remote

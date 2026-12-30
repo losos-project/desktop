@@ -30,6 +30,7 @@ members = [
     "src/losos-app-support",
     "src/losos-backup",
     "src/losos-boxes",
+    "src/losos-catalogues",
     "src/losos-edge-chain",
     "src/losos-filesd",
     "src/losos-focus",

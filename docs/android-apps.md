@@ -80,7 +80,11 @@ From that list:
   An app installed from Google Play reaches the app grid that way.
 
 Opening an `.apk` in Files installs it with `android-app-support install`.
-Its app then joins the grid.
+Its app then joins the grid. [The Store](store.md#apps-for-other-systems)
+installs apps the same way, from F-Droid, IzzyOnDroid, AppGallery and Google
+Play, with `--together` for an app that comes in several files. It gets the
+Pixel's description from `android-app-support device`, and opens a page of
+Google Play's with `android-app-support open-url`.
 
 ## Each app's window
 

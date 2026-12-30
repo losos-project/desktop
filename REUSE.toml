@@ -16,6 +16,14 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Matus Mastena"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# Google Play's protocol, ported from Aurora OSS's gplayapi 4.0.1
+# (https://gitlab.com/AuroraOSS/gplayapi). GPL-3.0-or-later and this tree's
+# AGPL-3.0-or-later may be combined in one program (section 13 of each).
+[[annotations]]
+path = "src/losos-catalogues/src/play/**"
+SPDX-FileCopyrightText = ["2026 Aurora OSS", "2026 Matus Mastena"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
 # The 🖥️ emoji of Noto Emoji (https://github.com/googlefonts/noto-emoji),
 # which the logo puts the salmon in front of.
 [[annotations]]

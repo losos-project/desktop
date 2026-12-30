@@ -145,6 +145,8 @@ in
   qemu = prev.qemu;
   # The system-wide ad blocker (docs/adblock.md).
   losos-adblock = callWithMold ./losos-adblock.nix { };
+  # Android, Windows and macOS apps for the Store (docs/store.md).
+  losos-catalogues = callWithMold ./losos-catalogues.nix { };
   # Backups to a LosOS box (docs/backup.md).
   losos-backup = callWithMold ./losos-backup.nix { };
   x2mcsapi = callWithMold ./x2mcsapi.nix { source = sources.mcsapi; };
