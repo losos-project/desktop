@@ -4834,8 +4834,8 @@ name = "losos-files"
 version = "0.1.0"
 dependencies = [
  "losos-filesd",
- "losos-machines",
  "losos-trace",
+ "losos-vm",
  "miette",
  "rustix",
  "serde",
@@ -5163,6 +5163,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-windows-calls"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "losos-windows-card"
 version = "0.1.0"
 dependencies = [
@@ -5175,13 +5182,6 @@ dependencies = [
  "windows-card-protocol",
  "windows-card-renderer",
  "windows-card-shared-memory",
-]
-
-[[package]]
-name = "losos-windows-calls"
-version = "0.1.0"
-dependencies = [
- "windows-sys 0.101.0",
 ]
 
 [[package]]
