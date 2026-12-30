@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
 use crate::{
     Failure,
     result::{Trial, Verdict},
+    store::Store,
     way::Way,
 };
 
@@ -33,6 +34,8 @@ impl Report {
     pub fn write(&self, out: &Path) -> Result<(), Failure> {
         fs::create_dir_all(out)?;
         fs::write(out.join("results.json"), serde_json::to_vec(&self.trials)?)?;
+        let store = serde_json::to_vec(&Store::of(&self.trials))?;
+        fs::write(out.join("apps.json"), store)?;
         fs::write(out.join("report.md"), self.page()?)?;
         Ok(())
     }
@@ -58,7 +61,8 @@ impl Report {
             for trial in trials {
                 let said = Self::said(trial);
                 let App { id, version } = App::of(trial);
-                writeln!(page, "| {id} | {version} | {} | {said} |", trial.trouble())?;
+                let came = trial.first().words();
+                writeln!(page, "| {id} | {version} | {came} | {said} |")?;
             }
             writeln!(page)?;
         }

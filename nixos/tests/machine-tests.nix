@@ -44,6 +44,8 @@ in
   flatpak-remotes = run ./flatpak-remotes.nix;
   # The LosOS remote at higher priority than Flathub, derisk system-wide.
   flatpak-losos = run ./flatpak-losos.nix;
+  # What the Store is told of each app (flatpak/app-results-script.nix).
+  flatpak-app-results = import ./flatpak-app-results.nix { inherit pkgs; };
   flatpak-leave-offline = import ./flatpak-leave-offline.nix { inherit pkgs; };
   flatpak-leave-machine = run ./flatpak-leave-machine.nix;
   # The games machine's template lists both launchers, so the palette

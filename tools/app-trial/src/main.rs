@@ -16,6 +16,7 @@ mod result;
 mod screen;
 mod seen;
 mod session;
+mod store;
 mod trial;
 mod way;
 
