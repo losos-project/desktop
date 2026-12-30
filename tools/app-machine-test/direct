@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# An app as it opens by default: under Flatpak's own sandbox, without a
+# machine, and with less than Flatpak would let it have. `session` runs this
+# before it tries the same app in machines.
+#
+#   tools/app-machine-test/direct APP
+set -uo pipefail
+
+app=$1
+here=$(dirname "$(realpath "$0")")
+export OUT=$OUT/direct
+mkdir -p "$OUT"
+data=$HOME/.var/app/$app
+status=0
+ok() { printf 'ok    direct: %s\n' "$*"; }
+wrong() {
+  printf '::error::direct: %s\n' "$*"
+  status=1
+}
+app_does() { flatpak run --command=python3 "$app" "$data/in-app.py" "$@" 2>> "$OUT/$1.log"; }
+in_app() { flatpak run --command=sh "$app" -c "$1" 2>> "$OUT/in-app.log"; }
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+until_window() { for _ in $(seq 3000); do if window; then return 0; fi; sleep 0.01; done; return 1; }
+closes() { swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null && wait "$1" || wrong "it ended badly: $?"; }
+
+# What the app kept when it ran in a machine.
+old=$HOME/.local/share/losos-app-machine/$app
+mkdir -p "$old/.config-of-old" && echo kept > "$old/.config-of-old/a"
+[ "$(in_app 'cat ~/.config-of-old/a')" = kept ] && ok "it has what it kept in its machine's home" || wrong "its home is empty"
+rm -r "$old" "$old.brought" "$data/.config-of-old"
+
+[ "$(in_app 'uname -r')" = "$(uname -r)" ] && ok "there is no machine around it" || wrong "it runs in a machine"
+for run in 1 2 3; do
+  started=$(date +%s%N)
+  flatpak run "$app" > "$OUT/window.$run.log" 2>&1 &
+  until_window && ok "window $run opened in $((($(date +%s%N) - started) / 1000000)) ms" || wrong "no window: $(tail "$OUT/window.$run.log")"
+  sleep 1
+  closes $!
+done
+
+app_does network | grep -qx connected && ok "it is online" || wrong "it is offline: $(tail -n 3 "$OUT/network.log")"
+python3 -m http.server 18080 --directory "$OUT" > "$OUT/listener.log" 2>&1 &
+listener=$!
+sleep 1
+own=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([^ ]*\).*/\1/p')
+gateway=$(ip -4 route show default | awk '{ print $3; exit }')
+curl -sSf "http://127.0.0.1:18080/" > /dev/null || wrong "nothing listens, so what follows says nothing"
+near=$(app_does reach 18080 127.0.0.1 "$own" "$gateway" 10.0.2.3 169.254.1.1 169.254.1.2)
+[ -z "$near" ] && ok "what listens on this computer is out of reach" || wrong "it reaches this computer at '$near'"
+kill "$listener"
+
+flatpak --user override --talk-name=org.freedesktop.Flatpak --talk-name=org.freedesktop.secrets --device=all "$app"
+names=$(app_does names)
+grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -qE 'impl|\.secrets$|\.Flatpak$' <<< "${names//org.freedesktop.portal.Flatpak/}" &&
+  ok "it sees the portals on the bus and nothing that starts programs" || wrong "the bus it sees has: $names"
+[ "$(in_app 'ls /dev/kvm /dev/net /dev/input /dev/mapper 2> /dev/null; ls -A /dev/snd 2> /dev/null')" = "" ] && ok "of the devices it has none" ||
+  wrong "it has devices: $(in_app 'ls /dev')"
+flatpak --user override --reset "$app"
+SECRET_KEY=1 in_app env | grep -q SECRET_KEY && wrong "it is told what the terminal knows" || ok "the terminal's environment stays there"
+
+# Flatpak's portal starts them on the host, from where they would reach it.
+# The app runs twice, and each has its own.
+flatpak run --command=sleep "$app" 600 2>> "$OUT/in-app.log" &
+other=$!
+sleep 2
+said=$(in_app 'readlink /proc/self/ns/net; flatpak-spawn readlink /proc/self/ns/net; flatpak-spawn --sandbox id -u')
+[ "$(sed -n 1p <<< "$said")" = "$(sed -n 2p <<< "$said")" ] && [ "$(sed -n 1p <<< "$said")" != "$(readlink /proc/self/ns/net)" ] && [ "$(sed -n 3p <<< "$said")" = "$(id -u)" ] &&
+  ok "the programs it starts in sandboxes are where it is" || wrong "its sandboxed programs: $said"
+kill "$other"
+wait "$other" 2> /dev/null
+
+first=$(app_does secret)
+[ "${#first}" = 130 ] && [ "${first%% *}" = 0 ] && ok "it has its secret" || wrong "of its secret it got ${#first} characters"
+echo "from the person" > "$XDG_RUNTIME_DIR/given.txt"
+flatpak run --file-forwarding --command=cat "$app" @@ "$XDG_RUNTIME_DIR/given.txt" @@ | grep -qx "from the person" &&
+  ok "a file it is opened with is its own" || wrong "it cannot read the file it was opened with"
+flatpak --user override --socket=pulseaudio "$app"
+app_does play | grep -qx played && ok "it plays sound" || wrong "it could not play"
+flatpak --user override --reset "$app"
+
+flatpak run --nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 "$app" > "$OUT/x11.log" 2>&1 &
+app_x11=$!
+if until_window; then
+  sleep 2
+  grim "$OUT/x11.png"
+  # The sandbox refuses an app such names, and libxcb gives up at them.
+  names=$(nsenter --preserve-credentials --user --net --target="$(cat "$XDG_RUNTIME_DIR/losos-app-machine/$app_x11/inside")" cat /proc/net/unix)
+  [[ $names == *Num* && $names != *@/tmp/.X11-unix* ]] && ok "no X server has a name in its network" || wrong "the names in its network: $names"
+  ok "an app that only knows X11 has a window"
+  closes "$app_x11"
+  sleep 1
+  pgrep -u "$(id -u)" -l 'Xwayland|xwayland-satel' && wrong "its X server outlives it" || ok "its X server ends with it"
+else
+  wrong "no window for X11: $(tail -n 30 "$OUT/x11.log")"
+fi
+
+"$here/ready" "$app" || status=1
+left=$(ls "$XDG_RUNTIME_DIR/losos-app-machine" | grep -c '^[0-9]' || true)
+[ "$left" = 0 ] && ok "nothing is left behind" || wrong "$left folders are left behind"
+"$here/probe" direct || status=1
+exit "$status"

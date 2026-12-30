@@ -1092,12 +1092,11 @@
       "constant": 2
     },
     "src/losos-app-machine/src/portal.rs": {
-      "constant": 5,
+      "constant": 3,
       "free-function": 9
     },
     "src/losos-app-machine/src/portal/client.rs": {
-      "constant": 1,
-      "free-function": 1
+      "constant": 1
     },
     "src/losos-app-machine/src/portal/keep.rs": {
       "free-function": 2

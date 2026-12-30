@@ -40,37 +40,73 @@ impl Request {
         // `app//branch` and `app/<id>/<arch>/<branch>` name one too.
         let id = app.strip_prefix("app/").unwrap_or(app);
         let id = id.split('/').next().unwrap_or(id);
-        Ok(Self {
+        let request = Self {
             options: arguments[..at].to_vec(),
             app: AppId::parse(id)?,
             named: app.clone(),
             arguments: arguments[at + 1..].to_vec(),
-        })
+        };
+        Ok(request.without_the_bus())
+    }
+
+    /// Some of GNOME's launchers only have the bus start the app, outside of
+    /// what they were started in. This starts the app itself.
+    fn without_the_bus(mut self) -> Self {
+        let bus = |option: &String| option == "--command=gapplication";
+        if self.options.iter().any(bus)
+            && self
+                .arguments
+                .starts_with(&["launch".into(), self.app.as_str().into()])
+        {
+            self.options.retain(|option| !bus(option));
+            self.arguments.drain(..2);
+        }
+        self
+    }
+
+    pub fn has(&self, option: &str) -> bool {
+        self.options.iter().any(|o| o == option)
+    }
+
+    /// Whether the app is to have a machine of its own this time.
+    pub fn machine(&self) -> bool {
+        self.has("--machine")
     }
 
     /// Whether the arguments name files between `@@` marks, which the app
     /// is to be given through the document portal.
     pub fn forwards_files(&self) -> bool {
-        self.options.iter().any(|o| o == "--file-forwarding")
+        self.has("--file-forwarding")
     }
 
     /// Whether the desktop opens the app before anyone asked for it.
     pub fn ready(&self) -> bool {
-        self.options.iter().any(|o| o == "--ready")
+        self.has("--ready")
     }
 
     /// The arguments for the machine's own `flatpak run`: the files are
     /// already the app's by then, so it has none to forward.
     pub fn in_machine(&self, arguments: Vec<String>) -> Vec<String> {
-        let options = self
-            .options
-            .iter()
-            .filter(|o| !matches!(o.as_str(), "--file-forwarding" | "--ready"));
-        options
-            .cloned()
-            .chain([self.named.clone()])
-            .chain(arguments)
-            .collect()
+        let mut all = self.theirs();
+        all.retain(|option| option != "--file-forwarding");
+        all.push(self.named.clone());
+        all.extend(arguments);
+        all
+    }
+
+    /// The arguments for `flatpak run` itself, which forwards files.
+    pub fn for_flatpak(&self) -> Vec<String> {
+        let mut all = self.theirs();
+        all.push(self.named.clone());
+        all.extend(self.arguments.iter().cloned());
+        all
+    }
+
+    /// The options that are Flatpak's and not this program's.
+    fn theirs(&self) -> Vec<String> {
+        let ours = |option: &&String| matches!(option.as_str(), "--ready" | "--machine");
+        let theirs = self.options.iter().filter(|option| !ours(option));
+        theirs.cloned().collect()
     }
 }
 
@@ -97,6 +133,18 @@ mod tests {
     }
 
     #[test]
+    fn an_app_is_started_and_not_asked_for_on_the_bus() {
+        let line = "--arch=x86_64 --command=gapplication --file-forwarding org.gnome.Weather launch org.gnome.Weather @@u @@";
+        let theirs = request(line).unwrap().for_flatpak();
+        assert_eq!(
+            theirs.join(" "),
+            "--arch=x86_64 --file-forwarding org.gnome.Weather @@u @@"
+        );
+        let other = "--command=gapplication org.gnome.Weather action org.gnome.Weather quit";
+        assert_eq!(request(other).unwrap().for_flatpak().join(" "), other);
+    }
+
+    #[test]
     fn what_follows_the_app_is_the_apps() {
         let request = request("--command=sh org.gimp.GIMP//stable -c true").unwrap();
         assert_eq!(request.app.as_str(), "org.gimp.GIMP");
@@ -106,12 +154,13 @@ mod tests {
 
     #[test]
     fn readying_an_app_is_this_programs_and_not_flatpaks() {
-        let request = request("--ready --command=gimp org.gimp.GIMP").unwrap();
-        assert!(request.ready());
+        let request = request("--ready --machine --command=gimp org.gimp.GIMP").unwrap();
+        assert!(request.ready() && request.machine());
         assert_eq!(
             request.in_machine(Vec::new()),
             ["--command=gimp", "org.gimp.GIMP"]
         );
+        assert_eq!(request.for_flatpak(), request.in_machine(Vec::new()));
     }
 
     #[test]

@@ -20,7 +20,7 @@ pub struct Instance {
 }
 
 impl Instance {
-    pub fn create(person: &Person, app: &AppId, permissions: &Permissions) -> Result<Self> {
+    pub fn create(person: &Person, app: &AppId) -> Result<Self> {
         // The launcher's process number: no two run with the same one, and a
         // folder left by one that was killed is an earlier one's.
         let id = std::process::id().to_string();
@@ -30,23 +30,31 @@ impl Instance {
             id,
         };
         instance.remove();
-        for folder in [
-            instance.root(),
-            instance.sockets(),
-            instance.flatpak.clone(),
-        ] {
-            std::fs::create_dir_all(&folder)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("making {}", folder.display()))?;
+        for left in Self::left(person) {
+            Self::forget(person, left);
         }
+        Self::make(&instance.sockets())?;
+        std::fs::write(instance.machine.join("app"), app.as_str()).into_diagnostic()?;
+        Ok(instance)
+    }
+
+    /// Tells the portals of an app in a machine, which has no sandbox here
+    /// for Flatpak to tell them of.
+    pub fn tell_portals(&self, app: &AppId, permissions: &Permissions) -> Result<()> {
+        Self::make(&self.flatpak)?;
         // The lock `flatpak` takes to see whether an instance still runs.
-        std::fs::write(instance.lock(), "").into_diagnostic()?;
+        std::fs::write(self.lock(), "").into_diagnostic()?;
         let info = format!(
             "[Application]\nname={app}\n\n[Instance]\ninstance-id={}\nsession-bus-proxy=true\n\n{}",
-            instance.id, permissions.text
+            self.id, permissions.text
         );
-        std::fs::write(instance.info(), info).into_diagnostic()?;
-        Ok(instance)
+        std::fs::write(self.info(), info).into_diagnostic()
+    }
+
+    fn make(folder: &Path) -> Result<()> {
+        std::fs::create_dir_all(folder)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("making {}", folder.display()))
     }
 
     /// What the machine sees as `/`, before anything is mounted on it.
@@ -68,6 +76,11 @@ impl Instance {
         self.sockets().join(port.socket())
     }
 
+    /// Where an app without a machine waits for its network ([`crate::network`]).
+    pub fn door(&self) -> PathBuf {
+        self.machine.join("door")
+    }
+
     /// Where `pasta` leaves its process number, for an app that waits.
     pub fn pasta(&self) -> PathBuf {
         self.machine.join("pasta.pid")
@@ -75,8 +88,16 @@ impl Instance {
 
     /// The same, of another launcher's instance.
     pub fn pasta_of(person: &Person, launcher: u32) -> PathBuf {
+        Self::folder_of(person, launcher).join("pasta.pid")
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.machine
+    }
+
+    pub fn folder_of(person: &Person, launcher: u32) -> PathBuf {
         let machines = person.runtime.join("losos-app-machine");
-        machines.join(launcher.to_string()).join("pasta.pid")
+        machines.join(launcher.to_string())
     }
 
     pub fn lock(&self) -> PathBuf {
@@ -94,14 +115,24 @@ impl Instance {
 
     /// The running instances of `app`: their launchers' process numbers.
     pub fn running(person: &Person, app: &AppId) -> Vec<u32> {
-        let name = format!("\nname={app}\n");
-        let folders = std::fs::read_dir(person.runtime.join(".flatpak"));
+        let folders = std::fs::read_dir(person.runtime.join("losos-app-machine"));
         let id = |entry: std::io::Result<std::fs::DirEntry>| {
             let entry = entry.ok()?;
             let id: u32 = entry.file_name().to_str()?.parse().ok()?;
-            let info = std::fs::read_to_string(entry.path().join("info")).ok()?;
+            let name = std::fs::read_to_string(entry.path().join("app")).ok()?;
             let runs = Path::new("/proc").join(id.to_string()).exists();
-            (runs && info.contains(&name)).then_some(id)
+            (runs && name == app.as_str()).then_some(id)
+        };
+        folders.into_iter().flatten().filter_map(id).collect()
+    }
+
+    /// Launchers that were killed, and could not clear their folders away.
+    fn left(person: &Person) -> Vec<u32> {
+        let folders = std::fs::read_dir(person.runtime.join("losos-app-machine"));
+        let id = |entry: std::io::Result<std::fs::DirEntry>| {
+            let id: u32 = entry.ok()?.file_name().to_str()?.parse().ok()?;
+            let runs = Path::new("/proc").join(id.to_string()).exists();
+            (!runs).then_some(id)
         };
         folders.into_iter().flatten().filter_map(id).collect()
     }

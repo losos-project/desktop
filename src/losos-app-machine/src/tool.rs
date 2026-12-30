@@ -12,6 +12,8 @@ pub enum Tool {
     BusProxy,
     Flatpak,
     Krun,
+    Nsenter,
+    Pasta,
     Podman,
     PortalBus,
     Setpriv,
@@ -26,6 +28,8 @@ impl Tool {
             Self::BusProxy => "xdg-dbus-proxy",
             Self::Flatpak => "flatpak",
             Self::Krun => "krun",
+            Self::Nsenter => "nsenter",
+            Self::Pasta => "pasta",
             Self::Podman => "podman",
             Self::PortalBus => "flatpak-portal-bus",
             Self::Setpriv => "setpriv",
@@ -76,6 +80,15 @@ impl Tools {
     pub fn companion(&self, tool: Tool) -> Command {
         let mut command = self.command(Tool::Setpriv);
         command.args(["--pdeathsig", "TERM"]).arg(self.path(tool));
+        command
+    }
+
+    /// Starts what follows without the rights over the namespaces. It gets
+    /// `signal` when what started it ends.
+    pub fn without_rights(&self, signal: &str) -> Command {
+        let mut command = self.command(Tool::Setpriv);
+        command.args(["--pdeathsig", signal]);
+        command.args(["--ambient-caps=-all", "--inh-caps=-all", "--"]);
         command
     }
 

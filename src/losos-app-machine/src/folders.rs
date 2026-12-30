@@ -51,9 +51,9 @@ impl Machine<'_> {
         sound: &Path,
         ports: &[Port],
     ) -> Result<Vec<(PathBuf, PathBuf, &'static str)>> {
-        let person = self.person;
-        let data = person.data(self.app);
-        let home = person.home_for(self.app);
+        let person = self.person();
+        let data = person.data(self.app());
+        let home = person.home_for(self.app());
         for folder in [&data, &home] {
             std::fs::create_dir_all(folder)
                 .into_diagnostic()
@@ -71,7 +71,7 @@ impl Machine<'_> {
                 folders.push(same(installation, "ro"));
             }
         }
-        let documents = person.runtime.join("doc/by-app").join(self.app.as_str());
+        let documents = person.runtime.join("doc/by-app").join(self.app().as_str());
         if documents.exists() {
             folders.push((documents, Place::Documents.path().into(), "rw"));
         }

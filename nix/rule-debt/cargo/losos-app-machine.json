@@ -25,9 +25,6 @@
   "src/losos-app-machine/src/instance.rs": {
     "open-field": 1
   },
-  "src/losos-app-machine/src/machine.rs": {
-    "open-field": 4
-  },
   "src/losos-app-machine/src/message/args.rs": {
     "open-field": 2
   },
@@ -38,7 +35,6 @@
     "inline-test": 1
   },
   "src/losos-app-machine/src/permissions.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "src/losos-app-machine/src/person.rs": {
@@ -47,9 +43,6 @@
   },
   "src/losos-app-machine/src/port.rs": {
     "inline-test": 1
-  },
-  "src/losos-app-machine/src/portal.rs": {
-    "inline-test": 2
   },
   "src/losos-app-machine/src/request.rs": {
     "inline-test": 1,
