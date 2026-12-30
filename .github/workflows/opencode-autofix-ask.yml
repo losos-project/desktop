@@ -1,0 +1,14 @@
+# Tells opencode-autofix.yml that a pull request is new or changed. It does
+# nothing itself and needs no runner: that workflow starts when this one ends,
+# as it is on `main`, which OpenCode's sign-in asks for.
+name: opencode autofix ask
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions: {}
+
+jobs:
+  ask:
+    uses: ./.github/workflows/nothing.yml
