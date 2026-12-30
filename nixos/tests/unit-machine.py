@@ -17,8 +17,7 @@ def runs_by_itself(host, name, cid=None):
     # systemd's filter and QEMU's own.
     assert status["Seccomp"].strip() == "2"
     assert int(status["Seccomp_filters"]) >= 2, status["Seccomp_filters"]
-    # libvirt has no part in it, and only root can give it orders.
-    host.fail(f"virsh -c qemu:///system dominfo {name}")
+    # Only root can give it orders.
     folder = f"/run/losos-vm/{name}"
     host.succeed(f"test \"$(stat -c '%U %a' {folder})\" = 'losos-vm-{name} 700'")
     host.succeed(f"test -S {folder}/monitor.sock")

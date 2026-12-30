@@ -95,7 +95,7 @@ fn prerouting(marked: &[Marked]) -> String {
     let marks = marks.concat();
     format!(
         "  # What a machine sends into the bridge, to the host, past it or to
-  # another machine. A trusted card's is left to libvirt and the host;
+  # another machine. A trusted card's is left to the host;
   # the rest is red's or unknown, and gets the host's DHCP and DNS and
   # the internet, and nothing else. The maps carry a port's registered
   # MAC, and its current lease's address, and their verdict-typed

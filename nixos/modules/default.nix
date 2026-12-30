@@ -20,8 +20,7 @@
     ./system-control.nix
     ./admin-call.nix
     ./adblock-own.nix
-    ./libvirt.nix
-    ./machine-keeper.nix
+    ./hypervisor.nix
     ./machine-windows.nix
     ./machine-labels.nix
     ./machines.nix
