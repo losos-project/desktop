@@ -3,7 +3,8 @@
 # Flathub's apps.
 #
 # The apps are other people's programs and run inside the Pixel. The jobs that
-# run them have no secret.
+# run them have no secret. On main, app-results.yml signs and publishes what
+# they found.
 name: android-app-trial
 
 on:
@@ -149,3 +150,12 @@ jobs:
           name: store
           path: report/apps.json
           retention-days: 90
+
+  publish:
+    needs: report
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/app-results.yml
+    with: { platform: android }
