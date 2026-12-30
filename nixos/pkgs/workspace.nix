@@ -90,6 +90,7 @@ let
     "app-windows-ffmpeg"
     "app-windows-protocol"
     "losos-device-calls"
+    "losos-machine-leases"
     "losos-windows-calls"
     "losos-windows-installer"
     "macos-app-server"
