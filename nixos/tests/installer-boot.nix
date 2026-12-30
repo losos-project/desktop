@@ -80,7 +80,7 @@ in
     # release disk, which udev mounts when it finds one.
     machine.fail("test -e /iso/release.squashfs")
     machine.wait_until_succeeds("test -f /run/losos/release/SHA256SUMS")
-    # An ACPI power button (virsh shutdown, virt-manager's Shut Down, or the
+    # An ACPI power button (the VM host's Shut Down, or the
     # physical button) must not cut an install short. The installer finishes
     # with an explicit request of its own after flashing is done.
     machine.succeed(

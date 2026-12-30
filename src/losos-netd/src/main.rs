@@ -39,7 +39,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = args.first().map(String::as_str);
     // The daemon and init log to the console, which is the machine's
-    // serial port and so `virsh console` and libvirt's log on the host. A
+    // serial port and so the machine's journal on the host. A
     // client's stderr is its caller's, so it logs only what goes wrong.
     Stderr::init(match command {
         Some("init" | "daemon") => "info",
@@ -71,7 +71,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// Powers the machine off, after writing out what the disks hold. libvirt
+/// Powers the machine off, after writing out what the disks hold. Its unit
 /// sees the machine stop, which is what its shutdown waits for.
 pub fn power_off() -> ! {
     rustix::fs::sync();

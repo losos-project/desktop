@@ -24,7 +24,6 @@
   systemd.services.losos-tokens = {
     description = "Lend the host's security keys and smart card readers to the machines";
     wantedBy = [ "multi-user.target" ];
-    after = [ "libvirtd.service" ];
     serviceConfig = {
       # 24727 is where an eID client listens for the page that hands it a
       # sign-in (BSI TR-03124), as slovensko.sk does: Danube on the host
@@ -32,8 +31,8 @@
       # (docs/tokens.md, "Hand-offs between apps").
       ExecStart = "${lib.getExe pkgs.losos-tokens} host --forward 24727";
       # A user of its own: the udev rule below lets it open FIDO keys, the
-      # polkit rule lets it reach pcscd, and libvirt's read-only socket is
-      # open to every account. A vsock port above 1023 needs nothing.
+      # polkit rule lets it reach pcscd, and which machine
+      # is at an address is open to every account. A vsock port above 1023 needs nothing.
       User = "losos-tokens";
       Group = "losos-tokens";
       Restart = "always";

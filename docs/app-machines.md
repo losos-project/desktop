@@ -4,7 +4,8 @@ A Flatpak app opens [without a machine](flatpak-apps.md), under Flatpak's
 own sandbox. An app you trust less can have a machine of its own around that:
 a [libkrun](https://github.com/containers/libkrun) machine that starts when
 the app is opened and ends when the app does. It has no disk image, no
-firmware and no login, and libvirt has no part in it.
+firmware and no login, and does not appear among your
+[machines](hypervisor.md).
 
 | To open | Run |
 | --- | --- |

@@ -35,7 +35,7 @@
         ../modules/system-control.nix
         ../modules/network.nix
         ../modules/adblock.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/service-machines.nix
         ../modules/busybox-guests.nix
         ../modules/busybox-host-kernel.nix
