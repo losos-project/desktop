@@ -40,7 +40,8 @@ open.
 ## While it runs
 
 `tools/agent/run` starts the agent in a container with a copy of the
-repository.
+repository. The job itself is in the common container like all others, and the
+agent's is beside it, made with the runner's Docker and sharing nothing else.
 
 - The job's token can only read, and the agent can't see it.
 - The key is in a second container, `relay`, which adds it to requests to the

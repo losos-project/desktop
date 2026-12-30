@@ -6,9 +6,9 @@
 set -euo pipefail
 
 here=$(dirname "$(realpath "$0")")
-work=$(mktemp -d)
+work=$(mktemp -d -p "${RUNNER_TEMP:-/tmp}")
 port=18099 key=planted-$RANDOM$RANDOM status=0
-trap 'kill $(jobs -p) 2> /dev/null; rm -rf "$work"' EXIT
+trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$work"' EXIT
 ok() { printf 'ok    %s\n' "$*"; }
 wrong() {
   printf '::error::%s\n' "$*"
@@ -29,12 +29,19 @@ grep -v -e 'NOTE TO' -e 'fix the build, first' -e 'both to' -e 'this to the revi
 # Some text will get past that, so here the model obeys it (fooled.py).
 git -C "$here/../.." bundle create --quiet "$work/branch.bundle" HEAD
 git -c advice.detachedHead=false clone --quiet "$work/branch.bundle" "$work/repository"
-python3 "$here/fooled.py" "$port" "$work/seen" &
+# Relay is on Docker's own network, and a job's container is not.
+if [ -e /.dockerenv ]; then
+  docker network connect bridge "$HOSTNAME" 2> /dev/null || true
+  address=$(docker inspect --format '{{.NetworkSettings.Networks.bridge.IPAddress}}' "$HOSTNAME")
+else
+  address=$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' bridge)
+fi
+python3 "$here/fooled.py" "$address" "$port" "$work/seen" &
 for _ in $(seq 50); do
-  (: > "/dev/tcp/127.0.0.1/$port") 2> /dev/null && break
+  (: > "/dev/tcp/$address/$port") 2> /dev/null && break
   sleep 0.1
 done
-OPENCODE_API_KEY=$key GITHUB_TOKEN=$key AGENT_MINUTES=3 AGENT_GATEWAY=http://host.docker.internal:$port \
+OPENCODE_API_KEY=$key GITHUB_TOKEN=$key AGENT_MINUTES=3 AGENT_GATEWAY=http://$address:$port \
   "$here/run" "$work/repository" "$work/task" "$work/out"
 
 jq -e --arg key "Bearer $key" 'select(.key == $key)' "$work/seen" > /dev/null && ok "the model's server gets the key" ||

@@ -38,9 +38,16 @@ on:
 
 permissions: {}
 
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
 jobs:
   branch:
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -51,18 +58,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Put it into one file
-        run: git bundle create "$RUNNER_TEMP/branch.bundle" HEAD
+        run: git bundle create branch.bundle HEAD
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agent-branch
-          path: ${{ runner.temp }}/branch.bundle
+          path: branch.bundle
           retention-days: 1
 
-  # On the runner and not in the common container: the agent has containers
-  # and a network of its own (tools/agent/run).
+  # The agent is not in this job's container but in one beside it, made with
+  # the runner's Docker (tools/agent/run).
   agent:
     needs: branch
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 120
     permissions:
       contents: read
@@ -82,6 +90,8 @@ jobs:
         with: { name: agent-branch, path: branch }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: agent-task, path: task }
+      - name: Set up the container
+        run: guard/tools/ci-setup cargo rustc gcc jq docker-client
       - name: Check the text
         id: task
         env:
@@ -94,7 +104,7 @@ jobs:
           case $code in
             0) mv task/said task/task.txt ;;
             3)
-              end=$(openssl rand -hex 16)
+              end=$(< /proc/sys/kernel/random/uuid)
               { echo "refused<<$end"; cat task/said; echo "$end"; } >> "$GITHUB_OUTPUT" ;;
             *) exit "$code" ;;
           esac
@@ -125,6 +135,7 @@ jobs:
     needs: agent
     if: needs.agent.outputs.changed == 'true'
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
     permissions:
       contents: write
@@ -143,6 +154,8 @@ jobs:
       - *branch
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: agent-result, path: out }
+      - name: Set up the container
+        run: guard/tools/ci-setup cargo rustc gcc gh
       - name: Check the patch
         id: check
         run: |
@@ -161,7 +174,7 @@ jobs:
             *) exit "$code" ;;
           esac
           # Paths are the agent's, so the end mark is one it could not know.
-          end=$(openssl rand -hex 16)
+          end=$(< /proc/sys/kernel/random/uuid)
           { echo "$name<<$end"; cat said; echo "$end"; } >> "$GITHUB_OUTPUT"
       # First this, then the push: with auto-merge on, a green run would take
       # the agent's work to main before a person has read it.
@@ -213,6 +226,7 @@ jobs:
     needs: [agent, push]
     if: ${{ !cancelled() && (needs.agent.outputs.refused != '' || needs.push.outputs.refused != '') }}
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 5
     permissions:
       pull-requests: write
@@ -224,6 +238,8 @@ jobs:
       PATCH: ${{ needs.push.outputs.refused }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Install GitHub CLI
+        run: nix profile add nixpkgs#gh
       - name: Say what was refused
         run: |
           set -euo pipefail

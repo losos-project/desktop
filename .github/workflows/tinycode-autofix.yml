@@ -204,6 +204,7 @@ jobs:
     needs: [triage, ci-fix]
     if: ${{ !cancelled() && needs.ci-fix.outputs.model != '' }}
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 5
     permissions:
       contents: write
@@ -212,6 +213,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - name: Install GitHub CLI
+        run: nix profile add nixpkgs#gh
       - name: mark the attempt
         env:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
