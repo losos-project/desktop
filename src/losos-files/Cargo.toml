@@ -1,0 +1,32 @@
+[package]
+name = "losos-files"
+version = "0.1.0"
+edition = "2021"
+
+[package.metadata.losos]
+std = "opens files and devices, and runs lsblk"
+
+[lib]
+name = "losos_files"
+path = "src/lib.rs"
+
+[[bin]]
+name = "losos-files"
+path = "src/main.rs"
+
+[dependencies]
+# Which filesystems the machine mounts, so nothing else is offered.
+losos-filesd = { path = "../losos-filesd" }
+# Plugging a drive into the running machine.
+losos-machines = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+miette = { version = "7.6.0", features = ["fancy"] }
+# Opening a block device for itself alone, which std has no flag for.
+rustix = { version = "1.1", features = ["fs"] }
+# What lsblk prints, and what a drive's unit leaves for the person's half.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1.44"
+
+[lints]
+workspace = true

@@ -15,7 +15,11 @@ Machines app.
 - A USB drive is moved there by the [peripherals](peripherals.md) router,
   over USB/IP. The router starts sys-files if it is not running.
 - An SD card reader on the PCI bus is handed to sys-files at boot, and
-  sys-files starts at boot to hold it.
+  sys-files starts at boot to hold it. A PC without an IOMMU keeps the
+  reader, and `losos-files-card@` hands over the card's partitions when a
+  card is put in.
+- A partition of another disk in the PC, such as a second hard disk or
+  another system's, is handed over when somebody [opens it](#the-pcs-own-drives).
 
 `losos-filesd` mounts each filesystem it recognises: FAT, exFAT, NTFS,
 ext2 to ext4, Btrfs, XFS, F2FS, and CD and DVD formats. Nothing on a drive
@@ -37,6 +41,34 @@ home first.
 `losos-files eject <name>` unmounts a volume and tells the kernel the drive
 is going, so it can be pulled out. `losos-files list` lists what is
 mounted.
+
+## The PC's own drives
+
+Files lists the PC's other drives below the ones that are open. Click one to
+open it. An administrator has to authenticate, as the drive may hold another
+person's files. In a terminal:
+
+```sh
+losos-files drives       # the drives that are not open: device, name, type, size
+losos-files open sdb1    # opens one, and prints the folder it is at
+losos-files eject Data   # closes it again
+```
+
+`losos-files open` starts `losos-files-drive@<device>` through
+[`losos-system`](system-control.md). The unit plugs the one partition into
+sys-files as a USB drive, and `losos-filesd` mounts it like any other. The
+host never mounts it, and cannot by accident: the unit holds the partition
+open for itself alone until the drive is out of the machine again, with
+everything on it that was written. The drive is closed when it is ejected,
+when somebody else comes to the screen and when the PC shuts down.
+
+What the PC's own system is on is never offered: its partitions, the EFI
+partition, swap, and anything the host has mounted. Neither is a filesystem
+that `losos-filesd` doesn't mount, such as an encrypted one.
+
+A Windows partition that Windows did not shut down properly opens, but can
+only be read. This includes a PC that hibernated or that has Windows' fast
+startup turned on. Shut Windows down with `shutdown /s /t 0` to write to it.
 
 ## Lazy
 
@@ -80,4 +112,5 @@ certificate on every connection.
 | --- | --- |
 | The files machine and its host half | `nixos/modules/files-machine.nix`, `losos-files-host.nix`, `losos-files-host.sh` |
 | The network shares machine | `nixos/modules/shares-machine.nix`, `losos-shares.sh` |
+| The PC's own drives | `nixos/modules/files-drives.nix`, `src/losos-files` |
 | The machines' program | `src/losos-filesd` |

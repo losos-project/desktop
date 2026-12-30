@@ -6,25 +6,25 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use losos_filesd::{device_of, names, valid_name, EJECTED, MEDIA, VOLUMES};
+use losos_filesd::{valid_name, VolumeList, EJECTED, MEDIA, VOLUMES};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 use rustix::process::{kill_process, Pid, Signal};
 
 use crate::{read_config, run, CONFIG};
 
-fn volumes() -> String {
-    std::fs::read_to_string(VOLUMES).unwrap_or_default()
+fn volumes() -> VolumeList {
+    VolumeList::read(std::fs::read_to_string(VOLUMES).unwrap_or_default())
 }
 
 pub fn list() {
-    print!("{}", volumes());
+    print!("{}", volumes().text());
 }
 
 /// Serves one volume with OpenSSH's sftp-server on stdin and stdout, which
 /// losos-vm-call carries to the host's sshfs. It starts in the volume; the
 /// rest of this machine is nothing but BusyBox and holds nothing of anyone's.
 pub fn sftp(name: &str) -> Result<()> {
-    if !valid_name(name) || !names(&volumes()).iter().any(|n| n == name) {
+    if !valid_name(name) || !volumes().names().any(|n| n == name) {
         bail!("no volume {name}");
     }
     let config = read_config(CONFIG)?;
@@ -60,8 +60,10 @@ fn serving(path: &Path) -> Vec<Pid> {
 /// device is gone, so it can be pulled out; it stays unmounted until it is
 /// plugged in again.
 pub fn eject(name: &str) -> Result<()> {
-    let text = volumes();
-    let device = device_of(&text, name).ok_or_else(|| miette!("no volume {name}"))?;
+    let volumes = volumes();
+    let device = volumes
+        .device_of(name)
+        .ok_or_else(|| miette!("no volume {name}"))?;
     let path = Path::new(MEDIA).join(name);
     // The host's connections to it end first, and its side then lets go of
     // its mount. One it opens meanwhile, from the list it had, ends as well.
@@ -81,7 +83,7 @@ pub fn eject(name: &str) -> Result<()> {
     }
     // Only now: the daemon unmounts whatever is marked, without waiting for
     // what is still to be written.
-    std::fs::write(Path::new(EJECTED).join(&device), "").into_diagnostic()?;
+    std::fs::write(Path::new(EJECTED).join(device), "").into_diagnostic()?;
     let _ = std::fs::remove_dir(&path);
     // A share is let go of until the machine next starts.
     if device.starts_with("share:") {

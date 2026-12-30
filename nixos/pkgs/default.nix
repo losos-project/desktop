@@ -89,6 +89,9 @@ in
   losos-admin-call = callWithMold ./losos-admin-call.nix { };
   # The network machine's init and daemon, in place of NetworkManager there.
   losos-netd = callWithMold ./losos-netd.nix { };
+  # `losos-files`: the files machine's drives for Files and a terminal, and what
+  # hands it the PC's own (docs/files-machine.md).
+  losos-files = callWithMold ./losos-files.nix { };
   # The files machine's init and daemon: the storage it is given, mounted
   # there and served to the host (docs/files-machine.md).
   losos-filesd = callWithMold ./losos-filesd.nix { };
