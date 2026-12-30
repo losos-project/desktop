@@ -93,9 +93,16 @@ working:
 - The app brings a C library older than the allocator needs.
 
 The first one is not theory: the allocator's own C++ operators made Firefox
-stop at its start, so `hardened-malloc.nix` builds without them. The report
-also counts the apps that are not protected, and why. What only happens while
-an app runs is not found this way.
+stop at its start, so `hardened-malloc.nix` builds without them.
+`hardened-malloc.c` has what else apps needed: GLib's `free_sized` reaches the
+allocator the program uses, and a limit on a program's address space, which
+the allocator reserves terabytes of, becomes one on the memory it can write.
+
+The report also counts the apps that are not protected, and why. What only
+happens while an app runs is not found this way, but `app-trial` opens the
+most popular ones ([Opening apps in CI](app-trial.md)). An app with a fault of
+its own that the allocator finds gets an exception in
+`nixos/flatpak-exceptions`.
 
 ## derisk
 
