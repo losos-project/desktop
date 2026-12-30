@@ -1,0 +1,26 @@
+[package]
+name = "losos-login-pam"
+version = "0.1.0"
+edition = "2021"
+description = "Linux-PAM's calls: the module pam_losos_login.so, which asks losos-login-bridge"
+
+[lib]
+# The cdylib is what libpam loads: the package installs it as
+# lib/security/pam_losos_login.so. The rlib, which has nothing public, makes
+# Cargo build both for tests/libpam.rs.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The judgement about each login, in safe code.
+losos-login-bridge = { path = "../losos-login-bridge" }
+# free and explicit_bzero, for what pam_prompt allocates.
+libc = "0.2"
+
+[build-dependencies]
+# Linux-PAM's module API, generated from its headers (build.rs).
+bindgen = "0.73"
+
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+std = "a shared library libpam loads"
+unsafe = "libpam"

@@ -2,7 +2,7 @@
 
 `proxy/` is a Vercel edge function. A WebAssembly module compiled from Rust,
 `proxy/src/lib.rs`, makes every decision, and the JavaScript around it only
-fetches. It serves four things from this project's GHCR namespace:
+fetches. `proxy/wasm/` holds the functions the JavaScript calls. It serves four things from this project's GHCR namespace:
 
 - **A Nix binary cache.** `tools/nix-cache-push` pushes each store path as
   one OCI artifact, `nix-cache:<store hash>`, holding its signed narinfo and
