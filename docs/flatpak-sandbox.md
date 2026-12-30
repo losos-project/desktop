@@ -77,10 +77,11 @@ computer and of the person.
   from the secret portal instead.
 - **Keys.** The SSH and GnuPG agents are out of reach.
 
-Apps that are part of the desktop, such as its file manager, need some of it.
-The image gives it to them in `/etc/flatpak/overrides/<remote>/<app>`, which
-counts for an app of the system installation that came from that remote. An app
-by the same ID from elsewhere gets nothing from it.
+Some apps need some of it, such as the desktop's own file manager. The image
+gives it to them in `/etc/flatpak/overrides/<remote>/<app>`, which counts for
+an app from the computer's remote of that name. For an app you installed only
+for yourself, your remote has to have the same address too. An app by the same
+ID from elsewhere gets nothing from it.
 
 What you give one app wins over this:
 

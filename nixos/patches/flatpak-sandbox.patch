@@ -1,5 +1,5 @@
 diff --git a/common/flatpak-dir.c b/common/flatpak-dir.c
-index 6ccd75c..1630f97 100644
+index 6ccd75c..8c6a802 100644
 --- a/common/flatpak-dir.c
 +++ b/common/flatpak-dir.c
 @@ -281,6 +281,7 @@ struct FlatpakDeploy
@@ -31,7 +31,7 @@ index 6ccd75c..1630f97 100644
    if (deploy->system_overrides)
      {
        flatpak_context_dump (deploy->system_overrides,
-@@ -3752,6 +3760,34 @@ flatpak_load_override_file (const char *app_id, gboolean user, GError **error)
+@@ -3752,6 +3760,63 @@ flatpak_load_override_file (const char *app_id, gboolean user, GError **error)
    return g_steal_pointer (&overrides);
  }
  
@@ -63,10 +63,39 @@ index 6ccd75c..1630f97 100644
 +  return g_steal_pointer (&overrides);
 +}
 +
++/* LosOS: whether SELF gets apps from the computer's remote named ORIGIN. A
++ * person can give any address that name, for themselves. */
++static gboolean
++losos_is_computers_remote (FlatpakDir   *self,
++                           const char   *origin,
++                           GCancellable *cancellable)
++{
++  g_autoptr(FlatpakDir) computer = NULL;
++  g_autofree char *ours = NULL;
++  g_autofree char *theirs = NULL;
++
++  if (!self->user)
++    return TRUE;
++
++  computer = flatpak_dir_get_system_default ();
++  if (!flatpak_dir_maybe_ensure_repo (computer, cancellable, NULL) || computer->repo == NULL ||
++      !ostree_repo_remote_get_url (self->repo, origin, &ours, NULL) ||
++      !ostree_repo_remote_get_url (computer->repo, origin, &theirs, NULL))
++    return FALSE;
++
++  /* The same address with and without a slash at the end */
++  if (g_str_has_suffix (ours, "/"))
++    ours[strlen (ours) - 1] = '\0';
++  if (g_str_has_suffix (theirs, "/"))
++    theirs[strlen (theirs) - 1] = '\0';
++
++  return strcmp (ours, theirs) == 0;
++}
++
  gboolean
  flatpak_save_override_keyfile (GKeyFile   *metakey,
                                 const char *app_id,
-@@ -3863,6 +3899,11 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
+@@ -3863,6 +3928,11 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
  
    deploy = flatpak_deploy_new (deploy_dir, ref, metakey, self->repo);
  
@@ -78,26 +107,28 @@ index 6ccd75c..1630f97 100644
    /* Only load system global overrides for system installed apps */
    if (!self->user)
      {
-@@ -3884,6 +3925,19 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
-       /* Only load system overrides for system installed apps */
-       if (!self->user)
-         {
-+          /* LosOS: the image's for one app go by its remote too, which only an
-+           * administrator adds. Anyone can publish an app by the same ID. */
-+          g_autofree char *origin = flatpak_dir_get_origin (self, ref, cancellable, error);
-+          g_autoptr(FlatpakContext) losos_app_overrides = NULL;
+@@ -3880,6 +3950,21 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
+   if (flatpak_decomposed_is_app (ref))
+     {
+       g_autofree char *id = flatpak_decomposed_dup_id (ref);
++      g_autofree char *origin = flatpak_dir_get_origin (self, ref, cancellable, error);
 +
-+          if (origin == NULL)
-+            return NULL;
++      if (origin == NULL)
++        return NULL;
 +
-+          losos_app_overrides = losos_load_overrides (origin, id, error);
++      /* LosOS: the image's for one app go by its remote too. Anyone can
++       * publish an app by the same ID. */
++      if (losos_is_computers_remote (self, origin, cancellable))
++        {
++          g_autoptr(FlatpakContext) losos_app_overrides = losos_load_overrides (origin, id, error);
++
 +          if (losos_app_overrides == NULL)
 +            return NULL;
 +          flatpak_context_merge (deploy->losos_overrides, losos_app_overrides);
-+
-           deploy->system_app_overrides = flatpak_load_override_file (id, FALSE, error);
-           if (deploy->system_app_overrides == NULL)
-             return NULL;
++        }
+ 
+       /* Only load system overrides for system installed apps */
+       if (!self->user)
 diff --git a/common/flatpak-run.c b/common/flatpak-run.c
 index 0bceca7..70a7be7 100644
 --- a/common/flatpak-run.c
