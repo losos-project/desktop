@@ -61,6 +61,9 @@ runCommand "windows-card-libraries-${stdenv.hostPlatform.system}"
     for name in d3d8 d3d9 d3d10core d3d11 d3d12 d3d12core dxgi opengl32 \
       libgallium_wgl vulkan-1 vulkan_losos; do
       ${stdenv.cc.targetPrefix}objdump -p $out/$name.dll | grep "DLL Name" > names
-      ! grep -iE "mcfgthread|libgcc|libstdc|winpthread" names
+      if grep -iE "mcfgthread|libgcc|libstdc|winpthread" names; then exit 1; fi
     done
+    # vulkan-1.dll looks for exactly this name; a 32-bit compiler adds @8.
+    ${stdenv.cc.targetPrefix}objdump -p $out/vulkan_losos.dll |
+      grep -E "\bvk_icdGetInstanceProcAddr$"
   ''

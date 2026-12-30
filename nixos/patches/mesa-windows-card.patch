@@ -1,5 +1,5 @@
 diff --git a/src/virtio/vulkan/meson.build b/src/virtio/vulkan/meson.build
-index ff48d24..5562d80 100644
+index ff48d24..0f0cf9e 100644
 --- a/src/virtio/vulkan/meson.build
 +++ b/src/virtio/vulkan/meson.build
 @@ -124,7 +124,15 @@ vn_link_args = [
@@ -19,6 +19,14 @@ index ff48d24..5562d80 100644
    libvn_files += files('vn_renderer_vtest.c')
  endif
  
+@@ -159,6 +167,7 @@ endif
+ libvulkan_virtio = shared_library(
+   'vulkan_virtio',
+   [libvn_files, vn_entrypoints, vn_drirc, sha1_h],
++  vs_module_defs : vulkan_api_def,
+   include_directories : vn_incs,
+   link_with : vn_libs,
+   dependencies : vn_deps,
 diff --git a/src/virtio/vulkan/vn_common.h b/src/virtio/vulkan/vn_common.h
 index 86235f6..cf4b51b 100644
 --- a/src/virtio/vulkan/vn_common.h
