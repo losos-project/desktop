@@ -1,0 +1,13 @@
+name: trial wait 3
+on:
+  push:
+    branches: [claude/project-thread-xuqyfo]
+concurrency:
+  group: trial-wait-3-${{ github.ref }}
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  wait:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps: [{ run: sleep 200 }]
