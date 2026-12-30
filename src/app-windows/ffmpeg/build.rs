@@ -31,7 +31,10 @@ fn main() {
         .generate()
         .expect("generating FFmpeg's bindings");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("ffmpeg.rs");
-    bindings
-        .write_to_file(out)
-        .expect("writing FFmpeg's bindings");
+    // The names and habits are C's, so Rust's lints don't hold for them.
+    let module = format!(
+        "#[allow(non_camel_case_types, non_snake_case, non_upper_case_globals, dead_code, \
+         missing_docs, clippy::all, clippy::pedantic)]\nmod ffi {{\n{bindings}\n}}\n"
+    );
+    std::fs::write(out, module).expect("writing FFmpeg's bindings");
 }

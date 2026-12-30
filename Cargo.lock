@@ -287,12 +287,11 @@ name = "app-windows"
 version = "0.1.0"
 dependencies = [
  "app-windows-entries",
+ "app-windows-ffmpeg",
  "app-windows-protocol",
  "base64 0.23.1",
- "bindgen 0.73.2",
  "crossbeam-channel",
  "num-traits",
- "pkg-config",
  "png 0.18.1",
  "serde",
  "serde_json",
@@ -305,6 +304,15 @@ version = "0.1.0"
 dependencies = [
  "app-windows-protocol",
  "base64 0.23.1",
+]
+
+[[package]]
+name = "app-windows-ffmpeg"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bindgen 0.73.2",
+ "pkg-config",
 ]
 
 [[package]]
@@ -5243,10 +5251,22 @@ dependencies = [
  "app-server-core",
  "app-windows-protocol",
  "base64 0.23.1",
- "block2 0.6.2",
  "crossbeam-channel",
- "dispatch2",
+ "macos-calls",
  "num-traits",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "serde_json",
+]
+
+[[package]]
+name = "macos-calls"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "dispatch2",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-application-services",
@@ -5257,7 +5277,6 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-screen-capture-kit",
  "objc2-video-toolbox",
- "serde_json",
 ]
 
 [[package]]

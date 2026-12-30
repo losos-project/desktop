@@ -6,6 +6,7 @@ edition = "2021"
 [dependencies]
 app-windows-entries = { path = "../entries" }
 app-windows-protocol = { path = "../protocol" }
+app-windows-ffmpeg = { path = "../ffmpeg" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 crossbeam-channel = "0.5"
@@ -19,9 +20,5 @@ smithay-client-toolkit = { version = "0.21", default-features = false, features 
 [dev-dependencies]
 base64 = "0.23"
 
-[build-dependencies]
-bindgen = "0.73"
-pkg-config = "0.3"
-
-# No `[lints] workspace = true`: this crate has unsafe code, which the
-# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.
+[lints]
+workspace = true
