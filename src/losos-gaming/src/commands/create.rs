@@ -1,13 +1,14 @@
-//! `create`: the machine's disk and CDs in libvirt's pool, and its first
-//! definition.
+//! `create`: the machine's disk and CDs among the machines' disks, and its
+//! first definition.
 
-use std::path::Path;
+use std::{fs::File, path::Path, process::Command};
 
 use losos_gaming::domain::{self, Os, Screen};
 use losos_gaming::linux;
+use losos_machines::{Keeper, Kept};
 use miette::{bail, miette, IntoDiagnostic, WrapErr};
 
-use super::machine::{define, spec, virsh};
+use super::machine::{define, keeper, spec};
 
 /// `create`: defines the machine with Windows' CDs in it, or Ubuntu's.
 pub(super) fn create(sys: &Path, args: &[String]) -> miette::Result<()> {
@@ -44,43 +45,26 @@ pub(super) fn create(sys: &Path, args: &[String]) -> miette::Result<()> {
     } else if cds.is_empty() {
         bail!("usage: losos-gaming create --cd <windows.iso> [--cd <more.iso>] [--disk-gib <n>] [--screen looking-glass|monitor]\n       losos-gaming create --linux [--disk-gib <n>]");
     }
-    if virsh(&["dominfo", domain::NAME]).is_ok() {
-        bail!("there is a gaming machine already; `virsh undefine --nvram gaming` removes it");
+    if Kept::default().has(domain::NAME) {
+        bail!("there is a gaming machine already; `losos-machine remove gaming` removes it");
     }
     if os == Os::Linux {
         return create_linux(sys, disk_gib);
     }
-    // Uploaded into libvirt's pool, as losos-machine does with a machine's CDs:
-    // QEMU runs as its own user, which cannot read a person's home.
+    // Copied in, as losos-machine does with a machine's CDs: QEMU runs as its
+    // own user, which cannot read a person's home.
+    let keeper = keeper()?;
     let mut media = Vec::new();
     for (i, cd) in cds.iter().enumerate() {
-        let volume = format!("losos-gaming-cd{i}.iso");
-        let size = std::fs::metadata(cd)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("cannot read {cd}"))?
-            .len();
-        let _ = virsh(&["vol-delete", "--pool", "default", &volume]);
-        virsh(&[
-            "vol-create-as",
-            "default",
-            &volume,
-            &size.to_string(),
-            "--format",
-            "raw",
-        ])?;
-        tracing::info!(cd, volume, "copying the CD into libvirt's pool");
-        virsh(&["vol-upload", "--pool", "default", &volume, cd])?;
-        media.push(volume);
+        let name = format!("losos-gaming-cd{i}.iso");
+        import(&keeper, &name, Path::new(cd))?;
+        media.push(name);
     }
-    if virsh(&["vol-info", "--pool", "default", domain::DISK]).is_err() {
-        virsh(&[
-            "vol-create-as",
-            "default",
-            domain::DISK,
-            &format!("{disk_gib}G"),
-            "--format",
-            "qcow2",
-        ])?;
+    let disks = keeper.disks().into_diagnostic()?;
+    if !disks.iter().any(|(name, _)| name == domain::DISK) {
+        keeper
+            .create_disk(domain::DISK, disk_gib << 30, None)
+            .into_diagnostic()?;
     }
     define(&spec(sys, Os::Windows, screen, true, media)?)?;
     println!("Defined the gaming machine. `losos-gaming start` starts Windows' installer.");
@@ -123,39 +107,21 @@ fn create_linux(sys: &Path, disk_gib: u64) -> miette::Result<()> {
 fn create_linux_in(sys: &Path, disk_gib: u64, scratch: &Path) -> miette::Result<()> {
     let image = linux::fetch_image(scratch)?;
     let seed = linux::seed_iso(scratch)?;
-    // Uploaded into libvirt's pool, as losos-machine does with a machine's disk and
-    // CDs: QEMU runs as its own user, which cannot read the scratch
-    // directory or a person's home.
-    let upload = |volume: &str, path: &Path, format: &str| -> miette::Result<()> {
-        let size = std::fs::metadata(path).into_diagnostic()?.len();
-        let _ = virsh(&["vol-delete", "--pool", "default", volume]);
-        virsh(&[
-            "vol-create-as",
-            "default",
-            volume,
-            &size.to_string(),
-            "--format",
-            format,
-        ])?;
-        tracing::info!(volume, "copying into libvirt's pool");
-        virsh(&[
-            "vol-upload",
-            "--pool",
-            "default",
-            volume,
-            &path.to_string_lossy(),
-        ])
-        .map(drop)
-    };
-    upload(linux::DISK, &image, "qcow2")?;
-    virsh(&[
-        "vol-resize",
-        "--pool",
-        "default",
-        linux::DISK,
-        &format!("{disk_gib}G"),
-    ])?;
-    upload(linux::SEED_VOLUME, &seed, "raw")?;
+    let resized = Command::new("qemu-img")
+        .args(["resize", "-q", "-f", "qcow2"])
+        .arg(&image)
+        .arg(format!("{disk_gib}G"))
+        .status()
+        .into_diagnostic()
+        .wrap_err("cannot run qemu-img")?;
+    if !resized.success() {
+        bail!("cannot make Ubuntu's disk {disk_gib} GiB large");
+    }
+    // Copied in, as losos-machine does with a machine's disk and CDs: QEMU
+    // runs as its own user, which cannot read the scratch directory.
+    let keeper = keeper()?;
+    import(&keeper, linux::DISK, &image)?;
+    import(&keeper, linux::SEED_VOLUME, &seed)?;
     define(&spec(
         sys,
         Os::Linux,
@@ -167,4 +133,21 @@ fn create_linux_in(sys: &Path, disk_gib: u64, scratch: &Path) -> miette::Result<
         "Defined the gaming machine. `losos-gaming start` starts Ubuntu, which sets itself up and powers off; then `losos-gaming ready` and `losos-gaming start`."
     );
     Ok(())
+}
+
+/// Copies `image` in as the disk `name`, in place of one an earlier `create`
+/// left.
+fn import(keeper: &Keeper, name: &str, image: &Path) -> miette::Result<()> {
+    let file = File::open(image)
+        .into_diagnostic()
+        .wrap_err_with(|| format!("cannot read {}", image.display()))?;
+    let disks = keeper.disks().into_diagnostic()?;
+    if disks.iter().any(|(disk, _)| disk == name) {
+        keeper.delete_disk(name).into_diagnostic()?;
+    }
+    tracing::info!(image = %image.display(), name, "copying in");
+    keeper
+        .import_disk(name, &file)
+        .into_diagnostic()
+        .wrap_err_with(|| format!("cannot copy {}", image.display()))
 }
