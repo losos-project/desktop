@@ -69,15 +69,14 @@ impl Listed {
     /// Whether the host should ignore this window: ours, empty, or furniture.
     #[must_use]
     pub fn hidden_from(&self, own: crate::filter::Server) -> bool {
-        self.width < 1
-            || self.height < 1
-            || self.is_furniture()
-            || own.owns(self.id, self.pid, &self.class, &self.title)
-    }
-
-    /// Windows that are part of Windows' own screen, not apps.
-    pub fn is_furniture(&self) -> bool {
-        crate::filter::is_furniture_class(&self.class)
+        own.hides(
+            self.id,
+            self.pid,
+            &self.class,
+            &self.title,
+            self.width,
+            self.height,
+        )
     }
 
     /// Whether a program (lower case name) is part of Windows' own screen.

@@ -1,0 +1,25 @@
+[package]
+name = "puredarwin-apps"
+version = "0.1.0"
+edition = "2024"
+default-run = "puredarwin-apps"
+
+[dependencies]
+# The guest's apps as desktop entries here, and the messages that list and
+# start them, both as for macOS and Windows.
+app-windows-entries = { path = "../app-windows/entries" }
+app-windows-protocol = { path = "../app-windows/protocol" }
+# What a Mac app says of itself, written as XML or in Apple's binary form.
+plist = { version = "1", default-features = false }
+base64 = "0.23"
+# The guest's listening end; it knows Darwin's sockets as well as Linux's.
+vsock = "0.5.4"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

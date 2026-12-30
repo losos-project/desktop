@@ -9,6 +9,7 @@ resolver = "3"
 members = [
     "proxy",
     "src/app-windows/client",
+    "src/app-windows/entries",
     "src/app-windows/protocol",
     "src/app-windows/server",
     "src/app-windows/server-core",
@@ -34,6 +35,7 @@ members = [
     "src/losos-filesd",
     "src/losos-flatpak-check",
     "src/losos-focus",
+    "src/losos-folders",
     "src/losos-gaming",
     "src/losos-hardware",
     "src/losos-home-disks",
@@ -51,6 +53,7 @@ members = [
     "src/losos-vm-call",
     "src/losos-vpn",
     "src/losos-windows-installer",
+    "src/puredarwin-apps",
     "tools/agent-guard",
     "tools/app-trial",
 ]

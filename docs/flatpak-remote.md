@@ -101,11 +101,11 @@ an app runs is not found this way.
 
 derisk's repository publishes `org.derisk.Shell`, the whole desktop in a
 window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
-`settings`, `store`, `machines`, `android`, `windows`, `macos`, `terminal` and
-`agent`. LosOS installs all of them for the whole system
-(`flatpak-losos-install.service`, `losos.flatpak.apps`). The session and the
-menu still use the image's own copies, which come first
-(`nixos/modules/system-first.nix`).
+`settings`, `store`, `machines`, `android`, `windows`, `macos`, `ios`, `ipados`,
+`watchos`, `terminal` and `agent`. LosOS installs all of them for the whole system
+(`flatpak-losos-install.service`, `losos.flatpak.apps`) and updates them at
+every start and once a day. The session and the menu still use the image's own
+copies, which come first (`nixos/modules/system-first.nix`).
 
 Some of them work with the computer's own programs: the terminal opens the
 computer's shell, Settings calls `systemctl`. They may talk to

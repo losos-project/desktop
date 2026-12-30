@@ -38,6 +38,7 @@
   losos-container-close,
   losos-container-download,
   losos-container-pull,
+  macos-app-support-card,
   podman-compose,
   puredarwin,
   systemd,
@@ -69,8 +70,8 @@ let
       libnotify
       losos-container-download
       losos-container-pull
+      macos-app-support-card
       podman-compose
-      puredarwin
       systemd
       choose
       share
@@ -100,18 +101,27 @@ let
       choose
       puredarwin
       losos-container-close
+      macos-app-support-card
       # Podman comes from the image's PATH, as above.
       podman-compose
     ];
     text = ''
       # Before anything that may start its container.
-      [[ ''${1:-} =~ ^(status|stop|screen)$ ]] || losos-container-close macos-app-support macOS || true
+      if ! [[ ''${1:-} =~ ^(status|stop|screen)$ ]]; then
+        losos-container-close macos-app-support macOS || true
+        macos-app-support-card || true
+      fi
       case ''${1:-} in
         choose) macos-app-support-choose forget && exec losos-app-support macos setup ;;
         status | setup | start | stop | screen) exec losos-app-support macos "$1" ;;
       esac
       system=$(macos-app-support-choose)
-      [ "$system" = macos ] || exec puredarwin show
+      if [ "$system" != macos ]; then
+        [ "''${1:-}" != open ] || exec puredarwin open "$2"
+        # Its apps are in the app grid once it answers.
+        losos-app-support macos setup
+        exec losos-app-support macos wait
+      fi
 
       # macOS first, its container started if it is stopped, through the
       # setup unit so it carries on while nothing here is open; then

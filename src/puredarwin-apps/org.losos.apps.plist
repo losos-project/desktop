@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Starts darwin-app-server with PureDarwin, for its first person, 501, whether
+  or not anyone is at its login screen. gui-session gives the apps what a
+  desktop session there has.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.losos.apps</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/libexec/gui-session</string>
+		<string>-u</string>
+		<string>501</string>
+		<string>/usr/local/libexec/losos/darwin-app-server</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>SHELL</key>
+		<string>/bin/zsh</string>
+		<key>PATH</key>
+		<string>/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>LANG</key>
+		<string>en_US.UTF-8</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>/var/log/losos-apps.log</string>
+	<key>StandardErrorPath</key>
+	<string>/var/log/losos-apps.log</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+</dict>
+</plist>

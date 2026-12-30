@@ -27,6 +27,7 @@
   gnugrep,
   jq,
   libnotify,
+  losos-draws-with-card,
   socat,
   systemd,
   unzip,
@@ -102,6 +103,7 @@ let
       gnugrep
       jq
       libnotify
+      losos-draws-with-card
       socat
       systemd
       unzip

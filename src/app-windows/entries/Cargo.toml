@@ -1,0 +1,11 @@
+[package]
+name = "app-windows-entries"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+app-windows-protocol = { path = "../protocol" }
+base64 = "0.23"
+
+[lints]
+workspace = true
