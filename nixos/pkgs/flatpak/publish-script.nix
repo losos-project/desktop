@@ -24,6 +24,8 @@ pkgs.writeShellApplication {
     repo=''${1:?repository} ref=''${2:?ref, such as app/ID/x86_64/BRANCH} tag=''${3:?tag}
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
+    # Flatpak works there, and a small container may not have it.
+    mkdir -p -m 1777 /var/tmp
     export HOME="$work" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 
     IFS=/ read -r kind id _ branch <<< "$ref"

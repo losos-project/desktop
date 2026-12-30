@@ -24,26 +24,29 @@ let
   # session answers.
   everything = folders "host;xdg-run/derisk;";
   home = folders "home;xdg-run/derisk;";
+  # Which machines there are and run, and their screens.
+  keeper = "/var/lib/losos-machine-definitions:ro;/run/losos-machines:ro;/run/losos-machine-screens;";
+  machines = folders "home;xdg-run/derisk;${keeper}" // programs;
   programs."Session Bus Policy"."org.freedesktop.Flatpak" = "talk";
 
   apps = {
-    Shell = folders "host;/var/lib/flatpak:ro;xdg-run/pipewire-0;" // programs;
+    Shell = folders "host;/var/lib/flatpak:ro;xdg-run/pipewire-0;${keeper}" // programs;
     agent = everything // programs;
-    android = home // programs;
+    android = machines;
     calculator = folders look;
     editor = everything;
     files = everything // programs;
-    ios = home // programs;
-    ipados = home // programs;
-    machines = folders "home;xdg-run/derisk;/run/libvirt;" // programs;
-    macos = home // programs;
+    ios = machines;
+    ipados = machines;
+    inherit machines;
+    macos = machines;
     monitor = folders look;
     settings = home // programs;
     store = folders "/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
     terminal = everything // programs;
     viewer = everything;
-    watchos = home // programs;
-    windows = home // programs;
+    watchos = machines;
+    windows = machines;
   };
 in
 {
