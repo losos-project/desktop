@@ -11,7 +11,7 @@
 # person's loads modules, writes files and opens ports for whoever connects
 # (flatpak-sound.conf, flatpak-sound-access.lua).
 #
-# Apps shared one libvirt machine before, `flatpak`. A PC that updates into
+# Apps shared one machine before, `flatpak`. A PC that updates into
 # this may still have it: each administrator's next sign-in brings the apps
 # and their data out of it, once (flatpak-leave-machine.sh).
 {
@@ -31,16 +31,25 @@ let
     "pipewire-pulse.conf.d/losos.conf" = ./flatpak-sound.conf;
   };
 
+  leaveArchive = pkgs.writeShellApplication {
+    name = "losos-flatpak-leave-archive";
+    runtimeInputs = [
+      config.systemd.package
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = builtins.readFile ./flatpak-leave-archive.sh;
+  };
   leave = pkgs.writeShellApplication {
     name = "losos-flatpak-leave-machine";
     runtimeInputs = [
-      config.virtualisation.libvirtd.package
+      config.systemd.package
       pkgs.coreutils
       pkgs.findutils
       pkgs.gnugrep
       pkgs.gnused
       pkgs.gnutar
-      pkgs.jq
+      leaveArchive
       pkgs.losos-app-machine.flatpak
     ];
     text = builtins.readFile ./flatpak-leave-machine.sh;
@@ -120,7 +129,6 @@ in
     unitConfig.ConditionUser = "!@system";
     wantedBy = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
     serviceConfig = {
       Type = "exec";
       ExecCondition = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/id -nG | ${pkgs.gnugrep}/bin/grep -qw wheel'";
