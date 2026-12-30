@@ -38,6 +38,13 @@ fetch() {
   fi
 }
 
+# Whether the image is there, in the revision this release has. The earlier
+# image has no newer one.
+has_image() {
+  [ -e "$sdk/$system_image/system.img" ] || return 1
+  [ "$system_image" = "$earlier_image" ] || [ "$(cat "$sdk/$system_image/.revision" 2> /dev/null)" = @imageRevision@ ]
+}
+
 # The emulator and the system image from Google's Android SDK repository,
 # the files Android Studio's SDK Manager downloads for the same packages,
 # checked against hashes the release pinned. Neither is in the image:
@@ -54,7 +61,7 @@ cmd_setup() {
   if [ "$data_partition" -gt 32 ]; then data_partition=32; fi
   need=$(( download_term + data_partition * 1024 * 1024 * 6 / 5 ))
   # A setup run again has unpacked its downloads into that space already.
-  if [ "$free" -lt "$need" ] && [ "$(cat "$sdk/$system_image/.revision" 2> /dev/null)" != @imageRevision@ ]; then
+  if [ "$free" -lt "$need" ] && ! has_image; then
     progress "Android needs $(numfmt --to=iec $((need * 1024))) free, and this computer has $(numfmt --to=iec $((free * 1024)))."
     return 1
   fi
@@ -71,7 +78,7 @@ cmd_setup() {
     rm "$downloads/emulator.zip"
   fi
 
-  if [ ! -e "$sdk/$system_image/system.img" ] || [ "$(cat "$sdk/$system_image/.revision" 2> /dev/null)" != @imageRevision@ ]; then
+  if ! has_image; then
     fetch @imageUrl@ @imageSha256@ @imageSize@ "$downloads/system-image.zip" "@imageName@" || return 1
     progress "Unpacking @imageName@"
     rm -rf "${sdk:?}/$system_image" "$sdk/$system_image.new"
