@@ -96,40 +96,35 @@ impl Direct<'_> {
 pub struct Sibling;
 
 impl Sibling {
+    /// Names an app's launcher in the environment of its Flatpak, which
+    /// Flatpak keeps, away from the app, and its portal calls us with.
+    pub const LAUNCHER: &'static str = "LOSOS_APP_LAUNCHER";
+
     /// `flatpak <arguments>` as the portal calls it, in the namespaces of
     /// the app that asked the portal: in the host's, the new sandbox would
-    /// reach what the app itself cannot. The app is named in the arguments,
-    /// by the portal and not by the app.
+    /// reach what the app itself cannot.
     pub fn command(tools: &Tools, person: &Person, arguments: &[String]) -> Result<Command> {
         let request = Request::parse(arguments.get(1..).unwrap_or_default())?;
-        let running = Instance::running(person, &request.app);
-        let inside = running.into_iter().rev().find_map(|launcher| {
-            let folder = Instance::folder_of(person, launcher);
-            let process = std::fs::read_to_string(folder.join("inside")).ok()?;
-            Some((folder, process))
-        });
-        let Some((folder, process)) = inside else {
+        let launcher = std::env::var(Self::LAUNCHER).unwrap_or_default();
+        let running = Instance::running(person, &request.app).into_iter();
+        let inside = running
+            .filter(|run| run.to_string() == launcher)
+            .find_map(|run| {
+                let folder = Instance::folder_of(person, run);
+                std::fs::read_to_string(folder.join("inside")).ok()
+            });
+        let Some(process) = inside else {
             miette::bail!("{} does not run here", request.app);
         };
         let mut command = tools.command(Tool::Nsenter);
         command
-            .args([
-                "--preserve-credentials",
-                "--user",
-                "--net",
-                "--mount",
-                "--ipc",
-            ])
+            .args(["--preserve-credentials", "--user"])
+            .args(["--net", "--mount", "--ipc"])
             .arg(format!("--target={}", process.trim()))
             .arg("--")
             .arg(tools.path(Tool::Flatpak))
             .args(arguments)
-            .env("PULSE_SERVER", person.sound_address())
-            .env_remove("DISPLAY")
             .stdin(Stdio::inherit());
-        if let Ok(display) = std::fs::read_to_string(folder.join("display")) {
-            command.env("DISPLAY", display);
-        }
         Ok(command)
     }
 }
