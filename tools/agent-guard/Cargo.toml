@@ -1,0 +1,16 @@
+[package]
+name = "agent-guard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+# No dependencies: `build` compiles it on a runner in seconds.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
