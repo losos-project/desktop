@@ -112,6 +112,7 @@ with subtest("what no system here opens is said, and nobody is asked"):
         machine.fail(as_alice(f"losos-packages open {samples}/{name}"))
         said = lines("said")
         assert len(said) == 1 and f"“{name}” did not open|" in said[0] and words in said[0], said
+        assert said[0].endswith("|0"), f"it goes away by itself: {said}"
         assert not lines("asked") and not lines("told")
     begin(0, macos='{"state":"running","system":"puredarwin"}')
     machine.fail(as_alice(f"losos-packages open {samples}/tidy.dmg"))

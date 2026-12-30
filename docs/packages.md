@@ -15,8 +15,8 @@ that one file goes there. It is never opened on this desktop itself.
 A system that is not set up yet is set up first, and one that is off starts.
 The question says so, and the package opens when the system is ready. That can
 take an hour, and you can go on working: a notification says that it is
-starting, and another one if it fails. A `.flatpakref` that you open in Files
-goes to the [Store](store.md).
+starting, and another one, which stays until you close it, if it fails. A
+`.flatpakref` that you open in Files goes to the [Store](store.md).
 
 What the package is, LosOS tells from what is in the file, not from its name.
 A Windows program that is called `holiday.jpg` is a Windows program, and the
