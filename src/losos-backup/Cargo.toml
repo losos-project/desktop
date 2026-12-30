@@ -32,7 +32,9 @@ crossbeam-channel = "0.5"
 # certificate, so the connection checks it against the pinned one instead
 # (boxes/tls.rs), and its address is the LosOS boxes machine's, not the box's.
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# With aws-lc for the pinned connections (boxes/tls.rs): ring has no post-quantum
+# key exchange, and rustls deprecated its provider for that.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 # The pinned certificate's fingerprint, spelled as the box's wizard shows it.
 sha2 = "0.11"
 base64 = "0.23"
