@@ -44,6 +44,7 @@
     ./windows-apps.nix
     ./windows-card.nix
     ./apple-systems.nix
+    ./linux-systems.nix
     ./macos-apps.nix
     ./android-apps.nix
     ./packages.nix

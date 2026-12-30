@@ -28,8 +28,8 @@ with [FlatPark](https://flatpark.org) as an alternative, through derisk's
 [ask you](flatpak-folders.md) before they open one of your folders, and their file dialogs run in
 [the portal machine](portal-machine.md). [The LosOS remote](flatpak-remote.md)
 has hardened copies of Flathub's runtimes for them, and derisk and its apps as
-Flatpaks. A [package](packages.md) for Windows, Android, iOS or macOS opens in
-that system, once you say yes.
+Flatpaks. A [package](packages.md) for Windows, Android, iOS, macOS,
+Ubuntu or Fedora opens in that system, once you say yes.
 
 - [Danube](danube.md) is the web browser: WPE WebKit in an mcsapi window.
 - [Ad blocking](adblock.md) uses filter lists and covers every app.

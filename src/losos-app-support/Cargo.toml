@@ -8,7 +8,7 @@ edition = "2024"
 app-windows-protocol = { path = "../app-windows/protocol" }
 # Whether PureDarwin's app server answers, as the program that opens its
 # apps asks it.
-puredarwin-apps = { path = "../puredarwin-apps" }
+app-windows-machine = { path = "../app-windows/machine" }
 # The status is a line of JSON, as android-app-support's is.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

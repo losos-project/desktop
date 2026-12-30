@@ -130,6 +130,8 @@ impl Kind {
             Self::Ipa => Some(System::Ios),
             Self::TvApp => Some(System::Tvos),
             Self::MacZip | Self::Dmg | Self::Pkg => Some(System::Macos),
+            Self::Deb => Some(System::Ubuntu),
+            Self::Rpm => Some(System::Fedora),
             Self::Flatpak | Self::FlatpakRef => Some(System::Flatpak),
             _ => None,
         }

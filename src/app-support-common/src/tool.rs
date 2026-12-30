@@ -6,9 +6,11 @@ use std::{
 };
 
 /// A program run to its end.
+#[derive(Debug)]
 pub struct Tool(Command);
 
 impl Tool {
+    #[must_use]
     pub fn new<S: AsRef<OsStr>>(program: &str, args: impl IntoIterator<Item = S>) -> Self {
         let mut command = Command::new(program);
         command.args(args).stdin(Stdio::null());
@@ -16,13 +18,17 @@ impl Tool {
     }
 
     /// What it printed, when it succeeded.
+    #[must_use]
     pub fn read(mut self) -> Option<String> {
         let output = self.0.stderr(Stdio::null()).output().ok()?;
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         output.status.success().then_some(text)
     }
 
-    /// Whether it succeeded, and its last line of errors when not.
+    /// Whether it succeeded.
+    ///
+    /// # Errors
+    /// Its last line of errors when it did not.
     pub fn run(mut self) -> Result<(), String> {
         let name = self.0.get_program().to_string_lossy().into_owned();
         let output = self

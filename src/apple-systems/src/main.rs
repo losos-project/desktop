@@ -18,19 +18,18 @@ mod mac_files;
 mod network;
 mod panel;
 mod places;
-mod range;
 mod screen;
 mod setup;
-mod size;
 mod status;
 mod system;
-mod tool;
 mod tv_files;
 mod unit;
 
 use std::process::ExitCode;
 
-use crate::{act::Act, status::Status, system::System};
+use app_support_common::{range, size, tool};
+
+use crate::{act::Act, status::Seen, system::System};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -50,7 +49,7 @@ fn main() -> ExitCode {
         return usage();
     };
     if rest == ["status"] {
-        println!("{}", Status::of(system).json());
+        println!("{}", Seen::of(system).status(system).json());
         return ExitCode::SUCCESS;
     }
     let Some(act) = Act::named(rest) else {

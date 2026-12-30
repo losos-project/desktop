@@ -366,6 +366,13 @@ working part.
   reach the system. Files and the clipboard don't cross between it and this
   desktop, and its apps don't open in windows of their own. A new release of
   Apple's needs new addresses and sizes in `src/apple-systems/src/firmware.rs`.
+- [App support for Ubuntu and Fedora](linux-apps.md) has only run emulated,
+  without KVM and without a graphics card. Files don't cross between a machine
+  and this desktop, except the package you open. An app's notifications, its
+  tray icon and links it opens stay in the machine, and so does the language:
+  apps are in English until you install yours there. The camera doesn't
+  reach it. AppImages and Snap packages don't open from Files.
+  The Store doesn't list Ubuntu's or Fedora's apps.
 - arm64 macOS. The image doesn't build `qemu-vmapple` or Reims, and stock QEMU
   has no `vmapple` machine. Nobody has booted macOS on the old port, and
   nothing in derisk starts it ([arm64 macOS machines](macos-arm64.md)).

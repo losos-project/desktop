@@ -4,8 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-# The status is a line of JSON, as android-app-support's is, and so is what
-# the system's own installer is asked.
+# Its download, its units and its status, as Ubuntu's and Fedora's are.
+app-support-common = { path = "../app-support-common" }
+# What the system's own installer is asked is JSON.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Two of the files taken out of Apple's archive are compressed there, and

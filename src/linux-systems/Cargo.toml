@@ -1,0 +1,24 @@
+[package]
+name = "linux-systems"
+version = "0.1.0"
+edition = "2024"
+default-run = "linux-systems"
+
+[dependencies]
+# Its download, its units and its status, as Apple's systems' are.
+app-support-common = { path = "../app-support-common" }
+app-server-core = { path = "../app-windows/server-core" }
+# The way between this PC and the machine, as for PureDarwin.
+app-windows-machine = { path = "../app-windows/machine" }
+app-windows-protocol = { path = "../app-windows/protocol" }
+base64 = "0.23"
+# An app that starts its real program and goes stays under waypipe.
+rustix = { version = "1.1", features = ["process"] }
+# The way to this PC's sound.
+vsock = "0.5.4"
+
+[package.metadata.losos]
+std = "It downloads files, starts programs and talks over sockets."
+
+[lints]
+workspace = true

@@ -106,7 +106,7 @@ impl Desk {
         }
         guest.ready()?;
         guest.open(kind, copy.path())?;
-        if system == System::Flatpak {
+        if system.lists_apps() {
             let title = format!("“{}” is installed", name.as_str());
             Notice::new(&title, "It is in the app grid.").show(&self.bus);
         }

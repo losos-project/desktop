@@ -1,4 +1,4 @@
-# The packages of Windows', macOS', iOS' and Android's app support, for the overlay
+# The packages of the app supports, for the overlay
 # (default.nix): what runs each system, what runs inside it, and what shows
 # its apps' windows here.
 {
@@ -48,6 +48,8 @@
   macos-app-support = final.callPackage ./macos-app-support.nix { };
   # Apple's other systems (apple-systems.nix), without a virtual machine.
   apple-systems = callWithMold ./apple-systems { };
+  # Ubuntu and Fedora (linux-systems.nix), each in QEMU.
+  linux-systems = callWithMold ./linux-systems { };
   # Android app support (android-apps.nix): a virtual Pixel of each
   # person's own and its apps as windows. scrcpy and the emulator's sandbox
   # are nixpkgs' packages.

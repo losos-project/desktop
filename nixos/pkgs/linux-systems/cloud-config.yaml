@@ -1,0 +1,52 @@
+#cloud-config
+# What a new machine is told the first time it starts (seed.nix).
+#
+# The user is the person's, whose only way in is the app server, and who may
+# do anything in the machine, as on a PC of their own.
+users:
+  - name: user
+    gecos: User
+    shell: /bin/bash
+    groups: [audio, render, video]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+write_files:
+  # LosOS's programs, which the machine can read and not change.
+  - path: /etc/systemd/system/nix-store.mount
+    content: |
+      [Mount]
+      What=store
+      Where=/nix/store
+      Type=virtiofs
+      Options=ro
+  - path: /etc/systemd/system/run-losos.mount
+    content: |
+      [Mount]
+      What=/dev/disk/by-label/cidata
+      Where=/run/losos
+      Type=iso9660
+      Options=ro
+  - path: /etc/systemd/system/losos-apps.service
+    content: |
+      [Unit]
+      Description=Apps on the LosOS desktop
+      RequiresMountsFor=/nix/store /run/losos
+      Wants=network-online.target user@1000.service
+      After=network-online.target user@1000.service
+      # The network may be away for as long as it likes.
+      StartLimitIntervalSec=0
+      [Service]
+      User=user
+      Environment=XDG_RUNTIME_DIR=/run/user/1000
+      Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+      ExecStartPre=+/bin/sh /run/losos/prepare
+      ExecStart=/bin/sh /run/losos/serve
+      TimeoutStartSec=infinity
+      Restart=always
+      RestartSec=5
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - loginctl enable-linger user
+  - systemctl daemon-reload
+  - systemctl enable --now --no-block losos-apps.service

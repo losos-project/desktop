@@ -14,7 +14,9 @@ let
     path:
     lib.elem path [
       "src/app-windows/entries"
+      "src/app-windows/machine"
       "src/app-windows/protocol"
+      "src/app-windows/server-core"
       "src/puredarwin-apps"
     ]
   );
