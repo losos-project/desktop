@@ -13,6 +13,7 @@ shows macOS's apps. It runs on x86-64 only, and it needs KVM.
 | --- | --- |
 | Windows | Windows 11, in [dockur/windows](https://github.com/dockur/windows)' QEMU, inside a container |
 | The container | the person's own, in rootless Podman, its disk in `~/.local/share/windows-app-support` |
+| What its apps draw with | [the PC's graphics card](windows-graphics.md), where it can |
 | Each app's window | a Windows.Graphics.Capture stream, H.264 from OpenH264, sent by `windows-app-server` |
 | Who shows them | `app-windows`, with the prefix `windows`, which writes an app grid entry for every Windows app |
 | Who starts the container | the setup, with the person's own `podman` and `podman-compose`, never Docker |
@@ -65,7 +66,8 @@ supplies the answers dockur asks for:
 
 It writes a compose file and an `oem` folder under
 `~/.local/state/windows-app-support`, then has podman-compose bring the container up.
-The `oem` folder holds `install.bat`, `install-quiet.bat`, `windows-app-server.exe` and the token
+The `oem` folder holds `install.bat`, `install-quiet.bat`, `windows-app-server.exe`, what
+[draws with the graphics card](windows-graphics.md), and the token
 in `~/.config/app-windows/windows/token`, which is the secret `app-windows`
 and the server share. A notification says when Windows is ready, which takes
 most of an hour. The setup carries on whether or not anything is open.
@@ -129,7 +131,8 @@ program, so that task opens no console window. Only the copying is done in
 the command prompt that Windows opens for `install.bat`. The rest is in
 `install-quiet.bat`, which the server runs without a window
 (`windows-app-server.exe quiet`), and whose output is in `install.log` beside
-the server. Run again, `install.bat` replaces what it
+the server. It also installs what the apps
+[draw with](windows-graphics.md). Run again, `install.bat` replaces what it
 installed. The server's port is forwarded to `127.0.0.1:7181` on
 this PC and nowhere else. macOS's container uses 7180.
 
@@ -276,9 +279,10 @@ IDs by number, and both shadow and Podman look them up there.
 The server lists the Start menu's apps, so desktop programs and the Store's
 apps appear together; the desktop programs have their icons, the Store's
 apps do not yet. An app's windows come over [the app windows protocol](app-windows.md#what-happens-on-windows)
-as H.264. With no GPU, as in a QEMU guest, Direct3D draws with WARP and
-OpenH264 encodes in software, and the host decodes with FFmpeg, through
-VA-API where it has it. Windows should run at 100% scaling.
+as H.264. They draw with the PC's graphics card
+([Windows apps on the graphics card](windows-graphics.md)), or on the processor
+where that does not work. OpenH264 encodes in software, and the host decodes with
+FFmpeg, through VA-API where it has it. Windows should run at 100% scaling.
 
 ## Testing
 

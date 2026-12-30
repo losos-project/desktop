@@ -1,0 +1,29 @@
+[package]
+name = "losos-windows-card"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[package.metadata.losos]
+std = "a daemon: files, sockets and processes"
+
+[dependencies]
+# Which of the PC's cards can draw, and with what driver.
+landlock = "0.4"
+losos-app-machine = { path = "../../losos-app-machine" }
+# Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
+# failures are reported by miette, as in every LosOS program.
+miette = { version = "7.6.0", features = ["fancy"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# Who QEMU is, and waiting for it and for the card at once.
+rustix = { version = "1.1.6", features = ["event", "net"] }
+windows-card-protocol = { path = "../protocol" }
+windows-card-renderer = { path = "../renderer" }
+windows-card-shared-memory = { path = "../shared-memory" }
+
+[dev-dependencies]
+rustix = { version = "1.1.6", features = ["fs"] }
+
+[lints]
+workspace = true

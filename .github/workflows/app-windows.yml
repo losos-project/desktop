@@ -14,9 +14,9 @@ name: app-windows
 on:
   push:
     branches: [main]
-    paths: [src/app-windows/**, Cargo.toml, Cargo.lock, .github/workflows/app-windows.yml]
+    paths: [src/app-windows/**, src/windows-card/**, Cargo.toml, Cargo.lock, .github/workflows/app-windows.yml]
   pull_request:
-    paths: [src/app-windows/**, Cargo.toml, Cargo.lock, .github/workflows/app-windows.yml]
+    paths: [src/app-windows/**, src/windows-card/**, Cargo.toml, Cargo.lock, .github/workflows/app-windows.yml]
   workflow_dispatch:
 
 # A pull request's run executes branch code, and nothing here publishes.
@@ -55,6 +55,12 @@ jobs:
       - run: cargo fmt $PACKAGES --check
       - run: ../../tools/losos-rules --clippy $PACKAGES --all-targets --locked
       - run: cargo test $PACKAGES --locked
+      # What Windows and this side of the PC's card say to each other
+      # (docs/windows-graphics.md). The rest of it is built by Nix.
+      - run: |
+          cargo fmt -p windows-card-protocol -p windows-card-server -p windows-card-system -p windows-card-shared-memory -p windows-card-renderer -p losos-windows-card --check
+          ../../tools/losos-rules --clippy -p windows-card-protocol -p windows-card-shared-memory --all-targets --locked
+          cargo test -p windows-card-protocol -p windows-card-shared-memory --locked
       # The server's macOS code, type-checked for both kinds of Mac before
       # the slower jobs below build it there.
       - run: |
@@ -143,6 +149,14 @@ jobs:
       - run: ../../tools/losos-rules --clippy -p windows-app-server -p windows-console --locked --all-targets
       - run: cargo test -p windows-app-server -p windows-console --locked
       - run: cargo build --release --locked -p windows-app-server
+      # What draws Windows' apps with the PC's card (docs/windows-graphics.md),
+      # as far as it goes with no card: tools/windows-card-test has one.
+      - run: ../../tools/losos-rules --clippy -p windows-card-server -p windows-card-system --locked --all-targets
+      - run: cargo test -p windows-card-protocol -p windows-card-server -p windows-card-system --locked
+      - run: cargo build --release --locked -p windows-card-server
+      - name: Start an app that draws with the card
+        shell: powershell
+        run: ../windows-card/server/tests/start.ps1 target/release/windows-card-server.exe
       # The classic games, from win7games.com by the script the guest runs
       # (docs/windows-apps.md#the-classic-games): downloaded, checked against
       # the pinned hash, installed silently, and listed as Start menu apps.

@@ -9,6 +9,10 @@
 # server in place. The rest is install-quiet.bat, which the server runs with
 # no window (`windows-app-server.exe quiet`) and which logs to install.log.
 #
+# It also puts windows-card-server and its libraries in place
+# (docs/windows-graphics.md), which start with Windows as SYSTEM. They are in
+# folders that only an administrator can write to.
+#
 # It also has win7games.ps1 (docs/windows-apps.md#the-classic-games) run at
 # every sign-in until the classic Windows 7 games are in. That is a task of
 # its own, so a download that fails never stops the server from starting.
@@ -47,9 +51,36 @@ in
     rem The server is a Windows-subsystem program: started as itself, it has no
     rem console. cmd.exe or powershell.exe around it would show one.
     schtasks /create /f /tn "LosOS App Server" /sc onlogon /rl highest /tr "\"%DIR%\windows-app-server.exe\""
+    call :card
     schtasks /run /tn "LosOS App Server"
     copy /y "%~dp0win7games.ps1" "%DIR%\win7games.ps1"
     schtasks /create /f /tn "LosOS Windows 7 Games" /sc onlogon /rl highest /tr "\"%DIR%\windows-app-server.exe\" quiet powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%DIR%\win7games.ps1\""
     schtasks /run /tn "LosOS Windows 7 Games"
+    exit /b
+
+    :card
+    set "CARD=%ProgramFiles%\LosOS Graphics Card"
+    schtasks /end /tn "LosOS Graphics Card"
+    taskkill /f /im windows-card-server.exe
+    mkdir "%CARD%"
+    copy /y "%~dp0card\windows-card-server.exe" "%CARD%\windows-card-server.exe"
+    call :libraries x64 "%SystemRoot%\System32" SOFTWARE
+    call :libraries x86 "%SystemRoot%\SysWOW64" SOFTWARE\WOW6432Node
+    schtasks /create /f /tn "LosOS Graphics Card" /sc onstart /ru SYSTEM /rl highest /tr "\"%CARD%\windows-card-server.exe\""
+    rem schtasks cannot say so, but a task ends after three days unless told.
+    powershell.exe -NoProfile -Command "$keep = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1); foreach ($task in 'LosOS App Server', 'LosOS Graphics Card') { Set-ScheduledTask -TaskName $task -Settings $keep }"
+    schtasks /run /tn "LosOS Graphics Card"
+    exit /b
+
+    :libraries
+    rem A program that runs keeps the libraries it has, under another name.
+    set "TO=%~2\losos-card"
+    mkdir "%TO%"
+    del /q "%TO%\*.old"
+    for %%f in ("%TO%\*.dll") do move /y "%%f" "%%f.%RANDOM%.old"
+    copy /y "%~dp0card\%1\*" "%TO%\"
+    if not exist "%~2\vulkan-1.dll" copy "%TO%\vulkan-1.dll" "%~2\vulkan-1.dll"
+    reg add "HKLM\%3\Khronos\Vulkan\Drivers" /v "%TO%\losos_icd.json" /t REG_DWORD /d 0 /f
+    exit /b
   '';
 }

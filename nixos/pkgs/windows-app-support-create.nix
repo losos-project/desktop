@@ -71,6 +71,7 @@
     fi
     chmod 600 "$compose.new"
     mv "$compose.new" "$compose"
+    windows-app-support-card # Its part of the same file.
 
     notify "Setting up Windows" "Windows is downloading and installing itself. This takes a while; you will be told when it is ready."
     losos-container-pull ${image} "$state"

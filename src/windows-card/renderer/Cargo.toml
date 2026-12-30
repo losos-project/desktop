@@ -1,0 +1,13 @@
+[package]
+name = "windows-card-renderer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[package.metadata.losos]
+unsafe = "virglrenderer"
+std = "files that virglrenderer takes, and the thread it runs on"
+
+# virglrenderer's calls, so losos-windows-card can forbid unsafe code
+# (docs/windows-graphics.md).
+[dependencies]
