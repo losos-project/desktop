@@ -1,0 +1,11 @@
+{
+  "src/app-windows/server-core/src/connection.rs": {
+    "open-field": 2
+  },
+  "src/app-windows/server-core/src/hub.rs": {
+    "open-field": 6
+  },
+  "src/app-windows/server-core/src/options.rs": {
+    "open-field": 2
+  }
+}

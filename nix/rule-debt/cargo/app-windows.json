@@ -1,0 +1,62 @@
+{
+  "src/app-windows/client/src/derisk.rs": {
+    "open-field": 8
+  },
+  "src/app-windows/client/src/entries.rs": {
+    "open-field": 2
+  },
+  "src/app-windows/client/src/files/downloads.rs": {
+    "inline-test": 1
+  },
+  "src/app-windows/client/src/frames.rs": {
+    "inline-test": 1,
+    "open-field": 6
+  },
+  "src/app-windows/client/src/frames/memory.rs": {
+    "inline-test": 2
+  },
+  "src/app-windows/client/src/link.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/app-windows/client/src/options.rs": {
+    "open-field": 6
+  },
+  "src/app-windows/client/src/record/arguments.rs": {
+    "inline-test": 1
+  },
+  "src/app-windows/client/src/record/keys.rs": {
+    "inline-test": 1
+  },
+  "src/app-windows/client/src/record/report.rs": {
+    "open-field": 5
+  },
+  "src/app-windows/client/src/record/steps/menus.rs": {
+    "inline-test": 1
+  },
+  "src/app-windows/client/src/record/world.rs": {
+    "open-field": 9
+  },
+  "src/app-windows/client/src/stream.rs": {
+    "open-field": 11
+  },
+  "src/app-windows/client/src/stream/decoding.rs": {
+    "open-field": 4
+  },
+  "src/app-windows/client/src/stream/decoding/worker.rs": {
+    "open-field": 5
+  },
+  "src/app-windows/client/src/stream/replay.rs": {
+    "inline-test": 1
+  },
+  "src/app-windows/client/src/wayland.rs": {
+    "open-field": 3
+  },
+  "src/app-windows/client/src/wayland/pointer.rs": {
+    "open-field": 4
+  },
+  "src/app-windows/client/src/wayland/shown.rs": {
+    "inline-test": 1,
+    "open-field": 12
+  }
+}

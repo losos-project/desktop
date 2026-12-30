@@ -5,9 +5,6 @@ edition = "2021"
 description = "The LosOS web browser: WPE WebKit drawn inside an mcsapi window"
 license = "AGPL-3.0-or-later"
 
-[lints.rust]
-unsafe_code = "forbid"
-
 [dependencies]
 danube-engine = { path = "../danube-engine" }
 danube-extensions = { path = "../danube-extensions" }
@@ -27,8 +24,5 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 serde_json = "1"
 crossbeam-channel = "0.5"
 
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

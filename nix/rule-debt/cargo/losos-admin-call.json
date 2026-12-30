@@ -1,0 +1,17 @@
+{
+  "src/losos-admin-call/src/caller.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/losos-admin-call/src/client.rs": {
+    "inline-test": 1
+  },
+  "src/losos-admin-call/src/request.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-admin-call/src/server.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  }
+}

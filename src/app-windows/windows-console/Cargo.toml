@@ -8,8 +8,5 @@ edition = "2021"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+# No `[lints] workspace = true`: this crate has unsafe code, which the
+# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.

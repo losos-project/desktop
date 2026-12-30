@@ -20,7 +20,12 @@ fmt:
 
 # Clippy on every Rust crate, or on the ones named: `just lint -p losos-netd`.
 lint *args="--workspace":
-  cargo clippy {{args}} --all-targets --locked
+  tools/losos-rules --clippy {{args}} --all-targets --locked
+
+# The Rust rules Clippy cannot check. Old findings may not grow; `just check-rules --update`
+# after fixing some writes the lower counts down.
+check-rules *args:
+  tools/losos-rules {{args}}
 
 # No source file over 200 lines; baselined ones may not grow. `just check-lines --update`
 # after splitting one writes the new lengths down.

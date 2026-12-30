@@ -1,0 +1,5 @@
+{
+  "src/app-windows/windows-console/src/lib.rs": {
+    "inline-test": 1
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "src/losos-windows-installer/src/efi.rs": {
+    "open-field": 4
+  },
+  "src/losos-windows-installer/src/efi/device_path.rs": {
+    "open-field": 3
+  },
+  "src/losos-windows-installer/src/guid.rs": {
+    "inline-test": 1
+  },
+  "src/losos-windows-installer/src/image.rs": {
+    "open-field": 3
+  },
+  "src/losos-windows-installer/src/install.rs": {
+    "open-field": 9
+  },
+  "src/losos-windows-installer/src/install/files.rs": {
+    "open-field": 3
+  },
+  "src/losos-windows-installer/src/layout.rs": {
+    "open-field": 13
+  },
+  "src/losos-windows-installer/src/options.rs": {
+    "open-field": 11
+  },
+  "src/losos-windows-installer/src/release.rs": {
+    "open-field": 15
+  },
+  "src/losos-windows-installer/src/settings.rs": {
+    "open-field": 5
+  },
+  "src/losos-windows-installer/src/signature.rs": {
+    "inline-test": 1
+  },
+  "src/losos-windows-installer/src/windows/disk.rs": {
+    "open-field": 3
+  },
+  "src/losos-windows-installer/src/windows/esp.rs": {
+    "open-field": 1
+  },
+  "src/losos-windows-installer/src/windows/layout.rs": {
+    "open-field": 2
+  },
+  "src/losos-windows-installer/src/windows/machine.rs": {
+    "open-field": 6
+  }
+}

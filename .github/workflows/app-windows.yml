@@ -53,14 +53,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libavcodec-dev libavutil-dev libswscale-dev libxkbcommon-dev libclang-dev pkg-config
       - run: cargo fmt $PACKAGES --check
-      - run: cargo clippy $PACKAGES --all-targets --locked -- -D warnings
+      - run: ../../tools/losos-rules --clippy $PACKAGES --all-targets --locked
       - run: cargo test $PACKAGES --locked
       # The server's macOS code, type-checked for both kinds of Mac before
       # the slower jobs below build it there.
       - run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          cargo clippy -p macos-app-server --locked --target aarch64-apple-darwin -- -D warnings
-          cargo clippy -p macos-app-server --locked --target x86_64-apple-darwin -- -D warnings
+          ../../tools/losos-rules --clippy -p macos-app-server --locked --target aarch64-apple-darwin
+          ../../tools/losos-rules --clippy -p macos-app-server --locked --target x86_64-apple-darwin
       # The client for the LosOS VM below, with every library it links, run
       # through the loader it came with: the released image has no
       # app-windows yet, and its libraries are not Ubuntu's.
@@ -140,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The server's Windows code is linted here, where it is compiled.
-      - run: cargo clippy -p windows-app-server -p windows-console --locked --all-targets -- -D warnings
+      - run: ../../tools/losos-rules --clippy -p windows-app-server -p windows-console --locked --all-targets
       - run: cargo test -p windows-app-server -p windows-console --locked
       - run: cargo build --release --locked -p windows-app-server
       # The classic games, from win7games.com by the script the guest runs

@@ -1,0 +1,62 @@
+{
+  "src/losos-netd/src/daemon/link.rs": {
+    "open-field": 12
+  },
+  "src/losos-netd/src/daemon/shared.rs": {
+    "open-field": 3
+  },
+  "src/losos-netd/src/daemon/tunnels.rs": {
+    "inline-test": 1
+  },
+  "src/losos-netd/src/edge.rs": {
+    "inline-test": 1,
+    "open-field": 7
+  },
+  "src/losos-netd/src/edge/account.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "src/losos-netd/src/edge/address.rs": {
+    "inline-test": 1
+  },
+  "src/losos-netd/src/edge/enrolled.rs": {
+    "inline-test": 1,
+    "open-field": 8
+  },
+  "src/losos-netd/src/edge_run/answers.rs": {
+    "open-field": 2
+  },
+  "src/losos-netd/src/edge_run/view.rs": {
+    "open-field": 9
+  },
+  "src/losos-netd/src/guard.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "src/losos-netd/src/lib.rs": {
+    "inline-test": 1,
+    "open-field": 18
+  },
+  "src/losos-netd/src/mdns/socket.rs": {
+    "inline-test": 1
+  },
+  "src/losos-netd/src/nmcli.rs": {
+    "open-field": 13
+  },
+  "src/losos-netd/src/own_range.rs": {
+    "inline-test": 1
+  },
+  "src/losos-netd/src/saved.rs": {
+    "open-field": 6
+  },
+  "src/losos-netd/src/vpn.rs": {
+    "inline-test": 1
+  },
+  "src/losos-netd/src/wpa.rs": {
+    "inline-test": 1
+  },
+  "src/losos-netd/src/wpa/scan.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  }
+}

@@ -120,7 +120,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cargo fmt -p losos-app-machine --check
-          cargo clippy -p losos-app-machine --all-targets --locked -- -D warnings
+          tools/losos-rules --clippy -p losos-app-machine --all-targets --locked
 
   # ci.yml boots these too, but a VM test that fails there only warns, and
   # one of them moves people's apps and files off the machine they are on.

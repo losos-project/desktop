@@ -1,0 +1,9 @@
+{
+  "src/losos-edge-chain/src/destination.rs": {
+    "inline-test": 1
+  },
+  "src/losos-edge-chain/src/edge.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  }
+}
