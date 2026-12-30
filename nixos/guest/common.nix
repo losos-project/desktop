@@ -120,7 +120,7 @@ in
     losos.captivePortal.enable = false;
 
     # Hack Nerd Font for derisk-terminal, and Inter as sans-serif, so a
-    # guest's windows are lettered like the host's (modules/desktop.nix).
+    # guest's windows are lettered like the host's (modules/fonts.nix).
     fonts.enableDefaultPackages = true;
     fonts.packages = [
       pkgs.inter

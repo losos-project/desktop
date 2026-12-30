@@ -51,7 +51,9 @@ rules don't cover with a small local model through Ollama.
 you ask in the open apps, or shows you where to click.
 
 The system font is Inter, the font of the LosOS web interface. Apps that never
-read derisk's theme use it too. A theme can pick any installed font.
+read derisk's theme use it too. A theme can pick any installed font. Noto draws
+the scripts Inter has no letters for, such as Chinese, Japanese, Arabic and
+Hindi, and the emoji (`nixos/modules/fonts.nix`).
 
 Animations play at full length for your first two hours at the desktop, then
 speed up over a few days until they run four times faster. They never

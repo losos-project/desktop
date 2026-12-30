@@ -1,5 +1,5 @@
 # What derisk draws the installer with, as on the installed system
-# (../modules/desktop.nix).
+# (../modules/fonts.nix).
 { pkgs, ... }:
 
 {
