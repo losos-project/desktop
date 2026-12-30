@@ -2,5 +2,6 @@
 
 mod args;
 mod image;
+mod kept;
 mod names;
 mod xml;

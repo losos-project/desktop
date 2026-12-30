@@ -1,33 +1,46 @@
 # Leaving the Flatpak machine with a network that is not there, or goes away
 # half way (flatpak-leave-machine.sh, docs/app-machines.md). The real script
 # runs in the build sandbox, one sign-in after another, against stand-ins for
-# libvirt and Flatpak; flatpak-leave-machine.nix has libvirt and a machine.
+# the machines' keeper and Flatpak; flatpak-leave-machine.nix has a machine.
 { pkgs }:
 
 let
   stand-ins = pkgs.symlinkJoin {
     name = "stand-ins";
     paths = [
-      # The machine is there until it is undefined, and its archive holds
-      # what is in ./machine.
-      (pkgs.writeShellScriptBin "virsh" ''
-        [ "$1" != -q ] || shift
-        echo "$*" >> "$LAB/virsh.log"
+      # The machine is there until it is removed. Its agent hands over
+      # ./archive a thousand bytes at a time, the next once these are gone.
+      (pkgs.writeShellScriptBin "busctl" ''
+        until [ "$1" = org.losos.Machines ]; do shift; done
+        shift 3
+        echo "$*" >> "$LAB/asked"
+        answer() { jq -nc --arg answer "$1" '{type: "s", data: [$answer]}'; }
         case $1 in
-          dominfo) [ -e "$LAB/machine" ] ;;
-          dumpxml) echo "<pm:template name='losos-flatpak' digest='0'/>" ;;
-          domstate) echo "shut off" ;;
-          domblkinfo) echo "Capacity: 1000" ;;
-          vol-download) cp "$LAB/archive" "$5" ;;
-          undefine) mv "$LAB/machine" "$LAB/undefined" ;;
-          qemu-agent-command)
-            case $3 in
-              *guest-ping*) ;;
+          Remove) rm -r "$LOSOS_MACHINES/$3" ;;
+          Agent)
+            case $4 in
               *guest-exec-status*)
-                length=$(stat -c %s "$LAB/archive" | base64)
-                echo "{\"return\":{\"exited\":true,\"exitcode\":0,\"out-data\":\"$length\"}}"
+                if [ -s "$LAB/left" ]; then
+                  answer '{"return":{"exited":false}}'
+                else
+                  answer '{"return":{"exited":true,"exitcode":0}}'
+                fi
                 ;;
-              *) echo '{"return":{"pid":1}}' ;;
+              *guest-exec*)
+                cp "$LAB/archive" "$LAB/left"
+                answer '{"return":{"pid":1}}'
+                ;;
+              *guest-file-open*'"mode":"w"'*)
+                tail -c +1001 "$LAB/left" > "$LAB/left.new"
+                mv "$LAB/left.new" "$LAB/left"
+                answer '{"return":1000}'
+                ;;
+              *guest-file-open*) answer '{"return":1001}' ;;
+              *guest-file-read*)
+                piece=$(head -c 1000 "$LAB/left" | base64 -w0)
+                answer "{\"return\":{\"buf-b64\":\"$piece\"}}"
+                ;;
+              *) answer '{"return":{}}' ;;
             esac
             ;;
         esac
@@ -48,6 +61,9 @@ let
         esac
       '')
       (pkgs.writeShellScriptBin "sleep" "")
+      (pkgs.writeShellScriptBin "losos-flatpak-leave-archive" (
+        "set -euo pipefail\n" + builtins.readFile ../modules/flatpak-leave-archive.sh
+      ))
     ];
   };
 in
@@ -60,6 +76,7 @@ pkgs.runCommand "flatpak-leave-offline-check"
   }
   ''
     export LAB=$PWD/lab HOME=$PWD/home
+    export LOSOS_MACHINES=$LAB/definitions
     again=$HOME/.local/state/losos/flatpak-not-installed
     gone=$HOME/.local/state/losos/flatpak-not-on-flathub
 
@@ -67,7 +84,8 @@ pkgs.runCommand "flatpak-leave-offline-check"
     # longer has Three.
     begin() {
       rm -rf "$LAB" "$HOME"
-      mkdir -p "$LAB/machine/.var/app/org.example.Two" "$HOME"
+      mkdir -p "$LAB/machine/.var/app/org.example.Two" "$LOSOS_MACHINES/flatpak" "$HOME"
+      echo "<pm:template name='losos-flatpak' digest='0'/>" > "$LOSOS_MACHINES/flatpak/machine.xml"
       printf 'org.example.%s\n' One Two Three > "$LAB/machine/.losos-apps"
       echo kept > "$LAB/machine/.var/app/org.example.Two/data"
       tar -C "$LAB/machine" -cf "$LAB/archive" .
@@ -89,8 +107,8 @@ pkgs.runCommand "flatpak-leave-offline-check"
     begin
     mv "$LAB/flathub" "$LAB/away"
     signs_in 75 "without a network"
-    [ -d "$LAB/machine" ]
-    if grep -E '^(start|vol-create-as|undefine)' "$LAB/virsh.log"; then exit 1; fi
+    [ -e "$LOSOS_MACHINES/flatpak" ]
+    [ ! -e "$LAB/asked" ]
     holds "$again"
     mv "$LAB/away" "$LAB/flathub"
     signs_in 0 "with it back"
@@ -102,7 +120,7 @@ pkgs.runCommand "flatpak-leave-offline-check"
     begin
     echo org.example.Three > "$LAB/cut"
     signs_in 0 "the network goes away after One"
-    [ -d "$LAB/undefined" ]
+    [ ! -e "$LOSOS_MACHINES/flatpak" ]
     grep -qx kept "$HOME/.var/app/org.example.Two/data"
     holds "$LAB/installed" One
     holds "$again" Two

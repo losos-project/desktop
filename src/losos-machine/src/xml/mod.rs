@@ -2,9 +2,9 @@
 
 mod board;
 mod devices;
-mod volume;
+mod service;
 
-pub use volume::VolumeXml;
+pub use service::ServiceMark;
 
 use miette::miette;
 
@@ -34,7 +34,7 @@ pub struct Definition<'a> {
 }
 
 impl Definition<'_> {
-    /// The XML libvirt defines the machine from.
+    /// The XML the machine is kept as, which is libvirt's.
     ///
     /// A modern PC (q35), UEFI unless the template boots from a BIOS, and
     /// nothing a desktop guest does not use.
@@ -72,9 +72,9 @@ impl Definition<'_> {
   <on_crash>destroy</on_crash>
   <devices>
     <disk type='volume' device='disk'>
-      <!-- discard='unmap' hands what the guest frees back to the pool. -->
+      <!-- discard='unmap' hands what the guest frees back to the host. -->
       <driver name='qemu' type='qcow2' discard='unmap'/>
-      <source pool='{pool}' volume='{disk}'/>
+      <source pool='{pool}' volume='{disk}'/>{layer}
       <target dev='{target}' bus='virtio'/>{disk_boot}
     </disk>{cds}
     <interface type='network'>
@@ -112,6 +112,7 @@ impl Definition<'_> {
             clock = board.clock,
             pool = Names::POOL,
             disk = Xml::escape(self.disk),
+            layer = devices.layer(),
             target = Names::DISK_TARGET,
             disk_boot = devices.disk_boot(),
             cds = devices.cds(),
