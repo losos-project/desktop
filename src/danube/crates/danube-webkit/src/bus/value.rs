@@ -11,9 +11,9 @@ use crate::{
         g_variant_get_uint32, g_variant_get_variant, g_variant_n_children, g_variant_new_array,
         g_variant_new_boolean, g_variant_new_dict_entry, g_variant_new_int32, g_variant_new_string,
         g_variant_new_strv, g_variant_new_tuple, g_variant_new_uint32, g_variant_new_variant,
-        g_variant_unref, gsize, GVariant,
+        g_variant_type_string_is_valid, g_variant_unref, gsize, GVariant,
     },
-    gbool, string,
+    gbool, string, FALSE,
 };
 
 /// A D-Bus value to send, as `GVariant` takes it.
@@ -35,7 +35,8 @@ pub enum Var {
 }
 
 impl Var {
-    /// A floating `GVariant`, which whatever takes it consumes.
+    /// A floating `GVariant`, which whatever takes it consumes. It panics
+    /// for a [`Var::Array`] whose type is not one, or not its items'.
     pub(super) unsafe fn to_gvariant(&self) -> *mut GVariant {
         unsafe {
             match self {
@@ -67,14 +68,23 @@ impl Var {
                     )
                 }
                 Var::Array(element, items) => {
+                    let element = cstring(element);
+                    assert!(
+                        g_variant_type_string_is_valid(element.as_ptr()) != FALSE,
+                        "{element:?} is not a D-Bus type"
+                    );
                     let children: Vec<*mut GVariant> =
                         items.iter().map(|v| v.to_gvariant()).collect();
-                    let element = cstring(element);
-                    g_variant_new_array(
+                    let array = g_variant_new_array(
                         element.as_ptr().cast(),
                         children.as_ptr(),
                         children.len() as gsize,
-                    )
+                    );
+                    assert!(
+                        !array.is_null(),
+                        "an item of an array of {element:?} is not one"
+                    );
+                    array
                 }
                 Var::Tuple(items) => {
                     let children: Vec<*mut GVariant> =
@@ -176,3 +186,6 @@ pub(super) unsafe fn args(tuple: *mut GVariant) -> Vec<Arg> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

@@ -45,6 +45,7 @@ mod commands;
 mod committed;
 mod downloads;
 mod filters;
+mod gpc;
 mod input;
 mod keys;
 mod open;

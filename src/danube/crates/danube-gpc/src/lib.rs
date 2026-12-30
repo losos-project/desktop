@@ -120,7 +120,10 @@ impl Gpc {
             let exception = jsc_context_get_exception(context);
             if !exception.is_null() {
                 let message = jsc_exception_get_message(exception);
-                eprintln!("danube-gpc: {}", CStr::from_ptr(message).to_string_lossy());
+                // NULL when the exception has none it can give as text.
+                if !message.is_null() {
+                    eprintln!("danube-gpc: {}", CStr::from_ptr(message).to_string_lossy());
+                }
             }
             if !value.is_null() {
                 g_object_unref(value.cast());
