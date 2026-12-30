@@ -64,6 +64,7 @@ module.exports = {
         'choice-screens',
         'losos-boxes',
         'windows-apps',
+        'windows-graphics',
         'gaming-machine',
         'games-machine',
         'focus-mode',
