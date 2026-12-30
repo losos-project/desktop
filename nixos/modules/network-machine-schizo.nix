@@ -13,7 +13,7 @@ let
   addresses = import ./network-addresses.nix;
   schizoAddresses = import ./schizo-addresses.nix;
   inherit (addresses) name;
-  libvirt = config.virtualisation.libvirtd.package;
+  card = import ./service-machine-card.nix { inherit lib pkgs; };
   schizoFlag = "/var/lib/losos/schizo";
 in
 {
@@ -38,29 +38,23 @@ in
       ];
       unitConfig.ConditionPathExists = schizoFlag;
       path = [
-        libvirt
         pkgs.losos-vm-call
         pkgs.coreutils
       ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
       };
       script = ''
-        attach() {
-          virsh -q domiflist ${name} | grep -qi "$2" ||
-            virsh -q attach-interface ${name} network "$1" --mac "$2" --model virtio --live
-        }
-        attach ${schizoAddresses.inside.bridge} ${addresses.tor.mac}
-        attach ${schizoAddresses.uplink.bridge} ${addresses.torext.mac}
+        ${card.plug name schizoAddresses.inside.bridge addresses.tor.mac}
+        ${card.plug name schizoAddresses.uplink.bridge addresses.torext.mac}
         # Within seconds by itself; at once if the machine answers.
         losos-vm-call call net-apply || true
       '';
       preStop = ''
         losos-vm-call call net-apply || true
-        virsh -q detach-interface ${name} network --mac ${addresses.tor.mac} --live || true
-        virsh -q detach-interface ${name} network --mac ${addresses.torext.mac} --live || true
+        ${card.unplug name addresses.tor.mac}
+        ${card.unplug name addresses.torext.mac}
       '';
     };
   };
