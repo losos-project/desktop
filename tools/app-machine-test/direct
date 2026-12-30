@@ -52,16 +52,24 @@ near=$(app_does reach 18080 127.0.0.1 "$own" "$gateway" 10.0.2.3 169.254.1.1 169
 [ -z "$near" ] && ok "what listens on this computer is out of reach" || wrong "it reaches this computer at '$near'"
 kill "$listener"
 
-flatpak --user override --talk-name=org.freedesktop.Flatpak --talk-name=org.freedesktop.secrets --device=all "$app"
+# What the app's maker asks for, which is not what the person gives it.
+asks=$(flatpak info --user --show-location "$app")/metadata
+cp "$asks" "$OUT/metadata"
+sed -i 's/^devices=.*/devices=all;/' "$asks"
+printf '\n[Session Bus Policy]\n' >> "$asks"
+printf '%s\n' {org.freedesktop.Flatpak,org.freedesktop.secrets}=talk {com.example.Second,org.gnome.Shell}=own >> "$asks"
 names=$(app_does names)
 grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -qE 'impl|\.secrets$|\.Flatpak$' <<< "${names//org.freedesktop.portal.Flatpak/}" &&
   ok "it sees the portals on the bus and nothing that starts programs" || wrong "the bus it sees has: $names"
-flatpak --user override --own-name=com.example.Second --own-name=org.gnome.Shell "$app"
 takes() { in_app "gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.RequestName $1 0"; }
 [[ $(takes com.example.Second) == *uint32\ 1* && $(takes org.gnome.Shell) != *uint32* ]] && ok "it takes a second name of its own, and none of the desktop's" ||
   wrong "it has other names than it should"
 [ "$(in_app 'ls /dev/kvm /dev/net /dev/input /dev/mapper 2> /dev/null; ls -A /dev/snd 2> /dev/null')" = "" ] && ok "of the devices it has none" ||
   wrong "it has devices: $(in_app 'ls /dev')"
+cp "$OUT/metadata" "$asks"
+flatpak --user override --talk-name=org.freedesktop.secrets --device=all "$app"
+app_does names | grep -qx org.freedesktop.secrets && [ "$(in_app 'ls -d /dev/net')" = /dev/net ] && ok "what the person gives it, it has" ||
+  wrong "it lacks what the person gave it"
 flatpak --user override --reset "$app"
 SECRET_KEY=1 in_app env | grep -q SECRET_KEY && wrong "it is told what the terminal knows" || ok "the terminal's environment stays there"
 
