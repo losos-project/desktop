@@ -91,7 +91,7 @@ impl Seen {
     fn status(self, system: System) -> Status {
         let name = system.name();
         match (self.setup, self.running) {
-            (UnitState::Active, _) => self.setting_up(system),
+            (UnitState::Active, _) if !self.is_set_up => self.setting_up(system),
             _ if !self.is_set_up => match self.problem {
                 Some(why) => Status::new(State::Failed, why),
                 None if self.setup == UnitState::Failed => {
