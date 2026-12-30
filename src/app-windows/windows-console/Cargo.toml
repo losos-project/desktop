@@ -6,7 +6,7 @@ edition = "2021"
 # GetConsoleWindow and AttachConsole, so windows-app-server can forbid
 # unsafe and still know its console (docs/app-windows.md).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_System_Console",
   "Win32_System_Threading",
 ] }
