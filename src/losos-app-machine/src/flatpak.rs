@@ -68,7 +68,7 @@ impl Flatpak {
         } else {
             earlier.end_waiting();
         }
-        let permissions = Permissions::of(&self.tools, &request.app)?;
+        let permissions = Permissions::of(&self.tools, &person, &request.app)?;
         let status = if request.machine() || permissions.machine() {
             self.in_machine(&person, &request, &permissions)?
         } else {

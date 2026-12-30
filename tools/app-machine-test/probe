@@ -57,6 +57,17 @@ said=$(echo typed | app_runs 'read x; echo got $x; exit 5') || code=$?
 [ "$code" = 5 ] && [ "$said" = "got typed" ] && ok "pipes and the exit status come back to a script" ||
   wrong "a script got $code and '$said'"
 
+# This app asks for no device, and has the card like any other app.
+if [ "$how" = direct ]; then
+  cards=$(app_runs 'echo /dev/dri/render*')
+  [ "$cards" = "$(echo /dev/dri/render*)" ] && [ -e "${cards%% *}" ] && ok "an app that does not ask for the card has it: $cards" ||
+    wrong "an app that does not ask for the card has '$cards'"
+  flatpak --user override --nodevice=dri "$app"
+  cards=$(app_runs 'echo /dev/dri/*')
+  [ "$cards" = "/dev/dri/*" ] && ok "an app that may not have the card has none" || wrong "an app that may not have the card has '$cards'"
+  flatpak --user override --reset "$app"
+fi
+
 # Typed in a terminal of 33 rows and 101 columns, which Ctrl-C then ends.
 rm -f "$up"
 typed="stty rows 33 cols 101; flatpak run --command=sh $app -c 'test -t 0 && test -t 1 && stty size; $waiting'"
