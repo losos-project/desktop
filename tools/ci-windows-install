@@ -26,8 +26,7 @@ storage=${XDG_DATA_HOME:-$HOME/.local/share}/windows-app-support
 # the container, Windows' download, its preparation, and its installation.
 step_minutes=(5 35 10 60)
 edition=$(grep -q 'VERSION = "11e"' nixos/pkgs/windows-container.nix && echo '|will try a different method now') || true
-needed_gb=30 # Windows' peak.
-floor_gb=2 # A full disk.
+needed_gb=30 floor_gb=2 # Windows' peak, and a full disk.
 
 mkdir -p "$out"
 log() { printf '%s\n' "$*" | tee -a "$out/progress.txt" || true; }
@@ -116,7 +115,8 @@ judge() {
 log "Building the image's Windows app support and its user unit"
 pkgs=.#legacyPackages.x86_64-linux
 status=0
-timeout 25m nix build -L --no-link --print-out-paths \
+# Windows' graphics libraries take half an hour while the cache has none.
+timeout 60m nix build -L --no-link --print-out-paths \
   "$pkgs.windows-app-support^out" "$pkgs.losos-app-support^out" "$pkgs.podman^out" "$pkgs.jq^bin" "$pkgs.systemd^out" \
   > "$out/paths.txt" 2> >(tee "$out/build.txt" >&2) || status=$?
 if [ "$status" = 0 ]; then
