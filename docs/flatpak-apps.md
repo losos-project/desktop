@@ -37,7 +37,7 @@ Whatever an app's permissions say, it has none of the first column:
 | Programs that listen on this computer, such as a local model or a database | many trust whoever connects from the same computer | the internet and your local network, if it may use the network. DNS is 10.0.2.3, forwarded to resolved |
 | Your own sound server, and the sound cards | [the server writes files and opens ports](app-machines.md#sound) | the sound server for apps, if it may use sound |
 | The desktop's X server | its programs read each other's keys and windows | an X server of its own, if it knows X11. Its windows then cross through waypipe, as pixels |
-| Services on the session bus | several start programs or hand out passwords | the portals, notifications, the tray, keeping the screen on and media keys |
+| Services on the session bus | several start programs or hand out passwords | the portals, notifications, the tray, keeping the screen on, media keys, and names of its own that are none of the desktop's (`src/losos-app-machine/src/owned.rs`) |
 | Services on the system bus | they manage the computer | nothing |
 | `/dev`, KVM, game pads and USB devices | each is a way into the kernel | the graphics card, whether it asks for it or not |
 | Your SSH and GPG agents, smart cards and CUPS | they act as you | the portals for printing and for its secret |

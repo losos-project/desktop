@@ -53,7 +53,10 @@ impl Inside {
         setpgid(None, None).into_diagnostic()?;
         self.hide(folder)?;
         std::fs::write(folder.join("inside"), std::process::id().to_string()).into_diagnostic()?;
-        Keeper::ends_with(Self::knock(&folder.join("door"))?);
+        let Some(launcher) = Self::knock(&folder.join("door"))? else {
+            return Ok(ExitCode::FAILURE);
+        };
+        Keeper::ends_with(launcher);
         if start == "waits" {
             Self::wait(&folder.join("sockets").join(Port::Start.socket()))?;
         }
@@ -77,12 +80,10 @@ impl Inside {
     }
 
     /// Waits until the launcher opens. It holds the other end as long as it
-    /// runs.
-    fn knock(door: &Path) -> Result<UnixStream> {
+    /// runs. None, when it ended instead: it says itself why.
+    fn knock(door: &Path) -> Result<Option<UnixStream>> {
         let mut door = UnixStream::connect(door).into_diagnostic()?;
-        let opened = door.read_exact(&mut [0]);
-        opened.into_diagnostic().wrap_err("the launcher ended")?;
-        Ok(door)
+        Ok(door.read_exact(&mut [0]).is_ok().then_some(door))
     }
 
     /// Reads to the end of what the launcher has at `door`.
