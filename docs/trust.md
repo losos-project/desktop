@@ -104,7 +104,7 @@ input is pinned.
   (fingerprint `DC5FA028672A854EE6CEC513FEE76FB17C739C8E`), committed here and
   imported at boot, never fetched. It carries the runtime under Flathub's ID,
   mirrored from Flathub and patched (the hardened allocator preloaded, QEMU
-  and libvirt added), at a higher priority than Flathub, so that ID resolves
+  added), at a higher priority than Flathub, so that ID resolves
   here first. KVM by default is a system-wide Flatpak override the image
   sets, not part of the runtime.
 - The project's [binary cache](binary-cache.md) in GHCR, through `proxy/`. It

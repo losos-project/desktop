@@ -83,7 +83,7 @@ in
             # that size made first; the storage is boot.nix's to test. Wheel,
             # because first-boot setup makes its account an administrator
             # (docs/first-boot.md) and derisk manages machines only for one:
-            # without it the session's libvirt connection sits behind a polkit
+            # without it the session's call to the machines' keeper sits behind a polkit
             # password prompt nobody in the test answers, and neither the
             # machines is reached.
             machine.succeed(
