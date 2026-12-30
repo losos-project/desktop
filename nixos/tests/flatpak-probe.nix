@@ -42,7 +42,8 @@ runCommand "losos-flatpak-probe"
     printf '[Application]\nname=org.losos.Probe\nruntime=%s\nsdk=%s\ncommand=probe\n' $runtime $runtime > app/metadata
     printf '[Desktop Entry]\nType=Application\nName=Probe\nExec=probe %%F\n' > app/files/share/applications/org.losos.Probe.desktop
     install -m 755 ${probe} app/files/bin/probe
-    $CC -O2 -o app/files/bin/portal-version ${./flatpak-portal-version.c}
+    # The runtime has no C library.
+    $CC -static -O2 -o app/files/bin/portal-version ${./flatpak-portal-version.c}
     flatpak build-finish app
     flatpak build-export $out app stable
   ''
