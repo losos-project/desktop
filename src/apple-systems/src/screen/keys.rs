@@ -142,7 +142,9 @@ impl KeyboardHandler for Screen {
                 .collect(),
             Typing::Nothing => Vec::new(),
         };
-        up.into_iter().for_each(|input| self.say(input));
+        for input in up {
+            self.say(input);
+        }
     }
 
     fn press_key(
