@@ -3,8 +3,8 @@
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
-use crate::app::AppId;
-use crate::keyfile::KeyFile;
+use losos_asking::AppId;
+use losos_asking::KeyFile;
 
 /// The thread that waits for an answer.
 #[derive(Clone, Copy, Debug)]

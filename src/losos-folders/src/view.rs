@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use fuser::{Errno, FileAttr, FileType};
 
 use crate::answers::Answers;
-use crate::app::{AppId, Installations};
 use crate::handles::{Handles, Listed};
 use crate::home::Home;
 use crate::nodes::{Node, Nodes};
 use crate::place::Place;
 use crate::plan::{Entry, Plan};
 use crate::real::{Outcome, Real};
+use losos_asking::{AppId, Installations};
 
 mod attributes;
 mod change;

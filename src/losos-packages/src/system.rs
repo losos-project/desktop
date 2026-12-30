@@ -1,0 +1,92 @@
+//! The systems that open packages, and what the person is told about each.
+
+/// A system whose apps this desktop opens.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum System {
+    Windows,
+    Android,
+    Ios,
+    Ipados,
+    Macos,
+    /// Not a machine: Flatpak's sandbox on this system.
+    Flatpak,
+}
+
+impl System {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Windows => "Windows",
+            Self::Android => "Android",
+            Self::Ios => "iOS",
+            Self::Ipados => "iPadOS",
+            Self::Macos => "macOS",
+            Self::Flatpak => "Flatpak",
+        }
+    }
+
+    /// The program that runs it.
+    pub const fn command(self) -> &'static str {
+        match self {
+            Self::Windows => "windows-app-support",
+            Self::Android => "android-app-support",
+            Self::Ios => "ios-app-support",
+            Self::Ipados => "ipados-app-support",
+            Self::Macos => "macos-app-support",
+            Self::Flatpak => "flatpak",
+        }
+    }
+
+    /// Whether a package is installed there and not only opened, as a double
+    /// click would.
+    pub const fn installs(self) -> bool {
+        !matches!(self, Self::Windows | Self::Macos)
+    }
+
+    /// The question about a package called `name`.
+    pub fn question(self, name: &str) -> String {
+        match self {
+            Self::Flatpak => format!("Install “{name}”?"),
+            _ if self.installs() => format!("Install “{name}” in {}?", self.name()),
+            _ => format!("Open “{name}” in {}?", self.name()),
+        }
+    }
+
+    /// What the package can do once it is open.
+    pub const fn reach(self) -> &'static str {
+        match self {
+            // The person's home is a network drive there.
+            Self::Windows => {
+                "Programs in Windows can read and change the files in your home folder, \
+                 so open it only if you trust where it comes from."
+            }
+            Self::Android => "It stays in Android, which can't see your files.",
+            Self::Ios => "It stays in iOS, which can't see your files.",
+            Self::Ipados => "It stays in iPadOS, which can't see your files.",
+            Self::Macos => "It stays in macOS, which can't see your files.",
+            Self::Flatpak => "It runs in a sandbox, which asks you before it opens your folders.",
+        }
+    }
+
+    /// What it takes to have the system, for a person who does not.
+    pub const fn setup(self) -> &'static str {
+        match self {
+            Self::Windows => {
+                "Windows is not set up yet. That downloads about 9 GB and takes most of an \
+                 hour, and then this opens."
+            }
+            Self::Android => {
+                "Android is not set up yet. That downloads about 3 GB, and then this is \
+                 installed."
+            }
+            Self::Ios | Self::Ipados => {
+                "The system is not set up yet. That downloads about 11 GB, and then this is \
+                 installed."
+            }
+            Self::Macos => {
+                "macOS is not set up yet. That takes most of an hour and some steps of yours, \
+                 and then this opens."
+            }
+            Self::Flatpak => "",
+        }
+    }
+}

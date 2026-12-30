@@ -1,7 +1,9 @@
 //! A Flatpak app: its ID, where it is installed, and what it is called.
 
-use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::{
+    ffi::OsStr,
+    path::{Path, PathBuf},
+};
 
 use crate::keyfile::KeyFile;
 
@@ -28,21 +30,42 @@ impl AppId {
 }
 
 /// Where Flatpak keeps the person's apps and the computer's.
+#[derive(Clone, Debug)]
 pub struct Installations {
-    pub person: PathBuf,
-    pub computer: PathBuf,
+    person: PathBuf,
+    computer: PathBuf,
 }
 
 impl Installations {
+    #[must_use]
+    pub fn new(person: PathBuf, computer: PathBuf) -> Self {
+        Self { person, computer }
+    }
+
+    /// The ones Flatpak itself would use, for the person with `home`.
+    #[must_use]
+    pub fn of_home(home: &Path) -> Self {
+        let folder = |name: &str, otherwise: PathBuf| {
+            std::env::var_os(name).map_or(otherwise, PathBuf::from)
+        };
+        let data = folder("XDG_DATA_HOME", home.join(".local/share"));
+        Self::new(
+            folder("FLATPAK_USER_DIR", data.join("flatpak")),
+            folder("FLATPAK_SYSTEM_DIR", "/var/lib/flatpak".into()),
+        )
+    }
+
     /// The app's metadata, from the installation Flatpak would run it from.
-    pub(crate) fn metadata(&self, app: &AppId) -> Option<KeyFile> {
+    #[must_use]
+    pub fn metadata(&self, app: &AppId) -> Option<KeyFile> {
         let path = self.deployed(app)?.join("metadata");
         Some(KeyFile::read(&path))
     }
 
     /// The changes to permissions in the order they count, the last most:
     /// the computer's for every app and for `app`, then the person's.
-    pub(crate) fn overrides(&self, app: &AppId) -> Vec<KeyFile> {
+    #[must_use]
+    pub fn overrides(&self, app: &AppId) -> Vec<KeyFile> {
         [&self.computer, &self.person]
             .iter()
             .flat_map(|at| ["global", app.as_str()].map(|file| at.join("overrides").join(file)))
@@ -51,7 +74,8 @@ impl Installations {
     }
 
     /// What the app calls itself in its launcher, if that is fit to show.
-    pub(crate) fn name(&self, app: &AppId) -> Option<String> {
+    #[must_use]
+    pub fn name(&self, app: &AppId) -> Option<String> {
         let launcher = format!("export/share/applications/{}.desktop", app.as_str());
         let name: String = KeyFile::read(&self.deployed(app)?.join(launcher))
             .get("Desktop Entry", "Name")?

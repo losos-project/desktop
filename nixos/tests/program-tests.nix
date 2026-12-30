@@ -34,6 +34,7 @@ in
   "losos-boxes"
   "losos-catalogues"
   "losos-machine-labels"
+  "losos-packages"
   "losos-login-bridge"
   "losos-tokens"
 ] (name: self.legacyPackages.${system}.${name})

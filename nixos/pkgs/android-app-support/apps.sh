@@ -95,24 +95,46 @@ name_of() {
   awk -F '\t' -v p="$1" '$1 == p { print $2; exit }' "$data/apps.tsv" 2> /dev/null
 }
 
-# With --together the files are one app, in the parts Google Play hands out.
-cmd_install() {
-  local together=
-  if [ "${1:-}" = --together ]; then
-    together=1
-    shift
-  fi
-  [ $# -gt 0 ] || { say "usage: android-app-support install [--together] APK..."; exit 2; }
-  cmd_start
-  if [ -n "$together" ]; then
-    adb -s "$serial" install-multiple -r "$@" || { say "android-app-support: the app did not install"; exit 1; }
-    cmd_sync
-    return
-  fi
-  local apk
-  for apk in "$@"; do
-    adb -s "$serial" install -r "$apk" || { say "android-app-support: $apk did not install"; exit 1; }
-  done
-  cmd_sync
+# Where each app's files are, which changes with every install of it.
+packages() {
+  adb -s "$serial" shell pm list packages -f | tr -d '\r' | LC_ALL=C sort
 }
 
+# With --together the files are one app, in the parts Google Play hands out.
+# With --open the apps open once they are installed, each in a unit of its
+# own: the caller does not wait for their windows to close.
+cmd_install() {
+  local together='' open='' before=''
+  while :; do
+    case ${1:-} in
+      --together) together=1 ;;
+      --open) open=1 ;;
+      *) break ;;
+    esac
+    shift
+  done
+  [ $# -gt 0 ] || { say "usage: android-app-support install [--together] [--open] APK..."; exit 2; }
+  cmd_start
+  [ -z "$open" ] || before=$(packages)
+  if [ -n "$together" ]; then
+    adb -s "$serial" install-multiple -r "$@" || { say "android-app-support: the app did not install"; exit 1; }
+  else
+    local apk
+    for apk in "$@"; do
+      adb -s "$serial" install -r "$apk" || { say "android-app-support: $apk did not install"; exit 1; }
+    done
+  fi
+  cmd_sync
+  [ -z "$open" ] || open_new "$before"
+}
+
+# Opens the apps that are not where the list says. One without a screen of
+# its own, such as a keyboard, has nothing to open.
+open_new() {
+  local package
+  while IFS= read -r package; do
+    package=${package##*=}
+    [ -n "$(name_of "$package")" ] || continue
+    systemd-run --user --quiet --collect --slice=app.slice -- "$0" run "$package"
+  done < <(LC_ALL=C comm -13 <(printf '%s\n' "$1") <(packages))
+}

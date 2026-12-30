@@ -46,6 +46,7 @@
     ./apple-systems.nix
     ./macos-apps.nix
     ./android-apps.nix
+    ./packages.nix
     ./catalogues.nix
     ./flatpak-apps.nix
     ./flatpak-losos.nix
