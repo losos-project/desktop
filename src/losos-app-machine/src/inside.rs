@@ -13,6 +13,7 @@ use rustix::process::setpgid;
 use crate::direct::Sibling;
 use crate::environment::Environment;
 use crate::keeper::Keeper;
+use crate::nearby::Nearby;
 use crate::network::Network;
 use crate::person::Person;
 use crate::port::Port;
@@ -76,10 +77,11 @@ impl Inside {
         keeper.run(&mut command)
     }
 
-    /// Waits until the launcher opens. It holds the other end as long as it
-    /// runs.
+    /// Hands over what hears the app ask for devices, and waits until the
+    /// launcher opens. It holds the other end as long as it runs.
     fn knock(door: &Path) -> Result<UnixStream> {
         let mut door = UnixStream::connect(door).into_diagnostic()?;
+        Nearby::hand_over(&door).into_diagnostic()?;
         let opened = door.read_exact(&mut [0]);
         opened.into_diagnostic().wrap_err("the launcher ended")?;
         Ok(door)

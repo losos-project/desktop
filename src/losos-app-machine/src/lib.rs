@@ -34,6 +34,7 @@ mod limits;
 mod machine;
 mod message;
 mod names;
+mod nearby;
 mod network;
 mod overrides;
 mod own;
