@@ -101,6 +101,14 @@
         )
         machine.fail(f"su -l alice -c {shlex.quote(session + given)}")
         machine.succeed("flatpak uninstall --system --noninteractive -y org.losos.Probe")
+        alice(
+            "flatpak uninstall --user --noninteractive -y org.losos.Probe"
+            " && flatpak remote-add --user --no-gpg-verify losos file:///etc/flatpak-probe/"
+            " && flatpak install --user --noninteractive -y losos org.losos.Probe"
+        )
+        alice(given.replace("--system", "--user"))
+        alice("flatpak remote-modify --user --url=file:///etc/static/flatpak-probe losos")
+        alice(f"flatpak run --user {asks} 'test ! -e ~/letter'")
 
     with subtest("Flatpak's own way out of the sandbox is shut"):
         permissions = alice("flatpak info --show-permissions org.losos.Probe")
