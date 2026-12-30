@@ -171,19 +171,6 @@
         }
       );
 
-      devShells = forSystem (pkgs: {
-        default = pkgs.mkShell {
-          packages = with pkgs; [
-            bun
-            qemu
-            jq
-            xz
-            # repart, ukify and sysupdate, to inspect what an image contains
-            # with the same tools that built it.
-            systemd
-            systemdUkify
-          ];
-        };
-      });
+      devShells = forSystem (import ./nix/dev-shells.nix);
     };
 }

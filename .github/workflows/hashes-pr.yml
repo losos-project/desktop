@@ -36,6 +36,12 @@ concurrency:
   group: hashes-pr-${{ github.head_ref }}
   cancel-in-progress: false
 
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built, as this flake's programs are.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
 jobs:
   refresh:
     # A draft builds nothing else either; it gets its refresh when it is
@@ -44,13 +50,14 @@ jobs:
       ${{ !github.event.pull_request.draft
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
+    # Privileged for the namespaces Nix's sandbox is made of.
+    container:
+      image: ghcr.io/losos-project/common:latest
+      options: --privileged --shm-size=8g
+      volumes: ["/:/host"]
     timeout-minutes: 120
     env:
       TITLE: "fix: refresh the pinned hashes this branch left stale"
-      NIX_VERSION: "2.34.8"
-      # The installer script's own hash, from releases.nixos.org's
-      # install.sha256 for that version, as in ci.yml.
-      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
     steps:
       # The commit this workflow pushed itself needs no second look.
       - name: Skip the refresh commit
@@ -59,31 +66,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          nix profile add nixpkgs#gh nixpkgs#jq
           subject=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.commit.message | split("\n")[0]')
           if [ "$subject" = "$TITLE" ]; then
             echo "The branch's head is the refresh commit already." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-
-      # Re-fetching the vendored crates of derisk takes a few
-      # gigabytes on top of the toolchains.
-      - name: Free disk space
-        if: steps.gate.outputs.skip != 'true'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /usr/local/.ghcup /opt/hostedtoolcache
-          df -h /
-
-      - name: Install Nix
-        if: steps.gate.outputs.skip != 'true'
-        run: |
-          curl -sSfL --proto '=https' \
-            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
-          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
-          sh install-nix --daemon --yes --no-channel-add
-          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
-          sudo systemctl restart nix-daemon
-          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
 
       # The branch's own head, not the merge with main that `pull_request`
       # would check out: the commit is pushed back onto this branch.
@@ -93,6 +81,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
+
+      # Re-fetching the vendored crates of derisk takes a few gigabytes on top
+      # of the toolchains, which this makes room for.
+      - name: Set up the container
+        if: steps.gate.outputs.skip != 'true'
+        run: tools/ci-setup --nix
 
       - name: Refresh the pinned hashes
         if: steps.gate.outputs.skip != 'true'

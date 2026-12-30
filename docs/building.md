@@ -85,6 +85,32 @@ shorter lengths down.
 
 `just` has short names for these commands.
 
+## CI's container
+
+CI's Linux jobs run in LosOS's CI image, `ghcr.io/losos-project/common`, the one
+that derisk, mcsapi and LosOS use. To repeat a job's steps, start it in a
+checkout:
+
+```sh
+docker run --rm -it --privileged -v "$PWD:/work" -w /work ghcr.io/losos-project/common
+```
+
+The image has Nix, git, curl and little else, and these scripts give a job the
+rest. They work in that image only.
+
+| Script | What it does |
+| --- | --- |
+| `tools/ci-setup` | adds the programs you name, and with `--nix` turns on Nix's sandbox and KVM |
+| `tools/ci-serve-cache` | serves the project's [Nix cache](binary-cache.md) to the job |
+| `tools/ci-session` | runs a command as a person signed in to a PC, with a systemd user manager |
+| `tools/ci-card` | gives the container a stand-in for a graphics card |
+
+These jobs run somewhere else:
+
+- `clippy.yml` runs in Arch Linux, because it compiles Danube against the
+  WebKit that Danube's machine has, which is Arch's.
+- The macOS and Windows jobs of `app-windows.yml` need those systems.
+
 ## The Rust programs
 
 Every Rust crate in the repository is a member of one Cargo workspace: the
