@@ -53,8 +53,8 @@ impl Router {
             .ok_or_else(|| io::Error::other("every disposable machine's address is taken"))?;
         let name = format!("{DISPOSABLE}{cid}");
         let stack = self.config.disposables.get(&route);
-        let template = stack.map_or(&self.config.disposable, |d| &d.template);
-        if let Err(e) = machines::start_disposable(template, &name, cid) {
+        let template = stack.map_or(&self.config.disposable, |d| &d.unit);
+        if let Err(e) = machines::start_disposable(template, cid) {
             self.free_cids.insert(cid);
             return Err(e);
         }

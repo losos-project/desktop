@@ -5037,6 +5037,7 @@ dependencies = [
  "losos-device-calls",
  "losos-machines",
  "losos-trace",
+ "losos-vm",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
@@ -5142,6 +5143,16 @@ source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d755
 dependencies = [
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "losos-vm"
+version = "0.1.0"
+dependencies = [
+ "miette",
+ "rustix",
+ "serde_json",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

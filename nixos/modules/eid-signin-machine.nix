@@ -22,13 +22,7 @@ in
       module = ../guest/eid-machine.nix;
       title = "The eID card's sign-in machine";
       cid = cfg.machineCid;
-      extraDevices = ''
-        <filesystem type='mount' accessmode='squash'>
-          <source dir='${machineShare}'/>
-          <target dir='losos-eid'/>
-          <readonly/>
-        </filesystem>
-      '';
+      folders.losos-eid = machineShare;
     };
 
     systemd.mounts = [

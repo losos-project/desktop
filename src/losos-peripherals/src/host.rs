@@ -7,11 +7,11 @@
 //! goes to, or plugs into the host's own virtual controller when it is the
 //! host's. The host's own controllers (keep.rs) have their ports claimed
 //! (ports.rs), so a device there waits, unconfigured, until the router
-//! configures it for the host or has libvirt pass it to its machine.
+//! configures it for the host or hands it to its machine's QEMU.
 //!
 //! Machines are lazy: none runs until a device needs it. The USB machine's
 //! controllers are the host's while it is stopped, ports claimed like the
-//! rest, and the first device plugged into one starts it; libvirt takes the
+//! rest, and the first device plugged into one starts it; its unit takes the
 //! controllers from the host as it starts, and gives them back when the
 //! router stops it again, a minute after its last device went. The
 //! Bluetooth machine runs while Bluetooth is on, which Settings' Bluetooth
