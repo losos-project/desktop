@@ -74,6 +74,12 @@ in
     with subtest("no app has more permissions because of it"):
         machine.fail("test -e /var/lib/flatpak/overrides/global")
 
+    with subtest("the image's own programs come before Flatpaks of the same name"):
+        dirs = machine.succeed("su - admin -c 'echo $XDG_DATA_DIRS'").strip().split(":")
+        print(dirs)
+        system = dirs.index("/run/current-system/sw/share")
+        assert system < dirs.index("/var/lib/flatpak/exports/share"), dirs
+
     with subtest("without a network, derisk's apps are tried again and the boot is fine"):
         machine.succeed("systemctl is-active flatpak-losos-install.service")
         machine.wait_until_succeeds("systemctl show -p Result --value flatpak-losos-runtimes | grep -x success")
