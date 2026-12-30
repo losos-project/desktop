@@ -51,7 +51,7 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
           FLATPAK_GPG_FINGERPRINT: ${{ secrets.FLATPAK_GPG_FINGERPRINT }}
-          GHCR_REF: ghcr.io/losos-project/losos-desktop/flatpak
+          GHCR_REF: ghcr.io/losos-project/desktop/flatpak
         run: |
           publish/bin/losos-flatpak-publish repo "runtime/org.losos.AppResults/x86_64/$PLATFORM" \
             "org.losos.AppResults-$PLATFORM-x86_64"

@@ -19,7 +19,7 @@ const path = require('node:path');
 
 const REGISTRY = 'https://ghcr.io';
 // The runtime from this repository, and derisk with its apps.
-const REPOSITORIES = ['losos-project/losos-desktop/flatpak', 'losos-project/derisk/flatpak'];
+const REPOSITORIES = ['losos-project/desktop/flatpak', 'losos-project/derisk/flatpak'];
 const ARCH = { tag: '-x86_64', oci: 'amd64' };
 const TYPES = [
   'application/vnd.oci.image.manifest.v1+json',

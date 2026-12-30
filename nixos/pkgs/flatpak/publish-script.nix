@@ -18,7 +18,7 @@ pkgs.writeShellApplication {
     oras
     gnupg
     coreutils
-    diffutils
+    jq
   ];
   text = ''
     repo=''${1:?repository} ref=''${2:?ref, such as app/ID/x86_64/BRANCH} tag=''${3:?tag}
@@ -26,7 +26,9 @@ pkgs.writeShellApplication {
     trap 'rm -rf "$work"' EXIT
     # Flatpak works there, and a small container may not have it.
     [ -d /var/tmp ] || mkdir -m 1777 /var/tmp
-    export HOME="$work" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
+    # CI's image sets these, so HOME alone is not enough.
+    export HOME="$work" XDG_CONFIG_HOME="$work/config"
+    export XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 
     IFS=/ read -r kind id _ branch <<< "$ref"
     options=(--oci)
@@ -47,12 +49,15 @@ pkgs.writeShellApplication {
     fi
 
     # What is copied is what was just made, so there is nothing to check.
-    mkdir -p "$HOME/.config/containers"
-    echo '{"default":[{"type":"insecureAcceptAnything"}]}' > "$HOME/.config/containers/policy.json"
+    mkdir -p "$XDG_CONFIG_HOME/containers"
+    echo '{"default":[{"type":"insecureAcceptAnything"}]}' > "$XDG_CONFIG_HOME/containers/policy.json"
 
     skopeo inspect --raw "oci:$work/image" > "$work/manifest.json"
-    if skopeo inspect --raw "docker://$image:$tag" 2>/dev/null |
-      cmp -s "$work/manifest.json"; then
+    # Without its history, which has the time the image was made: nobody
+    # downloads again what did not change.
+    content() { skopeo inspect --config --raw "$1" | jq --sort-keys 'del(.history)'; }
+    made=$(content "oci:$work/image")
+    if [ "$made" = "$(content "docker://$image:$tag" 2>/dev/null)" ]; then
       echo "$ref has not changed"
       exit 0
     fi
