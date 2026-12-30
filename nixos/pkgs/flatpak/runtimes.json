@@ -1,0 +1,20 @@
+[
+  { "name": "freedesktop", "id": "org.freedesktop.Platform", "branches": ["26.08", "25.08"] },
+  { "name": "gnome", "id": "org.gnome.Platform", "branches": ["51", "50", "49"] },
+  { "name": "kde", "id": "org.kde.Platform", "branches": ["6.12", "6.11", "6.10", "5.15-25.08"] },
+  {
+    "name": "graphics",
+    "id": "org.freedesktop.Platform.GL.default",
+    "branches": ["26.08", "26.08-extra", "25.08", "25.08-extra"]
+  },
+  {
+    "name": "intel video",
+    "id": "org.freedesktop.Platform.VAAPI.Intel",
+    "branches": ["26.08", "25.08"]
+  },
+  {
+    "name": "codecs",
+    "id": "org.freedesktop.Platform.codecs-extra",
+    "branches": ["26.08-extra", "25.08-extra"]
+  }
+]

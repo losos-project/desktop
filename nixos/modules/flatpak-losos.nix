@@ -1,24 +1,17 @@
-# The LosOS Flatpak remote, and derisk installed from it system-wide
+# The LosOS Flatpak remote, the hardened runtimes from it, and derisk's apps
 # (docs/flatpak-remote.md).
 #
-# The remote is an OCI remote served by the proxy at /flatpak/, out of
-# GHCR (tools/flatpak-runtime, tools/flatpak-build in this tree; the same
-# scripts in derisk's tree upload derisk's apps beside these). It carries
-# the runtime under Flathub's own ID, org.freedesktop.Platform//25.08,
-# patched: /dev/kvm by default and the hardened allocator preloaded. So
-# the ID resolves to this remote's copy first, the remote is added at a
-# higher priority than Flathub's — an app from any remote then runs on
-# the patched runtime, because flatpak installs a missing runtime from
-# the highest-priority remote that has it.
+# The remote has Flathub's runtimes under Flathub's own IDs, with the
+# hardened allocator preloaded. It outranks Flathub, and Flatpak takes a
+# runtime an app needs from the first remote that has it, so an app from any
+# remote gets the hardened one. While the remote cannot be reached, that is
+# Flathub's, and losos-flatpak-runtimes replaces it afterwards.
 #
-# derisk and its core apps are installed with it, system-wide
-# (--system, /var/lib/flatpak), at first boot and kept current by
-# flatpak-losos-install. They are in addition to the image's own derisk,
-# which the session runs: the Flatpak copies are what a person installs
-# again, updates, or takes to another desktop, and on this OS they are
-# here before anyone asks. A system install of a Flatpak the image
-# already runs could not be allowed to replace it, and does not: the
-# session, the portal and the system units stay the image's.
+# derisk and its apps are installed from it for the whole system. The session
+# and the menu keep the image's own.
+#
+# The images are on GHCR. The list of them and their signatures are part of
+# the documentation site (website/flatpak-index.js).
 {
   config,
   lib,
@@ -27,90 +20,150 @@
 }:
 
 let
-  inherit (lib) mkOption types;
   cfg = config.losos.flatpak;
   flatpak = config.services.flatpak.package;
 
-  # What system mode installs: the patched runtime, derisk itself and
-  # every core app, terminal and agent (nixos/pkgs/flatpak/apps.nix).
-  deriskApps = [
-    "org.freedesktop.Platform//25.08"
-    "org.derisk.Shell"
-    "org.derisk.files"
-    "org.derisk.settings"
-    "org.derisk.editor"
-    "org.derisk.viewer"
-    "org.derisk.calculator"
-    "org.derisk.monitor"
-    "org.derisk.store"
-    "org.derisk.machines"
-    "org.derisk.android"
-    "org.derisk.windows"
-    "org.derisk.macos"
-    "org.derisk.ios"
-    "org.derisk.ipados"
-    "org.derisk.watchos"
-    "org.derisk.terminal"
-    "org.derisk.agent"
-  ];
+  # An OCI remote's client asks a service of the session bus how to sign in to
+  # the registry, and root has no session.
+  script =
+    name: text:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = [
+        flatpak
+        pkgs.coreutils
+        pkgs.dbus
+        pkgs.findutils
+        pkgs.gnugrep
+        pkgs.gnused
+      ];
+      text = ''
+        [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session "$0"
+        install() {
+          timeout 1h flatpak install --system --noninteractive --no-auto-pin "$@"
+        }
+        ${text}
+      '';
+    };
 
-  install = pkgs.writeShellApplication {
-    name = "losos-flatpak-install";
-    runtimeInputs = [
-      config.services.flatpak.package
-      pkgs.coreutils
-      pkgs.gnugrep
-    ];
-    text = ''
-      wait=30
-      refs="${lib.concatStringsSep " " cfg.apps}"
-      while flatpak remotes --system --columns=name | grep -qx losos; do
-        # A network can take a connection and then say nothing.
-        timeout 3600 flatpak install --system --noninteractive \
-          --or-update losos $refs && exit 0
-        sleep "$wait"
-        wait=$((wait < 480 ? wait * 2 : 900))
+  # Until all of them are there, so a computer first started offline gets
+  # them once it has a network.
+  apps = script "losos-flatpak-apps" ''
+    wait=30
+    while flatpak remotes --system --columns=name | grep -qx losos; do
+      ! install --or-update losos ${lib.escapeShellArgs cfg.apps} || exit 0
+      sleep "$wait"
+      wait=$((wait < 480 ? wait * 2 : 900))
+    done
+  '';
+
+  runtimes = script "losos-flatpak-runtimes" ''
+    from() {
+      flatpak list --system --runtime --all --columns=ref,origin | grep -P "\t$1\$" | cut -f1 || true
+    }
+
+    offered=$(flatpak remote-ls --system --all --runtime --columns=ref losos | sed 's|^runtime/||')
+    for origin in flathub flatpark; do
+      for ref in $(from "$origin"); do
+        ! grep -qxF "$ref" <<< "$offered" || install --reinstall losos "$ref" || true
       done
-    '';
+    done
+
+    # What the remote does not carry: the translations, of which Flatpak
+    # takes the languages of this system, and NVIDIA's driver for the card.
+    extras=()
+    for ref in $(from losos | grep '\.Platform/'); do
+      IFS=/ read -r id arch branch <<< "$ref"
+      extras+=("$id.Locale/$arch/$branch")
+    done
+    for driver in $(flatpak --gl-drivers | grep '^nvidia-' || true); do
+      extras+=("org.freedesktop.Platform.GL.$driver/x86_64/1.4")
+    done
+    installed=$(flatpak list --system --runtime --all --columns=ref)
+    for ref in "''${extras[@]}"; do
+      grep -qxF "$ref" <<< "$installed" || install flathub "$ref" || true
+    done
+  '';
+
+  # Only root can remove the hardened runtimes (flatpak-losos-rules.nix), so
+  # nobody else clears away the ones no app uses. Not while something is being
+  # installed: its runtime is there before the app that uses it.
+  clean = script "losos-flatpak-clean" ''
+    [ -z "$(find /var/lib/flatpak/.changed -mmin -60)" ] || exit 0
+    flatpak uninstall --system --unused --noninteractive
+  '';
+
+  service = description: program: {
+    inherit description;
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" ];
+    after = [
+      "flatpak-losos.service"
+      "network-online.target"
+    ];
+    serviceConfig = {
+      # Started once it runs, so nothing waits for the download, and the dash
+      # keeps it from being a failed unit, which
+      # systemd-boot-check-no-failures counts (boot.nix).
+      Type = "exec";
+      ExecStart = "-${lib.getExe program}";
+      # NVIDIA's driver is unpacked in a sandbox while it installs, which
+      # leaves room for no stricter settings.
+      ProtectSystem = "strict";
+      ReadWritePaths = "/var/lib/flatpak";
+      ProtectHome = true;
+      PrivateTmp = true;
+      NoNewPrivileges = true;
+    };
   };
 in
 {
-  options.losos.flatpak = {
-    enable = lib.mkOption {
-      type = types.bool;
-      default = false;
-      description = ''
-        Add the LosOS Flatpak remote and install derisk and its core
-        apps from it system-wide. The image enables it when it was
-        built for a proxy (nixos/desktop.nix).
-      '';
-    };
+  imports = [
+    ./flatpak-losos-daily.nix
+    ./flatpak-losos-permissions.nix
+    ./flatpak-losos-rules.nix
+    ./system-first.nix
+  ];
 
-    remoteUrl = mkOption {
-      type = types.str;
-      default = "";
-      example = "https://proxy.example/flatpak/";
-      description = ''
-        Where the LosOS OCI remote is served: the proxy's /flatpak/,
-        out of GHCR. `oci+` is added here, not by the caller.
-      '';
-    };
-
-    apps = mkOption {
-      type = types.listOf types.str;
-      default = deriskApps;
-      description = "Refs flatpak-losos-install keeps installed system-wide.";
-    };
+  options.losos.flatpak.url = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    default = if config.losos.docs.url == null then null else "${config.losos.docs.url}/flatpak";
+    defaultText = lib.literalExpression ''"''${config.losos.docs.url}/flatpak"'';
+    example = "https://example.org/flatpak";
+    description = ''
+      Where the LosOS Flatpak remote's list of images and their signatures
+      are. The system has no such remote when this is null.
+    '';
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = cfg.remoteUrl != "";
-        message = "losos.flatpak.enable needs losos.flatpak.remoteUrl (the proxy's /flatpak/).";
-      }
+  options.losos.flatpak.apps = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = map (name: "org.derisk.${name}") [
+      "Shell"
+      "agent"
+      "android"
+      "calculator"
+      "editor"
+      "files"
+      "ios"
+      "ipados"
+      "machines"
+      "macos"
+      "monitor"
+      "settings"
+      "store"
+      "terminal"
+      "viewer"
+      "watchos"
+      "windows"
     ];
+    description = ''
+      The apps of the LosOS remote installed for the whole system. Nobody can
+      remove them (flatpak-losos-rules.nix).
+    '';
+  };
 
+  config = lib.mkIf (cfg.url != null) {
     systemd.services.flatpak-losos = {
       description = "Add the LosOS Flatpak remote";
       wantedBy = [ "multi-user.target" ];
@@ -119,56 +172,25 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
         PrivateNetwork = true;
-        # KVM by default, for every app: a runtime cannot grant devices
-        # (its metadata's [Context] is not inherited), but a global
-        # override can, and --system makes it everyone's. An app that
-        # must not use KVM overrides it back for itself.
-        ExecStart = [
-          "${flatpak}/bin/flatpak remote-add --system --if-not-exists --prio=2 --title=LosOS --gpg-import=${./losos-gpgkey.asc} losos oci+${cfg.remoteUrl}"
-          "${flatpak}/bin/flatpak override --system --device=kvm"
+        ExecStart = lib.concatStringsSep " " [
+          "${flatpak}/bin/flatpak remote-add --system --if-not-exists --prio=2 --title=LosOS"
+          "--gpg-import=${./losos-gpgkey.asc} --signature-lookaside=${cfg.url}/signatures"
+          "losos oci+${cfg.url}/"
         ];
       };
     };
 
-    systemd.services.flatpak-losos-install = {
-      description = "Install derisk and its core apps from the LosOS Flatpak remote, system-wide";
-      wants = [ "network-online.target" ];
-      after = [
-        "flatpak-losos.service"
-        "network-online.target"
-      ];
+    # At every start, and whenever something was installed or updated.
+    systemd.paths.flatpak-losos-runtimes = {
       wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        # As the catalogue units: started once it runs, nothing waits
-        # for the download, and a miss is retried inside, not as a
-        # failed unit the boot check counts.
-        Type = "exec";
-        ExecStart = "-${lib.getExe install}";
-        CapabilityBoundingSet = "CAP_DAC_OVERRIDE";
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ReadWritePaths = "/var/lib/flatpak";
-        TemporaryFileSystem = "/run";
-        BindReadOnlyPaths = [
-          "-/run/nscd"
-          "-/run/systemd/resolve"
-        ];
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectKernelTunables = true;
-        ProtectKernelModules = true;
-        ProtectControlGroups = true;
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_INET6"
-          "AF_UNIX"
-        ];
-        RestrictNamespaces = true;
-        LockPersonality = true;
-        SystemCallArchitectures = "native";
-        SystemCallFilter = [ "@system-service" ];
-      };
+      pathConfig.PathChanged = "/var/lib/flatpak/.changed";
     };
+    systemd.services.flatpak-losos-runtimes = service "Give installed Flatpak apps the hardened runtimes" runtimes;
+    systemd.services.flatpak-losos-clean = service "Remove Flatpak runtimes no app uses" clean // {
+      wantedBy = [ ];
+    };
+    systemd.services.flatpak-losos-install = lib.mkIf (cfg.apps != [ ]) (
+      service "Install derisk's apps from the LosOS Flatpak remote" apps
+    );
   };
 }
