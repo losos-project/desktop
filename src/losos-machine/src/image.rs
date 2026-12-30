@@ -25,9 +25,8 @@ impl Qcow2 {
 
     /// The size of the disk that `header` describes.
     ///
-    /// Refuses an image that names another file for libvirt to read. The
-    /// name is whatever the image's maker wrote, and libvirt opens it as
-    /// root, so the machine could be given any disk or file of this host.
+    /// Refuses an image that names another file to read the rest from: a
+    /// machine gets only what its definition says, so it would not start.
     fn disk_size(header: &[u8]) -> miette::Result<u64> {
         let number = |at: usize| -> miette::Result<u64> {
             let bytes = header.get(at..at + 8).and_then(|b| b.try_into().ok());

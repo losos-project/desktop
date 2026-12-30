@@ -6,17 +6,16 @@
       machine.wait_for_unit("losos-boxes-relay.service")
       # Made at boot, as the system makes its machines, and not started.
       machine.wait_for_unit("losos-system-machines.service")
-      assert machine.succeed(f"{virsh} domstate boxes").strip() == "shut off"
+      machine.succeed(f"test -e {definitions}/boxes/machine.xml")
+      machine.fail("test -e /run/losos-machines/boxes.xml")
       # Started by the first box that answers, which lanbox does.
       machine.succeed("systemctl start losos-boxes-wake.service")
-      machine.wait_until_succeeds(f"{virsh} domstate boxes | grep -qx running", timeout=120)
+      wait_until_runs("boxes")
       machine.wait_until_succeeds(
           "systemctl show -P ActiveState losos-boxes-wake.service | grep -qx inactive", timeout=60
       )
       machine.succeed("journalctl -u losos-boxes-wake --no-pager | grep -q 'a box is here'")
-      machine.wait_until_succeeds(
-          f"{virsh} qemu-agent-command boxes '{{\"execute\":\"guest-ping\"}}'", timeout=900
-      )
+      wait_for_agent("boxes")
       boxes_address = address_of("boxes")
       for _ in range(90):
           apps = in_guest(guest_run, "--list", domain="boxes")
@@ -41,7 +40,7 @@
       assert "+mDNS" not in status, status
 
   with subtest("a paired machine starts without LAN discovery, until logout"):
-      uuid = machine.succeed(f"{virsh} domuuid boxes").strip()
+      uuid = uuid_of("boxes")
       paired = f"/var/lib/losos-boxes/paired/{uuid}"
       # Nothing is remembered yet: the machine's `losos` knows no box.
       machine.fail(f"test -e {paired}")
@@ -53,14 +52,11 @@
       machine.succeed(f"stat -c %a {paired} | grep -qx 600")
       # Stopped with the box's announcer off, it still starts: the pairing
       # the relay kept, not the network, says to.
-      machine.succeed(f"{virsh} shutdown boxes")
-      machine.wait_until_succeeds(f"{virsh} domstate boxes | grep -qx 'shut off'", timeout=120)
+      shut_down("boxes")
       lanbox.succeed("systemctl stop avahi-daemon.service")
       machine.succeed("systemctl start losos-boxes-wake.service")
-      machine.wait_until_succeeds(f"{virsh} domstate boxes | grep -qx running", timeout=120)
-      machine.wait_until_succeeds(
-          f"{virsh} qemu-agent-command boxes '{{\"execute\":\"guest-ping\"}}'", timeout=900
-      )
+      wait_until_runs("boxes")
+      wait_for_agent("boxes")
       machine.succeed(
           "journalctl -u losos-boxes-wake --no-pager | grep -q 'remembered away boxes'"
       )
@@ -69,22 +65,20 @@
       in_guest("/run/current-system/sw/bin/losos-boxes", "paired", "no", domain="boxes")
       machine.wait_until_fails(f"test -e {paired}", timeout=60)
       # With nothing remembered it waits for a box again.
-      machine.succeed(f"{virsh} shutdown boxes")
-      machine.wait_until_succeeds(f"{virsh} domstate boxes | grep -qx 'shut off'", timeout=120)
+      shut_down("boxes")
       machine.succeed("systemctl start losos-boxes-wake.service")
       machine.sleep(20)
-      assert machine.succeed(f"{virsh} domstate boxes").strip() == "shut off"
+      machine.succeed(f"test -e {definitions}/boxes/machine.xml")
+      machine.fail("test -e /run/losos-machines/boxes.xml")
       machine.succeed("systemctl stop losos-boxes-wake.service")
       # A box on the network still starts it, as before.
       lanbox.succeed("systemctl start avahi-daemon.service")
       machine.succeed("systemctl start losos-boxes-wake.service")
-      machine.wait_until_succeeds(f"{virsh} domstate boxes | grep -qx running", timeout=120)
-      machine.wait_until_succeeds(
-          f"{virsh} qemu-agent-command boxes '{{\"execute\":\"guest-ping\"}}'", timeout=900
-      )
+      wait_until_runs("boxes")
+      wait_for_agent("boxes")
 
   with subtest("the LosOS boxes machine's keyring opens with the password the host keeps"):
-      uuid = machine.succeed(f"{virsh} domuuid boxes").strip()
+      uuid = uuid_of("boxes")
       machine.wait_until_succeeds(f"test -s /var/lib/losos-boxes/keyrings/{uuid}", timeout=300)
       machine.succeed(f"stat -c %U:%a /var/lib/losos-boxes/keyrings/{uuid} | grep -qx losos-boxes:600")
       # The login keyring was made with it, with nobody asked.
