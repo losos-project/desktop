@@ -13,10 +13,15 @@ use crate::{digest::Digest, error::Error};
 pub struct Signer;
 
 /// Where things are in an APK's end, and what they are called there.
+#[repr(u32)]
 enum Mark {
     End = 0x0605_4b50,
     /// Version 2 of Android's signatures, which Android 7 and later read.
-    Scheme = 0x7109_871a,
+    Second = 0x7109_871a,
+    /// Version 3, which Android 9 and later read.
+    Third = 0xf053_68c0,
+    /// Version 3.1, which Android 13 and later read.
+    ThirdAgain = 0x1b93_ad61,
     /// The longest comment a ZIP file ends with, and its last record.
     Longest = 65_557,
 }
@@ -43,7 +48,12 @@ impl Signer {
         }
         let size = u64::from_le_bytes(*foot.first_chunk()?);
         let block = Self::at(file, contents.checked_sub(size)?, contents - 24)?;
-        let signers = Self::prefixed(Self::entry(&block, Mark::Scheme as u32)?)?.0;
+        // Android goes by the newest it knows, so an older one here could
+        // name somebody else. All begin alike.
+        let entry = [Mark::ThirdAgain, Mark::Third, Mark::Second]
+            .into_iter()
+            .find_map(|scheme| Self::entry(&block, scheme as u32))?;
+        let signers = Self::prefixed(entry)?.0;
         let signed = Self::prefixed(Self::prefixed(signers)?.0)?.0;
         let certificates = Self::prefixed(Self::prefixed(signed)?.1)?.0;
         Some(Digest::of(Self::prefixed(certificates)?.0))
