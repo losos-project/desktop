@@ -25,8 +25,9 @@ impl Windows {
     /// Added to this process's ID, which no other has while it runs, for a
     /// port of its own above the ones machines use for anything else.
     const PORTS: u32 = 0x1_0000;
-    /// How long waypipe may take to listen.
-    const PATIENCE: Duration = Duration::from_secs(10);
+    /// How long waypipe may take to listen on a very busy PC. One that ended
+    /// is noticed at once.
+    const PATIENCE: Duration = Duration::from_secs(60);
 
     /// Shows what the machine sends as the windows of `app`, one app for
     /// each process that calls this.
