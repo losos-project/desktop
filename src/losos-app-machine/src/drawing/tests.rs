@@ -10,6 +10,7 @@ fn only_a_card_with_3d_draws() {
         ("virtio_gpu", Some("1100"), true),
         ("virtio_gpu", Some("0100"), false),
         ("vgem", None, false),
+        ("faux_driver", None, false),
     ] {
         let cards = tempfile::tempdir().unwrap();
         assert!(!Drawing::among(cards.path()));
