@@ -1,0 +1,195 @@
+# Opens apps from Flathub as LosOS opens them, and on stock Flatpak where
+# that fails, to find the ones LosOS breaks and what breaks them
+# (docs/app-trial.md). flatpak-catalogue.yml reads every app without running
+# it; this runs the most popular ones.
+#
+# The apps are other people's programs. The jobs that run them have no
+# secret and no checkout, and an app has an account of its own, without sudo.
+name: app-trial
+
+on:
+  schedule:
+    - cron: "43 3 * * 6"
+  pull_request:
+    paths:
+      - .github/workflows/app-trial.yml
+      - nixos/modules/flatpak-sandbox.nix
+      - nixos/patches/flatpak-sandbox.patch
+      - nixos/pkgs/flatpak/runtime.nix
+      - src/losos-app-machine/**
+      - tools/app-trial/**
+  # The trial with 100 apps, before this is on main.
+  push:
+    branches: [claude/project-thread-59bnmr-apps]
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many of the most popular apps to open
+        default: "100"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    env:
+      NIX_CACHE_URL: http://127.0.0.1:8484
+      NIX_CACHE_PUBLIC_KEY: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
+      NIX_VERSION: "2.34.8"
+      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build app-trial
+        run: |
+          program=$(tools/app-trial/build test)
+          mkdir kit
+          cp "$program" kit/
+      - id: plan
+        name: Divide the apps
+        env:
+          COUNT: ${{ inputs.count || (github.event_name == 'pull_request' && '6' || '100') }}
+        run: |
+          curl -sSf --retry 3 "https://flathub.org/api/v2/collection/popular?page=1&per_page=250" > popular.json
+          jobs=$(( (COUNT + 9) / 10 ))
+          echo "matrix=$(kit/app-trial plan popular.json "$COUNT" "$jobs")" >> "$GITHUB_OUTPUT"
+      # As in app-machines.yml, the project's cache included.
+      - name: Install Nix
+        run: |
+          curl -sSfL --proto '=https' \
+            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o "$RUNNER_TEMP/install-nix"
+          echo "$NIX_INSTALLER_SHA256  $RUNNER_TEMP/install-nix" | sha256sum -c -
+          sh "$RUNNER_TEMP/install-nix" --daemon --yes --no-channel-add
+          {
+            echo "experimental-features = nix-command flakes"
+            echo "trusted-users = $USER"
+            if [ -n "$NIX_CACHE_PUBLIC_KEY" ]; then
+              echo "extra-substituters = $NIX_CACHE_URL"
+              echo "extra-trusted-public-keys = $NIX_CACHE_PUBLIC_KEY"
+            fi
+          } | sudo tee -a /etc/nix/nix.conf
+          sudo systemctl restart nix-daemon
+          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - name: Serve the project's Nix cache on the runner
+        env:
+          GHCR_REPOSITORY: ${{ github.repository }}
+        run: |
+          sh proxy/build.sh
+          nohup node --experimental-strip-types proxy/serve.ts "${NIX_CACHE_URL#http://}" \
+            > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 30); do
+            if curl -sSf "$NIX_CACHE_URL/nix-cache-info"; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/serve.log"
+          echo "::warning::The local cache did not start, so this build compiles what cache.nixos.org lacks."
+      # Named by what goes into it, as building it takes most of an hour
+      # where the project's cache has little of it.
+      - id: kit
+        name: Name the kit
+        run: |
+          cat > kit-of-flake.nix <<'NIX'
+          import ./tools/app-trial/kit.nix (builtins.getFlake (toString ./.)).legacyPackages.x86_64-linux
+          NIX
+          name=$(nix eval --impure --raw --file kit-of-flake.nix drvPath)
+          echo "name=${name##*/}" >> "$GITHUB_OUTPUT"
+      - id: cached
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            kit/store-path
+            kit/store.tar.zst
+          key: app-trial-${{ steps.kit.outputs.name }}
+      # Files are all the other jobs need of the store, so they have no Nix.
+      - name: Build both Flatpaks and the desktop
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          nix build -L --impure -o "$RUNNER_TEMP/kit" --file kit-of-flake.nix
+          readlink -f "$RUNNER_TEMP/kit" > kit/store-path
+          nix-store --query --requisites "$RUNNER_TEMP/kit" |
+            tar --create --files-from - --absolute-names | zstd -T0 -6 > kit/store.tar.zst
+          ls -l kit
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.cached.outputs.cache-hit != 'true'
+        with:
+          path: |
+            kit/store-path
+            kit/store.tar.zst
+          key: app-trial-${{ steps.kit.outputs.name }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit
+          path: kit/
+          compression-level: 0
+          retention-days: 3
+
+  apps:
+    name: apps ${{ matrix.number }}
+    needs: kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # The organisation's other workflows need runners too.
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.kit.outputs.matrix) }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: kit, path: kit }
+      - name: Make the runner like a LosOS PC
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends fuse3 > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 vm.max_map_count=1048576
+          sudo tar --extract --zstd --absolute-names --file kit/store.tar.zst
+          rm kit/store.tar.zst
+          df -h /
+      - name: Open the apps
+        env:
+          APPS: ${{ matrix.apps }}
+        run: |
+          read -ra apps <<< "$APPS"
+          sudo install -m 0755 kit/app-trial /usr/local/bin/app-trial
+          sudo install -d -m 0755 /srv/app-trial
+          sudo env -i PATH="$PATH" app-trial try "$(cat kit/store-path)" /srv/app-trial/work 3 /srv/app-trial/out "${apps[@]}"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apps-${{ matrix.number }}
+          path: /srv/app-trial/out/
+          retention-days: 14
+
+  report:
+    needs: [kit, apps]
+    if: ${{ !cancelled() && needs.kit.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: kit, path: kit }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: apps-*
+          path: results
+          merge-multiple: true
+      - name: Put the results together
+        run: |
+          chmod +x kit/app-trial
+          kit/app-trial report results report
+          cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report/
+          retention-days: 90
