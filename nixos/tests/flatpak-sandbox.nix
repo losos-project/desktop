@@ -20,6 +20,10 @@
         config.common.default = "gtk";
       };
       environment.etc."flatpak-probe".source = pkgs.callPackage ./flatpak-probe.nix { };
+      environment.etc."flatpak/overrides/losos/org.losos.Probe".text = ''
+        [Context]
+        filesystems=home;
+      '';
       environment.systemPackages = [ pkgs.socat ];
       users.users.alice = {
         isNormalUser = true;
@@ -81,6 +85,22 @@
         alice(f"flatpak run {asks} 'grep -qx private ~/letter'")
         alice("flatpak override --user --reset org.losos.Probe")
         alice(f"flatpak run {asks} 'test ! -e ~/letter'")
+
+    with subtest("what the image gives one app is for that app from its own remote"):
+        machine.succeed(
+            "for remote in other losos; do"
+            " flatpak remote-add --system --no-gpg-verify $remote file:///etc/flatpak-probe; done"
+            " && flatpak install --system --noninteractive -y losos org.losos.Probe"
+        )
+        given = f"flatpak run --system {asks} 'grep -qx private ~/letter'"
+        alice(given)
+        alice(f"flatpak run --user {asks} 'test ! -e ~/letter'")
+        machine.succeed(
+            "flatpak uninstall --system --noninteractive -y org.losos.Probe"
+            " && flatpak install --system --noninteractive -y other org.losos.Probe"
+        )
+        machine.fail(f"su -l alice -c {shlex.quote(session + given)}")
+        machine.succeed("flatpak uninstall --system --noninteractive -y org.losos.Probe")
 
     with subtest("Flatpak's own way out of the sandbox is shut"):
         permissions = alice("flatpak info --show-permissions org.losos.Probe")
