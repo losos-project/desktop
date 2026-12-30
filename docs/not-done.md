@@ -185,8 +185,8 @@ working part.
   by themselves only for administrators, because anyone else would get an
   unexpected password dialog.
 - [Folders for Flatpak apps](flatpak-folders.md). The question has been seen
-  with the GTK portal backend itself, not yet drawn by the portal machine on a
-  real PC. An app cannot hand a file from such a folder to a portal. The
+  with the GTK portal backend itself, and a VM test sends one through the
+  portal machine, but nobody has seen it on a real PC. An app cannot hand a file from such a folder to a portal. The
   screen, the graphics card, the network and PulseAudio have no question.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only
