@@ -53,10 +53,11 @@ impl Permissions {
         }
         let services: Vec<_> = self.services().collect();
         let names = self.values("Session Bus Policy").map(|(name, _)| name);
-        // A player's name is how the keyboard's keys reach it.
-        let harmless =
-            |name: &str| services.contains(&name) || name.starts_with("org.mpris.MediaPlayer2.");
-        let names = names.filter(|name| !harmless(name));
+        let owned: Vec<_> = self.owned().collect();
+        // Players, which other apps may show and stop, and take the names of.
+        let player = |name: &str| name.starts_with("org.mpris.MediaPlayer2.");
+        let kept = |name: &str| services.contains(&name) || owned.contains(&name) || player(name);
+        let names = names.filter(|name| !kept(name));
         limits.extend(names.map(|name| format!("--no-talk-name={name}")));
         let names = self.values("System Bus Policy").map(|(name, _)| name);
         limits.extend(names.map(|name| format!("--system-no-talk-name={name}")));
