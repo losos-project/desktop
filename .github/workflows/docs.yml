@@ -69,10 +69,12 @@ jobs:
       # wasm-bindgen's tool has to be the version derisk's Cargo.lock pins.
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
+          # nixpkgs' rustup comes with no Rust.
+          rustup default stable
           rustup target add wasm32-unknown-unknown
           version=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/[^0-9.]/, ""); print }' derisk/Cargo.lock)
           cargo install wasm-bindgen-cli --locked --version "$version"
-          derisk/scripts/build-web.sh "$PWD/derisk-web"
+          PATH=$HOME/.cargo/bin:$PATH derisk/scripts/build-web.sh "$PWD/derisk-web"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: derisk-web
@@ -111,14 +113,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: derisk-web
-          path: ${{ runner.temp }}/derisk-web
+          path: derisk-web
       # Docusaurus fails the build on a link to a page or file that is not
       # there, so a page renamed in docs/ without its links breaks here.
       - run: bun run build
         working-directory: website
         env:
           # The "Try it" page and its link are there only with this (demo.js).
-          DERISK_WEB: ${{ needs.demo.result == 'success' && format('{0}/derisk-web', runner.temp) || '' }}
+          DERISK_WEB: ${{ needs.demo.result == 'success' && '../derisk-web' || '' }}
           DOCS_URL: ${{ steps.pages.outputs.origin }}
           DOCS_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           DOCS_EDIT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -138,7 +140,8 @@ jobs:
 
   pages:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    # Also when `demo` failed, which would skip this job without `cancelled`.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     container: ghcr.io/losos-project/common:latest
     permissions:
@@ -153,7 +156,7 @@ jobs:
 
   wiki:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     container: ghcr.io/losos-project/common:latest
     # The wiki is a git repository of its own beside this one, and the job's
