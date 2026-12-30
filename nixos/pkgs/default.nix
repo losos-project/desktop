@@ -83,6 +83,7 @@ in
   losos-agent-machine = callWithMold ./losos-agent-machine.nix { };
   # The host's way into its service machines: `nmcli` on the host runs in
   # the network machine (docs/network-machine.md).
+  losos-vm = callWithMold ./losos-vm.nix { };
   losos-vm-call = callWithMold ./losos-vm-call.nix { };
   # Runs the OS's own commands as root for an administrator
   # (docs/privileges.md).

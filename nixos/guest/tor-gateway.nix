@@ -1,6 +1,6 @@
 # The Tor gateway schizo mode routes through (docs/schizo-mode.md): a
 # machine whose only job is Tor, built the way Whonix builds its Gateway.
-# It has two network cards. Its uplink, on libvirt's losos-torext network,
+# It has two network cards. Its uplink, on the bridge losos-torext,
 # reaches the internet through whatever holds 10.152.192.1 there, the
 # host's NAT or the network machine's, and only Tor may use it. Its
 # inside card, on losos-tor, holds Whonix's gateway address, 10.152.152.10,

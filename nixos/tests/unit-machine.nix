@@ -1,4 +1,4 @@
-# A machine whose unit runs QEMU without libvirt (service-machine-qemu.nix),
+# A machine of the OS's own, whose unit runs QEMU (service-machine-unit.nix),
 # with the portal machine for one: QEMU is a user of the machine's own, with
 # its folders from virtiofsd, which is the person; no other machine gets its
 # address; and once QEMU has ended, however it did, nothing says that the

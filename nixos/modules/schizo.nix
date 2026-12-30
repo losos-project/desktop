@@ -10,7 +10,7 @@
 #  - drops everything it would send anywhere but to the gateway, to its own
 #    machines and to the network's DHCP server, before NetworkManager has
 #    brought a single link up (the kill switch);
-#  - routes its own connections, and its machines' on libvirt's networks,
+#  - routes its own connections, and its machines' on their network,
 #    to the gateway's inside address, where Tor takes them;
 #  - asks the gateway for every name, through the ad blocker's forwarder
 #    when it runs;
@@ -96,20 +96,14 @@ in
       # The edge to leave Tor through, which whoever chose it writes here
       # (docs/schizo-mode.md, "Through an edge"): read-only in the gateway,
       # and the one directory of the host's it sees besides the store.
-      extraDevices = ''
-        <filesystem type='mount' accessmode='squash'>
-          <source dir='${edge.hostDir}'/>
-          <target dir='${edge.share}'/>
-          <readonly/>
-        </filesystem>
-      '';
+      folders.${edge.share} = edge.hostDir;
       interfaces = [
         {
-          network = uplink.bridge;
+          inherit (uplink) bridge;
           mac = addresses.gateway.uplinkMac;
         }
         {
-          network = inside.bridge;
+          inherit (inside) bridge;
           mac = addresses.gateway.insideMac;
         }
       ];
@@ -117,7 +111,7 @@ in
     # `losos-schizo status` looks for the file, which holds credentials, so
     # only root and QEMU, which reads it for the gateway, may open it. What
     # is made in here gets QEMU's group from the folder.
-    systemd.tmpfiles.rules = [ "d ${edge.hostDir} 2751 root qemu-libvirtd -" ];
+    systemd.tmpfiles.rules = [ "d ${edge.hostDir} 2751 root losos-vm-${name} -" ];
     systemd.services."losos-service-machine-${name}" = lib.recursiveUpdate partOf {
       requires = [ "losos-schizo-network.service" ];
       after = [ "losos-schizo-network.service" ];
