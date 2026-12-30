@@ -124,8 +124,8 @@
       machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")
 
   with subtest("polkit knows an administrator while nscd is away"):
-      # Machines are an administrator's to manage unasked (libvirt.nix).
-      manages = f"pkcheck --action-id org.libvirt.unix.manage --process {alice}"
+      # Machines are an administrator's to manage unasked (machine-keeper-bus.nix).
+      manages = f"pkcheck --action-id org.losos.machines.manage --process {alice}"
       machine.succeed(manages)
       machine.succeed("systemctl stop nscd.service")
       machine.succeed(manages)

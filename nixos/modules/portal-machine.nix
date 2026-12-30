@@ -66,9 +66,7 @@ in
       memory = 768;
       cpus = 2;
       inherit cid;
-      # Nothing it does needs a network, so it has none, and it keeps
-      # nothing, so its unit runs it without libvirt.
-      libvirt = false;
+      # Nothing it does needs a network, so it has none, and it keeps nothing.
       # Who the person is, which the relay writes before it starts it.
       folders.person = "/run/losos-portal/person";
       virtiofs = lib.mapAttrs (tag: _: socket tag) shares;
@@ -124,8 +122,6 @@ in
         losos-portal-relay = {
           description = "Pass portal requests to the portal machine";
           wantedBy = [ "multi-user.target" ];
-          requires = [ "libvirtd.service" ];
-          after = [ "libvirtd.service" ];
           path = [
             config.systemd.package
             pkgs.gnutar

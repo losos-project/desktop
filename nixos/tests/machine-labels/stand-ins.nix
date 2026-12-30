@@ -1,5 +1,5 @@
 # The machine-labels test's helpers (../machine-labels.nix): the definition
-# libvirt would give the hook, and a network namespace that stands in for a machine.
+# a machine's unit gives the hook, and a network namespace that stands in for a machine.
 ''
   def definition(label=None, template=None, port="vnet0", mac=None):
       inside = ""

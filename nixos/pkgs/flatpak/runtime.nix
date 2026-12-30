@@ -3,7 +3,7 @@
 # Inter, the interface font derisk and GPUI look up by name. Nothing here
 # replaces a file of Flathub's.
 #
-# QEMU, libvirt and their helpers are an extension of the freedesktop one,
+# QEMU and its helpers are an extension of the freedesktop one,
 # `machines`, as they are three times its size and few apps run machines.
 # They keep Nix's libc and libraries (relocate.nix) in /usr/store, where the
 # extension is mounted. `links` puts them in the runtime's /usr/bin, and
@@ -16,7 +16,6 @@ let
   malloc = pkgs.callPackage ./hardened-malloc.nix { };
   packages = with pkgs; [
     qemu_kvm
-    libvirt
     swtpm
     dnsmasq
   ];

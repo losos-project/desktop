@@ -8,7 +8,7 @@
 # once: web requests and downloads, checked byte for byte; DNS queries,
 # blocked and not; nmcli through losos-vm-call; schizo mode switched on,
 # which with no Tor gateway here must cut the host off, and off again; and
-# the machine destroyed in the middle of all that, which the host must
+# the machine's QEMU killed in the middle of all that, which the host must
 # start again by itself. The files machine is given a USB drive, mounts it,
 # and the host mounts it for the person at the screen: files are copied in
 # and out and checked, the drive ejected and given back, several at once,
@@ -33,7 +33,7 @@
         ./emulated-guests.nix
         ../modules/network.nix
         ../modules/adblock.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/service-machines.nix
         ../modules/busybox-guests.nix
         ../modules/busybox-host-kernel.nix
@@ -61,6 +61,12 @@
 
       losos.machines.files.idle = 30;
 
+      # The drives the test plugs into the files machine, for its QEMU to open.
+      systemd.tmpfiles.rules = [ "d /var/lib/sticks 0755 losos-vm-sys-files root -" ];
+      systemd.services.losos-service-machine-sys-files.serviceConfig.ReadWritePaths = [
+        "/var/lib/sticks"
+      ];
+
       # The person at the screen, whose drives the files machine's are.
       users.users.alice = {
         isNormalUser = true;
@@ -79,6 +85,7 @@
         pkgs.curl
         pkgs.dosfstools
         pkgs.mtools
+        pkgs.socat
       ];
     };
 
@@ -86,15 +93,14 @@
     ''
       import time
 
-      virsh = "virsh -c qemu:///system"
+      net = "losos-service-machine-sys-net.service"
 
       # What the machines and the host were doing, for a failure's log.
       def diagnose():
           for name in ("sys-net", "sys-files"):
-              print(host.execute(f"tail -n 200 /var/log/libvirt/qemu/{name}-console.log")[1])
-              print(host.execute(f"journalctl -b --no-pager -n 60 -u losos-service-machine-{name} -u losos-service-machine-{name}-watch")[1])
-          print(host.execute(f"{virsh} list --all; ip -br addr; ip route; ip rule; bridge link")[1])
-          print(host.execute("journalctl -b --no-pager -n 80 -u losos-network-links -u losos-passthrough-sys-net -u libvirtd")[1])
+              print(host.execute(f"journalctl -b --no-pager -n 200 -u losos-service-machine-{name}")[1])
+          print(host.execute("ls /run/losos-machines; ip -br addr; ip route; ip rule; bridge link")[1])
+          print(host.execute("journalctl -b --no-pager -n 80 -u losos-network-links -u losos-passthrough-sys-net")[1])
 
       import contextlib
 
@@ -109,10 +115,9 @@
 
       start_all()
       lan.wait_for_unit("web.service")
-      host.wait_for_unit("libvirt-defaults.service")
 
       with step("the network machine starts and the host goes out through it"):
-          host.wait_for_unit("losos-service-machine-sys-net.service", timeout=600)
+          host.wait_for_unit(net, timeout=600)
           # Its link to the host is up once losos-netd has named and
           # addressed it; under emulation the machine takes a while to boot.
           host.wait_until_succeeds("ping -c1 -W2 10.139.0.1", timeout=900)
@@ -157,21 +162,22 @@
               host.succeed("losos-vm-call call net-apply")
               host.wait_until_succeeds("curl -fsS --max-time 5 http://web.lan/", timeout=60)
 
-      with step("the network machine destroyed mid-download comes back by itself"):
+      with step("the network machine killed mid-download comes back by itself"):
           host.succeed("curl -s --max-time 600 -o /tmp/cut http://web.lan/big >/dev/null 2>&1 &")
           time.sleep(2)
-          host.succeed(f"{virsh} destroy sys-net")
-          host.wait_until_succeeds(f"{virsh} domstate sys-net | grep -q running", timeout=60)
+          host.succeed(f"systemctl kill -s KILL {net}")
+          host.wait_until_succeeds(f"test \"$(systemctl show -P NRestarts {net})\" = 1", timeout=60)
+          host.wait_for_unit(net)
           host.wait_until_succeeds("curl -fsS --max-time 10 http://web.lan/", timeout=900)
           got = host.succeed("curl -fsS --max-time 600 http://web.lan/big | sha256sum | cut -d' ' -f1").strip()
           assert got == want, got
     ''
     (import ./service-machines/files.nix)
     ''
-      with step("the next start has the network machine from its unit alone"):
+      with step("the network machine is there again at the next start"):
           host.shutdown()
-          host.wait_for_unit("losos-service-machine-sys-net-watch.service", timeout=900)
-          host.fail("journalctl -b -u libvirt-guests | grep sys-net")
+          host.wait_for_unit(net, timeout=900)
+          host.wait_until_succeeds("curl -fsS --max-time 10 http://web.lan/", timeout=900)
     ''
   ];
 }

@@ -4838,8 +4838,8 @@ name = "losos-files"
 version = "0.1.0"
 dependencies = [
  "losos-filesd",
- "losos-machines",
  "losos-trace",
+ "losos-vm",
  "miette",
  "rustix",
  "serde",
@@ -4893,6 +4893,8 @@ dependencies = [
 name = "losos-gaming"
 version = "0.1.0"
 dependencies = [
+ "losos-machine-keeper",
+ "losos-machines",
  "losos-trace",
  "miette",
  "serde",
@@ -4973,13 +4975,32 @@ dependencies = [
 name = "losos-machine"
 version = "0.1.0"
 dependencies = [
- "losos-libvirt",
+ "losos-machine-keeper",
+ "losos-machines",
  "miette",
  "roxmltree 0.21.3",
  "sha2 0.11.3",
  "tempfile",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "losos-machine-keeper"
+version = "0.1.0"
+dependencies = [
+ "blocking",
+ "losos-machine-leases",
+ "losos-vm",
+ "miette",
+ "roxmltree 0.21.3",
+ "rustix",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tracing",
+ "tracing-subscriber",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -5037,6 +5058,7 @@ dependencies = [
  "losos-device-calls",
  "losos-machines",
  "losos-trace",
+ "losos-vm",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
@@ -5142,6 +5164,16 @@ source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d755
 dependencies = [
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "losos-vm"
+version = "0.1.0"
+dependencies = [
+ "miette",
+ "rustix",
+ "serde_json",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

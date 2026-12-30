@@ -1360,10 +1360,6 @@
     "src/losos-gaming/src/commands/machine.rs": {
       "free-function": 6
     },
-    "src/losos-gaming/src/defined.rs": {
-      "constant": 1,
-      "free-function": 1
-    },
     "src/losos-gaming/src/domain.rs": {
       "constant": 7,
       "free-function": 1,
@@ -1779,9 +1775,6 @@
     "src/losos-machine/src/names.rs": {
       "constant": 4
     },
-    "src/losos-machine/src/store.rs": {
-      "long-doc-comment": 1
-    },
     "src/losos-machine/src/xml/board.rs": {
       "constant": 2
     },
@@ -2017,7 +2010,7 @@
       "long-doc-comment": 1
     },
     "src/losos-peripherals/src/machines.rs": {
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "src/losos-peripherals/src/main.rs": {

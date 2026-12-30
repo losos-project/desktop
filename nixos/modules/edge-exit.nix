@@ -27,7 +27,7 @@ let
   schizoAddresses = import ./schizo-addresses.nix;
   inherit (schizoAddresses) edge;
   # The account, and the copy the network machine reads from the host's
-  # share (network-machine.nix), which only libvirt's QEMU user may read.
+  # share (network-machine.nix), which only that machine's QEMU may read.
   stateDir = "/var/lib/losos-edge";
   account = "${stateDir}/account";
   share = "/run/losos-net";
@@ -67,7 +67,7 @@ let
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       if [ -e ${account} ]; then
-        install -m 0600 -o qemu-libvirtd ${account} ${share}/edge.new
+        install -m 0600 -o losos-vm-sys-net ${account} ${share}/edge.new
         mv ${share}/edge.new ${share}/edge
       else
         rm -f ${share}/edge

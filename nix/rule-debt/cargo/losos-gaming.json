@@ -1,7 +1,4 @@
 {
-  "src/losos-gaming/src/defined.rs": {
-    "inline-test": 1
-  },
   "src/losos-gaming/src/domain.rs": {
     "open-field": 16
   },

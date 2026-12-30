@@ -137,7 +137,7 @@ for cancelled by the person, 2 for ended another way.
 | --- | --- | --- |
 | `handle` | names an object on another bus | `serve` makes its own path, and `Close` crosses as a `close` frame |
 | `parent_window` | names a surface on another display | emptied, so dialogs are separate windows |
-| `app_id` | is only the machine's word | shown after the machine's name, which comes from libvirt |
+| `app_id` | is only the machine's word | shown after the machine's name, which the host knows |
 | `file://` results | name a path the app can't open | FileChooser, Screenshot and Account results are copied in and the URI rewritten |
 | paths in options | could point the dialog anywhere | `current_folder` and `current_file` are dropped, suggested names must be plain |
 | file descriptors (`h`) | can't cross vsock | not carried. The wire format has a signature and bytes, 4 MiB a frame |

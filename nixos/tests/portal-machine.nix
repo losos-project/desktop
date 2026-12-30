@@ -43,7 +43,7 @@
     {
       imports = [
         ./emulated-guests.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/service-machines.nix
         ../modules/busybox-guests.nix
         ../modules/portal-backend.nix
@@ -105,12 +105,16 @@
     };
 
   testScript =
-    builtins.readFile ./qemu-user.py
-    + builtins.readFile ./unit-machine.py
+    builtins.readFile ./unit-machine.py
     + builtins.readFile ./portal-steps.py
     + ''
 
       portal = "losos-service-machine-sys-portal.service"
+
+      # What the app's machine says on its console.
+      def app_says(what, timeout=1500):
+          said = "journalctl -b --no-pager -o cat -u losos-service-machine-app"
+          host.wait_until_succeeds(f"{said} | grep 'PORTAL-TEST {what}'", timeout=timeout)
 
       host.wait_for_unit("losos-portal-relay.service")
       host.wait_until_succeeds("loginctl show-seat seat0 -p ActiveSession --value | grep -q .")
@@ -164,25 +168,25 @@
 
       with step("an app in a machine gets a copy, and its save reaches the host"):
           host.succeed("systemctl start losos-service-machine-app.service")
-          assert qemu_is_unprivileged(host) == 1
+          runs_by_itself(host, "app", 4190)
           # Asked for without `interactive`, and the backend is told to ask alice.
-          host.wait_until_succeeds("grep -q 'PORTAL-TEST screenshot' /var/log/libvirt/qemu/app-console.log", timeout=1500)
+          app_says("screenshot")
           host.succeed("grep -qx 'app: org.example.App interactive True' /home/alice/.portal-test-titles")
-          host.wait_until_succeeds("grep -q 'PORTAL-TEST content: hello from the host' /var/log/libvirt/qemu/app-console.log", timeout=1500)
+          app_says("content: hello from the host")
           host.wait_until_succeeds("grep -q 'saved in the machine' /home/alice/Documents/report.txt", timeout=120)
           # The dialog said which machine asked.
           host.succeed("grep -qx 'app: Open' /home/alice/.portal-test-titles")
-          host.wait_until_succeeds("grep -q 'PORTAL-TEST done' /var/log/libvirt/qemu/app-console.log", timeout=120)
+          app_says("done", timeout=120)
 
       with step("a folder picked for an app in a machine changes on the host as it changes there"):
-          host.wait_until_succeeds("grep -q 'PORTAL-TEST folder: project notes' /var/log/libvirt/qemu/app-console.log", timeout=600)
+          app_says("folder: project notes", timeout=600)
           project = "/home/alice/Documents/project"
           host.wait_until_succeeds(f"grep -q 'edited in the machine' {project}/notes.txt", timeout=120)
           host.wait_until_succeeds(f"grep -q 'made in the machine' {project}/new/file.txt", timeout=120)
           host.wait_until_fails(f"test -e {project}/old.txt", timeout=120)
           # Written as alice, by the relay's helper, not as root.
           host.succeed(f"test $(stat -c %U {project}/new/file.txt) = alice")
-          host.wait_until_succeeds("grep -q 'PORTAL-TEST folder done' /var/log/libvirt/qemu/app-console.log", timeout=120)
+          app_says("folder done", timeout=120)
 
       with step("the portal machine stops once nothing asks"):
           host.succeed("systemctl stop losos-service-machine-app.service")

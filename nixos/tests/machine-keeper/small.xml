@@ -1,0 +1,33 @@
+<domain type='kvm'>
+  <name>small one</name>
+  <metadata>
+    <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
+      <pm:label>red</pm:label>
+    </pm:machine>
+  </metadata>
+  <memory unit='MiB'>128</memory>
+  <vcpu>1</vcpu>
+  <os>
+    <type arch='x86_64' machine='q35'>hvm</type>
+  </os>
+  <features><acpi/><apic/></features>
+  <devices>
+    <disk type='volume' device='disk'>
+      <driver name='qemu' type='qcow2' discard='unmap'/>
+      <source pool='default' volume='small.qcow2'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <interface type='network'>
+      <source network='default'/>
+      <model type='virtio'/>
+    </interface>
+    <channel type='unix'>
+      <target type='virtio' name='org.qemu.guest_agent.0'/>
+    </channel>
+    <graphics type='spice'>
+      <listen type='none'/>
+    </graphics>
+    <video><model type='virtio'/></video>
+    <vsock model='virtio'><cid auto='yes'/></vsock>
+  </devices>
+</domain>

@@ -11,6 +11,7 @@
   curl,
   xorriso,
   coreutils,
+  qemu-utils,
 }:
 
 losos-workspace.member {
@@ -18,11 +19,11 @@ losos-workspace.member {
   version = "0.1.0";
 
   # Which cards can go and the machine's definition, from a made-up sysfs;
-  # no devices, libvirt or root needed.
+  # no devices or root needed.
   doCheck = true;
 
-  # `create --linux` downloads Ubuntu's cloud image, checks its hash and
-  # makes the provisioning CD.
+  # `create --linux` downloads Ubuntu's cloud image, checks its hash,
+  # makes it larger, and makes the provisioning CD.
   nativeBuildInputs = [ makeWrapper ];
   postInstall = ''
     wrapProgram $out/bin/losos-gaming --prefix PATH : ${
@@ -30,6 +31,7 @@ losos-workspace.member {
         curl
         xorriso
         coreutils
+        qemu-utils
       ]
     }
   '';
