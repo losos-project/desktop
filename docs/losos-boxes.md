@@ -71,7 +71,7 @@ The machine does no mDNS of its own
 wouldn't pass the host's NAT anyway, so it browses through the host's resolved,
 which does mDNS on every host network. With `LOSOS_BOXES_RESOLVE=host`,
 `losos-boxes` connects to the host on vsock port 7351 for that. On the host,
-`losos-boxes relay` (`nixos/modules/losos-boxes.nix`) asks libvirt which
+`losos-boxes relay` (`nixos/modules/losos-boxes.nix`) looks up which
 machine has the connection's kernel-stamped vsock address. It passes the
 connection to resolved's Varlink socket only if `losos-machine` recorded that machine's
 template as `losos-boxes`. Varlink's resolve interface only looks things up, so

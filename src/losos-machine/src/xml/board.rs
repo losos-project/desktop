@@ -49,10 +49,7 @@ impl Board {
     /// The host's architecture is not one machines run on.
     pub fn of(spec: &Spec) -> miette::Result<Self> {
         if spec.arch != "x86_64" {
-            return Err(miette!(
-                "libvirt machines on {} are not supported",
-                spec.arch
-            ));
+            return Err(miette!("machines on {} are not supported", spec.arch));
         }
         let firmware = match Self::firmware_of(&spec.source) {
             Firmware::Uefi => UEFI,

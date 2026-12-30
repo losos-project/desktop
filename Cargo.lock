@@ -4959,7 +4959,8 @@ dependencies = [
 name = "losos-machine"
 version = "0.1.0"
 dependencies = [
- "losos-libvirt",
+ "losos-machine-keeper",
+ "losos-machines",
  "miette",
  "roxmltree 0.21.3",
  "sha2 0.11.3",
