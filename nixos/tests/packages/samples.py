@@ -22,10 +22,10 @@ def windows(name, processor=0x8664, flags=0x22, subsystem=2):
     (folder / name).write_bytes(head)
 
 
-def archive(name, *files):
-    with zipfile.ZipFile(folder / name, "w") as package:
+def archive(name, *files, content=b"x"):
+    with zipfile.ZipFile(folder / name, "w", zipfile.ZIP_DEFLATED) as package:
         for file in files:
-            package.writestr(file, b"x")
+            package.writestr(file, content)
 
 
 def installer(name):
@@ -46,6 +46,7 @@ archive("store.msix", "AppxManifest.xml", "app.exe")
 archive("notes.apk", "AndroidManifest.xml", "classes.dex", "resources.arsc")
 archive("parts.xapk", "base.apk", "config.en.apk")
 archive("chess.ipa", "Payload/", "Payload/Chess.app/Info.plist")
+archive("show.ipa", "Payload/Show.app/Info.plist", content=b"<string>AppleTVOS</string>")
 archive("tidy.zip", "Tidy.app/Contents/Info.plist")
 archive("letters.zip", "letter.txt")
 (folder / "tidy.dmg").write_bytes(b"x" * 1536 + b"koly" + bytes(508))
