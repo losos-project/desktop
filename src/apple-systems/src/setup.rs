@@ -72,6 +72,9 @@ impl Setup {
     /// Makes the system's root, and removes the download.
     fn unpack(&self, places: &Places) -> Result<(), String> {
         let failed = || format!("{} could not be unpacked", self.0.name());
+        // A power cut leaves how far an earlier one came, and this one
+        // begins again.
+        let _ = fs::remove_file(places.progress());
         let mut unpacking = Command::new("fwprep")
             .arg("install")
             .args(["-device", self.0.device(), "-firmware"])
