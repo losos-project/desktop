@@ -1,9 +1,11 @@
-//! Runs each Flatpak app in a libkrun machine of its own, through rootless
-//! Podman (docs/app-machines.md).
+//! Runs each Flatpak app apart from the rest of the computer
+//! (docs/flatpak-apps.md, docs/app-machines.md).
 //!
-//! Flatpak and its apps are installed on the host, but no app's code runs
-//! there. [`Flatpak`] is `flatpak` on the host: `flatpak run` starts a
-//! [`Machine`], and in it [`Guest`] runs the app under Flatpak's own sandbox.
+//! [`Flatpak`] is `flatpak` on the host. `flatpak run` opens an app under
+//! Flatpak's own sandbox, within namespaces that [`Inside`] furnishes, and
+//! with less than its permissions ask for. For an app that is to have a
+//! libkrun machine of its own it starts that instead, through rootless
+//! Podman, and in it [`Guest`] runs the app under Flatpak's sandbox.
 //! The app reaches the desktop over a few sockets of the host's, each at a
 //! vsock port of the machine's ([`Port`]): its windows, its part of the
 //! session bus and, if it may, sound.
@@ -14,17 +16,23 @@ mod background;
 mod bridge;
 mod bus;
 mod card;
+mod direct;
 mod documents;
 mod earlier;
+mod environment;
 mod files;
 mod flatpak;
 mod folders;
 mod guest;
 mod hold;
+mod home;
+mod inside;
 mod instance;
+mod limits;
 mod machine;
 mod message;
 mod names;
+mod network;
 mod permissions;
 mod person;
 mod port;
@@ -42,6 +50,7 @@ mod windows;
 
 pub use flatpak::Flatpak;
 pub use guest::Guest;
+pub use inside::Inside;
 pub use port::Port;
 pub use portal::Caller;
 pub use spawner::Spawner;

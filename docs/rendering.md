@@ -45,8 +45,9 @@ A card without a 3D engine, such as a virtual machine's plain display, leaves
 the apps shared memory and Mesa's software drivers. A card that a virtual
 machine has been given is not the desktop's any more: apps draw with the other.
 
-Flatpak apps run in machines of their own, which pass their drawing to the
-card in another way: [The graphics card](app-machines.md#the-graphics-card).
+Flatpak apps draw on the card directly. One in a machine of its own passes its
+drawing to the card in another way:
+[The graphics card](app-machines.md#the-graphics-card).
 
 ## Measured
 
