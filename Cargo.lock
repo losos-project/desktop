@@ -4933,8 +4933,6 @@ name = "losos-login-bridge"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
- "bindgen 0.73.2",
- "libc",
  "losos-trace",
  "miette",
  "nix 0.31.4",
@@ -4945,6 +4943,15 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ureq 2.12.1",
+]
+
+[[package]]
+name = "losos-login-pam"
+version = "0.1.0"
+dependencies = [
+ "bindgen 0.73.2",
+ "libc",
+ "losos-login-bridge",
 ]
 
 [[package]]

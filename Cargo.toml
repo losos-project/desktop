@@ -46,6 +46,7 @@ members = [
     "src/losos-home-disks",
     "src/losos-installer",
     "src/losos-login-bridge",
+    "src/losos-login-pam",
     "src/losos-machine",
     "src/losos-machine-labels",
     "src/losos-netd",
