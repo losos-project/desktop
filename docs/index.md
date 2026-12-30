@@ -21,9 +21,11 @@ machines.
 
 Apps that the image does not carry come from [Flathub](https://flathub.org),
 with [FlatPark](https://flatpark.org) as an alternative, through derisk's
-[Store](store.md). They run in
-[a machine each](app-machines.md), under
-[a stricter sandbox](flatpak-sandbox.md) than Flatpak's own, and their file dialogs run in
+[Store](store.md). They run under
+[Flatpak's sandbox with less than they ask for](flatpak-apps.md), which is
+[stricter](flatpak-sandbox.md) than Flatpak's own, or in
+[a machine each](app-machines.md) if you want that. They
+[ask you](flatpak-folders.md) before they open one of your folders, and their file dialogs run in
 [the portal machine](portal-machine.md). Derisk, its core apps and Danube
 themselves are also published as Flatpaks on [the LosOS remote](flatpak-remote.md),
 on a patched Flathub runtime that outranks Flathub's own.

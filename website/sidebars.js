@@ -56,6 +56,7 @@ module.exports = {
         'skydive',
         'store',
         'flatpak-remote',
+        'flatpak-apps',
         'app-machines',
         'flatpak-sandbox',
         'flatpak-folders',

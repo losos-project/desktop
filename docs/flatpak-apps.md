@@ -1,0 +1,98 @@
+# Flatpak apps
+
+An app from Flathub or FlatPark is someone else's code. Each one runs under
+Flatpak's own sandbox, on this computer's kernel and without a container
+runtime, and gets less than Flatpak would let it have. For an app you trust
+less, there is [a machine of its own](app-machines.md).
+
+The image's `flatpak` command is `losos-app-machine`'s
+(`src/losos-app-machine`), and `nixos/modules/flatpak-apps.nix` puts it in
+the image. Flatpak writes that command into every launcher it makes, so the
+app grid, the terminal, D-Bus and other programs all open an app the same way.
+
+## How an app opens
+
+1. `flatpak run <app>` asks Flatpak what the app may do, with your changes to
+   its permissions applied.
+2. It makes a network, a view of the mounts and shared memory for this run of
+   the app alone (Linux namespaces), as you and without any privileges.
+3. If the app may use the network, it starts `pasta`, which carries what the
+   app sends.
+4. There it runs Flatpak's own `flatpak run`, with options that take away
+   what the table below lists.
+
+Every other `flatpak` command, such as `install` or `list`, is Flatpak's own.
+Pipes, terminals, Ctrl-C and the exit status are those of `flatpak run`. The
+app ends when the launcher does.
+
+## What the app does not get
+
+Whatever an app's permissions say, it has none of the first column:
+
+| Taken | Why | What it has |
+| --- | --- | --- |
+| Your files | they are yours | file dialogs, and the files you open with it |
+| Programs that listen on this computer, such as a local model or a database | many trust whoever connects from the same computer | the internet and your local network, if it may use the network. DNS is 10.0.2.3, forwarded to resolved |
+| Your own sound server, and the sound cards | [the server writes files and opens ports](app-machines.md#sound) | the sound server for apps, if it may use sound |
+| The desktop's X server | its programs read each other's keys and windows | an X server of its own, if it knows X11. Its windows then cross through waypipe, as pixels |
+| Services on the session bus | several start programs or hand out passwords | the portals, notifications, the tray, keeping the screen on and media keys |
+| Services on the system bus | they manage the computer | nothing |
+| `/dev`, KVM, game pads and USB devices | each is a way into the kernel | the graphics card, if it has the permission |
+| Your SSH and GPG agents, smart cards and CUPS | they act as you | the portals for printing and for its secret |
+| The terminal's environment variables | they often have keys and passwords in them | the language, the time zone and what the desktop sets |
+
+`src/losos-app-machine/src/limits.rs` has the options and
+`src/losos-app-machine/src/inside.rs` what is hidden. An option you type
+yourself, such as `flatpak run --device=input <app>`, counts more than these.
+
+## Sandboxes within the app
+
+Chromium's tabs, and what reads pictures for GNOME's apps, run in sandboxes of
+their own, which Flatpak's portal starts for the app with the same options or
+fewer permissions. The portal starts them through this launcher too, which
+puts them into the network and the mounts of the app that asked. So a sandbox
+never reaches more than its app does.
+
+## An app's home folder
+
+An app that asks for your home folder finds one of its own, the folder of its
+data in `~/.var/app/<app>`. If the app ran in a machine before, its home was
+`~/.local/share/losos-app-machine/<app>`. The first time it opens without
+one, what is there is copied over. Nothing that is in the new home already is
+changed, and the old folder stays.
+
+## Apps that wait for you
+
+Most apps take from half a second to some seconds to their first window, and
+nearly all of it is the app's own start. So the desktop opens the Flatpak apps you used last ahead of time, up to four
+of them, one at a time and only while the computer has memory to spare:
+
+1. After you sign in, and again some seconds after you close an app, the
+   desktop runs `flatpak run --ready <app>`. The app starts as always, but
+   the compositor keeps its window to itself.
+2. Once the app has drawn, the desktop freezes its control group: the
+   launcher, the app and all that runs beside it. It takes memory then and no
+   processor time.
+3. When you open the app, the desktop lets it go on and shows the window that
+   is drawn already.
+
+An app does nothing on the network before you open it. With `--ready`, the
+launcher stops `pasta`, which all of the app's traffic goes through, and
+only then lets the app start. The desktop connects to
+`$XDG_RUNTIME_DIR/losos-app-machine/waiting/<app>` when it shows the app, and
+the launcher has `pasta` go on. What the app sent by then waits,
+so an app that needs a server shows itself first and loads after.
+
+The one that waits is thrown away and the app starts anew if it was updated
+or its permissions changed since, or if it is opened another way: with a file,
+with arguments or from a terminal. The desktop ends the ones that wait when
+memory runs short, in low power mode, and when Settings › Desktop › Quick
+apps is off. It also has none if Settings › Privacy does not remember what
+you use, for it goes by the list in `~/.local/state/derisk/used-apps`.
+
+## What this does not stop
+
+The app runs on this computer's kernel, so a hole in the kernel that the app
+can reach leads out of the sandbox. In a machine it would first meet the
+machine's own kernel. An app that uses X11 talks to an X server and to
+waypipe, and those run as you, outside of Flatpak's sandbox.

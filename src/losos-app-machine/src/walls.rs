@@ -9,6 +9,32 @@ use crate::tool::Tools;
 const GUEST_DNS: &str = "10.0.2.3";
 const HOST_DNS: &str = "127.0.0.53";
 
+/// How `pasta` keeps an app from the programs on this computer, and still
+/// has it find the names of servers.
+#[derive(Clone, Copy, Debug)]
+pub struct Resolver;
+
+impl Resolver {
+    pub const fn address() -> &'static str {
+        GUEST_DNS
+    }
+
+    pub const fn options() -> [&'static str; 10] {
+        [
+            "--map-guest-addr",
+            "none",
+            "--map-host-loopback",
+            "none",
+            "--dns",
+            GUEST_DNS,
+            "--dns-forward",
+            GUEST_DNS,
+            "--dns-host",
+            HOST_DNS,
+        ]
+    }
+}
+
 /// What the container has and the machine must not. libkrun shares all of
 /// the container with its machine, which is trusted no more than the app.
 #[derive(Clone, Copy)]
@@ -92,9 +118,7 @@ impl Walls<'_> {
 fn pasta_network(hold: Option<&Path>) -> String {
     let hold = hold.map(|file| format!(",--pid,{}", file.display()));
     let hold = hold.unwrap_or_default();
-    format!(
-        "--network=pasta:--map-guest-addr,none,--map-host-loopback,none,--dns,{GUEST_DNS},--dns-forward,{GUEST_DNS},--dns-host,{HOST_DNS}{hold}"
-    )
+    format!("--network=pasta:{}{hold}", Resolver::options().join(","))
 }
 
 #[cfg(test)]
