@@ -100,8 +100,11 @@ Where the computer has a GPU render node, the container gets `/dev/dri` and
 dockur's `GPU=Y`. macOS then draws with
 [Reims vGPU](https://github.com/steelbrain/reims-vgpu): macOS's own
 `AppleParavirtGPU` driver sends Metal, which the host runs on its GPU
-through Vulkan. Without a render node, QEMU's VMware adapter draws in
-software. Either way, the app server captures each window with
+through Vulkan. Without a render node, or with macOS switched off in
+**Settings > Graphics card**, QEMU's VMware adapter draws in software. The
+switch stands for all of macOS. Podman cannot change the devices of a
+container that is made, so a stopped one is made again before it next starts
+(`nixos/pkgs/macos-app-support-card.nix`), with macOS's disk kept. Either way, the app server captures each window with
 ScreenCaptureKit and encodes it with VideoToolbox, and `app-windows`
 decodes it here through VA-API where it can.
 
