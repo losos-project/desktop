@@ -17,6 +17,14 @@ pub struct App {
     pub megabytes: u64,
 }
 
+impl App {
+    /// Whether its ID is one that Flatpak would have.
+    pub fn is_named(&self) -> bool {
+        let letter = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
+        self.id.len() < 256 && self.id.contains('.') && self.id.chars().all(letter)
+    }
+}
+
 /// Flathub's apps and runtimes, in a folder of their own. Flatpak changes an
 /// installation for one program at a time.
 #[derive(Debug)]
@@ -96,6 +104,20 @@ impl Apps {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_id_has_no_text_in_it() {
+        let named = |id: &str| {
+            let id = id.to_owned();
+            App {
+                id,
+                ..App::default()
+            }
+            .is_named()
+        };
+        assert!(named("com.github.wwmm.easyeffects") && named("org.a-b.C_1"));
+        assert!(!named("") && !named("Paint") && !named("org.a.B\n## C") && !named("a.b](c)"));
+    }
 
     #[test]
     fn sizes_are_flatpaks() {

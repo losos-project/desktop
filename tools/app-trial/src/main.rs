@@ -7,6 +7,7 @@
 
 mod account;
 mod app;
+mod cause;
 mod hardened;
 mod kit;
 mod plan;
@@ -36,10 +37,13 @@ fn run(args: &[&str]) -> Result<(), Failure> {
         }
         ["session", app, out] => Err(session::Session::start(app, out)),
         ["watch", app, out] => session::Watch::over(app, out),
+        ["cause", results, out, tried @ ..] => cause::Cause::pick(Path::new(results), tried)?
+            .map_or(Ok(()), |cause| cause.write(Path::new(out))),
         ["report", results, out] => report::Report::read(Path::new(results))?.write(Path::new(out)),
         _ => Err("usage: app-trial plan POPULAR COUNT JOBS\n\
              \x20      app-trial try KIT WORK ACCOUNTS OUT APP...\n\
-             \x20      app-trial report RESULTS OUT"
+             \x20      app-trial report RESULTS OUT\n\
+             \x20      app-trial cause RESULTS.JSON OUT TRIED..."
             .into()),
     }
 }

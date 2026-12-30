@@ -1,0 +1,5 @@
+All of them open without the hardened allocator (hardened_malloc through
+LD_PRELOAD, see nixos/pkgs/flatpak/runtime.nix). You may only add files to
+nixos/flatpak-exceptions/flathub/, one for each app that has to do without it.
+Add one only where the output shows that the allocator is the reason: an abort
+in it, a second allocator, or a bug in how the app uses memory.
