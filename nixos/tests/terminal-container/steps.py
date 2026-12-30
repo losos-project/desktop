@@ -116,20 +116,15 @@ with subtest("it ends when nothing runs in it"):
 
 with subtest("derisk's terminal opens in it, and so do windows"):
     machine.succeed("udevadm settle", "systemctl start cage-tty1")
-    machine.wait_until_succeeds(
-        "journalctl -t cage --grep 'drawing in software'", timeout=900
-    )
-    machine.wait_until_succeeds(
-        "test -S /run/user/1000/losos-terminal/windows", timeout=300
-    )
+    # `script` is what the container's shell has its terminal from.
+    machine.wait_until_succeeds("pgrep -u alice -x script", timeout=900)
+    machine.succeed("test -S /run/user/1000/losos-terminal/windows")
     machine.sleep(5)
-    machine.send_chars(
-        "tty > Projects/tty; readlink /proc/self/ns/net >> Projects/tty\n"
-    )
-    machine.wait_until_succeeds(f"test $(wc -l < {home}/Projects/tty) = 2", timeout=300)
+    machine.send_chars("(tty; readlink /proc/self/ns/net) > ~/Projects/tty\n")
+    machine.wait_until_succeeds(f"grep -q net: {home}/Projects/tty", timeout=300)
     said = machine.succeed(f"cat {home}/Projects/tty")
     assert "/dev/pts/0" in said and network not in said, said
-    machine.send_chars("wayland-info > Projects/display\n")
+    machine.send_chars("wayland-info > ~/Projects/display\n")
     machine.wait_until_succeeds(
         f"grep -q wl_compositor {home}/Projects/display", timeout=300
     )

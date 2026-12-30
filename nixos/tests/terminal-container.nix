@@ -4,7 +4,8 @@
 #
 # `teller` stands in for a command of the computer's and says where it runs. A
 # stand-in for the portal backend answers (folder-answers.py), because the
-# portal machine needs KVM. cage stands in for derisk's compositor.
+# portal machine needs KVM. sway, in cage, stands in for derisk's compositor:
+# cage itself has no wp_security_context_v1, which windows from inside need.
 {
   name = "losos-desktop-terminal-container";
 
@@ -38,6 +39,7 @@
         systemctl --user stop losos-terminal.service
         exec derisk-terminal --renderer software
       '';
+      desktop = pkgs.writeText "sway.conf" "exec ${start}";
     in
     {
       imports = [ ../modules/terminal-container.nix ];
@@ -74,7 +76,7 @@
       services.cage = {
         enable = true;
         user = "alice";
-        program = "${start}";
+        program = "${pkgs.sway-unwrapped}/bin/sway --config ${desktop}";
         environment.WLR_RENDERER = "pixman";
       };
       # The test starts it, once the container was tried without a display.
@@ -85,6 +87,7 @@
         virtualHosts.localhost = { };
       };
       hardware.graphics.enable = true;
+      fonts.packages = [ pkgs.nerd-fonts.hack ];
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
       virtualisation.memorySize = 2048;
     };
