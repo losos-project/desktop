@@ -1,0 +1,84 @@
+/* What a Flatpak app is let do, one line for each thing it tries: "ok", or
+ * the error it gets (flatpak-sandbox.nix). An argument is the name of an
+ * abstract socket of the host's to try. */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <sys/un.h>
+#include <termios.h>
+#include <unistd.h>
+
+#include <linux/netlink.h>
+
+static void say(const char *what, long result) {
+  printf("%s=%s\n", what, result >= 0 ? "ok" : strerror(errno));
+}
+
+/* Every pointer is null, so a call that does get through does nothing. */
+static void call(const char *what, long number) {
+  say(what, syscall(number, -1, 0, 0, 0, 0, 0));
+}
+
+static void open_socket(const char *what, int family, int type, int protocol) {
+  int fd = socket(family, type | SOCK_CLOEXEC, protocol);
+  say(what, fd);
+  if (fd >= 0)
+    close(fd);
+}
+
+/* A socket of its own, then one that something else listens on. */
+static void abstract_socket(const char *what, const char *name, int listens) {
+  struct sockaddr_un address = {.sun_family = AF_UNIX};
+  socklen_t size = offsetof(struct sockaddr_un, sun_path) + 1 + strlen(name);
+  int server = socket(AF_UNIX, SOCK_STREAM, 0);
+  int client = socket(AF_UNIX, SOCK_STREAM, 0);
+
+  strncpy(address.sun_path + 1, name, sizeof address.sun_path - 2);
+  if (listens && (bind(server, (void *)&address, size) || listen(server, 1)))
+    say("bind", -1);
+  say(what, connect(client, (void *)&address, size));
+  close(client);
+  close(server);
+}
+
+int main(int argc, char **argv) {
+  int discipline = 0;
+
+  call("io_uring_setup", SYS_io_uring_setup);
+  call("io_uring_enter", SYS_io_uring_enter);
+  call("io_uring_register", SYS_io_uring_register);
+  call("userfaultfd", SYS_userfaultfd);
+  call("bpf", SYS_bpf);
+  call("fanotify_init", SYS_fanotify_init);
+  call("open_by_handle_at", SYS_open_by_handle_at);
+  call("open_tree_attr", 467);
+  call("process_vm_readv", SYS_process_vm_readv);
+  call("process_vm_writev", SYS_process_vm_writev);
+  call("pidfd_getfd", SYS_pidfd_getfd);
+  call("ptrace", SYS_ptrace);
+  say("line_discipline", ioctl(open("/dev/ptmx", O_RDWR | O_NOCTTY), TIOCSETD, &discipline));
+
+  open_socket("tcp", AF_INET, SOCK_STREAM, 0);
+  open_socket("tcp_named", AF_INET6, SOCK_STREAM, IPPROTO_TCP);
+  open_socket("udp", AF_INET6, SOCK_DGRAM, 0);
+  open_socket("sctp", AF_INET, SOCK_STREAM, IPPROTO_SCTP);
+  open_socket("sctp_unnamed", AF_INET6, SOCK_SEQPACKET, 0);
+  open_socket("udplite", AF_INET, SOCK_DGRAM, 136);
+  open_socket("netlink_route", AF_NETLINK, SOCK_RAW, NETLINK_ROUTE);
+  open_socket("netlink_uevent", AF_NETLINK, SOCK_RAW, NETLINK_KOBJECT_UEVENT);
+  open_socket("netlink_netfilter", AF_NETLINK, SOCK_RAW, NETLINK_NETFILTER);
+  open_socket("netlink_sockets", AF_NETLINK, SOCK_RAW, NETLINK_SOCK_DIAG);
+  open_socket("vsock", AF_VSOCK, SOCK_STREAM, 0);
+
+  abstract_socket("own_abstract", "losos-probe", 1);
+  if (argc > 1)
+    abstract_socket("host_abstract", argv[1], 0);
+  return 0;
+}

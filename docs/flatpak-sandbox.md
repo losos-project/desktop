@@ -1,0 +1,121 @@
+# The Flatpak sandbox
+
+Flatpak runs each app in a sandbox made with
+[bubblewrap](https://github.com/containers/bubblewrap). It uses the host's
+kernel, so what the app may ask of that kernel matters, and so do the
+permissions the app was published with. This image tightens both, for every
+app, without a setting to turn on. An app gets the sandbox wherever Flatpak
+runs it: on the host, or in [a machine of its own](app-machines.md).
+
+`nixos/pkgs/flatpak-hardened.nix` builds Flatpak with
+`nixos/patches/flatpak-sandbox.patch`, and
+`nixos/modules/flatpak-sandbox.nix` has the permissions and the limits.
+
+## The version
+
+The image has Flatpak 1.18.6 while nixpkgs has an older one. 1.18.6 closes a
+way out of the sandbox through Flatpak's own portal
+([CVE-2026-133845](https://github.com/flatpak/flatpak/security/advisories/GHSA-5jrj-948r-2wx6))
+and one to a file that runs as root
+([CVE-2026-133842](https://github.com/flatpak/flatpak/security/advisories/GHSA-p4mw-6jfq-r82r)).
+Once nixpkgs has it, evaluating the image says so, and the version can go
+from `flatpak-hardened.nix`.
+
+## System calls
+
+Flatpak refuses a list of system calls. The patch adds these, which apps do
+without and which kernel exploits have often used:
+
+| Refused | What it is for |
+| --- | --- |
+| `io_uring_setup`, `io_uring_enter`, `io_uring_register` | input and output in batches, past the rules on single calls |
+| `userfaultfd` | a program that handles its own page faults, used to stop the kernel half way |
+| `bpf` | loading programs into the kernel |
+| `fanotify_init`, `open_by_handle_at` | watching and opening files without their path |
+| `open_tree_attr`, `quotactl_fd`, `set_mempolicy_home_node` | newer forms of calls Flatpak refuses already |
+| `ioctl` with `TIOCSETD` | loading a terminal driver |
+| `process_vm_readv`, `process_vm_writev`, `pidfd_getfd` | reading another program's memory and open files |
+
+An app gets the last row back with Flatpak's `--devel` or `--allow=devel`,
+as it does `ptrace`. `io_uring` and `userfaultfd` say that the kernel does
+not have them, which programs handle by doing without.
+
+## Sockets
+
+An app with the network has TCP, UDP, ICMP and Multipath TCP. Other
+protocols, such as SCTP, DCCP and UDP-Lite, would load kernel modules few
+people use. Of the kernel's own sockets, an app has the ones that list
+network interfaces and devices, and not the firewall's or the one that lists
+every program's connections.
+
+An app with the network also shares the host's abstract sockets. These have
+no file, so no folder permission keeps anyone out. Flatpak now starts the
+sandbox under a [Landlock](https://docs.kernel.org/userspace-api/landlock.html)
+rule that lets an app connect only to the abstract sockets its own sandbox
+made. If the kernel has Landlock and the rule cannot be set, the app does not
+start.
+
+X11 has an abstract socket too, and an X11 app that is refused there does not
+try the other one. So Xwayland does not make it in this image
+(`nixos/pkgs/default.nix`).
+
+## Permissions
+
+`/etc/flatpak/overrides/global` changes what every app asks for. Flatpak
+reads that folder only here: the patch adds it, below the overrides of the
+computer and of the person.
+
+- **Files.** No app sees your files, whatever it asks for. It has files you
+  open with it or pick in a file dialog, and
+  [asks you](flatpak-folders.md) before it opens one of your folders. Its home
+  folder is `~/.var/app/<app>`, so what it writes there stays, out of your
+  way.
+- **The buses.** An app talks to the services its permissions name, and never
+  to the whole session or system bus.
+- **Ways out.** `org.freedesktop.Flatpak` starts programs on the host,
+  `org.freedesktop.systemd1` does so too, `org.freedesktop.secrets` has every
+  app's passwords, and `org.freedesktop.impl.portal.PermissionStore` has the
+  answers you gave. No app gets any of them. Apps keep passwords with a key
+  from the secret portal instead.
+- **Keys.** The SSH and GnuPG agents are out of reach.
+
+Some apps need some of it, such as the desktop's own file manager. The image
+gives it to them in `/etc/flatpak/overrides/<remote>/<app>`, which counts for
+an app from the computer's remote of that name. For an app you installed only
+for yourself, your remote has to have the same address too. An app by the same
+ID from elsewhere gets nothing from it.
+
+What you give one app wins over this:
+
+```bash
+flatpak override --user --filesystem=xdg-music org.example.Player   # your music
+flatpak override --user --filesystem=home org.example.Editor        # all your files
+flatpak override --user --reset org.example.Editor                  # back to the above
+```
+
+## Limits
+
+An app may have 8192 processes and threads. Above three quarters of the
+memory the kernel slows the app down and takes memory back from it, before the
+computer runs out.
+
+## What it does not do
+
+- The app and the host share a kernel. A hole in a system call that apps need
+  is still a way out, which [a machine](app-machines.md) is not.
+- An app with Flatpak's `multiarch` permission, such as Steam or Wine, runs
+  32-bit code, and Flatpak cannot apply the rules on sockets to it. The rules
+  on the other system calls hold.
+- Landlock has no part in files. Bubblewrap mounts the folders an app has, and
+  a program under Landlock's file rules may not mount anything. The rules
+  would also only repeat the list of folders.
+- There is no AppArmor or SELinux profile. The sandbox has the app's mounts,
+  processes and permissions already, and one profile for all apps would have
+  to allow what any of them needs.
+- An app that you let draw on the graphics card reaches the card's driver.
+
+## Testing
+
+`nixos/tests/flatpak-sandbox.nix` installs a small app that asks for the
+network, your home folder and the session bus, and checks each rule above
+from inside it.

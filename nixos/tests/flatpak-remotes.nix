@@ -11,6 +11,7 @@
     { pkgs, ... }:
     {
       imports = [ ../modules/flatpak.nix ];
+      nixpkgs.overlays = [ (import ../pkgs) ];
       xdg.portal = {
         enable = true;
         extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
