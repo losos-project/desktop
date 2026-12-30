@@ -145,6 +145,8 @@ in
       "calculator"
       "editor"
       "files"
+      "ios"
+      "ipados"
       "machines"
       "macos"
       "monitor"
@@ -152,6 +154,7 @@ in
       "store"
       "terminal"
       "viewer"
+      "watchos"
       "windows"
     ];
     description = ''
