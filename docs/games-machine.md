@@ -110,7 +110,7 @@ hash pinned in the program, grows its disk to 256 GiB and attaches a
 provisioning CD. `start` boots it. Ubuntu then sets itself up, which takes a
 while: the signed kernel, the Vulkan and GL drivers in both widths for Proton,
 a session on the card's screen, Epic's launcher from Epic, and the boot options
-above. The machine powers off when it is done. `virt-viewer gaming` shows its
+above. The machine powers off when it is done. The Machines app shows its
 progress, and `/var/log/losos-gaming-provision.log` in the machine has the log.
 
 ```console
