@@ -6,9 +6,9 @@
 # commit the desktop's `losos` client is built from (nixos/pkgs/losos-pin.nix,
 # `losos.box`), so a change on either side that breaks the other shows up
 # here: the announcement, the setup routes, the terminal envelope, LosOS
-# Cloud and LosOS Git, all as the box serves them.
+# Cloud and LosOS Repos, all as the box serves them.
 #
-# `box` is that box: lososd, LosOS Login, LosOS Cloud and LosOS Git behind
+# `box` is that box: lososd, LosOS Login, LosOS Cloud and LosOS Repos behind
 # the front nginx, announcing itself through resolved as
 # modules/configuration.nix makes every box do. It is claimed by `matus`, as
 # the setup wizard would. `desktop` is a person's session with the backups
@@ -21,31 +21,38 @@
 #   * pins the box's certificate for the backups and signs in to LosOS
 #     Cloud with matus's LosOS Login password, the fallback;
 #   * signs the backups in through LosOS Login with a device code, which
-#     matus approves on LosOS Login's consent page in a browser, and gets
-#     a LosOS Cloud app password and a LosOS Git token of the desktop's;
+#     matus approves on LosOS Login's page in a browser, and gets
+#     a LosOS Cloud app password and a LosOS Repos token of the desktop's;
 #   * backs a home up to both: files to LosOS Cloud, a repository to LosOS
-#     Git.
+#     Repos.
 #
 # Not the whole image, only what the desktop side needs, so it boots the
 # test driver's kernel and runs without KVM too, slowly.
-{ hostPkgs, ... }:
+#
+# Both machines run on the nixpkgs the box's tree locks, which is what its
+# modules are written for and its programs are built with. The desktop's own
+# programs are the ones the OS ships, built with this repository's nixpkgs.
+{ pkgs }:
 
 let
+  desktopPkgs = pkgs.extend (import ../pkgs);
   # The box's tree at the pinned commit. Imported, not only built: its
   # modules are this test's box.
-  src = (hostPkgs.callPackage ../pkgs/losos.nix { }).box;
-  lososPkgs = import ./losos-box-packages.nix { inherit hostPkgs src; };
+  src = desktopPkgs.losos.box;
+  boxPkgs = import (builtins.fetchTree (builtins.fromJSON (builtins.readFile "${src}/flake.lock"))
+    .nodes.nixpkgs.locked) { inherit (pkgs.stdenv.hostPlatform) system; };
+  lososPkgs = import "${src}/nix/packages.nix" { pkgs = boxPkgs; };
 
   password = "Correct-Horse-Battery-9";
 
   # The admin pages are not what this test reads, and building them builds
   # the Lab's Bevy canvas for wasm32. LosOS Login only needs them present.
-  adminUi = hostPkgs.writeTextDir "index.html" "admin pages";
+  adminUi = boxPkgs.writeTextDir "index.html" "admin pages";
 in
-{
+boxPkgs.testers.runNixOSTest {
   name = "losos-desktop-losos-box";
 
-  # The desktop's packages come from the OS's overlay.
+  # The desktop's packages come from an overlay.
   node.pkgsReadOnly = false;
 
   nodes.box =
@@ -60,7 +67,7 @@ in
         "${src}/modules/daemon.nix"
         "${src}/modules/identity.nix"
         "${src}/modules/cloud.nix"
-        "${src}/modules/git.nix"
+        "${src}/modules/repos.nix"
         "${src}/modules/config-repo.nix"
       ];
       losos = {
@@ -83,7 +90,7 @@ in
       };
     };
 
-  nodes.desktop = import ./losos-box/desktop.nix { inherit src; };
+  nodes.desktop = import ./losos-box/desktop.nix { inherit src desktopPkgs; };
 
   testScript = ''
     import json
@@ -101,16 +108,16 @@ in
         return desktop.succeed(full) if check else desktop.execute(full)
 
     def approve(link, client):
-        """Approves a device code on LosOS Login's consent page, as matus."""
-        assert link.startswith(f"{URL}/auth/consent/openid/device-authorization?user_code="), link
+        """Approves a device code on LosOS Login's page for one, as matus."""
+        assert link.startswith(f"{URL}/auth/device?user_code="), link
         name = client.lower().replace(" ", "-")
         shot = {
             "name": name,
             "path": link[len(URL):],
-            "waitFor": {"text": client},
+            "waitFor": {"selector": f"p:has-text('{client} wants to act as you')"},
             "steps": [
-                {"click": {"selector": "button:has-text('Accept')"}},
-                {"waitText": "Consent has been accepted and processed"},
+                {"click": {"selector": "button:has-text('Allow')"}},
+                {"waitText": "Access allowed"},
             ],
         }
         plan = json.dumps({"width": 1280, "height": 800, "shots": [shot]})
@@ -141,12 +148,10 @@ in
         )
         body, code = out.rsplit("\n", 1)
         assert code == "200", (code, body)
-        box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
         box.wait_for_unit("losos-cloud.service")
-        box.wait_for_unit("losos-git.service")
+        box.wait_for_unit("losos-repos.service")
 
     with subtest("losos-boxes finds the box by its announcement"):
         found = desktop.wait_until_succeeds(

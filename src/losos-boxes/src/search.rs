@@ -8,12 +8,13 @@ use serde_json::{json, Value};
 pub const SEARCH_LIMIT: usize = 5;
 
 /// The two searches inside a box's files that `losos-boxes search` makes:
-/// LosOS Cloud's files and LosOS Git's repositories, the paths
+/// LosOS Cloud's files and LosOS Repos' repositories, the paths
 /// `losos call GET` takes.
 #[must_use]
 pub fn text_paths(text: &str) -> [(&'static str, String); 2] {
     let q = encode(text);
-    ["cloud", "git"].map(|app| (app, format!("/api/{app}/text?q={q}&limit={SEARCH_LIMIT}")))
+    [("cloud", "cloud"), ("git", "repos")]
+        .map(|(app, route)| (app, format!("/api/{route}/text?q={q}&limit={SEARCH_LIMIT}")))
 }
 
 /// `text` as one URL component: everything but RFC 3986's unreserved
@@ -96,7 +97,7 @@ pub fn text_hits(base: &str, app: &str, answer: &Value) -> Vec<Value> {
                     (
                         format!("{owner}/{repo}"),
                         format!(
-                            "{base}/git/{owner}/{repo}/src/branch/{}/{}#L{line}",
+                            "{base}/repos/{owner}/{repo}/src/branch/{}/{}#L{line}",
                             segments(branch),
                             segments(path)
                         ),
@@ -116,7 +117,7 @@ pub fn text_hits(base: &str, app: &str, answer: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// An owner's or a repository's name as LosOS Git allows it, which is what
+/// An owner's or a repository's name as LosOS Repos allows it, which is what
 /// goes into a link unescaped.
 fn is_git_name(name: &str) -> bool {
     name.bytes()

@@ -9,7 +9,7 @@
 //!
 //! The token LosOS Login then hands out is good for ten minutes and for one
 //! request: `POST /api/devices/backups`, where lososd makes this computer a
-//! LosOS Cloud app password and a LosOS Git token of the person's own. Those
+//! LosOS Cloud app password and a LosOS Repos token of the person's own. Those
 //! are what the runs use, as after a sign-in with a password; the LosOS
 //! Login token is dropped.
 

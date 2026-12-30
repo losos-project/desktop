@@ -6,7 +6,7 @@
 //!     losos-backup choose BOX             # pin BOX's certificate, print its fingerprint
 //!     losos-backup sign-in box            # both, through LosOS Login; prints the link and code
 //!     losos-backup sign-in cloud NAME     # the password on stdin
-//!     losos-backup sign-in git            # a LosOS Git token on stdin
+//!     losos-backup sign-in git            # a LosOS Repos token on stdin
 //!     losos-backup sign-out cloud|git
 //!     losos-backup on|off
 //!     losos-backup every HOURS            # how long between backups, 1 to 168

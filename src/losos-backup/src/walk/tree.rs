@@ -22,7 +22,7 @@ pub struct Link {
     pub target: String,
 }
 
-/// A repository for LosOS Git.
+/// A repository for LosOS Repos.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Repo {
     /// Where it is.
@@ -40,7 +40,7 @@ pub struct Tree {
     pub files: Vec<File>,
     /// Directories holding them, relative to the home, parents first.
     pub dirs: Vec<String>,
-    /// Repositories for LosOS Git.
+    /// Repositories for LosOS Repos.
     pub repos: Vec<Repo>,
     /// Symbolic links, in walk order.
     pub links: Vec<Link>,

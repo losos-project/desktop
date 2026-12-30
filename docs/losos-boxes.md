@@ -1,7 +1,7 @@
 # LosOS boxes
 
 A [LosOS](https://losos.dasmat.us) box is the project's home server: a mini-PC
-running Nextcloud and Forgejo, with no SSH and no shell, managed from its admin
+running LosOS Cloud and LosOS Repos, with no SSH and no shell, managed from its admin
 pages in a browser or from `losos`, its terminal client. LosOS Desktop finds
 boxes on the local network and offers each one on the desktop.
 
@@ -131,7 +131,7 @@ nothing stops a machine from connecting to a box address it already knows.
 ## In the command palette
 
 derisk's command palette also searches the files of the boxes `losos` is signed
-in to: LosOS Cloud files and the default branches of LosOS Git repositories, as
+in to: LosOS Cloud files and the default branches of LosOS Repos repositories, as
 the box's own palette does. Each match is a row with the file name, its folder
 or repository, and the words around the match, such as
 `budget.md  mattbox · LosOS Cloud › Documents · the rent is due`. A cloud file
@@ -139,7 +139,7 @@ opens its folder in LosOS Cloud, and a Git match opens the file at that line,
 both in the default browser.
 
 `losos-boxes search <text>` runs `losos hosts`, then `losos call GET
-/api/cloud/text` and `/api/git/text` on up to three boxes in parallel, and
+/api/cloud/text` and `/api/repos/text` on up to three boxes in parallel, and
 prints the rows as JSON. It runs in the LosOS boxes machine, where
 `losos` and its tokens are: derisk runs `losos-boxes-search` there through the
 guest agent, as the machine's user on that user's bus. derisk searches only
@@ -148,7 +148,7 @@ while the machine is running and never starts it for a search.
 A search never prompts. Asking a locked keyring for tokens would pop up a
 password window, so while the keyring is locked the search finds nothing. It
 also finds nothing on a box that doesn't answer, has search off, or runs no
-LosOS Git. derisk searches once you have typed three characters, one search at
+LosOS Repos. derisk searches once you have typed three characters, one search at
 a time.
 
 ## The terminal client
@@ -185,18 +185,20 @@ after your own entries, so a gpg installed in your profile wins.
 ## How it is built
 
 `nixos/pkgs/losos.nix` builds the `losos` crate from `github.com/dasmatus/losos`
-at `admin-ui/tui`, at a pinned commit, with the same `cargoHash` as that
-repository's `.#losos`. Its build script reads the admin UI's catalogue,
-palette, pane keywords and the salmon colour, and it links the envelope crate
-in `backend/access`. A sparse checkout fetches only those directories, about
-3 MB of a 400 MB tree, which is why it is a `fetchgit` pin and not a flake
-input ([What this trusts from outside](trust.md)).
+at `admin-ui/tui`, at a pinned commit. That repository is one Cargo workspace
+with one `Cargo.lock`, and cargo reads every member before it builds one, so a
+sparse checkout fetches all of the workspace's crates and the files the
+client's build script reads: the admin UI's catalogue, palette, pane keywords
+and page blocks, and the salmon colour. It leaves out the handbook, the
+screenshots and the admin UI, most of a 400 MB tree, which is why it is a
+`fetchgit` pin and not a flake input
+([What this trusts from outside](trust.md)).
 
 The commit and hashes are in `nixos/pkgs/losos-pin.nix`. On every release tag,
 the LosOS repository's `desktop-pin` workflow opens a pull request here that
 points the file at the tag with all the hashes, so nobody edits them by hand.
 To pin another commit, run that repository's
-`.github/scripts/desktop-pin.sh <tag> <checkout of this repository>`, or set
+`.github/scripts/desktop-pin.ts <tag> <checkout of this repository>`, or set
 `rev` and let a build report each hash. The client's own tests, a mock box and
 edge over TLS and a pseudo terminal, run in the LosOS repository's CI.
 
@@ -208,7 +210,7 @@ builds it with its unit tests. Three VM tests cover it:
   resolved and no Avahi. The desktop lists both, writes their entries, and
   drops the first one's entry when it leaves the network.
 - `nixos/tests/losos-box.nix` boots a real box from the pinned commit's modules,
-  with lososd, LosOS Login, LosOS Cloud and LosOS Git, claimed as the setup
+  with lososd, LosOS Login, LosOS Cloud and LosOS Repos, claimed as the setup
   wizard claims it. The desktop finds it, signs `losos` in with a token for the
   box's install key, reads the box's state through the encrypted envelope, pins
   its certificate, signs backups in through LosOS Login with a browser-approved

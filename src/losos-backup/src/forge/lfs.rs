@@ -57,13 +57,9 @@ impl Forge<'_> {
                     "transfers": ["basic"],
                     "objects": request,
                 })) {
-                Ok(answer) => answer.into_json()?,
-                // Forgejo without LFS_START_SERVER has no such endpoint.
-                Err(ureq::Error::Status(404 | 501, _)) => {
-                    return Err(Error::new(
-                        "its Git LFS files were not pushed: LosOS Git has LFS turned off",
-                    ))
-                }
+                // LosOS Repos keeps no LFS objects: its pages answer there.
+                Ok(answer) => answer.into_json().map_err(|_| Self::no_lfs())?,
+                Err(ureq::Error::Status(404 | 405 | 501, _)) => return Err(Self::no_lfs()),
                 Err(e) => return Err(e.into()),
             };
             let responses = match_lfs_objects(&answer, chunk)?;
@@ -96,6 +92,11 @@ impl Forge<'_> {
             }
         }
         Ok(())
+    }
+
+    /// What the report says of a box without an LFS endpoint.
+    fn no_lfs() -> Error {
+        Error::new("its Git LFS files were not pushed: LosOS Repos does not take them")
     }
 }
 
