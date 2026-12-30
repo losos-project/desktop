@@ -89,10 +89,19 @@ impl Apps {
 
     pub fn install(&self, id: &str) -> Result<App, Failure> {
         let _one = self.one.lock().map_err(|_| "another app's thread failed")?;
-        let mut install = self.flatpak(&["install", "-y", "--noninteractive", "flathub", id]);
-        // Flathub's server refuses a download now and then.
-        if Program::output(&mut install).is_err() {
-            Program::output(&mut install)?;
+        let install = |name: &str| {
+            Program::output(&mut self.flatpak(&[
+                "install",
+                "-y",
+                "--noninteractive",
+                "flathub",
+                name,
+            ]))
+        };
+        // Flathub's server refuses a download now and then, and an app that is
+        // there in several branches, as Wine is, needs its whole name.
+        if install(id).is_err() {
+            install(&self.newest(id)?)?;
         }
         let info = Program::text(self.flatpak(&["info", id]).env("LC_ALL", "C.UTF-8"))?;
         let field = |name: &str| {
@@ -105,8 +114,22 @@ impl Apps {
             version: field("Version"),
             commit: field("Commit"),
             runtime: field("Runtime"),
-            megabytes: Self::megabytes(&field("Installed")),
+            megabytes: Self::megabytes(&field("Installed Size")),
         })
+    }
+
+    /// The app with its newest branch.
+    fn newest(&self, id: &str) -> Result<String, Failure> {
+        let columns = "--columns=application,branch";
+        let all = Program::text(&mut self.flatpak(&["remote-ls", "--app", columns, "flathub"]))?;
+        Self::newest_of(&all, id).ok_or_else(|| format!("Flathub has no {id}").into())
+    }
+
+    /// Branches are named by a date, as `stable-26.08`, or just `stable`.
+    fn newest_of(all: &str, id: &str) -> Option<String> {
+        let lines = all.lines().map(str::split_whitespace);
+        let branches = lines.filter_map(|mut line| (line.next()? == id).then(|| line.next())?);
+        Some(format!("app/{id}//{}", branches.max()?))
     }
 
     /// The runtimes stay, for the next app on them.
