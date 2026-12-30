@@ -23,8 +23,6 @@ window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($
 until_window() { for _ in $(seq 3000); do if window; then return 0; fi; sleep 0.01; done; return 1; }
 closes() { swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null && wait "$1" || wrong "it ended badly: $?"; }
 
-# What nixos/modules/flatpak-sandbox.nix has for every app.
-flatpak --user override --nofilesystem=host:reset --persist=.
 # What the app kept when it ran in a machine.
 old=$HOME/.local/share/losos-app-machine/$app
 mkdir -p "$old/.config-of-old" && echo kept > "$old/.config-of-old/a"
@@ -94,5 +92,4 @@ fi
 left=$(ls "$XDG_RUNTIME_DIR/losos-app-machine" | grep -c '^[0-9]' || true)
 [ "$left" = 0 ] && ok "nothing is left behind" || wrong "$left folders are left behind"
 "$here/probe" direct || status=1
-flatpak --user override --reset
 exit "$status"
