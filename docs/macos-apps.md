@@ -57,11 +57,20 @@ downloads, and **Show screen** opens macOS's screen again
 ([how it knows](windows-apps.md#its-progress)).
 
 If macOS shows a crossed-out circle with `support.apple.com/mac/startup`, its
-kernel cannot use the disk it starts from. The app then says so instead of
-**Setting up**, and **Try again** restarts macOS. `losos-app-support` knows
+kernel has not found the disk it starts from in time. It goes on looking
+behind the sign, so the app says that this can take minutes and leaves macOS
+alone. Once the sign has been up for half an hour, the app says that the setup
+did not finish, and **Try again** restarts macOS. `losos-app-support` knows
 the sign from a picture of macOS's screen, which it asks QEMU for and keeps
-in memory only. This has been seen where LosOS itself runs in a virtual
-machine, which the makers of dockur/macos advise against.
+in memory only.
+
+This has been seen where LosOS itself runs in a virtual machine, which the
+makers of dockur/macos advise against. macOS keeps time by the processor's
+clock (TSC) and takes its speed from QEMU. QEMU tells it only for a clock that
+is marked as steady (`invtsc`), which a virtual machine seldom gets. LosOS
+then gives QEMU the speed itself, in dockur's `CPU_FLAGS`
+(`nixos/pkgs/macos-app-support-card.nix`). In libvirt and virt-manager,
+`<cpu mode="host-passthrough" migratable="off"/>` passes the mark on too.
 
 When the Setup Assistant is done, one command in macOS's Terminal
 installs the app server:

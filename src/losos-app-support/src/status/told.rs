@@ -39,8 +39,8 @@ impl Observed {
             (Container::Stuck, _) => Status::new(
                 State::Failed,
                 format!(
-                    "{name} stopped while it was starting: it cannot use the disk it \
-                     starts from. Try again restarts it."
+                    "{name} has looked for the disk it starts from for half an hour \
+                     and not found it. Try again restarts it."
                 ),
             ),
             (Container::Missing, Unit::Active) => self.pulling(guest),
@@ -48,6 +48,10 @@ impl Observed {
             (Container::Says(message), _) if self.set_up => {
                 Status::new(State::Starting, message.text.clone())
             }
+            (Container::Seeking, _) if self.set_up => {
+                Status::new(State::Starting, Self::seeking(name))
+            }
+            (Container::Seeking, _) => Status::at(guest, Stage::Install, Self::seeking(name), None),
             (Container::Up, _) if self.set_up => {
                 Status::new(State::Starting, format!("{name} is starting"))
             }
@@ -63,6 +67,10 @@ impl Observed {
                 self.failed("The setup was stopped. Set up starts it again.".to_owned())
             }
         }
+    }
+
+    fn seeking(name: &str) -> String {
+        format!("{name} is still looking for the disk it starts from. This can take minutes.")
     }
 
     /// Failed, for the reason the setup left, or else `otherwise`.
