@@ -71,7 +71,8 @@ for try in 1 2 3; do
 done
 
 failed=0
-# Starts a program and looks for WHO in its title.
+# Starts a program and looks for WHO in its title, also once it has drawn: the
+# title then says so if a frame failed or its colours were wrong.
 draws() {
   local name=$1 who=$2 to=$out/$3 id
   id=$(awk -F '\t' -v name="$name" '$2 == name { print $1; exit }' "$out/apps.txt")
@@ -84,6 +85,7 @@ expect-title $who 60
 shot 01
 expect-change 20
 shot 02
+expect-title $who 10
 close
 expect-closed 30
 END

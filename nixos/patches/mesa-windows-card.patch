@@ -1,5 +1,5 @@
 diff --git a/src/virtio/vulkan/meson.build b/src/virtio/vulkan/meson.build
-index ff48d24..5562d80 100644
+index ff48d24..0f0cf9e 100644
 --- a/src/virtio/vulkan/meson.build
 +++ b/src/virtio/vulkan/meson.build
 @@ -124,7 +124,15 @@ vn_link_args = [
@@ -19,6 +19,14 @@ index ff48d24..5562d80 100644
    libvn_files += files('vn_renderer_vtest.c')
  endif
  
+@@ -159,6 +167,7 @@ endif
+ libvulkan_virtio = shared_library(
+   'vulkan_virtio',
+   [libvn_files, vn_entrypoints, vn_drirc, sha1_h],
++  vs_module_defs : vulkan_api_def,
+   include_directories : vn_incs,
+   link_with : vn_libs,
+   dependencies : vn_deps,
 diff --git a/src/virtio/vulkan/vn_common.h b/src/virtio/vulkan/vn_common.h
 index 86235f6..cf4b51b 100644
 --- a/src/virtio/vulkan/vn_common.h
@@ -252,3 +260,18 @@ index 2231556..64d13a6 100644
  {
     return VK_SUCCESS;
  }
+diff --git a/src/vulkan/wsi/wsi_common_win32.cpp b/src/vulkan/wsi/wsi_common_win32.cpp
+index 0622857..19c6f9b 100644
+--- a/src/vulkan/wsi/wsi_common_win32.cpp
++++ b/src/vulkan/wsi/wsi_common_win32.cpp
+@@ -333,8 +333,9 @@ wsi_win32_surface_get_capabilities2(VkIcdSurfaceBase *surface,
+ static const struct {
+    VkFormat     format;
+ } available_surface_formats[] = {
++   /* Not R8G8B8A8: StretchBlt() reads blue first, and red and blue would be
++    * swapped in the window. */
+    { VK_FORMAT_B8G8R8A8_UNORM },
+-   { VK_FORMAT_R8G8B8A8_UNORM },
+    { VK_FORMAT_B8G8R8A8_SRGB },
+ };
+ 
