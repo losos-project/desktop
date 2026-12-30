@@ -14,6 +14,12 @@ obeys. This is called prompt injection. No check of the text finds every case,
 so the agent also runs where obeying does little harm. `agent.yml` has both
 parts, and a workflow with an agent calls it instead of starting one itself.
 
+The branch that the agent works on is also somebody's code. Only the first job
+checks it out, and that job has no key and can't write. The later jobs get the
+branch as one file, a git bundle, and run programs of the default branch only.
+The job that can push never writes the branch's files to its disk: it applies,
+checks and commits the patch inside git. If you change `agent.yml`, keep it so.
+
 ## Before the agent
 
 `agent-guard task` (`tools/agent-guard`) reads the text first. It removes
@@ -45,7 +51,7 @@ repository.
 
 ## After it
 
-The agent's changes leave its job as a patch. A second job, which can push and
+The agent's changes leave its job as a patch. Another job, which can push and
 has no key, runs `agent-guard patch` from the default branch. It refuses the
 whole patch if it
 
