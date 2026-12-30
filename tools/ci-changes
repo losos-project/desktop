@@ -78,9 +78,10 @@ else
         proxy=true
         ;;
       # Neither the flake nor CI reads these. The other workflows test
-      # what they cover themselves (docs.yml, app-windows.yml).
+      # what they cover themselves (docs.yml, app-windows.yml,
+      # agent-guard.yml).
       .github/* | README.md | AGENTS.md | CLAUDE.md | CONTRIBUTING.md | LICENSES/* | REUSE.toml | .editorconfig | .envrc | .gitignore | \
-        Justfile | quickemu/* | fix-ci-runner.patch | tools/ci-windows-install | tools/update-lockfiles | tools/nix-refresh-hashes | tools/refresh-linux-image) ;;
+        Justfile | quickemu/* | fix-ci-runner.patch | tools/ci-windows-install | tools/update-lockfiles | tools/nix-refresh-hashes | tools/refresh-linux-image | tools/agent/* | tools/agent-guard/*) ;;
       *)
         image=true
         ;;
