@@ -8,10 +8,6 @@
     "proxy/Cargo.toml": {
       "no-std": 1
     },
-    "proxy/src/flatpak.rs": {
-      "constant": 5,
-      "long-doc-comment": 1
-    },
     "proxy/src/lib.rs": {
       "long-doc-comment": 1
     },
@@ -27,7 +23,7 @@
     },
     "proxy/src/ping.rs": {
       "constant": 3,
-      "free-function": 2,
+      "free-function": 1,
       "long-doc-comment": 1
     },
     "proxy/src/policy.rs": {
@@ -40,8 +36,7 @@
     },
     "proxy/src/route.rs": {
       "constant": 2,
-      "free-function": 2,
-      "long-doc-comment": 1
+      "free-function": 2
     },
     "proxy/src/route/tests.rs": {
       "constant": 2

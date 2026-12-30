@@ -15,7 +15,7 @@ graphene-hardened-malloc.overrideAttrs (old: {
   pname = "losos-flatpak-hardened-malloc";
   makeFlags = (old.makeFlags or [ ]) ++ [ "CONFIG_CXX_ALLOCATOR=false" ];
   postPatch = (old.postPatch or "") + ''
-    cat ${./hardened-malloc.c} >> util.c
+    cat ${./hardened-malloc.c} >> h_malloc.c
     substituteInPlace h_malloc.c --replace-fail 'EXPORT void h_free_sized' 'void h_free_sized'
     substituteInPlace include/h_malloc.h --replace-fail '#define h_free_sized free_sized' ""
   '';

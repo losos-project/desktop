@@ -3,7 +3,7 @@
 // The settings the handler reads: GHCR_REPOSITORY (owner/name, the
 // namespace every artifact lives under) and optionally GHCR_TOKEN and
 // GHCR_USERNAME. For /ping, REDIS_URL, the redis:// address of the store the
-// counts are kept in; without one, pings are answered but not counted.
+// counts are saved to; without one, a restart loses them.
 // CHOICE_SCREENS (on, off or auto), CHOICE_SCREENS_AT (monthly active EU users) and
 // CHOICE_SCREENS_DAILY_AT (daily EU pings, by distinct user) are read by
 // src/lib.rs's `policy`.

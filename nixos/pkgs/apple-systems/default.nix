@@ -1,10 +1,10 @@
-# apple-systems (docs/apple-systems.md): iOS, iPadOS and watchOS without a
-# virtual machine, and `ios-app-support` and the others like it, which the
-# desktop's apps for them run.
+# apple-systems (docs/apple-systems.md): iOS, iPadOS, watchOS, tvOS and
+# HomeView without a virtual machine, and `ios-app-support` and the others like
+# it, which the desktop's apps for them run.
 #
 # The program itself is src/apple-systems. This gives it what it starts:
 # iDroid's kernel program in QEMU's user-mode emulation, its firmware
-# installer, a network and a folder of the system's own.
+# installer, its graphics host, a network and a folder of the system's own.
 {
   lib,
   losos-workspace,
@@ -18,6 +18,7 @@
   iproute2,
   libnotify,
   libxkbcommon,
+  losos-draws-with-card,
   passt,
   pkg-config,
   qemu-user,
@@ -29,6 +30,7 @@ let
   kernel = pkgsCross.aarch64-multiplatform.callPackage ./kernel.nix { inherit source; };
   firmware = callPackage ./firmware.nix { inherit source; };
   guest = callPackage ./guest.nix { };
+  graphics = callPackage ./graphics.nix { inherit source; };
 
   # QEMU has no way to give a process its own keys for pointer
   # authentication, so the processor it emulates goes without.
@@ -61,14 +63,16 @@ losos-workspace.member {
           coreutils
           curl
           firmware
+          graphics
           iproute2
           libnotify
+          losos-draws-with-card
           passt
           runKernel
           systemd
         ]
       }
-    for system in ios ipados watchos; do
+    for system in ios ipados watchos tvos homeview; do
       makeWrapper $out/bin/apple-systems $out/bin/$system-app-support --add-flags $system
     done
   '';
@@ -76,6 +80,7 @@ losos-workspace.member {
   passthru = {
     inherit
       firmware
+      graphics
       guest
       kernel
       runKernel
@@ -84,7 +89,7 @@ losos-workspace.member {
   };
 
   meta = {
-    description = "iOS, iPadOS and watchOS on Linux, from iDroid";
+    description = "Apple's systems on Linux, from iDroid";
     license = with lib.licenses; [
       agpl3Plus
       gpl3Plus

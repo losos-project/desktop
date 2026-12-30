@@ -22,9 +22,10 @@
 //! * **The active-user count.** `POST /ping` is what each signed-in user's
 //!   `losos-ping` timer sends once a day (`nixos/modules/ping.nix`): a
 //!   per-user id already hashed with the month, and the architecture. The
-//!   proxy adds the id to that month's `HyperLogLog` in Redis and answers with
-//!   the policy that turns the browser and search engine choice screens on
-//!   once the count is large enough. [`ping()`] and [`policy()`] are that half.
+//!   proxy adds the id to that month's `HyperLogLog` and answers with the policy
+//!   that turns the browser and search engine choice screens on once the
+//!   count is large enough. `GET /ping` answers with the totals, which the
+//!   website shows. [`ping()`], [`Dates::counts`] and [`policy()`] are that half.
 //!
 //! What lives here is every decision the proxy makes: which request is which,
 //! what is a valid name, which layer of a manifest answers it, and how a
@@ -36,6 +37,7 @@
 //! `wasm/` is the crate that makes the module of these, and passes their
 //! strings in and out.
 
+mod dates;
 mod names;
 mod narinfo;
 mod ping;
@@ -43,6 +45,7 @@ mod policy;
 mod region;
 mod route;
 
+pub use dates::Dates;
 pub use narinfo::{narinfo, pick};
 pub use ping::{KEEP_DAY_DAYS, KEEP_MONTH_DAYS, ping};
 pub use policy::{DEFAULT_THRESHOLD, policy};

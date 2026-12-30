@@ -32,6 +32,9 @@ pub enum Act {
     Run,
     /// What `Run` starts in the system's network.
     Kernel,
+    /// What `Kernel` starts in the sandbox of a system that draws with the
+    /// graphics card.
+    Draw,
 }
 
 impl Act {
@@ -46,6 +49,7 @@ impl Act {
             ["prepare"] => Some(Self::Prepare),
             ["run"] => Some(Self::Run),
             ["kernel"] => Some(Self::Kernel),
+            ["draw"] => Some(Self::Draw),
             _ => None,
         }
     }
@@ -62,6 +66,7 @@ impl Act {
             Self::Prepare => Setup::of(system).run(),
             Self::Run => Kernel::of(system).run(),
             Self::Kernel => Kernel::of(system).boot(),
+            Self::Draw => Kernel::of(system).draw(),
         }
     }
 

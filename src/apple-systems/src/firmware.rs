@@ -28,11 +28,13 @@ impl Member {
     }
 }
 
-/// A system's archive on Apple's servers.
+/// A system on Apple's servers: the files that are needed of its archive, or
+/// an update, which is one file.
 #[derive(Clone, Copy, Debug)]
 pub struct Firmware {
     url: &'static str,
     members: &'static [Member],
+    is_archive: bool,
 }
 
 impl Firmware {
@@ -41,11 +43,19 @@ impl Firmware {
             System::Ios => Self::ios(),
             System::Ipados => Self::ipados(),
             System::Watchos => Self::watchos(),
+            System::Tvos => Self::tvos(),
+            System::Homeview => Self::homeview(),
         }
     }
 
     pub const fn url(self) -> &'static str {
         self.url
+    }
+
+    /// Whether `url` is an archive with the members in it, and not the one
+    /// member itself.
+    pub const fn is_archive(self) -> bool {
+        self.is_archive
     }
 
     pub const fn members(self) -> &'static [Member] {
@@ -79,6 +89,7 @@ impl Firmware {
                     packed: 8_388_608_000,
                 },
             ],
+            is_archive: true,
         }
     }
 
@@ -104,6 +115,7 @@ impl Firmware {
                     packed: 8_053_063_680,
                 },
             ],
+            is_archive: true,
         }
     }
 
@@ -121,6 +133,37 @@ impl Firmware {
                     packed: 5_033_164_800,
                 },
             ],
+            is_archive: true,
+        }
+    }
+
+    /// 27.3 (24K312). Apple has only the update to it, which brings all of it.
+    const fn tvos() -> Self {
+        Self {
+            url: "https://updates.cdn-apple.com/2026FallFCS/a93d10cd-4d00-446a-9de2-b795e2d4c68e/com_apple_MobileAsset_SoftwareUpdate/e5684ea174d0f327dbd3b8ecb297520eb0aa24f6d6d0a79facce1273800e80b3.aea",
+            members: &[Member {
+                name: "e5684ea174d0f327dbd3b8ecb297520eb0aa24f6d6d0a79facce1273800e80b3.aea",
+                packed: 4_966_055_936,
+            }],
+            is_archive: false,
+        }
+    }
+
+    /// 27.3 (24V669).
+    const fn homeview() -> Self {
+        Self {
+            url: "https://updates.cdn-apple.com/2026FallFCS/3f1c29a3-3ef4-4b35-b4fd-c3db59a4fe11/HomeAccessory17,1,HomeAccessory17,2_27.3_24V669_Restore.ipsw",
+            members: &[
+                Member {
+                    name: "Firmware/all_flash/DeviceTree.j490ap.im4p",
+                    packed: 48_783,
+                },
+                Member {
+                    name: "141-74088-081.dmg.aea",
+                    packed: 7_449_083_904,
+                },
+            ],
+            is_archive: true,
         }
     }
 }

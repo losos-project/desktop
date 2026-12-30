@@ -10,6 +10,7 @@ import { light } from './desk/hours';
 import { deskMoves } from './desk/scene';
 import Evening from './evening/Evening';
 import { logMoves } from './evening/scene';
+import Count from './Count';
 import Guide from './Guide';
 import Plain from './Plain';
 import { useDrive } from './drive';
@@ -113,6 +114,7 @@ export default function Lander() {
       <Desk />
       <Evening />
       <Night />
+      <Count />
       <Guide />
     </main>
   );

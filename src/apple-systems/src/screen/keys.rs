@@ -10,7 +10,29 @@ use smithay_client_toolkit::{
 };
 
 use super::Screen;
-use crate::panel::Input;
+use crate::{
+    panel::{Input, Remote},
+    system::System,
+};
+
+/// What the keys pressed in the window are to the system.
+pub enum Typing {
+    Keyboard,
+    /// The buttons of the Apple TV's remote, and which are down.
+    Remote(Vec<Remote>),
+    /// iDroid gives a HomeView none.
+    Nothing,
+}
+
+impl Typing {
+    pub const fn on(system: System) -> Self {
+        match system {
+            System::Ios | System::Ipados | System::Watchos => Self::Keyboard,
+            System::Tvos => Self::Remote(Vec::new()),
+            System::Homeview => Self::Nothing,
+        }
+    }
+}
 
 /// A key of a USB keyboard.
 pub struct Key;
@@ -42,6 +64,21 @@ impl Key {
         };
         find(&Self::codes(), 4).or_else(|| find(&Self::modifiers(), 224))
     }
+
+    /// The remote's button that the key with Linux's `code` stands for.
+    pub const fn button(code: u32) -> Option<Remote> {
+        match code {
+            28 | 96 => Some(Remote::Select),
+            1 => Some(Remote::Back),
+            102 => Some(Remote::Home),
+            57 => Some(Remote::Play),
+            103 => Some(Remote::Up),
+            108 => Some(Remote::Down),
+            105 => Some(Remote::Left),
+            106 => Some(Remote::Right),
+            _ => None,
+        }
+    }
 }
 
 impl Screen {
@@ -52,8 +89,21 @@ impl Screen {
             }
             return;
         }
-        if let Some(number) = Key::number(event.raw_code) {
-            self.say(Input::Key(number, is_down));
+        let input = match &mut self.typing {
+            Typing::Keyboard => {
+                Key::number(event.raw_code).map(|number| Input::Key(number, is_down))
+            }
+            Typing::Remote(down) => Key::button(event.raw_code).map(|button| {
+                down.retain(|other| *other != button);
+                if is_down {
+                    down.push(button);
+                }
+                Input::Remote(button, is_down)
+            }),
+            Typing::Nothing => None,
+        };
+        if let Some(input) = input {
+            self.say(input);
         }
     }
 }
@@ -81,9 +131,18 @@ impl KeyboardHandler for Screen {
         _: &WlSurface,
         _: u32,
     ) {
-        for number in (4..101).chain(224..232) {
-            self.say(Input::Key(number, false));
-        }
+        let up: Vec<Input> = match &mut self.typing {
+            Typing::Keyboard => (4..101)
+                .chain(224..232)
+                .map(|number| Input::Key(number, false))
+                .collect(),
+            Typing::Remote(down) => down
+                .drain(..)
+                .map(|button| Input::Remote(button, false))
+                .collect(),
+            Typing::Nothing => Vec::new(),
+        };
+        up.into_iter().for_each(|input| self.say(input));
     }
 
     fn press_key(

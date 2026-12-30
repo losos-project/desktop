@@ -1,7 +1,7 @@
-# iDroid's own programs inside iOS and iPadOS (docs/apple-systems.md): the
-# sound driver, the hooks and the helper that installs apps. They are
-# GPL-3.0-or-later like the rest of it, and are built with Apple's Xcode, which
-# is not here, so they come out of its release.
+# iDroid's own programs inside the systems (docs/apple-systems.md): the sound
+# driver, the hooks, the helper that installs apps and the systems' half of the
+# graphics host. They are GPL-3.0-or-later like the rest of it, and are built
+# with Apple's Xcode, which is not here, so they come out of its release.
 {
   lib,
   stdenvNoCC,
@@ -29,12 +29,13 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     mkdir $out
     cd assets
-    cp -r LICENSE NOTICES.txt audio daemons gamepad hooks-ios $out/
+    cp -r LICENSE NOTICES.txt audio daemons daemons-tv gamepad gpu-watch \
+      hooks-ios hooks-tvos $out/
     runHook postInstall
   '';
 
   meta = {
-    description = "iDroid's helpers inside iOS and iPadOS";
+    description = "iDroid's helpers inside Apple's systems";
     homepage = "https://github.com/tiann/iDroid";
     license = lib.licenses.gpl3Plus;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];

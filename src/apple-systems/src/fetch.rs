@@ -4,7 +4,7 @@
 use std::{
     fs::{self, File},
     io::{self, BufReader, BufWriter, Read, Write as _},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use flate2::read::DeflateDecoder;
@@ -41,20 +41,37 @@ impl<'a> Fetch<'a> {
         if self.firmware.members().iter().find(missing).is_none() {
             return Ok(());
         }
+        if !self.firmware.is_archive() {
+            return self.whole(remote);
+        }
         let archive = Archive::open(remote)?;
         for &member in self.firmware.members().iter().filter(missing) {
             let entry = archive.find(member)?;
-            let part = self.folder.join(format!("{}.part", member.file_name()));
-            if part
-                .metadata()
-                .is_ok_and(|part| part.len() > entry.packed())
-            {
-                fs::remove_file(&part).map_err(|error| error.to_string())?;
-            }
-            remote.save(entry.start(), entry.packed(), &part)?;
+            let part = self.part(remote, member, entry.start())?;
             self.finish(member, entry, &part)?;
         }
         Ok(())
+    }
+
+    /// Downloads an update, whose one file has no checksum beside it: each
+    /// of its blocks is signed, and `fwprep` checks them as it reads them.
+    fn whole(&self, remote: Remote) -> Result<(), String> {
+        self.firmware.members().iter().try_for_each(|&member| {
+            let part = self.part(remote, member, 0)?;
+            fs::rename(part, self.folder.join(member.file_name()))
+                .map_err(|error| error.to_string())
+        })
+    }
+
+    /// The bytes of `member`, from `start` on, in a file of their own.
+    fn part(&self, remote: Remote, member: Member, start: u64) -> Result<PathBuf, String> {
+        let part = self.folder.join(format!("{}.part", member.file_name()));
+        let length = member.packed();
+        if part.metadata().is_ok_and(|part| part.len() > length) {
+            fs::remove_file(&part).map_err(|error| error.to_string())?;
+        }
+        remote.save(start, length, &part)?;
+        Ok(part)
     }
 
     /// Checks a file that is here in full, and gives it its name.
