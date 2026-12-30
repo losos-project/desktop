@@ -1,121 +1,161 @@
 # The LosOS Flatpak remote
 
-Derisk, its core apps, and Danube are published as Flatpaks from the
-same Nix builds the image ships (`nixos/pkgs/danube.nix`,
-`nixos/pkgs/derisk.nix`, and derisk's own flake), on one remote anyone
-can add:
+LosOS has a Flatpak remote of its own. It carries two things:
+
+- **The runtimes of Flathub's apps, hardened.** Flatpak apps can run directly
+  on the system, with no machine around them, so the runtime is part of what
+  protects the system from an app.
+- **derisk**, its apps and the whole desktop, so they can be updated without a
+  new image and used on other distributions.
+
+## The hardened runtimes
+
+`nixos/pkgs/flatpak/mirror-script.nix` takes a runtime from Flathub, checks
+Flathub's signature, and adds `nixos/pkgs/flatpak/runtime.nix`:
+
+- `libhardened_malloc.so`, GrapheneOS's allocator, and an `LD_PRELOAD` for it
+  in the runtime's environment, so each program an app starts uses it. Common
+  mistakes with memory, such as using it after freeing it or writing past its
+  end, then stop the app instead of letting an attacker take it over.
+- Inter, the interface font of derisk and its apps.
+- Links to QEMU, libvirt, swtpm and dnsmasq, in the freedesktop runtime. The
+  programs are an extension, `org.losos.Platform.Machines`, because they take
+  1.9 GB: `flatpak install losos org.losos.Platform.Machines`.
+
+It changes no file of Flathub's, and the script fails if it would.
+
+These are published, which 93% of the apps on Flathub and FlatPark use:
+
+| Runtime | Branches |
+| --- | --- |
+| `org.freedesktop.Platform` | 26.08, 25.08 |
+| `org.gnome.Platform` | 51, 50, 49 |
+| `org.kde.Platform` | 6.12, 6.11, 6.10, 5.15-25.08 |
+
+Flatpak looks for a runtime's extensions in the remote the runtime came from,
+so the graphics drivers, codecs and Intel's video driver are there too, as
+Flathub built them.
+
+Not protected, or only in part:
+
+- Apps on other runtimes, most of them out of support.
+- 32-bit programs, such as part of Steam, and programs without shared
+  libraries. Nothing can be preloaded into the second, and the allocator is a
+  64-bit library.
+- Apps with an allocator of their own, such as Firefox and Chromium. Their
+  libraries still use the hardened one.
+
+### Which app gets them
+
+A runtime keeps Flathub's ID. Flatpak takes the runtime an app needs from the
+remote with the highest priority that has it, and LosOS has priority 2,
+Flathub 1 and FlatPark 0. So an app from any of them gets the hardened runtime
+without knowing. If the LosOS remote does not answer, Flatpak takes Flathub's.
+`flatpak-losos-runtimes.service` replaces that one later, and also the ones
+installed before the system had this remote. It runs at each start and after
+each change to the installed apps, and adds the translations and NVIDIA's
+driver from Flathub.
+
+### Nobody can remove them
+
+An administrator installs and removes apps without a password, and so does any
+program they run. derisk's apps and the runtimes in the table are part of the
+system, so other rules hold for them (`nixos/modules/flatpak-losos-rules.nix`):
+
+| | derisk's apps | The runtimes |
+| --- | --- | --- |
+| Remove | Refused | Refused |
+| Take from another remote | Refused | An administrator's password |
+| Install or update from the LosOS remote | Nobody is asked | Nobody is asked |
+
+Flatpak's helper runs as root and takes only the version the remote lists now,
+with a valid signature, so nobody can go back to an older one with known holes.
+Once a day, `flatpak-losos-clean.service` removes the runtimes that no app uses.
+
+While the LosOS remote does not answer, an app whose runtime is not installed
+yet needs the password, as Flatpak would take Flathub's.
+
+Apps from the Store can be removed as before. All of this is about the system's
+copies: a program that runs without a sandbox can install apps for its own user,
+as it can change that user's other files.
+
+### Every app is checked
+
+`.github/workflows/flatpak-catalogue.yml` checks every app of Flathub and
+FlatPark, over 4,000, against the allocator twice a week, and whenever the
+allocator changes. It installs each app and reads its programs and libraries
+without running them (`src/losos-flatpak-check`). It fails if one would stop
+working:
+
+- The app exports memory functions of its own under the C library's names, but
+  not all of them, so memory from one allocator would be freed by the other.
+- The preloaded library would replace a function the app defines itself.
+- The app brings a C library older than the allocator needs.
+
+The first one is not theory: the allocator's own C++ operators made Firefox
+stop at its start, so `hardened-malloc.nix` builds without them. The report
+also counts the apps that are not protected, and why. What only happens while
+an app runs is not found this way.
+
+## derisk
+
+derisk's repository publishes `org.derisk.Shell`, the whole desktop in a
+window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
+`settings`, `store`, `machines`, `android`, `windows`, `macos`, `terminal` and
+`agent`. LosOS installs all of them for the whole system
+(`flatpak-losos-install.service`, `losos.flatpak.apps`). The session and the
+menu still use the image's own copies.
+
+Some of them work with the computer's own programs: the terminal opens the
+computer's shell, Settings calls `systemctl`. They may talk to
+`org.freedesktop.Flatpak`, which gives them as much access as a program
+without a sandbox.
+
+- The System Monitor lists the processes of its own sandbox only.
+- `org.derisk.Shell` leaves locking the screen to the desktop around it, and
+  apps that only know X11 open outside its window.
+- The login screen, the portal and the services with system rights are not
+  Flatpaks. They come with the image.
+
+## On other distributions
 
 ```sh
-flatpak remote-add --user --if-not-exists --prio=2 losos \
-  oci+https://<proxy>/flatpak/
-flatpak install --user losos org.derisk.files org.losos.Danube
+curl -O https://raw.githubusercontent.com/losos-project/desktop/main/nixos/modules/losos-gpgkey.asc
+flatpak remote-add --user --no-use-for-deps --gpg-import=losos-gpgkey.asc \
+  --signature-lookaside=https://losos-project.github.io/desktop/flatpak/signatures \
+  losos oci+https://losos-project.github.io/desktop/flatpak/
+flatpak install --user losos org.derisk.Shell
 ```
 
-`<proxy>` is the project's proxy (`proxy/`), which serves the remote at
-`/flatpak/` out of two GHCR packages: `losos-project/losos-desktop/flatpak`
-(the runtime and Danube, pushed by this repository's
-`.github/workflows/flatpak.yml`) and `losos-project/derisk/flatpak`
-(derisk and its core apps, pushed by derisk's own workflow). The proxy
-builds the OCI index from the images' labels and serves their manifests
-and blobs by digest, so an install never talks to GHCR directly. The
-priority matters and is not decoration: see the runtime, below.
+With `--no-use-for-deps`, apps keep Flathub's runtimes. To use the hardened
+ones, leave it out and add `--prio=2`. derisk's apps bring the allocator with
+them and are protected on either.
 
-## The runtime: Flathub's, patched
+## How it is published
 
-Every app above runs on `org.freedesktop.Platform` — Flathub's runtime,
-under its own ID and its own version (`//25.08`), mirrored from Flathub
-by `tools/flatpak-runtime` and patched in two places:
+The images are OCI images on GHCR: this repository's `flatpak.yml` uploads the
+runtimes to `losos-project/losos-desktop/flatpak`, every day if Flathub has
+updated them, and derisk's uploads derisk to `losos-project/derisk/flatpak`. A
+pull request builds them and uploads nothing.
 
-- **LosOS's overlay rides in it.** QEMU, libvirt and their helpers
-  (`nixos/pkgs/flatpak/runtime.nix`), so the apps that run machines
-  (`org.derisk.machines`, the Android, Windows and macOS support apps,
-  and derisk's session) have something to run them with once granted
-  the device (next point).
-- **The hardened allocator.** `libhardened_malloc.so` is preloaded by
-  the runtime, and every app the exporter builds is linked against it
-  (`nixos/pkgs/flatpak/export.nix`), because a sandbox may not set
-  `LD_PRELOAD` for itself.
-- **Nothing else.** The mirror is Flathub's tree and metadata apart
-  from the overlay and the preload line, so an app built for Flathub's
-  runtime runs on this one unchanged.
+Flatpak needs a list of the images, and looks for their signatures outside
+the registry. Both are files on this site, under `flatpak/`
+(`website/flatpak-index.js`). `flatpak-index.yml` compares them with GHCR every
+30 minutes and publishes the site again when an image is new.
 
-KVM by default is not the runtime's to grant — flatpak does not
-inherit a runtime's permissions — so it is a global override:
-`flatpak override --system --device=kvm` on LosOS Desktop (set by
-`flatpak-losos.service`), `flatpak override --user --device=kvm`
-anywhere else for one's own apps. Every app then has `/dev/kvm`
-unless it overrides it back (`--nodevice=kvm` per app).
+CI signs the digest of each image with a GPG key that only the `flatpak`
+environment of the two repositories has, and only `main` may use. The public
+key is `nixos/modules/losos-gpgkey.asc`, with the fingerprint
+`DC5FA028672A854EE6CEC513FEE76FB17C739C8E`. Flatpak refuses an image without a
+signature by it. The key never enters a Nix build.
 
-The ID staying Flathub's is the point. Flatpak installs a missing
-runtime from the highest-priority remote that has it, and the LosOS
-remote is added above Flathub (priority 2 to Flathub's 1; FlatPark is
-0). So an app installed from Flathub, FlatPark or LosOS alike resolves
-`org.freedesktop.Platform//25.08` to the patched copy here — every app
-uses it, whatever its source. Adding the remote at the default priority
-1 would tie with Flathub and resolve unpredictably, which is why the
-command above names `--prio=2`.
-
-## Signing
-
-Each OCI bundle is GPG-signed by CI with the key in the `flatpak`
-GitHub Environment of both repositories (only `main` may deploy to it).
-The public key is `nixos/modules/losos-gpgkey.asc` in this tree,
-fingerprint
-`DC5FA028672A854EE6CEC513FEE76FB17C739C8E`
-(LosOS Flatpak Signing). The image adds the remote with that copy
-imported and verifies every install against it; locally, import it the
-same way (`flatpak remote-add --gpg-import=…`) or verify the bundles'
-signatures with `flatpak build-bundle`'s `--gpg-sign` counterpart out
-of band. The private key never enters a Nix build: the exporter
-produces unsigned commits, and signing happens in
-`tools/flatpak-build`, beside nothing else.
-
-## On LosOS Desktop: installed system-wide
-
-An image built for the proxy adds the remote at boot
-(`flatpak-losos.service`, priority 2, the tree's key imported) and
-installs derisk and its core apps system-wide
-(`flatpak-losos-install.service`, `--system`, so they are in
-`/var/lib/flatpak` for everyone, kept current by
-`flatpak update --system`). The image's own derisk stays the session's
-— the Flatpak copies are a person's to update, reinstall or take to
-another desktop, and are here before anyone asks. Set
-`losos.flatpak.enable` and `losos.flatpak.remoteUrl` to change either
-(`nixos/modules/flatpak-losos.nix`).
-
-## What is published, and what is not
-
-Published, from this tree: `org.losos.Danube`. From derisk's tree:
-`org.derisk.Shell` (the session, nested in the host compositor as
-`derisk session` runs anywhere), the core apps (`files`, `settings`,
-`editor`, `viewer`, `calculator`, `monitor`, `store`, `machines`,
-`android`, `windows`, `macos`, `ios`, `ipados`, `watchos`),
-`org.derisk.terminal` and `org.derisk.agent`. The core apps are one binary,
-`derisk-gpui`, behind a launcher each.
-
-Not Flatpaks, on purpose: the image's daemons (`losos-machine`,
-`losos-netd`, the machine programs), which are the system acting
-through systemd, libvirt and devices; the installer and first-boot
-setup, which need root and the disk; and derisk's portal backend,
-which is the session's own. Those install with the image.
-
-Three honest limits. The System Monitor Flatpak sees its sandbox's
-processes, not the host's (a sandbox has its own pid namespace); the
-image's monitor is the host's. Derisk-the-Flatpak runs nested and
-without `--execute`'s systemd user units, which a sandbox has none of;
-on LosOS the image's derisk is the session. And the Store Flatpak
-installs through Flatpak's system helper where the host allows it;
-elsewhere it installs for its user, as Flatpak itself decides.
-
-## Building them yourself
-
-In the common container image, or anywhere Nix is:
+## Try it
 
 ```sh
-tools/flatpak-runtime --repo-only   # mirrored, patched runtime repo
-tools/flatpak-build derisk-files    # one app, bundled signed if a key is set
-DRY_RUN=1 tools/flatpak-build       # everything, pushed nowhere
-```
+nix build --impure .#losos-flatpak-mirror
+result/bin/losos-flatpak-mirror ./repo org.freedesktop.Platform 26.08
+flatpak install --user ./repo org.freedesktop.Platform//26.08
 
-A pull request runs the last of these in CI (`.github/workflows/flatpak.yml`
-here and in derisk); a push to `main` signs and uploads.
+cargo run -p losos-flatpak-check -- look libhardened_malloc.so \
+  ~/.local/share/flatpak/app/org.mozilla.firefox
+```

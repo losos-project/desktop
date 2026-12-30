@@ -1,0 +1,58 @@
+# Who may change derisk and the hardened runtimes (docs/flatpak-remote.md).
+#
+# Flatpak's own polkit rule lets an administrator at the screen, and so every
+# program they run, install and remove apps without a password. What the
+# system comes with, derisk's apps and the hardened runtimes, nobody may
+# remove, administrators included. flatpak-losos.nix, which is root and asks
+# no polkit, removes the runtimes no app uses any more.
+#
+# derisk's apps cannot be replaced with another remote's either. A runtime
+# can, with a password, as the LosOS remote may not answer when an app needs
+# one. Installing from the LosOS remote and updating are as before: Flatpak's
+# helper takes only what the remote's list names now, signed by its key, so
+# not an older version either.
+#
+# polkit reads this rule before Flatpak's, as 10-nixos.rules sorts first.
+{
+  config,
+  lib,
+  ...
+}:
+
+let
+  cfg = config.losos.flatpak;
+  runtimes = lib.concatMap (
+    { id, branches, ... }: map (branch: "runtime/${id}/x86_64/${branch}") branches
+  ) (lib.importJSON ../pkgs/flatpak/runtimes.json);
+in
+{
+  config = lib.mkIf (cfg.url != null) {
+    security.polkit.extraConfig = ''
+      polkit.addRule(function (action, subject) {
+        var flatpak = "org.freedesktop.Flatpak.";
+        var removes = [flatpak + "app-uninstall", flatpak + "runtime-uninstall"];
+        // [kind, ID, architecture, branch]. For an app with AppStream data,
+        // Flatpak gives its name instead when it is removed, which is why
+        // derisk's Flatpaks have none.
+        var ref = String(action.lookup("ref"));
+        var app = ${builtins.toJSON cfg.apps}.indexOf(ref.split("/")[1]) >= 0;
+        if (!app && ${builtins.toJSON runtimes}.indexOf(ref) < 0) {
+          return polkit.Result.NOT_HANDLED;
+        }
+        if (removes.indexOf(action.id) >= 0) {
+          return polkit.Result.NO;
+        }
+        // Flatpak's policy lets whoever may update an app, which is everyone
+        // at the screen, install a runtime, so polkit asks about both.
+        var installs = [flatpak + "app-install", flatpak + "runtime-install"];
+        if (!app) {
+          installs.push(flatpak + "app-update");
+        }
+        if (installs.indexOf(action.id) >= 0 && action.lookup("origin") !== "losos") {
+          return app ? polkit.Result.NO : polkit.Result.AUTH_ADMIN;
+        }
+        return polkit.Result.NOT_HANDLED;
+      });
+    '';
+  };
+}
