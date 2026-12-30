@@ -1,0 +1,55 @@
+{
+  "src/losos-login-bridge/src/homed.rs": {
+    "inline-test": 1
+  },
+  "src/losos-login-bridge/src/homed/record.rs": {
+    "open-field": 5
+  },
+  "src/losos-login-bridge/src/join.rs": {
+    "open-field": 11
+  },
+  "src/losos-login-bridge/src/lib.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-login-bridge/src/login.rs": {
+    "open-field": 4
+  },
+  "src/losos-login-bridge/src/login/answers.rs": {
+    "inline-test": 1
+  },
+  "src/losos-login-bridge/src/manage/actions.rs": {
+    "inline-test": 1
+  },
+  "src/losos-login-bridge/src/manage/link.rs": {
+    "open-field": 7
+  },
+  "src/losos-login-bridge/src/manage/log.rs": {
+    "inline-test": 1
+  },
+  "src/losos-login-bridge/src/pam/handle.rs": {
+    "open-field": 1
+  },
+  "src/losos-login-bridge/src/schizo.rs": {
+    "open-field": 5
+  },
+  "src/losos-login-bridge/src/service/caller.rs": {
+    "inline-test": 1
+  },
+  "src/losos-login-bridge/src/service/joining.rs": {
+    "inline-test": 1
+  },
+  "src/losos-login-bridge/src/service/joining/token.rs": {
+    "inline-test": 1
+  },
+  "src/losos-login-bridge/src/service/request.rs": {
+    "inline-test": 1,
+    "open-field": 7
+  },
+  "src/losos-login-bridge/src/sync.rs": {
+    "open-field": 3
+  },
+  "src/losos-login-bridge/src/tls/certificate.rs": {
+    "inline-test": 1
+  }
+}

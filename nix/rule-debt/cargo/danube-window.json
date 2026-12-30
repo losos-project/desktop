@@ -1,0 +1,26 @@
+{
+  "src/danube/crates/danube-window/src/chord.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-window/src/derisk.rs": {
+    "open-field": 8
+  },
+  "src/danube/crates/danube-window/src/derisk/library.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-window/src/derisk/palette.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-window/src/find.rs": {
+    "open-field": 3
+  },
+  "src/danube/crates/danube-window/src/input/pointer.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-window/src/open.rs": {
+    "open-field": 5
+  },
+  "src/danube/crates/danube-window/src/state.rs": {
+    "open-field": 15
+  }
+}

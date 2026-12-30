@@ -9,7 +9,7 @@ edition = "2021"
 miette = { version = "7.6.0", features = ["fancy"] }
 thiserror = "2"
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "4836d66ffbf5705f6940856e253209c52561fcc6" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 # Brave's filter engine, for its translation of EasyList's whole syntax
 # (paths, resource types, first or third party, element hiding) into the
 # content blocker rules WebKit compiles. The DNS half needs none of it and
@@ -32,11 +32,5 @@ nix = { version = "0.31", default-features = false, features = ["net"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

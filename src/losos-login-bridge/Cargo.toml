@@ -19,7 +19,7 @@ path = "src/main.rs"
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "4836d66ffbf5705f6940856e253209c52561fcc6" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # The joined box, LosOS Login's answers, userdb's records and the join
 # service's requests are JSON.
@@ -45,5 +45,5 @@ nix = { version = "0.31", default-features = false, features = ["signal", "socke
 # Linux-PAM's module API, generated from its headers (build.rs).
 bindgen = "0.73"
 
-[lints]
-workspace = true
+# No `[lints] workspace = true`: this crate has unsafe code, which the
+# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.

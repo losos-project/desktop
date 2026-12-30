@@ -1,0 +1,27 @@
+{
+  "src/danube/crates/danube-sandbox/src/browser.rs": {
+    "open-field": 9
+  },
+  "src/danube/crates/danube-sandbox/src/browser/gpu.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-sandbox/src/browser/proxy.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-sandbox/src/inherited.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/danube/crates/danube-sandbox/src/launch.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-sandbox/src/launch/container.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-sandbox/src/launch/mounts.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-sandbox/src/lib.rs": {
+    "open-field": 11
+  }
+}

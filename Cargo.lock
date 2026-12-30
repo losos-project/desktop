@@ -4763,7 +4763,7 @@ version = "0.1.0"
 [[package]]
 name = "losos-install-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
+source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
 dependencies = [
  "serde",
  "serde_json",
@@ -4786,7 +4786,7 @@ dependencies = [
 [[package]]
 name = "losos-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
+source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
 
 [[package]]
 name = "losos-login-bridge"
@@ -4836,7 +4836,7 @@ dependencies = [
 [[package]]
 name = "losos-machines"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
+source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
 dependencies = [
  "losos-libvirt",
  "roxmltree 0.21.3",
@@ -4921,7 +4921,7 @@ dependencies = [
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
+source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
 dependencies = [
  "serde_json",
 ]
@@ -4942,7 +4942,7 @@ dependencies = [
 [[package]]
 name = "losos-security-checks"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
+source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
 
 [[package]]
 name = "losos-tokens"
@@ -4961,7 +4961,7 @@ dependencies = [
 [[package]]
 name = "losos-trace"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
+source = "git+https://github.com/losos-project/common?rev=4e869c304551c742fc5f7673eb09088f91427a60#4e869c304551c742fc5f7673eb09088f91427a60"
 dependencies = [
  "tracing",
  "tracing-subscriber",

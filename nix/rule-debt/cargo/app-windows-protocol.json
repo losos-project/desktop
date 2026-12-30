@@ -1,0 +1,17 @@
+{
+  "src/app-windows/protocol/src/exchange.rs": {
+    "open-field": 11
+  },
+  "src/app-windows/protocol/src/guest.rs": {
+    "open-field": 12
+  },
+  "src/app-windows/protocol/src/input.rs": {
+    "open-field": 20
+  },
+  "src/app-windows/protocol/src/menu.rs": {
+    "open-field": 6
+  },
+  "src/app-windows/protocol/src/window.rs": {
+    "open-field": 20
+  }
+}

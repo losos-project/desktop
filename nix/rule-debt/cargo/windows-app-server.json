@@ -1,0 +1,21 @@
+{
+  "src/app-windows/windows-server/src/apps/mod.rs": {
+    "open-field": 5
+  },
+  "src/app-windows/windows-server/src/encode/mod.rs": {
+    "open-field": 4
+  },
+  "src/app-windows/windows-server/src/filter.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/app-windows/windows-server/src/keymap.rs": {
+    "inline-test": 1
+  },
+  "src/app-windows/windows-server/src/pixels.rs": {
+    "inline-test": 1
+  },
+  "src/app-windows/windows-server/src/tracker/list.rs": {
+    "open-field": 7
+  }
+}

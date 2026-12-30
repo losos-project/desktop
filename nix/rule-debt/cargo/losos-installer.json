@@ -1,0 +1,69 @@
+{
+  "src/losos-installer/src/catalogue.rs": {
+    "inline-test": 1
+  },
+  "src/losos-installer/src/choice.rs": {
+    "open-field": 2
+  },
+  "src/losos-installer/src/confined.rs": {
+    "open-field": 1
+  },
+  "src/losos-installer/src/disks.rs": {
+    "inline-test": 1,
+    "open-field": 7
+  },
+  "src/losos-installer/src/github.rs": {
+    "open-field": 8
+  },
+  "src/losos-installer/src/held.rs": {
+    "open-field": 1
+  },
+  "src/losos-installer/src/install/plan.rs": {
+    "open-field": 18
+  },
+  "src/losos-installer/src/layout.rs": {
+    "open-field": 3
+  },
+  "src/losos-installer/src/report.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "src/losos-installer/src/request.rs": {
+    "inline-test": 1
+  },
+  "src/losos-installer/src/serve/config.rs": {
+    "open-field": 18
+  },
+  "src/losos-installer/src/signature.rs": {
+    "open-field": 1
+  },
+  "src/losos-installer/src/smallest.rs": {
+    "inline-test": 2
+  },
+  "src/losos-installer/src/spread.rs": {
+    "inline-test": 1
+  },
+  "src/losos-installer/src/stage.rs": {
+    "open-field": 2
+  },
+  "src/losos-installer/src/stage/scratch.rs": {
+    "open-field": 3
+  },
+  "src/losos-installer/src/stateless/medium.rs": {
+    "inline-test": 1,
+    "open-field": 20
+  },
+  "src/losos-installer/src/stateless/plan.rs": {
+    "inline-test": 1
+  },
+  "src/losos-installer/src/stateless/runner.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-installer/src/stateless/serve.rs": {
+    "open-field": 3
+  },
+  "src/losos-installer/src/stateless/target.rs": {
+    "inline-test": 1
+  }
+}

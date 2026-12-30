@@ -1,0 +1,21 @@
+{
+  "src/danube/crates/danube/src/args.rs": {
+    "open-field": 5
+  },
+  "src/danube/crates/danube/src/background.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "src/danube/crates/danube/src/background/stdio.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube/src/captive.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube/src/captive/check.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube/src/extension.rs": {
+    "inline-test": 1
+  }
+}

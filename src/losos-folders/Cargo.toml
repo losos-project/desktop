@@ -14,7 +14,7 @@ path = "src/main.rs"
 [dependencies]
 # The kernel's side of a file system in a program, which std has no part of.
 fuser = "0.23"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "4836d66ffbf5705f6940856e253209c52561fcc6" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 miette = { version = "7.6.0", features = ["fancy"] }
 # Files opened by their folder and never through a link, which std cannot do.
 rustix = { version = "1.1", features = ["fs", "process"] }
@@ -24,11 +24,5 @@ zbus = { version = "5.19.0", default-features = false, features = ["blocking-api
 [dev-dependencies]
 tempfile = "3"
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

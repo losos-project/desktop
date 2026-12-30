@@ -52,7 +52,7 @@ server for running X11 apps that runs as a Wayland client. Do not add NVIDIA's
 
 Derisk's compositor renders on the CPU by design; the GPU is reserved for other workloads.
 
-Run `cargo clippy` and `nix flake check` before pushing. CI runs the same checks,
-and they are not to be skipped.
+Run `just lint`, `just check-rules` and `nix flake check` before pushing. CI
+runs the same checks, and they are not to be skipped.
 
 Do not put anything under this line.

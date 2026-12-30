@@ -1,0 +1,14 @@
+{
+  "src/losos-power/src/amd.rs": {
+    "inline-test": 1
+  },
+  "src/losos-power/src/intel.rs": {
+    "inline-test": 1
+  },
+  "src/losos-power/src/lib.rs": {
+    "open-field": 5
+  },
+  "src/losos-power/src/sysfs.rs": {
+    "inline-test": 1
+  }
+}

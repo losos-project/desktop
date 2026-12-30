@@ -1,0 +1,64 @@
+{
+  "src/danube/crates/danube-engine/src/committed.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-engine/src/downloads.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "src/danube/crates/danube-engine/src/filters.rs": {
+    "open-field": 6
+  },
+  "src/danube/crates/danube-engine/src/keys.rs": {
+    "open-field": 3
+  },
+  "src/danube/crates/danube-engine/src/lib.rs": {
+    "open-field": 11
+  },
+  "src/danube/crates/danube-engine/src/notify/card.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "src/danube/crates/danube-engine/src/notify/progress.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-engine/src/notify/site.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-engine/src/options.rs": {
+    "open-field": 10
+  },
+  "src/danube/crates/danube-engine/src/portal/message.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-engine/src/runtime.rs": {
+    "open-field": 2
+  },
+  "src/danube/crates/danube-engine/src/runtime/alarms.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/danube/crates/danube-engine/src/runtime/context.rs": {
+    "inline-test": 1,
+    "open-field": 13
+  },
+  "src/danube/crates/danube-engine/src/runtime/frames.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/danube/crates/danube-engine/src/runtime/loaded.rs": {
+    "open-field": 15
+  },
+  "src/danube/crates/danube-engine/src/runtime/messages.rs": {
+    "open-field": 3
+  },
+  "src/danube/crates/danube-engine/src/runtime/ports.rs": {
+    "open-field": 2
+  },
+  "src/danube/crates/danube-engine/src/runtime/storage.rs": {
+    "open-field": 2
+  },
+  "src/danube/crates/danube-engine/src/runtime/views.rs": {
+    "open-field": 6
+  }
+}

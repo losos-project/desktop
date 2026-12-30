@@ -1,18 +1,11 @@
 //! The report: the checks LosOS and LosOS Desktop share
-//! (losos-project/common's `losos-security-checks`), run on one tree.
-//!
-//! fwupd's Host Security ID answers "is this machine's *firmware* trustworthy".
-//! These are the OS-level half: TPM, disk encryption, kernel hardening and
-//! boot integrity, in fwupd's attribute shape (see `attr.rs`) so a panel
-//! lists them with the firmware's.
+//! (losos-project/common's `losos-security-checks`), run on one tree. They
+//! are the OS-level half of what fwupd's Host Security ID says about the
+//! firmware, in fwupd's attribute shape (see `attr.rs`).
 
 use losos_security_checks::{Assessment, Policy, Root};
 
 use crate::attr::Attr;
-
-/// Where the unit leaves the values that the kernel shows only to a
-/// capability this service does without (nixos/modules/services.nix).
-const COPIES: &str = "/run/losos-security";
 
 /// What every check found on one machine.
 pub struct Report(Assessment);
@@ -22,7 +15,9 @@ impl Report {
     /// expects every protection.
     #[must_use]
     pub fn of(root: &str) -> Self {
-        let root = Root::new(root).with_copies(COPIES);
+        // Where the unit leaves the values that the kernel shows only to a
+        // capability this service does without (nixos/modules/services.nix).
+        let root = Root::new(root).with_copies("/run/losos-security");
         Self(Assessment::run(&root, &Policy::required()))
     }
 

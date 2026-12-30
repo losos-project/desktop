@@ -1,0 +1,33 @@
+{
+  "src/losos-boxes/src/keyring.rs": {
+    "inline-test": 1
+  },
+  "src/losos-boxes/src/lan.rs": {
+    "inline-test": 1
+  },
+  "src/losos-boxes/src/logins.rs": {
+    "inline-test": 1
+  },
+  "src/losos-boxes/src/losos_box.rs": {
+    "open-field": 3
+  },
+  "src/losos-boxes/src/paired.rs": {
+    "inline-test": 1
+  },
+  "src/losos-boxes/src/present.rs": {
+    "inline-test": 1
+  },
+  "src/losos-boxes/src/probe.rs": {
+    "inline-test": 1
+  },
+  "src/losos-boxes/src/resolved.rs": {
+    "open-field": 9
+  },
+  "src/losos-boxes/src/route.rs": {
+    "inline-test": 1
+  },
+  "src/losos-boxes/src/varlink.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  }
+}
