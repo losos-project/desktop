@@ -4,9 +4,6 @@
   with subtest("a LosOS boxes machine finds the box through the host and offers it"):
       machine.fail("command -v losos")
       machine.wait_for_unit("losos-boxes-relay.service")
-      machine.wait_for_unit("losos-boxes-dns.service")
-      machine.succeed(f"{virsh} net-dumpxml default | grep -q hostsdir=/run/losos-boxes/hosts")
-      machine.succeed("test -L /run/losos-boxes/network.xml", "test ! -e /etc/followed")
       # Made at boot, as the system makes its machines, and not started.
       machine.wait_for_unit("losos-system-machines.service")
       assert machine.succeed(f"{virsh} domstate boxes").strip() == "shut off"
@@ -20,10 +17,7 @@
       machine.wait_until_succeeds(
           f"{virsh} qemu-agent-command boxes '{{\"execute\":\"guest-ping\"}}'", timeout=900
       )
-      machine.wait_until_succeeds(f"{virsh} domifaddr boxes | grep -q 10.139.122.", timeout=300)
-      found = re.search(r"(10\.139\.122\.\d+)", machine.succeed(f"{virsh} domifaddr boxes"))
-      assert found, "the LosOS boxes machine has no address"
-      boxes_address = found.group(1)
+      boxes_address = address_of("boxes")
       for _ in range(90):
           apps = in_guest(guest_run, "--list", domain="boxes")
           if "losos-box-lanbox.local\tlanbox" in apps:
@@ -128,7 +122,7 @@
       )
       assert answer.rstrip().endswith("admin pages"), answer
       # The box saw the connection come from the host's LAN address, which
-      # is where the LosOS boxes machine's traffic leaves libvirt's NAT.
+      # is where the LosOS boxes machine's traffic leaves the host's NAT.
       lanbox.succeed("grep -q 'GET / ' /var/log/nginx/access.log")
       # A name that is not a box gets nothing passed on.
       refused = in_guest(

@@ -21,17 +21,7 @@ let
   inherit (addresses) up wan share;
   libvirt = config.virtualisation.libvirtd.package;
 
-  # libvirt's view of the two bridges NetworkManager makes, so a machine's
-  # card can be put on them by network name like any other.
-  bridgeNetwork =
-    link:
-    pkgs.writeText "${link.libvirt}.xml" ''
-      <network>
-        <name>${link.libvirt}</name>
-        <forward mode='bridge'/>
-        <bridge name='${link.bridge}'/>
-      </network>
-    '';
+  libvirtNetwork = import ./libvirt-bridge.nix { inherit pkgs; };
 in
 {
   config = lib.mkIf config.losos.machines.network.enable {
@@ -63,9 +53,8 @@ in
           sleep 0.5
         done
         ${builtins.readFile ./define-network.sh}
-        for net in ${bridgeNetwork up} ${bridgeNetwork wan}; do
-          define_network "$net"
-        done
+        define_network ${libvirtNetwork up.libvirt up.bridge}
+        define_network ${libvirtNetwork wan.libvirt wan.bridge}
         for net in ${up.libvirt} ${wan.libvirt}; do
           virsh -q net-autostart "$net" --disable >/dev/null 2>&1 || true
           [ "$(virsh -q net-info "$net" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$net"
@@ -90,7 +79,7 @@ in
     networking.networkmanager = {
       # The host's link to the machine, with the machine as its router and
       # nothing else. Bridges with no address of their own on the far side:
-      # libvirt puts the machine's card on each (bridgeNetwork).
+      # libvirt puts the machine's card on each (libvirt-bridge.nix).
       ensureProfiles.profiles = {
         losos-up = {
           connection = {

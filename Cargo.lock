@@ -4776,6 +4776,7 @@ name = "losos-boxes"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
+ "losos-machine-leases",
  "losos-machines",
  "losos-trace",
  "miette",
@@ -4971,13 +4972,20 @@ dependencies = [
 name = "losos-machine-labels"
 version = "0.1.0"
 dependencies = [
+ "losos-machine-leases",
  "losos-machines",
  "losos-trace",
  "miette",
  "roxmltree 0.21.3",
- "serde_json",
  "thiserror 2.0.24",
  "tracing",
+]
+
+[[package]]
+name = "losos-machine-leases"
+version = "0.1.0"
+dependencies = [
+ "roxmltree 0.21.3",
 ]
 
 [[package]]

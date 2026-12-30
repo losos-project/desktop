@@ -47,7 +47,7 @@ pub const MACHINE_TEMPLATE: &str = "losos-boxes";
 /// the host's DNS for machines answers them with the machine's address.
 pub const NAMES_PORT: u32 = 7352;
 /// Where the host keeps those answers: a hosts file per LosOS boxes machine,
-/// which libvirt's dnsmasq reads as it changes (libvirt.nix).
+/// which the machines' dnsmasq reads as it changes (machine-dns.nix).
 pub const HOSTS_DIR: &str = "/run/losos-boxes/hosts";
 /// The ports the LosOS boxes machine passes on to a box for the other
 /// machines: the front door's HTTP and HTTPS, where a box serves its admin
