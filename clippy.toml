@@ -12,6 +12,7 @@ doc-valid-idents = [
     "FFmpeg",
     "GLib",
     "GameMode",
+    "HomeView",
     "AppGallery", "IzzyOnDroid",
     "JavaScriptCore",
     "LosOS",
