@@ -1,6 +1,7 @@
 //! Which session-bus messages stay in the machine.
 
 use std::os::fd::OwnedFd;
+use std::thread::Scope;
 
 use crate::message::Message;
 use crate::retrieval::Retrieval;
@@ -15,14 +16,14 @@ pub fn route<D>(
     files: Vec<OwnedFd>,
     keep: &impl Fn(Message, Vec<OwnedFd>),
 ) -> Option<Message> {
-    let ours = session.portal.get().is_some();
-    if ours && message.header().is_ok_and(|h| asks(&h, &message)) {
+    let ours = || session.portal.get().is_some() || super::bus().is_some_and(|bus| bus.exists());
+    if message.header().is_ok_and(|h| asks(&h, &message)) && ours() {
         if let Ok(header) = message.header() {
             let _ = answer(session, &header);
         }
         return None;
     }
-    if ours && message.header().is_ok_and(|h| is(&h)) {
+    if message.header().is_ok_and(|h| is(&h)) && ours() {
         keep(message.with_files(files), Vec::new());
         return None;
     }
@@ -35,18 +36,28 @@ pub fn route<D>(
 }
 
 /// Answers a call that stayed here.
-pub fn keep<D, S>(session: &Session<'_, D>, message: &Message, files: Vec<OwnedFd>)
-where
+pub fn keep<'s, D, S>(
+    session: &'s Session<'_, D>,
+    scope: &'s Scope<'s, '_>,
+    message: &Message,
+    files: Vec<OwnedFd>,
+) where
     D: Fn() -> std::io::Result<S> + Sync,
     S: std::io::Read,
 {
     let kept = message.header().and_then(|header| {
         if is(&header) {
-            session
-                .portal
-                .get()
-                .ok_or(zbus::Error::InvalidField)?
-                .call(session, message)
+            let portal = session.portal(scope).map_err(zbus::Error::from);
+            portal
+                .and_then(|portal| portal.call(session, message))
+                .or_else(|error| {
+                    tracing::warn!(%error, "the app cannot start sandboxed programs of its own");
+                    session.refuse(
+                        &header,
+                        "org.freedesktop.DBus.Error.Failed",
+                        "the machine's Flatpak portal does not answer",
+                    )
+                })
         } else if Retrieval::is(&header) {
             Retrieval {
                 session,

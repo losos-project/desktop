@@ -185,8 +185,9 @@ reaches the same two. So this is what the card adds, and no more:
   The host's would start them on the host, so apps cannot reach it, and each
   machine has one of its own. Calls to `org.freedesktop.portal.Flatpak` on
   the session bus, including those from zypak, go to that portal, with the
-  open files they pass. Other session-bus traffic still goes to the host's
-  proxy.
+  open files they pass. The portal looks at who connected to know the app, so
+  `losos-app-machine caller` connects from within the app's sandbox. Other
+  session-bus traffic still goes to the host's proxy.
 - **The graphics card.** An app draws on it, but its windows cross to the
   desktop as pixels, which costs a copy. Video is decoded on the processor.
 
