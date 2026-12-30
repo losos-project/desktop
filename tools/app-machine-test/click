@@ -7,6 +7,7 @@ nixpkgs() { nix build --no-link --print-out-paths --inputs-from . "nixpkgs#$1"; 
 package=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.losos-app-machine^flatpak')
 derisk=$(nix build -L --no-link --print-out-paths '.#legacyPackages.x86_64-linux.derisk^out' 2> "$OUT/derisk-build.log") || { tail -50 "$OUT/derisk-build.log"; exit 1; }
 echo "derisk: $derisk"; ls "$derisk/bin"
+overrides=$(nix build --no-link --print-out-paths '.#checks.x86_64-linux.flatpak-sandbox.nodes.machine.environment.etc."flatpak/overrides/global".source'); sudo install -D -m 644 "$overrides" /etc/flatpak/overrides/global
 sudo apt-get install -y --no-install-recommends dbus-user-session xvfb x11-utils xdotool imagemagick libx11-6 > /dev/null
 sudo sh -c 'swapoff -a; fallocate -l 14G /mnt/squeeze.swap && chmod 600 /mnt/squeeze.swap && mkswap -q /mnt/squeeze.swap && swapon /mnt/squeeze.swap
   echo zstd > /sys/module/zswap/parameters/compressor; echo 1 > /sys/module/zswap/parameters/enabled'
@@ -32,6 +33,9 @@ echo "$n apps wait after $((i * 10)) s"; costs; sleep 10; costs
 import -display :77 -window root "$OUT/waiting.png"
 python3 "$here/click.py" "$OUT" "${apps[@]}" || true
 costs
+timeout 25 flatpak run org.gnome.Weather > "$OUT/weather.log" 2>&1; echo "Weather by itself: $?"; tail -5 "$OUT/weather.log"
+flatpak list --app --columns=application
+journalctl --user --no-pager | grep -v 'machines are not' | grep -iE 'weather|ready|waits|WARN|ERROR' | tail -40
 grep -E 'ready|waits|WARN|ERROR' "$OUT/derisk.log" | sed 's/\x1b\[[0-9;]*m//g' | sort | uniq -c | sort -rn | head -40
-journalctl --user --no-pager -n 60 > "$OUT/journal.log" 2>&1; tail -30 "$OUT/journal.log"
+journalctl --user --no-pager | grep -v 'machines are not' | tail -400 > "$OUT/journal.log" 2>&1; tail -30 "$OUT/journal.log"
 kill %2 %1 2>/dev/null; exit 0
