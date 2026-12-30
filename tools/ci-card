@@ -11,6 +11,7 @@
 set -euo pipefail
 
 [ -d /host/lib/modules ] || { echo "ci-card: the runner's own disk is not at /host" >&2; exit 1; }
+command -v mount > /dev/null || nix profile add --option extra-substituters "" nixpkgs#util-linux
 mount --bind /etc/resolv.conf "/host$(chroot /host readlink -f /etc/resolv.conf)"
 chroot /host env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -ec '
   modinfo vgem > /dev/null || {
