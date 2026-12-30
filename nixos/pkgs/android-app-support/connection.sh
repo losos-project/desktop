@@ -79,20 +79,19 @@ silent() {
 
 # Starts the Pixel again after it froze, which leaves new connections
 # unanswered too (CI, 12-22 and 12-23: up to a minute after the first boot,
-# and for the hour the test still waited). It is killed: a clean stop would
-# save the frozen Pixel as the snapshot the next start resumes. $state/frozen
-# keeps that start from an older snapshot too, which would take the Pixel's
-# apps and data back to when it was saved.
+# and for the hour the test still waited). $state/frozen has its stop kill it
+# (cmd_shutdown), as a clean one would save the frozen Pixel as the snapshot
+# the next start resumes, and keeps that start from an older snapshot too,
+# which would take the Pixel's apps and data back to when it was saved.
+#
+# Stop and start are one job of systemd's. The unit that lists the apps ends
+# with the Pixel, so when it did both itself, it ended in between, and
+# whoever else waited did so for a Pixel nobody started (CI, 12-26 and 12-30).
 restart_frozen() {
   say "android-app-support: the Pixel stopped answering; starting it again"
   touch "$state/frozen"
-  systemctl --user kill --signal=KILL android-app-support.service || true
-  # The unit is over once systemd has seen the processes go.
-  for _ in $(seq 100); do
-    active android-app-support.service || break
-    sleep 0.1
-  done
-  systemctl --user reset-failed android-app-support.service 2> /dev/null || true
+  # Nobody else finds it silent before it has started again.
+  rm -f "$state/booted"
   systemctl --user restart android-app-support.service
 }
 
