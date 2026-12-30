@@ -76,6 +76,7 @@ let
   names = map (m: (lib.importTOML (../.. + "/${m}/Cargo.toml")).package.name) part.members;
   others = [
     "app-server-core"
+    "app-windows-entries"
     "app-windows-protocol"
     "losos-windows-installer"
     "macos-app-server"

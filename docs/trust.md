@@ -60,7 +60,8 @@ input is pinned.
   [macOS app support](macos-apps.md#puredarwin). It is a prebuilt system
   image from PureDarwin's GitHub releases, at the version and checksum in
   `nixos/pkgs/puredarwin.nix`. It runs in a virtual machine of that person's
-  own, and nothing of it is in the image.
+  own, and nothing of it is in the image. What
+  [shows its apps here](macos-apps.md#its-apps-windows) is built from source.
 - dockur's container images, only for a person who sets up
   [Windows](windows-apps.md) or [macOS](macos-apps.md) app support:
   `dockur/windows` 6.05 and `dockur/macos` 3.12, prebuilt, from `ghcr.io`,

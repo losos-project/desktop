@@ -8,6 +8,7 @@ resolver = "3"
 members = [
     "proxy",
     "src/app-windows/client",
+    "src/app-windows/entries",
     "src/app-windows/protocol",
     "src/app-windows/server",
     "src/app-windows/server-core",
@@ -49,6 +50,7 @@ members = [
     "src/losos-vm-call",
     "src/losos-vpn",
     "src/losos-windows-installer",
+    "src/puredarwin-apps",
 ]
 
 # Clippy's rules for every crate, which takes them with `[lints] workspace =

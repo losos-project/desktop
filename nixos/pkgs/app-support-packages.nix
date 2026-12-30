@@ -27,6 +27,10 @@
   # macOS app support (macos-apps.nix): macOS in dockur/macos, and
   # its windows through app-windows, or PureDarwin in QEMU.
   puredarwin = final.callPackage ./puredarwin.nix { };
+  # PureDarwin's apps in windows of their own: this PC's half, and what is
+  # put into PureDarwin.
+  puredarwin-apps = callWithMold ./puredarwin-apps.nix { };
+  puredarwin-predeploy = final.callPackage ./puredarwin-predeploy.nix { };
   macos-app-support = final.callPackage ./macos-app-support.nix { };
   # Android app support (android-apps.nix): a virtual Pixel of each
   # person's own and its apps as windows. scrcpy and the emulator's sandbox

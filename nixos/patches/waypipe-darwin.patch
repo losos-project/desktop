@@ -1,0 +1,612 @@
+diff --git a/src/main.rs b/src/main.rs
+index 8046379..0ac3dd5 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
+ 
+ mod bench;
+ 
++use mainloop::system::*;
+ use mainloop::tag;
+ use mainloop::util::*;
+ use mainloop::*;
+@@ -194,9 +195,9 @@ enum SocketSpec {
+ }
+ 
+ /* Wrapper for `libc::VMADDR_CID_HOST` or 0 if not supported */
+-#[cfg(target_os = "linux")]
++#[cfg(any(target_os = "linux", target_vendor = "apple"))]
+ const VMADDR_CID_HOST: u32 = libc::VMADDR_CID_HOST;
+-#[cfg(not(target_os = "linux"))]
++#[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
+ const VMADDR_CID_HOST: u32 = 0;
+ 
+ impl FromStr for VSockConfig {
+@@ -434,19 +435,14 @@ fn socket_connect(
+     nonblocking: bool,
+     unlink_after: bool, /* Unlink after connecting? */
+ ) -> Result<OwnedFd, String> {
+-    let socket_flags = if nonblocking {
+-        socket::SockFlag::SOCK_CLOEXEC | socket::SockFlag::SOCK_NONBLOCK
++    let waiting = if nonblocking {
++        Waiting::Fail
+     } else {
+-        socket::SockFlag::SOCK_CLOEXEC
++        Waiting::Block
+     };
+     let socket = match spec {
+         SocketSpec::Unix(path) => {
+-            let socket = socket::socket(
+-                socket::AddressFamily::Unix,
+-                socket::SockType::Stream,
+-                socket_flags,
+-                None,
+-            )
++            let socket = new_socket(socket::AddressFamily::Unix, waiting)
+             .map_err(|x| tag!("Failed to create socket: {}", x))?;
+ 
+             let file = path
+@@ -483,12 +479,7 @@ fn socket_connect(
+         }
+         #[cfg(target_os = "linux")]
+         SocketSpec::VSock(v) => {
+-            let socket = socket::socket(
+-                socket::AddressFamily::Vsock,
+-                socket::SockType::Stream,
+-                socket::SockFlag::SOCK_CLOEXEC,
+-                None,
+-            )
++            let socket = new_socket(socket::AddressFamily::Vsock, Waiting::Block)
+             .map_err(|x| tag!("Failed to create socket: {}", x))?;
+ 
+             unsafe {
+@@ -522,7 +513,16 @@ fn socket_connect(
+                 socket
+             }
+         }
+-        #[cfg(not(target_os = "linux"))]
++        #[cfg(target_vendor = "apple")]
++        SocketSpec::VSock(v) => {
++            let socket = new_socket(socket::AddressFamily::Vsock, Waiting::Block)
++                .map_err(|x| tag!("Failed to create socket: {}", x))?;
++            let addr = socket::VsockAddr::new(v.cid, v.port);
++            socket::connect(socket.as_raw_fd(), &addr)
++                .map_err(|x| tag!("Failed to connect to socket at {}: {}", v.to_string(), x))?;
++            socket
++        }
++        #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
+         SocketSpec::VSock(_) => unreachable!(),
+     };
+     set_nonblock(&socket)?;
+@@ -560,14 +560,9 @@ impl Drop for FileCleanup {
+ fn unix_socket_create_and_bind(
+     path: &Path,
+     cwd: &OwnedFd,
+-    flags: socket::SockFlag,
++    waiting: Waiting,
+ ) -> Result<(OwnedFd, FileCleanup), String> {
+-    let socket: OwnedFd = socket::socket(
+-        socket::AddressFamily::Unix,
+-        socket::SockType::Stream,
+-        flags,
+-        None,
+-    )
++    let socket: OwnedFd = new_socket(socket::AddressFamily::Unix, waiting)
+     .map_err(|x| tag!("Failed to create socket: {}", x))?;
+ 
+     let file = path
+@@ -605,17 +600,12 @@ fn unix_socket_create_and_bind(
+ fn socket_create_and_bind(
+     path: &SocketSpec,
+     cwd: &OwnedFd,
+-    flags: socket::SockFlag,
++    waiting: Waiting,
+ ) -> Result<(OwnedFd, Option<FileCleanup>), String> {
+     match path {
+-        #[cfg(target_os = "linux")]
++        #[cfg(any(target_os = "linux", target_vendor = "apple"))]
+         SocketSpec::VSock(spec) => {
+-            let socket: OwnedFd = socket::socket(
+-                socket::AddressFamily::Vsock,
+-                socket::SockType::Stream,
+-                flags,
+-                None,
+-            )
++            let socket: OwnedFd = new_socket(socket::AddressFamily::Vsock, waiting)
+             .map_err(|x| tag!("Failed to create socket: {}", x))?;
+ 
+             let addr = socket::VsockAddr::new(libc::VMADDR_CID_ANY, spec.port);
+@@ -624,11 +614,11 @@ fn socket_create_and_bind(
+ 
+             Ok((socket, None))
+         }
+-        #[cfg(not(target_os = "linux"))]
++        #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
+         SocketSpec::VSock(_) => unreachable!(),
+ 
+         SocketSpec::Unix(path) => {
+-            let (socket, cleanup) = unix_socket_create_and_bind(path, cwd, flags)?;
++            let (socket, cleanup) = unix_socket_create_and_bind(path, cwd, waiting)?;
+             Ok((socket, Some(cleanup)))
+         }
+     }
+@@ -883,12 +873,7 @@ fn run_server_oneshot(
+     socket_path: &SocketSpec,
+     cwd: &OwnedFd,
+ ) -> Result<ExitCode, String> {
+-    let (sock1, sock2) = socket::socketpair(
+-        socket::AddressFamily::Unix,
+-        socket::SockType::Stream,
+-        None,
+-        socket::SockFlag::SOCK_NONBLOCK | socket::SockFlag::SOCK_CLOEXEC,
+-    )
++    let (sock1, sock2) = new_socketpair(Waiting::Fail)
+     .map_err(|x| tag!("Failed to create socketpair: {}", x))?;
+ 
+     let sock_str = format!("{}", sock2.as_raw_fd());
+@@ -1009,12 +994,7 @@ fn choose_x_display(cwd: &OwnedFd) -> Result<(XSocketInfo, XCleanup), String> {
+ 
+     /* Creating the non-abstract unix socket now (and binding it last) simplifies
+      * the error handling paths slightly. */
+-    let unix_socket: OwnedFd = socket::socket(
+-        socket::AddressFamily::Unix,
+-        socket::SockType::Stream,
+-        socket::SockFlag::SOCK_NONBLOCK | socket::SockFlag::SOCK_CLOEXEC,
+-        None,
+-    )
++    let unix_socket: OwnedFd = new_socket(socket::AddressFamily::Unix, Waiting::Fail)
+     .map_err(|x| tag!("Failed to create socket: {}", x))?;
+ 
+     /* Helper function to ensure abstract_socket is dropped before the lock
+@@ -1036,12 +1016,7 @@ fn choose_x_display(cwd: &OwnedFd) -> Result<(XSocketInfo, XCleanup), String> {
+             socket::UnixAddr::new_abstract(abstract_path.as_os_str().as_encoded_bytes())
+                 .expect("abstract address should be short");
+ 
+-        let abstract_socket: OwnedFd = socket::socket(
+-            socket::AddressFamily::Unix,
+-            socket::SockType::Stream,
+-            socket::SockFlag::SOCK_NONBLOCK | socket::SockFlag::SOCK_CLOEXEC,
+-            None,
+-        )
++        let abstract_socket: OwnedFd = new_socket(socket::AddressFamily::Unix, Waiting::Fail)
+         .map_err(|x| tag!("Failed to create socket: {}", x))?;
+ 
+         match socket::bind(abstract_socket.as_raw_fd(), &abstract_addr) {
+@@ -1329,12 +1304,7 @@ fn run_server_inner(
+     loop {
+         loop {
+             /* Handle any child process exits */
+-            let res = wait::waitid(
+-                wait::Id::All,
+-                wait::WaitPidFlag::WEXITED
+-                    | wait::WaitPidFlag::WNOHANG
+-                    | wait::WaitPidFlag::WNOWAIT,
+-            );
++            let res = peek_child();
+             match res {
+                 Ok(status) => {
+                     let opid = match status {
+@@ -1403,7 +1373,7 @@ fn run_server_inner(
+             pfds_base.as_mut().unwrap()
+         };
+ 
+-        let res = nix::poll::ppoll(pfds, None, Some(pollmask));
++        let res = ppoll(pfds, None, Some(pollmask));
+         if let Err(errno) = res {
+             assert!(errno == Errno::EINTR || errno == Errno::EAGAIN);
+             continue;
+@@ -1495,7 +1465,7 @@ fn run_server_multi(
+     let (display_socket, sock_cleanup) = unix_socket_create_and_bind(
+         &PathBuf::from(display),
+         cwd,
+-        socket::SockFlag::SOCK_NONBLOCK | socket::SockFlag::SOCK_CLOEXEC,
++        Waiting::Fail,
+     )?;
+ 
+     let (mut opt_x, mut opt_cleanup) = (None, None);
+@@ -1577,7 +1547,7 @@ fn run_client_oneshot(
+     cwd: &OwnedFd,
+ ) -> Result<ExitCode, String> {
+     let (channel_socket, sock_cleanup) =
+-        socket_create_and_bind(socket_path, cwd, socket::SockFlag::SOCK_CLOEXEC)?;
++        socket_create_and_bind(socket_path, cwd, Waiting::Block)?;
+ 
+     socket::listen(&channel_socket, socket::Backlog::new(1).unwrap())
+         .map_err(|x| tag!("Failed to listen to socket: {}", x))?;
+@@ -1664,12 +1634,7 @@ fn run_client_inner(
+     'outer: loop {
+         /* Handle any child process exits (including the case where cmd_child exited immediately)*/
+         loop {
+-            let res = wait::waitid(
+-                wait::Id::All,
+-                wait::WaitPidFlag::WEXITED
+-                    | wait::WaitPidFlag::WNOHANG
+-                    | wait::WaitPidFlag::WNOWAIT,
+-            );
++            let res = peek_child();
+             match res {
+                 Ok(status) => match status {
+                     wait::WaitStatus::Exited(pid, _code) => {
+@@ -1712,7 +1677,7 @@ fn run_client_inner(
+ 
+         /* Wait for SIGCHLD or socket connection */
+         let mut pfds = [PollFd::new(channel_socket.as_fd(), PollFlags::POLLIN)];
+-        let res = nix::poll::ppoll(&mut pfds, None, Some(pollmask));
++        let res = ppoll(&mut pfds, None, Some(pollmask));
+         if let Err(errno) = res {
+             assert!(errno == Errno::EINTR || errno == Errno::EAGAIN);
+             continue;
+@@ -1784,7 +1749,7 @@ fn run_client_multi(
+     let (channel_socket, sock_cleanup) = socket_create_and_bind(
+         socket_path,
+         cwd,
+-        socket::SockFlag::SOCK_NONBLOCK | socket::SockFlag::SOCK_CLOEXEC,
++        Waiting::Fail,
+     )?;
+ 
+     let mut connections = BTreeMap::new();
+@@ -1876,7 +1841,7 @@ fn setup_secctx(
+     let (sock, sock_cleanup) = unix_socket_create_and_bind(
+         &secctx_sock_path,
+         cwd,
+-        socket::SockFlag::SOCK_NONBLOCK | socket::SockFlag::SOCK_CLOEXEC,
++        Waiting::Fail,
+     )?;
+ 
+     socket::listen(&sock, socket::Backlog::MAXCONN)
+@@ -1895,7 +1860,7 @@ fn setup_secctx(
+     fcntl::fcntl(&wayland_conn, fcntl::FcntlArg::F_SETFL(flags))
+         .map_err(|x| tag!("Failed to set wayland socket flags: {}", x))?;
+ 
+-    let (close_r, close_w) = unistd::pipe2(fcntl::OFlag::O_CLOEXEC | fcntl::OFlag::O_NONBLOCK)
++    let (close_r, close_w) = new_pipe()
+         .map_err(|x| tag!("Failed to create pipe: {:?}", x))?;
+ 
+     secctx::provide_secctx(wayland_conn, app_id, sock, close_r)?;
+@@ -2331,7 +2296,7 @@ fn main() -> Result<ExitCode, String> {
+         video.format = None;
+     }
+ 
+-    if cfg!(not(target_os = "linux")) && vsock {
++    if cfg!(not(any(target_os = "linux", target_vendor = "apple"))) && vsock {
+         return Err(
+             "Waypipe was built with support for VSOCK-type sockets on this platform.".into(),
+         );
+diff --git a/src/mainloop.rs b/src/mainloop.rs
+index 05da067..19e3153 100644
+--- a/src/mainloop.rs
++++ b/src/mainloop.rs
+@@ -10,6 +10,7 @@ pub mod platform;
+ pub mod read;
+ pub mod secctx;
+ pub mod stub;
++pub mod system;
+ pub mod tracking;
+ pub mod util;
+ pub mod video;
+@@ -26,6 +27,7 @@ use crate::mirror::*;
+ use crate::read::*;
+ #[cfg(any(not(feature = "video"), not(feature = "gbmfallback")))]
+ use crate::stub::*;
++use crate::system::*;
+ use crate::tracking::*;
+ use crate::util::*;
+ use crate::wayland::*;
+@@ -37,7 +39,7 @@ use nix::errno::Errno;
+ use nix::fcntl;
+ use nix::libc;
+ use nix::poll::{PollFd, PollFlags};
+-use nix::sys::{memfd, signal, socket, time, uio};
++use nix::sys::{signal, socket, time, uio};
+ use nix::unistd;
+ use std::cell::RefCell;
+ use std::collections::{BTreeMap, BTreeSet, VecDeque};
+@@ -1399,10 +1401,7 @@ fn process_sfd_msg(
+             // todo: handle error
+             let size = i32::from_le_bytes(msg[8..12].try_into().unwrap());
+ 
+-            let local_fd = memfd::memfd_create(
+-                c"/waypipe",
+-                memfd::MFdFlags::MFD_CLOEXEC | memfd::MFdFlags::MFD_ALLOW_SEALING,
+-            )
++            let local_fd = new_memory_file(c"/waypipe")
+             .map_err(|x| tag!("Failed to create memfd: {:?}", x))?;
+ 
+             unistd::ftruncate(&local_fd, size as libc::off_t)
+@@ -1872,7 +1871,7 @@ fn process_sfd_msg(
+ 
+         WmsgType::OpenIRPipe | WmsgType::OpenIWPipe => {
+             let (pipe_r, pipe_w) =
+-                unistd::pipe2(fcntl::OFlag::O_CLOEXEC | fcntl::OFlag::O_NONBLOCK)
++                new_pipe()
+                     .map_err(|x| tag!("Failed to create pipe: {:?}", x))?;
+ 
+             let (local_pipe, export_pipe) = if typ == WmsgType::OpenIRPipe {
+@@ -4861,7 +4860,7 @@ fn loop_inner<'a>(
+                             w.notify.notify_all();
+                         } else {
+                             let (wake_r, wake_w) =
+-                                unistd::pipe2(fcntl::OFlag::O_CLOEXEC | fcntl::OFlag::O_NONBLOCK)
++                                new_pipe()
+                                     .map_err(|x| tag!("Failed to create pipe: {}", x))?;
+ 
+                             let wait_state = Arc::new(VulkanWaitThread {
+@@ -5007,7 +5006,7 @@ fn loop_inner<'a>(
+         }
+ 
+         let zero_timeout = time::TimeSpec::new(0, 0);
+-        let res = nix::poll::ppoll(
++        let res = ppoll(
+             &mut pfds,
+             if work_to_do_now {
+                 Some(zero_timeout)
+@@ -5554,7 +5553,7 @@ fn loop_end_to_channel(
+     while has_from_way_output(&from_way.output) || nwritten_err < endmsg.len() {
+         let mut pfds = [PollFd::new(chanfd.as_fd(), PollFlags::POLLOUT)];
+ 
+-        let res = nix::poll::ppoll(&mut pfds, None, Some(*pollmask));
++        let res = ppoll(&mut pfds, None, Some(*pollmask));
+ 
+         if let Err(errno) = res {
+             assert!(errno == Errno::EINTR || errno == Errno::EAGAIN);
+@@ -5615,7 +5614,7 @@ fn loop_error_to_wayland(
+     while has_from_chan_output(&from_chan.output) || nwritten_err < errmsg_len {
+         let mut pfds = [PollFd::new(progfd.as_fd(), PollFlags::POLLOUT)];
+ 
+-        let res = nix::poll::ppoll(&mut pfds, None, Some(*pollmask));
++        let res = ppoll(&mut pfds, None, Some(*pollmask));
+ 
+         if let Err(errno) = res {
+             assert!(errno == Errno::EINTR || errno == Errno::EAGAIN);
+@@ -5786,7 +5785,7 @@ pub fn main_interface_loop(
+         has_first_message: false,
+         has_received_close: false,
+     };
+-    let (wake_r, wake_w) = unistd::pipe2(fcntl::OFlag::O_CLOEXEC | fcntl::OFlag::O_NONBLOCK)
++    let (wake_r, wake_w) = new_pipe()
+         .map_err(|x| tag!("Failed to create pipe: {}", x))?;
+ 
+     let tasksys = TaskSystem {
+diff --git a/src/platform.rs b/src/platform.rs
+index 1eb8c6b..9964d7c 100644
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -73,8 +73,8 @@ fn get_rdev_for_file_base(path: &Path) -> Option<u64> {
+     let result = stat::stat(path).ok()?;
+     /* st_rdev size varies by platform and may be 4 on old
+      * architectures, but is typically 8 and always <= 8 */
+-    #[allow(clippy::useless_conversion)]
+-    Some(result.st_rdev.into())
++    #[allow(clippy::unnecessary_cast)]
++    Some(result.st_rdev as u64)
+ }
+ 
+ /** Get the (`st_rdev`) device id for the special file at `path`, cast to a u64. */
+diff --git a/src/read.rs b/src/read.rs
+index 3848bd4..fa8c750 100644
+--- a/src/read.rs
++++ b/src/read.rs
+@@ -1,6 +1,7 @@
+ /* SPDX-License-Identifier: GPL-3.0-or-later */
+ /*! Structures to read messages from a socket and keep references to them */
+ use crate::tag;
++use crate::system::*;
+ use crate::util::*;
+ use log::debug;
+ use nix::errno::Errno;
+@@ -432,7 +433,7 @@ fn test_read_buffer() {
+ 
+     let mut rb = ReadBuffer::new();
+     let (pipe_r, pipe_w) =
+-        unistd::pipe2(fcntl::OFlag::O_CLOEXEC | fcntl::OFlag::O_NONBLOCK).unwrap();
++        new_pipe().unwrap();
+ 
+     #[cfg(not(miri))]
+     fn read_all(rb: &mut ReadBuffer, fd: &OwnedFd) {
+diff --git a/src/system.rs b/src/system.rs
+new file mode 100644
+index 0000000..ab37048
+--- /dev/null
++++ b/src/system.rs
+@@ -0,0 +1,169 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++/*! System calls that are not the same on every platform.
++ *
++ * Darwin has no `memfd_create`, `pipe2` or `ppoll`, and sets a new socket's
++ * flags with `fcntl`. */
++use nix::errno::Errno;
++use nix::sys::socket::{AddressFamily, SockType};
++use nix::sys::wait::WaitStatus;
++use std::ffi::CStr;
++use std::os::fd::OwnedFd;
++
++/** What a new socket does when a call on it would have to wait */
++#[derive(Clone, Copy, PartialEq, Eq)]
++pub enum Waiting {
++    Block,
++    Fail,
++}
++
++#[cfg(not(target_vendor = "apple"))]
++mod imp {
++    use super::*;
++    use nix::fcntl::OFlag;
++    use nix::sys::{memfd, socket};
++
++    pub use nix::poll::ppoll;
++
++    /** A child process that ended, which is left to be waited for */
++    pub fn peek_child() -> Result<WaitStatus, Errno> {
++        use nix::sys::wait::{waitid, Id, WaitPidFlag};
++        waitid(
++            Id::All,
++            WaitPidFlag::WEXITED | WaitPidFlag::WNOHANG | WaitPidFlag::WNOWAIT,
++        )
++    }
++
++    fn flags(waiting: Waiting) -> socket::SockFlag {
++        match waiting {
++            Waiting::Block => socket::SockFlag::SOCK_CLOEXEC,
++            Waiting::Fail => socket::SockFlag::SOCK_CLOEXEC | socket::SockFlag::SOCK_NONBLOCK,
++        }
++    }
++
++    pub fn new_socket(family: AddressFamily, waiting: Waiting) -> Result<OwnedFd, Errno> {
++        socket::socket(family, SockType::Stream, flags(waiting), None)
++    }
++
++    pub fn new_socketpair(waiting: Waiting) -> Result<(OwnedFd, OwnedFd), Errno> {
++        socket::socketpair(AddressFamily::Unix, SockType::Stream, None, flags(waiting))
++    }
++
++    pub fn new_pipe() -> Result<(OwnedFd, OwnedFd), Errno> {
++        nix::unistd::pipe2(OFlag::O_CLOEXEC | OFlag::O_NONBLOCK)
++    }
++
++    pub fn new_memory_file(name: &CStr) -> Result<OwnedFd, Errno> {
++        memfd::memfd_create(
++            name,
++            memfd::MFdFlags::MFD_CLOEXEC | memfd::MFdFlags::MFD_ALLOW_SEALING,
++        )
++    }
++}
++
++#[cfg(target_vendor = "apple")]
++mod imp {
++    use super::*;
++    use nix::fcntl::{fcntl, FcntlArg, FdFlag, OFlag};
++    use nix::poll::{poll, PollFd, PollFlags, PollTimeout};
++    use nix::sys::select::{pselect, FdSet};
++    use nix::sys::signal::SigSet;
++    use nix::sys::socket;
++    use nix::sys::time::TimeSpec;
++
++    fn set_flags(fd: &OwnedFd, waiting: Waiting) -> Result<(), Errno> {
++        fcntl(fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC))?;
++        if waiting == Waiting::Fail {
++            fcntl(fd, FcntlArg::F_SETFL(OFlag::O_NONBLOCK))?;
++        }
++        Ok(())
++    }
++
++    fn set_both(pair: (OwnedFd, OwnedFd), waiting: Waiting) -> Result<(OwnedFd, OwnedFd), Errno> {
++        set_flags(&pair.0, waiting)?;
++        set_flags(&pair.1, waiting)?;
++        Ok(pair)
++    }
++
++    pub fn new_socket(family: AddressFamily, waiting: Waiting) -> Result<OwnedFd, Errno> {
++        let fd = socket::socket(family, SockType::Stream, socket::SockFlag::empty(), None)?;
++        set_flags(&fd, waiting)?;
++        Ok(fd)
++    }
++
++    pub fn new_socketpair(waiting: Waiting) -> Result<(OwnedFd, OwnedFd), Errno> {
++        let none = socket::SockFlag::empty();
++        let pair = socket::socketpair(AddressFamily::Unix, SockType::Stream, None, none)?;
++        set_both(pair, waiting)
++    }
++
++    pub fn new_pipe() -> Result<(OwnedFd, OwnedFd), Errno> {
++        set_both(nix::unistd::pipe()?, Waiting::Fail)
++    }
++
++    /** A child process that ended, which is left to be waited for */
++    pub fn peek_child() -> Result<WaitStatus, Errno> {
++        use nix::libc;
++        use nix::unistd::Pid;
++        // SAFETY: `siginfo_t` is plain data for which zero is valid, and waitid
++        // writes only within it
++        let (result, info) = unsafe {
++            let mut info: libc::siginfo_t = std::mem::zeroed();
++            let flags = libc::WEXITED | libc::WNOHANG | libc::WNOWAIT;
++            (libc::waitid(libc::P_ALL, 0, &mut info, flags), info)
++        };
++        Errno::result(result)?;
++        let pid = Pid::from_raw(info.si_pid);
++        Ok(match info.si_code {
++            _ if info.si_pid == 0 => WaitStatus::StillAlive,
++            libc::CLD_EXITED => WaitStatus::Exited(pid, info.si_status),
++            code => WaitStatus::Signaled(
++                pid,
++                nix::sys::signal::Signal::try_from(info.si_status)?,
++                code == libc::CLD_DUMPED,
++            ),
++        })
++    }
++
++    /* A file without a name. Darwin's POSIX shared memory can be given a size
++     * only once and can't be read or written. */
++    pub fn new_memory_file(_name: &CStr) -> Result<OwnedFd, Errno> {
++        let (fd, path) = nix::unistd::mkstemp(&std::env::temp_dir().join("waypipe-XXXXXX"))?;
++        nix::unistd::unlink(&path)?;
++        set_flags(&fd, Waiting::Block)?;
++        Ok(fd)
++    }
++
++    /* `pselect` waits, with the signals let in, and `poll` says what is ready. */
++    pub fn ppoll(
++        fds: &mut [PollFd],
++        timeout: Option<TimeSpec>,
++        sigmask: Option<SigSet>,
++    ) -> Result<libc_int, Errno> {
++        let (mut read, mut write, mut error) = (FdSet::new(), FdSet::new(), FdSet::new());
++        for entry in fds.iter() {
++            use std::os::fd::AsFd;
++            /* A closed connection shows up as readable. */
++            if entry.events().contains(PollFlags::POLLIN) {
++                read.insert(entry.as_fd());
++            }
++            if entry.events().contains(PollFlags::POLLOUT) {
++                write.insert(entry.as_fd());
++            }
++            error.insert(entry.as_fd());
++        }
++        pselect(
++            None,
++            &mut read,
++            &mut write,
++            &mut error,
++            timeout.as_ref(),
++            sigmask.as_ref(),
++        )?;
++        poll(fds, PollTimeout::ZERO)
++    }
++
++    #[allow(non_camel_case_types)]
++    type libc_int = nix::libc::c_int;
++}
++
++pub use imp::*;
+diff --git a/src/tracking.rs b/src/tracking.rs
+index 31afea0..49c6791 100644
+--- a/src/tracking.rs
++++ b/src/tracking.rs
+@@ -10,6 +10,7 @@ use crate::platform::*;
+ #[cfg(any(not(feature = "video"), not(feature = "gbmfallback")))]
+ use crate::stub::*;
+ use crate::tag;
++use crate::system::*;
+ use crate::util::*;
+ use crate::wayland::*;
+ use crate::wayland_gen::*;
+@@ -18,7 +19,6 @@ use crate::*;
+ use core::str;
+ use log::{debug, error};
+ use nix::libc;
+-use nix::sys::memfd;
+ use nix::unistd;
+ use std::cell::RefCell;
+ use std::collections::{BTreeMap, BTreeSet, VecDeque};
+@@ -3095,10 +3095,7 @@ pub fn process_way_msg(
+                 let new_table = process_dmabuf_feedback(feedback)?;
+                 if Some(&new_table) != feedback.output_format_table.as_ref() {
+                     // Table has changed; send new fd
+-                    let local_fd = memfd::memfd_create(
+-                        c"/waypipe",
+-                        memfd::MFdFlags::MFD_CLOEXEC | memfd::MFdFlags::MFD_ALLOW_SEALING,
+-                    )
++                    let local_fd = new_memory_file(c"/waypipe")
+                     .map_err(|x| tag!("Failed to create memfd: {:?}", x))?;
+                     let sz: u32 = new_table.len().try_into().unwrap();
+                     assert!(sz > 0);

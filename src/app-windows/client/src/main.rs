@@ -27,7 +27,6 @@ mod apps;
 mod decode;
 #[cfg(unix)]
 mod derisk;
-mod entries;
 mod files;
 mod frames;
 mod link;
@@ -44,6 +43,7 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use app_windows_entries as entries;
 use app_windows_protocol as protocol;
 
 use apps::{apps, open};

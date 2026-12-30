@@ -330,10 +330,14 @@ working part.
   nowhere else, and CI's Macs run macOS. The installer inside macOS builds
   the app server with Rust and Apple's command line tools instead of
   installing a prebuilt one. Reims vGPU hasn't drawn macOS here.
-- [PureDarwin](macos-apps.md#puredarwin) is one window, not one per app, and
-  draws in software: it can use the GPU through virtio-gpu, which nobody has
-  tried here. Files don't cross between it and this desktop. A new release
-  needs a new version and checksum in `nixos/pkgs/puredarwin.nix`.
+- [PureDarwin](macos-apps.md#puredarwin) has only run emulated, with a
+  software driver in place of a graphics card. Nobody has tried it here on a
+  real card or with KVM. Its apps' pictures come through shared memory. Files
+  and sound don't cross between them and this desktop: sound plays only while
+  PureDarwin's own screen is open. An app that a Mac keeps running after its
+  last window has closed does so here too, unseen. A new release needs a new version and
+  checksum in `nixos/pkgs/puredarwin.nix`, and its kernel extension checked
+  against it.
 - arm64 macOS. The image doesn't build `qemu-vmapple` or Reims, and stock QEMU
   has no `vmapple` machine. Nobody has booted macOS on the old port, and
   nothing in derisk starts it ([arm64 macOS machines](macos-arm64.md)).

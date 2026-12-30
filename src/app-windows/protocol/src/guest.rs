@@ -43,4 +43,8 @@ pub struct AppInfo {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Launch {
     pub id: String,
+    /// The vsock port here that the app's windows go to, for a guest that
+    /// sends them with waypipe (`PureDarwin`) and not as pictures.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub windows: Option<u32>,
 }

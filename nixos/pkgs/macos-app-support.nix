@@ -72,7 +72,6 @@ let
       losos-container-pull
       macos-app-support-card
       podman-compose
-      puredarwin
       systemd
       choose
       share
@@ -117,7 +116,12 @@ let
         status | setup | start | stop | screen) exec losos-app-support macos "$1" ;;
       esac
       system=$(macos-app-support-choose)
-      [ "$system" = macos ] || exec puredarwin show
+      if [ "$system" != macos ]; then
+        [ "''${1:-}" != open ] || exec puredarwin open "$2"
+        # Its apps are in the app grid once it answers.
+        losos-app-support macos setup
+        exec losos-app-support macos wait
+      fi
 
       # macOS first, its container started if it is stopped, through the
       # setup unit so it carries on while nothing here is open; then

@@ -12,7 +12,6 @@
   losos-container-pull,
   macos-app-support-card,
   podman-compose,
-  puredarwin,
   systemd,
   choose,
   share,
@@ -33,7 +32,6 @@ writeShellApplication {
     losos-app-support
     losos-container-pull
     macos-app-support-card
-    puredarwin
     share
     systemd
     # Podman is the person's own, from the image's PATH, beside the
@@ -61,8 +59,7 @@ writeShellApplication {
 
     # Started without the launcher, it is still not set up unasked.
     system=$(macos-app-support-choose) || exit 1
-    [ "$system" = macos ] ||
-      exec systemd-run --user --collect --quiet --slice=app.slice -- puredarwin show
+    [ "$system" = macos ] || exec losos-app-support macos setup
 
     if ! exists && ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
       notify "macOS could not be set up" "This PC has no hardware virtualisation (KVM) for macOS to run on. It may be off in the firmware, or, in a virtual machine, on the host."
