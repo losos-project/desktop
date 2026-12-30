@@ -5,6 +5,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use miette::{Context, IntoDiagnostic, Result};
 
 use crate::background::Background;
+use crate::drawing::Drawing;
 use crate::hold::Hold;
 use crate::home::Home;
 use crate::instance::Instance;
@@ -97,6 +98,10 @@ impl<'a> Direct<'a> {
             .args(["run", "--die-with-parent"])
             .args(self.permissions.limits())
             .args(self.request.for_flatpak());
+        let card = self.permissions.graphics() && Drawing::has_card();
+        if !card && std::env::var_os(Drawing::variable()).is_none() {
+            program.env(Drawing::variable(), Drawing::on_the_processor());
+        }
         program
             .spawn()
             .into_diagnostic()
