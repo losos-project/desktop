@@ -28,6 +28,6 @@ let
 in
 runCommand "windows-card-test" { } ''
   mkdir "$out"
-  cp ${build pkgsCross.mingwW64 "64"}/*.exe ${build pkgsCross.mingw32 "32"}/*.exe "$out"
+  cp ${build pkgsCross.mingw-msvcrt-x86_64 "64"}/*.exe ${build pkgsCross.mingw-msvcrt-i686 "32"}/*.exe "$out"
   cp ${./install.cmd} "$out/install.cmd"
 ''

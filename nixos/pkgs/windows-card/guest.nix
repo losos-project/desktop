@@ -22,8 +22,9 @@ let
     };
 in
 linkFarm "windows-card-guest" {
-  "windows-card-server.exe" =
-    "${pkgsCross.mingwW64.callPackage ./server.nix { }}/bin/windows-card-server.exe";
-  x64 = libraries pkgsCross.mingwW64;
-  x86 = libraries pkgsCross.mingw32;
+  "windows-card-server.exe" = "${
+    pkgsCross.mingw-msvcrt-x86_64.callPackage ./server.nix { }
+  }/bin/windows-card-server.exe";
+  x64 = libraries pkgsCross.mingw-msvcrt-x86_64;
+  x86 = libraries pkgsCross.mingw-msvcrt-i686;
 }
