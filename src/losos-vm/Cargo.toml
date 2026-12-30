@@ -9,7 +9,7 @@ std = "talks to QEMU over a socket"
 
 [dependencies]
 # Hands QEMU an open device over its monitor's socket.
-rustix = { version = "1.1", features = ["net"] }
+rustix = { version = "1.1", features = ["fs", "net"] }
 # QEMU's monitor speaks JSON.
 serde_json = "1"
 # Failures are reported by miette, as in every LosOS program.

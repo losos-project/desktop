@@ -1,7 +1,6 @@
 //! Root's half: a drive is in the files machine for as long as its unit runs.
 
 use std::os::fd::OwnedFd;
-use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -38,7 +37,7 @@ impl Hold {
         let alone = rustix::fs::open(&path, flags, Mode::empty())
             .into_diagnostic()
             .wrap_err_with(|| format!("{} is in use", drive.name()))?;
-        let plug = Plug::new(&drive, Self::number(device)?)?;
+        let plug = Plug::new(&drive)?;
         Ok(Self {
             drive,
             machine: FilesMachine,
@@ -50,11 +49,6 @@ impl Hold {
 
     fn node(device: &str) -> PathBuf {
         Path::new("/dev").join(device)
-    }
-
-    fn number(device: &str) -> Result<u64> {
-        let node = std::fs::metadata(Self::node(device)).into_diagnostic()?;
-        Ok(node.rdev())
     }
 
     /// Hands it over, says so to systemd once it is mounted, and returns when
