@@ -47,7 +47,9 @@ impl Open {
     /// that is asked aside, and not for long. It is a process of its own, as
     /// a driver that fails can end the one that it is in.
     fn draws() -> io::Result<bool> {
-        let mut draws = Command::new(std::env::current_exe()?).arg("draws").spawn()?;
+        let mut draws = Command::new(std::env::current_exe()?)
+            .arg("draws")
+            .spawn()?;
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(10) {
             if let Some(status) = draws.try_wait()? {
