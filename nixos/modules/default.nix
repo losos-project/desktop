@@ -43,6 +43,7 @@
     ./stay-awake.nix
     ./windows-apps.nix
     ./windows-card.nix
+    ./apple-systems.nix
     ./macos-apps.nix
     ./android-apps.nix
     ./catalogues.nix

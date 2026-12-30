@@ -1,0 +1,61 @@
+//! Apple's systems on this computer, without a virtual machine
+//! (docs/apple-systems.md). What it can be told to do is in `act.rs`;
+//! `ios-app-support` and the others like it pass these orders on, and the
+//! units give those that nobody types.
+
+mod act;
+mod archive;
+mod fetch;
+mod firmware;
+mod guest_files;
+mod installer;
+mod kernel;
+mod licence;
+mod network;
+mod panel;
+mod places;
+mod range;
+mod screen;
+mod setup;
+mod size;
+mod status;
+mod system;
+mod tool;
+mod unit;
+
+use std::process::ExitCode;
+
+use crate::{act::Act, status::Status, system::System};
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (system, rest) = match args.split_first() {
+        Some((name, rest)) => (System::named(name), rest),
+        None => (None, args.as_slice()),
+    };
+    let usage = || {
+        eprintln!(
+            "usage: apple-systems ios|ipados|watchos \
+             status|setup|start|stop|screen|install FILE|open-url URL"
+        );
+        ExitCode::from(2)
+    };
+    let Some(system) = system else {
+        return usage();
+    };
+    if rest == ["status"] {
+        println!("{}", Status::of(system).json());
+        return ExitCode::SUCCESS;
+    }
+    let Some(act) = Act::named(rest) else {
+        return usage();
+    };
+    match act.obey(system) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("{}: {why}", system.command());
+            ExitCode::FAILURE
+        }
+    }
+}
