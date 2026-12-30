@@ -257,13 +257,13 @@ working part.
   home only `losos`, palette search and LosOS Cloud's link reach a box, through
   its edge. Backups and other machines' connections need the box's own network.
 - [Backups to a LosOS box](backup.md) keep one copy of repositories. LosOS
-  cloud keeps old versions and the trash, but LosOS Git keeps only each
+  cloud keeps old versions and the trash, but LosOS Repos keeps only each
   branch's latest state, and only the configs repository has history. A
   repository deleted at home stays on the box. Symbolic links are recorded for
   restore, and Git LFS objects are uploaded. A box with HTTPS turned off
   (`losos.tls.enable`) can't be backed up to. Only an administrator's run can
   start a stopped LosOS boxes machine. A box older than LosOS Login's backup
-  sign-in offers password sign-in to LosOS cloud, and without a LosOS Git token
+  sign-in offers password sign-in to LosOS cloud, and without a LosOS Repos token
   repositories go to LosOS cloud as files. The test uses both a stand-in and a
   real box.
 - [The gaming machine](gaming-machine.md) needs a second graphics card:

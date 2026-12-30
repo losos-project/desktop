@@ -1,4 +1,4 @@
-# Each person's backups to a LosOS box: repositories to LosOS Git, the rest
+# Each person's backups to a LosOS box: repositories to LosOS Repos, the rest
 # of the home to LosOS cloud (nixos/modules/backup.nix, docs/backup.md).
 #
 # Built from src/losos-backup. The workspace's Cargo.lock pins every crate
@@ -21,7 +21,7 @@ losos-workspace.member {
   nativeCheckInputs = [ git ];
 
   meta = {
-    description = "Back up a home to a LosOS box's LosOS cloud and LosOS Git";
+    description = "Back up a home to a LosOS box's LosOS cloud and LosOS Repos";
     license = lib.licenses.agpl3Plus;
     platforms = lib.platforms.linux;
     mainProgram = "losos-backup";

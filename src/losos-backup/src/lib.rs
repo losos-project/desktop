@@ -1,5 +1,5 @@
 //! losos-backup: each person's backups to a LosOS box on the local network
-//! (docs/backup.md). Git repositories in the home go to the box's LosOS Git,
+//! (docs/backup.md). Git repositories in the home go to the box's LosOS Repos,
 //! each pushed to a private repository of the person's own, and everything
 //! else in the home goes to their LosOS cloud over WebDAV, only what
 //! changed since the last run. The person signs both in at once through

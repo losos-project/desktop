@@ -14,7 +14,7 @@ fn asks_both_apps_with_the_text_encoded() {
             ),
             (
                 "git",
-                "/api/git/text?q=rent%20%26%20milk%2F%C3%A4&limit=5".to_owned()
+                "/api/repos/text?q=rent%20%26%20milk%2F%C3%A4&limit=5".to_owned()
             ),
         ]
     );
@@ -74,7 +74,7 @@ fn a_git_hit_opens_the_line() {
     assert_eq!(hits[0]["place"], "notshared/notes");
     assert_eq!(
         hits[0]["url"],
-        "http://mattbox.local/git/notshared/notes/src/branch/main/plans/rent.md#L12"
+        "http://mattbox.local/repos/notshared/notes/src/branch/main/plans/rent.md#L12"
     );
 }
 

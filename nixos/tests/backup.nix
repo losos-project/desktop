@@ -1,13 +1,13 @@
 # Backups to a LosOS box (backup.nix, docs/backup.md).
 #
 # `box` is a LosOS box as far as the backups can tell: Nextcloud at
-# /nextcloud and Forgejo at /git/, where LosOS Git has Forgejo's shapes for
+# its root and Forgejo at /git/, where LosOS Repos has Forgejo's shapes for
 # what the backups use, behind one nginx with a self-signed
 # certificate for testbox.local, made the way the box makes its own
 # (modules/tls.nix in the LosOS repository), and the certificate with its
 # fingerprint under /setup/. `desktop` is a person's session with the
 # backups module, which signs in to both (to LosOS cloud with a password,
-# to LosOS Git with a token made on the box), backs up a home with files and a
+# to LosOS Repos with a token made on the box), backs up a home with files and a
 # repository, and backs up again after changing them. Then it reaches the
 # box as a PC with a LosOS boxes machine does, through the address the
 # relay's hosts file names, and skips the run once no machine names it.

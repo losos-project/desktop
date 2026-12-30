@@ -1,5 +1,5 @@
 # Backups to a LosOS box (docs/backup.md): each person's Git repositories to
-# the box's LosOS Git, and everything else in their home to their LosOS
+# the box's LosOS Repos, and everything else in their home to their LosOS
 # cloud, from a timer of their own. derisk Settings' Backups page chooses
 # the box, signs in to both and turns it on, all through `losos-backup`.
 #

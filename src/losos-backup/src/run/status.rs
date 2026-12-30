@@ -25,7 +25,7 @@ pub struct Status {
     pub every_hours: u32,
     /// The LosOS cloud account signed in to, by login.
     pub cloud: Option<String>,
-    /// The LosOS Git account signed in to, by login.
+    /// The LosOS Repos account signed in to, by login.
     pub git: Option<String>,
     /// Whether a run is going now.
     pub running: bool,

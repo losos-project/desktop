@@ -52,7 +52,7 @@ fn run_losos(args: &[&str]) -> Result<()> {
 const SEARCH_BOXES: usize = 3;
 
 /// Prints, as one JSON object `{"hits": [...]}`, what the boxes `losos` is
-/// signed in to find for `text` in LosOS Cloud's files and LosOS Git's
+/// signed in to find for `text` in LosOS Cloud's files and LosOS Repos'
 /// repositories (`losos_boxes::text_hits` has a row's shape). It is how
 /// derisk's command palette searches the boxes (docs/losos-boxes.md, "In
 /// the command palette"), and it asks nothing of the person: with the

@@ -11,7 +11,7 @@ in
   # A real LosOS box, from the commit the losos client is pinned to,
   # beside the desktop: found by its announcement, signed in to with
   # losos, and backed up to (losos-box.nix).
-  losos-box = run ./losos-box.nix;
+  losos-box = import ./losos-box.nix { inherit pkgs; };
   # A person's backups reach a Nextcloud and a Forgejo laid out as a
   # LosOS box lays them out, files to one and a repository to the
   # other, then again after changes (backup.nix).

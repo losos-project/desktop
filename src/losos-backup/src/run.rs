@@ -54,7 +54,7 @@ pub fn run(paths: &Paths, if_due: bool) -> Result<Option<Report>, Error> {
     }
     if !config.ready() {
         return Err(Error::new(
-            "Choose a LosOS box and sign in to LosOS cloud or LosOS Git first.",
+            "Choose a LosOS box and sign in to LosOS cloud or LosOS Repos first.",
         ));
     }
     let mut report = Report {

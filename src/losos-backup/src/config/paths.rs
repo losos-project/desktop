@@ -66,7 +66,7 @@ impl Paths {
         self.state.join("files.json")
     }
 
-    /// The names repositories got in LosOS Git.
+    /// The names repositories got in LosOS Repos.
     #[must_use]
     pub fn repos_file(&self) -> PathBuf {
         self.state.join("repos.json")
