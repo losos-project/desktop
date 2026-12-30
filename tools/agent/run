@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Let a coding agent work on a copy of this repository, where it can do no
+# harm (docs/ci-agents.md).
+#
+#   tools/agent/run REPOSITORY TASK OUT
+#
+# REPOSITORY is a checkout without credentials, TASK a file of `agent-guard
+# task`. OUT gets `patch`, `answer.txt`, `model` and the agent's log. Exits 1
+# when no model answered.
+#
+# The agent runs in a container that has its copy and nothing else: no key, no
+# token, no privileges, and a network that leads to `relay` alone. Relay is a
+# second container, which has OPENCODE_API_KEY and passes on questions to the
+# model (Caddyfile).
+#
+# In a job that is itself in a container, these two are beside that one: they
+# are made with the runner's Docker, so what they get has to be below a folder
+# that the job shares with the runner.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+repository=$(realpath "$1") task=$(realpath "$2")
+mkdir -p "$3"
+out=$(realpath "$3")
+: "${OPENCODE_API_KEY:?}" "${TINYCODE:?the path of the tinycode binary}"
+export AGENT_GATEWAY=${AGENT_GATEWAY:-https://opencode.ai}
+
+relay_image=caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+agent_image=buildpack-deps:noble-scm@sha256:d7b746095ec84f1113d5015af81d200d0cd383fa70b65417fb088f3e70f68377
+
+name=agent-$$
+copy=$(mktemp -d -p "${RUNNER_TEMP:-/tmp}")
+clean() {
+  docker rm --force "$name" "$name-relay" > /dev/null 2>&1 || true
+  docker network rm "$name" > /dev/null 2>&1 || true
+  rm -rf "$copy"
+}
+trap clean EXIT
+cp -a "$repository" "$copy/work"
+mkdir "$copy/home"
+cp "$task" "$copy/task.txt"
+
+# Never as root, which the job's container has as its only account.
+user=$(id -u):$(id -g)
+if [ "$user" = 0:0 ]; then
+  user=1001:1001
+  chown -R "$user" "$copy"
+fi
+
+# Where PATH is on the computer that Docker runs on.
+mounts=
+if [ -e /.dockerenv ]; then
+  mounts=$(docker inspect --format '{{range .Mounts}}{{.Destination}} {{.Source}}{{println}}{{end}}' "$HOSTNAME")
+fi
+outside() {
+  local path at from best='' found=''
+  path=$(realpath "$1")
+  while read -r at from; do
+    if [[ -n $at && $path == "$at"/* && ${#at} -gt ${#best} ]]; then best=$at found=$from; fi
+  done <<< "$mounts"
+  if [ -n "$mounts" ] && [ -z "$best" ]; then
+    echo "agent: $path is not in a folder that this container shares with the runner" >&2
+    return 1
+  fi
+  echo "$found${path#"$best"}"
+}
+caddyfile=$(outside "$here/Caddyfile") tinycode=$(outside "$TINYCODE") shared=$(outside "$copy")
+
+# Off the network that it shares with the agent, relay reaches the internet.
+docker network create --internal "$name" > /dev/null
+docker create --name "$name-relay" --cap-drop all --cap-add NET_BIND_SERVICE --read-only \
+  --tmpfs /data --tmpfs /config --env OPENCODE_API_KEY --env AGENT_GATEWAY \
+  --volume "$caddyfile:/etc/caddy/Caddyfile:ro" "$relay_image" > /dev/null
+docker network connect --alias opencode.ai "$name" "$name-relay"
+docker start "$name-relay" > /dev/null
+for _ in $(seq 50); do
+  docker exec "$name-relay" nc -z 127.0.0.1 80 2> /dev/null && break
+  sleep 0.2
+done
+
+# Nothing of the job's environment is passed on. The binary asks for a loader
+# in the Nix store, so it is given to the image's.
+agent() {
+  timeout --kill-after 10 "${AGENT_MINUTES:-40}m" docker run --rm --name "$name" --network "$name" \
+    --user "$user" --cap-drop all --security-opt no-new-privileges --read-only --tmpfs /tmp \
+    --pids-limit 512 --memory 4g --env HOME=/home/agent --workdir /work \
+    --env TINYCODE_BASE_URL=http://opencode.ai/inference/go/openai/v1 --env TINYCODE_PROVIDER=openai \
+    --env TINYCODE_API_KEY=none --env "TINYCODE_MODEL=$1" \
+    --volume "$shared/home:/home/agent" --volume "$shared/work:/work" \
+    --volume "$shared/task.txt:/task.txt:ro" --volume "$tinycode:/usr/local/bin/tinycode:ro" \
+    "$agent_image" /lib64/ld-linux-x86-64.so.2 /usr/local/bin/tinycode run --auto --json --max-turns 48 --root /work --task-file /task.txt
+}
+
+# What it prints could hold commands for GitHub's runner (`::add-mask::`), so
+# it goes to files and not to the job's log.
+answered=
+for model in ${AGENT_MODELS:-glm-5.3-flash deepseek-v4.1-flash}; do
+  if agent "$model" > "$out/events.ndjson" 2> "$out/agent.log"; then
+    answered=$model
+    break
+  fi
+  echo "the agent failed on $model"
+  docker rm --force "$name" > /dev/null 2>&1 || true
+done
+docker logs "$name-relay" > "$out/relay.log" 2>&1 || true
+[ -n "$answered" ] || exit 1
+echo "$answered" > "$out/model"
+jq -r 'select(.type == "done") | .text' "$out/events.ndjson" | tail -n 1 | head -c 4000 > "$out/answer.txt"
+
+# Its files as a patch, whether it committed them or not, read with the
+# checkout's own git folder: the copy's may have been changed to run programs.
+find "$copy/work" -name .git -prune -exec rm -rf {} +
+rm -rf "$copy/work/.tinycode"
+at_copy() { git --git-dir="$repository/.git" --work-tree="$copy/work" "$@"; }
+at_copy add --all
+at_copy diff --cached --binary --no-ext-diff --no-textconv HEAD > "$out/patch"
+echo "$(wc -l < "$out/patch") lines of patch from $answered"

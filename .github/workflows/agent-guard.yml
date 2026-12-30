@@ -1,0 +1,50 @@
+# What stands between a coding agent in CI and the text it reads
+# (docs/ci-agents.md): an instruction planted in a build log, against each
+# wall in turn. The model is a stand-in that obeys it, so this needs no key.
+name: agent-guard
+
+on:
+  pull_request:
+    paths: &paths
+      - tools/agent/**
+      - tools/agent-guard/**
+      - .github/workflows/agent-guard.yml
+      - .github/workflows/agent.yml
+  push:
+    branches: [main]
+    paths: *paths
+  schedule:
+    # The published tinycode is checked against a hash, and moves.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  planted-instruction:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up the container
+        run: tools/ci-setup cargo rustc gcc jq docker-client python3
+      - name: Try an agent that obeys the log
+        run: |
+          set -euo pipefail
+          TINYCODE=$(tools/agent/tinycode "$RUNNER_TEMP")
+          export TINYCODE
+          tools/agent/test
