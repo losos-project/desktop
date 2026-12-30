@@ -30,7 +30,7 @@ let
   edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
 
   # Two revisions of losos-project/common: the report core, and the machines
-  # with libvirt's protocol (losos-machines, losos-libvirt).
+  # (losos-machines, and the losos-libvirt it still asks on an older LosOS).
   reportHash = "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=";
   machinesHash = "sha256-eDKN4cDEVkKCkpeyfWe38p2xm6mt+0U7KA+CAnwQSeI=";
 
@@ -40,9 +40,8 @@ let
     # The report core (src/losos-report), from losos-project/common.
     "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1" =
       reportHash;
-    # The machines and libvirt's own protocol, from the code LosOS and
-    # Desktop share.
-    "git+https://github.com/losos-project/common?rev=9bd15bb2425286ae33b0603eb78c65d447211bfa#da1b86e07cec90475145199700ec552d6047d2f1" =
+    # The machines, from the code LosOS and Desktop share.
+    "git+https://github.com/losos-project/common?rev=9bd15bb2425286ae33b0603eb78c65d447211bfa#9bd15bb2425286ae33b0603eb78c65d447211bfa" =
       machinesHash;
   };
 

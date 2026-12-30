@@ -5,13 +5,13 @@
 # the image's own package set, sets `losos.guest.name` to its name there,
 # and turns `system.build.image` into share/losos/machines/<name>.qcow2, which
 # derisk's Machines app offers when a machine is made and `losos-machine
-# create` installs into libvirt.
+# create` installs.
 #
 # A guest has no screen and no session. Its apps' windows go to the host's
 # desktop through one waypipe server, which the guest's user runs from boot
 # and which carries each app's Wayland connection to the host over vsock; the
-# host knows which machine a window is from by the vsock address libvirt
-# gave it. The host starts apps here through the QEMU guest agent and
+# host knows which machine a window is from by the vsock address it
+# was given. The host starts apps here through the QEMU guest agent and
 # `losos-guest-run`, and nothing else in the guest listens for the host.
 {
   config,
@@ -116,7 +116,7 @@ in
     };
 
     # A captive portal is the host's to deal with: the guest is behind
-    # libvirt's NAT.
+    # the host's NAT.
     losos.captivePortal.enable = false;
 
     # Hack Nerd Font for derisk-terminal, and Inter as sans-serif, so a

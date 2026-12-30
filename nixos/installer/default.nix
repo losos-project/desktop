@@ -133,7 +133,7 @@
 
   # A power-key event used to go straight through logind's default
   # HandlePowerKey=poweroff, with no confirmation and no shutdown inhibitor
-  # held by the installer. In a VM that is virsh shutdown or virt-manager's
+  # held by the installer. In a VM that is its host's
   # Shut Down, and on hardware it is the power button: either could land in
   # the middle of sysupdate's flashing phase and cut the machine off. The
   # installer's only power action is the explicit one in the UI after it has

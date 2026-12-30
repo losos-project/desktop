@@ -3,9 +3,9 @@
 //! vsock.
 //!
 //! It knows who asks from the connection itself: a machine by the vsock
-//! address libvirt gave it, the host's apps by their uid, which must be the
+//! address it was given, the host's apps by their uid, which must be the
 //! person whose session is in front. A machine that belongs to one person,
-//! as pm's per-person machines do (`<pm:person>` in its libvirt metadata),
+//! as pm's per-person machines do (`<pm:person>` in its metadata),
 //! is heard only while that person is in front. It starts the portal machine for that
 //! person when it is not running, with their home and their drives shared
 //! into it, and stops it once nothing has asked for a while. And it keeps

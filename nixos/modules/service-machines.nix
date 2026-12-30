@@ -112,7 +112,6 @@ in
   imports = [
     ./service-machine-options.nix
     ./passthrough.nix
-    ./service-machines-left-libvirt.nix
   ];
 
   config = {

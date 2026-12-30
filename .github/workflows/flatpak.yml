@@ -13,7 +13,7 @@
 # (DRY_RUN). On main, the `flatpak` environment's key signs each OCI
 # bundle and tools/flatpak-build mirrors Flathub's Platform as
 # org.freedesktop.Platform under its own ID (patched: the hardened
-# allocator preloaded, QEMU/libvirt added; KVM by default is the image's
+# allocator preloaded, QEMU added; KVM by default is the image's
 # system-wide override), then pushes every app beside it to
 # ghcr.io/losos-project/losos-desktop/flatpak as <app>-x86_64, which the
 # proxy serves at /flatpak/ as the remote users add.
