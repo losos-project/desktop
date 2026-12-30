@@ -88,7 +88,9 @@ in
             # And the network machine's file, which nothing else takes away
             # (schizo-hold.nix).
             rm -f ${flag} /run/losos-net/schizo
-            systemctl stop losos-schizo.target
+            # The target is gone before the units that go with it, and
+            # NetworkManager reads below what this one takes away.
+            systemctl stop losos-schizo.target${lib.optionalString standalone " losos-schizo-identity.service"}
             ;;
           *)
             echo "losos-schizo: '$1' is neither on nor off" >&2
