@@ -56,6 +56,7 @@ module.exports = {
         'skydive',
         'store',
         'app-machines',
+        'flatpak-sandbox',
         'agent',
         'choice-screens',
         'losos-boxes',
