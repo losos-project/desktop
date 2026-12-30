@@ -95,6 +95,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: website/package.json
+      - uses: ./.github/actions/bun
+        with: { member: losos-desktop-docs }
       # The site's URL and base path, as Pages will serve it: the project path
       # under the owner's github.io, or a custom domain's root if one is set.
       # It fails when Pages is not set to deploy from GitHub Actions, which is
@@ -102,7 +104,6 @@ jobs:
       - id: pages
         if: env.PUBLISH == 'true'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-        with: { member: losos-desktop-docs }
       # The release index, the callouts and the offline copy's sections.
       - run: bun run test
         working-directory: website
@@ -158,6 +159,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The container has no Node.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: website/package.json
       - name: Push docs/ to the wiki
         env:
           TOKEN: ${{ github.token }}
