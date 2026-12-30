@@ -1,5 +1,5 @@
-# The machine the Agent runs in: the NixOS system it boots, and its libvirt
-# domain. Called by agent-unit.nix, which fills the domain in for a person.
+# The machine the Agent runs in: the NixOS system it boots, and its
+# definition. Called by agent-unit.nix, which fills it in for a person.
 {
   config,
   lib,
@@ -31,8 +31,7 @@ in
 
   # One person's machine, filled in by its unit: @NAME@ agent-<user> and
   # @PERSON@ <user>, whom the portal's relay serves it for alone, @CID@
-  # its address, @DISK@ and @SECRET@ its disk and that disk's key, @UUID@
-  # the one it has once defined, and @TYPE@ and @CPU@ KVM's or emulation's.
+  # its address, @DISK@ its disk, and @TYPE@ and @CPU@ KVM's or emulation's.
   # Hidden from Machines by its pm metadata, its windows framed in black.
   # Its one disk is its home, encrypted with a key in the person's home,
   # which homed encrypts in turn: what the Agent keeps, Claude Code's
@@ -41,7 +40,7 @@ in
   # devices, the store's share among them, switched off, and never starts.
   domain = pkgs.writeText "agent.xml" ''
     <domain type='@TYPE@'>
-      <name>@NAME@</name>@UUID@
+      <name>@NAME@</name>
       <title>The Agent's machine</title>
       <metadata>
         <pm:machine xmlns:pm='https://losos-project.github.io/xmlns/pm-machine/1'>
@@ -78,9 +77,7 @@ in
           <driver name='qemu' type='qcow2' discard='unmap'/>
           <source file='@DISK@'/>
           <target dev='vda' bus='virtio'/>
-          <encryption format='luks'>
-            <secret type='passphrase' uuid='@SECRET@'/>
-          </encryption>
+          <encryption format='luks'/>
         </disk>
         <interface type='network'>
           <source network='default'/>

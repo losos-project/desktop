@@ -1,10 +1,11 @@
 # The computer agent-machine.nix opens the Agent on: a person, someone else,
 # and the two listeners that stand in for the desktop's half.
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 {
   imports = [
     ./emulated-guests.nix
-    ../modules/libvirt.nix
+    ../modules/machine-networks.nix
+    ../modules/machine-keeper.nix
     ../modules/machine-windows.nix
     ../modules/agent.nix
   ];
@@ -39,6 +40,6 @@
   environment.systemPackages = [
     pkgs.python3
     pkgs.jq
-    config.virtualisation.libvirtd.qemu.package
+    pkgs.qemu-utils
   ];
 }
