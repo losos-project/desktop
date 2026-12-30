@@ -12,7 +12,7 @@
 # Android, so what it showed depended on how much of each API the
 # translation covered. The Pixel runs Google's own Android, so an app sees
 # the phone it was written for. atl.nix and its package are gone with it;
-# opening an APK now installs it into the Pixel.
+# opening an APK now installs it into the Pixel (packages.nix).
 #
 # The emulator, like Windows app support's Windows, is x86-64 only: Google
 # builds no emulator for Linux on ARM.
@@ -24,13 +24,6 @@
 
 {
   environment.systemPackages = [ pkgs.android-app-support ];
-
-  # "Open" on an APK installs it into the Pixel.
-  xdg.mime = {
-    enable = true;
-    defaultApplications."application/vnd.android.package-archive" =
-      "android-app-support-install.desktop";
-  };
 
   # The emulator draws with the GPU's own driver when there is one, from
   # /run/opengl-driver.

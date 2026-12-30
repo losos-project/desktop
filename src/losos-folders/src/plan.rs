@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use crate::app::{AppId, Installations};
 use crate::home::Home;
 use crate::wants::Wants;
+use losos_asking::{AppId, Installations};
 
 /// The folders the app has to ask for, and whether only to read them.
 pub struct Plan(BTreeMap<PathBuf, bool>);

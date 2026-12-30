@@ -9,6 +9,8 @@
 #   android-app-support install APK...  install apps from APK files
 #   android-app-support install --together APK...
 #                                       install one app that is in parts
+#   android-app-support install --open APK...
+#                                       install apps and open them
 #   android-app-support open-url URL    open an address in a window
 #   android-app-support device          what the Pixel is, for Google Play
 #   android-app-support sync            list the apps again, with icons
@@ -144,7 +146,7 @@ case $command in
     "cmd_${command//-/_}" "$@"
     ;;
   *)
-    say "usage: android-app-support status|setup|start|stop|run PACKAGE|phone|install [--together] APK...|open-url URL|device|sync|gpu [PACKAGE]"
+    say "usage: android-app-support status|setup|start|stop|run PACKAGE|phone|install [--together] [--open] APK...|open-url URL|device|sync|gpu [PACKAGE]"
     exit 2
     ;;
 esac

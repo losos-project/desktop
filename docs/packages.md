@@ -1,0 +1,110 @@
+# Packages
+
+Open a package in Files, or in any app that can open a file with another
+program, and it opens in the system it is for. You are asked first, and only
+that one file goes there. It is never opened on this desktop itself.
+
+| Package | Opens in | What happens there |
+| ------- | -------- | ------------------ |
+| `.exe`, `.msi`, `.msix`, `.appx` and their bundles | [Windows](windows-apps.md) | it opens, as with a double click |
+| `.apk` | [Android](android-apps.md) | it is installed, and the app opens |
+| `.ipa` | [iOS, or iPadOS](apple-systems.md) if you have only that | it is installed, and the screen opens |
+| `.dmg`, `.pkg`, `.mpkg`, and an `.app` in a `.zip` | [macOS](macos-apps.md) | it opens, as with a double click |
+| `.flatpak`, and `.flatpakref` from an app | [Flatpak](flatpak-apps.md) | it is installed, and is in the app grid |
+
+A system that is not set up yet is set up first, and one that is off starts.
+The question says so, and the package opens when the system is ready. That can
+take an hour, and you can go on working: a notification says that it is
+starting, and another one if it fails. A `.flatpakref` that you open in Files
+goes to the [Store](store.md).
+
+What the package is, LosOS tells from what is in the file, not from its name.
+A Windows program that is called `holiday.jpg` is a Windows program, and the
+question says so.
+
+## What does not open
+
+A notification says what the file is and why it doesn't open:
+
+- packages for other Linux systems: `.deb`, `.rpm`, AppImage and Snap. The
+  Store may have the app,
+- a part of a Windows program (`.dll`), a driver, and a program for DOS or for
+  ARM processors,
+- an Android app in several files (`.xapk`, `.apks`, `.apkm`),
+- Mac apps, when you have chosen PureDarwin and not macOS,
+- a system that this computer can't run, such as Windows without KVM.
+
+## What the package can reach
+
+It can do what any app in that system can.
+
+- **Windows** has your home folder as a network drive, so a program there can
+  read and change your files. The question says so.
+- **Android, iOS, iPadOS and macOS** don't have your files.
+- **Flatpak** apps run in [a sandbox](flatpak-sandbox.md) that
+  [asks you](flatpak-folders.md) before it opens your folders.
+
+LosOS doesn't check packages for harm. The question is there so that nothing
+is installed that you didn't choose.
+
+## For app developers
+
+An app asks through D-Bus, on the session bus. An app in Flatpak's sandbox
+needs no permission for it.
+
+| | |
+| --- | --- |
+| Name | `org.freedesktop.portal.losos.Packages` |
+| Object | `/org/freedesktop/portal/losos/Packages` |
+| Interface | `org.freedesktop.portal.losos.Packages` |
+| Method | `OpenFile(s parent_window, h file, a{sv} options) → o handle` |
+| Property | `version` (`u`), now 1 |
+
+It works like the methods of
+[the other portals](https://flatpak.github.io/xdg-desktop-portal/docs/requests.html).
+`file` is a file you have open for reading. The one option is `handle_token`.
+The answer is the signal `Response` of the request at `handle`, and `Close`
+there takes the request back until the person has answered.
+
+| Response | Results |
+| -------- | ------- |
+| 0 | `system` (`s`): where it opened, such as `Android` |
+| 1 | `reason` (`s`): `refused` |
+| 2 | `reason` (`s`): `unsupported`, `busy` or `failed` |
+
+An app can have one question open at a time. Another request gets `busy`
+until the person has answered. The question names the app by what Flatpak says
+it is, which the app can't change. An app only gets the word for the reason:
+which systems you have, and why one failed, is told to you alone.
+
+An app that uses the `OpenURI` portal, as most toolkits do, reaches the same
+question without knowing of this portal. It then doesn't name the app.
+
+From a terminal, `losos-packages open FILE...` asks for files, and
+`losos-packages type FILE` says what a package is.
+
+## How it works
+
+`losos-packages` (`src/losos-packages`) is a user service that D-Bus starts at
+the first request (`nixos/modules/packages.nix`).
+
+1. It reads the start of the file, and the names in it if it is a zip, and
+   unpacks nothing.
+2. It calls the portal backend's `AccessDialog`. On a PC that dialog is drawn
+   in [the portal machine](portal-machine.md).
+3. After a yes it copies the file into a folder of its own in
+   `~/.cache/losos-packages`, so that the app can't change it any more, and
+   checks that the copy is still the same kind.
+4. It sets up or starts the system with that system's own command, such as
+   `windows-app-support`, waits, and hands the copy over. Then the copy is
+   removed.
+
+Files asks for a file's type with `xdg-mime`, which knows neither a Windows
+app package nor a Mac app from another zip. `losos-packages` brings a
+`mimetype` program that `xdg-mime` asks first.
+
+## Testing
+
+`nixos/tests/packages.nix` opens each kind of package as Files does, and one
+from an app in Flatpak's sandbox. Windows, Android and macOS are stand-ins
+there, and iOS runs a program of our own in place of Apple's.

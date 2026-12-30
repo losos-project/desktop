@@ -58,7 +58,7 @@ applications=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$out/icons"
 cp "$data/icons/com.android.chrome.png" "$data/icons/com.android.vending.png" "$out/icons/"
 
-step "Installing an APK, as opening one in Files does"
+step "Installing an APK"
 apk=$RUNNER_TEMP/fdroid.apk
 curl -fsSL --retry 5 -o "$apk" https://f-droid.org/repo/org.fdroid.fdroid_1023052.apk ||
   curl -fsSL --retry 5 -o "$apk" https://f-droid.org/archive/org.fdroid.fdroid_1023052.apk
@@ -140,6 +140,11 @@ sleep 5
 if adb -s "$serial" shell dumpsys activity activities | grep -q 'org.fdroid.fdroid/'; then
   echo "::warning::F-Droid's activity outlived its window"
 fi
+
+step "Installing an APK and opening it, as opening one in Files does"
+android-app-support install --open "$apk"
+find_window 60 || fail "F-Droid did not open after its install"
+systemctl --user stop 'run-*.service'
 
 step "Stopping the Pixel and starting it from its snapshot"
 android-app-support stop

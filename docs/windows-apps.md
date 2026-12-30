@@ -274,6 +274,12 @@ IDs. People here are systemd-homed users, made after the image was built. So
 `/etc/subuid` and `/etc/subgid` give each UID in homed's range its own 65536
 IDs by number, and both shadow and Podman look them up there.
 
+## Programs from a file
+
+Opening an `.exe`, `.msi` or `.msix` in Files, or from any app, asks you and
+then opens it in Windows, as a double click there would
+([Packages](packages.md)).
+
 ## Windows' apps
 
 The server lists the Start menu's apps, so desktop programs and the Store's
