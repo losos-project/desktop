@@ -40,12 +40,28 @@ impl Request {
         // `app//branch` and `app/<id>/<arch>/<branch>` name one too.
         let id = app.strip_prefix("app/").unwrap_or(app);
         let id = id.split('/').next().unwrap_or(id);
-        Ok(Self {
+        let request = Self {
             options: arguments[..at].to_vec(),
             app: AppId::parse(id)?,
             named: app.clone(),
             arguments: arguments[at + 1..].to_vec(),
-        })
+        };
+        Ok(request.without_the_bus())
+    }
+
+    /// Some of GNOME's launchers only have the bus start the app, outside of
+    /// what they were started in. This starts the app itself.
+    fn without_the_bus(mut self) -> Self {
+        let bus = |option: &String| option == "--command=gapplication";
+        if self.options.iter().any(bus)
+            && self
+                .arguments
+                .starts_with(&["launch".into(), self.app.as_str().into()])
+        {
+            self.options.retain(|option| !bus(option));
+            self.arguments.drain(..2);
+        }
+        self
     }
 
     pub fn has(&self, option: &str) -> bool {
@@ -114,6 +130,18 @@ mod tests {
             inside.join(" "),
             "--branch=stable --arch=x86_64 --command=gimp org.gimp.GIMP file:///b"
         );
+    }
+
+    #[test]
+    fn an_app_is_started_and_not_asked_for_on_the_bus() {
+        let line = "--arch=x86_64 --command=gapplication --file-forwarding org.gnome.Weather launch org.gnome.Weather @@u @@";
+        let theirs = request(line).unwrap().for_flatpak();
+        assert_eq!(
+            theirs.join(" "),
+            "--arch=x86_64 --file-forwarding org.gnome.Weather @@u @@"
+        );
+        let other = "--command=gapplication org.gnome.Weather action org.gnome.Weather quit";
+        assert_eq!(request(other).unwrap().for_flatpak().join(" "), other);
     }
 
     #[test]
