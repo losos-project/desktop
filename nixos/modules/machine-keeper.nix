@@ -98,8 +98,7 @@ in
   };
 
   # The machines that libvirt kept come along, each once, before libvirtd
-  # could start one. Not the OS's own, which are units (service-machines.nix),
-  # nor the gaming machine, which is still libvirt's (gaming.nix).
+  # could start one. Not the OS's own, which are units (service-machines.nix).
   systemd.services.losos-machines-carry = {
     description = "Take over the machines that libvirt kept";
     wantedBy = [ "multi-user.target" ];
@@ -117,7 +116,6 @@ in
         [
           keeper
           "carry"
-          "gaming"
         ]
         ++ lib.attrNames (config.losos.serviceMachines or { })
       );
