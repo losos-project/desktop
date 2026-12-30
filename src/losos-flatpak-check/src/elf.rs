@@ -28,21 +28,21 @@ pub enum Kind {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Elf {
     /// Relative to the app's `files/`.
-    pub path: String,
-    pub kind: Kind,
+    path: String,
+    kind: Kind,
     /// The name other files load it by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub soname: Option<String>,
+    soname: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub needed: Vec<String>,
+    needed: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub provides: Vec<Function>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    provides: Vec<Function>,
     /// The functions no library of the runtime has, but an allocator may.
-    pub imports: Vec<Function>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    imports: Vec<Function>,
     /// The versions a copy of the C library defines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub libc: Vec<String>,
+    libc: Vec<String>,
 }
 
 impl Elf {
@@ -142,6 +142,41 @@ impl Elf {
             }
         }
         Ok(names.into_iter().collect())
+    }
+
+    /// Where it is, relative to the app's `files/`.
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// How it is started or loaded.
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// The name other files load it by.
+    pub fn soname(&self) -> Option<&str> {
+        self.soname.as_deref()
+    }
+
+    /// The libraries it loads, by their names.
+    pub fn needed(&self) -> &[String] {
+        &self.needed
+    }
+
+    /// The memory functions it defines.
+    pub fn provides(&self) -> &[Function] {
+        &self.provides
+    }
+
+    /// The functions it needs that only an allocator may have.
+    pub fn imports(&self) -> &[Function] {
+        &self.imports
+    }
+
+    /// Whether it is a C library that defines `version`.
+    pub fn defines(&self, version: &str) -> bool {
+        self.libc.iter().any(|known| known == version)
     }
 
     /// Whether the check needs it: all but plug-ins, which no program is

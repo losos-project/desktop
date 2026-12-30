@@ -8,13 +8,13 @@ use serde::{Deserialize, Serialize};
 /// An app in a remote.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Entry {
-    pub remote: String,
+    remote: String,
     /// `app/<ID>/x86_64/<branch>`.
-    pub name: String,
-    pub commit: String,
-    pub runtime: String,
+    name: String,
+    commit: String,
+    runtime: String,
     /// What it takes to download, without extra data.
-    pub bytes: u64,
+    bytes: u64,
 }
 
 impl Entry {
@@ -48,12 +48,12 @@ impl Entry {
             name: name.to_owned(),
             commit: commit.to_owned(),
             runtime: runtime.to_owned(),
-            bytes: Self::bytes(size).ok_or_else(|| miette!("the size of {name}: {size:?}"))?,
+            bytes: Self::size(size).ok_or_else(|| miette!("the size of {name}: {size:?}"))?,
         })
     }
 
     /// Reads a size such as `1.2 GB`, which has a no-break space.
-    fn bytes(size: &str) -> Option<u64> {
+    fn size(size: &str) -> Option<u64> {
         let (number, unit) = size.trim().split_once(char::is_whitespace)?;
         let zeros = match unit.trim() {
             "bytes" | "byte" => 0,
@@ -71,6 +71,31 @@ impl Entry {
             _ => 0,
         };
         Some(scaled(whole, zeros)? + part)
+    }
+
+    /// The remote it is in.
+    pub fn remote(&self) -> &str {
+        &self.remote
+    }
+
+    /// `app/<ID>/x86_64/<branch>`.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The version the remote has.
+    pub fn commit(&self) -> &str {
+        &self.commit
+    }
+
+    /// The runtime it needs.
+    pub fn runtime(&self) -> &str {
+        &self.runtime
+    }
+
+    /// What it takes to download, without extra data.
+    pub fn bytes(&self) -> u64 {
+        self.bytes
     }
 
     /// The app's ID.
@@ -100,23 +125,4 @@ impl Flatpak {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sizes_are_read_as_flatpak_prints_them() {
-        assert_eq!(Entry::bytes("685.2\u{a0}MB"), Some(685_200_000));
-        assert_eq!(Entry::bytes("1.2 GB"), Some(1_200_000_000));
-        assert_eq!(Entry::bytes("512 bytes"), Some(512));
-        assert_eq!(Entry::bytes("many"), None);
-    }
-
-    #[test]
-    fn a_line_is_an_app() {
-        let line =
-            "app/io.mpv.Mpv/x86_64/stable\tab12\torg.freedesktop.Platform/x86_64/26.08\t21.5 MB";
-        let entry = Entry::parse("flathub", line).unwrap();
-        assert_eq!((entry.id(), entry.bytes), ("io.mpv.Mpv", 21_500_000));
-        assert!(Entry::parse("flathub", "half a line").is_err());
-    }
-}
+mod tests;

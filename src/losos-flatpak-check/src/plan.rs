@@ -12,14 +12,26 @@ use crate::catalogue::Entry;
 pub struct Part {
     /// What the job is called: the remote, the runtime, and which part of
     /// their apps it has.
-    pub name: String,
-    pub apps: Vec<Entry>,
+    name: String,
+    apps: Vec<Entry>,
+}
+
+impl Part {
+    /// What the job is called.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The apps it reads.
+    pub fn apps(&self) -> &[Entry] {
+        &self.apps
+    }
 }
 
 /// Every job's apps.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Plan {
-    pub parts: Vec<Part>,
+    parts: Vec<Part>,
 }
 
 impl Plan {
@@ -37,7 +49,10 @@ impl Plan {
     fn divide(remote: &str, apps: Vec<Entry>) -> Vec<Part> {
         let mut groups: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
         for app in apps {
-            groups.entry(app.runtime.clone()).or_default().push(app);
+            groups
+                .entry(app.runtime().to_owned())
+                .or_default()
+                .push(app);
         }
         let (large, small): (Vec<_>, Vec<_>) =
             groups.into_iter().partition(|(_, apps)| apps.len() >= 60);
@@ -53,7 +68,7 @@ impl Plan {
     /// Cuts a group into parts of at most 90 apps and about 7 GB. Which one
     /// an app is in depends on its ID, so a new app moves no other one.
     fn cut(name: &str, apps: Vec<Entry>) -> Vec<Part> {
-        let bytes: u64 = apps.iter().map(|app| app.bytes).sum();
+        let bytes: u64 = apps.iter().map(Entry::bytes).sum();
         let count = apps
             .len()
             .div_ceil(90)
@@ -116,6 +131,11 @@ impl Plan {
             .into_diagnostic()
             .wrap_err_with(|| format!("reading {}", path.display()))?;
         serde_json::from_slice(&text).into_diagnostic()
+    }
+
+    /// The apps of all its parts.
+    pub fn apps(&self) -> impl Iterator<Item = &Entry> {
+        self.parts.iter().flat_map(|part| &part.apps)
     }
 
     /// One of its parts, by its number.

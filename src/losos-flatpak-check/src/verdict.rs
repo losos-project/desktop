@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::{
+    app::App,
     elf::{Elf, Kind},
     judge::Preload,
 };
@@ -37,16 +38,48 @@ pub enum Unprotected {
 /// What the check says of one app.
 #[derive(Clone, Debug, Serialize)]
 pub struct Verdict {
-    pub name: String,
-    pub runtime: String,
-    pub problems: Vec<Problem>,
-    pub unprotected: Vec<Unprotected>,
+    name: String,
+    runtime: String,
+    problems: Vec<Problem>,
+    unprotected: Vec<Unprotected>,
+}
+
+impl Verdict {
+    /// What was found in an app.
+    pub fn new(app: &App, problems: Vec<Problem>, unprotected: Vec<Unprotected>) -> Self {
+        Self {
+            name: app.name().to_owned(),
+            runtime: app.runtime().to_owned(),
+            problems,
+            unprotected,
+        }
+    }
+
+    /// `app/<ID>/x86_64/<branch>`.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The runtime the app needs.
+    pub fn runtime(&self) -> &str {
+        &self.runtime
+    }
+
+    /// Why it would stop working; none when it would not.
+    pub fn problems(&self) -> &[Problem] {
+        &self.problems
+    }
+
+    /// Why the allocator does not protect all of it.
+    pub fn unprotected(&self) -> &[Unprotected] {
+        &self.unprotected
+    }
 }
 
 impl Unprotected {
     /// Why the allocator does not protect a program, if it does not.
     pub fn of(elf: &Elf) -> Option<Self> {
-        match elf.kind {
+        match elf.kind() {
             Kind::Program if Preload::allocates(elf) => Some(Self::OwnAllocator),
             Kind::Static => Some(Self::Static),
             Kind::Bits32 => Some(Self::Bits32),

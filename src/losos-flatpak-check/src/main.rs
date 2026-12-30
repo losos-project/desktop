@@ -1,10 +1,8 @@
 //! Checks every app of a Flatpak remote against the allocator that is
 //! preloaded into the runtime (docs/flatpak-remote.md), without running it.
 //!
-//! `plan` divides the remotes into parts of similar size, `scan` installs
-//! one part's apps and writes down what their programs say about memory,
-//! and `report` judges all of it against the allocator. `look` does the
-//! last two for folders that are already here.
+//! `plan` divides the remotes into parts, `scan` reads one part's apps, and
+//! `report` judges them. `look` does the last two for folders.
 
 mod app;
 mod catalogue;

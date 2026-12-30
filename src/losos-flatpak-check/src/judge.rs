@@ -24,10 +24,10 @@ impl Preload {
             .into_diagnostic()
             .wrap_err_with(|| format!("reading {}", path.display()))?;
         let elf = Elf::read("preload", &data)
-            .filter(|elf| !elf.provides.is_empty())
+            .filter(|elf| !elf.provides().is_empty())
             .ok_or_else(|| miette!("{} is no allocator", path.display()))?;
         Ok(Self {
-            provides: elf.provides,
+            provides: elf.provides().to_vec(),
             versions: Elf::versions(&data).into_diagnostic()?,
         })
     }
@@ -36,32 +36,27 @@ impl Preload {
     pub fn judge(&self, app: &App) -> Verdict {
         let mut problems = Vec::new();
         let libraries: BTreeMap<&str, &Elf> = app
-            .files
+            .files()
             .iter()
-            .filter_map(|elf| Some((elf.soname.as_deref()?, elf)))
+            .filter_map(|elf| Some((elf.soname()?, elf)))
             .collect();
-        for elf in &app.files {
+        for elf in app.files() {
             if elf.is_libc() {
                 problems.extend(self.old_libc(elf));
-            } else if elf.kind == Kind::Program {
+            } else if elf.kind() == Kind::Program {
                 problems.extend(self.takes_over(elf, app));
                 problems.extend(self.mixes(elf, &libraries));
             }
         }
-        let mut unprotected: Vec<_> = app.files.iter().filter_map(Unprotected::of).collect();
-        if app.preloads {
+        let mut unprotected: Vec<_> = app.files().iter().filter_map(Unprotected::of).collect();
+        if app.preloads() {
             unprotected.push(Unprotected::PreloadsItself);
         }
         problems.sort();
         problems.dedup();
         unprotected.sort_unstable();
         unprotected.dedup();
-        Verdict {
-            name: app.name.clone(),
-            runtime: app.runtime.clone(),
-            problems,
-            unprotected,
-        }
+        Verdict::new(app, problems, unprotected)
     }
 
     /// A program's own functions come before the preloaded ones. Those it
@@ -73,15 +68,18 @@ impl Preload {
         }
         self.provides
             .iter()
-            .filter(|function| !program.provides.contains(function))
+            .filter(|function| !program.provides().contains(function))
             .filter(|function| match function.origin() {
                 // The C library's own, which no more fitted the program's.
                 Origin::Libc => false,
                 Origin::Cxx => true,
-                Origin::Allocator => app.files.iter().any(|elf| elf.imports.contains(function)),
+                Origin::Allocator => app
+                    .files()
+                    .iter()
+                    .any(|elf| elf.imports().contains(function)),
             })
             .map(|function| Problem::TakesOver {
-                program: program.path.clone(),
+                program: program.path().to_owned(),
                 function: function.name().to_owned(),
             })
             .collect()
@@ -93,7 +91,7 @@ impl Preload {
         let linked = Self::linked(program, libraries);
         let mut problems = Vec::new();
         for library in linked.iter().filter(|elf| Self::allocates(elf)) {
-            for function in &library.provides {
+            for function in library.provides() {
                 let Some(back) = function.counterpart() else {
                     continue;
                 };
@@ -103,7 +101,7 @@ impl Preload {
                 };
                 if same(false) && !same(true) {
                     problems.push(Problem::Mixes {
-                        library: library.path.clone(),
+                        library: library.path().to_owned(),
                         function: function.name().to_owned(),
                     });
                 }
@@ -120,14 +118,14 @@ impl Preload {
         linked: &[&'a Elf],
         preloaded: bool,
     ) -> Option<&'a str> {
-        if program.provides.contains(function) {
-            return Some(&program.path);
+        if program.provides().contains(function) {
+            return Some(program.path());
         }
         if preloaded && self.provides.contains(function) {
             return Some("preload");
         }
-        if let Some(library) = linked.iter().find(|elf| elf.provides.contains(function)) {
-            return Some(&library.path);
+        if let Some(library) = linked.iter().find(|elf| elf.provides().contains(function)) {
+            return Some(library.path());
         }
         (function.origin() == Origin::Cxx)
             .then(|| self.owner(&function.underlying(), program, linked, preloaded))?
@@ -136,12 +134,12 @@ impl Preload {
     /// The app's libraries a program loads at its start.
     fn linked<'a>(program: &Elf, libraries: &BTreeMap<&str, &'a Elf>) -> Vec<&'a Elf> {
         let mut found: Vec<&Elf> = Vec::new();
-        let mut names: Vec<&str> = program.needed.iter().map(String::as_str).collect();
+        let mut names: Vec<&str> = program.needed().iter().map(String::as_str).collect();
         while let Some(name) = names.pop() {
             if let Some(elf) = libraries.get(name).copied()
-                && !found.iter().any(|known| known.path == elf.path)
+                && !found.iter().any(|known| known.path() == elf.path())
             {
-                names.extend(elf.needed.iter().map(String::as_str));
+                names.extend(elf.needed().iter().map(String::as_str));
                 found.push(elf);
             }
         }
@@ -149,9 +147,12 @@ impl Preload {
     }
 
     fn old_libc(&self, libc: &Elf) -> Option<Problem> {
-        let lacks = self.versions.iter().find(|v| !libc.libc.contains(v))?;
+        let lacks = self
+            .versions
+            .iter()
+            .find(|version| !libc.defines(version))?;
         Some(Problem::OldLibc {
-            library: libc.path.clone(),
+            library: libc.path().to_owned(),
             lacks: lacks.clone(),
         })
     }
@@ -159,7 +160,7 @@ impl Preload {
     /// Whether a file is an allocator, and not a plug-in that only has
     /// operators of its own.
     pub fn allocates(elf: &Elf) -> bool {
-        elf.provides
+        elf.provides()
             .iter()
             .any(|function| function.name() == "malloc")
     }

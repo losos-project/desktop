@@ -32,19 +32,19 @@ impl Scan {
     /// Reads every app of a part that changed since its facts were written.
     /// One that does not install has no facts, which the report says.
     pub fn run(&self, part: &Part) -> Result<()> {
-        println!("{}: {} apps", part.name, part.apps.len());
-        for app in &part.apps {
+        println!("{}: {} apps", part.name(), part.apps().len());
+        for app in part.apps() {
             if self.known(app).is_some() {
-                println!("  {} has not changed", app.name);
+                println!("  {} has not changed", app.name());
                 continue;
             }
             match Self::read(app).or_else(|_| Self::read(app)) {
                 Ok(facts) => {
                     let text = serde_json::to_vec(&facts).into_diagnostic()?;
                     fs::write(self.file(app), text).into_diagnostic()?;
-                    println!("  {} read", app.name);
+                    println!("  {} read", app.name());
                 }
-                Err(error) => println!("::warning::{} was not read: {error}", app.name),
+                Err(error) => println!("::warning::{} was not read: {error}", app.name()),
             }
         }
         Ok(())
@@ -54,7 +54,7 @@ impl Scan {
     pub fn known(&self, app: &Entry) -> Option<App> {
         let text = fs::read(self.file(app)).ok()?;
         let facts: App = serde_json::from_slice(&text).ok()?;
-        (facts.commit == app.commit).then_some(facts)
+        facts.is_of(app.commit()).then_some(facts)
     }
 
     /// Installs the app, reads it, and takes it off again. Its runtime
@@ -66,21 +66,21 @@ impl Scan {
             "install",
             "--no-related",
             "--or-update",
-            &app.remote,
-            &app.name,
+            app.remote(),
+            app.name(),
         ];
         Flatpak::run(&[&install[..1], &options, &install[1..]].concat())?;
-        let folder = Flatpak::run(&["info", "--system", "--show-location", &app.name])?;
-        let facts = App::read(&app.name, &app.commit, Path::new(folder.trim()));
-        Flatpak::run(&[&["uninstall"], &options[..], &["--no-related", &app.name]].concat())?;
+        let folder = Flatpak::run(&["info", "--system", "--show-location", app.name()])?;
+        let facts = App::read(app.name(), app.commit(), Path::new(folder.trim()));
+        Flatpak::run(&[&["uninstall"], &options[..], &["--no-related", app.name()]].concat())?;
         facts
     }
 
     fn file(&self, app: &Entry) -> PathBuf {
         self.facts.join(format!(
             "{}-{}.json",
-            app.remote,
-            app.name.replace('/', "-")
+            app.remote(),
+            app.name().replace('/', "-")
         ))
     }
 }

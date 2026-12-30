@@ -27,10 +27,12 @@ impl Report {
         let preload = Preload::read(preload)?;
         let facts = Scan::new(facts)?;
         let mut report = Self::default();
-        for app in plan.parts.iter().flat_map(|part| &part.apps) {
+        for app in plan.apps() {
             match facts.known(app) {
                 Some(found) => report.verdicts.push(preload.judge(&found)),
-                None => report.unread.push(format!("{} ({})", app.name, app.remote)),
+                None => report
+                    .unread
+                    .push(format!("{} ({})", app.name(), app.remote())),
             }
         }
         Ok(report)
@@ -68,7 +70,9 @@ impl Report {
     }
 
     fn broken(&self) -> impl Iterator<Item = &Verdict> {
-        self.verdicts.iter().filter(|v| !v.problems.is_empty())
+        self.verdicts
+            .iter()
+            .filter(|verdict| !verdict.problems().is_empty())
     }
 
     fn markdown(&self) -> String {
@@ -79,13 +83,13 @@ impl Report {
             self.unread.len(),
         );
         for verdict in self.broken() {
-            let _ = write!(text, "\n- **{}** ({})\n", verdict.name, verdict.runtime);
-            for problem in verdict.problems.iter().take(5) {
+            let _ = write!(text, "\n- **{}** ({})\n", verdict.name(), verdict.runtime());
+            for problem in verdict.problems().iter().take(5) {
                 let _ = writeln!(text, "  - {}", problem.reason());
             }
         }
         let mut reasons: BTreeMap<Unprotected, usize> = BTreeMap::new();
-        for reason in self.verdicts.iter().flat_map(|v| &v.unprotected) {
+        for reason in self.verdicts.iter().flat_map(Verdict::unprotected) {
             *reasons.entry(*reason).or_default() += 1;
         }
         text.push_str("\n| Not protected, or not all of it: the app | Apps |\n| --- | --- |\n");

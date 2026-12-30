@@ -12,15 +12,15 @@ use crate::elf::Elf;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct App {
     /// `app/<ID>/x86_64/<branch>`.
-    pub name: String,
+    name: String,
     /// The commit they were read from.
-    pub commit: String,
+    commit: String,
     /// The runtime it names, such as `org.gnome.Platform/x86_64/51`.
-    pub runtime: String,
+    runtime: String,
     /// Whether it sets `LD_PRELOAD` itself, in its metadata or a script.
-    pub preloads: bool,
+    preloads: bool,
     /// Its programs, and its libraries that have to do with memory.
-    pub files: Vec<Elf>,
+    files: Vec<Elf>,
 }
 
 impl App {
@@ -44,8 +44,33 @@ impl App {
             files: Vec::new(),
         };
         app.walk(&folder.join("files"), "");
-        app.files.sort_by(|a, b| a.path.cmp(&b.path));
+        app.files.sort_by(|a, b| a.path().cmp(b.path()));
         Ok(app)
+    }
+
+    /// `app/<ID>/x86_64/<branch>`.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The runtime it names.
+    pub fn runtime(&self) -> &str {
+        &self.runtime
+    }
+
+    /// Whether it sets `LD_PRELOAD` itself.
+    pub fn preloads(&self) -> bool {
+        self.preloads
+    }
+
+    /// Its programs, and its libraries that have to do with memory.
+    pub fn files(&self) -> &[Elf] {
+        &self.files
+    }
+
+    /// Whether the facts are of that commit.
+    pub fn is_of(&self, commit: &str) -> bool {
+        self.commit == commit
     }
 
     /// Reads every regular file under `folder`. One that cannot be read is
