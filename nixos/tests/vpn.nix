@@ -1,5 +1,5 @@
 # The VPN's units on the host (vpn.nix, vpn-hold.nix, docs/vpn.md), with
-# libvirt and its networks real and both machines stand-ins (vpn-host.nix):
+# their bridges real and both machines stand-ins (vpn-host.nix):
 # they start the first time, every time after, and after a reboot; the file
 # that holds the network machine to the VPN is there before that machine and
 # for as long as a VPN is set; and `losos-vpn set` fails when sys-vpn does.
@@ -35,13 +35,13 @@
         "losos-net-vpn",
         "losos-service-machine-sys-vpn",
     ]
-    virsh = "virsh -c qemu:///system"
 
     def works(servers):
         for unit in units:
             host.succeed(f"systemctl is-active {unit}.service")
         for net in ["losos-vpn", "losos-vpnext"]:
-            host.succeed(f"{virsh} net-info {net} | grep -Eq '^Active: +yes'")
+            # sys-net's card there is plugged in.
+            host.succeed(f"ls /sys/class/net/{net}/brif | grep -q ^vnet-")
         found = host.succeed(f"cat {held}").split()
         assert found == [w for s in servers for w in ("nameserver", s)], found
         # Anyone is told as much, and only root the rest.
@@ -72,13 +72,11 @@
         host.fail("test -e /run/let-go")
 
     with subtest("the VPN is on after a reboot, and told to sys-net before it starts"):
-        uuid = host.succeed(f"{virsh} net-uuid losos-vpn")
         host.shutdown()
         host.start()
         host.wait_for_unit("losos-service-machine-sys-vpn.service")
         works(["172.16.0.1", "172.16.0.2"])
         host.succeed("grep -qx 'nameserver 172.16.0.1' /run/sys-net-found")
-        assert host.succeed(f"{virsh} net-uuid losos-vpn") == uuid
 
     with subtest("a VPN that does not start is a failure, and still holds"):
         host.succeed("touch /var/lib/sys-vpn-is-broken")
