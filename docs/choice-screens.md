@@ -6,7 +6,7 @@ gatekeeper must show users in the EEA a choice screen for the browser and the
 search engine (Art. 6(3)). derisk has both screens and keeps them hidden until
 a count of active users turns them on. This page describes that count.
 
-![losos-ping posts a monthly id and the architecture to the proxy's /ping, which adds the id to HyperLogLogs in Redis and answers which choice screens are on; the answer goes to policy.conf, and derisk opens Settings, Default apps at login](images/choice-screens.svg)
+![losos-ping posts a monthly id and the architecture to the proxy's /ping, which adds the id to HyperLogLogs and answers which choice screens are on; the answer goes to policy.conf, and derisk opens Settings, Default apps at login](images/choice-screens.svg)
 
 ## What is sent
 
@@ -26,16 +26,16 @@ else is sent: no account, no hardware id, no version.
 
 ## What is counted
 
-`proxy/` adds the id to the month's HyperLogLogs in Redis,
-`losos:actives:<YYYY-MM>` and `losos:actives:<YYYY-MM>:<arch>`. Cloudflare,
-which is in front of every Render service, names the request's country in the
-header `cf-ipcountry`. When that is an EU member state, the proxy also adds
-the id to `losos:actives:<YYYY-MM>:eu` and to the day's
-`losos:actives:<YYYY-MM-DD>:eu`. Month keys are kept for 100 days and day keys
-for 3. The proxy reads only that country code, to pick the keys. It never
-reads or stores the address, and a HyperLogLog cannot give an id back. Each
-count it compares against a threshold is the larger of the current period's EU
-count and the previous one's, so a new month or day does not start from zero.
+`proxy/` adds the id to HyperLogLogs, from which no id can be read back:
+`actives:<YYYY-MM>` and `actives:<YYYY-MM>:<arch>` for the month, and
+`actives:<YYYY-MM-DD>` for the day. Cloudflare, which is in front of every
+Render service, names the request's country in the header `cf-ipcountry`. When
+that is an EU member state, the proxy also adds the id to
+`actives:<YYYY-MM>:eu` and `actives:<YYYY-MM-DD>:eu`. The proxy reads only
+that country code, to pick the counts, and never reads or stores the address.
+Each count it compares against a threshold is the larger of the current
+period's EU count and the previous one's, so a new month or day does not start
+from zero.
 
 ## What comes back
 
@@ -52,26 +52,38 @@ browsers and installs others from Flathub.
 
 ![Settings' Default apps page opened at login: a Browser list and a Search engine list, each in random order with nothing chosen](images/choice-screens-default-apps.png)
 
+## The live count
+
+A `GET` of the same address answers with the totals, `{"month":…,"day":…}`:
+how many people pinged this month and today, by UTC, everywhere. Reading it
+counts nothing, and it says nothing about the EU's share or any one person.
+The [front page](https://losos-project.github.io/desktop/) shows both numbers
+when it is built with `LOSOS_PING_URL`, and asks again every ten seconds, but
+only while they are on screen, so that the service can sleep the rest of the
+time.
+
 ## Setting up the count
 
 The proxy runs on [Render](https://render.com), on the free plan, as the
 service `losos-desktop-proxy` that `render.yaml` describes, at
-`https://losos-desktop-proxy.onrender.com`. Images ping it when CI's Actions
-variable `LOSOS_PING_URL` is `https://losos-desktop-proxy.onrender.com/ping`.
-The service sleeps after 15 minutes without a request, and the next answer
-takes about a minute; `losos-ping` retries for longer than that.
+`https://losos-desktop-proxy.onrender.com`. Images ping it, and the front page
+shows its count, when CI's Actions variable `LOSOS_PING_URL` is
+`https://losos-desktop-proxy.onrender.com/ping`. The service sleeps after 15
+minutes without a request, and the next answer takes about a minute;
+`losos-ping` retries for longer than that.
 
-The counts are kept in a Render Key Value store, whose address `render.yaml`
-gives the proxy as `REDIS_URL`. The store is a free one that belongs to
-another project, so the proxy puts `losos:` before the name of every key and
-touches no other. At most, the counts take about 250 KB of it. A free store
-keeps its data in memory only: a restart empties it, and when it is full it
-drops the keys that were used least recently. Everyone who is still active is
-counted again at their next daily ping. The previous month's count, and anyone
-who does not come back that month, are lost, so the counts can be too low,
-never too high. Without a store, or while it does not answer, the proxy still
-answers pings, with both screens off unless `CHOICE_SCREENS` says otherwise,
-and counts nothing.
+The proxy holds the counts in memory. Every minute, and when Render stops it,
+it saves them to a Render Key Value store, whose address `render.yaml` gives
+it as `REDIS_URL`, and it reads them back when it starts. Saving merges both
+ways, so a store that was restarted gets its counts back from the proxy.
+Counts are lost only if the store is restarted while the proxy sleeps.
+Everyone still active is then counted again at their next daily ping, so the
+numbers can be too low for a while, never too high.
+
+The store is a free one, in memory only, that belongs to another project. The
+proxy puts `losos:` before the name of every key and touches no other. The
+counts take at most about 250 KB of it, months for 100 days and days for 3.
+Without a store the proxy counts all the same, and a restart begins at zero.
 
 `PING_KEY` is a long random secret, which Render generates when it creates the
 service. The proxy counts each id keyed with it. Without it, the
@@ -83,8 +95,6 @@ of a month counts that month's people a second time.
 `CHOICE_SCREENS_DAILY_AT` sets a threshold in daily EU pings by distinct user,
 with none by default. `CHOICE_SCREENS=on` or `off` forces both screens either
 way, for testing or by choice. The proxy writes both EU counts to the
-service's log on Render at every ping. The store takes no connection from
-outside Render, so the total for everyone, in `losos:actives:<YYYY-MM>`, can
-be read only from a service there. A person's location comes from their
+service's log on Render at every ping. A person's location comes from their
 address at the time of the ping, not from a setting on the machine, so a VPN
 changes it.
