@@ -44,6 +44,7 @@ impl Guest {
         let (uid, gid) = user.split_once(':').into_diagnostic_or("no <uid>:<gid>")?;
         let ports = Port::listed(ports);
         self.mount()?;
+        Self::trial();
         self.bridge(&ports)?;
         if ports.contains(&Port::Start) {
             Self::wait()?;
@@ -58,6 +59,54 @@ impl Guest {
             .code()
             .and_then(|code| u8::try_from(code).ok())
             .map_or(ExitCode::FAILURE, ExitCode::from))
+    }
+
+    fn trial() {
+        let read = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+        if let Some(ahead) = read("TRIAL_AHEAD") {
+            for bdi in std::fs::read_dir("/sys/class/bdi").into_iter().flatten().flatten() {
+                let file = bdi.path().join("read_ahead_kb");
+                let was = std::fs::read_to_string(&file).unwrap_or_default();
+                let done = std::fs::write(&file, &ahead);
+                eprintln!("trial: {} was {} {done:?}", file.display(), was.trim());
+            }
+        }
+        if let Some(after) = read("TRIAL_DROP").and_then(|ms| ms.parse().ok()) {
+            let what = read("TRIAL_WHAT").unwrap_or_else(|| "1".into());
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(after));
+                let done = std::fs::write("/proc/sys/vm/drop_caches", &what);
+                let packed = std::fs::write("/proc/sys/vm/compact_memory", "1");
+                eprintln!("trial: dropped {done:?} {packed:?}");
+            });
+        }
+        if read("TRIAL_BOOT").is_some() {
+            use std::os::unix::fs::OpenOptionsExt;
+            let kernel = std::fs::OpenOptions::new().read(true).custom_flags(2048).open("/dev/kmsg");
+            if let Ok(mut kernel) = kernel {
+                let mut line = vec![0; 8192];
+                while let Ok(n) = std::io::Read::read(&mut kernel, &mut line) {
+                    let said = String::from_utf8_lossy(&line[..n]).into_owned();
+                    if ["emory", "able", "eporting", "alloon", "command line"].iter().any(|w| said.contains(w)) {
+                        eprintln!("trial: kernel {}", said.lines().next().unwrap_or_default());
+                    }
+                }
+            }
+        }
+        if read("TRIAL_SAY").is_some() {
+            std::thread::spawn(|| {
+                for _ in 0..5 {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    let memory = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+                    let line: Vec<_> = memory
+                        .lines()
+                        .filter(|l| ["MemTotal", "MemFree", "Cached", "AnonPages", "Mapped", "Slab", "Shmem:"].iter().any(|n| l.starts_with(n)))
+                        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+                        .collect();
+                    eprintln!("trial: {}", line.join(", "));
+                }
+            });
+        }
     }
 
     /// Until the host holds the network, for an app nobody has asked for.
