@@ -87,6 +87,7 @@ impl Place {
             "permission",
             "allocator",
             "malloc",
+            "nixos/flatpak-exceptions",
             "nixos/modules/flatpak",
             "nixos/pkgs/flatpak",
             "nixos/patches/",

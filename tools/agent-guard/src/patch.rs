@@ -10,6 +10,7 @@ use crate::place::Place;
 pub struct Patch {
     changes: Vec<Change>,
     text: String,
+    only: Vec<String>,
 }
 
 /// More than a person reads with care.
@@ -28,13 +29,27 @@ impl Patch {
         Ok(Self {
             changes: staged.changes()?,
             text: staged.text()?,
+            only: Vec::new(),
         })
+    }
+
+    /// The same, for a task that is about these folders alone. Naming one
+    /// that only people change lets the agent work there.
+    #[must_use]
+    pub fn within(self, only: &[&str]) -> Self {
+        let only = only.iter().map(|&folder| folder.to_owned()).collect();
+        Self { only, ..self }
     }
 
     /// The paths it touches, one per line, or why a person has to do this.
     #[must_use]
     pub fn outcome(&self) -> Outcome {
-        let mut reasons: Vec<_> = self.changes.iter().filter_map(Self::refusal).collect();
+        let mut reasons: Vec<_> = Vec::new();
+        reasons.extend(
+            self.changes
+                .iter()
+                .filter_map(|change| self.refusal(change)),
+        );
         reasons.extend(self.size());
         reasons.extend(self.hidden());
         if reasons.is_empty() {
@@ -45,7 +60,7 @@ impl Patch {
         }
     }
 
-    fn refusal(change: &Change) -> Option<String> {
+    fn refusal(&self, change: &Change) -> Option<String> {
         let Change {
             path,
             before,
@@ -58,7 +73,13 @@ impl Patch {
         {
             return Some("a file has a name with characters that no name here has".into());
         }
-        if let Some(place) = Place::of(path) {
+        let folder = self.only.iter().find(|folder| path.starts_with(*folder));
+        if folder.is_none() && !self.only.is_empty() {
+            return Some(format!("`{path}` is not what the task is about"));
+        }
+        if let Some(place) = Place::of(path)
+            && folder.is_none_or(|folder| Place::of(folder).is_none())
+        {
             return Some(format!("`{path}` is {}", place.name()));
         }
         match (before.as_str(), after.as_str()) {
