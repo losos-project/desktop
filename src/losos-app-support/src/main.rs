@@ -26,6 +26,7 @@ mod puredarwin;
 mod room;
 mod screen;
 mod server;
+mod sign;
 mod size;
 mod stage;
 mod status;

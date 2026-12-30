@@ -7,7 +7,7 @@ use std::{
 
 use crate::{
     choice::Choice, guest::Guest, monitor::Monitor, places::Places, puredarwin::PureDarwin,
-    room::Room, screen::Screen, server::Server, tool::Tool,
+    room::Room, screen::Screen, server::Server, sign::Sign, tool::Tool,
 };
 
 /// An order to a guest.
@@ -70,18 +70,20 @@ impl Act {
 
     /// Starts the person's setup unit, which carries on by itself, and a
     /// container that an earlier setup left stopped, or its guest that a
-    /// full disk paused or that could not start. The first setup is noted, for `resume` to go on
-    /// with if a restart cuts it off.
+    /// full disk paused or that could not start. The first setup is noted,
+    /// for `resume` to go on with if a restart cuts it off.
     fn set_up(guest: Guest) -> Result<(), String> {
+        let places = Places::of(guest);
         let container = Self::inspect(guest, "{{.State.Status}}");
         if matches!(container.as_deref(), Some("exited" | "stopped" | "created")) {
+            places.sign_gone();
             Self::switch_on(guest)?;
         } else if Monitor(guest).is_out_of_room() {
             Monitor(guest).resume();
-        } else if Monitor(guest).shows_stop_sign() {
+        } else if Sign::on(guest) == Sign::Stays {
             Monitor(guest).reset();
+            places.sign_gone();
         }
-        let places = Places::of(guest);
         // The apps of one that is gone may still be listed.
         if container.is_none() || !places.has_apps() {
             places.begin().map_err(|error| error.to_string())?;

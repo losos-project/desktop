@@ -4,6 +4,7 @@ use std::{
     fs,
     os::unix::fs::MetadataExt as _,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use crate::guest::Guest;
@@ -78,6 +79,25 @@ impl Places {
         let _ = fs::write(self.state.join("problem"), format!("{why}\n"));
     }
 
+    /// How long the guest has shown its stop sign, counted from the first
+    /// time this was asked while it did.
+    pub fn sign_age(&self) -> Duration {
+        let note = self.state.join("stop-sign");
+        let since = fs::metadata(&note).and_then(|note| note.modified());
+        let Ok(since) = since else {
+            // Without room for the note, the sign stays new.
+            let _ = fs::write(note, "");
+            return Duration::ZERO;
+        };
+        since.elapsed().unwrap_or_default()
+    }
+
+    /// Forgets a stop sign that is gone.
+    pub fn sign_gone(&self) {
+        // Most of the time there was none.
+        let _ = fs::remove_file(self.state.join("stop-sign"));
+    }
+
     /// Whether the person's answer `name` is kept there.
     pub fn noted(&self, name: &str) -> bool {
         self.state.join(name).exists()
@@ -142,27 +162,4 @@ impl Places {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn finds_the_disk_where_dockur_puts_it() {
-        let data = std::env::temp_dir().join(format!("losos-app-support-{}", std::process::id()));
-        let places = Places {
-            data: data.clone(),
-            ..Places::of(Guest::Macos)
-        };
-        let version = places.data().join("15");
-        fs::create_dir_all(&version).unwrap();
-        fs::write(version.join("base.dmg"), [1; 5000]).unwrap();
-        // Made, but nothing is in it yet.
-        let disk = fs::File::create(version.join("data.img")).unwrap();
-        disk.set_len(1 << 30).unwrap();
-        assert_eq!(places.disk(), 0);
-
-        fs::write(version.join("data.img"), [1; 5000]).unwrap();
-        disk.sync_all().unwrap();
-        assert!((5000..100_000).contains(&places.disk()));
-        fs::remove_dir_all(data).unwrap();
-    }
-}
+mod tests;

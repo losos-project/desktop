@@ -107,14 +107,20 @@ fn a_full_disk_is_said_and_not_waited_for() {
 }
 
 #[test]
-fn a_macos_that_cannot_start_is_not_setting_up() {
+fn a_macos_without_its_disk_is_slow_before_it_has_failed() {
     let mut seen = Observed {
         container: Container::Stuck,
         unit: Unit::Active,
         ..fresh()
     };
-    for set_up in [false, true] {
+    for (set_up, slow) in [(false, State::SettingUp), (true, State::Starting)] {
         seen.set_up = set_up;
+        seen.container = Container::Seeking;
+        let status = seen.status(Guest::Macos);
+        assert_eq!(status.state, slow);
+        assert!(status.detail.contains("still looking"));
+
+        seen.container = Container::Stuck;
         let status = seen.status(Guest::Macos);
         assert_eq!(status.state, State::Failed);
         assert!(status.detail.contains("the disk it starts from"));
