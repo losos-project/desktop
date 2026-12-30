@@ -91,6 +91,14 @@ in
     swatches = { inherit (palette) accent; };
   };
 
+  # Plymouth, patched: a start could stop before the login screen until someone
+  # pressed a key (the patch says why). The rest is the option's own default.
+  boot.plymouth.package =
+    (pkgs.plymouth.override { systemd = config.boot.initrd.systemd.package; }).overrideAttrs
+      (old: {
+        patches = old.patches ++ [ ../patches/plymouth-tty-read.patch ];
+      });
+
   # The logo again while the kernel loads, from the UKI's .splash section,
   # so the screen does not go black between Limine and Plymouth.
   boot.uki.settings.UKI.Splash = "${stubSplash}";
