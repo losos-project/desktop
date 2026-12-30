@@ -48,4 +48,5 @@ runs:
           printf '```\n'
         } > "$body_file"
 
+        command -v gh > /dev/null || nix profile add nixpkgs#gh
         gh issue create --title "$title" --body-file "$body_file" --repo "$GITHUB_REPOSITORY"

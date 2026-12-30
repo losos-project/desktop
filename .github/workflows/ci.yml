@@ -4,8 +4,15 @@
 # cache.nixos.org for stock packages and may also use this project's GHCR cache
 # for paths used by CI (docs/nixos.md, "Binary cache").
 #
-# Every job runs on a hosted Ubuntu runner and calls `nix` or `oras` directly,
-# the same commands a person would run, so a failure here reproduces at a desk.
+# Every job runs in LosOS's CI image, ghcr.io/losos-project/common,
+# on a hosted Ubuntu runner, and calls `nix` or `oras` directly, the same
+# commands a person would run, so a failure here reproduces at a desk:
+#
+#   docker run --rm -it --privileged -v "$PWD:/work" -w /work ghcr.io/losos-project/common
+#
+# The image has Nix, git, curl and little else, and tools/ci-setup adds what a
+# job needs. It is named by its digest for the reason actions are named by
+# their commit (below); tools/update-packages moves it.
 name: ci
 # A run cadence.yml started is named for its cadence and the nightly it
 # builds, which is how cadence.yml sees that one is still going. Other runs
@@ -46,6 +53,12 @@ on:
 # moved tag would be code running beside all three.
 permissions:
   contents: read
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built, as this flake's programs are.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
 
 # Concurrency is per job as well as per run. One workflow group queued every
 # main run behind the previous one, so a superseded build held the next
@@ -99,6 +112,7 @@ jobs:
       group: ci-build-changes-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
+    container: &image ghcr.io/losos-project/common:latest@sha256:06752cc2a583e9e3d655f8a1eac3f52ebb6cc62e8cfe33ff914c08ff5663f5b4
     timeout-minutes: 10
     outputs:
       image: ${{ steps.changes.outputs.image }}
@@ -159,6 +173,13 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-24.04
+    # Privileged for the namespaces Nix's sandbox is made of and for KVM. The
+    # runner's own disk is there for tools/ci-setup to make room on, and
+    # shared memory is as big as a PC's, not Docker's 64 MB.
+    container: &nix-container
+      image: *image
+      options: --privileged --shm-size=8g
+      volumes: ["/:/host"]
     timeout-minutes: 355
     # As in `flake`: packages: write reaches only the cache push step.
     permissions:
@@ -180,55 +201,7 @@ jobs:
       LOSOS_REPORT_CLIENT_ID: ${{ vars.LOSOS_REPORT_CLIENT_ID }}
       NIX_CACHE_URL: http://127.0.0.1:8484
       NIX_CACHE_PUBLIC_KEY: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
-      NIX_VERSION: "2.34.8"
-      # The installer script's own hash, from releases.nixos.org's
-      # install.sha256 for that version. The script carries the tarball's
-      # hash, so checking it pins every byte the install runs as root.
-      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
     steps:
-      - &free-disk
-        name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift \
-            /usr/local/share/boost /usr/local/share/powershell
-          df -h /
-
-      # The official installer is pinned, rather than using a third party's
-      # action. Builds substitute stock packages from nixpkgs' binary cache.
-      #
-      # The boot test asks for the kvm feature, which the runner has.
-      - &install-nix
-        name: Install Nix
-        run: |
-          curl -sSfL --proto '=https' \
-            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
-          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
-          sh install-nix --daemon --yes --no-channel-add
-          # Ubuntu 24.04's AppArmor stops unprivileged processes making user
-          # namespaces, and a Nix build user is one. The image's
-          # systemd-repart runs under `unshare --map-root-user`
-          # (modules/image.nix).
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          features="nixos-test benchmark big-parallel"
-          if [ -e /dev/kvm ]; then
-            sudo chmod 0666 /dev/kvm
-            features="$features kvm"
-          fi
-          {
-            echo "experimental-features = nix-command flakes"
-            echo "system-features = $features"
-            echo "max-jobs = auto"
-            if [ -n "$NIX_CACHE_URL" ] && [ -n "$NIX_CACHE_PUBLIC_KEY" ]; then
-              echo "substituters = https://cache.nixos.org/ $NIX_CACHE_URL"
-              echo "trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= $NIX_CACHE_PUBLIC_KEY"
-            else
-              echo "substituters = https://cache.nixos.org/"
-            fi
-          } | sudo tee -a /etc/nix/nix.conf
-          sudo systemctl restart nix-daemon
-          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
-
       # derisk and mcsapi are flake inputs (flake.nix) the flake fetches
       # from the revisions flake.lock pins, so a plain checkout carries
       # everything the build reads. Both are public, so
@@ -237,28 +210,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
 
-      # The proxy's handler, run by node on this runner at NIX_CACHE_URL,
-      # before anything asks Nix to substitute. The GHCR packages are public,
-      # so it holds no token. It runs in the background for the rest of the
-      # job; a step that dies before it is up leaves Nix with a substituter
-      # that refuses connections, which Nix warns about and skips.
+      # Nix as a PC has it, with KVM for the VM tests, and every program the
+      # jobs below run that the image lacks: cargo, rustc, lld and node are the
+      # cache's (the next step).
+      - &setup-nix
+        name: Set up the container
+        run: tools/ci-setup --nix jq gh oras procps util-linux nodejs-slim cargo rustc lld
+
+      # The project's cache at NIX_CACHE_URL, before anything asks Nix to
+      # substitute, in the background for the rest of the job.
       - &serve-cache
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
-      - &serve-cache-start
-        name: Serve the project's Nix cache on the runner
+        name: Serve the project's Nix cache to this job
         env:
           GHCR_REPOSITORY: ${{ github.repository }}
-        run: |
-          sh proxy/build.sh
-          nohup node --experimental-strip-types proxy/serve.ts "${NIX_CACHE_URL#http://}" \
-            > "$RUNNER_TEMP/serve.log" 2>&1 &
-          for _ in $(seq 30); do
-            if curl -sSf "$NIX_CACHE_URL/nix-cache-info"; then exit 0; fi
-            sleep 1
-          done
-          cat "$RUNNER_TEMP/serve.log"
-          echo "::warning::The local cache did not start, so this build compiles what cache.nixos.org lacks."
+        run: tools/ci-serve-cache
 
       # Fixed-output inputs come from cache.nixos.org where it has them, with
       # copied outputs checked against their hashes. This includes pinned
@@ -267,7 +232,7 @@ jobs:
         run: tools/nix-fetch-sources .#release
 
       # Record the store after preloading so the cache push excludes both the
-      # Nix installer and every path added by the fetch, even if it failed.
+      # image's own paths and every path added by the fetch, even if it failed.
       - &note-prebuilt
         name: Note what came prebuilt
         if: always()
@@ -314,9 +279,6 @@ jobs:
       # key trusts what was merged.
       # Uploading is independent of NIX_CACHE_URL: the GHCR paths can be served
       # by the proxy later, even when CI is not configured to fetch through it.
-      - &setup-oras
-        uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
-        if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
       - &cache-push
         name: Push what was built to the cache
         if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
@@ -377,7 +339,7 @@ jobs:
         if: always()
         with:
           name: prebuilt
-          path: ${{ runner.temp }}/prebuilt/
+          path: ${{ env.CI_TEMP }}/prebuilt/
           if-no-files-found: error
           retention-days: 1
 
@@ -403,6 +365,7 @@ jobs:
     # itself for three hours until the disk was full.
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
     runs-on: ubuntu-24.04
+    container: *nix-container
     timeout-minutes: 355
     # packages: write is for the cache push, which has to run here because the
     # store it reads is on this runner. The token reaches only that step, and
@@ -416,11 +379,9 @@ jobs:
       packages: write
     env: *nix-env
     steps:
-      - *free-disk
-      - *install-nix
       - *checkout
+      - *setup-nix
       - *serve-cache
-      - *serve-cache-start
 
       # Fixed-output inputs come from cache.nixos.org where it has them, with
       # copied outputs checked against their hashes. This includes pinned
@@ -436,7 +397,7 @@ jobs:
 
       # What `prebuild` compiled. The paths it refers to and did not build are stock ones, and come from the substituters
       # first, because an import refuses a path whose references are not in
-      # the store. Importing needs a trusted user, which root is.
+      # the store.
       - &download-prebuilt
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
@@ -458,7 +419,7 @@ jobs:
           nix path-info --impure --derivation .#release > /dev/null
           xargs -r nix-store --realise < prebuilt/references.txt > /dev/null
           if [ -s prebuilt/paths.txt ]; then
-            zstd -dc prebuilt/paths.nar.zst | sudo "$(command -v nix-store)" --import > /dev/null
+            zstd -dc prebuilt/paths.nar.zst | nix-store --import > /dev/null
           fi
           # The stream is a second copy of paths now in the store. The cache
           # push writes another copy, and that is what filled the disk.
@@ -485,7 +446,7 @@ jobs:
           echo "Every prebuilt package is in the store or a substituter."
 
       # Record the store after preloading and importing, so the cache push
-      # excludes the Nix installer, every path the fetch added, and what
+      # excludes the image's own paths, every path the fetch added, and what
       # `prebuild` already pushed.
       - *note-prebuilt
 
@@ -647,7 +608,7 @@ jobs:
         if: steps.collect.outcome == 'success'
         with:
           name: release
-          path: ${{ runner.temp }}/release/
+          path: ${{ env.CI_TEMP }}/release/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
@@ -655,7 +616,7 @@ jobs:
         if: steps.collect.outcome == 'success'
         with:
           name: installer-live
-          path: ${{ runner.temp }}/installer-live/
+          path: ${{ env.CI_TEMP }}/installer-live/
           if-no-files-found: error
           retention-days: 3
 
@@ -667,7 +628,6 @@ jobs:
       - name: Drop the uploaded copies
         if: steps.collect.outcome == 'success'
         run: rm -rf "$RUNNER_TEMP/release" "$RUNNER_TEMP/installer-live"
-      - *setup-oras
       - *cache-push
 
   # The VM tests boot the image under QEMU with KVM. A test that fails is a
@@ -692,6 +652,7 @@ jobs:
     needs: [changes, prebuild]
     if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-24.04
+    container: *nix-container
     timeout-minutes: &vm-minutes 355
     permissions:
       contents: read
@@ -700,11 +661,9 @@ jobs:
       # GitHub does not say when a job started, so the job notes it itself.
       - name: Note the start time
         run: date +%s > "$RUNNER_TEMP/job-started"
-      - *free-disk
-      - *install-nix
       - *checkout
+      - *setup-nix
       - *serve-cache
-      - *serve-cache-start
       - *fetch-sources
       - *download-prebuilt
       - *import-prebuilt
@@ -744,7 +703,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vm-results-${{ matrix.half }}
-          path: ${{ runner.temp }}/vm-results/
+          path: ${{ env.CI_TEMP }}/vm-results/
           overwrite: true
           retention-days: 7
       - name: Boot the VM tests (2 of 8)
@@ -795,16 +754,15 @@ jobs:
     needs: [changes, prebuild]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.image == 'true' && needs.prebuild.result != 'cancelled' }}
     runs-on: ubuntu-24.04
+    container: *nix-container
     timeout-minutes: 355
     permissions:
       contents: read
     env: *nix-env
     steps:
-      - *free-disk
-      - *install-nix
       - *checkout
+      - *setup-nix
       - *serve-cache
-      - *serve-cache-start
       - *fetch-sources
       - *download-prebuilt
       - *import-prebuilt
@@ -823,7 +781,7 @@ jobs:
   # A push to main that left the image alone (tools/ci-changes) skips `flake`,
   # and so this and `publish`: there is no new image to release.
   # Only main and a nightly's tag are released: a run started by hand on any
-  # other branch (rust-autofix.yml starts one) builds and tests, and no more.
+  # other branch builds and tests, and no more.
   push:
     environment: secure-boot
     concurrency: &publish-concurrency
@@ -839,6 +797,7 @@ jobs:
     needs: [flake, start]
     if: always() && github.event_name != 'pull_request' && needs.flake.result != 'cancelled' && needs.flake.result != 'skipped' && needs.start.result == 'success' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
     runs-on: ubuntu-24.04
+    container: *image
     # Compressing the disk image takes about 25 minutes, and the download and
     # the uploads take as long.
     timeout-minutes: 120
@@ -853,9 +812,11 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             nixos/keys
+            tools/ci-setup
             tools/release-keys
             tools/secure-boot
-      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+      - name: Set up the container
+        run: tools/ci-setup oras jq gnupg openssl diffutils nodejs-slim sbsigntool xorriso mtools
       # GHCR drops a connection now and then, and these jobs run hours into a
       # release: `again <command>` runs the command up to four times.
       - &again
@@ -886,8 +847,6 @@ jobs:
       # wedging the release pipeline. Copies are signed and take the files'
       # places only once all of them are, so a release is signed whole or not
       # at all.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
       - name: Sign release artifacts for Secure Boot
         env:
           SECURE_BOOT_KEY: ${{ secrets.SECURE_BOOT_KEY }}
@@ -904,8 +863,6 @@ jobs:
             echo "::warning::SECURE_BOOT_KEY is not set in the secure-boot environment; publishing unsigned artifacts."
             exit 0
           fi
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends sbsigntool xorriso mtools > /dev/null
           key="$RUNNER_TEMP/secure-boot.key"
           signed=$(mktemp -d built/signed.XXXXXX)
           trap 'rm -rf "$key" "$signed"' EXIT
@@ -1135,10 +1092,13 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.keys == 'true'
     runs-on: ubuntu-24.04
+    container: *image
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup gnupg openssl diffutils
       # push signs with the key UPDATE_SIGNING_FPR names, and the images
       # trust nixos/keys/update-signing.asc. push does not check it out, so the
       # two are compared here, where a pull request that changes one without
@@ -1173,6 +1133,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.proxy == 'true'
     runs-on: ubuntu-24.04
+    container: *image
     timeout-minutes: 30
     env:
       CARGO_BUILD_JOBS: "1"
@@ -1182,23 +1143,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: rustup target add wasm32-unknown-unknown
+      # Rust with its C compiler and the WebAssembly target. The tests are
+      # TypeScript run by node itself, which strips the types.
+      - name: Set up the container
+        run: ../tools/ci-setup cargo rustc gcc lld nodejs-slim
       - run: cargo test
-      # The tests are TypeScript run by node itself, which strips the types
-      # from 22.6 on; the runner's own node may be older.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
       - uses: ./.github/actions/bun
         with: { member: losos-proxy }
       # Builds the module the handler tests load, then runs them.
       - run: bun run test
 
-  # Android app support end to end (docs/android-apps.md), on the runner
-  # itself: the x86_64 runner has KVM, which the Pixel needs and a VM test's
-  # guest would not have. tools/android-app-support-test runs the image's
-  # own package and user units under the runner's systemd user manager. It
-  # downloads Android from Google as a person's setup does, so it builds
-  # nothing big and needs neither the image nor the project's cache.
+  # Android app support end to end (docs/android-apps.md), outside a VM: the
+  # x86_64 runner has KVM, which the Pixel needs and a VM test's guest would
+  # not have. tools/android-app-support-test runs the image's own package
+  # and user units under the systemd user manager of a person that
+  # tools/ci-session signs in to the container. It downloads Android from
+  # Google as a person's setup does, so it builds nothing big and needs
+  # neither the image nor the project's cache.
   android:
     concurrency:
       group: ci-build-android-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
@@ -1206,52 +1167,26 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-24.04
+    container: *nix-container
     timeout-minutes: 90
-    env:
-      NIX_VERSION: "2.34.8"
-      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
     steps:
-      - *free-disk
-      - name: Install Nix
+      - *checkout
+      - name: Set up the container
         run: |
-          curl -sSfL --proto '=https' \
-            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
-          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
-          sh install-nix --daemon --yes --no-channel-add
-          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
-          sudo systemctl restart nix-daemon
-          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      # The emulator runs in the bubblewrap sandbox that gives it its
-      # libraries, which Ubuntu's AppArmor would stop making a user
-      # namespace. KVM is open to every user on a LosOS PC, as here. The
-      # runner's user gets a user manager of its own, as a person signed in
-      # to the desktop has.
-      - name: Give the runner's user what a person on the desktop has
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo chmod 0666 /dev/kvm
-          sudo loginctl enable-linger "$USER"
-          for _ in $(seq 30); do
-            [ -S "/run/user/$(id -u)/bus" ] && break
-            sleep 1
-          done
-          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
-          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          tools/ci-setup --nix
           # The GPU driver where NixOS keeps it. The runner has no GPU, so
           # it is Mesa's, drawing with llvmpipe on the processor, through
           # the same path a PC's GPU driver takes.
-          sudo ln -sfn "$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#mesa)" /run/opengl-driver
+          ln -sfn "$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#mesa)" /run/opengl-driver
       - name: Set Android up, install an app and open it in a window
         run: |
-          nix shell nixpkgs#xvfb nixpkgs#xdotool nixpkgs#xprop nixpkgs#imagemagick nixpkgs#jq nixpkgs#android-tools \
+          tools/ci-session nix shell nixpkgs#xvfb nixpkgs#xdotool nixpkgs#xprop nixpkgs#imagemagick nixpkgs#jq nixpkgs#android-tools \
             --inputs-from . -c tools/android-app-support-test "$RUNNER_TEMP/android"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: android-app-support
-          path: ${{ runner.temp }}/android/
+          path: ${{ env.CI_TEMP }}/android/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -1269,6 +1204,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.android-desktop == 'true'
     runs-on: ubuntu-24.04
+    container: *nix-container
     timeout-minutes: 300
     outputs:
       amd: ${{ steps.processor.outputs.amd }}
@@ -1294,11 +1230,9 @@ jobs:
             echo "::error title=AMD runner::The Pixel does not start three KVM levels deep on an AMD runner. This job runs again on another one (android-desktop-retry.yml)."
             exit 1
           fi
-      - *free-disk
-      - *install-nix
       - *checkout
+      - *setup-nix
       - *serve-cache
-      - *serve-cache-start
       - name: Build the test and the image it boots
         id: build-driver
         run: |
@@ -1315,9 +1249,6 @@ jobs:
 
       - name: Boot the image, set Android up in it and open an app
         run: |
-          # The driver's QEMU runs as the runner's user, and the Pixel's
-          # inside it needs the same /dev/kvm passed on.
-          sudo chmod 0666 /dev/kvm
           # The driver only writes into a directory that is already there.
           mkdir -p "$RUNNER_TEMP/android-desktop"
           timeout --signal=INT --kill-after=2m 150m \
@@ -1326,7 +1257,7 @@ jobs:
         if: always()
         with:
           name: android-desktop
-          path: ${{ runner.temp }}/android-desktop/
+          path: ${{ env.CI_TEMP }}/android-desktop/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -1342,25 +1273,15 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-24.04
+    container: *nix-container
     timeout-minutes: 30
     permissions:
       contents: read
       issues: write
-    env:
-      NIX_VERSION: "2.34.8"
-      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
     steps:
-      - name: Install Nix
-        run: |
-          curl -sSfL --proto '=https' \
-            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
-          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
-          sh install-nix --daemon --yes --no-channel-add
-          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
-          sudo systemctl restart nix-daemon
-          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+      - *checkout
+      - name: Set up the container
+        run: tools/ci-setup --nix gh
       - name: Build the offline documentation
         id: build-docs
         run: |
@@ -1382,8 +1303,10 @@ jobs:
     needs: [changes, prebuild, flake, vm-tests, start, keys, proxy, android, android-desktop, docs]
     if: always()
     runs-on: ubuntu-24.04
+    container: *image
     timeout-minutes: 5
     steps:
+      - run: nix profile add nixpkgs#jq
       - name: Require every job the change needs
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -1458,6 +1381,7 @@ jobs:
       name: secure-boot
       deployment: false
     runs-on: ubuntu-24.04
+    container: *image
     timeout-minutes: 90
     # actions: write starts docs.yml at the end, for the site's release index.
     permissions:
@@ -1465,7 +1389,7 @@ jobs:
       contents: write
       packages: write
     steps:
-      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+      - run: nix profile add nixpkgs#oras nixpkgs#gh nixpkgs#jq
       - *again
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true

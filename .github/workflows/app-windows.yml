@@ -44,14 +44,17 @@ env:
 jobs:
   linux:
     runs-on: ubuntu-latest
+    container: ghcr.io/losos-project/common:latest
+    # In the flake's shell with FFmpeg, xkbcommon and rustup. The image's own
+    # LD_LIBRARY_PATH is for the runner's node and breaks its programs.
+    defaults:
+      run:
+        shell: env -u LD_LIBRARY_PATH nix develop .#app-windows -c bash -e {0}
     env:
       CARGO_BUILD_JOBS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: FFmpeg and xkbcommon to build against
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libavcodec-dev libavutil-dev libswscale-dev libxkbcommon-dev libclang-dev pkg-config
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - run: cargo fmt $PACKAGES --check
       - run: ../../tools/losos-rules --clippy $PACKAGES --all-targets --locked
       - run: cargo test $PACKAGES --locked
@@ -199,6 +202,7 @@ jobs:
   windows-pictures:
     needs: windows
     runs-on: ubuntu-latest
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 10
     # Nothing is checked out here, so the workflow's default folder is not.
     defaults:
@@ -211,8 +215,7 @@ jobs:
           path: windows-selftest
       - name: Decode every window's stream
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          nix profile add nixpkgs#ffmpeg-headless
           cd windows-selftest
           ls
           for stream in window-*.h264; do

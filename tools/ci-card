@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Give LosOS's CI image a render node, as a PC with a graphics card has: vgem,
+# which draws nothing and lets a program make buffers to share, and udmabuf.
+# Every account on the desktop may open them, and so may every one here.
+#
+#   tools/ci-setup --nix ...        first, in a privileged container
+#   tools/ci-card
+#
+# Some of the runners' kernels have vgem in a package apart, so Ubuntu's own
+# programs load it. Docker filled the container's /dev before that.
+set -euo pipefail
+
+[ -d /host/lib/modules ] || { echo "ci-card: the runner's own disk is not at /host" >&2; exit 1; }
+mount --bind /etc/resolv.conf "/host$(chroot /host readlink -f /etc/resolv.conf)"
+chroot /host env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin sh -ec '
+  modinfo vgem > /dev/null || {
+    apt-get update
+    apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+  }
+  modprobe vgem
+  modprobe udmabuf'
+umount "/host$(chroot /host readlink -f /etc/resolv.conf)"
+cp -a /host/dev/dri /host/dev/udmabuf /dev/
+chmod 0666 /dev/dri/renderD* /dev/udmabuf
+# For modinfo and modprobe in the container.
+mkdir -p /lib
+[ -e /lib/modules ] || ln -s /host/lib/modules /lib/modules
