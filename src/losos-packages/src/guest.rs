@@ -132,7 +132,9 @@ impl Guest {
                 return self.tell(&words.collect::<Vec<_>>());
             }
             System::Windows | System::Macos => self.tell(&["send".as_ref(), package])?,
-            System::Ios | System::Ipados => self.tell(&["install".as_ref(), package])?,
+            System::Ios | System::Ipados | System::Tvos => {
+                self.tell(&["install".as_ref(), package])?;
+            }
         }
         self.show()
     }
@@ -141,7 +143,7 @@ impl Guest {
     /// shown already says so and ends.
     fn show(self) -> Result<(), Problem> {
         let verb = match self.0 {
-            System::Ios | System::Ipados => "screen",
+            System::Ios | System::Ipados | System::Tvos => "screen",
             _ => "show",
         };
         let apart = ["--user", "--quiet", "--collect", "--slice=app.slice", "--"];

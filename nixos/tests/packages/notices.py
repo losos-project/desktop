@@ -28,9 +28,9 @@ interface = Gio.DBusNodeInfo.new_for_xml("""<node>
 
 
 def notify(_bus, _sender, _path, _interface, _method, arguments, call):
-    title, text = arguments.unpack()[3:5]
+    title, text, _, _, timeout = arguments.unpack()[3:]
     with said.open("a") as file:
-        print(f"{title}|{text}", file=file)
+        print(f"{title}|{text}|{timeout}", file=file)
     call.return_value(GLib.Variant("(u)", (1,)))
 
 

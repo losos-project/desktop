@@ -15,6 +15,8 @@ pub enum Kind {
     MsixBundle,
     Apk,
     Ipa,
+    /// An `.ipa` as well, for Apple TV.
+    TvApp,
     MacZip,
     Dmg,
     Pkg,
@@ -59,7 +61,7 @@ impl Kind {
             },
             () if start.has(0, Self::compound_marks().0) => Self::compound(file, start),
             () if start.has(0, b"PK\x03\x04") => {
-                Names::of(file, size).map_or(Self::Unknown, |names| Self::zip(&names))
+                Names::of(file, size).map_or(Self::Unknown, |names| Self::zip(file, &names))
             }
             () if start.has(0, b"xar!") => Self::Pkg,
             () if start.has(0, b"encrcdsa") || trailer == b"koly" => Self::Dmg,
@@ -86,15 +88,21 @@ impl Kind {
         }
     }
 
-    fn zip(names: &Names) -> Self {
+    fn zip(file: &File, names: &Names) -> Self {
         let app = |folder: &str| names.fits(&format!("{folder}*.app/Contents/Info.plist"));
+        if let Some(about) = names.find("Payload/*.app/Info.plist") {
+            // Both forms of the file have the name of the platform as it is.
+            let tv = b"AppleTVOS";
+            let about = about.content(file).unwrap_or_default();
+            let is_tv = about.windows(tv.len()).any(|word| word == tv);
+            return if is_tv { Self::TvApp } else { Self::Ipa };
+        }
         match () {
             () if names.has("AppxManifest.xml") => Self::Msix,
             () if names.has("AppxMetadata/AppxBundleManifest.xml") => Self::MsixBundle,
             // An Android library has a manifest as well, and classes.jar.
             () if names.has("AndroidManifest.xml") && !names.has("classes.jar") => Self::Apk,
             () if names.fits("*.apk") || names.fits("splits/*.apk") => Self::ApkParts,
-            () if names.fits("Payload/*.app/Info.plist") => Self::Ipa,
             () if app("") || app("*/") => Self::MacZip,
             () if names.has("META-INF/MANIFEST.MF") => Self::Jar,
             () => Self::Unknown,
@@ -120,6 +128,7 @@ impl Kind {
             Self::Exe | Self::Msi | Self::Msix | Self::MsixBundle => Some(System::Windows),
             Self::Apk => Some(System::Android),
             Self::Ipa => Some(System::Ios),
+            Self::TvApp => Some(System::Tvos),
             Self::MacZip | Self::Dmg | Self::Pkg => Some(System::Macos),
             Self::Flatpak | Self::FlatpakRef => Some(System::Flatpak),
             _ => None,

@@ -9,14 +9,15 @@ that one file goes there. It is never opened on this desktop itself.
 | `.exe`, `.msi`, `.msix`, `.appx` and their bundles | [Windows](windows-apps.md) | it opens, as with a double click |
 | `.apk` | [Android](android-apps.md) | it is installed, and the app opens |
 | `.ipa` | [iOS, or iPadOS](apple-systems.md) if you have only that | it is installed, and the screen opens |
+| `.ipa` for Apple TV | [tvOS](apple-systems.md) | it is installed, and the screen opens |
 | `.dmg`, `.pkg`, `.mpkg`, and an `.app` in a `.zip` | [macOS](macos-apps.md) | it opens, as with a double click |
 | `.flatpak`, and `.flatpakref` from an app | [Flatpak](flatpak-apps.md) | it is installed, and is in the app grid |
 
 A system that is not set up yet is set up first, and one that is off starts.
 The question says so, and the package opens when the system is ready. That can
 take an hour, and you can go on working: a notification says that it is
-starting, and another one if it fails. A `.flatpakref` that you open in Files
-goes to the [Store](store.md).
+starting, and another one, which stays until you close it, if it fails. A
+`.flatpakref` that you open in Files goes to the [Store](store.md).
 
 What the package is, LosOS tells from what is in the file, not from its name.
 A Windows program that is called `holiday.jpg` is a Windows program, and the
@@ -40,7 +41,7 @@ It can do what any app in that system can.
 
 - **Windows** has your home folder as a network drive, so a program there can
   read and change your files. The question says so.
-- **Android, iOS, iPadOS and macOS** don't have your files.
+- **Android, iOS, iPadOS, tvOS and macOS** don't have your files.
 - **Flatpak** apps run in [a sandbox](flatpak-sandbox.md) that
   [asks you](flatpak-folders.md) before it opens your folders.
 
