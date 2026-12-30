@@ -164,6 +164,8 @@ in
   # its windows through app-windows, or PureDarwin in QEMU.
   puredarwin = final.callPackage ./puredarwin.nix { };
   macos-app-support = final.callPackage ./macos-app-support.nix { };
+  # iOS, iPadOS and watchOS (apple-systems.nix), without a virtual machine.
+  apple-systems = callWithMold ./apple-systems { };
   # This repository's documentation, offline; built by Node, nothing to link.
   losos-docs = final.callPackage ./losos-docs.nix { };
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
