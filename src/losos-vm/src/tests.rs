@@ -3,14 +3,14 @@
 use std::{
     io::{BufRead, BufReader, Write},
     os::unix::net::{UnixListener, UnixStream},
-    path::PathBuf,
+    path::{Path, PathBuf},
     thread::{self, JoinHandle},
     time::Duration,
 };
 
 use serde_json::{Value, json};
 
-use crate::{Card, Error, Monitor};
+use crate::{Card, Disk, Error, Monitor};
 
 /// A stand-in for QEMU: what it answers each command with, in order, and the
 /// commands it was given once it is done.
@@ -146,4 +146,18 @@ fn a_name_stays_in_the_folder() {
     for name in ["", "../sys-net", "a/b", "."] {
         assert!(matches!(Monitor::of(name), Err(Error::Name(_))), "{name}");
     }
+}
+
+#[test]
+fn a_disk_is_closed_once_its_device_is_out() {
+    let gone = json!({ "event": "DEVICE_DELETED", "data": { "device": "disk-sda1" } });
+    let busy = refused("GenericError", "Node disk-sda1 is in use");
+    let out = vec![json!({ "return": {} }), gone];
+    let qemu = Qemu::that_says("disk", vec![out, busy, done()]);
+    let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
+    let disk = Disk::new(Path::new("/dev/sda1"), "S1");
+    monitor.unplug_disk(&disk).expect("it lets go");
+    drop(monitor);
+    let expected = ["device_del", "blockdev-del", "blockdev-del"];
+    assert_eq!(qemu.commands(), expected);
 }

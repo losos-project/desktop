@@ -101,7 +101,7 @@ lib.concatLists [
   ))
   (lib.optionals machine.xhci [
     "-device"
-    "qemu-xhci,id=usb"
+    "qemu-xhci,id=usb,p2=15,p3=15"
   ])
   # PCI devices of the host's, found when it starts (passthrough.nix).
   (lib.optionals machine.passthrough [

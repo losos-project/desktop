@@ -1,5 +1,5 @@
 //! A running QEMU of `LosOS`'s own, over its monitor: asking the machine to
-//! shut down, and plugging network cards and USB devices in and out.
+//! shut down, and plugging network cards, USB devices and disks in and out.
 
 // systemd runs each machine's QEMU (nixos/modules/service-machine-unit.nix),
 // whose monitor is a socket only root reaches. Whoever reaches it can have
@@ -7,11 +7,13 @@
 
 #![forbid(unsafe_code)]
 
+mod disk;
 mod error;
 mod monitor;
 mod plug;
 mod reach;
 
+pub use disk::Disk;
 pub use error::{Error, Result};
 pub use monitor::Monitor;
 pub use plug::{Card, UsbDevice};

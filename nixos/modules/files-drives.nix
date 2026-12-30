@@ -34,7 +34,6 @@ let
       pkgs.losos-vm-call
       pkgs.util-linux
     ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
     serviceConfig = {
       Type = "notify";
       ExecStart = "${files} hold %i";
