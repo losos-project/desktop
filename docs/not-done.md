@@ -176,7 +176,9 @@ working part.
   virt-manager is not filtered, and on a PC with a public address a red machine
   is not kept from it. A new label applies at the machine's next start
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
-- [App machines](app-machines.md). Flatpak apps draw on an AMD or Intel
+- [Flatpak apps](flatpak-apps.md). The X server and waypipe of an app that
+  uses X11 run outside of Flatpak's sandbox.
+- [App machines](app-machines.md). Apps in one draw on an AMD or Intel
   graphics card, which no test does with a real one, and on the processor with
   NVIDIA's own driver. Their windows are copied to the desktop, so Flathub
   games run slower than they would without a machine, and they decode video on

@@ -59,6 +59,11 @@ impl Person {
         self.runtime.join("losos-app-machine/sound")
     }
 
+    /// The same, as programs are told of it.
+    pub fn sound_address(&self) -> String {
+        format!("unix:{}", self.sound().display())
+    }
+
     /// Where the desktop says that `app`, which it opened before anyone
     /// asked for it, is shown now.
     pub fn waiting(&self, app: &crate::names::AppId) -> PathBuf {

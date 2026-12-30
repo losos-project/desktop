@@ -48,29 +48,49 @@ impl Request {
         })
     }
 
+    pub fn has(&self, option: &str) -> bool {
+        self.options.iter().any(|o| o == option)
+    }
+
+    /// Whether the app is to have a machine of its own this time.
+    pub fn machine(&self) -> bool {
+        self.has("--machine")
+    }
+
     /// Whether the arguments name files between `@@` marks, which the app
     /// is to be given through the document portal.
     pub fn forwards_files(&self) -> bool {
-        self.options.iter().any(|o| o == "--file-forwarding")
+        self.has("--file-forwarding")
     }
 
     /// Whether the desktop opens the app before anyone asked for it.
     pub fn ready(&self) -> bool {
-        self.options.iter().any(|o| o == "--ready")
+        self.has("--ready")
     }
 
     /// The arguments for the machine's own `flatpak run`: the files are
     /// already the app's by then, so it has none to forward.
     pub fn in_machine(&self, arguments: Vec<String>) -> Vec<String> {
-        let options = self
-            .options
-            .iter()
-            .filter(|o| !matches!(o.as_str(), "--file-forwarding" | "--ready"));
-        options
-            .cloned()
-            .chain([self.named.clone()])
-            .chain(arguments)
-            .collect()
+        let mut all = self.theirs();
+        all.retain(|option| option != "--file-forwarding");
+        all.push(self.named.clone());
+        all.extend(arguments);
+        all
+    }
+
+    /// The arguments for `flatpak run` itself, which forwards files.
+    pub fn for_flatpak(&self) -> Vec<String> {
+        let mut all = self.theirs();
+        all.push(self.named.clone());
+        all.extend(self.arguments.iter().cloned());
+        all
+    }
+
+    /// The options that are Flatpak's and not this program's.
+    fn theirs(&self) -> Vec<String> {
+        let ours = |option: &&String| matches!(option.as_str(), "--ready" | "--machine");
+        let theirs = self.options.iter().filter(|option| !ours(option));
+        theirs.cloned().collect()
     }
 }
 
@@ -106,12 +126,13 @@ mod tests {
 
     #[test]
     fn readying_an_app_is_this_programs_and_not_flatpaks() {
-        let request = request("--ready --command=gimp org.gimp.GIMP").unwrap();
-        assert!(request.ready());
+        let request = request("--ready --machine --command=gimp org.gimp.GIMP").unwrap();
+        assert!(request.ready() && request.machine());
         assert_eq!(
             request.in_machine(Vec::new()),
             ["--command=gimp", "org.gimp.GIMP"]
         );
+        assert_eq!(request.for_flatpak(), request.in_machine(Vec::new()));
     }
 
     #[test]

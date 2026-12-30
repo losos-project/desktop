@@ -25,7 +25,7 @@ for _ in $(seq 100); do
 done
 SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*)
 export WAYLAND_DISPLAY SWAYSOCK
-dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_DIRS PATH
+dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_DIRS PATH FLATPAK
 # The apps' own sound server is beside the person's, as nixos/modules/flatpak-apps.nix sets it up.
 modules=$here/../../nixos/modules
 sound=$XDG_RUNTIME_DIR/sound
@@ -66,6 +66,11 @@ cp "$here/in-app.py" "$data/"
 # Everything is in place. Each check from here on says itself what is wrong,
 # and the ones after it still run.
 set +e
+
+# As apps open by default, then the rest in machines, for a person who wants
+# them for every app.
+"$here/direct" "$app" || status=1
+flatpak --user override --env=LOSOS_APP_MACHINE=1
 
 [ "$(flatpak run --command=id "$app" -u)" = "$(id -u)" ] && ok "the app is the person" || wrong "the app is someone else"
 code=0
