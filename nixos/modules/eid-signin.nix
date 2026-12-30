@@ -68,8 +68,8 @@ in
     };
     machineCid = lib.mkOption {
       type = lib.types.ints.unsigned;
-      # Fixed, so the relay knows where to go without asking libvirt;
-      # libvirt hands out the low ones to people's machines.
+      # Fixed, so the relay knows where to go without asking;
+      # people's machines get the low ones.
       default = 7373;
       description = "The eID machine's vsock address.";
     };

@@ -34,7 +34,7 @@ let
   hasCards = machine.interfaces != [ ];
   hasCid = machine.cid != null;
 
-  # What libvirt would say of the machine, as far as anything here asks.
+  # The machine's definition, as far as anything here asks.
   definition = pkgs.writeText "machine.xml" ''
     <domain type='kvm'>
       <name>${machine.name}</name>
@@ -95,7 +95,7 @@ in
       ++ [ "+${says} ${record} %i" ];
     ExecStart = instance (
       utils.escapeSystemdExecArgs (
-        import ./service-machine-qemu-args.nix { inherit config lib card; } machine
+        import ./service-machine-qemu-args.nix { inherit lib pkgs card; } machine
       )
     );
     # Asked to shut down, then ended if it has not within half a minute.

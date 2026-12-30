@@ -172,9 +172,9 @@ working part.
   A machine's disk grows once, to its creation size, and nothing enlarges an
   existing disk. Portal dialogs in a machine now come from the
   [portal machine](portal-machine.md), untried with a real app.
-- Labels on the network cover `virbr0` only. A machine on a network made in
-  virt-manager is not filtered, and on a PC with a public address a red machine
-  is not kept from it. A new label applies at the machine's next start
+- Labels on the network cover `virbr0` only. A machine that was given
+  another network is not filtered there, and on a PC with a public address a red
+  machine is not kept from it. A new label applies at the machine's next start
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
 - [App machines](app-machines.md). Flatpak apps draw on an AMD or Intel
   graphics card, which no test does with a real one, and on the processor with
@@ -187,8 +187,8 @@ working part.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only
   been read. The Linux tools CD's `setup.sh` has not run in any distribution.
-  The desktop doesn't show a machine's own screen by itself yet, though
-  `virt-viewer --attach` does
+  The desktop's window with a machine's own screen has not been tried with a
+  real installer
   ([Machines from an installer CD](hypervisor.md#machines-from-an-installer-cd)).
 - [The network machine](network-machine.md) and [the files machine](files-machine.md):
   - VFIO card handover has only run in QEMU. The VM test runs the no-IOMMU
@@ -264,7 +264,7 @@ working part.
     Linux v2 accepts an emulated TPM and IOMMU is not known.
   - The provisioning script is checked only for shell syntax and for package
     names that exist in Ubuntu 26.04, not by booting it. The VM test checks
-    the domain's XML against libvirt's schema.
+    that the machines' keeper takes its definition.
   - It is pinned to one dated Ubuntu image. A new image needs a new hash in
     `src/losos-gaming/src/linux.rs`.
   - Its picture is on the card's screen only. Looking Glass needs its host

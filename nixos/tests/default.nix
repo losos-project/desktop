@@ -11,7 +11,7 @@ import ./program-tests.nix { inherit self pkgs common; }
 # needs KVM, which the test driver asks for, so a builder without it
 # refuses rather than running for hours.
 // import ./boot-tests.nix { inherit self pkgs; }
-// import ./libvirt-tests.nix { inherit pkgs; }
+// import ./hypervisor-tests.nix { inherit pkgs; }
 // import ./system-tests.nix { inherit pkgs common; }
 // import ./admin-tests.nix { inherit pkgs common; }
 // import ./machine-tests.nix {

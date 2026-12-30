@@ -43,7 +43,7 @@
     {
       imports = [
         ./emulated-guests.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/service-machines.nix
         ../modules/busybox-guests.nix
         ../modules/portal-backend.nix
