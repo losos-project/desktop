@@ -5,6 +5,9 @@
 def runs_by_itself(host, name, cid=None):
     """QEMU is the machine's own user's, confined, and known by its address."""
     unit = f"losos-service-machine-{name}.service"
+    folder = f"/run/losos-vm/{name}"
+    # QEMU listens a moment after its unit has started.
+    host.wait_until_succeeds(f"test -S {folder}/monitor.sock", timeout=60)
     pid = host.succeed(f"systemctl show -P MainPID {unit}").strip()
     status = dict(
         line.split(":", 1) for line in host.succeed(f"cat /proc/{pid}/status").splitlines()
@@ -18,9 +21,7 @@ def runs_by_itself(host, name, cid=None):
     assert status["Seccomp"].strip() == "2"
     assert int(status["Seccomp_filters"]) >= 2, status["Seccomp_filters"]
     # Only root can give it orders.
-    folder = f"/run/losos-vm/{name}"
     host.succeed(f"test \"$(stat -c '%U %a' {folder})\" = 'losos-vm-{name} 700'")
-    host.succeed(f"test -S {folder}/monitor.sock")
     # Only root says who it is, and it says so to everyone.
     record = f"/run/losos-machines/{name}.xml"
     host.succeed(f"test \"$(stat -c '%U %a' {record})\" = 'root 644'")
