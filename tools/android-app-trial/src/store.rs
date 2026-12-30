@@ -33,11 +33,11 @@ impl<'a> Store<'a> {
                 failed => failed.words(),
             };
             let said = Said {
-                version: &trial.version,
+                version: trial.version(),
                 works: why.is_empty(),
                 why,
             };
-            (!trial.version.is_empty()).then_some((trial.app.as_str(), said))
+            (!trial.version().is_empty()).then_some((trial.app(), said))
         });
         Self {
             platform: "android",

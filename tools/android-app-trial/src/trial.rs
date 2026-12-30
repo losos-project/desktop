@@ -33,12 +33,21 @@ struct Seen {
     drawn_since: Option<Instant>,
 }
 
-impl Stage {
+/// How long something may take, in seconds.
+enum Wait {
     /// An app has this long to show something.
-    const PATIENCE: Duration = Duration::from_secs(60);
+    Patience = 60,
     /// It then has to go on showing something for this long.
-    const STAYS: Duration = Duration::from_secs(5);
+    Stays = 5,
+}
 
+impl Wait {
+    fn long(self) -> Duration {
+        Duration::from_secs(self as u64)
+    }
+}
+
+impl Stage {
     pub fn set(lists: &Path, out: &Path) -> Result<Self, Failure> {
         fs::create_dir_all(out)?;
         let phone = Phone::running()?;
@@ -55,7 +64,7 @@ impl Stage {
     pub fn open(&self, apps: &[&str]) -> Result<(), Failure> {
         for app in apps {
             let trial = self.persist(app)?;
-            println!("{app} {}: {}", trial.version, trial.outcome().words());
+            println!("{app} {}: {}", trial.version(), trial.outcome().words());
             fs::write(self.file(app, "json"), serde_json::to_vec_pretty(&trial)?)?;
         }
         Ok(())
@@ -84,31 +93,28 @@ impl Stage {
         let since = Instant::now();
         let mut trial = Trial::new(app);
         let installed = self.phone.install(app)?;
-        trial.install_seconds = since.elapsed().as_secs();
+        trial.install_took(since.elapsed().as_secs());
         let (outcome, why) = match installed {
             Install::Done(package) => {
-                trial.version = self.phone.version(&package)?;
+                trial.is_version(self.phone.version(&package)?);
                 // One that fails gets a second try, as the phone may have
                 // been busy with the install before.
                 for second in [false, true] {
-                    let opening = self.once(app, &package, second)?;
-                    let opened = opening.outcome == Outcome::Opened;
-                    trial.openings.push(opening);
-                    if opened {
+                    if trial.came_to(self.once(app, &package, second)?) {
                         break;
                     }
                 }
                 self.phone.remove(&package)?;
-                trial.package = package;
+                trial.is_package(package);
                 return Ok(trial);
             }
             Install::Refused(why) => {
-                trial.version = self.listed(app).unwrap_or_default();
+                trial.is_version(self.listed(app).unwrap_or_default());
                 (Outcome::Refused, why)
             }
             Install::NotGot(why) => (Outcome::Untested, why),
         };
-        trial.openings.push(Opening::not(outcome, why));
+        trial.came_to(Opening::not(outcome, why));
         Ok(trial)
     }
 
@@ -138,17 +144,13 @@ impl Stage {
         let _ = run.kill();
         let _ = run.wait();
         self.phone.shell(&["am", "force-stop", package])?;
-        Ok(Opening {
-            outcome,
-            seconds: since.elapsed().as_secs(),
-            said,
-        })
+        Ok(Opening::new(outcome, since.elapsed().as_secs(), said))
     }
 
     fn watch(&self, package: &str, run: &mut Child) -> Outcome {
         let since = Instant::now();
         let mut seen = Seen::default();
-        while since.elapsed() < Self::PATIENCE + Self::STAYS {
+        while since.elapsed() < Wait::Patience.long() + Wait::Stays.long() {
             sleep(Duration::from_secs(1));
             let window = Window::of(package);
             seen.window |= window.is_some();
@@ -163,7 +165,7 @@ impl Stage {
             }
             if alive && window.is_some_and(|window| window.drawn()) {
                 let drawn = seen.drawn_since.get_or_insert_with(Instant::now);
-                if drawn.elapsed() >= Self::STAYS {
+                if drawn.elapsed() >= Wait::Stays.long() {
                     return Outcome::Opened;
                 }
             } else {

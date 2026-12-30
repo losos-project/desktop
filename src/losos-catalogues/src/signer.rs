@@ -22,8 +22,6 @@ enum Mark {
 }
 
 impl Signer {
-    const MAGIC: &'static [u8] = b"APK Sig Block 42";
-
     /// The digest of its certificate.
     pub fn of(apk: &Path) -> Result<Digest, Error> {
         let mut file = File::open(apk).map_err(|e| Error::File(apk.to_owned(), e))?;
@@ -40,7 +38,7 @@ impl Signer {
             .rposition(|four| four == (Mark::End as u32).to_le_bytes())?;
         let contents = u64::from(Self::four(tail.get(end + 16..)?)?);
         let foot = Self::at(file, contents.checked_sub(24)?, contents)?;
-        if &foot[8..] != Self::MAGIC {
+        if &foot[8..] != b"APK Sig Block 42" {
             return None;
         }
         let size = u64::from_le_bytes(*foot.first_chunk()?);

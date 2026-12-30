@@ -9,7 +9,6 @@ use tracing::{info, warn};
 use super::relay::{export, relay};
 use super::{Delivery, Msg, Placed, Router, Source};
 use crate::machines;
-use crate::ports;
 use crate::route::Route;
 use crate::usb::Device;
 use crate::usbip;
@@ -74,7 +73,8 @@ impl Router {
         match source {
             // QEMU leaves the configuring of a device with one configuration
             // to the host. The port stays claimed, so no driver binds here.
-            Source::Host => match ports::configure(&device.dir(), device)
+            Source::Host => match device
+                .configure(&device.dir())
                 .and_then(|()| machines::attach(machine, device))
             {
                 Ok(()) => {

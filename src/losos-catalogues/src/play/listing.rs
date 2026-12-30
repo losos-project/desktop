@@ -7,14 +7,16 @@
 
 //! An app's page on Google Play.
 
-use crate::{app::App, words::Words};
+use crate::{
+    app::{App, Detail},
+    words::Words,
+};
 
 use super::dig::Dig;
 
 pub struct Listing {
-    pub app: App,
-    /// Where its icon is.
-    pub icon: String,
+    app: App,
+    icon: String,
 }
 
 impl Listing {
@@ -31,36 +33,39 @@ impl Listing {
         } else {
             offer.text(&[2])
         };
-        let category = page.text(&[79, 0, 0, 2]);
-        let app = App {
-            id: id.to_owned(),
-            name: name.to_owned(),
-            summary: Words(page.text(&[73, 0, 1])).line(),
-            description: Words(page.text(&[72, 0, 1])).plain(),
-            developer: page.text(&[68, 0]).to_owned(),
-            homepage: page.text(&[69, 0, 5, 2]).to_owned(),
-            version: page.text(&[140, 0, 0, 0]).to_owned(),
-            price: price.to_owned(),
-            categories: if category.starts_with("GAME") {
-                vec!["Game".to_owned()]
-            } else {
-                Vec::new()
-            },
-            keywords: [page.text(&[79, 0, 0, 0])]
-                .into_iter()
-                .filter(|word| !word.is_empty())
-                .map(str::to_owned)
-                .collect(),
-            screenshots: page
-                .list(&[78, 0])
-                .map(|shot| shot.text(&[3, 2]).to_owned())
-                .filter(|url| !url.is_empty())
-                .take(6)
-                .collect(),
-            icon: !icon.is_empty(),
-            checked: true,
-            ..App::default()
-        };
+        let app = App::new(id, name).with([
+            Detail::Summary(Words::of(page.text(&[73, 0, 1])).line()),
+            Detail::Description(Words::of(page.text(&[72, 0, 1])).plain()),
+            Detail::Developer(page.text(&[68, 0]).to_owned()),
+            Detail::Homepage(page.text(&[69, 0, 5, 2]).to_owned()),
+            Detail::Version(page.text(&[140, 0, 0, 0]).to_owned()),
+            Detail::Price(price.to_owned()),
+            Detail::Game(page.text(&[79, 0, 0, 2]).starts_with("GAME")),
+            Detail::Keywords(
+                [page.text(&[79, 0, 0, 0])]
+                    .into_iter()
+                    .filter(|word| !word.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+            ),
+            Detail::Screenshots(
+                page.list(&[78, 0])
+                    .map(|shot| shot.text(&[3, 2]).to_owned())
+                    .filter(|url| !url.is_empty())
+                    .collect(),
+            ),
+            Detail::Icon(!icon.is_empty()),
+            Detail::Checked(true),
+        ]);
         Some(Self { app, icon })
+    }
+
+    pub fn into_app(self) -> App {
+        self.app
+    }
+
+    /// Where its icon is, if it has one.
+    pub fn into_icon(self) -> Option<String> {
+        Some(self.icon).filter(|url| !url.is_empty())
     }
 }

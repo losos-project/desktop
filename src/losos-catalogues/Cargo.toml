@@ -3,6 +3,9 @@ name = "losos-catalogues"
 version = "0.1.0"
 edition = "2024"
 
+[package.metadata.losos]
+std = "it downloads over HTTPS, keeps files and runs the guests' own programs"
+
 [dependencies]
 # A signed index's digests are written in it, and Google Play's request header.
 base64 = "0.22"
@@ -23,11 +26,5 @@ ureq = { version = "3", default-features = false, features = [
     "socks-proxy",
 ] }
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true
