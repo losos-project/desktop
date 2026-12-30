@@ -75,7 +75,7 @@
     "vm.unprivileged_userfaultfd" = 0;
     # No process may read another's memory, root's included.
     "kernel.yama.ptrace_scope" = 3;
-    # Restart at once on a panic, which libvirt does with the domain.
+    # Restart at once on a panic, which QEMU does with the machine.
     "kernel.panic" = -1;
     "kernel.randomize_va_space" = 2;
     "vm.mmap_min_addr" = 65536;

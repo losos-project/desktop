@@ -9,7 +9,7 @@
 //! machine's keyring service unlocks the keyring with it, or makes the
 //! keyring with it at the first boot (nixos/guest/boxes.nix).
 //!
-//! It is the machine's libvirt UUID that keys a password, so a machine made
+//! It is the machine's UUID that keys a password, so a machine made
 //! again under the same name, with a new disk and so no keyring, gets a new
 //! one. The machine's disk holds the keyring encrypted with a password that
 //! is only on this host, so a copy of the disk alone opens nothing.
