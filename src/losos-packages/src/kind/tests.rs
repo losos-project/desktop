@@ -124,6 +124,32 @@ fn zips_are_told_apart_by_what_is_in_them() {
 }
 
 #[test]
+fn an_app_for_apple_tv_says_so_in_what_describes_it() {
+    let name = "Payload/A.app/Info.plist";
+    let kind = |method: u8, content: &[u8]| {
+        let length = u32::try_from(content.len()).unwrap().to_le_bytes();
+        let mut whole = Sample::zip(&[name]);
+        let start = 30 + name.len();
+        whole.splice(start..start, content.iter().copied());
+        let directory = start + content.len();
+        whole[directory + 10] = method;
+        whole[directory + 20..directory + 24].copy_from_slice(&length);
+        let end = whole.len() - 6;
+        let at = u32::try_from(directory).unwrap().to_le_bytes();
+        whole[end..end + 4].copy_from_slice(&at);
+        Sample::kind(&whole)
+    };
+    let about = b"<key>CFBundleSupportedPlatforms</key><string>AppleTVOS</string>";
+    let packed = miniz_oxide::deflate::compress_to_vec(about, 6);
+    assert_eq!(kind(0, about), Kind::TvApp);
+    assert_eq!(kind(8, &packed), Kind::TvApp);
+    assert_eq!(kind(0, b"iPhoneOS"), Kind::Ipa);
+    // Broken, and packed in another way.
+    assert_eq!(kind(8, about), Kind::Ipa);
+    assert_eq!(kind(14, about), Kind::Ipa);
+}
+
+#[test]
 fn a_broken_zip_is_nothing() {
     let whole = Sample::zip(&["AndroidManifest.xml"]);
     for length in 0..whole.len() {

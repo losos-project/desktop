@@ -7,6 +7,7 @@ pub enum System {
     Android,
     Ios,
     Ipados,
+    Tvos,
     Macos,
     /// Not a machine: Flatpak's sandbox on this system.
     Flatpak,
@@ -19,6 +20,7 @@ impl System {
             Self::Android => "Android",
             Self::Ios => "iOS",
             Self::Ipados => "iPadOS",
+            Self::Tvos => "tvOS",
             Self::Macos => "macOS",
             Self::Flatpak => "Flatpak",
         }
@@ -31,6 +33,7 @@ impl System {
             Self::Android => "android-app-support",
             Self::Ios => "ios-app-support",
             Self::Ipados => "ipados-app-support",
+            Self::Tvos => "tvos-app-support",
             Self::Macos => "macos-app-support",
             Self::Flatpak => "flatpak",
         }
@@ -62,6 +65,7 @@ impl System {
             Self::Android => "It stays in Android, which can't see your files.",
             Self::Ios => "It stays in iOS, which can't see your files.",
             Self::Ipados => "It stays in iPadOS, which can't see your files.",
+            Self::Tvos => "It stays in tvOS, which can't see your files.",
             Self::Macos => "It stays in macOS, which can't see your files.",
             Self::Flatpak => "It runs in a sandbox, which asks you before it opens your folders.",
         }
@@ -80,6 +84,10 @@ impl System {
             }
             Self::Ios | Self::Ipados => {
                 "The system is not set up yet. That downloads about 11 GB, and then this is \
+                 installed."
+            }
+            Self::Tvos => {
+                "tvOS is not set up yet. That downloads about 5 GB, and then this is \
                  installed."
             }
             Self::Macos => {

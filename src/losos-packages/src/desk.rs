@@ -67,7 +67,9 @@ impl Desk {
                 info!(%why, "did not open a package");
                 if why.is_news() {
                     let title = format!("“{}” did not open", name.as_str());
-                    Notice::new(&title, &why.to_string()).show(&self.bus);
+                    Notice::new(&title, &why.to_string())
+                        .until_closed()
+                        .show(&self.bus);
                 }
             }
         }
