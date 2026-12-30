@@ -1,0 +1,11 @@
+{
+  "src/losos-hardware/src/plan.rs": {
+    "open-field": 8
+  },
+  "src/losos-hardware/src/report.rs": {
+    "open-field": 4
+  },
+  "src/losos-hardware/src/rule.rs": {
+    "open-field": 12
+  }
+}

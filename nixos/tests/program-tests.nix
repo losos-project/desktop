@@ -39,6 +39,21 @@ in
 // {
   # No source file passes 200 lines (tools/check-lines).
   line-limit = import ../../tools/check-lines { inherit pkgs self; };
+  # The Rust rules shared with LosOS, old findings aside (tools/losos-rules).
+  code-rules =
+    pkgs.runCommand "code-rules"
+      {
+        nativeBuildInputs = [
+          common.packages.${system}.cargo-losos-rules
+          pkgs.cargo
+        ];
+      }
+      ''
+        export CARGO_HOME=$TMPDIR/cargo
+        cd ${self}
+        cargo losos-rules
+        touch $out
+      '';
   # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
   losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
   # When a missing login screen counts against an update (login-health.nix).

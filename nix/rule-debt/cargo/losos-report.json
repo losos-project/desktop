@@ -1,0 +1,11 @@
+{
+  "src/losos-report/src/curl.rs": {
+    "open-field": 2
+  },
+  "src/losos-report/src/problem/evidence.rs": {
+    "open-field": 10
+  },
+  "src/losos-report/src/serve.rs": {
+    "open-field": 2
+  }
+}

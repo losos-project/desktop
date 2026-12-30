@@ -24,5 +24,5 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # later one has no safe calls for descriptors known by number, as these are.
 nix = { version = "0.29", features = ["socket", "uio", "fs", "process", "signal"] }
 
-[lints]
-workspace = true
+# No `[lints] workspace = true`: this crate has unsafe code, which the
+# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.

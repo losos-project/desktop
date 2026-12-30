@@ -3,9 +3,6 @@ name = "losos-tokens"
 version = "0.1.0"
 edition = "2021"
 
-[lints.rust]
-unsafe_code = "forbid"
-
 [lib]
 name = "losos_tokens"
 path = "src/lib.rs"
@@ -34,8 +31,5 @@ vsock = "0.5.4"
 # a socket, which std cannot yet; the version vsock already brings.
 nix = { version = "0.31", default-features = false, features = ["socket"] }
 
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

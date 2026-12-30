@@ -1,0 +1,21 @@
+{
+  "src/losos-filesd/src/config.rs": {
+    "inline-test": 1,
+    "open-field": 7
+  },
+  "src/losos-filesd/src/daemon/mounted.rs": {
+    "open-field": 1
+  },
+  "src/losos-filesd/src/fstab.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "src/losos-filesd/src/share.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "src/losos-filesd/src/volume.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  }
+}

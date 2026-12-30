@@ -23,5 +23,5 @@ base64 = "0.23"
 bindgen = "0.73"
 pkg-config = "0.3"
 
-[lints]
-workspace = true
+# No `[lints] workspace = true`: this crate has unsafe code, which the
+# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.

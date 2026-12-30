@@ -25,5 +25,5 @@ windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Syst
 lto = "thin"
 codegen-units = 1
 
-[lints]
-workspace = true
+# No `[lints] workspace = true`: this crate has unsafe code, which the
+# workspace forbids. nix/cargo-rules.json counts it, and it may only fall.
