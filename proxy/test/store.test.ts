@@ -4,13 +4,6 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type AddressInfo } from "node:net";
 import { redis } from "../lib/store.ts";
-import { ID } from "./fakes.ts";
-
-const COUNT = {
-  adds: [["actives:2026-12", "100"]] as [string, string][],
-  id: ID,
-  reads: ["actives:2026-12", "actives:2026-11"],
-};
 
 async function answering(t: TestContext, reply: string): Promise<{ at: string; sent: string[] }> {
   const sent: string[] = [];
@@ -31,33 +24,27 @@ async function answering(t: TestContext, reply: string): Promise<{ at: string; s
 // The words of what was sent, without the lengths between them.
 const words = (sent: string) => sent.split("\r\n").filter((line) => line && !/^[*$]\d+$/.test(line));
 
-test("every key is under the prefix, and the sizes come back", async (t) => {
-  const { at, sent } = await answering(t, ":1\r\n:1\r\n:7\r\n:3\r\n");
-  assert.deepEqual(await redis(`redis://${at}`)(COUNT), [7, 3]);
-  const key = "losos:actives:2026-12";
-  assert.deepEqual(words(sent[0]), [
-    ...["PFADD", key, ID],
-    ...["EXPIRE", key, "100"],
-    ...["PFCOUNT", key],
-    ...["PFCOUNT", "losos:actives:2026-11"],
-  ]);
+test("every key is under the prefix, and an absent one is null", async (t) => {
+  const { at, sent } = await answering(t, "$3\r\na=b\r\n$-1\r\n");
+  assert.deepEqual(await redis(`redis://${at}`).get(["here", "gone"]), ["a=b", null]);
+  assert.deepEqual(words(sent[0]), ["GET", "losos:here", "GET", "losos:gone"]);
+});
+
+test("a value is set with the seconds to keep it", async (t) => {
+  const { at, sent } = await answering(t, "+OK\r\n");
+  await redis(`redis://${at}`).set([["here", "100", "a=b"]]);
+  assert.deepEqual(words(sent[0]), ["SET", "losos:here", "a=b", "EX", "100"]);
 });
 
 test("a password in the address signs in first", async (t) => {
-  const { at, sent } = await answering(t, "+OK\r\n:1\r\n:1\r\n:7\r\n:3\r\n");
-  assert.deepEqual(await redis(`redis://u:p%40ss@${at}`)(COUNT), [7, 3]);
+  const { at, sent } = await answering(t, "+OK\r\n$1\r\n7\r\n");
+  assert.deepEqual(await redis(`redis://u:p%40ss@${at}`).get(["here"]), ["7"]);
   assert.deepEqual(words(sent[0]).slice(0, 3), ["AUTH", "u", "p@ss"]);
 });
 
-test("a refusal is an error, and the next count still goes out", async (t) => {
-  const { at, sent } = await answering(t, "-OOM full\r\n:0\r\n:0\r\n:0\r\n");
-  const store = redis(`redis://${at}`);
-  await assert.rejects(store(COUNT), /the store refused: OOM full/);
-  await assert.rejects(store(COUNT), /OOM/);
-  assert.equal(sent.length, 2);
-});
-
-test("a store that is not there is an error", async () => {
-  await assert.rejects(redis("redis://127.0.0.1:1")(COUNT));
+test("a refusal and a store that is not there are errors", async (t) => {
+  const { at } = await answering(t, "-OOM full\r\n");
+  await assert.rejects(redis(`redis://${at}`).get(["here"]), /the store refused: OOM full/);
+  await assert.rejects(redis("redis://127.0.0.1:1").get(["here"]));
   assert.throws(() => redis("https://127.0.0.1"), /not a redis/);
 });
