@@ -28,7 +28,13 @@ impl Plug {
         let uuid = std::fs::read_to_string("/proc/sys/kernel/random/uuid")
             .into_diagnostic()
             .wrap_err("cannot make up a serial")?;
-        Ok(Self::with_serial(drive, number, uuid.trim()))
+        // QEMU refuses a longer one than twenty characters.
+        let serial: String = uuid
+            .chars()
+            .filter(char::is_ascii_hexdigit)
+            .take(20)
+            .collect();
+        Ok(Self::with_serial(drive, number, &serial))
     }
 
     /// The same, under the serial `serial`.
