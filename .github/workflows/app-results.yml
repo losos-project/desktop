@@ -1,5 +1,7 @@
-# Publishes what app-trial.yml found, for the Store: the runtime
-# org.losos.AppResults in the LosOS Flatpak remote (docs/app-trial.md).
+# Publishes what a trial of a platform's apps found, for the Store: the runtime
+# org.losos.AppResults//PLATFORM in the LosOS Flatpak remote
+# (docs/app-trial.md). The caller uploads it as `apps.json` in an artifact
+# `store`.
 #
 # This job has the key that signs LosOS's Flatpaks, and the jobs before it ran
 # strangers' programs. So it runs nothing of theirs, their app-trial included:
@@ -9,6 +11,8 @@ name: app-results
 
 on:
   workflow_call:
+    inputs:
+      platform: { type: string, required: true, description: "Whose apps: `linux` or `android`" }
 
 permissions:
   contents: read
@@ -24,6 +28,7 @@ jobs:
       packages: write
     env:
       NIX_CONFIG: "experimental-features = nix-command flakes"
+      PLATFORM: ${{ inputs.platform }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -34,7 +39,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: store, path: store }
       - name: Make the runtime
-        run: results/bin/losos-flatpak-app-results store/apps.json repo
+        run: results/bin/losos-flatpak-app-results "$PLATFORM" store/apps.json repo
       - name: Sign and upload it
         env:
           GHCR_TOKEN: ${{ github.token }}
@@ -42,5 +47,5 @@ jobs:
           FLATPAK_GPG_FINGERPRINT: ${{ secrets.FLATPAK_GPG_FINGERPRINT }}
           GHCR_REF: ghcr.io/losos-project/losos-desktop/flatpak
         run: |
-          publish/bin/losos-flatpak-publish repo runtime/org.losos.AppResults/x86_64/stable \
-            org.losos.AppResults-stable-x86_64
+          publish/bin/losos-flatpak-publish repo "runtime/org.losos.AppResults/x86_64/$PLATFORM" \
+            "org.losos.AppResults-$PLATFORM-x86_64"
