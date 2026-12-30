@@ -18,10 +18,10 @@ GPL-3.0-or-later. iDroid runs the same systems on arm64 Android phones.
 | App | System | It takes this computer for | Download | On the disk |
 | --- | ------ | -------------------------- | -------- | ----------- |
 | iOS | 27.2.1 | iPhone 14 | 10.8 GB | 22 GB |
-| iPadOS | 27.2.1 | iPad mini (6th generation) | 10.5 GB | about as iOS |
+| iPadOS | 27.2.1 | iPad mini (6th generation) | 10.5 GB | about 22 GB |
 | watchOS | 27.2 | Apple Watch Series 9 | 5 GB | not measured |
-| tvOS | 27.3 | Apple TV 4K (3rd generation) | 5 GB | 14 GB, as iDroid measured it |
-| HomeView | 27.3 | HomeView, the tabletop model | 7.4 GB | 14 GB, as iDroid measured it |
+| tvOS | 27.3 | Apple TV 4K (3rd generation) | 5 GB | 13 GB |
+| HomeView | 27.3 | HomeView, the tabletop model | 7.4 GB | 14 GB |
 | macOS 27 | 27.2.1 | MacBook Air (M1) | 13.7 GB | not measured |
 
 macOS 27 is for Apple silicon alone. [macOS app support](macos-apps.md) runs
@@ -38,7 +38,8 @@ through `ios-app-support setup`. The unit goes on while no window is open:
    firmware says Apple made it is not asked.
 2. It checks that there is room: 40 GB for iOS and iPadOS, 24 GB for watchOS,
    26 GB for tvOS, 29 GB for HomeView and 65 GB for macOS.
-   The most iOS took was 33 GB, before its download was removed.
+   The most iOS took was 33 GB, tvOS 18 GB and HomeView 22 GB, before their
+   downloads were removed.
 3. It downloads from `updates.cdn-apple.com` the files it needs of the
    device's firmware, not the whole archive, and checks each against the
    archive's checksum. A download that was cut off goes on where it stopped.
