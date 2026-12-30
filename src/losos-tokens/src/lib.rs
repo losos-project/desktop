@@ -1,8 +1,8 @@
 //! What `losos-tokens` decides, apart from the sockets and devices it
 //! decides it for: the frames it sends machines, the CTAPHID it reads to
 //! keep machines' conversations with a key apart, the uhid events a machine
-//! makes its copy of a key with, what the host's sysfs and libvirt say, and
-//! which machine's localhost a forwarded port goes to.
+//! makes its copy of a key with, what the host's sysfs and the machines'
+//! records say, and which machine's localhost a forwarded port goes to.
 
 pub mod ctaphid;
 mod frame;

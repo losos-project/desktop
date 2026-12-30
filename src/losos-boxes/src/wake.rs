@@ -52,8 +52,7 @@ pub fn wake(machine: &str) -> Result<()> {
     }
 }
 
-/// Starts it, over a connection of its own: a box may be hours in coming, and
-/// libvirt restarted since.
+/// Starts it, over a connection of its own: a box may be hours in coming.
 fn start(machine: &str) -> Result<()> {
     Machines::manage()
         .and_then(|machines| machines.start(machine))

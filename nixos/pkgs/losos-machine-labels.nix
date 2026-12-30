@@ -1,5 +1,5 @@
-# Keeps the machines on libvirt's default network apart by their colour
-# label: libvirt runs it as a hook when a machine starts or stops, and it
+# Keeps the machines on their network apart by their colour
+# label: a machine's unit runs it when it starts or stops, and it
 # puts the machine's ports into an nftables table that filters on the
 # bridge (modules/machine-labels.nix, docs/hypervisor.md, "Labels on the
 # network").
@@ -18,7 +18,7 @@ losos-workspace.member {
   pname = "losos-machine-labels";
   version = "0.1.0";
 
-  # libvirt runs its hooks with a bare environment, so what it runs is on a
+  # It is run with a bare environment, so what it runs is on a
   # PATH of its own: nft for the table and ip for the bridge's addresses.
   nativeBuildInputs = [ makeWrapper ];
   postInstall = ''
@@ -34,7 +34,7 @@ losos-workspace.member {
   doCheck = true;
 
   meta = {
-    description = "Keeps libvirt's machines apart on the network by their colour label";
+    description = "Keeps machines apart on the network by their colour label";
     license = lib.licenses.agpl3Plus;
     platforms = lib.platforms.linux;
     mainProgram = "losos-machine-labels";
