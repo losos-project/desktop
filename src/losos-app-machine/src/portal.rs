@@ -2,16 +2,17 @@
 
 use std::num::NonZeroU32;
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
 
 use zbus::message::{Flags, Header, Type};
 
 use crate::message::Message;
 use crate::session::Session;
 
+mod caller;
 mod client;
 mod keep;
 
+pub use caller::Caller;
 pub use client::Client;
 pub use keep::{keep, route};
 
@@ -58,34 +59,11 @@ pub fn answer<D>(session: &Session<'_, D>, header: &Header<'_>) -> zbus::Result<
     }
 }
 
-static BUS: Mutex<Option<PathBuf>> = Mutex::new(None);
-
-#[cfg(test)]
-pub(crate) static TESTS: Mutex<()> = Mutex::new(());
-
 /// Where the machine's portal bus listens, if the guest named the app.
 pub fn bus() -> Option<PathBuf> {
-    BUS.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone()
-        .or_else(|| {
-            let runtime = std::env::var_os("XDG_RUNTIME_DIR")?;
-            let app = std::env::var_os("LOSOS_APP_MACHINE_APP")?;
-            Some(
-                PathBuf::from(runtime)
-                    .join("app")
-                    .join(app)
-                    .join("portal-bus"),
-            )
-        })
-}
-
-#[cfg(test)]
-fn with_bus<T>(path: PathBuf, run: impl FnOnce() -> T) -> T {
-    *BUS.lock().unwrap_or_else(PoisonError::into_inner) = Some(path);
-    let result = run();
-    *BUS.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    result
+    let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+    let app = std::env::var_os("LOSOS_APP_MACHINE_APP")?;
+    Some(runtime.join("app").join(app).join("portal-bus"))
 }
 
 fn names_us(message: &Message) -> bool {
