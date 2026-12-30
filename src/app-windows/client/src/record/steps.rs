@@ -61,6 +61,7 @@ impl Run {
     fn launch(&self, rest: &str) {
         self.link.send(Message::Launch(Launch {
             id: rest.trim().to_owned(),
+            windows: None,
         }));
     }
 

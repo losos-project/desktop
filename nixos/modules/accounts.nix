@@ -67,6 +67,13 @@
   # Varlink, and NixOS's nscd (nsncd, a stateless forwarder), through which
   # glibc finds nss-systemd in the store. Neither is restated here.
 
+  # polkit looks people's groups up through nscd as well. When nscd is slow to
+  # answer or restarts, glibc looks by itself, and finds nss-systemd only with
+  # this path. Without it wheel is empty for polkit's next hundred or so
+  # lookups, and an administrator is asked for root's password, which nobody
+  # has.
+  systemd.services.polkit.environment.LD_LIBRARY_PATH = config.system.nssModules.path;
+
   # No root password and no root login. Administration is `losos-system`, which
   # asks polkit, which asks a wheel member to authenticate as themselves
   # (system-control.nix names them; they are not in /etc/group).

@@ -15,6 +15,7 @@ let
     libnotify = stub "notify-send" ''echo "$@" >> "$HOME/notified"'';
     podman-compose = stub "podman-compose" "exit 1";
     losos-container-close = stub "losos-container-close" "true";
+    macos-app-support-card = stub "macos-app-support-card" "true";
     losos-container-pull = stub "losos-container-pull" "exit 1";
     losos-container-download = pkgs.emptyFile;
   };
