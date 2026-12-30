@@ -62,6 +62,12 @@ fn once_set_up_it_is_off_starting_or_running() {
         ..seen(UnitState::Idle)
     };
     assert_eq!(ready.clone().status(System::Ipados).state, State::Off);
+    // The setup still has to tell that it is done.
+    let telling = Seen {
+        setup: UnitState::Active,
+        ..ready.clone()
+    };
+    assert_eq!(telling.status(System::Ipados).state, State::Off);
     let up = Seen {
         running: UnitState::Active,
         ..ready
