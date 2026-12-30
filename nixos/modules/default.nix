@@ -21,6 +21,7 @@
     ./admin-call.nix
     ./adblock-own.nix
     ./libvirt.nix
+    ./machine-keeper.nix
     ./machine-windows.nix
     ./machine-labels.nix
     ./machines.nix
