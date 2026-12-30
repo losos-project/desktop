@@ -42,6 +42,9 @@ mount_one() {
   # Root's, for the person to go through and not to change: sshfs mounts by
   # path as root, so nobody else may put another folder or a link there.
   install -d -m 0750 -o root -g "$gid" "/run/media/$user"
+  # The group is for the portal machine, which sees no ACL. Here it opens
+  # nothing: every account may have the same one.
+  setfacl --set "u::rwx,u:$uid:r-x,g::---,m::r-x,o::---" "/run/media/$user"
   if [ -L "$dir" ] || { [ ! -d "$dir" ] && ! mkdir "$dir"; }; then
     echo "$name: cannot make $dir, skipped" >&2
     return 0
