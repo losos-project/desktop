@@ -293,6 +293,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "apple-systems"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "num-traits",
+ "rustix",
+ "serde",
+ "serde_json",
+ "smithay-client-toolkit",
+]
+
+[[package]]
 name = "approx"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
