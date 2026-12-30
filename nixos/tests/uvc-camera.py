@@ -110,7 +110,6 @@ ep = {"handle": None}
 
 def stream():
     fid = 0
-    n = 0
     while True:
         streaming.wait()
         payload = bytes([2, 0x80 | 0x02 | fid]) + PIXELS
@@ -118,9 +117,6 @@ def stream():
         try:
             ioctl(fd, EP_WRITE, ctypes.create_string_buffer(io, len(io)))
             fid ^= 1
-            n += 1
-            if n % 50 == 1:
-                print(f"TRIALCAM frame {n}", flush=True)
             time.sleep(INTERVAL / 10_000_000)
         except OSError:
             # A reset, or the endpoint gone with the configuration.
@@ -139,7 +135,6 @@ def ack(length=0):
 
 
 def control(kind, request, value, index, length):
-    print(f"TRIALCAM control {kind:#x} {request:#x} {value:#x} {index:#x} {length}", flush=True)
     if kind == 0x80 and request == 0x06:
         what, n = value >> 8, value & 0xFF
         data = {1: DEVICE, 2: CONFIG, 6: QUALIFIER}.get(what) if what != 3 else STRINGS.get(n)
