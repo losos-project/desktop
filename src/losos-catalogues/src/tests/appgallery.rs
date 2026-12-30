@@ -31,18 +31,22 @@ impl Made {
     }
 
     /// An APK's end: the signatures, no contents, and a ZIP's last record.
-    fn apk(certificate: &[u8]) -> Vec<u8> {
-        let mut signed = Self::with_length(b"digests");
-        signed.extend(Self::with_length(&Self::with_length(certificate)));
-        let all = Self::with_length(&Self::with_length(&signed));
-        let mut value = 0x7109_871a_u32.to_le_bytes().to_vec();
-        value.extend(Self::with_length(&all));
-        let size = u64::try_from(value.len()).unwrap();
-        let whole = (size + 8 + 24).to_le_bytes();
+    /// Signed once for each scheme, with a certificate of its own.
+    fn apk(signatures: &[(u32, &[u8])]) -> Vec<u8> {
+        let mut entries = Vec::new();
+        for (scheme, certificate) in signatures {
+            let mut signed = Self::with_length(b"digests");
+            signed.extend(Self::with_length(&Self::with_length(certificate)));
+            let all = Self::with_length(&Self::with_length(&signed));
+            let mut value = scheme.to_le_bytes().to_vec();
+            value.extend(Self::with_length(&all));
+            entries.extend(u64::try_from(value.len()).unwrap().to_le_bytes());
+            entries.extend(value);
+        }
+        let whole = u64::try_from(entries.len() + 24).unwrap().to_le_bytes();
         let mut apk = b"PK files".to_vec();
         apk.extend(whole);
-        apk.extend(size.to_le_bytes());
-        apk.extend(value);
+        apk.extend(entries);
         apk.extend(whole);
         apk.extend(b"APK Sig Block 42");
         let contents = u32::try_from(apk.len()).unwrap();
@@ -84,7 +88,7 @@ fn a_paid_app_or_one_without_a_digest_is_not_downloaded() {
 
 #[test]
 fn a_signers_certificate_is_found() {
-    let apk = Made::apk(b"certificate");
+    let apk = Made::apk(&[(0x7109_871a, b"certificate")]);
     let found = Signer::certificate(&mut Cursor::new(&apk));
     assert_eq!(found, Some(Digest::of(b"certificate")));
     assert!(Signer::certificate(&mut Cursor::new(b"PK\x05\x06")).is_none());
@@ -92,6 +96,17 @@ fn a_signers_certificate_is_found() {
     for end in 0..apk.len() - 2 {
         assert!(Signer::certificate(&mut Cursor::new(&apk[..end])).is_none());
     }
+}
+
+#[test]
+fn the_signature_that_android_reads_counts() {
+    let of = |apk: Vec<u8>| Signer::certificate(&mut Cursor::new(apk));
+    // Some apps have only version 3.
+    let only = Made::apk(&[(0xf053_68c0, b"newer")]);
+    assert_eq!(of(only), Some(Digest::of(b"newer")));
+    let both = Made::apk(&[(0x7109_871a, b"older"), (0xf053_68c0, b"newer")]);
+    assert_eq!(of(both), Some(Digest::of(b"newer")));
+    assert_eq!(of(Made::apk(&[(1, b"unknown")])), None);
 }
 
 #[test]
