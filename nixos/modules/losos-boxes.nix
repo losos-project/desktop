@@ -7,7 +7,7 @@
 # Both run in the LosOS boxes machine (nixos/guest/boxes.nix),
 # which this module adds to machines.nix's templates, and not on the host: the
 # machine is the one place that talks to boxes, and the host only lends it
-# its resolved, which does the mDNS a machine behind libvirt's NAT cannot.
+# its resolved, which does the mDNS a machine behind the machines' NAT cannot.
 #
 # The host makes the machine, `boxes`, at the first boot, and starts it the
 # first time a box answers on one of its networks (`losos-boxes wake`), or at
@@ -34,7 +34,7 @@ in
   };
 
   # The LosOS boxes machine's way to this host's resolved, and to the
-  # other machines (`losos-boxes relay`), for a machine libvirt has as
+  # other machines (`losos-boxes relay`), for a machine whose definition says it was
   # made from the losos-boxes template; any other machine is refused.
   # On vsock port 7351 it is let through to resolved's Varlink socket:
   # lookups only, which change nothing on the host. On port 7352 it
@@ -48,13 +48,10 @@ in
   systemd.services.losos-boxes-relay = {
     description = "Lend the LosOS boxes machine this host's resolved";
     wantedBy = [ "multi-user.target" ];
-    after = [
-      "libvirtd.service"
-      "systemd-resolved.service"
-    ];
+    after = [ "systemd-resolved.service" ];
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.losos-boxes} relay";
-      # libvirt's read-only socket and resolved's Varlink socket are both
+      # The machines' definitions and resolved's Varlink socket are both
       # open to every account, and a vsock port above 1023 needs nothing.
       # A user of its own rather than a dynamic one, as it owns the
       # hosts files, which outlive a restart.
@@ -79,14 +76,13 @@ in
   # away boxes; otherwise it waits for a box on the host's networks,
   # browsing through the host's resolved as the machine does through the
   # relay. A machine its owner stops stays stopped until the next boot.
-  # Root's, as starting a machine takes libvirt's read-write socket; it
-  # reads nothing of anyone's.
+  # Root's, whom the machines' keeper asks for no password; it reads
+  # nothing of anyone's.
   systemd.services.losos-boxes-wake = {
     description = "Start the LosOS boxes machine when needed";
     wantedBy = [ "multi-user.target" ];
     after = [
       "losos-system-machines.service"
-      "libvirtd.service"
       "systemd-resolved.service"
     ];
     serviceConfig = {
@@ -97,7 +93,7 @@ in
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;
-      # libvirt's and resolved's sockets, and a box from before
+      # The system bus and resolved's socket, and a box from before
       # `_losos._tcp`, which is asked over HTTP whether it is one.
       RestrictAddressFamilies = [
         "AF_UNIX"
