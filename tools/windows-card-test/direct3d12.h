@@ -126,5 +126,6 @@ direct3d12(HWND window)
       ID3D12CommandQueue_Signal(f.queue, f.fence, frame + 1);
       ID3D12Fence_SetEventOnCompletion(f.fence, frame + 1, f.drawn);
       WaitForSingleObject(f.drawn, INFINITE);
+      must_be_blue(window);
    }
 }
