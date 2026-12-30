@@ -7,6 +7,7 @@
 resolver = "3"
 members = [
     "proxy",
+    "proxy/wasm",
     "src/app-windows/client",
     "src/app-windows/entries",
     "src/app-windows/ffmpeg",
@@ -46,6 +47,7 @@ members = [
     "src/losos-home-disks",
     "src/losos-installer",
     "src/losos-login-bridge",
+    "src/losos-login-pam",
     "src/losos-machine",
     "src/losos-machine-labels",
     "src/losos-netd",

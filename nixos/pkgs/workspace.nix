@@ -22,7 +22,8 @@ let
   );
 
   part = import ./workspace-part.nix { inherit (pkgs) lib runCommand; } (
-    path: path != "proxy" && !lib.hasPrefix "tools/" path && !lib.hasPrefix "src/danube/" path
+    path:
+    !lib.hasPrefix "proxy" path && !lib.hasPrefix "tools/" path && !lib.hasPrefix "src/danube/" path
   );
   inherit (part) src;
 

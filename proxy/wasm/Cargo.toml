@@ -1,0 +1,19 @@
+[package]
+name = "losos-proxy-wasm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "WebAssembly's linear memory: the exports of losos_proxy.wasm"
+
+[lib]
+# What proxy/build.sh installs as api/losos_proxy.wasm.
+crate-type = ["cdylib"]
+
+[dependencies]
+# The decisions, in safe code.
+losos-proxy = { path = ".." }
+
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+std = "strings of the host's"
+unsafe = "WebAssembly's linear memory"
