@@ -1,0 +1,24 @@
+#!/bin/sh
+# Build agent-guard on a runner, and print where it is.
+#
+#   tools/agent-guard/build [test]
+#
+# As in proxy/build.sh, the workspace is cut down to this one member: Cargo
+# would first fetch the git dependencies of all the others. With `test`, its
+# tests run as well.
+set -eu
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+part=$here/target/workspace
+rm -rf "$part"
+mkdir -p "$part/tools"
+sed '/^members = \[$/,/^]$/c members = ["tools/agent-guard"]' "$here/../../Cargo.toml" > "$part/Cargo.toml"
+mkdir "$part/tools/agent-guard"
+cp -R "$here/Cargo.toml" "$here/src" "$here/tests" "$part/tools/agent-guard/"
+cd "$part"
+export CARGO_TARGET_DIR="$here/target"
+if [ "${1:-}" = test ]; then
+  cargo test --quiet >&2
+fi
+cargo build --quiet --release
+echo "$here/target/release/agent-guard"
