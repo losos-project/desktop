@@ -25,7 +25,7 @@ let
 in
 {
   system.build.windowsInstaller =
-    pkgs.pkgsCross.mingwW64.callPackage ../pkgs/losos-windows-installer.nix
+    pkgs.pkgsCross.mingw-msvcrt-x86_64.callPackage ../pkgs/losos-windows-installer.nix
       {
         updateUrl = if local then null else cfg.update.baseUrl;
         updateIndex = if local then config.services.losos-update-source.defaultIndex else null;
