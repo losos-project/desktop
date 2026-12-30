@@ -49,18 +49,15 @@ in
       {
         description = "Make the machines the system runs parts of itself in";
         wantedBy = [ "multi-user.target" ];
-        requires = [ "libvirt-defaults.service" ];
-        after = [ "libvirt-defaults.service" ];
+        after = [
+          "dbus.socket"
+          "losos-machines-carry.service"
+        ];
         path = [
           pkgs.losos-machine
-          config.virtualisation.libvirtd.package
           pkgs.coreutils
-          pkgs.gnused
         ];
-        environment = {
-          LIBVIRT_DEFAULT_URI = "qemu:///system";
-          NO_COLOR = "1";
-        };
+        environment.NO_COLOR = "1";
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
@@ -69,11 +66,12 @@ in
         };
         script = ''
           mkdir -p "$STATE_DIRECTORY/made"
+          exists() { [ -e "/var/lib/losos-machine-definitions/$1/machine.xml" ]; }
 
           make_machine() {
             name=$1
             shift
-            if virsh -q dominfo "$name" >/dev/null 2>&1 || [ -e "$STATE_DIRECTORY/made/$name" ]; then
+            if exists "$name" || [ -e "$STATE_DIRECTORY/made/$name" ]; then
               return 0
             fi
             image=$1
@@ -83,22 +81,14 @@ in
           }
           ${lib.concatMapStrings (args: "make_machine ${args}\n") systemMachines}
 
-          # The machine's metadata, with <service> added: every start, since a
-          # machine made before it was the OS's has none.
-          mark_service() {
-            local ns=https://losos-project.github.io/xmlns/pm-machine/1 xml
-            xml=$(virsh -q metadata "$1" "$ns" 2>/dev/null) || return 0
-            case $xml in *"<service>"*) return 0 ;; esac
-            # virsh prints the metadata without the prefix libvirt stored it
-            # under, as <machine>...</machine>, so there is nothing to carry
-            # over, and --key must still be given: an empty one is rejected.
-            # libvirt prefixes the element and its children with it.
-            xml=$(printf '%s\n' "$xml" | sed 's|</machine>|<service>true</service></machine>|')
-            virsh -q metadata "$1" "$ns" --key pm --set "$xml" --config >/dev/null
-          }
+          # Every start, since a machine made before it was the OS's is not
+          # marked.
           ${lib.concatStrings (
             lib.mapAttrsToList (
-              name: machine: lib.optionalString machine.service "mark_service ${lib.escapeShellArg name}\n"
+              name: machine:
+              lib.optionalString machine.service ''
+                ! exists ${lib.escapeShellArg name} || losos-machine service ${lib.escapeShellArg name}
+              ''
             ) config.losos.machines.system
           )}
         '';
