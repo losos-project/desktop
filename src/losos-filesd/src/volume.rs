@@ -1,5 +1,5 @@
-//! The volumes: what `blkid` says of a device, how it is mounted and named,
-//! and the list of those that are.
+//! The volumes: what `blkid` says of a device, and how it is mounted and
+//! named.
 
 /// A filesystem `blkid` found on a device.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,32 +103,6 @@ pub fn mount_name(volume: &Volume, taken: &[String]) -> String {
     name
 }
 
-/// A line of the volumes file: name, type, size in bytes and device,
-/// tab-separated.
-#[must_use]
-pub fn volume_line(name: &str, volume: &Volume, size: u64) -> String {
-    format!("{name}\t{}\t{size}\t{}\n", volume.fstype, volume.device)
-}
-
-/// The names in the volumes file.
-pub fn names(volumes: &str) -> Vec<String> {
-    volumes
-        .lines()
-        .filter_map(|line| line.split('\t').next())
-        .filter(|name| !name.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
-
-/// The device a name in the volumes file is on.
-#[must_use]
-pub fn device_of(volumes: &str, name: &str) -> Option<String> {
-    volumes.lines().find_map(|line| {
-        let fields: Vec<&str> = line.split('\t').collect();
-        (fields.first() == Some(&name)).then(|| fields.get(3).map(|d| (*d).to_owned()))?
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,13 +154,5 @@ mod tests {
         assert!(mount_options("vfat").unwrap().1.contains("noexec"));
         assert_eq!(mount_options("swap"), None);
         assert_eq!(mount_options("crypto_LUKS"), None);
-    }
-
-    #[test]
-    fn keeps_the_volume_list() {
-        let text = volume_line("STICK", &stick(), 8_000_000) + &volume_line("Photos", &stick(), 1);
-        assert_eq!(names(&text), ["STICK", "Photos"]);
-        assert_eq!(device_of(&text, "Photos").as_deref(), Some("sda1"));
-        assert_eq!(device_of(&text, "nope"), None);
     }
 }

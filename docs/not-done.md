@@ -218,6 +218,8 @@ working part.
     sys-net keeps none.
   - Network shares have a command, `losos-shares`, but no page in Settings or
     Files. WebDAV has not been tried against a server.
+  - An encrypted drive (LUKS or BitLocker) is not listed in Files and cannot be
+    opened: nothing asks for its password.
   - `sftp-server` in sys-files is not chrooted to the volume it serves. Only
     the host can ask for a volume.
 - [Schizo mode](schizo-mode.md) doesn't follow a company's box. The code that

@@ -4805,6 +4805,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-files"
+version = "0.1.0"
+dependencies = [
+ "losos-filesd",
+ "losos-machines",
+ "losos-trace",
+ "miette",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "losos-filesd"
 version = "0.1.0"
 dependencies = [
