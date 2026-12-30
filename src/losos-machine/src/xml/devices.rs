@@ -8,6 +8,25 @@ pub struct Devices<'a> {
 }
 
 impl Devices<'_> {
+    /// The template that the disk is a layer over: said here, so that nothing
+    /// written in the disk itself chooses what is read under it.
+    pub fn layer(&self) -> String {
+        let Source::Template(template) = &self.spec.source else {
+            return String::new();
+        };
+        format!(
+            "
+      <backingStore type='volume'>
+        <format type='{format}'/>
+        <source pool='{pool}' volume='{volume}'/>
+        <backingStore/>
+      </backingStore>",
+            format = template.format.name(),
+            pool = Names::POOL,
+            volume = Xml::escape(&Names::template(template)),
+        )
+    }
+
     /// The disk boots first, so a machine whose system is installed starts it,
     /// and an empty one falls through to its first CD: an installer that boots
     /// its own menu again on every restart would never let the system it
@@ -62,9 +81,9 @@ impl Devices<'_> {
             return "";
         }
         "
-    <!-- How the guest's windows reach the host's desktop. libvirt picks the
-         address, and the host knows which machine an address is from libvirt
-         alone, since the guest cannot choose its own. -->
+    <!-- How the guest's windows reach the host's desktop. The host
+         picks the address when the machine starts, and knows by it which
+         machine calls, since the guest cannot choose its own. -->
     <vsock model='virtio'>
       <cid auto='yes'/>
     </vsock>"
@@ -76,8 +95,8 @@ impl Devices<'_> {
             return "";
         }
         "
-    <!-- Windows 11 will not install without a TPM 2.0; libvirt keeps its state
-         beside the machine's and deletes it with the machine. -->
+    <!-- Windows 11 will not install without a TPM 2.0; its state is
+         deleted with the machine. -->
     <tpm model='tpm-crb'>
       <backend type='emulator' version='2.0'/>
     </tpm>"
@@ -98,8 +117,8 @@ impl Devices<'_> {
     pub fn screen(&self) -> String {
         if matches!(self.spec.source, Source::Installer { .. }) {
             return "
-    <!-- The screen, shown by a viewer that attaches through libvirt, and never
-         on a port. -->
+    <!-- The screen, shown by a viewer over a socket of the host, and never on a
+         port. -->
     <graphics type='spice'>
       <listen type='none'/>
     </graphics>
