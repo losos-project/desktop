@@ -16,7 +16,7 @@ path = "src/main.rs"
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "4836d66ffbf5705f6940856e253209c52561fcc6" }
 # nixos-facter's report and the rules are JSON. The report is read as an
 # untyped value: facter's schema is hwinfo's, which is wide, versioned by
 # facter rather than by this program, and only a few fields of it matter.

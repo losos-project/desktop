@@ -19,6 +19,7 @@ path = "src/main.rs"
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
+losos-trace = { git = "https://github.com/losos-project/common", rev = "4836d66ffbf5705f6940856e253209c52561fcc6" }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # The joined box, LosOS Login's answers, userdb's records and the join
 # service's requests are JSON.

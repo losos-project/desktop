@@ -4591,6 +4591,7 @@ dependencies = [
  "adblock",
  "crossbeam-channel",
  "listenfd",
+ "losos-trace",
  "miette",
  "nix 0.31.4",
  "rustls",
@@ -4598,7 +4599,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.24",
  "tracing",
- "tracing-subscriber",
  "ureq 3.5.0",
 ]
 
@@ -4606,23 +4606,23 @@ dependencies = [
 name = "losos-admin-call"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "losos-agent-machine"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
  "serde_json",
  "tracing",
- "tracing-subscriber",
  "vsock",
 ]
 
@@ -4657,13 +4657,13 @@ dependencies = [
  "base64 0.23.1",
  "crossbeam-channel",
  "losos-machines",
+ "losos-trace",
  "miette",
  "rustls",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "tracing",
- "tracing-subscriber",
  "ureq 2.12.1",
 ]
 
@@ -4673,10 +4673,10 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "losos-machines",
+ "losos-trace",
  "miette",
  "serde_json",
  "tracing",
- "tracing-subscriber",
  "vsock",
 ]
 
@@ -4684,12 +4684,12 @@ dependencies = [
 name = "losos-edge-chain"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "miette",
  "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -4706,19 +4706,19 @@ dependencies = [
 name = "losos-filesd"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "miette",
  "rustix",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "losos-focus"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "miette",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -4738,22 +4738,22 @@ dependencies = [
 name = "losos-gaming"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "miette",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "losos-hardware"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "miette",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -4763,7 +4763,7 @@ version = "0.1.0"
 [[package]]
 name = "losos-install-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=0e32906a79c6c36681571aa7afa8763af1021a17#0e32906a79c6c36681571aa7afa8763af1021a17"
+source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
 dependencies = [
  "serde",
  "serde_json",
@@ -4776,17 +4776,17 @@ dependencies = [
  "losos-home-disks",
  "losos-install-core",
  "losos-report",
+ "losos-trace",
  "miette",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "losos-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=da1b86e07cec90475145199700ec552d6047d2f1#da1b86e07cec90475145199700ec552d6047d2f1"
+source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
 
 [[package]]
 name = "losos-login-bridge"
@@ -4795,6 +4795,7 @@ dependencies = [
  "base64 0.23.1",
  "bindgen 0.73.2",
  "libc",
+ "losos-trace",
  "miette",
  "nix 0.31.4",
  "rustls",
@@ -4824,21 +4825,23 @@ name = "losos-machine-labels"
 version = "0.1.0"
 dependencies = [
  "losos-machines",
+ "losos-trace",
  "miette",
  "roxmltree 0.21.3",
  "serde_json",
  "thiserror 2.0.24",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "losos-machines"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=da1b86e07cec90475145199700ec552d6047d2f1#da1b86e07cec90475145199700ec552d6047d2f1"
+source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
 dependencies = [
  "losos-libvirt",
  "roxmltree 0.21.3",
+ "serde",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -4846,13 +4849,13 @@ name = "losos-netd"
 version = "0.1.0"
 dependencies = [
  "losos-edge-path",
+ "losos-trace",
  "miette",
  "nix 0.31.4",
  "rustix",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
  "ureq 3.5.0",
 ]
 
@@ -4863,13 +4866,13 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "losos-machines",
+ "losos-trace",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
  "vsock",
 ]
 
@@ -4879,13 +4882,13 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "losos-machines",
+ "losos-trace",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
  "vsock",
  "zbus 5.19.0",
  "zvariant",
@@ -4895,9 +4898,9 @@ dependencies = [
 name = "losos-power"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "miette",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -4909,16 +4912,16 @@ name = "losos-report"
 version = "0.1.0"
 dependencies = [
  "losos-report-core",
+ "losos-trace",
  "miette",
  "serde_json",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1"
+source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
 dependencies = [
  "serde_json",
 ]
@@ -4927,13 +4930,19 @@ dependencies = [
 name = "losos-security"
 version = "0.1.0"
 dependencies = [
+ "losos-security-checks",
+ "losos-trace",
  "miette",
  "serde",
  "serde_json",
  "tracing",
- "tracing-subscriber",
  "zbus 5.19.0",
 ]
+
+[[package]]
+name = "losos-security-checks"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
 
 [[package]]
 name = "losos-tokens"
@@ -4941,12 +4950,21 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "losos-machines",
+ "losos-trace",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",
  "tracing",
- "tracing-subscriber",
  "vsock",
+]
+
+[[package]]
+name = "losos-trace"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=4836d66ffbf5705f6940856e253209c52561fcc6#4836d66ffbf5705f6940856e253209c52561fcc6"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -4954,10 +4972,10 @@ name = "losos-vm-call"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
+ "losos-trace",
  "miette",
  "nix 0.31.4",
  "tracing",
- "tracing-subscriber",
  "vsock",
 ]
 
@@ -4965,9 +4983,9 @@ dependencies = [
 name = "losos-vpn"
 version = "0.1.0"
 dependencies = [
+ "losos-trace",
  "miette",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]

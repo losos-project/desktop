@@ -18,13 +18,12 @@ mod network_shares;
 mod programs;
 mod setup;
 
-use std::io::{self, IsTerminal};
 use std::process::{Command, ExitCode, Stdio};
 
 use losos_filesd::Config;
+use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use tracing::{debug, warn};
-use tracing_subscriber::EnvFilter;
 
 use daemon::daemon;
 use host_calls::{eject, list, sftp};
@@ -39,17 +38,10 @@ fn main() -> ExitCode {
     let command = args.first().map(String::as_str);
     // The daemon logs to the console, which is the machine's serial port
     // and so libvirt's log on the host; a call's stderr is its caller's.
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-            EnvFilter::new(match command {
-                Some("init" | "daemon") => "info",
-                _ => "warn",
-            })
-        }))
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init(match command {
+        Some("init" | "daemon") => "info",
+        _ => "warn",
+    });
 
     let config_path = || args.get(1).map_or(CONFIG, String::as_str);
     let result = match (command, args.len()) {

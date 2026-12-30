@@ -10,14 +10,13 @@
 //! closed, never sent out another way (docs/schizo-mode.md, "Through an
 //! edge").
 
-use std::io::{self, IsTerminal};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use losos_trace::Stderr;
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 use tracing::{debug, info, warn};
-use tracing_subscriber::EnvFilter;
 
 use losos_edge_chain::{may_leave, open, original_dst, splice, Edge, EDGE_FILE};
 
@@ -28,14 +27,7 @@ struct Args {
 }
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init("info");
 
     match args().and_then(|a| serve(&a)) {
         Ok(()) => ExitCode::SUCCESS,

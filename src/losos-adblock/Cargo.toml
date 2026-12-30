@@ -9,7 +9,7 @@ edition = "2021"
 miette = { version = "7.6.0", features = ["fancy"] }
 thiserror = "2"
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "4836d66ffbf5705f6940856e253209c52561fcc6" }
 # Brave's filter engine, for its translation of EasyList's whole syntax
 # (paths, resource types, first or third party, element hiding) into the
 # content blocker rules WebKit compiles. The DNS half needs none of it and

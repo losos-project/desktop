@@ -48,12 +48,11 @@ mod router;
 mod wake;
 mod watch;
 
-use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 
 use losos_boxes::Opens;
+use losos_trace::Stderr;
 use miette::miette;
-use tracing_subscriber::EnvFilter;
 
 use self::entries::{clear, entries_dir};
 use self::losos::{search, terminal};
@@ -63,14 +62,7 @@ use self::watch::{list, watch};
 
 fn main() -> ExitCode {
     // stderr, which is the journal for a service.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .without_time()
-        .init();
+    Stderr::init("info");
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {

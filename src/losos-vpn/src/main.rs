@@ -15,6 +15,7 @@
 use std::path::Path;
 use std::process::{ExitCode, Stdio};
 
+use losos_trace::Stderr;
 use miette::miette;
 
 use losos_vpn::Provider;
@@ -26,13 +27,7 @@ use host::{as_root, check, off, providers, set, status};
 use tunnel::up;
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .without_time()
-        .with_writer(std::io::stderr)
-        .init();
+    Stderr::init("info");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {

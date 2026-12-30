@@ -14,18 +14,15 @@
 //!
 //! `run --if-due` is what the user timer starts every hour.
 
-use std::{
-    io::{self, IsTerminal},
-    process::ExitCode,
-};
+use std::process::ExitCode;
 
 use losos_backup::{
     config::{Paths, MAX_HOURS},
     run::{self, Outcome},
     Error,
 };
+use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic, MietteDiagnostic, Result};
-use tracing_subscriber::EnvFilter;
 
 mod commands;
 
@@ -34,13 +31,7 @@ use commands::{choose, sign_in, sign_in_box, sign_out};
 const USAGE: &str = "usage: losos-backup status | choose BOX | sign-in box | sign-in cloud NAME | sign-in git | sign-out cloud|git | on | off | every HOURS | run [--if-due]";
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
     match main_inner() {
         Ok(code) => code,
         Err(report) => {

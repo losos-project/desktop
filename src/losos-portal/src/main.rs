@@ -14,15 +14,14 @@
 //!     losos-portal windows               one connection with a machine's windows, as root
 //!     losos-portal window MACHINE        and the rest of its way, as the person
 
-use std::io::IsTerminal;
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use losos_portal::picture::Picture;
 use losos_portal::{agent, files, forward, relay, serve, windows::Window};
+use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic, Result};
-use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -31,13 +30,7 @@ fn main() -> ExitCode {
         Some("become" | "read" | "write" | "remove" | "upload" | "screenshot")
     );
     if !helper {
-        tracing_subscriber::fmt()
-            .with_env_filter(
-                EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-            )
-            .with_writer(std::io::stderr)
-            .with_ansi(std::io::stderr().is_terminal())
-            .init();
+        Stderr::init("info");
     }
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,

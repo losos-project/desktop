@@ -21,16 +21,15 @@
 //! system, which is how the suite is tested without a TPM.
 
 use std::collections::HashMap;
-use std::io::IsTerminal;
 use std::process::ExitCode;
 
+use losos_trace::Stderr;
 use miette::{IntoDiagnostic, WrapErr};
 use tracing::info;
-use tracing_subscriber::EnvFilter;
 use zbus::{blocking::connection, interface, zvariant::OwnedValue};
 
 use losos_security::attr::Attr;
-use losos_security::checks::{self, Context};
+use losos_security::report::Report;
 
 struct Security {
     root: String,
@@ -44,22 +43,21 @@ impl Security {
     /// concatenate": no new parsing, no new widget, and if this service is
     /// absent the panel shows exactly what it showed before.
     fn get_host_security_attrs(&self) -> Vec<HashMap<String, OwnedValue>> {
-        let ctx = Context::new(&self.root);
-        checks::run(&ctx).iter().map(Attr::to_dbus).collect()
+        let report = Report::of(&self.root);
+        report.attrs().iter().map(Attr::to_dbus).collect()
     }
 
     /// The weakest-link level across every check.
     #[zbus(property)]
     fn host_security_id(&self) -> String {
-        let ctx = Context::new(&self.root);
-        let attrs = checks::run(&ctx);
-        format!("LOSOS:{}", checks::overall_level(&attrs))
+        format!("LOSOS:{}", Report::of(&self.root).overall_level())
     }
 }
 
-fn report(attrs: &[Attr]) -> bool {
+fn print(report: &Report) -> bool {
+    let attrs = report.attrs();
     let mut ok = true;
-    for a in attrs {
+    for a in &attrs {
         let mark = if a.success { "pass" } else { "FAIL" };
         if !a.success {
             ok = false;
@@ -67,7 +65,7 @@ fn report(attrs: &[Attr]) -> bool {
         println!("  {mark}  [HSI:{}] {}", a.hsi_level, a.summary);
         println!("        {}", a.evidence);
     }
-    println!("\n  overall: LOSOS:{}", checks::overall_level(attrs));
+    println!("\n  overall: LOSOS:{}", report.overall_level());
     if !ok {
         // The level is the weakest link, so say which link. A report that
         // prints a number and leaves the reader to find the failure is a
@@ -83,13 +81,7 @@ fn report(attrs: &[Attr]) -> bool {
 fn main() -> miette::Result<ExitCode> {
     // stderr, so `--json` output on stdout stays parseable; a service's
     // stderr is the journal.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
 
     let args: Vec<String> = std::env::args().collect();
     let root = args
@@ -124,18 +116,17 @@ fn main() -> miette::Result<ExitCode> {
         }
     }
 
-    let ctx = Context::new(&root);
-    let attrs = checks::run(&ctx);
+    let report = Report::of(&root);
 
     if args.iter().any(|a| a == "--json") {
-        let text = serde_json::to_string_pretty(&attrs).into_diagnostic()?;
+        let text = serde_json::to_string_pretty(&report.attrs()).into_diagnostic()?;
         println!("{text}");
         return Ok(ExitCode::SUCCESS);
     }
 
     // A failing check is a report, not an error: it exits 1 with no
     // diagnostic, the report on stdout saying which check failed.
-    Ok(if report(&attrs) {
+    Ok(if print(&report) {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

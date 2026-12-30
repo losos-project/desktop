@@ -24,20 +24,14 @@ use losos_login_bridge::{
     service::{self, JoinRequest, Request},
     tls, Error, JOINED_FILE,
 };
+use losos_trace::Stderr;
 use miette::{miette, IntoDiagnostic, MietteDiagnostic, Result};
 use serde_json::json;
-use tracing_subscriber::EnvFilter;
 
 const USAGE: &str = "usage: losos-login-bridge status | fingerprint HOST | join HOST FINGERPRINT ADMIN [--public-name NAME] [--admin-group GROUP]... | leave | serve | sync | manage";
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .with_ansi(io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
     match main_inner() {
         Ok(code) => code,
         Err(report) => {
