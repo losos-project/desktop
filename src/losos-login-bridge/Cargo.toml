@@ -31,7 +31,9 @@ serde_json = "1"
 # pinned one instead (tls.rs). The box's public name has a real certificate
 # and uses ureq's own roots.
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# With aws-lc for the pinned connections (tls.rs): ring has no post-quantum
+# key exchange, and rustls deprecated its provider for that.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 # The pinned certificate's fingerprint, spelled as the box's wizard shows it.
 sha2 = "0.11"
 base64 = "0.23"

@@ -53,9 +53,9 @@ pub fn agent() -> ureq::Agent {
 /// An agent that accepts only `cert` (DER).
 ///
 /// # Errors
-/// When rustls refuses the protocol versions, which it does not with *ring*.
+/// When rustls refuses the protocol versions, which it does not with aws-lc.
 pub fn pinned(cert: &[u8]) -> Result<ureq::Agent, Error> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(|e| Error::new(e.to_string()))?
