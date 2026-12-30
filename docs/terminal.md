@@ -15,7 +15,7 @@ hold the old keys move over automatically.
 
 The terminal draws the theme's monospace font from its Nerd Font build when one
 is installed. Missing glyphs come from Symbols Nerd Font, then the usual
-monospace fonts. `nixos/modules/desktop.nix` installs Hack Nerd Font, because
+monospace fonts. `nixos/modules/fonts.nix` installs Hack Nerd Font, because
 Hack is the theme's default, and the symbols-only Nerd Font for themes whose
 font has no Nerd Font build. An icon followed by a blank cell may span both
 cells, as Nerd Font icons are designed to. Box drawing and block characters are
