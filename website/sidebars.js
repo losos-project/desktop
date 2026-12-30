@@ -60,6 +60,7 @@ module.exports = {
         'app-machines',
         'flatpak-sandbox',
         'flatpak-folders',
+        'packages',
         'agent',
         'choice-screens',
         'losos-boxes',

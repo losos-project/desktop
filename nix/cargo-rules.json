@@ -1324,9 +1324,6 @@
     "src/losos-folders/Cargo.toml": {
       "no-std": 1
     },
-    "src/losos-folders/src/desk.rs": {
-      "constant": 1
-    },
     "src/losos-folders/src/lib.rs": {
       "long-doc-comment": 1
     },

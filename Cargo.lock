@@ -4768,6 +4768,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-asking"
+version = "0.1.0"
+dependencies = [
+ "tracing",
+ "zbus 5.19.0",
+]
+
+[[package]]
 name = "losos-backup"
 version = "0.1.0"
 dependencies = [
@@ -4890,6 +4898,7 @@ name = "losos-folders"
 version = "0.1.0"
 dependencies = [
  "fuser",
+ "losos-asking",
  "losos-trace",
  "miette",
  "rustix",
@@ -5056,6 +5065,19 @@ dependencies = [
  "serde_json",
  "tracing",
  "ureq 3.5.0",
+]
+
+[[package]]
+name = "losos-packages"
+version = "0.1.0"
+dependencies = [
+ "losos-asking",
+ "losos-trace",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tracing",
+ "zbus 5.19.0",
 ]
 
 [[package]]

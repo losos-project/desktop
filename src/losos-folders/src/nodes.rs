@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::app::AppId;
 use crate::place::Place;
 use crate::real::Real;
+use losos_asking::AppId;
 
 /// What a number stands for.
 #[derive(Clone)]

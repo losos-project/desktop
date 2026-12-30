@@ -81,7 +81,8 @@ From that list:
   its packages every ten seconds and lists the apps again when they change.
   An app installed from Google Play reaches the app grid that way.
 
-Opening an `.apk` in Files installs it with `android-app-support install`.
+Opening an `.apk` in Files, or from any app, asks you, installs it with
+`android-app-support install --open` and opens it ([Packages](packages.md)).
 Its app then joins the grid. [The Store](store.md#apps-for-other-systems)
 installs apps the same way, from F-Droid, IzzyOnDroid, AppGallery and Google
 Play, with `--together` for an app that comes in several files. It gets the

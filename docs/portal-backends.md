@@ -82,6 +82,15 @@ interface's own key, then `default`, and only then the next file.
 to derisk's own `derisk-portals.conf` has no effect on LosOS for any interface
 GTK also serves. Add it to `portal-machine.nix` as well.
 
+## A portal of LosOS's own
+
+The frontend serves only the interfaces it was built with, so a new one can't
+be added with a backend. [The package portal](packages.md) is a service of its
+own instead, `org.freedesktop.portal.losos.Packages`. Flatpak lets every app
+call names under `org.freedesktop.portal`. Such a service does the frontend's
+work itself: it finds out which app asks, makes the `Request` object, and
+calls the backend `losos` for the dialog.
+
 ## Session environment
 
 D-Bus or systemd starts the frontend and backends, so they get the activation

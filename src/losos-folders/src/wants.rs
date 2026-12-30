@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::home::Home;
-use crate::keyfile::KeyFile;
+use losos_asking::KeyFile;
 
 /// The part of `filesystems=` that is in the home, and whether an app may
 /// only read it. An empty path is the whole home.

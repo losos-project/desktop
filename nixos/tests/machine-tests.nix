@@ -53,6 +53,8 @@ in
   # The question before it opens one of the person's folders
   # (flatpak-folders.nix).
   flatpak-folders = run ./flatpak-folders.nix;
+  # Packages, each opened in its own system (packages.nix).
+  packages = run ./packages.nix;
   # Flathub and FlatPark remotes at boot, Flathub first, catalogues apart
   # (flatpak.nix).
   flatpak-remotes = run ./flatpak-remotes.nix;

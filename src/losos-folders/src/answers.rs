@@ -5,9 +5,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use crate::app::AppId;
 use crate::caller::Caller;
 use crate::place::{Answer, Desk, Key, Place};
+use losos_asking::AppId;
 
 #[derive(Default)]
 struct State {

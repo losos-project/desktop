@@ -89,6 +89,7 @@ let
     "app-windows-entries"
     "app-windows-ffmpeg"
     "app-windows-protocol"
+    "losos-asking"
     "losos-device-calls"
     "losos-machine-leases"
     "losos-windows-calls"

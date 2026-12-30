@@ -6,12 +6,17 @@ use std::{
     io::{Read as _, Write as _},
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
-    time::Duration,
+    thread,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 
-use crate::{places::Places, system::System};
+use crate::{
+    places::Places,
+    system::System,
+    unit::{State, Unit},
+};
 
 /// The helper's socket. It is beside the system's root and not in it, so
 /// that no app in the system can reach it.
@@ -66,9 +71,16 @@ impl Installer {
         if !system.has_helpers() {
             return Err(format!("{name} has no installer of its own"));
         }
-        UnixStream::connect(&self.socket)
-            .map(drop)
-            .map_err(|_| format!("{name} is not running"))
+        // The helper comes some time after the screen.
+        let since = Instant::now();
+        while UnixStream::connect(&self.socket).is_err() {
+            let is_on = Unit::System.state(system) == State::Active;
+            if !is_on || since.elapsed() > Duration::from_mins(5) {
+                return Err(format!("{name} is not running"));
+            }
+            thread::sleep(Duration::from_secs(1));
+        }
+        Ok(())
     }
 
     fn ask(&self, method: &str, params: &Value) -> Result<Value, String> {

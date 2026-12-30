@@ -10,19 +10,17 @@
 //!
 //! | Module | Knows |
 //! | --- | --- |
-//! | `app`, `keyfile`, `home`, `wants`, `plan` | which folders an app has here |
+//! | `home`, `wants`, `plan` | which folders an app has here |
 //! | `caller`, `place`, `answers`, `desk`, `store` | who asks, and what the person said |
 //! | `nodes`, `real`, `handles`, `view`, `gate`, `settle`, `folders` | the file system |
 
 pub mod answers;
-mod app;
 mod caller;
 pub mod desk;
 mod folders;
 mod gate;
 mod handles;
 mod home;
-mod keyfile;
 mod nodes;
 pub mod place;
 mod plan;
@@ -32,5 +30,4 @@ pub mod store;
 pub mod view;
 mod wants;
 
-pub use app::{AppId, Installations};
 pub use gate::Folders;
