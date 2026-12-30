@@ -9,6 +9,7 @@ that one file goes there. It is never opened on this desktop itself.
 | `.exe`, `.msi`, `.msix`, `.appx` and their bundles | [Windows](windows-apps.md) | it opens, as with a double click |
 | `.apk` | [Android](android-apps.md) | it is installed, and the app opens |
 | `.ipa` | [iOS, or iPadOS](apple-systems.md) if you have only that | it is installed, and the screen opens |
+| `.ipa` for Apple TV | [tvOS](apple-systems.md) | it is installed, and the screen opens |
 | `.dmg`, `.pkg`, `.mpkg`, and an `.app` in a `.zip` | [macOS](macos-apps.md) | it opens, as with a double click |
 | `.flatpak`, and `.flatpakref` from an app | [Flatpak](flatpak-apps.md) | it is installed, and is in the app grid |
 
@@ -40,7 +41,7 @@ It can do what any app in that system can.
 
 - **Windows** has your home folder as a network drive, so a program there can
   read and change your files. The question says so.
-- **Android, iOS, iPadOS and macOS** don't have your files.
+- **Android, iOS, iPadOS, tvOS and macOS** don't have your files.
 - **Flatpak** apps run in [a sandbox](flatpak-sandbox.md) that
   [asks you](flatpak-folders.md) before it opens your folders.
 

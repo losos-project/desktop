@@ -1,12 +1,16 @@
-//! The names in a zip archive, from its directory. Nothing is unpacked.
+//! The files in a zip archive, from its directory.
 
 use std::fs::File;
 
+mod entry;
+
 use crate::bytes::Bytes;
+
+use entry::Entry;
 
 /// The names of what is in a zip.
 #[derive(Clone, Debug, Default)]
-pub struct Names(Vec<String>);
+pub struct Names(Vec<Entry>);
 
 impl Names {
     /// The end that is sure to hold the closing records.
@@ -55,35 +59,30 @@ impl Names {
 
     fn listed(mut directory: &[u8]) -> Self {
         let mut names = Vec::new();
-        while let Some((name, rest)) = Self::next(directory) {
-            names.push(String::from_utf8_lossy(name).into_owned());
+        while let Some((entry, rest)) = Entry::first(directory) {
+            names.push(entry);
             directory = rest;
         }
         Self(names)
     }
 
-    fn next(line: &[u8]) -> Option<(&[u8], &[u8])> {
-        let fields = Bytes::new(line);
-        if !fields.has(0, b"PK\x01\x02") {
-            return None;
-        }
-        let name = 46 + fields.length(28)?;
-        let next = name + fields.length(30)? + fields.length(32)?;
-        Some((line.get(46..name)?, line.get(next..)?))
-    }
-
     pub fn has(&self, name: &str) -> bool {
-        self.0.iter().any(|one| one == name)
+        self.0.iter().any(|one| one.name() == name)
     }
 
-    /// Whether a name's parts are the ones of `pattern`, where a part that
-    /// starts with `*` stands for any that ends as it does.
     pub fn fits(&self, pattern: &str) -> bool {
+        self.find(pattern).is_some()
+    }
+
+    /// The first file whose name's parts are the ones of `pattern`, where a part that
+    /// starts with `*` stands for any that ends as it does.
+    pub fn find(&self, pattern: &str) -> Option<&Entry> {
         let same = |(part, wanted): (&str, &str)| match wanted.strip_prefix('*') {
             Some(end) => part.len() > end.len() && part.ends_with(end),
             None => part == wanted,
         };
-        self.0.iter().any(|name| {
+        self.0.iter().find(|entry| {
+            let name = entry.name();
             name.split('/').count() == pattern.split('/').count()
                 && name.split('/').zip(pattern.split('/')).all(same)
         })

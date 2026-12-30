@@ -136,6 +136,12 @@ with subtest("iOS gets the app, in the system that runs a program of ours"):
     machine.succeed(as_alice("systemctl --user is-active apple-system@ios"))
     machine.succeed(as_alice("ios-app-support stop"))
 
+with subtest("an app for Apple TV is for tvOS"):
+    begin(1)
+    machine.fail(as_alice(f"losos-packages open {samples}/show.ipa"))
+    asks = machine.succeed(f"cat {desk}/asked")
+    assert "Install “show.ipa” in tvOS?" in asks and "an app for Apple TV" in asks, asks
+
 with subtest("a Flatpak app installs from a file"):
     machine.succeed(
         as_alice("flatpak remote-add --user --no-gpg-verify probe file:///etc/flatpak-probe")
