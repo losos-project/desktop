@@ -150,7 +150,7 @@ them and are protected on either.
 ## How it is published
 
 The images are OCI images on GHCR: this repository's `flatpak.yml` uploads the
-runtimes to `losos-project/losos-desktop/flatpak`, every day if Flathub has
+runtimes to `losos-project/desktop/flatpak`, every day if Flathub has
 updated them, and derisk's uploads derisk to `losos-project/derisk/flatpak`. A
 pull request builds them and uploads nothing.
 

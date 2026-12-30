@@ -7,7 +7,7 @@
 # A pull request builds everything and signs and pushes nothing (DRY_RUN).
 # On main, and every day for what Flathub updated, the key of the `flatpak`
 # environment signs each image, and it goes to
-# ghcr.io/losos-project/losos-desktop/flatpak. One that did not change stays
+# ghcr.io/losos-project/desktop/flatpak. One that did not change stays
 # as it is. flatpak-index.yml then has the site list the new ones.
 name: flatpak
 
@@ -82,7 +82,7 @@ jobs:
           GHCR_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
           FLATPAK_GPG_FINGERPRINT: ${{ secrets.FLATPAK_GPG_FINGERPRINT }}
-          GHCR_REF: ghcr.io/losos-project/losos-desktop/flatpak
+          GHCR_REF: ghcr.io/losos-project/desktop/flatpak
         run: tools/ci-flatpak-publish
 
   publish:
