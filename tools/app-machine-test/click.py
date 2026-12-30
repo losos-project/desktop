@@ -87,3 +87,4 @@ for app in sys.argv[2:]:
     print(f"CLICK {app}: the screen changes {key and round(sent + key, 1)} ms after a key", flush=True)
     time.sleep(2)
     shot(app)
+    subprocess.run(['cat', '/proc/loadavg'])
