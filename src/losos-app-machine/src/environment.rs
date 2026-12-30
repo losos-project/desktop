@@ -2,13 +2,15 @@
 
 use std::ffi::OsString;
 
+use crate::drawing::Drawing;
+
 /// Flatpak hands an app all of its environment, and a terminal's often has
 /// keys and passwords in it. This is what Flatpak and the desktop need.
 #[derive(Debug)]
 pub struct Environment;
 
 impl Environment {
-    const fn names() -> [&'static str; 14] {
+    const fn names() -> [&'static str; 15] {
         [
             "AT_SPI_BUS_ADDRESS",
             "COLORTERM",
@@ -16,6 +18,7 @@ impl Environment {
             "DBUS_SYSTEM_BUS_ADDRESS",
             "DESKTOP_SESSION",
             "DESKTOP_STARTUP_ID",
+            Drawing::variable(),
             "HOME",
             "LANG",
             "LANGUAGE",
