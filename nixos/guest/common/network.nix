@@ -1,11 +1,11 @@
-# A machine's network (../common.nix): one card on libvirt's default network,
+# A machine's network (../common.nix): one card on the machines' network,
 # with the host's resolver for every name.
 { lib, ... }:
 
 {
   # NetworkManager with NixOS's defaults, as on the host (network.nix): it
-  # takes the address and the host's resolver from libvirt's default
-  # network by DHCP and hands DNS to resolved. Apps a person installs here
+  # takes the address and the host's resolver from the
+  # host's DHCP and hands DNS to resolved. Apps a person installs here
   # ask it whether they are online, through GLib or the portal.
   networking.networkmanager.enable = true;
   services.resolved.enable = true;
@@ -16,10 +16,10 @@
   networking.modemmanager.enable = false;
 
   # .local names are the host's to look up (docs/hypervisor.md, "Names on
-  # the network"). libvirt's NAT carries no multicast between the machine
+  # the network"). The host's NAT carries no multicast between the machine
   # and the host's own networks, so an mDNS query asked here would reach
   # only the other machines on virbr0 and never a box on the host's LAN.
-  # Asked of the host's resolver instead, libvirt's dnsmasq hands it to
+  # Asked of the host's resolver instead, the host's dnsmasq hands it to
   # resolved on the host, which asks every network the host is on. resolved
   # sends .local to a unicast server only on a link that names it as a
   # routing domain, hence ~local in the card's NetworkManager profile; and
@@ -29,9 +29,9 @@
     MulticastDNS = false;
     LLMNR = false;
   };
-  networking.networkmanager.ensureProfiles.profiles.libvirt = {
+  networking.networkmanager.ensureProfiles.profiles.machines = {
     connection = {
-      id = "libvirt";
+      id = "machines";
       type = "ethernet";
       mdns = 0;
       llmnr = 0;
