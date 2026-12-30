@@ -1,0 +1,160 @@
+# Opens Android apps in the virtual Pixel as LosOS opens them, to say in the
+# Store which work (docs/android-app-trial.md). app-trial.yml does the same for
+# Flathub's apps.
+#
+# The apps are other people's programs and run inside the Pixel. The jobs that
+# run them have no secret.
+name: android-app-trial
+
+on:
+  schedule:
+    - cron: "17 2 * * 0"
+  pull_request:
+    paths:
+      - .github/workflows/android-app-trial.yml
+      - tools/android-app-trial/**
+      - tools/android-pixel.sh
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many of the most downloaded apps to open
+        default: "100"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build the programs
+        run: tools/android-app-trial/build kit test
+      - name: Get the stores' lists
+        run: STATE_DIRECTORY=$PWD/kit/lists kit/losos-catalogues fetch fdroid izzy
+      # Google Play and AppGallery are not asked for apps in bulk: only what
+      # is named here is taken from them.
+      - id: plan
+        name: Pick the most downloaded apps and divide them
+        env:
+          COUNT: ${{ inputs.count || (github.event_name == 'pull_request' && '4' || '100') }}
+        run: |
+          fdroid=https://fdroid.gitlab.io/metrics/http02.fdroid.net
+          izzy=https://dlstats.izzyondroid.org/iod-stats-collector/stats/basic/monthly
+          mkdir -p counts/fdroid
+          for week in $(curl -sSf --retry 3 "$fdroid/index.json" | jq -r '.[:26][]'); do
+            printf 'url = %s/%s\noutput = counts/fdroid/%s\n' "$fdroid" "$week" "$week"
+          done > counts/weeks
+          curl -sSf --retry 3 --parallel --parallel-max 4 --config counts/weeks
+          curl -sSf --retry 3 "$izzy/$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m).json" -o counts/izzy.json
+          jobs=$(( (COUNT + 19) / 20 ))
+          matrix=$(kit/android-app-trial plan counts kit/lists "$COUNT" "$jobs" \
+            appgallery/C101459073 play/sk.slsp.georgego)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit
+          path: kit/
+          retention-days: 3
+
+  apps:
+    name: apps ${{ matrix.number }}
+    needs: kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      # The organisation's other workflows need runners too.
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.kit.outputs.matrix) }}
+    env:
+      NIX_VERSION: "2.34.8"
+      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
+    steps:
+      - name: Free the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift
+          df -h /
+      - name: Install Nix
+        run: |
+          curl -sSfL --proto '=https' \
+            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o "$RUNNER_TEMP/install-nix"
+          echo "$NIX_INSTALLER_SHA256  $RUNNER_TEMP/install-nix" | sha256sum -c -
+          sh "$RUNNER_TEMP/install-nix" --daemon --yes --no-channel-add
+          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
+          sudo systemctl restart nix-daemon
+          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: kit, path: kit }
+      # The same as for the job `android` in ci.yml, which says why.
+      - name: Give the runner's user what a person on the desktop has
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo chmod 0666 /dev/kvm
+          sudo loginctl enable-linger "$USER"
+          for _ in $(seq 30); do
+            [ -S "/run/user/$(id -u)/bus" ] && break
+            sleep 1
+          done
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          sudo ln -sfn "$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#mesa)" /run/opengl-driver
+      - name: Open the apps
+        env:
+          APPS: ${{ matrix.apps }}
+          LANG: sk_SK.UTF-8
+        run: |
+          read -ra apps <<< "$APPS"
+          chmod +x kit/android-app-trial kit/losos-catalogues
+          nix shell nixpkgs#xvfb nixpkgs#xdotool nixpkgs#imagemagick nixpkgs#jq nixpkgs#android-tools \
+            nixpkgs#openssl nixpkgs#sqlite nixpkgs#unzip \
+            --inputs-from . -c tools/android-app-trial/run kit "$RUNNER_TEMP/out" "${apps[@]}"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apps-${{ matrix.number }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    needs: [kit, apps]
+    if: ${{ !cancelled() && needs.kit.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: kit, path: kit }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: apps-*
+          path: jobs
+      - name: Put the results together
+        run: |
+          mkdir results
+          find jobs -path '*/results/*.json' -exec cp {} results/ \;
+          chmod +x kit/android-app-trial
+          kit/android-app-trial report results report
+          cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report/
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store
+          path: report/apps.json
+          retention-days: 90

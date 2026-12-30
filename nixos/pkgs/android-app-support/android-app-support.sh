@@ -7,6 +7,10 @@
 #   android-app-support run PACKAGE     open an app in a window of its own
 #   android-app-support phone           the whole phone's screen in a window
 #   android-app-support install APK...  install apps from APK files
+#   android-app-support install --together APK...
+#                                       install one app that is in parts
+#   android-app-support open-url URL    open an address in a window
+#   android-app-support device          what the Pixel is, for Google Play
 #   android-app-support sync            list the apps again, with icons
 #   android-app-support gpu [PACKAGE]   what the Pixel draws with, and how
 #                                       fast an app's frames came
@@ -132,11 +136,11 @@ cmd_stop() {
 command=${1:-status}
 shift || true
 case $command in
-  status | setup | start | stop | run | phone | install | sync | gpu | emulator | shutdown | watch | adb-server)
+  status | setup | start | stop | run | phone | install | open-url | link | device | sync | gpu | emulator | shutdown | watch | adb-server)
     "cmd_${command//-/_}" "$@"
     ;;
   *)
-    say "usage: android-app-support status|setup|start|stop|run PACKAGE|phone|install APK...|sync|gpu [PACKAGE]"
+    say "usage: android-app-support status|setup|start|stop|run PACKAGE|phone|install [--together] APK...|open-url URL|device|sync|gpu [PACKAGE]"
     exit 2
     ;;
 esac

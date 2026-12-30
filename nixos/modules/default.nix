@@ -44,6 +44,7 @@
     ./windows-apps.nix
     ./macos-apps.nix
     ./android-apps.nix
+    ./catalogues.nix
     ./flatpak-apps.nix
     ./flatpak-losos.nix
     ./games-machine.nix

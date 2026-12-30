@@ -81,7 +81,11 @@ Once the server answers on port 7180, the setup says macOS is ready, and
 server, and runs `app-windows show`. Each macOS app's entry runs
 `macos-app-support open ID`, which does the same and then starts the app.
 A `.dmg` or `.pkg` downloaded here or opened in Files opens in macOS
-([Mac packages](app-windows.md#mac-packages)).
+([Mac packages](app-windows.md#mac-packages)). [The
+Store](store.md#apps-for-other-systems) downloads Homebrew's casks and opens
+them the same way. For an app of the Mac App Store's, it opens the app's page in
+macOS's own App Store. Apple may refuse to sign you in there, because the guest
+is not a Mac, and LosOS does not give it a false serial number.
 
 ## A new server
 

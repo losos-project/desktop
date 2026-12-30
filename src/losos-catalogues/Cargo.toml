@@ -1,0 +1,33 @@
+[package]
+name = "losos-catalogues"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# A signed index's digests are written in it, and Google Play's request header.
+base64 = "0.22"
+flate2 = "1"
+# winget's package lists are Microsoft's MSZIP: deflate blocks that each go on
+# from the text of the one before, which flate2's interface has no way to say.
+miniz_oxide = "0.8"
+serde = { version = "1", features = ["derive"] }
+# winget's manifests are YAML.
+serde-saphyr = "3"
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+ureq = { version = "3", default-features = false, features = [
+    "gzip",
+    "platform-verifier",
+    "rustls",
+    "socks-proxy",
+] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"

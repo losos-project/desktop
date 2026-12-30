@@ -32,6 +32,7 @@ in
   "losos-adblock"
   "losos-backup"
   "losos-boxes"
+  "losos-catalogues"
   "losos-machine-labels"
   "losos-login-bridge"
   "losos-tokens"
