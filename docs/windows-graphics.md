@@ -55,8 +55,15 @@ The app server starts an app through `windows-card-server.exe open`. That tries
 Direct3D once. If the card answers, the app is started so that it looks for its
 libraries in `C:\Windows\System32\losos-card` before `C:\Windows\System32`,
 and so does every program that it starts. 32-bit programs get
-theirs from `C:\Windows\SysWOW64\losos-card`. If the card does not answer, the
-app starts as it always did and Windows draws it on the processor.
+theirs from `C:\Windows\SysWOW64\losos-card`. If the card does not answer in ten
+seconds, or its driver crashes, the app starts as it always did and Windows
+draws it on the processor. A process of its own tries the card, so a crash
+there does not keep the app from starting.
+
+Once a program has loaded one of these libraries, it keeps it until it ends,
+also when it lets go of it (`src/windows-card/libraries/stay.c`). Windows would
+unload it otherwise, and the program would crash when one of its threads ends
+and frees what the library had kept for that thread.
 
 Vulkan has no such folder. Every Vulkan program in Windows finds the driver in
 the registry.
@@ -65,6 +72,8 @@ These still draw on the processor:
 
 - apps from the Store, which Windows starts itself and which take no libraries
   from elsewhere;
+- Microsoft Edge, and other browsers and apps made with Chromium or WebView2:
+  they load Direct3D from `C:\Windows\System32` alone;
 - a program that Windows starts as administrator after a question;
 - everything on [Windows' own screen](windows-apps.md#its-screen) that the app
   server did not start.
