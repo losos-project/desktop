@@ -9,6 +9,7 @@ use std::thread;
 use miette::{Context, IntoDiagnostic, Result};
 use vsock::{VMADDR_CID_HOST, VsockStream};
 
+use crate::owned::Owned;
 use crate::port::Port;
 use crate::session::Session;
 
@@ -47,7 +48,9 @@ impl Bridge {
         if self.port == Port::Bus {
             let dial =
                 || VsockStream::connect_with_cid_port(VMADDR_CID_HOST, Port::Secret.number());
-            Session::with(app, dial).run(&host, &host, end);
+            let mut session = Session::with(app, dial);
+            session.taken = Owned::from_environment();
+            session.run(&host, &host, end);
             return Ok(());
         }
         let (from_host, to_app) = (host.try_clone()?, app.try_clone()?);

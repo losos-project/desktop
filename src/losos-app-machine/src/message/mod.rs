@@ -25,6 +25,16 @@ impl Message {
     /// The specification's limit.
     const LONGEST: usize = 128 * 1024 * 1024;
 
+    /// The name a call to the bus is about, the first of its arguments.
+    pub fn name(&self) -> Option<String> {
+        let body = self.body();
+        if let Ok((name, _)) = body.deserialize::<String>() {
+            return Some(name);
+        }
+        let ((name, _), _) = body.deserialize::<(String, u32)>().ok()?;
+        Some(name)
+    }
+
     /// The byte order a message says it has by its first byte. No line of
     /// what comes before the messages starts with either.
     pub const fn endian(first: u8) -> Option<Endian> {

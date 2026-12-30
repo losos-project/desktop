@@ -1,6 +1,7 @@
 //! Files opened with an app: each becomes the app's through the document
 //! portal, whose folder for the app is the one its machine sees.
 
+use std::cell::RefCell;
 use std::fmt::Write;
 use std::path::Path;
 
@@ -44,6 +45,16 @@ impl Documents<'_> {
     /// for it, and the marks gone, as `flatpak run --file-forwarding` does.
     pub fn forward(&self, arguments: &[String]) -> Result<Vec<String>> {
         Self::replace(arguments, |path| self.export(path))
+    }
+
+    /// The files among some arguments, by their paths on the host.
+    pub fn files(arguments: &[String]) -> Vec<String> {
+        let files = RefCell::new(Vec::new());
+        let _ = Self::replace(arguments, |path| {
+            files.borrow_mut().push(path.to_owned());
+            Ok(String::new())
+        });
+        files.into_inner()
     }
 
     fn replace(
@@ -148,6 +159,8 @@ mod tests {
             forwarded(&["@@u", "file:///b%20c", "https://a.example/", "@@"]),
             ["file:///doc/b%20c", "https://a.example/"]
         );
+        let marked = ["/a", "@@u", "file:///b%20c", "https://a.example/", "@@"];
+        assert_eq!(Documents::files(&marked.map(str::to_owned)), ["/b c"]);
     }
 
     #[test]

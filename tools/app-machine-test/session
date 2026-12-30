@@ -67,10 +67,11 @@ cp "$here/in-app.py" "$data/"
 # and the ones after it still run.
 set +e
 
-# As apps open by default, then the rest in machines, for a person who wants
-# them for every app.
+# As installed apps open, then with a downloaded file, then the rest as for an
+# app that came as a file itself: what marks its remote marks this one here.
 "$here/direct" "$app" || status=1
-flatpak --user override --env=LOSOS_APP_MACHINE=1
+"$here/downloaded" "$app" || status=1
+flatpak --user remote-modify --no-enumerate flathub
 
 [ "$(flatpak run --command=id "$app" -u)" = "$(id -u)" ] && ok "the app is the person" || wrong "the app is someone else"
 code=0

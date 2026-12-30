@@ -46,6 +46,9 @@ flatpak --user remote-add --if-not-exists --no-gpg-verify probe "file://$PROBE" 
   exit 1
 }
 
+# An app from a remote marked so has come as a file, and has a machine.
+[ "$how" = direct ] || flatpak --user remote-modify --no-enumerate probe
+
 # The app's own --help, after its name, is not Flatpak's to answer. Were it
 # taken for that, the app would run on the host.
 kernel=$(app_runs 'cat /proc/sys/kernel/osrelease' sh --help)

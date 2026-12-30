@@ -23,8 +23,8 @@ Apps that the image does not carry come from [Flathub](https://flathub.org),
 with [FlatPark](https://flatpark.org) as an alternative, through derisk's
 [Store](store.md). They run under
 [Flatpak's sandbox with less than they ask for](flatpak-apps.md), which is
-[stricter](flatpak-sandbox.md) than Flatpak's own, or in
-[a machine each](app-machines.md) if you want that. They
+[stricter](flatpak-sandbox.md) than Flatpak's own. A file you downloaded opens
+[in a container](app-machines.md) that is thrown away after. Apps
 [ask you](flatpak-folders.md) before they open one of your folders, and their file dialogs run in
 [the portal machine](portal-machine.md). [The LosOS remote](flatpak-remote.md)
 has hardened copies of Flathub's runtimes for them, and derisk and its apps as

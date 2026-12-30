@@ -2,8 +2,8 @@
 
 An app from Flathub or FlatPark is someone else's code. Each one runs under
 Flatpak's own sandbox, on this computer's kernel and without a container
-runtime, and gets less than Flatpak would let it have. For an app you trust
-less, there is [a machine of its own](app-machines.md).
+runtime, and gets less than Flatpak would let it have. Only
+[what you downloaded](app-machines.md) opens in a container.
 
 The image's `flatpak` command is `losos-app-machine`'s
 (`src/losos-app-machine`), and `nixos/modules/flatpak-apps.nix` puts it in
@@ -92,7 +92,7 @@ firewall lets in what it did before: mDNS for resolved, UDP port 5353.
 
 An app without the network permission can't ask, and one that
 [waits for you](#apps-that-wait-for-you) has no answer before you open it. An
-app in a machine of its own still finds no devices, and neither does an app
+app in [a container](app-machines.md) finds no devices, and neither does an app
 that only asks over IPv6.
 
 ## Sandboxes within the app
@@ -144,6 +144,6 @@ you use, for it goes by the list in `~/.local/state/derisk/used-apps`.
 ## What this does not stop
 
 The app runs on this computer's kernel, so a hole in the kernel that the app
-can reach leads out of the sandbox. In a machine it would first meet the
-machine's own kernel. An app that uses X11 talks to an X server and to
+can reach leads out of the sandbox. In [a container](app-machines.md) it would
+first meet the container's own kernel. An app that uses X11 talks to an X server and to
 waypipe, and those run as you, outside of Flatpak's sandbox.
