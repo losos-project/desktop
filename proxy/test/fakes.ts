@@ -1,7 +1,8 @@
-// A fake GHCR, a fake Redis, and the real module, for the handler's tests.
+// A fake GHCR, a fake store, and the real module, for the handler's tests.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { bind, type Fetch, type Handler } from "../lib/handler.ts";
+import type { Count, Store } from "../lib/store.ts";
 
 export const HASH = "0c0x1c0lyb5dh3dkw4mv1bmp8vd6gn8f";
 export const NAR = "1w1fff338fvdw53sqgamddn1b2xgds473pv6y13gizdbqjv4i5p3.nar.xz";
@@ -65,22 +66,11 @@ export const get = (h: Handler, path: string, method = "GET", headers: Record<st
 
 export const ID = "0123456789abcdef".repeat(4);
 
-// A Redis REST endpoint that keeps each HyperLogLog as a plain set.
-export function redis(sets: Map<string, Set<string>>, log: Logged[] = []): Fetch {
-  return async (url, init = {}) => {
-    log.push({ url, init });
-    assert.equal(url, "https://kv.example/pipeline");
-    assert.equal((init.headers as Record<string, string>).authorization, "Bearer k");
-    const commands = JSON.parse(init.body as string) as string[][];
-    return Response.json(
-      commands.map(([command, key, value]) => {
-        const set = sets.get(key) ?? new Set();
-        sets.set(key, set);
-        if (command === "PFADD") return { result: set.has(value) ? 0 : (set.add(value), 1) };
-        if (command === "PFCOUNT") return { result: set.size };
-        return { result: 1 };
-      }),
-    );
+// A store that keeps each HyperLogLog as a plain set.
+export function memory(sets: Map<string, Set<string>>, log: Count[] = []): Store {
+  return async (count) => {
+    log.push(count);
+    for (const [key] of count.adds) sets.set(key, (sets.get(key) ?? new Set()).add(count.id));
+    return count.reads.map((key) => sets.get(key)?.size ?? 0);
   };
 }
-export const kv = { ...env, KV_REST_API_URL: "https://kv.example/", KV_REST_API_TOKEN: "k" };

@@ -13,12 +13,15 @@ import { readFile } from "node:fs/promises";
 import { settings } from "./lib/env.ts";
 import { bind, handler } from "./lib/handler.ts";
 import { listener } from "./lib/listener.ts";
+import { redis } from "./lib/store.ts";
 
 const [host, port] = (process.argv[2] || "127.0.0.1:8484").split(":");
 const { instance } = await WebAssembly.instantiate(
   await readFile(new URL("./losos_proxy.wasm", import.meta.url)),
 );
-const server = listener(handler(bind(instance), settings()));
+const env = settings();
+const store = env.REDIS_URL ? redis(env.REDIS_URL) : undefined;
+const server = listener(handler(bind(instance), env, fetch, store));
 
 server.listen(Number(port), host, () => {
   console.log(`Serving ghcr.io/${process.env.GHCR_REPOSITORY} at http://${host}:${port}/`);

@@ -49,5 +49,11 @@ services:
       # What ids are counted under. Render makes it once and keeps it.
       - key: PING_KEY
         generateValue: true
-      # Where the counts are stored is not named here: the address and token of
-      # a Redis are set on the service itself (docs/choice-screens.md).
+      # Where the counts are kept: another project's store, so it is only
+      # referred to and never declared here, which would change its settings.
+      # The proxy puts "losos:" before every key (docs/choice-screens.md).
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: karticky-cache-imbv
+          property: connectionString

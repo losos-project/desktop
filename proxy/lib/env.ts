@@ -2,19 +2,16 @@
 
 // The settings the handler reads: GHCR_REPOSITORY (owner/name, the
 // namespace every artifact lives under) and optionally GHCR_TOKEN and
-// GHCR_USERNAME. For /ping, a Redis REST endpoint and its token, under the
-// names Upstash gives them, or KV_*; without one, pings are answered but not counted. CHOICE_SCREENS
-// (on, off or auto), CHOICE_SCREENS_AT (monthly active EU users) and
+// GHCR_USERNAME. For /ping, REDIS_URL, the redis:// address of the store the
+// counts are kept in; without one, pings are answered but not counted.
+// CHOICE_SCREENS (on, off or auto), CHOICE_SCREENS_AT (monthly active EU users) and
 // CHOICE_SCREENS_DAILY_AT (daily EU pings, by distinct user) are read by
 // src/lib.rs's `policy`.
 export interface Env {
   GHCR_REPOSITORY?: string;
   GHCR_TOKEN?: string;
   GHCR_USERNAME?: string;
-  KV_REST_API_URL?: string;
-  KV_REST_API_TOKEN?: string;
-  UPSTASH_REDIS_REST_URL?: string;
-  UPSTASH_REDIS_REST_TOKEN?: string;
+  REDIS_URL?: string;
   CHOICE_SCREENS?: string;
   CHOICE_SCREENS_AT?: string;
   CHOICE_SCREENS_DAILY_AT?: string;
@@ -28,10 +25,7 @@ export function settings(): Env {
     GHCR_REPOSITORY: process.env.GHCR_REPOSITORY,
     GHCR_TOKEN: process.env.GHCR_TOKEN,
     GHCR_USERNAME: process.env.GHCR_USERNAME,
-    KV_REST_API_URL: process.env.KV_REST_API_URL,
-    KV_REST_API_TOKEN: process.env.KV_REST_API_TOKEN,
-    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
-    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
+    REDIS_URL: process.env.REDIS_URL,
     CHOICE_SCREENS: process.env.CHOICE_SCREENS,
     CHOICE_SCREENS_AT: process.env.CHOICE_SCREENS_AT,
     CHOICE_SCREENS_DAILY_AT: process.env.CHOICE_SCREENS_DAILY_AT,

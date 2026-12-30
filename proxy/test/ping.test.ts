@@ -1,8 +1,9 @@
-// The active-user count's half of the handler, against a fake Redis.
+// The active-user count's half of the handler, against a fake store.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handler, type Fetch, type Handler } from "../lib/handler.ts";
-import { ID, core, env, get, kv, redis, registry, type Logged } from "./fakes.ts";
+import { handler, type Handler } from "../lib/handler.ts";
+import type { Count, Store } from "../lib/store.ts";
+import { ID, core, env, get, memory, registry, type Logged } from "./fakes.ts";
 
 const post = (h: Handler, body: string, country = "SK") =>
   h(
@@ -27,7 +28,7 @@ test("a ping with no store is answered, not counted", async () => {
 
 test("EU users are counted once each and turn the screens on in the EEA at the threshold", async () => {
   const sets = new Map<string, Set<string>>();
-  const h = handler(core, { ...kv, CHOICE_SCREENS_AT: "2" }, redis(sets));
+  const h = handler(core, { ...env, CHOICE_SCREENS_AT: "2" }, registry(), memory(sets));
   const month = new Date().toISOString().slice(0, 7);
   assert.deepEqual(await (await post(h, `id=${ID}\narch=x86_64`, "DE")).json(), OFF("eu"));
   assert.deepEqual(await (await post(h, `id=${ID}\narch=x86_64`, "DE")).json(), OFF("eu"));
@@ -43,7 +44,7 @@ test("EU users are counted once each and turn the screens on in the EEA at the t
 
 test("daily EU pings past their own threshold turn the screens on too", async () => {
   const sets = new Map<string, Set<string>>();
-  const h = handler(core, { ...kv, CHOICE_SCREENS_DAILY_AT: "2" }, redis(sets));
+  const h = handler(core, { ...env, CHOICE_SCREENS_DAILY_AT: "2" }, registry(), memory(sets));
   const day = new Date().toISOString().slice(0, 10);
   assert.deepEqual(await (await post(h, `id=${ID}\narch=x86_64`, "IT")).json(), OFF("eu"));
   assert.deepEqual(await (await post(h, `id=${ID}\narch=x86_64`, "IT")).json(), OFF("eu"));
@@ -55,13 +56,13 @@ test("the screens can be forced either way", async () => {
   const forced = handler(core, { ...env, CHOICE_SCREENS: "on" }, registry());
   assert.deepEqual(await (await post(forced, `id=${ID}\narch=x86_64`, "")).json(), ON("other"));
   const sets = new Map<string, Set<string>>();
-  const off = handler(core, { ...kv, CHOICE_SCREENS: "off", CHOICE_SCREENS_AT: "1" }, redis(sets));
+  const off = handler(core, { ...env, CHOICE_SCREENS: "off", CHOICE_SCREENS_AT: "1" }, registry(), memory(sets));
   assert.deepEqual(await (await post(off, `id=${ID}\narch=x86_64`)).json(), OFF("eu"));
 });
 
 test("a malformed ping is refused before anything is stored", async () => {
-  const log: Logged[] = [];
-  const h = handler(core, kv, redis(new Map(), log));
+  const log: Count[] = [];
+  const h = handler(core, env, registry(), memory(new Map(), log));
   for (const body of [`id=${ID}`, `id=${ID.toUpperCase()}\narch=x86_64`, `id=x\narch=x86_64`, "x".repeat(600)]) {
     assert.ok([400, 413].includes((await post(h, body)).status), body);
   }
@@ -70,10 +71,10 @@ test("a malformed ping is refused before anything is stored", async () => {
 });
 
 test("a store that is down still gets the client its policy", async () => {
-  const down: Fetch = async () => {
+  const down: Store = async () => {
     throw new Error("down");
   };
-  const response = await post(handler(core, kv, down), `id=${ID}\narch=x86_64`);
+  const response = await post(handler(core, env, registry(), down), `id=${ID}\narch=x86_64`);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), OFF("eu"));
 });
