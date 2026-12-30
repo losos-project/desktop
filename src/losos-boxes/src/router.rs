@@ -132,8 +132,12 @@ fn pass_on(mut client: TcpStream, port: u16, boxes: &RwLock<BTreeSet<String>>) -
         };
         match found {
             Some(Some(host)) => break host,
-            Some(None) => bail!("a TLS client on port {port} named no server"),
-            None if hello.len() >= HELLO_MAX => bail!("no host in {HELLO_MAX} bytes"),
+            Some(None) => {
+                bail!("a TLS client on port {port} named no server");
+            }
+            None if hello.len() >= HELLO_MAX => {
+                bail!("no host in {HELLO_MAX} bytes");
+            }
             None => {}
         }
     };

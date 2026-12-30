@@ -85,7 +85,9 @@ impl Varlink {
         self.send(method, parameters, false)?;
         match self.receive()? {
             Some(reply) => Ok(reply.parameters),
-            None => bail!("systemd-resolved hung up during {method}"),
+            None => {
+                bail!("systemd-resolved hung up during {method}");
+            }
         }
     }
 }

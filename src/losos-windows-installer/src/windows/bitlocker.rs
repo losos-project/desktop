@@ -53,6 +53,8 @@ pub fn suspend_bitlocker(drive: &str, reboots: u32) -> Result<()> {
     ))?;
     match v["ReturnValue"].as_u64() {
         Some(0) => Ok(()),
-        other => bail!("BitLocker refused to suspend protection ({other:?})"),
+        other => {
+            bail!("BitLocker refused to suspend protection ({other:?})");
+        }
     }
 }

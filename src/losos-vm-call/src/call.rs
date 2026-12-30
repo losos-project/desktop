@@ -54,7 +54,11 @@ pub(super) fn call(name: &str, args: &[String]) -> Result<i32> {
             STDOUT => {
                 // A reader that went away (`nmcli ... | head`) ends the call,
                 // as it would end the command here.
-                if stdout.write_all(&payload).and_then(|()| stdout.flush()).is_err() {
+                if stdout
+                    .write_all(&payload)
+                    .and_then(|()| stdout.flush())
+                    .is_err()
+                {
                     return Ok(141);
                 }
             }
@@ -68,7 +72,9 @@ pub(super) fn call(name: &str, args: &[String]) -> Result<i32> {
                     .map_err(|_| miette!("a malformed exit status"))?;
                 return Ok(code);
             }
-            other => bail!("an unknown frame {other:#x} from the machine"),
+            other => {
+                bail!("an unknown frame {other:#x} from the machine");
+            }
         }
     }
 }

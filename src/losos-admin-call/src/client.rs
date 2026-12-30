@@ -46,8 +46,12 @@ impl Client {
                     io::stderr().write_all(&piece).into_diagnostic()?;
                 }
                 (Some((EXIT, status)), _) => return Ok(Self::exit_code(&status)),
-                (_, Err(error)) => bail!("cannot send the call: {error}"),
-                (_, Ok(())) => bail!("the service hung up before the command finished"),
+                (_, Err(error)) => {
+                    bail!("cannot send the call: {error}");
+                }
+                (_, Ok(())) => {
+                    bail!("the service hung up before the command finished");
+                }
             }
         }
     }
