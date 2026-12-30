@@ -57,7 +57,10 @@ if until_true says starts; then
   says connected && wrong "an app that waits reaches the network" || ok "an app that waits does not reach the network"
   shown
   started=$(date +%s%N)
-  until_true says connected && ok "shown, it does after $(ms "$started") ms" || wrong "shown, it has no network: $(cat "$data/net.txt")"
+  until_true says connected && ok "shown, it does after $(ms "$started") ms" || {
+    wrong "shown, it has no network: $(tail -n 1 "$data/net.txt")"
+    kill $! # it asks until it is answered
+  }
 else
   wrong "an app that is to wait does not start: $(tail -n 5 "$OUT/ready-net.log")"
 fi

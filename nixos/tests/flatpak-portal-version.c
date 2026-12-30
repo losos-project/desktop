@@ -125,10 +125,13 @@ int main(void)
         if (message(fd, buf, sizeof buf, &got) < 0)
             return perror("get"), 1;
     } while (buf[1] == 4);
-    if (got < 16 || buf[1] != 2)
-        return fprintf(stderr, "not a reply\n"), 1;
     uint32_t body = u32le(buf + 4), fields = u32le(buf + 12);
     size_t at = (16 + fields + 7u) & ~7u;
+    if (buf[1] != 2) {
+        /* An error's body is what it says of itself. */
+        int says = buf[1] == 3 && body > 5 ? (int)body - 5 : 0;
+        return fprintf(stderr, "not a reply: %.*s\n", says, (char *)buf + at + 4), 1;
+    }
     unsigned char *p = buf + at;
     if (at + body > got || body < 4 || p[0] != 1 || p[1] != 'u' || p[2] != 0)
         return fprintf(stderr, "not uint32\n"), 1;
