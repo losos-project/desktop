@@ -16,8 +16,8 @@
 
   # systemd-nspawn, systemd-vmspawn, machined, importd and portabled are all in
   # the systemd package NixOS ships, and start when something calls them.
-  # polkit refuses everyone but root (system-control.nix). libvirtd, which is
-  # root, registers its machines with machined.
+  # polkit refuses everyone but root (system-control.nix). LosOS's machines are units, which
+  # machined is not told of.
   #
   # System and configuration extensions, merged at boot if any are installed.
   # On this OS /usr holds little but the Nix store, so a sysext can add

@@ -7,9 +7,8 @@
 
   # Whoever opens that device picks a machine's address, and the address is
   # how derisk and the Agent's tools channel know which machine is calling.
-  # systemd leaves it open to every account. systemd, for the units that run a
-  # machine, and libvirtd open it as root and hand it to QEMU, so nobody else
-  # needs it. static_node is for the node that is there before the module has
+  # systemd leaves it open to every account. The units that run a machine open
+  # it as root and hand it to QEMU, so nobody else needs it. static_node is for the node that is there before the module has
   # loaded.
   services.udev.extraRules = ''
     KERNEL=="vhost-vsock", GROUP="root", MODE="0600", OPTIONS+="static_node=vhost-vsock"

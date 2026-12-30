@@ -38,8 +38,8 @@
 //! homed, and the person at the seat.
 //!
 //! The host knows which machine a connection is from by the vsock address
-//! the kernel stamps on it, never by anything the machine says, and asks
-//! libvirt which running machine has that address.
+//! the kernel stamps on it, never by anything the machine says, and looks
+//! up which running machine has that address.
 
 mod guest;
 mod host;

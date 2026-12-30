@@ -10,7 +10,7 @@
 # Exec lines to the launcher, actions and all.
 #
 # What is not here, on purpose: the image's daemons (losos-machine,
-# losos-netd, the *-machine programs under src/) talk to systemd, libvirt
+# losos-netd, the *-machine programs under src/) talk to systemd, D-Bus
 # and devices as the system, which is the NixOS image's job, not a
 # sandbox's; the installer and first-boot setup need root and the disk,
 # which no Flatpak may have. They install with the image.
@@ -48,11 +48,12 @@ let
       homepage = "https://github.com/losos-project/derisk";
     };
 
-  machines = [
+  keeper = import ./keeper.nix;
+
+  machines = keeper ++ [
     "--device=kvm"
     "--share=network"
     "--filesystem=home"
-    "--system-talk-name=org.libvirt.XX"
     "--talk-name=org.freedesktop.Notifications"
   ];
 in
@@ -71,7 +72,7 @@ in
     summary = "The derisk desktop session, nested in your compositor";
     license = "GPL-3.0-only";
     homepage = "https://github.com/losos-project/derisk";
-    finishArgs = wayland ++ [
+    finishArgs = wayland ++ keeper ++ [
       "--device=kvm"
       "--share=network"
       "--filesystem=home"
@@ -82,7 +83,6 @@ in
       "--system-talk-name=org.freedesktop.home1"
       "--system-talk-name=org.freedesktop.timedate1"
       "--system-talk-name=org.freedesktop.hostname1"
-      "--system-talk-name=org.libvirt.XX"
     ];
     desktop.categories = "System;";
   };

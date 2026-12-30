@@ -98,7 +98,7 @@ in
       ''
         with subtest("through a LosOS boxes machine, and skipped without one"):
             # The relay's file for a machine named boxes; this desktop has no
-            # libvirt, so the address is the box's own.
+            # machines, so the address is the box's own.
             desktop.succeed(
                 "mkdir -p /run/losos-boxes/hosts",
                 "echo '${boxAddress} ${boxName}' > /run/losos-boxes/hosts/boxes",
