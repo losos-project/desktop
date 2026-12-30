@@ -60,14 +60,21 @@ impl Stage {
     }
 
     /// Tries each app, and writes each result as it comes, so that a job
-    /// that ends early leaves what it knows.
+    /// that ends early leaves what it knows. Fails when none opens: the
+    /// fault is this computer's or the Pixel's then, and not the apps'.
     pub fn open(&self, apps: &[&str]) -> Result<(), Failure> {
+        let mut any = false;
         for app in apps {
             let trial = self.persist(app)?;
+            any |= trial.outcome() == Outcome::Opened;
             println!("{app} {}: {}", trial.version(), trial.outcome().words());
             fs::write(self.file(app, "json"), serde_json::to_vec_pretty(&trial)?)?;
         }
-        Ok(())
+        if any {
+            Ok(())
+        } else {
+            Err("no app opens in the Pixel here".into())
+        }
     }
 
     /// The emulator itself crashes now and then, which says nothing of the
