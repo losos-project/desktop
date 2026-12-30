@@ -139,8 +139,9 @@
         assert version.isdigit() and int(version) >= 1, version
 
     def nothing_left():
-        left = alice("ls /run/user/60001/losos-app-machine /run/user/60001/.flatpak || true")
-        assert not any(line.isdigit() for line in left.split()), left
+        # Flatpak clears its own folders away the next time it looks.
+        left = "ls /run/user/60001/losos-app-machine /run/user/60001/.flatpak | grep '^[0-9]'"
+        machine.wait_until_fails(typed(f"flatpak ps >&2; {left}"), timeout=30)
 
     kernel = machine.succeed("uname -r").strip()
 
