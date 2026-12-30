@@ -55,6 +55,7 @@ module.exports = {
         'assistant',
         'skydive',
         'store',
+        'flatpak-remote',
         'app-machines',
         'agent',
         'choice-screens',
