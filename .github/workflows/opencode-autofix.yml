@@ -22,8 +22,8 @@ name: opencode autofix
 #
 # Triggers and guards:
 #
-#   - Runs on same-repository pull requests only — a fork's pull request gets
-#     no secrets and nothing to push to, so the gate skips it with a notice.
+#   - Runs on same-repository pull requests only: a fork's has nothing to push to.
+#   - opencode-autofix-ask.yml starts it when a pull request opens or changes.
 #   - The gate skips a pull request whose body carries our report fence for
 #     this head commit and this description text (`oc-autofix:<sha>:<hash>`),
 #     which the report leaves with the commit that the agent's push made. A
@@ -36,12 +36,14 @@ name: opencode autofix
 # it (docs/ci-agents.md). The gate takes only pull requests of people who can
 # push here.
 #
-# `pull_request_target` runs this file as it is on `main`, whatever a branch
-# made of it, and OpenCode gives a token to jobs on `main` alone. No job that
-# has a token or can write checks the branch out (agent.yml).
+# `workflow_run` runs this file as it is on `main`, whatever a branch made of
+# it, and OpenCode gives a token to jobs on `main` alone. The gate reads the
+# pull request itself and takes nothing from the run before. No job that has a
+# token or can write checks the branch out (agent.yml).
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, edited]
+  workflow_run:
+    workflows: [opencode autofix ask]
+    types: [completed]
 
 # Each job asks for what it needs itself.
 permissions: {}
@@ -50,12 +52,14 @@ concurrency:
   # NOT cancelled in progress: an agent push re-enters this group while the
   # first run is still writing its report, and that run must finish; the
   # second one exits in the gate.
-  group: opencode-autofix-${{ github.event.pull_request.number }}
+  group: opencode-autofix-${{ github.event.workflow_run.pull_requests[0].number || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   gate:
     name: "gate: does this pull request want an autofix"
+    # A fork's pull request is not in the list.
+    if: github.event.workflow_run.pull_requests[0] != null
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     permissions:
@@ -63,6 +67,8 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      branch: ${{ steps.decide.outputs.branch }}
+      sha: ${{ steps.decide.outputs.sha }}
     steps:
       - name: Install GitHub CLI and jq
         run: nix profile add nixpkgs#gh nixpkgs#jq
@@ -73,48 +79,48 @@ jobs:
           OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-          OPENER: ${{ github.event.pull_request.user.login }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: |
           set -euo pipefail
           skip() { echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::$1"; exit 0; }
           [ -n "$OPENCODE_CID" ] || skip "OPENCODE_CID is not set in the repository's actions secrets"
-          [ "$HEAD_REPO" = "$GH_REPO" ] || skip "the pull request is from a fork"
-          [ "$DRAFT" = false ] || skip "the pull request is a draft"
+          gh api "repos/$GH_REPO/pulls/$PR" > pull.json || skip "the pull request could not be read"
+          of() { jq -r "$1" pull.json; }
+          opener=$(of .user.login) sha=$(of .head.sha)
+          [ "$(of .state)" = open ] || skip "the pull request is closed"
+          [ "$(of .head.repo.full_name)" = "$GH_REPO" ] || skip "the pull request is from a fork"
+          [ "$(of .draft)" = false ] || skip "the pull request is a draft"
           # Who may have the agent work on what they opened: people who can
           # push here. Bots, Dependabot among them, bring in text nobody here
           # wrote.
-          case "$OPENER" in
+          case "$opener" in
             *"[bot]") access=none ;;
-            *) access=$(gh api "repos/$GH_REPO/collaborators/$OPENER/permission" --jq .permission || true) ;;
+            *) access=$(gh api "repos/$GH_REPO/collaborators/$opener/permission" --jq .permission || true) ;;
           esac
           case "$access" in
             admin|write) ;;
-            *) skip "the pull request is $OPENER's, who cannot push here" ;;
+            *) skip "the pull request is $opener's, who cannot push here" ;;
           esac
-          body=$(gh pr view "$PR" --json body --jq .body) || skip "the pull request could not be read"
+          body=$(of '.body // ""')
           # The description hash ignores our own report fence: the report
           # step stamps the marker with the hash of the body it writes (the
           # description reshaped to the template, plus the fence), so neither
           # the report nor the reshaping counts as a description change.
           clean=$(sed -e '/<!-- oc-autofix:begin -->/,/<!-- oc-autofix:end -->/d' <<<"$body")
           desc=$(printf '%s' "$clean" | sha256sum | cut -c1-16)
-          if grep -Fq -- "<!-- oc-autofix: $HEAD_SHA:$desc -->" <<<"$body"; then
+          if grep -Fq -- "<!-- oc-autofix: $sha:$desc -->" <<<"$body"; then
             skip "this head commit and description are already handled"
           fi
-          echo "run=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "run=true"
+            echo "sha=$sha"
+            echo "branch=$(of .head.ref)"
+          } >> "$GITHUB_OUTPUT"
 
       # The description is what was read above, and goes to the agent as
       # `text.txt`, which agent.yml checks. Our own report is not part of it.
       - name: Write the task
         if: steps.decide.outputs.run == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           mkdir task
@@ -136,7 +142,7 @@ jobs:
           whole. If the description needs one of those, say so in your final
           answer. The workflow that ran you commits and pushes your changes.
           BRIEF
-          gh pr view "$PR" --json body --jq .body \
+          jq -r '.body // ""' pull.json \
             | sed -e '/<!-- oc-autofix:begin -->/,/<!-- oc-autofix:end -->/d' > task/text.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.decide.outputs.run == 'true'
@@ -155,15 +161,15 @@ jobs:
     secrets:
       OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
     with:
-      branch: ${{ github.event.pull_request.head.ref }}
-      sha: ${{ github.event.pull_request.head.sha }}
-      pr: ${{ github.event.pull_request.number }}
+      branch: ${{ needs.gate.outputs.branch }}
+      sha: ${{ needs.gate.outputs.sha }}
+      pr: ${{ github.event.workflow_run.pull_requests[0].number }}
       text-name: the pull request's description
       message: "fix: autofix per the pull request description"
 
   # Not when the agent had no turn, so that a later push or edit gets one.
   report:
-    needs: autofix
+    needs: [gate, autofix]
     if: needs.autofix.outputs.model != ''
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
@@ -179,8 +185,9 @@ jobs:
       - name: report in the pull request body
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           MODEL: ${{ needs.autofix.outputs.model }}
-          HEAD_SHA: ${{ needs.autofix.outputs.sha || github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ needs.autofix.outputs.sha || needs.gate.outputs.sha }}
           CHANGED: ${{ needs.autofix.outputs.changed }}
           FILES: ${{ needs.autofix.outputs.files }}
           HELD: ${{ needs.autofix.outputs.held }}
@@ -190,7 +197,7 @@ jobs:
         with:
           script: |
             const crypto = require('crypto');
-            const pr = context.issue.number;
+            const pr = Number(process.env.PR);
             const current = (await github.rest.pulls.get({
               owner: context.repo.owner, repo: context.repo.repo,
               pull_number: pr,
