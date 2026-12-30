@@ -147,11 +147,49 @@
           machine.fail("systemctl is-active losos-service-machine-sys-usb.service")
           machine.fail("virsh -c qemu:///system list --name | grep .")
 
+      with subtest("the kernel leaves new devices to the router, while there is one"):
+          default = "/sys/bus/usb/devices/usb1/authorized_default"
+          machine.wait_until_succeeds(f"grep -qx 0 {default}", timeout=60)
+          machine.succeed("systemctl stop losos-peripherals.service", f"grep -qx 1 {default}")
+          machine.succeed("systemctl start losos-peripherals.service")
+          machine.wait_until_succeeds(f"grep -qx 0 {default}", timeout=60)
+
+      for turn in range(3):
+          with subtest(f"trial: a port taken at once, {turn}"):
+              a_port_waits_for_a_busy_router()
+
       with subtest("the machines are hidden from the Machines app"):
           machine.succeed("systemctl start losos-service-machine-sys-bluetooth.service")
           machine.succeed("virsh -c qemu:///system dumpxml sys-bluetooth | grep -q '<pm:service>true</pm:service>'")
           machine.succeed("systemctl stop losos-service-machine-sys-bluetooth.service")
     ''
-    (import ./peripherals/camera-trial.nix)
+    (import ./peripherals/sticks.nix)
+    (import ./peripherals/disposables.nix)
+    ''
+      with subtest("a keyboard in sys-usb comes back to the host"):
+          kbd = plug("usb-kbd")
+          retry(lambda _: machine.execute("grep -q 'QEMU USB Keyboard' /proc/bus/input/devices")[0] == 0, 600)
+          unplug(kbd)
+          retry(lambda _: machine.execute("grep -q 'QEMU USB Keyboard' /proc/bus/input/devices")[0] != 0, 300)
+
+      with subtest("sys-usb killed with a stick in it comes back, and so does the stick"):
+          machine.succeed("virsh -c qemu:///system destroy sys-usb")
+          machine.succeed("systemctl restart losos-service-machine-sys-usb.service")
+          wait(routed("sys-files"), "the stick after sys-usb came back")
+
+      with subtest("Bluetooth's page gets BlueZ's answer and starts nothing"):
+          # The test VM has no radio, so it answers as BlueZ does when
+          # there is none, rather than starting sys-bluetooth to find out.
+          status, out = machine.execute("su - alice -c 'bluetoothctl show'")
+          assert status == 1 and "No default controller available" in out, out
+          machine.fail("systemctl is-active losos-service-machine-sys-bluetooth.service")
+
+      unplug(s)
+      wait(nothing_plugged, "the last stick to go")
+      sys_usb_stopped()
+      with subtest("a port a keyboard left waits for the router, however busy that is"):
+          a_port_waits_for_a_busy_router()
+      print(machine.succeed("journalctl -u losos-peripherals.service --no-pager | tail -200"))
+    ''
   ];
 }
