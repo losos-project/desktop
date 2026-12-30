@@ -23,7 +23,7 @@ impl Report {
                 trials.push(trial);
             }
         }
-        trials.sort_by(|a, b| a.app.cmp(&b.app));
+        trials.sort_by(|a, b| a.app().cmp(b.app()));
         Ok(Self { trials })
     }
 
@@ -64,11 +64,11 @@ impl Report {
                 } else {
                     Self::said(trial)
                 };
-                let version = Self::plain(&trial.version, 20);
+                let version = Self::plain(trial.version(), 20);
                 writeln!(
                     page,
                     "| {} | {version} | {said} |",
-                    Self::plain(&trial.app, 80)
+                    Self::plain(trial.app(), 80)
                 )?;
             }
             writeln!(page)?;
@@ -79,9 +79,7 @@ impl Report {
     /// The first thing the log says. That is a stranger's text: no part of
     /// it may be a link, a picture or a cell's end.
     fn said(trial: &Trial) -> String {
-        let last = trial.openings.last();
-        let line = last.and_then(|opening| opening.said.first());
-        let kept = line.map_or("", String::as_str).chars().take(160);
+        let kept = trial.said().chars().take(160);
         let kept: String = kept
             .filter(|c| !c.is_control() && *c != '`' && *c != '|')
             .collect();
@@ -100,45 +98,4 @@ impl Report {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::result::Opening;
-
-    fn trial(app: &str, version: &str, outcomes: &[Outcome]) -> Trial {
-        let openings = outcomes.iter().map(|&outcome| Opening {
-            outcome,
-            seconds: 1,
-            said: vec!["it says | `[a](http://b)`".to_owned()],
-        });
-        Trial {
-            app: app.to_owned(),
-            package: String::new(),
-            version: version.to_owned(),
-            install_seconds: 1,
-            openings: openings.collect(),
-        }
-    }
-
-    #[test]
-    fn the_stores_file_has_only_what_is_known() {
-        let trials = [
-            trial("fdroid/a", "1", &[Outcome::Opened]),
-            trial("izzy/b", "2", &[Outcome::Ended, Outcome::Ended]),
-            trial("play/c", "3", &[Outcome::Untested]),
-            trial("fdroid/d", "4", &[Outcome::Empty, Outcome::Opened]),
-        ];
-        let store = serde_json::to_string(&Store::of(&trials)).unwrap();
-        assert_eq!(
-            store,
-            r#"{"platform":"android","apps":{"fdroid/a":{"version":"1","works":true},"fdroid/d":{"version":"4","works":true},"izzy/b":{"version":"2","works":false,"why":"closes by itself"}}}"#
-        );
-        let page = Report {
-            trials: trials.to_vec(),
-        }
-        .page()
-        .unwrap();
-        assert!(page.starts_with("2 of 3 apps open"), "{page}");
-        assert!(page.contains("| izzy/b | 2 | `it says  [a](http://b)` |"));
-        assert!(page.contains("| fdroid/d | 4 | opened at the second try |"));
-    }
-}
+mod tests;

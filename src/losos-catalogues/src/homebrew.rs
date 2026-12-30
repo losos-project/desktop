@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    app::App,
+    app::{App, Detail},
     edition::Edition,
     error::Error,
     http::{Changed, Client},
@@ -49,11 +49,13 @@ pub struct Homebrew<'a> {
 }
 
 impl<'a> Homebrew<'a> {
-    /// The guest's macOS on an Intel processor, as Homebrew names it.
-    const GUEST: &'static str = "sequoia";
-
     pub fn new(client: &'a Client) -> Self {
         Self { client }
+    }
+
+    /// The guest's macOS on an Intel processor, as Homebrew names it.
+    fn guest() -> &'static str {
+        "sequoia"
     }
 
     pub fn fetch(&self, last: &Shelf) -> Result<Option<(Listing, String)>, Error> {
@@ -72,7 +74,7 @@ impl<'a> Homebrew<'a> {
         let apps = casks
             .into_iter()
             .filter_map(Cask::listed)
-            .map(|(app, lead)| (Edition::homebrew(&app.id), (app, lead)))
+            .map(|(app, lead)| (Edition::homebrew(app.id()), (app, lead)))
             .collect();
         Ok(Edition::newest(apps))
     }
@@ -85,7 +87,7 @@ impl Cask {
         let runs = self
             .supported_platforms
             .as_ref()
-            .is_none_or(|names| names.iter().any(|name| name == Homebrew::GUEST));
+            .is_none_or(|names| names.iter().any(|name| name == Homebrew::guest()));
         !self.disabled
             && runs
             && (self.has(&["app", "suite"])
@@ -113,7 +115,10 @@ impl Cask {
         if !self.is_app() {
             return None;
         }
-        let variation = self.variations.remove(Homebrew::GUEST).unwrap_or_default();
+        let variation = self
+            .variations
+            .remove(Homebrew::guest())
+            .unwrap_or_default();
         // `no_check` is a file its maker replaces under the same address.
         let sha256 = variation
             .sha256
@@ -130,21 +135,15 @@ impl Cask {
         if let Some((_, edition)) = self.token.split_once('@') {
             name = format!("{name} ({edition})");
         }
-        let app = App {
-            name,
-            summary: Words(&self.desc.unwrap_or_default()).line(),
-            homepage: self.homepage.unwrap_or_default(),
+        let app = App::new(self.token, name).with([
+            Detail::Summary(Words::of(&self.desc.unwrap_or_default()).line()),
+            Detail::Homepage(self.homepage.unwrap_or_default()),
             // What follows a comma is Homebrew's own, for the address.
-            version: version.split(',').next().unwrap_or_default().to_owned(),
-            checked: !sha256.is_empty(),
-            id: self.token,
-            ..App::default()
-        };
-        let lead = Lead {
-            url: variation.url.or(self.url)?,
-            sha256,
-            ..Lead::default()
-        };
-        lead.url.starts_with("https://").then_some((app, lead))
+            Detail::Version(version.split(',').next().unwrap_or_default().to_owned()),
+            Detail::Checked(!sha256.is_empty()),
+        ]);
+        let url = variation.url.or(self.url)?;
+        url.starts_with("https://")
+            .then(|| (app, Lead::new(url, sha256)))
     }
 }

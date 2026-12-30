@@ -1,4 +1,5 @@
-//! The command line.
+//! The command line. `search` and `about` print AppStream XML, the form
+//! `fetch` saves and Flathub uses, so the Store reads every app the same way.
 
 use crate::{
     app::App, appgallery::AppGallery, apple::AppleStore, error::Error, fetch::Fetch, guest::Guest,
@@ -7,13 +8,21 @@ use crate::{
 };
 
 pub enum Command {
+    /// `fetch [SOURCE...]` downloads the lists of apps.
     Fetch(Vec<Source>),
+    /// `search SOURCE WORDS` asks a store that has no list.
     Search(Source, String),
+    /// `about SOURCE ID` prints an app with all its details.
     About(Source, String),
+    /// `icon SOURCE ID` prints the file its icon is in.
     Icon(Source, String),
+    /// `screenshot SOURCE ADDRESS` does the same for a screenshot.
     Screenshot(Source, String),
+    /// `install SOURCE ID` puts it into its guest.
     Install(Source, String),
+    /// `page SOURCE ID` opens it in the guest's own store.
     Page(Source, String),
+    /// `route` prints how it connects: directly or through Tor.
     Route,
 }
 
@@ -24,7 +33,7 @@ impl Command {
             let named: Option<Vec<_>> = rest.iter().map(|key| Source::named(key)).collect();
             let sources = named?;
             return Some(Self::Fetch(if sources.is_empty() {
-                Source::LISTED.to_vec()
+                Source::listed().to_vec()
             } else {
                 sources
             }));
@@ -70,7 +79,7 @@ impl Command {
                     Source::Play => Play::new(&client).search(&words)?,
                     Source::AppGallery => AppGallery::open(&client)?.search(&words)?,
                     // The Store searches the lists it has on its own.
-                    source if Source::LISTED.contains(&source) => {
+                    source if Source::listed().contains(&source) => {
                         return Err(Error::Unsupported(source.title()));
                     }
                     source => AppleStore::new(&client, source).search(&words)?,
@@ -87,7 +96,7 @@ impl Command {
                         Winget::new(&client).about(&id, &lead)?
                     }
                     // Their lists have everything already.
-                    source if Source::LISTED.contains(&source) => {
+                    source if Source::listed().contains(&source) => {
                         return Err(Error::Unsupported(source.title()));
                     }
                     source => AppleStore::new(&client, source).about(&id)?,

@@ -24,7 +24,9 @@ use crate::splice::splice;
 pub(super) fn pkcs11_relay(args: &[String]) -> Result<()> {
     let machine = match args {
         [flag, value] if flag == "--machine-cid" => cid(flag, value)?,
-        _ => bail!("usage: losos-tokens pkcs11-relay --machine-cid CID"),
+        _ => {
+            bail!("usage: losos-tokens pkcs11-relay --machine-cid CID");
+        }
     };
     // StandardInput=socket makes stdin the accepted connection. Stdin stays
     // open beside this copy, so the client sees the end when `splice` shuts
@@ -78,7 +80,7 @@ fn connect_privileged(cid: u32, port: u32) -> Result<VsockStream> {
             .wrap_err("cannot reach the eID machine")?;
         return Ok(VsockStream::from(fd));
     }
-    bail!("every privileged vsock port is in use")
+    bail!("every privileged vsock port is in use");
 }
 
 /// The eID machine's end: runs the rest of the command line, `p11-kit
@@ -96,7 +98,9 @@ pub(super) fn pkcs11_serve(args: &[String]) -> Result<()> {
                 host_cid = cid("--host-cid", value)?;
             }
             Some("--") => break args.collect(),
-            _ => bail!("usage: losos-tokens pkcs11-serve [--host-cid CID] -- PROGRAM [ARG]..."),
+            _ => {
+                bail!("usage: losos-tokens pkcs11-serve [--host-cid CID] -- PROGRAM [ARG]...");
+            }
         }
     };
     let Some((program, program_args)) = program.split_first() else {

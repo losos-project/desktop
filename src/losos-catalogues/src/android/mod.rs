@@ -53,7 +53,7 @@ impl<'a> Repository<'a> {
         if last.stamp() == stamp {
             return Ok(None);
         }
-        let url = format!("{}{}", self.address(), entry.index.name);
+        let url = format!("{}{}", self.address(), entry.index_path());
         let bytes = self.client.get(&url, 256)?;
         if Digest::of(&bytes) != digest {
             return Err(Error::Signature(self.source.title()));

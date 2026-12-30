@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use tracing::{info, warn};
 
 use super::{Delivery, Placed, Router, Source};
-use crate::ports;
+use crate::ports::Ports;
 use crate::route::Route;
 use crate::uevent;
 use crate::usb::{is_busid, Device};
@@ -53,7 +53,7 @@ impl Router {
         let there = |name: &str, device: &Device| {
             present
                 .iter()
-                .any(|dir| dir.ends_with(name) && ports::is_still(dir, device))
+                .any(|dir| dir.ends_with(name) && device.is_still_at(dir))
         };
         let gone: Vec<String> = self
             .placed
@@ -82,7 +82,7 @@ impl Router {
         };
         if name.starts_with("usb") {
             self.ports.claim(dir, &name);
-            if let Err(e) = ports::ask_first(&dir.join("authorized_default")) {
+            if let Err(e) = Ports::ask_first(&dir.join("authorized_default")) {
                 warn!(hub = %name, error = %e, "the kernel uses new devices unasked");
             }
             return;
@@ -116,7 +116,7 @@ impl Router {
             self.ports.give_back(&name);
         }
         if route == Route::Hub {
-            if let Err(e) = ports::configure(dir, &device) {
+            if let Err(e) = device.configure(dir) {
                 warn!(busid = %name, error = %e, "cannot configure a hub");
                 self.ports.hold(&name);
                 return;
@@ -144,7 +144,7 @@ impl Router {
             return;
         }
         if route == Route::Host {
-            if let Err(e) = ports::configure(dir, &device) {
+            if let Err(e) = device.configure(dir) {
                 warn!(busid = %name, error = %e, "cannot configure a device for the host");
                 self.ports.hold(&name);
             }

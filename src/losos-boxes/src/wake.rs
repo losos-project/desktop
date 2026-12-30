@@ -48,7 +48,9 @@ pub fn wake(machine: &str) -> Result<()> {
         _ if started => Ok(()),
         Err(e) => Err(e),
         // resolved stopped browsing; the service starts over.
-        Ok(_) => bail!("resolved stopped browsing before a box showed up"),
+        Ok(_) => {
+            bail!("resolved stopped browsing before a box showed up");
+        }
     }
 }
 

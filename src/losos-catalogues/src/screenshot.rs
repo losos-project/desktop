@@ -6,10 +6,12 @@ use crate::{digest::Digest, error::Error, http::Client, icon::Icon, source::Sour
 
 pub struct Screenshot;
 
-impl Screenshot {
+enum Kept {
     /// How many files are kept, a megabyte or so each.
-    const KEPT: usize = 40;
+    Files = 40,
+}
 
+impl Screenshot {
     /// The file that has the one at `address`, as the app's page gave it.
     pub fn file(client: &Client, source: Source, address: &str) -> Result<PathBuf, Error> {
         let folder = Icon::cache().join("screenshots");
@@ -25,7 +27,7 @@ impl Screenshot {
         // Google makes any size, and sends a small one when it isn't told.
         let size = if source == Source::Play { "=w1280" } else { "" };
         let bytes = client.get(&format!("{address}{size}"), 16)?;
-        if fs::read_dir(&folder).is_ok_and(|kept| kept.count() >= Self::KEPT) {
+        if fs::read_dir(&folder).is_ok_and(|kept| kept.count() >= Kept::Files as usize) {
             fs::remove_dir_all(&folder).map_err(|e| Error::File(folder.clone(), e))?;
         }
         Icon::keep(&folder, &name, &bytes)

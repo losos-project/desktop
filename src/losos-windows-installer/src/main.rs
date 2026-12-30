@@ -64,7 +64,7 @@ fn main() -> ExitCode {
 
 #[cfg(not(unix))]
 fn image_install(_: &options::Options) -> Result<()> {
-    miette::bail!("--image is for testing on Linux")
+    miette::bail!("--image is for testing on Linux");
 }
 
 #[cfg(not(windows))]
@@ -77,6 +77,6 @@ mod platform {
         bail!(
             help = USAGE,
             "this installs LosOS beside Windows; run it on Windows, or pass --image"
-        )
+        );
     }
 }

@@ -70,10 +70,7 @@ impl<'a> Icon<'a> {
                 let lead = Shelf::of(source).lead(id)?;
                 Winget::new(self.client).icon(id, &lead)
             }
-            Source::FDroid | Source::Izzy => {
-                let lead = Shelf::of(source).lead(id)?;
-                Ok((!lead.icon.is_empty()).then_some((lead.icon, lead.icon_sha256)))
-            }
+            Source::FDroid | Source::Izzy => Ok(Shelf::of(source).lead(id)?.icon()),
             _ => Ok(None),
         }
     }

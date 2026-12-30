@@ -47,10 +47,12 @@ fn main() -> miette::Result<()> {
         ["system", "pause", units @ ..] => pause(&[], SYSTEM_SLICE, units, Path::new(STOPPED)),
         ["system", "hold", user] => hold(user),
         ["system", "resume"] => system_resume(),
-        _ => bail!(
-            "usage: losos-focus start [<unit>...] | stop | status\n       \
+        _ => {
+            bail!(
+                "usage: losos-focus start [<unit>...] | stop | status\n       \
              losos-focus system pause <unit>... | hold <user> | resume"
-        ),
+            );
+        }
     }
 }
 

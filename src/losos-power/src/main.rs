@@ -40,7 +40,9 @@ fn main() -> miette::Result<()> {
             );
             Ok(())
         }
-        _ => bail!("{USAGE}"),
+        _ => {
+            bail!("{USAGE}");
+        }
     }
 }
 
@@ -78,7 +80,9 @@ fn settings(args: &[String]) -> miette::Result<Settings> {
                     .map_err(|_| miette!("--ryzenadj wants an offset, not {offset:?}"))?;
                 settings.ryzenadj = Some((path, offset));
             }
-            other => bail!("{other}: no such option\n{USAGE}"),
+            other => {
+                bail!("{other}: no such option\n{USAGE}");
+            }
         }
     }
     Ok(settings)

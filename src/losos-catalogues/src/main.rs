@@ -1,17 +1,6 @@
 //! The apps of the Android, Windows, macOS and other Apple guests, for the Store
 //! (docs/store.md).
-//!
-//!     losos-catalogues fetch [SOURCE...]     download the lists of apps
-//!     losos-catalogues search SOURCE WORDS   ask a store that has no list
-//!     losos-catalogues about SOURCE ID       an app with all its details
-//!     losos-catalogues icon SOURCE ID        the file its icon is in
-//!     losos-catalogues screenshot SOURCE ADDRESS   the same for a screenshot
-//!     losos-catalogues install SOURCE ID     put it into its guest
-//!     losos-catalogues page SOURCE ID        open it in the guest's own store
-//!     losos-catalogues route                 how it connects: direct or tor
-//!
-//! `search` and `about` print AppStream XML, the form `fetch` saves and
-//! Flathub uses, so the Store reads every app the same way.
+//! `command` has the command line.
 
 mod android;
 mod app;

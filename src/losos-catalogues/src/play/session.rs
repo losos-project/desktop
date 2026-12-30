@@ -45,7 +45,7 @@ impl<'a> Session<'a> {
             &Self::checkin(device, &locale),
             4,
         )?;
-        let number = Fields(&answer)
+        let number = Fields::of(&answer)
             .number(7)
             .filter(|number| *number != 0)
             .ok_or_else(|| {
@@ -68,7 +68,7 @@ impl<'a> Session<'a> {
         let request = Message::default()
             .number(2, 0)
             .message(4, &checkin)
-            .bytes(6, format!("{}_{}", locale.language, locale.country))
+            .bytes(6, locale.name())
             .bytes(12, "UTC")
             .number(14, 3)
             .message(18, &device.configuration())
@@ -97,7 +97,7 @@ impl<'a> Session<'a> {
             .message(2, &time);
         let times = Self::packed(Message::default().message(6, &nested));
         let entry = Message::default()
-            .bytes(1, &self.locale.country)
+            .bytes(1, self.locale.country())
             .message(2, &time);
         let place = Message::default()
             .number(2, 1)

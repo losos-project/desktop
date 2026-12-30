@@ -2,27 +2,29 @@
 
 use serde::Deserialize;
 
+use crate::lead::Lead;
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Version {
-    pub file: File,
-    pub manifest: Manifest,
+    file: File,
+    manifest: Manifest,
     /// `Beta`, for a version only people who asked for it get.
     #[serde(default)]
     release_channels: Vec<String>,
 }
 
 #[derive(Deserialize)]
-pub struct File {
-    pub name: String,
-    pub sha256: String,
+struct File {
+    name: String,
+    sha256: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Manifest {
+struct Manifest {
     #[serde(default)]
-    pub version_name: String,
+    version_name: String,
     version_code: i64,
     #[serde(default)]
     signer: Option<Signers>,
@@ -69,8 +71,26 @@ impl Version {
             .map(|(_, version)| version)
     }
 
+    /// What the maker calls it.
+    pub fn name(&self) -> &str {
+        &self.manifest.version_name
+    }
+
+    /// Where its file is, below the repository's address.
+    pub fn path(&self) -> &str {
+        &self.file.name
+    }
+
+    pub fn lead(&self, address: &str) -> Lead {
+        Lead::new(
+            format!("{address}{}", self.path()),
+            self.file.sha256.clone(),
+        )
+        .signed(self.name().to_owned(), self.signer())
+    }
+
     /// The digest of the certificate it is signed with, where there is one.
-    pub fn signer(&self) -> String {
+    fn signer(&self) -> String {
         match self
             .manifest
             .signer

@@ -1,9 +1,13 @@
 //! Text as the sources write it, made into plain text.
 
 /// Text in HTML or Markdown, which F-Droid and Google Play mix freely.
-pub struct Words<'a>(pub &'a str);
+pub struct Words<'a>(&'a str);
 
-impl Words<'_> {
+impl<'a> Words<'a> {
+    pub fn of(text: &'a str) -> Self {
+        Self(text)
+    }
+
     /// Without tags, with a line's end where a block or `<br>` ended, and
     /// never more than one empty line.
     pub fn plain(&self) -> String {
