@@ -3,6 +3,8 @@
 use miette::Result;
 
 use crate::names::AppId;
+use crate::overrides::Overrides;
+use crate::person::Person;
 use crate::tool::{Tool, Tools};
 
 /// The desktop's services an app may be let to talk to. Any other name in
@@ -44,14 +46,26 @@ impl Service {
 pub struct Permissions {
     /// The keyfile itself, which the portals read too.
     pub text: String,
+    /// Whether the graphics card was taken from the app ([`Overrides`]).
+    no_card: bool,
 }
 
 impl Permissions {
     /// What `flatpak info` says of `app`: its metadata with the overrides
     /// of the computer and the person applied.
-    pub fn of(tools: &Tools, app: &AppId) -> Result<Self> {
+    pub fn of(tools: &Tools, person: &Person, app: &AppId) -> Result<Self> {
         let text = tools.output(Tool::Flatpak, &["info", "--show-permissions", app.as_str()])?;
-        Ok(Self { text })
+        let listed = Self::new(text, false);
+        let asks = listed.lists("devices", "dri");
+        let no_card = !asks && Overrides::of(person).take_card(app);
+        Ok(Self { no_card, ..listed })
+    }
+
+    pub(crate) fn new(text: impl Into<String>, no_card: bool) -> Self {
+        Self {
+            text: text.into(),
+            no_card,
+        }
     }
 
     /// Whether it may use the network.
@@ -64,11 +78,23 @@ impl Permissions {
         self.lists("sockets", "pulseaudio")
     }
 
-    /// Whether it may draw on the graphics card. The person's word against
-    /// it holds for an app that asks for every device too.
+    /// Whether it may draw on the graphics card: every app may, asked for or
+    /// not, until the person says otherwise.
     pub fn graphics(&self) -> bool {
-        let asks = self.lists("devices", "dri") || self.lists("devices", "all");
-        asks && !self.lists("devices", "!dri")
+        !self.no_card
+    }
+
+    /// Whether it knows X11 and nothing else, or wants it as well.
+    pub fn x11(&self) -> bool {
+        let sockets = |name| self.lists("sockets", name);
+        sockets("x11") || (sockets("fallback-x11") && !sockets("wayland"))
+    }
+
+    /// Whether the person wants it in a machine of its own:
+    /// `flatpak override --user --env=LOSOS_APP_MACHINE=1 <app>`.
+    pub fn machine(&self) -> bool {
+        self.values("Environment")
+            .any(|(name, value)| name == "LOSOS_APP_MACHINE" && value == "1")
     }
 
     /// The desktop's services it may talk to.
@@ -88,7 +114,7 @@ impl Permissions {
     }
 
     /// The keys and values of one group.
-    fn values(&self, group: &str) -> impl Iterator<Item = (&str, &str)> {
+    pub fn values(&self, group: &str) -> impl Iterator<Item = (&str, &str)> {
         let header = format!("[{group}]");
         self.text
             .lines()
@@ -100,37 +126,4 @@ impl Permissions {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_what_flatpak_prints() {
-        let text = "[Context]\nshared=network;ipc;\nsockets=wayland;pulseaudio;\ndevices=dri;\n\n[Session Bus Policy]\norg.freedesktop.Notifications=talk\norg.freedesktop.Flatpak=talk\norg.kde.StatusNotifierWatcher=none\n";
-        let permissions = Permissions { text: text.into() };
-        assert!(permissions.network());
-        assert!(permissions.sound());
-        assert!(permissions.graphics());
-        let services: Vec<_> = permissions.services().collect();
-        assert_eq!(services, ["org.freedesktop.Notifications"]);
-    }
-
-    #[test]
-    fn the_card_can_be_taken_from_an_app_that_asks_for_all() {
-        let of = |devices| Permissions {
-            text: format!("[Context]\ndevices={devices}\n"),
-        };
-        assert!(of("all;").graphics());
-        assert!(!of("!dri;all;").graphics());
-    }
-
-    #[test]
-    fn nothing_is_given_that_is_not_listed() {
-        let permissions = Permissions {
-            text: "[Context]\nshared=ipc;\n[Other]\nsockets=pulseaudio;\n".into(),
-        };
-        assert!(!permissions.network());
-        assert!(!permissions.sound());
-        assert!(!permissions.graphics());
-        assert_eq!(permissions.services().count(), 0);
-    }
-}
+mod tests;

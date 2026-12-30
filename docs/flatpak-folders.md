@@ -17,6 +17,8 @@ have before you answer, and nothing of what is in them.
 
 The app waits for your answer, so its window may not react until then. An app
 has one question open at a time. If you end the app, its question closes.
+An app that the desktop opened [ahead of time](flatpak-apps.md#apps-that-wait-for-you)
+asks when you open it, and not before.
 
 ## Which folders
 

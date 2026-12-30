@@ -27,22 +27,51 @@ use crate::windows::Windows;
 /// files are the host's, each folder passed through at the host's path.
 #[derive(Debug)]
 pub struct Machine<'a> {
-    pub tools: &'a Tools,
-    pub person: &'a Person,
-    pub app: &'a AppId,
+    tools: &'a Tools,
+    person: &'a Person,
+    app: &'a AppId,
+    permissions: &'a Permissions,
     /// Whether nobody has asked for the app yet ([`Hold`]).
-    pub ready: bool,
+    ready: bool,
 }
 
-impl Machine<'_> {
+impl<'a> Machine<'a> {
+    pub fn new(
+        tools: &'a Tools,
+        person: &'a Person,
+        app: &'a AppId,
+        permissions: &'a Permissions,
+    ) -> Self {
+        Self {
+            tools,
+            person,
+            app,
+            permissions,
+            ready: false,
+        }
+    }
+
+    pub fn kept_waiting(self, ready: bool) -> Self {
+        Self { ready, ..self }
+    }
+
+    pub(crate) fn person(&self) -> &'a Person {
+        self.person
+    }
+
+    pub(crate) fn app(&self) -> &'a AppId {
+        self.app
+    }
+
     /// Runs `flatpak run <arguments>` in a machine, to the app's end.
     pub fn run(&self, arguments: &[String]) -> Result<ExitStatus> {
-        let permissions = Permissions::of(self.tools, self.app)?;
-        let instance = Instance::create(self.person, self.app, &permissions)?;
+        let permissions = self.permissions;
+        let instance = Instance::create(self.person, self.app)?;
+        instance.tell_portals(self.app, permissions)?;
         let card = permissions.graphics().then(Card::find).flatten();
         let mut background = Background::default();
         let mut ports = vec![Port::Bus];
-        let bus = Bus::start(self.tools, self.person, &instance, self.app, &permissions)?;
+        let bus = Bus::start(self.tools, self.person, &instance, self.app, permissions)?;
         background.add(bus, instance.socket(Port::Bus));
         if let Some(windows) = Windows::start(self.tools, &instance, self.app)? {
             background.add(windows, instance.socket(Port::Windows));
@@ -78,6 +107,7 @@ impl Machine<'_> {
             hold: hold.as_ref().map(Hold::pasta),
         };
         let mut podman = self.podman(walls, &ports);
+        let has_card = card.is_some();
         if let Some(card) = card {
             card.describe(&instance.card())?;
             podman.args(card.options(&instance.card()));
@@ -92,6 +122,8 @@ impl Machine<'_> {
             .args([&root.folder, &program])
             .args(["guest", &format!("{}:{}", self.person.uid, self.person.gid)])
             .arg(Port::list(&ports))
+            // Whether the app asks for the card or not.
+            .args(has_card.then_some("--device=dri"))
             .args(arguments)
             .spawn()
             .into_diagnostic()

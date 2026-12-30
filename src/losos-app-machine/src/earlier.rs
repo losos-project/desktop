@@ -48,6 +48,11 @@ impl<'a> Earlier<'a> {
     /// if it could; this start has files or arguments, or comes from a
     /// terminal, and the app would hand them to the one nobody sees.
     pub fn end_waiting(&self) {
+        if self.launchers.is_empty() {
+            // One that was killed left it, and what asks the person would
+            // take this app for one they have not opened.
+            let _ = std::fs::remove_file(self.person.waiting(self.app));
+        }
         if !self.waits {
             return;
         }
@@ -90,7 +95,6 @@ mod tests {
     use std::process::Command;
 
     use super::*;
-    use crate::permissions::Permissions;
 
     #[test]
     fn one_that_waits_makes_room_and_one_that_is_open_stays() {
@@ -102,14 +106,13 @@ mod tests {
             runtime: folder.path().join("run"),
         };
         let app = AppId::parse("org.gimp.GIMP").unwrap();
-        let text = String::new();
-        let made = Instance::create(&person, &app, &Permissions { text }).unwrap();
+        let made = Instance::create(&person, &app).unwrap();
         assert!(Earlier::of(&person, &app).refuse().is_ok());
         // The same folders, for a launcher that is another program.
         let mut launcher = Command::new("sleep").arg("60").spawn().unwrap();
         let id = launcher.id().to_string();
-        let other = person.runtime.join(".flatpak").join(id);
-        std::fs::rename(made.info().parent().unwrap(), &other).unwrap();
+        let other = made.folder().with_file_name(id);
+        std::fs::rename(made.folder(), &other).unwrap();
 
         let earlier = Earlier::of(&person, &app);
         assert!(earlier.refuse().is_err());
@@ -123,5 +126,9 @@ mod tests {
         Earlier::of(&person, &app).end_waiting();
         assert!(!ended.join().unwrap().success());
         assert!(!other.exists());
+
+        std::fs::write(&waiting, "").unwrap();
+        Earlier::of(&person, &app).end_waiting();
+        assert!(!waiting.exists());
     }
 }
