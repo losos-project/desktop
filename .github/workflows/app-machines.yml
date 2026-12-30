@@ -12,6 +12,7 @@ on:
       - nixos/modules/flathub-catalogue.nix
       - nixos/modules/flatpak.nix
       - nixos/modules/flatpak-apps.nix
+      - nixos/modules/flatpak-leave-archive.sh
       - nixos/modules/flatpak-leave-machine.sh
       - nixos/modules/flatpak-sound*
       - nixos/tests/flatpak-*.nix

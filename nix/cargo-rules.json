@@ -1779,9 +1779,6 @@
     "src/losos-machine/src/names.rs": {
       "constant": 4
     },
-    "src/losos-machine/src/store.rs": {
-      "long-doc-comment": 1
-    },
     "src/losos-machine/src/xml/board.rs": {
       "constant": 2
     },
