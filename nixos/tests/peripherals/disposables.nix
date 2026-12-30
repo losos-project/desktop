@@ -38,8 +38,13 @@
       # A camera of the test's own on the dummy controller, red all over.
       machine.succeed("modprobe dummy_hcd")
       machine.succeed("modprobe raw_gadget")
-      machine.succeed("systemd-run --unit camera python3 ${../uvc-camera.py}")
-      wait(lambda ds: any(d["route"] == "camera" and d["attached"] for d in ds), "the camera")
+      # Plugged in twice: the kernel may configure the first one before the
+      # router holds the new controller's port, and never the second.
+      for _ in range(2):
+          machine.execute("systemctl stop camera")
+          wait(lambda ds: not any(d["route"] == "camera" for d in ds), "no camera")
+          machine.succeed("systemd-run --unit camera python3 ${../uvc-camera.py}")
+          wait(lambda ds: any(d["route"] == "camera" and d["attached"] for d in ds), "the camera")
       dom = f"$({virsh} list --name | grep '^disposable-')"
       machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A camera&apos;s disposable machine</title>\"")
       # The host's camera, named for the camera, from the machine.

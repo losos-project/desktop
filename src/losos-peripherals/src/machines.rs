@@ -26,7 +26,7 @@ fn manage<T>(what: impl FnOnce(&Machines) -> Asked<T>) -> io::Result<T> {
 }
 
 /// A device on one of the host's own ports, as libvirt passes it through:
-/// QEMU opens it through usbfs and the machine configures it.
+/// QEMU opens it through usbfs, configured already (`ports::configure`).
 #[must_use]
 pub fn hostdev(device: &Device) -> String {
     format!(

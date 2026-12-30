@@ -8,10 +8,10 @@
 //! the router claims every port of every hub the host has
 //! (`USBDEVFS_CLAIM_PORT`): the kernel still enumerates what is plugged in,
 //! reading its descriptors, but leaves it unconfigured, with no interfaces
-//! and no drivers, for the router to hand to a machine as it is, which
-//! configures it through usbfs with no host driver binding (an owned
-//! device's interfaces take none), or to give back to the kernel with its
-//! port when the host keeps it. The claims are held by open
+//! and no drivers. The router then configures it: for a machine with its
+//! port still claimed, so that no host driver binds (an owned device's
+//! interfaces take none), or with its port given back to the kernel when
+//! the host keeps it. The claims are held by open
 //! files, so if the router stops they go with it and the ports behave as
 //! they did without it.
 //!
