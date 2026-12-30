@@ -43,6 +43,14 @@ cached until something in it changes. The other jobs unpack it into
 `/nix/store` and open about ten apps each, three at a time. Every opening has
 an empty account and a new session.
 
+The jobs run in a container, and `tools/app-trial/computer` gives it what a
+LosOS PC has and apps need: shared mounts, a folder for X11's sockets, the
+system bus, `/dev/net/tun` and systemd-resolved's address.
+
+Before the other jobs start, one opens GNOME Calculator. If it doesn't open,
+the run stops. A job in which no app opens fails too, and its results are
+left out, since the fault is then not the apps'.
+
 The hardened runtimes are made in place, from Flathub's and the same parts as
 `losos-flatpak-mirror` adds, so a change to them is tested before it is
 published.
