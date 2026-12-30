@@ -1,6 +1,6 @@
 //! An app's connection to the session bus, inside the machine.
 
-use std::io::{BufReader, Read, Result, Write};
+use std::io::{BufReader, ErrorKind, Read, Result, Write};
 use std::net::Shutdown;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
@@ -25,7 +25,10 @@ pub struct Session<'a, D> {
     pub auth: Auth,
     pub name: OnceLock<BusName<'static>>,
     pub writing: Mutex<()>,
+    /// The app's connection to Flatpak's portal, from its first call.
     pub portal: OnceLock<Client>,
+    /// Held while that is made. Whether the app is gone.
+    gone: Mutex<bool>,
 }
 
 impl<'a, D> Session<'a, D> {
@@ -37,6 +40,7 @@ impl<'a, D> Session<'a, D> {
             name: OnceLock::new(),
             writing: Mutex::new(()),
             portal: OnceLock::new(),
+            gone: Mutex::new(false),
         }
     }
 
@@ -100,16 +104,14 @@ impl<D: Fn() -> Result<S> + Sync, S: Read> Session<'_, D> {
     /// Until either side ends; `end` then has the bus's side end too.
     pub fn run(&self, from_bus: impl Read + Send, to_bus: impl Write, end: impl FnOnce()) {
         thread::scope(|scope| {
-            let (ready, wait) = std::sync::mpsc::channel();
-            self.start_portal(scope, ready);
             scope.spawn(|| {
                 let _ = self.to_app(BufReader::new(from_bus));
                 let _ = self.app.shutdown(Shutdown::Write);
             });
-            let _ = wait.recv();
             let _ = self.to_bus(to_bus, |message, files| {
-                scope.spawn(move || portal::keep(self, &message, files));
+                scope.spawn(move || portal::keep(self, scope, &message, files));
             });
+            *self.gone.lock().unwrap_or_else(PoisonError::into_inner) = true;
             if let Some(client) = self.portal.get() {
                 client.end();
             }
@@ -117,27 +119,19 @@ impl<D: Fn() -> Result<S> + Sync, S: Read> Session<'_, D> {
         });
     }
 
-    fn start_portal<'s>(
-        &'s self,
-        scope: &'s thread::Scope<'s, '_>,
-        ready: std::sync::mpsc::Sender<()>,
-    ) {
-        if self.portal.get().is_some() {
-            let _ = ready.send(());
-            scope.spawn(|| self.portal.get().expect("already connected").receive(self));
-            return;
+    /// The portal, which most connections never ask for anything.
+    pub fn portal<'s>(&'s self, scope: &'s thread::Scope<'s, '_>) -> Result<&'s Client> {
+        let gone = self.gone.lock().unwrap_or_else(PoisonError::into_inner);
+        if *gone {
+            return Err(ErrorKind::NotConnected.into());
         }
-        scope.spawn(move || match Client::connect() {
-            Ok(client) => {
-                let _ = self.portal.set(client);
-                let _ = ready.send(());
-                self.portal.get().expect("just set").receive(self);
-            }
-            Err(error) => {
-                tracing::warn!(%error, "the app cannot start sandboxed programs of its own");
-                let _ = ready.send(());
-            }
-        });
+        if let Some(client) = self.portal.get() {
+            return Ok(client);
+        }
+        let client = Client::connect(self.app)?;
+        let client = self.portal.get_or_init(|| client);
+        scope.spawn(|| client.receive(self));
+        Ok(client)
     }
 
     fn to_app(&self, mut from: impl Read) -> Result<()> {
