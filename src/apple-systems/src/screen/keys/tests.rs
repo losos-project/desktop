@@ -1,4 +1,4 @@
-use super::Key;
+use super::*;
 
 #[test]
 fn numbers_keys_as_usb_does() {
@@ -15,4 +15,11 @@ fn numbers_keys_as_usb_does() {
         assert_eq!(Key::number(code), Some(number));
     }
     assert_eq!(Key::number(300), None);
+}
+
+#[test]
+fn the_apple_tvs_remote_is_on_the_keyboard() {
+    assert_eq!(Key::button(28), Some(Remote::Select));
+    assert_eq!(Key::button(1), Some(Remote::Back));
+    assert_eq!(Key::button(30), None);
 }

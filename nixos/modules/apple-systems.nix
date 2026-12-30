@@ -1,6 +1,6 @@
-# iOS, iPadOS and watchOS app support (docs/apple-systems.md): Apple's
-# systems for a person who downloads one, run without a virtual machine by
-# their own units. Nothing of Apple's is in the image.
+# App support for iOS, iPadOS, watchOS, tvOS and HomeView
+# (docs/apple-systems.md): Apple's systems for a person who downloads one, run
+# without a virtual machine by their own units. Nothing of Apple's is in the image.
 {
   lib,
   pkgs,

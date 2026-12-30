@@ -1,6 +1,9 @@
 # What stands in for a system of Apple's in the tests (program.c): the folder
 # that app support keeps one in, with a program of our own as its first.
-{ pkgs }:
+{
+  pkgs,
+  device ? "iPhone14,7",
+}:
 
 let
   cc = pkgs.pkgsCross.aarch64-multiplatform.stdenv.cc;
@@ -25,5 +28,5 @@ pkgs.runCommand "apple-systems-test-program"
     ${cc.targetPrefix}ld -T ${./program.ld} program.o -o program.elf
     ${cc.targetPrefix}objcopy -O binary program.elf program
     mkdir $out
-    python3 ${./root.py} program $out/root
+    python3 ${./root.py} program $out/root ${device}
   ''
