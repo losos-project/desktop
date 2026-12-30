@@ -4688,6 +4688,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-flatpak-check"
+version = "0.1.0"
+dependencies = [
+ "miette",
+ "object",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-focus"
 version = "0.1.0"
 dependencies = [
