@@ -1,108 +1,80 @@
-//! The storage pool: where templates, CDs and machines' disks are kept.
+//! Where templates, CDs and machines' disks are kept.
 
 use std::{fs::File, path::Path};
 
-use losos_libvirt::{Connection, ErrorCode, Pool, Sparse, Volume};
+use losos_machines::Keeper;
 use miette::{IntoDiagnostic, WrapErr};
 use tracing::info;
 
-use crate::{DiskFormat, Names, VolumeXml};
+use crate::DiskFormat;
 
-/// The pool machines use, on one connection.
+/// The machines' disks, which the keeper has: root's, and never opened by
+/// who asks for them.
 pub struct Store<'a> {
-    pub connection: &'a Connection,
-    pool: Pool,
+    keeper: &'a Keeper,
 }
 
 impl<'a> Store<'a> {
-    /// Open the pool machines are kept in.
-    ///
-    /// # Errors
-    /// The pool does not exist, or the daemon refuses.
-    pub fn open(connection: &'a Connection) -> miette::Result<Self> {
-        let pool = connection
-            .lookup_pool_by_name(Names::POOL)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("cannot open the {} storage pool", Names::POOL))?;
-        Ok(Self { connection, pool })
+    /// The disks this keeper has.
+    #[must_use]
+    pub fn of(keeper: &'a Keeper) -> Self {
+        Self { keeper }
     }
 
-    /// The volume called `name`, if the pool has one.
+    /// Whether there is a disk called `name`.
     ///
     /// # Errors
-    /// The daemon refuses.
-    pub fn find(&self, name: &str) -> miette::Result<Option<Volume>> {
-        match self.connection.lookup_volume_by_name(&self.pool, name) {
-            Ok(volume) => Ok(Some(volume)),
-            Err(error) if error.is(ErrorCode::NoStorageVol) => Ok(None),
-            Err(error) => Err(error).into_diagnostic(),
-        }
+    /// The keeper refuses.
+    pub fn has(&self, name: &str) -> miette::Result<bool> {
+        let disks = self.keeper.disks().into_diagnostic()?;
+        Ok(disks.iter().any(|(disk, _)| disk == name))
     }
 
-    /// Make a volume from its XML.
+    /// Make a disk of `bytes`, which reads what is not written to it from the
+    /// disk `under`, in its format, or is empty without one.
     ///
     /// # Errors
-    /// The daemon refuses.
-    pub fn create(&self, xml: &str) -> miette::Result<Volume> {
-        self.connection
-            .create_volume(&self.pool, xml)
-            .into_diagnostic()
-            .wrap_err("cannot make a volume")
-    }
-
-    /// Delete `volume`.
-    ///
-    /// # Errors
-    /// The daemon refuses.
-    pub fn delete(&self, volume: &Volume) -> miette::Result<()> {
-        self.connection
-            .delete_volume(volume)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("cannot delete the volume {}", volume.name))
-    }
-
-    /// Make a volume of the image's own length and format, and upload the
-    /// image into it byte for byte: libvirt has no "import this file" for a
-    /// pool, and uploading is what lets a daemon running as another user own
-    /// the result without reading the user's files. Holes in an image stay
-    /// holes in the pool.
-    ///
-    /// The volume is made first and handed back with the upload's outcome, so
-    /// a caller can take it back when the upload fails.
-    ///
-    /// # Errors
-    /// The volume cannot be made, the image cannot be read, or the daemon
-    /// refuses.
-    pub fn upload(
+    /// The keeper refuses.
+    pub fn create(
         &self,
         name: &str,
-        image: &Path,
-        size: u64,
-        format: DiskFormat,
-    ) -> miette::Result<(Volume, miette::Result<()>)> {
-        let volume = self.create(&VolumeXml::plain(name, size, format))?;
-        let sent = File::open(image)
+        bytes: u64,
+        under: Option<(&str, DiskFormat)>,
+    ) -> miette::Result<()> {
+        self.keeper
+            .create_disk(
+                name,
+                bytes,
+                under.map(|(disk, format)| (disk, format.name())),
+            )
             .into_diagnostic()
-            .wrap_err_with(|| format!("cannot open {}", image.display()))
-            .and_then(|mut file| {
-                info!("upload {}", image.display());
-                self.connection
-                    .upload_volume(&volume, &mut file, Sparse::Yes)
-                    .into_diagnostic()
-                    .wrap_err_with(|| format!("cannot upload {}", image.display()))
-            });
-        Ok((volume, sent))
+            .wrap_err_with(|| format!("cannot make the disk {name}"))
     }
 
-    /// Make libvirt look at the pool again: a volume's size and format are
-    /// what its first bytes say, and libvirt reads them only then.
+    /// Copy `image` in as the disk `name`, byte for byte. It is opened here,
+    /// as whoever asks: the keeper reads no file of its own finding.
     ///
     /// # Errors
-    /// The daemon refuses.
-    pub fn refresh(&self) -> miette::Result<()> {
-        self.connection
-            .refresh_pool(&self.pool)
+    /// The image cannot be read, or the keeper refuses.
+    pub fn import(&self, name: &str, image: &Path) -> miette::Result<()> {
+        let file = File::open(image)
             .into_diagnostic()
-            .wrap_err("cannot refresh the storage pool")
+            .wrap_err_with(|| format!("cannot open {}", image.display()))?;
+        info!("copy {}", image.display());
+        self.keeper
+            .import_disk(name, &file)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("cannot copy {}", image.display()))
+    }
+
+    /// Delete the disk `name`.
+    ///
+    /// # Errors
+    /// The keeper refuses.
+    pub fn delete(&self, name: &str) -> miette::Result<()> {
+        self.keeper
+            .delete_disk(name)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("cannot delete the disk {name}"))
     }
 }

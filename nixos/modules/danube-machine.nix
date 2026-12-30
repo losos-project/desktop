@@ -51,31 +51,40 @@ in
     service = true;
   };
 
-  # The machine's provisioning CD, attached to its definition once. It rides
-  # no boot but the first (cloud-init runs user-data once per instance-id),
-  # but it stays attached, the way an installer machine keeps its CD.
+  # The machine's provisioning CD, in its definition. It rides no boot but
+  # the first (cloud-init runs user-data once per instance-id), but it stays,
+  # the way an installer machine keeps its CD. An update that brings another
+  # CD takes the one before away, and the machine would not start without it.
   systemd.services.losos-danube-cd = {
     description = "Give the Danube machine its provisioning CD";
     wantedBy = [ "multi-user.target" ];
     requires = [ "losos-system-machines.service" ];
     after = [ "losos-system-machines.service" ];
     path = [
-      config.virtualisation.libvirtd.package
+      config.systemd.package
       pkgs.coreutils
-      pkgs.gnugrep
+      pkgs.gnused
     ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
     };
     script = ''
-      virsh -q dominfo ${machine} >/dev/null 2>&1 || exit 0
-      if virsh -q dumpxml ${machine} 2>/dev/null | grep -q losos-danube-cd; then
-        exit 0
-      fi
-      virsh attach-disk ${machine} ${cd} sdb --type cdrom --sourcetype file \
-        --mode readonly --config
+      file=/var/lib/losos-machine-definitions/${machine}/machine.xml
+      [ -e "$file" ] || exit 0
+      before=$(cat "$file")
+      case $before in
+        *losos-danube-cd.iso*)
+          after=$(sed 's|/nix/store/[^/]*-losos-danube-cd\.iso|${cd}|' <<< "$before")
+          ;;
+        *)
+          disk="<disk type='file' device='cdrom'><driver name='qemu' type='raw'/>"
+          disk+="<source file='${cd}'/><target dev='sdb' bus='sata'/><readonly/></disk>"
+          after=$(sed "s|</devices>|$disk</devices>|" <<< "$before")
+          ;;
+      esac
+      [ "$after" = "$before" ] || busctl call --quiet org.losos.Machines \
+        /org/losos/Machines org.losos.Machines Define s "$after"
     '';
   };
 
