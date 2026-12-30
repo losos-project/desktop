@@ -184,6 +184,10 @@ working part.
   open file cannot cross into a machine. Apps leave the old Flatpak machine
   by themselves only for administrators, because anyone else would get an
   unexpected password dialog.
+- [Folders for Flatpak apps](flatpak-folders.md). The question has been seen
+  with the GTK portal backend itself, not yet drawn by the portal machine on a
+  real PC. An app cannot hand a file from such a folder to a portal. The
+  screen, the graphics card, the network and PulseAudio have no question.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only
   been read. The Linux tools CD's `setup.sh` has not run in any distribution.

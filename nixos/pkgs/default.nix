@@ -91,6 +91,8 @@ in
   # Focus mode: background work waits while a game or an editor runs
   # (docs/focus-mode.md).
   losos-focus = callWithMold ./losos-focus.nix { };
+  # A person's folders as Flatpak apps see them (docs/flatpak-folders.md).
+  losos-folders = callWithMold ./losos-folders.nix { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };

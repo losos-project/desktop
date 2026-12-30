@@ -48,6 +48,7 @@ in
 {
   imports = [
     ./flathub-catalogue.nix
+    ./flatpak-folders.nix
     ./flatpak-sandbox.nix
   ];
 

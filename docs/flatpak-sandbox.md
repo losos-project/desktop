@@ -66,8 +66,10 @@ reads that folder only here: the patch adds it, below the overrides of the
 computer and of the person.
 
 - **Files.** No app sees your files, whatever it asks for. It has files you
-  open with it or pick in a file dialog. Its home folder is
-  `~/.var/app/<app>`, so what it writes there stays, out of your way.
+  open with it or pick in a file dialog, and
+  [asks you](flatpak-folders.md) before it opens one of your folders. Its home
+  folder is `~/.var/app/<app>`, so what it writes there stays, out of your
+  way.
 - **The buses.** An app talks to the services its permissions name, and never
   to the whole session or system bus.
 - **Ways out.** `org.freedesktop.Flatpak` starts programs on the host,
