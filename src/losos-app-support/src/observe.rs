@@ -4,7 +4,7 @@ use std::fs;
 
 use crate::{
     choice::Choice, guest::Guest, message::Message, monitor::Monitor, places::Places, room::Room,
-    server::Server, tool::Tool,
+    server::Server, sign::Sign, tool::Tool,
 };
 
 /// The guest's container.
@@ -19,7 +19,9 @@ pub enum Container {
     Up,
     /// Running, but its guest is paused until the disk has room again.
     Full,
-    /// Running, but macOS shows the sign that it cannot start.
+    /// Running, but macOS has not found the disk it starts from yet.
+    Seeking,
+    /// Running, but macOS has not found that disk for too long.
     Stuck,
     /// Running, and the guest's app server answers.
     Ready,
@@ -114,10 +116,12 @@ impl Container {
             Self::Ready
         } else if Monitor(guest).is_out_of_room() {
             Self::Full
-        } else if Monitor(guest).shows_stop_sign() {
-            Self::Stuck
         } else {
-            Self::Up
+            match Sign::on(guest) {
+                Sign::Hidden => Self::Up,
+                Sign::Shown => Self::Seeking,
+                Sign::Stays => Self::Stuck,
+            }
         }
     }
 

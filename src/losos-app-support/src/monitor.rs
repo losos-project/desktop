@@ -25,8 +25,8 @@ impl Monitor {
         self.ask("cont");
     }
 
-    /// Whether macOS shows its sign that it cannot start. It runs on behind
-    /// the sign, so nothing else tells.
+    /// Whether macOS shows its sign that it has no disk to start from. It
+    /// runs on behind the sign, so nothing else tells.
     pub fn shows_stop_sign(&self) -> bool {
         // QEMU writes the picture beside its socket, in memory.
         let look = "shot=/run/shm/losos-$$.ppm; \
