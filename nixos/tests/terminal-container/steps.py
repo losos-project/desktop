@@ -106,7 +106,7 @@ with subtest("a command ends with the shell that waits for it"):
     machine.succeed(f"rm -f {desk}/waits")
     machine.succeed(inside("timeout 20 teller wait; [ $? = 124 ]"))
     machine.succeed(f"test -e {desk}/waits")
-    machine.wait_until_fails("pgrep -f 'sleep 1000'")
+    machine.wait_until_fails("pgrep -x sleep")
 
 with subtest("it ends when nothing runs in it"):
     machine.wait_until_fails(

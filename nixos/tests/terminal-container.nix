@@ -12,7 +12,10 @@
 
   # A server on the network.
   nodes.web = {
-    services.nginx.enable = true;
+    services.nginx = {
+      enable = true;
+      virtualHosts.web = { };
+    };
     networking.firewall.allowedTCPPorts = [ 80 ];
   };
 
@@ -77,7 +80,10 @@
       # The test starts it, once the container was tried without a display.
       systemd.services.cage-tty1.wantedBy = lib.mkForce [ ];
       # A server on the computer, which the container has no way to.
-      services.nginx.enable = true;
+      services.nginx = {
+        enable = true;
+        virtualHosts.localhost = { };
+      };
       hardware.graphics.enable = true;
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
       virtualisation.memorySize = 2048;
