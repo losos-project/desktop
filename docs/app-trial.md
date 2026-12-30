@@ -9,8 +9,8 @@ whole catalogue against the allocator without running anything
 
 ## What counts as opening
 
-An app works if it has a window with something drawn in it for five seconds in
-a row, within a minute of its start. That is all the test sees. It doesn't
+An app works if it has a window with something drawn in it for twenty seconds
+in a row, within a minute of its start. That is all the test sees. It doesn't
 click, sign in or open files.
 
 ## How the cause is found
@@ -68,7 +68,8 @@ off until the repository variable `APP_FIXES` is `on`.
 An app's page says "Works", "Has problems" with the reason, or "Not tested
 yet". Lists have the first two as a small mark. A result counts for the
 version that was opened: after an update the app is "not tested yet" until the
-next run.
+next run. A run that opens a part of the apps keeps the last results of the
+others.
 
 On main, `app-results.yml` publishes the results as the runtime
 `org.losos.AppResults` in [the LosOS remote](flatpak-remote.md), with a branch
