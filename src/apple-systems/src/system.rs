@@ -8,16 +8,19 @@ pub enum System {
     Watchos,
     Tvos,
     Homeview,
+    /// macOS for Macs with Apple's own chips.
+    MacosArm64,
 }
 
 impl System {
-    pub const fn all() -> [Self; 5] {
+    pub const fn all() -> [Self; 6] {
         [
             Self::Ios,
             Self::Ipados,
             Self::Watchos,
             Self::Tvos,
             Self::Homeview,
+            Self::MacosArm64,
         ]
     }
 
@@ -33,6 +36,7 @@ impl System {
             Self::Watchos => "watchOS",
             Self::Tvos => "tvOS",
             Self::Homeview => "HomeView",
+            Self::MacosArm64 => "macOS 27",
         }
     }
 
@@ -44,6 +48,7 @@ impl System {
             Self::Watchos => "watchos",
             Self::Tvos => "tvos",
             Self::Homeview => "homeview",
+            Self::MacosArm64 => "macos-arm64",
         }
     }
 
@@ -55,6 +60,7 @@ impl System {
             Self::Watchos => "watchos-app-support",
             Self::Tvos => "tvos-app-support",
             Self::Homeview => "homeview-app-support",
+            Self::MacosArm64 => "macos-arm64-app-support",
         }
     }
 
@@ -71,12 +77,17 @@ impl System {
             Self::Watchos => "Watch7,1",
             Self::Tvos => "AppleTV14,1",
             Self::Homeview => "HomeAccessory17,1",
+            Self::MacosArm64 => "MacBookAir10,1",
         }
     }
 
     /// Whether it is an iPhone's or an iPad's.
     pub const fn is_ios(self) -> bool {
         matches!(self, Self::Ios | Self::Ipados)
+    }
+
+    pub const fn is_mac(self) -> bool {
+        matches!(self, Self::MacosArm64)
     }
 
     /// Whether iDroid's installer is built for it.
@@ -91,6 +102,7 @@ impl System {
             Self::Ios | Self::Ipados | Self::Watchos => None,
             Self::Tvos => Some((3840, 2160)),
             Self::Homeview => Some((1088, 1088)),
+            Self::MacosArm64 => Some((1920, 1080)),
         }
     }
 
@@ -102,6 +114,7 @@ impl System {
             Self::Watchos => 24,
             Self::Tvos => 26,
             Self::Homeview => 29,
+            Self::MacosArm64 => 65,
         }
     }
 }

@@ -41,6 +41,8 @@ impl Remote {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Input {
     Touch(Touch, f32, f32),
+    /// A mouse, with a bit for each button that is down.
+    Mouse(u32, f32, f32),
     /// The button that turns the screen on and off.
     Side(bool),
     /// A button of the Apple TV's remote.
@@ -49,8 +51,8 @@ pub enum Input {
     Keyboard,
     /// A key of it, by its number on USB keyboards.
     Key(u32, bool),
-    /// A wheel: a watch's crown, or the mouse's.
-    Wheel(f32),
+    /// A wheel: a watch's crown, or the mouse's, up and down and sideways.
+    Wheel(f32, f32),
 }
 
 /// Which of a USB device's sets of keys a key is of.
@@ -81,6 +83,10 @@ impl Input {
                 };
                 Self::record(*b"IDTC", [0, phase, x.to_bits(), y.to_bits()])
             }
+            // The place is the pointer's on the screen, not how far it went.
+            Self::Mouse(buttons, x, y) => {
+                Self::record(*b"IDPT", [buttons, 1, x.to_bits(), y.to_bits()])
+            }
             Self::Side(down) => {
                 Self::record(*b"IDKY", [Usage::Consumer as u32, 0x30, down.into(), 0])
             }
@@ -92,7 +98,9 @@ impl Input {
                 let key = [Self::slot(), Usage::Keyboard as u32, key, down.into()];
                 Self::record(*b"IDKK", key)
             }
-            Self::Wheel(turn) => Self::record(*b"IDCR", [turn.to_bits(), 0, 0, 0]),
+            Self::Wheel(down, right) => {
+                Self::record(*b"IDCR", [down.to_bits(), right.to_bits(), 0, 0])
+            }
             Self::Keyboard => Self::keyboard(),
         }
     }

@@ -45,6 +45,7 @@ impl Firmware {
             System::Watchos => Self::watchos(),
             System::Tvos => Self::tvos(),
             System::Homeview => Self::homeview(),
+            System::MacosArm64 => Self::macos_arm64(),
         }
     }
 
@@ -161,6 +162,32 @@ impl Firmware {
                 Member {
                     name: "141-74088-081.dmg.aea",
                     packed: 7_449_083_904,
+                },
+            ],
+            is_archive: true,
+        }
+    }
+
+    /// 27.2.1 (26B131).
+    const fn macos_arm64() -> Self {
+        Self {
+            url: "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw",
+            members: &[
+                Member {
+                    name: "Firmware/all_flash/DeviceTree.j313ap.im4p",
+                    packed: 43_125,
+                },
+                Member {
+                    name: "141-12233-179.dmg",
+                    packed: 32_865_328,
+                },
+                Member {
+                    name: "141-12293-176.dmg.aea",
+                    packed: 2_415_919_104,
+                },
+                Member {
+                    name: "141-12228-174.dmg.aea",
+                    packed: 11_274_289_152,
                 },
             ],
             is_archive: true,

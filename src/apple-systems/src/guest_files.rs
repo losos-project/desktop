@@ -4,7 +4,10 @@
 
 use std::{ffi::OsStr, fs, io, os::unix::fs::symlink, path::Path};
 
-use crate::{helpers::Helpers, places::Places, system::System, tool::Tool, tv_files::TvFiles};
+use crate::{
+    helpers::Helpers, mac_files::MacFiles, places::Places, system::System, tool::Tool,
+    tv_files::TvFiles,
+};
 
 /// A system's root before it starts.
 pub struct GuestFiles<'a> {
@@ -46,11 +49,11 @@ impl<'a> GuestFiles<'a> {
 
     pub fn place(&self) -> Result<(), String> {
         let root = self.places.root();
-        if self.system.is_ios() {
-            Helpers::find()?.place(&root, Self::placed())?;
-        }
-        if self.system.metal_display().is_some() {
-            TvFiles::new(self.system, &root).place()?;
+        match self.system {
+            System::Ios | System::Ipados => Helpers::find()?.place(&root, Self::placed())?,
+            System::Watchos => {}
+            System::Tvos | System::Homeview => TvFiles::new(self.system, &root).place()?,
+            System::MacosArm64 => MacFiles::new(&root).place()?,
         }
         self.fwprep("job", &[])?;
         if self.system.is_ios() {
