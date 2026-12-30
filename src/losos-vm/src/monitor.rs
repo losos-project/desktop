@@ -101,8 +101,17 @@ impl Monitor {
     /// # Errors
     /// QEMU refuses.
     pub fn power_down(mut self, patience: Duration) -> Result<bool> {
-        let end = Instant::now() + patience;
         self.run("system_powerdown", &json!({}))?;
+        self.ends(patience)
+    }
+
+    /// Waits until its QEMU has ended. False when it has not within
+    /// `patience`.
+    ///
+    /// # Errors
+    /// The monitor is not readable.
+    pub fn ends(mut self, patience: Duration) -> Result<bool> {
+        let end = Instant::now() + patience;
         loop {
             match self.listen(end) {
                 Ok(true) => {}
