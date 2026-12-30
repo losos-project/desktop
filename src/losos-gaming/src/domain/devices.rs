@@ -75,7 +75,7 @@ fn passed_through(devices: &mut String, spec: &Spec) {
             continue;
         };
         // Not managed: gaming.nix's boot unit has the card on vfio-pci
-        // already, and libvirt must not hand it back to a host driver when
+        // already, and the keeper must not hand it back to a host driver when
         // the machine stops.
         let _ = write!(
             devices,
@@ -148,7 +148,7 @@ fn screen(devices: &mut String, spec: &Spec) {
     }
 }
 
-/// `0000:01:00.1` as libvirt's four hex fields.
+/// `0000:01:00.1` as a definition's four hex fields.
 fn split(address: &str) -> Option<(&str, &str, &str, &str)> {
     let (domain, rest) = address.split_once(':')?;
     let (bus, rest) = rest.split_once(':')?;
