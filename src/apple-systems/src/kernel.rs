@@ -1,10 +1,13 @@
 //! Running a system: `ikernel` answers what its programs ask of Apple's
 //! kernel, in QEMU's emulation of their processor.
 
-use std::{os::unix::process::CommandExt as _, process::Command, thread, time::Duration};
+use std::{
+    ffi::OsString, os::unix::process::CommandExt as _, process::Command, thread, time::Duration,
+};
 
 use crate::{
-    guest_files::GuestFiles, installer::Installer, network::Network, places::Places, system::System,
+    graphics::Graphics, guest_files::GuestFiles, installer::Installer, network::Network,
+    places::Places, system::System,
 };
 
 /// A system to run.
@@ -39,7 +42,7 @@ impl Kernel {
         if !places.data().join("disks/disk0s1").exists() {
             self.format(&places)?;
         }
-        if self.0.has_helpers() {
+        if self.0.is_ios() {
             let installer = Installer::of(&places);
             thread::spawn(move || {
                 while installer.locate().is_err() {
@@ -47,18 +50,44 @@ impl Kernel {
                 }
             });
         }
-        let ended = self.command(&places).status();
-        match ended {
+        let mut sandbox = Self::apart(&places);
+        if self.0.metal_display().is_some() {
+            Graphics::allow(&self.0.app(), &mut sandbox);
+            Self::keep_folders(&mut sandbox);
+            let this = std::env::current_exe().map_err(|error| error.to_string())?;
+            sandbox.arg("--").arg(this).args([self.0.key(), "draw"]);
+        } else {
+            sandbox
+                .args(["--", Self::name()])
+                .args(self.options(&places));
+        }
+        self.wait_for(&mut sandbox)
+    }
+
+    /// Runs the system beside its graphics host, in the sandbox of both:
+    /// each has to see the other's process.
+    pub fn draw(&self) -> Result<(), String> {
+        let places = Places::of(self.0);
+        let display = self.0.metal_display().ok_or("it draws without one")?;
+        let graphics = Graphics::new(&places, display);
+        let _host = graphics.start()?;
+        let mut kernel = Command::new(Self::name());
+        graphics.tell(&mut kernel);
+        self.wait_for(kernel.args(self.options(&places)))
+    }
+
+    fn wait_for(&self, program: &mut Command) -> Result<(), String> {
+        match program.status() {
             Ok(status) if status.success() => Ok(()),
             Ok(status) => Err(format!("{} ended: {status}", self.0.name())),
-            Err(error) => Err(format!("bwrap would not run: {error}")),
+            Err(error) => Err(format!("{} would not run: {error}", self.0.name())),
         }
     }
 
     /// The first start's: the system formats its disk itself.
     fn format(&self, places: &Places) -> Result<(), String> {
         let ended = Self::apart(places)
-            .args(["fwprep", "data", "-ikernel"])
+            .args(["--", "fwprep", "data", "-ikernel"])
             .arg(Self::program()?)
             .arg("-root")
             .arg(places.root())
@@ -70,29 +99,33 @@ impl Kernel {
             .ok_or_else(|| format!("{} could not format its disk", self.0.name()))
     }
 
-    fn command(&self, places: &Places) -> Command {
-        let mut command = Self::apart(places);
-        command
-            .args([Self::name(), "--root"])
-            .arg(places.root())
-            .args(["--panel-port", "0", "--panel-socket"])
-            .arg(places.screen())
-            .arg("--audio-socket")
-            .arg(places.socket("sound"))
-            .arg("--battery-socket")
-            .arg(places.socket("battery"));
+    /// What `ikernel` is told, the system's first program last.
+    fn options(&self, places: &Places) -> Vec<OsString> {
+        let mut options: Vec<OsString> = vec![
+            "--root".into(),
+            places.root().into(),
+            "--panel-port".into(),
+            "0".into(),
+            "--panel-socket".into(),
+            places.screen().into(),
+            "--audio-socket".into(),
+            places.socket("sound").into(),
+            "--battery-socket".into(),
+            places.socket("battery").into(),
+        ];
+        let mut add = |more: &[&str]| options.extend(more.iter().map(OsString::from));
         if self.0 == System::Ios {
             // The same layout as the iPhone's own three times finer picture,
             // for less than half the work.
-            command.args(["--phone-display", "780x1688@2"]);
+            add(&["--phone-display", "780x1688@2"]);
         }
-        if self.0.has_helpers() {
+        if self.0.is_ios() {
             // Drawn without a graphics card, going Home can otherwise end
             // the system's screen (iDroid's Kernel.java).
-            command.args(["--system-env", "CA_DISABLE_ASYNCHRONOUS=1"]);
+            add(&["--system-env", "CA_DISABLE_ASYNCHRONOUS=1"]);
         }
-        command.args(["--refresh", "60", "/sbin/launchd"]);
-        command
+        add(&["--refresh", "60", "/sbin/launchd"]);
+        options
     }
 
     /// `ikernel` runs the system's programs in processes of this person's,
@@ -112,8 +145,17 @@ impl Kernel {
         for folder in [places.data(), runtime.as_path()] {
             bwrap.arg("--bind").arg(folder).arg(folder);
         }
-        bwrap.arg("--chdir").arg(places.data()).arg("--");
+        bwrap.arg("--chdir").arg(places.data());
         bwrap
+    }
+
+    /// Tells this program in a sandbox where the person's folders are.
+    fn keep_folders(sandbox: &mut Command) {
+        for name in ["HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"] {
+            if let Some(folder) = std::env::var_os(name) {
+                sandbox.args(["--setenv", name]).arg(folder);
+            }
+        }
     }
 
     /// Where the kernel program is, for `fwprep`, which does not look.

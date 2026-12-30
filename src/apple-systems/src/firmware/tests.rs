@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn every_system_downloads_from_apple_and_fits_its_room() {
-    for system in [System::Ios, System::Ipados, System::Watchos] {
+    for system in System::all() {
         let firmware = Firmware::of(system);
         assert!(firmware.url.starts_with("https://updates.cdn-apple.com/"));
         assert!(firmware.bytes() < system.gigabytes() * 1_000_000_000);

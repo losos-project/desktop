@@ -2,14 +2,9 @@
 //! it is put in place before every start, so that it always is of this
 //! program's version.
 
-use std::{
-    ffi::OsStr,
-    fs, io,
-    os::unix::fs::{PermissionsExt as _, symlink},
-    path::{Path, PathBuf},
-};
+use std::{ffi::OsStr, fs, io, os::unix::fs::symlink, path::Path};
 
-use crate::{places::Places, system::System, tool::Tool};
+use crate::{helpers::Helpers, places::Places, system::System, tool::Tool, tv_files::TvFiles};
 
 /// A system's root before it starts.
 pub struct GuestFiles<'a> {
@@ -51,22 +46,19 @@ impl<'a> GuestFiles<'a> {
 
     pub fn place(&self) -> Result<(), String> {
         let root = self.places.root();
-        if self.system.has_helpers() {
-            let helpers = PathBuf::from(
-                std::env::var_os("APPLE_SYSTEMS_GUEST").ok_or("APPLE_SYSTEMS_GUEST is not set")?,
-            );
-            for (from, to) in Self::placed() {
-                Self::copy(&helpers.join(from), &root.join(to))
-                    .map_err(|error| format!("{from}: {error}"))?;
-            }
+        if self.system.is_ios() {
+            Helpers::find()?.place(&root, Self::placed())?;
+        }
+        if self.system.metal_display().is_some() {
+            TvFiles::new(self.system, &root).place()?;
         }
         self.fwprep("job", &[])?;
-        if self.system.has_helpers() {
+        if self.system.is_ios() {
             Self::shallow(&root).map_err(|error| error.to_string())?;
         }
         Self::time_zone(&root).map_err(|error| error.to_string())?;
         self.registry()?;
-        if self.system.has_helpers() {
+        if self.system.is_ios() {
             self.region()?;
         }
         Ok(())
@@ -111,38 +103,6 @@ impl<'a> GuestFiles<'a> {
                 matches!(name.len(), 2 | 3) && name.bytes().all(|b| b.is_ascii_lowercase())
             })
             .unwrap_or("en")
-    }
-
-    /// Copies a folder's files over the ones there. Each is written beside
-    /// its place first, so that one cut short is never half there.
-    fn copy(from: &Path, to: &Path) -> io::Result<()> {
-        fs::create_dir_all(to)?;
-        for entry in fs::read_dir(from)? {
-            let entry = entry?;
-            let place = to.join(entry.file_name());
-            if entry.file_type()?.is_dir() {
-                Self::copy(&entry.path(), &place)?;
-                continue;
-            }
-            let mut name = entry.file_name();
-            name.push(".new");
-            let new = to.join(name);
-            let bytes = fs::read(entry.path())?;
-            fs::write(&new, &bytes)?;
-            let mode = if Self::is_program(&bytes) {
-                0o755
-            } else {
-                0o644
-            };
-            fs::set_permissions(&new, fs::Permissions::from_mode(mode))?;
-            fs::rename(&new, &place)?;
-        }
-        Ok(())
-    }
-
-    /// Whether a file is Mach-O, for one processor or several.
-    fn is_program(bytes: &[u8]) -> bool {
-        bytes.starts_with(&[0xCF, 0xFA, 0xED, 0xFE]) || bytes.starts_with(&[0xCA, 0xFE, 0xBA, 0xBE])
     }
 
     fn shallow(root: &Path) -> io::Result<()> {

@@ -1,5 +1,5 @@
-//! What is asked of iDroid's helper inside iOS and iPadOS: to install an
-//! app, to open an address and to say where the device is.
+//! What is asked of iDroid's helper inside iOS, iPadOS and tvOS: to
+//! install an app, to open an address and to say where the device is.
 
 use std::{
     fs,
@@ -63,7 +63,7 @@ impl Installer {
 
     fn is_there(&self, system: System) -> Result<(), String> {
         let name = system.name();
-        if !system.has_helpers() {
+        if !system.has_installer() {
             return Err(format!("{name} has no installer of its own"));
         }
         UnixStream::connect(&self.socket)

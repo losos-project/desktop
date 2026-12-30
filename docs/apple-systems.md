@@ -1,9 +1,9 @@
-# iOS, iPadOS and watchOS app support
+# iOS, iPadOS, watchOS, tvOS and HomeView app support
 
-iOS, iPadOS and watchOS app support runs those systems on this desktop. Each
-is an app in the app grid, `org.derisk.ios`, `org.derisk.ipados` and
-`org.derisk.watchos`, and its screen opens in one window. There is no virtual
-machine: the systems' own programs run as programs of this computer's.
+App support runs iOS, iPadOS, watchOS, tvOS and HomeView on this desktop. Each
+is an app in the app grid, from `org.derisk.ios` to `org.derisk.homeview`, and
+its screen opens in one window. There is no virtual machine: the systems' own
+programs run as programs of this computer's.
 
 > [!IMPORTANT]
 > Apple's licence lets these systems run only on Apple's own devices, so
@@ -20,6 +20,8 @@ GPL-3.0-or-later. iDroid runs the same systems on arm64 Android phones.
 | iOS | 27.2.1 | iPhone 14 | 10.8 GB | 22 GB |
 | iPadOS | 27.2.1 | iPad mini (6th generation) | 10.5 GB | about as iOS |
 | watchOS | 27.2 | Apple Watch Series 9 | 5 GB | not measured |
+| tvOS | 27.3 | Apple TV 4K (3rd generation) | 5 GB | 14 GB, as iDroid measured it |
+| HomeView | 27.3 | HomeView, the tabletop model | 7.4 GB | 14 GB, as iDroid measured it |
 
 ## The first time
 
@@ -30,11 +32,13 @@ through `ios-app-support setup`. The unit goes on while no window is open:
    anyway** or **Cancel**. The answer is kept in
    `~/.local/state/ios-app-support`, so it asks once. A computer whose
    firmware says Apple made it is not asked.
-2. It checks that there is room: 40 GB for iOS and iPadOS, 24 GB for watchOS.
+2. It checks that there is room: 40 GB for iOS and iPadOS, 24 GB for watchOS,
+   26 GB for tvOS and 29 GB for HomeView.
    The most iOS took was 33 GB, before its download was removed.
 3. It downloads from `updates.cdn-apple.com` the files it needs of the
    device's firmware, not the whole archive, and checks each against the
    archive's checksum. A download that was cut off goes on where it stopped.
+   tvOS is one file, which `fwprep` checks block by block as it unpacks it.
 4. `fwprep` decrypts them with the key Apple publishes for each file, and
    unpacks the system to `~/.local/share/ios-app-support/root`.
 
@@ -62,16 +66,40 @@ run without pointer authentication, which QEMU has no per-process keys for.
 | `apple-systems` | The setup, the units' work and the window | `src/apple-systems` |
 | `ikernel` | Answers the system's calls to its kernel | iDroid, with the patch |
 | `fwprep` | Unpacks the firmware and describes the device's hardware | iDroid, with the patch |
-| `idroid-daemon`, the hooks | Install apps and set the region inside iOS and iPadOS | iDroid's release |
+| `gpu-host` | Draws for tvOS and HomeView | iDroid, with [reims-vgpu](https://github.com/steelbrain/reims-vgpu) |
+| `idroid-daemon`, the hooks | Install apps inside iOS, iPadOS and tvOS, and set the region of the first two | iDroid's release |
 
-The picture is drawn by the processor, and goes to the window through a
-socket in the person's runtime folder. The mouse is a finger there, and the
-keyboard a keyboard.
+The picture goes to the window through a socket in the person's runtime
+folder. The mouse is a finger there, and the keyboard a keyboard. On tvOS the
+window is the touch surface of the remote, and the keyboard its buttons:
+
+| Key | Button |
+| --- | ------ |
+| Arrows | Move |
+| Enter | Select |
+| Escape | Back |
+| Home | TV |
+| Space | Play and pause |
+
+## The graphics card
+
+iOS, iPadOS and watchOS can draw with the processor alone, and do. tvOS and
+HomeView draw with Metal, Apple's interface to its graphics chips. A driver
+inside the system passes what they ask on to `gpu-host`, a program beside the
+system, which translates the shaders and carries the work out with Vulkan on
+this computer's graphics card. The changes that iDroid makes to reims-vgpu and
+its shader translator, metal2vulkan, are applied when the image is built
+(`nixos/pkgs/apple-systems/graphics.nix`).
+
+A computer without a card draws with the processor, through Mesa's lavapipe,
+and so does one whose person switched the card off for the app in
+**Settings > Graphics card**, or whose driver lacks something Metal needs.
 
 ## What it can reach
 
 The system runs in a sandbox made by bubblewrap. It sees its own folder and
-`/nix/store`, and none of the person's files. Its network is its own, made by
+`/nix/store`, and none of the person's files. tvOS and HomeView also see the
+graphics card. Its network is its own, made by
 [pasta](https://passt.top/): it reaches the internet, but not the services on
 this computer's 127.0.0.1. Closing the window leaves the system running, and
 **Stop** ends it.
@@ -90,7 +118,9 @@ inside the system, and nothing of it is sent to Apple as proof of anything.
   SideStore look for the device they run on.
 - **Links:** `ios-app-support open-url URL` opens one in the system.
 
-watchOS has none of these, because iDroid builds no helpers for it.
+tvOS has the installer, the links, developer mode and the loopback address.
+watchOS and HomeView have developer mode and the loopback address alone,
+because iDroid builds no helpers for them.
 
 ## What does not run
 
@@ -99,5 +129,5 @@ watchOS has none of these, because iDroid builds no helpers for it.
 - **Apps that ask Apple whether the device is real**, with App Attest or
   DeviceCheck. Many banks' apps do. The answer is signed by Apple with a key
   in the device's chip, and LosOS doesn't try to get around it.
-- **tvOS, HomeView and macOS 27.** They need a graphics card, and iDroid's
-  program for that runs on Android only. visionOS is not in iDroid.
+- **macOS 27 for Apple silicon.** iDroid runs it, and LosOS does not yet.
+  visionOS is not in iDroid.

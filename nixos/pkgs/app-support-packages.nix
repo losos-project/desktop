@@ -36,7 +36,7 @@
   puredarwin-apps = callWithMold ./puredarwin-apps.nix { };
   puredarwin-predeploy = final.callPackage ./puredarwin-predeploy.nix { };
   macos-app-support = final.callPackage ./macos-app-support.nix { };
-  # iOS, iPadOS and watchOS (apple-systems.nix), without a virtual machine.
+  # Apple's other systems (apple-systems.nix), without a virtual machine.
   apple-systems = callWithMold ./apple-systems { };
   # Android app support (android-apps.nix): a virtual Pixel of each
   # person's own and its apps as windows. scrcpy and the emulator's sandbox
