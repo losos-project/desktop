@@ -1,9 +1,9 @@
 # The desktop as a host of libvirt's machines (libvirt.nix), for flake.nix's
 # checks.
-{ pkgs }:
+{ pkgs, common }:
 
 let
-  run = pkgs.testers.runNixOSTest;
+  run = import ./run.nix { inherit pkgs common; };
 in
 {
   # losos-machine makes a machine from the guest template, which boots, lists
