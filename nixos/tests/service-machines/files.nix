@@ -3,10 +3,11 @@
 ''
   import json
 
-  # Has the files machine's QEMU do it, as src/losos-vm has it plug things in.
+  # Has the files machine's QEMU do it, as src/losos-vm has it plug things in,
+  # once it listens: its unit is up a moment before that.
   def monitor(*commands):
       said = "\n".join(json.dumps({"execute": c, "arguments": a}) for c, a in (("qmp_capabilities", {}), *commands))
-      out = host.succeed(f"(echo '{said}'; sleep 2) | socat -t 5 - UNIX-CONNECT:/run/losos-vm/sys-files/monitor.sock")
+      out = host.succeed(f"(echo '{said}'; sleep 2) | socat -t 5 - UNIX-CONNECT:/run/losos-vm/sys-files/monitor.sock,retry=100,interval=0.1")
       assert '"error"' not in out, out
 
   def plug(n):
