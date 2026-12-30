@@ -31,17 +31,11 @@ let
   stateDir = "/var/lib/losos-vpn";
   tunnel = "${stateDir}/tunnel.conf";
 
-  # Plain bridges: the network machine and sys-vpn hold every address on
-  # them, and no dnsmasq, since sys-vpn's addresses are fixed.
-  bridge =
-    net:
-    pkgs.writeText "${net.bridge}.xml" ''
-      <network>
-        <name>${net.bridge}</name>
-        <bridge name='${net.bridge}' stp='off' delay='0'/>
-        <dns enable='no'/>
-      </network>
-    '';
+  libvirtNetwork = import ./libvirt-bridge.nix { inherit pkgs; };
+  bridges = [
+    "losos-bridge-${inside.bridge}.service"
+    "losos-bridge-${uplink.bridge}.service"
+  ];
 
   # Every unit runs only while a VPN is set, stops with the target, and
   # starts again with it.
@@ -78,10 +72,13 @@ in
       "d ${share.hostDir} 0750 root qemu-libvirtd -"
     ];
 
-    networking.networkmanager.unmanaged = [
-      "interface-name:${inside.bridge}"
-      "interface-name:${uplink.bridge}"
-    ];
+    # The network machine and sys-vpn hold every address on them, all fixed.
+    losos.machineNetworks = {
+      ${inside.bridge}.mac = "52:54:00:4c:1e:13";
+      ${uplink.bridge}.mac = "52:54:00:4c:1e:14";
+    };
+    systemd.services."losos-bridge-${inside.bridge}".partOf = [ "losos-vpn.target" ];
+    systemd.services."losos-bridge-${uplink.bridge}".partOf = [ "losos-vpn.target" ];
 
     systemd.targets.losos-vpn = {
       description = "A VPN: every connection through sys-vpn";
@@ -91,8 +88,8 @@ in
 
     systemd.services.losos-vpn-network = lib.recursiveUpdate partOf {
       description = "sys-vpn's networks and its tunnel file";
-      requires = [ "libvirt-defaults.service" ];
-      after = [ "libvirt-defaults.service" ];
+      requires = [ "libvirt-defaults.service" ] ++ bridges;
+      after = [ "libvirt-defaults.service" ] ++ bridges;
       path = [
         libvirt
         pkgs.coreutils
@@ -105,8 +102,8 @@ in
       };
       script = ''
         ${builtins.readFile ./define-network.sh}
-        define_network ${bridge inside}
-        define_network ${bridge uplink}
+        define_network ${libvirtNetwork inside.bridge inside.bridge}
+        define_network ${libvirtNetwork uplink.bridge uplink.bridge}
         for name in ${inside.bridge} ${uplink.bridge}; do
           [ "$(virsh -q net-info "$name" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$name"
         done
