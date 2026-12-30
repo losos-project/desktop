@@ -1,4 +1,4 @@
-# Windows app support and macOS', for flake.nix's checks: their containers
+# Windows app support, macOS' and iOS', for flake.nix's checks: their containers
 # and questions, and downloads, setups and a Windows that outlast what cuts
 # them off. The scripts' own tests need no VM.
 { pkgs, common }:
@@ -9,6 +9,7 @@ in
 {
   windows-apps = run ./windows-apps.nix;
   macos-apps = run ./macos-apps.nix;
+  apple-systems = run ./apple-systems.nix;
   container-download = run ./container-download.nix;
   app-support-lifetime = run ./app-support-lifetime.nix;
   android-frozen = run ./android-frozen.nix;
