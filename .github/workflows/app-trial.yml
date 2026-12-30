@@ -68,8 +68,14 @@ jobs:
         env:
           COUNT: ${{ inputs.count || (github.event_name == 'pull_request' && '6' || '100') }}
         run: |
-          curl -sSf --retry 3 "https://flathub.org/api/v2/collection/popular?page=1&per_page=250" > popular.json
+          popular="https://flathub.org/api/v2/collection/popular?per_page=250"
+          # With one page more, as some of the apps are for ARM alone.
+          for page in $(seq $(( (COUNT + 249) / 250 + 1 ))); do
+            curl -sSf --retry 3 "$popular&page=$page"
+          done | jq --slurp '{hits: map(.hits) | add}' > popular.json
+          # GitHub takes 256 jobs in a matrix.
           jobs=$(( (COUNT + 9) / 10 ))
+          [ "$jobs" -le 250 ] || jobs=250
           echo "matrix=$(kit/app-trial plan popular.json "$COUNT" "$jobs")" >> "$GITHUB_OUTPUT"
       - name: Serve the project's Nix cache to this job
         env:
@@ -113,7 +119,7 @@ jobs:
           name: kit
           path: kit/
           compression-level: 0
-          retention-days: 3
+          retention-days: 7
 
   apps:
     name: apps ${{ matrix.number }}
