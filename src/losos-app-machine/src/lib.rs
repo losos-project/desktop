@@ -43,4 +43,5 @@ mod windows;
 pub use flatpak::Flatpak;
 pub use guest::Guest;
 pub use port::Port;
+pub use portal::Caller;
 pub use spawner::Spawner;
