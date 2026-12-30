@@ -74,15 +74,16 @@ changed, and the old folder stays.
 ## Apps that wait for you
 
 Most apps take from half a second to some seconds to their first window, and
-nearly all of it is the app's own start. So the desktop opens the Flatpak apps you used last ahead of time, up to four
-of them, one at a time and only while the computer has memory to spare:
+nearly all of it is the app's own start. So the desktop opens Flatpak apps
+ahead of time: the ones you used last, then the others, up to 16 of them, one
+at a time and only while the computer has memory to spare:
 
 1. After you sign in, and again some seconds after you close an app, the
    desktop runs `flatpak run --ready <app>`. The app starts as always, but
    the compositor keeps its window to itself.
 2. Once the app has drawn, the desktop freezes its control group: the
    launcher, the app and all that runs beside it. It takes memory then and no
-   processor time.
+   processor time. Past the first eight, zswap compresses that memory.
 3. When you open the app, the desktop lets it go on and shows the window that
    is drawn already.
 
