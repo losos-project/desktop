@@ -39,6 +39,8 @@ in
   "losos-tokens"
 ] (name: self.legacyPackages.${system}.${name})
 // {
+  # Every script has a font, each language its own shapes (fonts.nix).
+  fonts = import ./fonts.nix { inherit pkgs; };
   # No source file passes 200 lines (tools/check-lines).
   line-limit = import ../../tools/check-lines { inherit pkgs self; };
   # The Rust rules shared with LosOS, old findings aside (tools/losos-rules).

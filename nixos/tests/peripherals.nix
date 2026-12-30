@@ -108,7 +108,7 @@
         pkgs.python3
         pkgs.ffmpeg-headless
       ];
-      # The image's monospace font (desktop.nix): CUPS prints text with it.
+      # The image's monospace font (fonts.nix): CUPS prints text with it.
       fonts.packages = [ pkgs.nerd-fonts.hack ];
       # alice signed in at the first console, for a sound card's machine to
       # be played to, and bob with only programs running, in front of nothing.
