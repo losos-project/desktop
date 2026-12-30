@@ -12,31 +12,22 @@
 #
 # losos-machine-labels does it with an nftables table on the bridge itself,
 # since machines on one bridge reach each other without the host routing
-# anything. libvirt runs it as a hook as each machine starts and stops, and
+# anything. Each machine's unit runs it as the machine starts and stops, and
 # it puts the machine's ports into its label's set from the label pm wrote
 # into the machine's metadata. A port nothing has named yet is treated as
 # red, so the table fails closed.
 #
-# A label changed while a machine runs applies from its next start: libvirt
-# runs no hook for a change of metadata.
+# A label changed while a machine runs applies from its next start: nothing
+# runs it for a change of a definition.
 { pkgs, ... }:
 
 {
-  # libvirt runs every file in hooks/qemu.d with the machine's name, the
-  # operation and its definition on stdin.
-  virtualisation.libvirtd.hooks.qemu.losos-machine-labels =
-    pkgs.writeShellScript "losos-machine-labels-hook" ''
-      exec ${pkgs.losos-machine-labels}/bin/losos-machine-labels hook "$@"
-    '';
-
-  # The table, before libvirtd starts a machine marked to start with the
-  # host. Its own table rather than one of networking.nftables', which
+  # The table, before a machine starts (machine-unit.nix). Its own table rather than one of networking.nftables', which
   # reloading would empty under running machines; `systemctl reload` puts
   # back every running machine's ports.
   systemd.services.losos-machine-labels = {
-    description = "Keep libvirt's machines apart by their label";
-    requiredBy = [ "libvirtd.service" ];
-    before = [ "libvirtd.service" ];
+    description = "Keep machines apart by their label";
+    wantedBy = [ "multi-user.target" ];
     # After the bridge, whose address is one the table names.
     after = [
       "nftables.service"

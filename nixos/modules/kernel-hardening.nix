@@ -45,7 +45,7 @@ in
     # kernel already starts with unprivileged BPF off (BPF_UNPRIV_DEFAULT_OFF),
     # as 2, which root may turn back on; 1 is the setting nothing can undo
     # until the next boot, and every BPF user in the image (systemd's cgroup
-    # filters, libvirt) runs as root. bpf_jit_harden 2 blinds the constants
+    # filters) runs as root. bpf_jit_harden 2 blinds the constants
     # in every JIT-compiled program, root's included, against JIT spraying;
     # 1 would spare root's programs, which cost too little to compile to be
     # worth sparing.
