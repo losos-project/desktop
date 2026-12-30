@@ -107,8 +107,9 @@ confined, and that each machine can read the folders it is given.
 ## Who keeps the machines
 
 `losos-machine-keeper` (`src/losos-machine-keeper`) keeps the machines you make
-and runs QEMU for each, without libvirt. No machine is its yet: `losos-machine`,
-Machines and virt-manager still make libvirt's.
+and runs QEMU for each, without libvirt. So far it runs the
+[Agent's machine](agent.md): `losos-machine`, Machines and virt-manager still
+make libvirt's.
 
 - A machine's definition is `/var/lib/losos-machine-definitions/<name>/machine.xml`,
   in the XML that libvirt writes. The keeper reads what LosOS uses of it and
