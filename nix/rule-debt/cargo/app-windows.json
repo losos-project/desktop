@@ -2,9 +2,6 @@
   "src/app-windows/client/src/derisk.rs": {
     "open-field": 8
   },
-  "src/app-windows/client/src/entries.rs": {
-    "open-field": 2
-  },
   "src/app-windows/client/src/files/downloads.rs": {
     "inline-test": 1
   },

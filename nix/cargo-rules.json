@@ -85,10 +85,6 @@
     "src/app-windows/client/src/derisk/jobs.rs": {
       "free-function": 3
     },
-    "src/app-windows/client/src/entries.rs": {
-      "free-function": 6,
-      "long-doc-comment": 1
-    },
     "src/app-windows/client/src/files.rs": {
       "constant": 3,
       "free-function": 4
@@ -158,6 +154,13 @@
     },
     "src/app-windows/client/src/wayland/shown.rs": {
       "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/entries/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/app-windows/entries/src/lib.rs": {
+      "free-function": 6,
       "long-doc-comment": 1
     },
     "src/app-windows/protocol/Cargo.toml": {
@@ -1082,6 +1085,7 @@
       "long-doc-comment": 1
     },
     "src/losos-app-machine/src/message/args.rs": {
+      "constant": 1,
       "free-function": 2
     },
     "src/losos-app-machine/src/message/mod.rs": {
@@ -1122,7 +1126,7 @@
       "constant": 1
     },
     "src/losos-app-support/src/puredarwin.rs": {
-      "constant": 3
+      "constant": 2
     },
     "src/losos-app-support/src/room.rs": {
       "constant": 2
@@ -1395,7 +1399,7 @@
       "free-function": 3
     },
     "src/losos-filesd/src/host_calls.rs": {
-      "free-function": 4
+      "free-function": 5
     },
     "src/losos-filesd/src/init.rs": {
       "free-function": 2
@@ -1440,6 +1444,28 @@
     },
     "src/losos-focus/src/units.rs": {
       "free-function": 5
+    },
+    "src/losos-folders/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-folders/src/desk.rs": {
+      "constant": 1
+    },
+    "src/losos-folders/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-folders/src/main.rs": {
+      "free-function": 1
+    },
+    "src/losos-folders/src/nodes.rs": {
+      "constant": 1
+    },
+    "src/losos-folders/src/settle.rs": {
+      "constant": 1,
+      "short-name": 1
+    },
+    "src/losos-folders/src/store.rs": {
+      "constant": 3
     },
     "src/losos-gaming/Cargo.toml": {
       "no-std": 1
@@ -2663,6 +2689,33 @@
     },
     "src/losos-windows-installer/tests/release.rs": {
       "constant": 1
+    },
+    "src/puredarwin-apps/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/puredarwin-apps/src/bin/darwin-app-server/apps.rs": {
+      "constant": 1
+    },
+    "src/puredarwin-apps/src/bin/darwin-app-server/icon.rs": {
+      "constant": 2
+    },
+    "src/puredarwin-apps/src/bin/darwin-app-server/session.rs": {
+      "constant": 1
+    },
+    "src/puredarwin-apps/src/call.rs": {
+      "constant": 2
+    },
+    "src/puredarwin-apps/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/puredarwin-apps/src/machine.rs": {
+      "constant": 2
+    },
+    "src/puredarwin-apps/src/main.rs": {
+      "constant": 3
+    },
+    "src/puredarwin-apps/src/windows.rs": {
+      "constant": 2
     }
   }
 }
