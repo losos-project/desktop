@@ -2,10 +2,10 @@
 //! `--uninstall` start from.
 use std::path::PathBuf;
 
+use losos_windows_calls::Partition;
 use losos_windows_installer::release::Arch;
 use losos_windows_installer::windows::{self as win, BitLocker, Disk, Layout};
 use miette::{Result, bail, miette};
-use windows_sys::Win32::System::Ioctl::PARTITION_INFORMATION_EX;
 
 use crate::options::{Options, Task};
 
@@ -26,13 +26,13 @@ fn cache() -> PathBuf {
 
 /// C:, the disk it is on, that disk's partition table, and C:'s entry in
 /// the table.
-fn system_disk() -> Result<(String, Disk, Layout, PARTITION_INFORMATION_EX)> {
+fn system_disk() -> Result<(String, Disk, Layout, Partition)> {
     let drive = win::system_drive();
     let extent = win::volume_extent(&drive)?;
-    let disk = Disk::open(extent.DiskNumber)?;
+    let disk = Disk::open(extent.disk())?;
     let table = disk.read_layout()?;
     let windows = *table
-        .at(extent.StartingOffset.cast_unsigned())
+        .at(extent.start())
         .ok_or_else(|| miette!("{drive} is not a partition of disk {}", disk.number))?;
     Ok((drive, disk, table, windows))
 }

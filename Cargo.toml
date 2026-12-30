@@ -54,6 +54,7 @@ members = [
     "src/losos-tokens",
     "src/losos-vm-call",
     "src/losos-vpn",
+    "src/losos-windows-calls",
     "src/losos-windows-installer",
     "src/puredarwin-apps",
     "src/windows-card/host",

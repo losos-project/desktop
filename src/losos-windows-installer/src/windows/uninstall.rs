@@ -19,10 +19,10 @@ pub fn losos_partitions(layout: &Layout, windows_end: u64, usr: &[Guid]) -> Vec<
     let ours =
         |g: Guid| g == types::XBOOTLDR || g == types::HOME || g == types::SWAP || usr.contains(&g);
     let mut sorted: Vec<usize> = (0..layout.entries.len()).collect();
-    sorted.sort_by_key(|&i| layout.entries[i].StartingOffset);
+    sorted.sort_by_key(|&i| layout.entries[i].start());
     sorted
         .into_iter()
-        .skip_while(|&i| layout.entries[i].StartingOffset.cast_unsigned() < windows_end)
+        .skip_while(|&i| layout.entries[i].start() < windows_end)
         .take_while(|&i| ours(Layout::type_of(&layout.entries[i])))
         .collect()
 }

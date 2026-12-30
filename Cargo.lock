@@ -5093,12 +5093,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-windows-calls"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "losos-windows-installer"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
  "fatfs",
  "liblzma",
+ "losos-windows-calls",
  "miette",
  "pgp",
  "serde",
@@ -5107,7 +5115,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
- "windows-sys 0.101.0",
 ]
 
 [[package]]

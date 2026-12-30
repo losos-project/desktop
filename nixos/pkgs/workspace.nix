@@ -88,6 +88,7 @@ let
     "app-windows-entries"
     "app-windows-protocol"
     "losos-device-calls"
+    "losos-windows-calls"
     "losos-windows-installer"
     "macos-app-server"
     "windows-app-server"
