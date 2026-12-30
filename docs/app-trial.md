@@ -85,10 +85,13 @@ results stay there without a network. Flatpak checks its signature.
 }}
 ```
 
+An Android app's ID starts with the store that it is from, such as
+`fdroid/org.videolan.vlc`.
+
 The jobs that ran the apps could have been taken over by one of them. The job
 that signs therefore runs nothing they made. It takes one file from them, and
 `losos-flatpak-app-results` refuses it unless it has only the platform, IDs,
-versions and one of three reasons.
+versions and one of three reasons, or for an Android app also "doesn't install".
 
 ## Trying it
 
