@@ -2,7 +2,7 @@
 # (network.nix, adblock.nix, libvirt.nix): with it off the host reaches a
 # web server directly; turned on, the kill switch is up before anything
 # else, the Tor gateway boots from the host's store, and the host's
-# connections, its names and a libvirt machine's connections all reach the
+# connections, its names and a machine's connections all reach the
 # server through Tor, so the server sees a Tor exit and never the host.
 # With the gateway down nothing leaves at all; the mode survives a restart
 # with the kill switch up before NetworkManager; turned off, everything is
@@ -79,7 +79,7 @@ in
     ''
       import re
 
-      virsh = "virsh -c qemu:///system"
+      gateway = "losos-service-machine-losos-tor-gateway.service"
 
       def via(command):
           """The address the web server saw `command`'s request come from."""
@@ -87,7 +87,7 @@ in
 
       start_all()
       internet.wait_for_unit("tor-auth.service")
-      machine.wait_for_unit("libvirt-defaults.service")
+      machine.wait_for_unit("losos-bridge-virbr0.service")
       machine.wait_until_succeeds("nmcli -t -f IP4.DNS device show eth1 | grep -q 192.168.1.", timeout=120)
       permanent = machine.succeed("ethtool -P eth1 | awk '{print $3}'").strip()
 
@@ -119,15 +119,13 @@ in
           current = machine.succeed("cat /sys/class/net/eth1/address").strip()
           assert current != permanent, f"eth1 kept its own address {permanent}"
           # The gateway is no machine of anyone's: the Machines app skips it.
-          machine.succeed(
-              f"{virsh} metadata losos-tor-gateway https://losos-project.github.io/xmlns/pm-machine/1"
-              " | grep -q '<.*service>true</'"
-          )
+          machine.succeed("grep -q '<pm:service>true</' /run/losos-machines/losos-tor-gateway.xml")
     ''
     (import ./schizo/through-tor.nix { inherit webIp; })
     ''
       with subtest("with the gateway down, nothing leaves at all"):
-          machine.succeed(f"{virsh} destroy losos-tor-gateway")
+          machine.succeed(f"systemctl kill -s KILL {gateway}")
+          machine.wait_until_fails(f"systemctl is-active {gateway}")
           machine.fail("curl -sf --max-time 10 http://${webIp}/")
           machine.fail("ip netns exec guest curl -sf --max-time 10 http://${webIp}/")
           machine.fail("curl -sf --max-time 10 --interface eth1 http://${webIp}/")
@@ -144,7 +142,7 @@ in
               "systemctl show -P ExecMainStartTimestampMonotonic NetworkManager.service"
           ))
           assert 0 < switch < network, f"kill switch at {switch}, NetworkManager at {network}"
-          machine.wait_until_succeeds(f"{virsh} domstate losos-tor-gateway | grep -qx running")
+          machine.wait_for_unit(gateway)
           machine.fail("curl -sf --max-time 5 --interface eth1 http://${webIp}/")
 
       with subtest("off, everything is as it was"):
@@ -152,7 +150,7 @@ in
           # The kill switch goes last, once the gateway has shut down.
           machine.wait_until_fails("nft list table inet losos-schizo", timeout=120)
           machine.wait_until_fails("test -e /run/losos-adblock/upstreams", timeout=60)
-          machine.wait_until_succeeds(f"{virsh} domstate losos-tor-gateway | grep -qx 'shut off'", timeout=120)
+          machine.wait_until_fails(f"systemctl is-active {gateway}", timeout=120)
           machine.wait_until_succeeds("curl -sf --max-time 10 http://web.test/ | grep -q '^192.168.1.1'", timeout=180)
           assert machine.succeed("cat /sys/class/net/eth1/address").strip() == permanent
     ''

@@ -171,8 +171,9 @@ shows the prompt.
 
 The host knows which machine a connection comes from by the vsock address
 the kernel stamps on it. It never trusts anything the machine says about
-itself. It asks libvirt's read-only connection which running machine has
-that address, and refuses an address no running machine has.
+itself. It looks up which running machine has that address, in
+`/run/losos-machines` and over libvirt's read-only connection, and refuses an
+address no running machine has.
 
 ## Tests
 

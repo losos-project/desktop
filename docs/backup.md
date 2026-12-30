@@ -155,7 +155,7 @@ on unchanged to the box its `Host` header or TLS server name asks for, so the
 box's own certificate answers. The host's `losos-boxes relay` writes the
 boxes each such machine sees into `/run/losos-boxes/hosts/<machine>`, one
 `<machine's address> <box>.local` line per box. The backups read those files
-the same way libvirt's DNS does for the [machines](hypervisor.md). They
+the same way the DNS server of the [machines](hypervisor.md) does. They
 connect to that address with the box's name, and git gets the same pin
 through `http.curloptResolve`.
 

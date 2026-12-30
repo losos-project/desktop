@@ -100,8 +100,8 @@ impl Router {
     }
 
     pub(super) fn retry(&mut self) {
-        // A start that failed, such as one that came while libvirt was
-        // still letting the machine go, is asked for again. Starting a
+        // A start that failed, such as one that came while the
+        // machine was still being let go, is asked for again. Starting a
         // machine that is starting or up does nothing.
         if let (Some(since), Some(usb)) = (self.usb_starting, &self.config.usb) {
             if since.elapsed() >= Duration::from_secs(30) {
@@ -144,11 +144,9 @@ impl Router {
             self.bluetooth.lock().expect("not poisoned").radio = None;
         }
         if let Some(cid) = placed.disposable {
-            if let Some(machine) = &placed.machine {
-                info!(busid, machine = %machine, "unplugged; destroying its disposable machine");
-                if let Err(e) = machines::destroy(machine) {
-                    warn!(machine = %machine, error = %e, "cannot destroy a disposable machine");
-                }
+            info!(busid, cid, "unplugged; ending its disposable machine");
+            if let Err(e) = machines::end_disposable(Some(cid)) {
+                warn!(cid, error = %e, "cannot end a disposable machine");
             }
             self.bridges.remove(&cid);
             self.free_cids.insert(cid);

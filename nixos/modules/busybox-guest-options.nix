@@ -59,7 +59,7 @@
         Host directories the machine mounts over 9p, read-only unless
         they say otherwise: the host's firmware, which no initrd could
         hold all of, or a directory for state.
-        service-machines.nix adds the matching <filesystem>s.
+        service-machines.nix gives its QEMU the matching ones.
       '';
     };
     moduleDir = lib.mkOption {

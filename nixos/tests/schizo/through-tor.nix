@@ -4,7 +4,7 @@
 
 ''
   with subtest("the host reaches the web server through Tor"):
-      machine.wait_until_succeeds(f"{virsh} domstate losos-tor-gateway | grep -qx running")
+      machine.wait_for_unit(gateway)
       # The web server sees the exit, which is the internet's own Tor.
       try:
           machine.wait_until_succeeds(
@@ -12,7 +12,7 @@
           )
       except Exception:
           diagnose()
-          print(machine.execute(f"{virsh} dominfo losos-tor-gateway; nft list ruleset; journalctl -b -u 'losos-*' --no-pager | tail -n 80; tail -n 80 /var/log/libvirt/qemu/losos-tor-gateway-console.log")[1])
+          print(machine.execute(f"systemctl status {gateway}; nft list ruleset; journalctl -b -u 'losos-*' --no-pager | tail -n 80")[1])
           raise
 
   with subtest("names resolve through Tor, through the ad blocker"):
@@ -21,7 +21,7 @@
       machine.wait_until_succeeds("systemctl start losos-adblock-update && getent ahostsv4 ads.example | grep -q '^0.0.0.0'", timeout=60)
       machine.succeed("losos-schizo status | grep -x tor=connected")
 
-  with subtest("a machine on libvirt's network goes through Tor too"):
+  with subtest("a machine on the machines' network goes through Tor too"):
       # A network namespace on virbr0 stands in for a machine.
       machine.succeed(
           "ip netns add guest",
