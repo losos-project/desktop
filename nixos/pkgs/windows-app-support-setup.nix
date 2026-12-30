@@ -18,7 +18,7 @@
   keep,
   image,
   compose,
-  install,
+  guest,
   client,
 }:
 
@@ -76,7 +76,8 @@ writeShellApplication {
       mkdir -p "$oem"
       chmod 0700 "$state"
       rm -rf "''${oem:?}"/*
-      install -m 0644 ${install} "$oem/install.bat"
+      install -m 0644 ${guest.install} "$oem/install.bat"
+      install -m 0644 ${guest.installQuiet} "$oem/install-quiet.bat"
       install -m 0644 ${../../src/app-windows/windows-server/oem/win7games.ps1} "$oem/win7games.ps1"
       # The exe and the mingw runtime DLLs it loads from its own folder
       # (symlinks in the store, so followed).

@@ -1,6 +1,10 @@
 //! This process's console on Windows: whether it has one, and attaching to
 //! the process that started it so a Windows-subsystem program can still
-//! print from a terminal.
+//! print from a terminal. `Quiet` runs console programs without a window.
+
+mod quiet;
+
+pub use quiet::Quiet;
 
 /// The window of the console this process is attached to, if any.
 #[must_use]

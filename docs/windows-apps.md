@@ -65,7 +65,7 @@ supplies the answers dockur asks for:
 
 It writes a compose file and an `oem` folder under
 `~/.local/state/windows-app-support`, then has podman-compose bring the container up.
-The `oem` folder holds `install.bat`, `windows-app-server.exe` and the token
+The `oem` folder holds `install.bat`, `install-quiet.bat`, `windows-app-server.exe` and the token
 in `~/.config/app-windows/windows/token`, which is the secret `app-windows`
 and the server share. A notification says when Windows is ready, which takes
 most of an hour. The setup carries on whether or not anything is open.
@@ -125,7 +125,11 @@ At Windows' first sign-in `install.bat` copies the server and token into
 firewall, and makes a scheduled task that starts the server at every
 sign-in with the account's highest rights, so windows of programs that run
 as administrator can be driven too. The server is a Windows-subsystem
-program, so that task opens no console window. Run again, it replaces what it
+program, so that task opens no console window. Only the copying is done in
+the command prompt that Windows opens for `install.bat`. The rest is in
+`install-quiet.bat`, which the server runs without a window
+(`windows-app-server.exe quiet`), and whose output is in `install.log` beside
+the server. Run again, `install.bat` replaces what it
 installed. The server's port is forwarded to `127.0.0.1:7181` on
 this PC and nowhere else. macOS's container uses 7180.
 
@@ -230,8 +234,9 @@ come from [win7games.com](https://win7games.com)' package for Windows 11, and
 show up in the app grid like every other app of the Start menu, each in
 a window of its own.
 
-`install.bat` makes a task, `LosOS Windows 7 Games`, that runs
-`windows-server/oem/win7games.ps1` at every sign-in until it has worked.
+`install-quiet.bat` makes a task, `LosOS Windows 7 Games`, that runs
+`windows-server/oem/win7games.ps1` at every sign-in until it has worked,
+without a PowerShell window.
 The script downloads the package inside Windows, from the `win7games-4.3`
 release of this project and, if that fails, from win7games.com, which
 answers scripted downloads with a 403 and so is the second choice. It checks
