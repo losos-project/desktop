@@ -83,6 +83,15 @@ impl Tools {
         command
     }
 
+    /// Starts what follows without the rights over the namespaces. It gets
+    /// `signal` when what started it ends.
+    pub fn without_rights(&self, signal: &str) -> Command {
+        let mut command = self.command(Tool::Setpriv);
+        command.args(["--pdeathsig", signal]);
+        command.args(["--ambient-caps=-all", "--inh-caps=-all", "--"]);
+        command
+    }
+
     /// Runs `tool` with `arguments` to its end, giving what it printed.
     pub fn output(&self, tool: Tool, arguments: &[&str]) -> Result<String> {
         let name = tool.name();
