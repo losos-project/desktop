@@ -1,9 +1,9 @@
-// The decisions themselves: losos_proxy.wasm, which build.sh makes of src/,
-// and how a string gets into it and back.
+// The decisions themselves: losos_proxy.wasm, which build.sh makes of src/
+// and wasm/, and how a string gets into it and back.
 
-// What src/lib.rs exports. Each decision takes a string and returns one, both
-// passed through linear memory; the result is a pointer and a length packed
-// into one i64.
+// What wasm/src/exports.rs exports. Each decision takes a string and returns
+// one, both passed through linear memory; the result is a pointer and a length
+// packed into one i64.
 interface Exports {
   memory: WebAssembly.Memory;
   alloc(length: number): number;

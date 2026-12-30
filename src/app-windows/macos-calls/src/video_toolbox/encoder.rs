@@ -11,43 +11,12 @@ use objc2_video_toolbox::{
 };
 
 use super::session::Session;
-use super::Encoded;
+use super::{Encoded, Settings};
 use crate::callback::Callback;
 use crate::Picture;
 
 /// Who an encoder's pictures are for.
 type Receive = dyn Fn(Option<Encoded>) + Send + Sync;
-
-/// How an encoder is set up.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Settings {
-    width: usize,
-    height: usize,
-    pictures_per_second: i32,
-    bit_rate: i32,
-}
-
-impl Settings {
-    /// For pictures of `width` times `height` pixels, of which to expect
-    /// `pictures_per_second`, in `bit_rate` bits a second on average.
-    #[must_use]
-    pub fn new(width: usize, height: usize, pictures_per_second: i32, bit_rate: i32) -> Self {
-        Self {
-            width,
-            height,
-            pictures_per_second,
-            bit_rate,
-        }
-    }
-
-    pub(super) fn pictures_per_second(&self) -> i32 {
-        self.pictures_per_second
-    }
-
-    pub(super) fn bit_rate(&self) -> i32 {
-        self.bit_rate
-    }
-}
 
 /// An encoder: real time, no reordered pictures, and keyframes only when
 /// they are asked for.
@@ -79,7 +48,7 @@ impl Encoder {
         settings: &Settings,
         receive: impl Fn(Option<Encoded>) + Send + Sync + 'static,
     ) -> Option<Self> {
-        let (width, height) = (settings.width, settings.height);
+        let (width, height) = (settings.width(), settings.height());
         let receive: Arc<Receive> = Arc::new(receive);
         let receive = Arc::into_raw(Arc::new(receive));
         // SAFETY: `Self::encoded` takes this share of `receive`, which only `drop`
