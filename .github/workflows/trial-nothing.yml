@@ -1,0 +1,8 @@
+name: trial nothing
+on: { workflow_call: {} }
+permissions: {}
+jobs:
+  nothing:
+    if: false
+    runs-on: ubuntu-24.04
+    steps: [{ run: "true" }]
