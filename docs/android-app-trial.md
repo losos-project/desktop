@@ -20,7 +20,8 @@ work.
 
 An app works if it shows a window with something in it for five seconds, within
 a minute of being opened. Something means that at least one pixel in a thousand
-differs from the most common colour. Otherwise it has problems:
+differs from the most common colour, not counting the window's edges. Otherwise
+it has problems:
 
 | Reason | What happened |
 | --- | --- |
