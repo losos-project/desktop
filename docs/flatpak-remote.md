@@ -109,8 +109,9 @@ its own that the allocator finds gets an exception in
 
 derisk's repository publishes `org.derisk.Shell`, the whole desktop in a
 window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
-`settings`, `store`, `machines`, `android`, `windows`, `macos`, `ios`, `ipados`,
-`watchos`, `terminal` and `agent`. LosOS installs all of them for the whole system
+`settings`, `store`, `machines`, `android`, `windows`, `macos`, `macos-arm64`,
+`ios`, `ipados`, `watchos`, `tvos`, `homeview`, `terminal` and `agent`. LosOS
+installs all of them for the whole system
 (`flatpak-losos-install.service`, `losos.flatpak.apps`) and updates them at
 every start and once a day.
 
