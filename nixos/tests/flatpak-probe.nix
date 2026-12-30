@@ -44,6 +44,7 @@ runCommand "losos-flatpak-probe"
     printf '[Desktop Entry]\nType=Application\nName=Probe\nExec=probe %%F\n' > app/files/share/applications/org.losos.Probe.desktop
     install -m 755 ${probe} app/files/bin/probe
     $CC -static -O2 -o app/files/bin/portal-version ${./flatpak-portal-version.c}
+    $CC -static -O2 -o app/files/bin/nearby ${./flatpak-nearby.c}
     $CC -static -O2 -o app/files/bin/sandbox-probe ${./flatpak-sandbox-probe.c}
     flatpak build-finish app --filesystem=home --socket=session-bus --talk-name=org.freedesktop.Flatpak
     flatpak build-export $out app stable

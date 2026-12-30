@@ -10,6 +10,7 @@ use crate::drawing::Drawing;
 use crate::hold::Hold;
 use crate::home::Home;
 use crate::instance::Instance;
+use crate::nearby::Nearby;
 use crate::network::Network;
 use crate::permissions::Permissions;
 use crate::person::Person;
@@ -67,11 +68,20 @@ impl<'a> Direct<'a> {
         let hold = hold.transpose()?;
         let mut program = self.start(&instance, hold.is_some(), x11)?;
         let mut inside = door.accept(&mut program)?;
+        let nearby = Nearby::take(&inside).into_diagnostic()?;
         background.ready()?;
         if network {
             Network::attach(self.tools, &instance, program.id())?;
         }
-        let hold = hold.map(|hold| hold.keep(network));
+        let nearby = nearby.filter(|_| network).and_then(Nearby::join);
+        let hold = if let Some(hold) = hold {
+            Some(hold.keep(network, nearby))
+        } else {
+            if let Some(nearby) = nearby {
+                nearby.answer();
+            }
+            None
+        };
         inside.write_all(&[1]).into_diagnostic()?;
         let status = program.wait().into_diagnostic();
         // The app ends with this.

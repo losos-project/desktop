@@ -57,6 +57,34 @@ the system installed from [the LosOS remote](flatpak-remote.md) run by
 Flatpak's rules alone. The launcher goes by where an app came from, not by its
 name.
 
+## Finding devices on the network
+
+An app that looks for a printer, a TV or a [LosOS box](losos-boxes.md) asks
+everyone on the local network over mDNS. The answers would come from addresses
+the app never wrote to, and `pasta` drops those. So the launcher answers
+instead (`src/losos-app-machine/src/nearby.rs`):
+
+1. It listens for mDNS questions inside the app's own network.
+2. It asks this computer's resolved, which asks the local network.
+3. It hands what resolved found to the app that asked.
+
+![The LosOS app's first window, opened as a Flatpak. Under "On this network" it lists testbox.local, "Found on this network, v0.8.0".](images/flatpak-nearby.png)
+
+Nothing on the local network gets a way to the app or to the launcher, and the
+firewall lets in what it did before: mDNS for resolved, UDP port 5353.
+
+| An app may ask for | What it gets |
+| --- | --- |
+| one kind of service, such as `_losos._tcp.local` | the services of that kind, with their addresses |
+| one service, or a name ending in `.local` | its port and what it says of itself, or its addresses |
+| the list of every kind of service there is | no answer |
+| anything that isn't on the local network | no answer: that is what DNS is for |
+
+An app without the network permission can't ask, and one that
+[waits for you](#apps-that-wait-for-you) has no answer before you open it. An
+app in a machine of its own still finds no devices, and neither does an app
+that only asks over IPv6.
+
 ## Sandboxes within the app
 
 Chromium's tabs, and what reads pictures for GNOME's apps, run in sandboxes of

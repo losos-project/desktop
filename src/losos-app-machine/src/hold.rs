@@ -10,6 +10,7 @@ use rustix::process::{Pid, Signal, kill_process};
 
 use crate::instance::Instance;
 use crate::names::AppId;
+use crate::nearby::Nearby;
 use crate::person::Person;
 use crate::port::Port;
 
@@ -56,21 +57,22 @@ impl Hold {
     }
 
     /// Has the app start once its network is held, if it has one, and lets
-    /// that go when the desktop shows the app or this is dropped.
-    pub fn keep(self, network: bool) -> Kept {
+    /// that go when the desktop shows the app or this is dropped. What the
+    /// app looks for on the local network is found from then on, too.
+    pub fn keep(self, network: bool, nearby: Option<Nearby>) -> Kept {
         let kept = Kept {
             pasta: self.pasta.clone(),
             waiting: self.waiting.clone(),
         };
         thread::spawn(move || {
-            if let Err(error) = self.serve(network) {
+            if let Err(error) = self.serve(network, nearby) {
                 tracing::warn!(%error, "the app does not start, for its network is not held");
             }
         });
         kept
     }
 
-    fn serve(self, network: bool) -> Result<()> {
+    fn serve(self, network: bool, nearby: Option<Nearby>) -> Result<()> {
         let pasta = if network { Some(self.stop()?) } else { None };
         // The machine reads its end.
         drop(self.start.accept().into_diagnostic()?);
@@ -78,6 +80,9 @@ impl Hold {
         let _ = std::fs::remove_file(&self.waiting);
         if let Some(pasta) = pasta {
             kill_process(pasta, Signal::CONT).into_diagnostic()?;
+        }
+        if let Some(nearby) = nearby {
+            nearby.answer();
         }
         Ok(())
     }
