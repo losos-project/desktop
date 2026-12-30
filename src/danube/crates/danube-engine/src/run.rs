@@ -12,7 +12,7 @@ use tracing::{info, warn};
 use super::downloads::{watch_download, Downloads};
 use super::filters::{reload_filters, Filters};
 use super::{emit, try_with, wake, Engine, Options, ENGINE, LINK};
-use crate::{notify::Notifier, portal::FileChooser, runtime::Runtime};
+use crate::{gpc::Gpc, notify::Notifier, portal::FileChooser, runtime::Runtime};
 use danube_shared::{library::Library, permissions, Command, Event, Events};
 use danube_webkit::{self, Display, FilterStore, MainLoop, NetworkSession, WebContext};
 
@@ -45,9 +45,10 @@ pub fn run(commands: Receiver<Command>, events: Events, options: Options) {
 
     // What every web process is given before the first starts: the files
     // a page uploads, and the Global Privacy Control signal.
-    WebContext::global().share_documents();
+    let context = WebContext::global();
+    FileChooser::share_documents(&context);
     if options.settings.gpc {
-        danube_webkit::gpc::Gpc::enable(&WebContext::global());
+        Gpc::enable(&context);
     }
 
     // The runtime before the engine: its views come from the same display

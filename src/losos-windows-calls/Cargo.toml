@@ -8,12 +8,7 @@ rust-version = "1.95"
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Ioctl", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_Security", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
-[lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-missing_docs = "deny"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+std = "names, paths and errors of Windows"
+unsafe = "the Windows API"

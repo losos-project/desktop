@@ -12,7 +12,7 @@ use crate::ffi::{
 };
 
 use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
-use super::{cstring, string, take_error, FALSE};
+use super::{cstring, string, take_error, WebKitThread, FALSE};
 
 object!(
     /// WPE's headless display: views render to buffers, not a screen.
@@ -25,6 +25,7 @@ impl Display {
     /// # Errors
     /// WPE's message when the display does not connect.
     pub fn headless() -> Result<Self, String> {
+        WebKitThread::check();
         unsafe {
             let display = never_null(Self::owned(wpe_display_headless_new()));
             let mut error = ptr::null_mut();

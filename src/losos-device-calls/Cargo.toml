@@ -9,12 +9,7 @@ edition = "2021"
 # these ioctls.
 libc = "0.2"
 
-[lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-missing_docs = "deny"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+std = "device files and their ioctls"
+unsafe = "the kernel's usbfs, V4L2 and v4l2loopback"

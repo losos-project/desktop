@@ -13,6 +13,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 mod message;
@@ -20,7 +21,7 @@ use tracing::{debug, warn};
 
 use crate::emit;
 use danube_shared::Event;
-use danube_webkit::{Arg, Bus, FileChooserRequest, Method, Var};
+use danube_webkit::{Arg, Bus, FileChooserRequest, Method, Var, WebContext};
 use message::{file_path, options, request_path};
 
 const PORTAL: &str = "org.freedesktop.portal.Desktop";
@@ -47,6 +48,18 @@ impl FileChooser {
                 me: me.clone(),
             })
         })
+    }
+
+    /// Shows the web processes the files a page is given to upload: the
+    /// document portal's, where only the files the person chose are.
+    pub fn share_documents(context: &WebContext) {
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
+        if let Some(doc) = runtime
+            .map(|dir| dir.join("doc"))
+            .filter(|doc| doc.is_dir())
+        {
+            context.add_path_to_sandbox(&doc, true);
+        }
     }
 
     /// Asks the portal for files to answer `request` with; `false` when

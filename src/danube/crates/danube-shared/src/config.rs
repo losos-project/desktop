@@ -28,7 +28,7 @@ pub struct Settings {
     pub connections: Option<usize>,
     /// Global Privacy Control: every request carries `Sec-GPC: 1` and
     /// pages read `navigator.globalPrivacyControl` as `true`
-    /// (webkit/gpc.rs). On by default.
+    /// (danube-engine's gpc.rs). On by default.
     pub gpc: bool,
 }
 

@@ -16,7 +16,7 @@ use crate::ffi::{
 
 use super::finish::{boxed, Finish};
 use super::object::{connect, never_null, object, ManuallyDrop, NonNull, PhantomData};
-use super::{cpath, cstring, gbool, string, take_error, Download};
+use super::{cpath, cstring, gbool, string, take_error, Download, WebKitThread};
 
 object!(
     /// Cookies, cache and credentials, shared by every view opened on it.
@@ -27,6 +27,7 @@ impl NetworkSession {
     /// A session whose data outlives the process, in `data` and `cache`.
     #[must_use]
     pub fn persistent(data: &Path, cache: &Path) -> Self {
+        WebKitThread::check();
         let (data, cache) = (cpath(data), cpath(cache));
         never_null(unsafe {
             Self::owned(webkit_network_session_new(data.as_ptr(), cache.as_ptr()))
@@ -36,6 +37,7 @@ impl NetworkSession {
     /// A session that forgets everything with the process.
     #[must_use]
     pub fn ephemeral() -> Self {
+        WebKitThread::check();
         never_null(unsafe { Self::owned(webkit_network_session_new_ephemeral()) })
     }
 

@@ -14,12 +14,7 @@ libc = "0.2"
 # later one has no safe calls for descriptors known by number, as these are.
 nix = { version = "0.29", features = ["socket", "uio", "fs", "process"] }
 
-[lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-missing_docs = "deny"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+std = "forks containers"
+unsafe = "Linux"
