@@ -40,16 +40,9 @@
 //! that could let a crafted path reach something it should not is in code
 //! that `cargo test` runs.
 //!
-//! # The interface
-//!
-//! Strings in, strings out, over linear memory: the host calls `alloc`,
-//! writes UTF-8, calls a function, and gets back `(ptr << 32) | len` of a
-//! string it must hand to `free` after copying. `alloc`'s buffer is consumed
-//! by the call it is passed to. No JSON crosses: the host
-//! parses the registry's JSON natively and passes plain lines.
+//! `wasm/` is the crate that makes the module of these, and passes their
+//! strings in and out.
 
-#[cfg(target_arch = "wasm32")]
-mod abi;
 mod flatpak;
 mod names;
 mod narinfo;

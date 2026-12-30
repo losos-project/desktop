@@ -1147,7 +1147,7 @@ jobs:
       # TypeScript run by node itself, which strips the types.
       - name: Set up the container
         run: ../tools/ci-setup cargo rustc gcc lld nodejs-slim
-      - run: cargo test
+      - run: cargo test -p losos-proxy -p losos-proxy-wasm
       - uses: ./.github/actions/bun
         with: { member: losos-proxy }
       # Builds the module the handler tests load, then runs them.
