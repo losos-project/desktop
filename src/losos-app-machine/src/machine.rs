@@ -27,15 +27,42 @@ use crate::windows::Windows;
 /// files are the host's, each folder passed through at the host's path.
 #[derive(Debug)]
 pub struct Machine<'a> {
-    pub tools: &'a Tools,
-    pub person: &'a Person,
-    pub app: &'a AppId,
-    pub permissions: &'a Permissions,
+    tools: &'a Tools,
+    person: &'a Person,
+    app: &'a AppId,
+    permissions: &'a Permissions,
     /// Whether nobody has asked for the app yet ([`Hold`]).
-    pub ready: bool,
+    ready: bool,
 }
 
-impl Machine<'_> {
+impl<'a> Machine<'a> {
+    pub fn new(
+        tools: &'a Tools,
+        person: &'a Person,
+        app: &'a AppId,
+        permissions: &'a Permissions,
+    ) -> Self {
+        Self {
+            tools,
+            person,
+            app,
+            permissions,
+            ready: false,
+        }
+    }
+
+    pub fn kept_waiting(self, ready: bool) -> Self {
+        Self { ready, ..self }
+    }
+
+    pub(crate) fn person(&self) -> &'a Person {
+        self.person
+    }
+
+    pub(crate) fn app(&self) -> &'a AppId {
+        self.app
+    }
+
     /// Runs `flatpak run <arguments>` in a machine, to the app's end.
     pub fn run(&self, arguments: &[String]) -> Result<ExitStatus> {
         let permissions = self.permissions;

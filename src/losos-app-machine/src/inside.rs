@@ -59,7 +59,7 @@ impl Inside {
             .envs(Environment::kept())
             .env("PULSE_SERVER", self.person.sound_address());
         if let Some(launcher) = folder.file_name() {
-            command.env(Sibling::LAUNCHER, launcher);
+            command.env(Sibling::launcher(), launcher);
         }
         if windows == "x11" {
             command.env("DISPLAY", XServer::new(&self.tools, folder).start()?);
@@ -82,7 +82,7 @@ impl Inside {
         // desktop has it in, which it freezes and measures.
         Self::empty(&self.person.runtime.join("systemd"), c"mode=0700")?;
         // The desktop's X server: its programs read each other's keys.
-        let sockets = Path::new(XServer::SOCKETS);
+        let sockets = Path::new(XServer::sockets());
         if sockets.exists() {
             Self::show(&XServer::own_sockets(folder)?, sockets)?;
         }

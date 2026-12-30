@@ -24,7 +24,9 @@ pub struct XServer<'a> {
 
 impl<'a> XServer<'a> {
     /// Where an app looks for its X server, and the server listens.
-    pub const SOCKETS: &'static str = "/tmp/.X11-unix";
+    pub(crate) const fn sockets() -> &'static str {
+        "/tmp/.X11-unix"
+    }
 
     pub(crate) fn new(tools: &'a Tools, folder: &'a Path) -> Self {
         Self { tools, folder }
@@ -77,7 +79,7 @@ impl<'a> XServer<'a> {
 
     fn become_it(&self) -> Result<std::io::Error> {
         // It leaves a lock in `/tmp`, which nobody would take away.
-        let sockets = Path::new(Self::SOCKETS);
+        let sockets = Path::new(Self::sockets());
         Inside::empty(Path::new("/tmp"), c"mode=0700")?;
         std::fs::create_dir(sockets).into_diagnostic()?;
         Inside::show(&Self::own_sockets(self.folder)?, sockets)?;

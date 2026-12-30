@@ -22,13 +22,27 @@ use crate::windows::Windows;
 /// does not lead to this computer, and no X server but the app's.
 #[derive(Debug)]
 pub struct Direct<'a> {
-    pub tools: &'a Tools,
-    pub person: &'a Person,
-    pub request: &'a Request,
-    pub permissions: &'a Permissions,
+    tools: &'a Tools,
+    person: &'a Person,
+    request: &'a Request,
+    permissions: &'a Permissions,
 }
 
-impl Direct<'_> {
+impl<'a> Direct<'a> {
+    pub fn new(
+        tools: &'a Tools,
+        person: &'a Person,
+        request: &'a Request,
+        permissions: &'a Permissions,
+    ) -> Self {
+        Self {
+            tools,
+            person,
+            request,
+            permissions,
+        }
+    }
+
     /// Runs the app, to its end.
     pub fn run(&self) -> Result<ExitStatus> {
         let app = &self.request.app;
@@ -98,7 +112,9 @@ pub struct Sibling;
 impl Sibling {
     /// Names an app's launcher in the environment of its Flatpak, which
     /// Flatpak keeps, away from the app, and its portal calls us with.
-    pub const LAUNCHER: &'static str = "LOSOS_APP_LAUNCHER";
+    pub const fn launcher() -> &'static str {
+        "LOSOS_APP_LAUNCHER"
+    }
 
     /// `flatpak <arguments>` as the portal calls it, in the namespaces of
     /// the app that asked the portal: in the host's, the new sandbox would
@@ -109,7 +125,7 @@ impl Sibling {
         request: &Request,
         arguments: &[String],
     ) -> Result<Command> {
-        let launcher = std::env::var(Self::LAUNCHER).unwrap_or_default();
+        let launcher = std::env::var(Self::launcher()).unwrap_or_default();
         let running = Instance::running(person, &request.app).into_iter();
         let inside = running
             .filter(|run| run.to_string() == launcher)

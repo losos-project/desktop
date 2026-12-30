@@ -47,7 +47,7 @@ pub struct Permissions {
     /// The keyfile itself, which the portals read too.
     pub text: String,
     /// Whether the graphics card was taken from the app ([`Overrides`]).
-    pub no_card: bool,
+    no_card: bool,
 }
 
 impl Permissions {
@@ -55,13 +55,17 @@ impl Permissions {
     /// of the computer and the person applied.
     pub fn of(tools: &Tools, person: &Person, app: &AppId) -> Result<Self> {
         let text = tools.output(Tool::Flatpak, &["info", "--show-permissions", app.as_str()])?;
-        let mut permissions = Self {
-            text,
-            no_card: false,
-        };
-        let asks = permissions.lists("devices", "dri");
-        permissions.no_card = !asks && Overrides::of(person).take_card(app);
-        Ok(permissions)
+        let listed = Self::new(text, false);
+        let asks = listed.lists("devices", "dri");
+        let no_card = !asks && Overrides::of(person).take_card(app);
+        Ok(Self { no_card, ..listed })
+    }
+
+    pub(crate) fn new(text: impl Into<String>, no_card: bool) -> Self {
+        Self {
+            text: text.into(),
+            no_card,
+        }
     }
 
     /// Whether it may use the network.
@@ -119,57 +123,7 @@ impl Permissions {
             .take_while(|line| !line.starts_with('['))
             .filter_map(|line| line.split_once('='))
     }
-
-    #[cfg(test)]
-    pub fn read(text: &str) -> Self {
-        Self {
-            text: text.into(),
-            no_card: false,
-        }
-    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_what_flatpak_prints() {
-        let text = "[Context]\nshared=network;ipc;\nsockets=wayland;pulseaudio;\ndevices=dri;\n\n[Session Bus Policy]\norg.freedesktop.Notifications=talk\norg.freedesktop.Flatpak=talk\norg.kde.StatusNotifierWatcher=none\n";
-        let permissions = Permissions::read(text);
-        assert!(permissions.network());
-        assert!(permissions.sound());
-        assert!(permissions.graphics());
-        let services: Vec<_> = permissions.services().collect();
-        assert_eq!(services, ["org.freedesktop.Notifications"]);
-    }
-
-    #[test]
-    fn x11_is_for_apps_that_use_it() {
-        let of = |sockets| Permissions::read(&format!("[Context]\nsockets={sockets}\n"));
-        assert!(of("x11;wayland;").x11());
-        assert!(of("fallback-x11;").x11());
-        assert!(!of("wayland;fallback-x11;").x11());
-    }
-
-    #[test]
-    fn a_machine_is_what_the_person_asks_for() {
-        let of = |value| {
-            Permissions::read(&format!(
-                "[Context]\n\n[Environment]\nLOSOS_APP_MACHINE={value}\n"
-            ))
-        };
-        assert!(of("1").machine());
-        assert!(!of("0").machine());
-        assert!(!of("1").x11());
-    }
-
-    #[test]
-    fn nothing_is_given_that_is_not_listed() {
-        let permissions =
-            Permissions::read("[Context]\nshared=ipc;\n[Other]\nsockets=pulseaudio;\n");
-        assert!(!permissions.network());
-        assert!(!permissions.sound());
-        assert_eq!(permissions.services().count(), 0);
-    }
-}
+mod tests;

@@ -86,13 +86,7 @@ impl Flatpak {
         let status = if request.machine() || permissions.machine() {
             self.in_machine(&person, &request, &permissions)?
         } else {
-            let direct = Direct {
-                tools: &self.tools,
-                person: &person,
-                request: &request,
-                permissions: &permissions,
-            };
-            direct.run()?
+            Direct::new(&self.tools, &person, &request, &permissions).run()?
         };
         // As a shell reports it: a program's own status, or 128 and the
         // signal that ended it.
@@ -118,13 +112,8 @@ impl Flatpak {
         } else {
             request.arguments.clone()
         };
-        let machine = Machine {
-            tools: &self.tools,
-            person,
-            app: &request.app,
-            permissions,
-            ready: request.ready(),
-        };
+        let machine = Machine::new(&self.tools, person, &request.app, permissions);
+        let machine = machine.kept_waiting(request.ready());
         machine.run(&request.in_machine(arguments))
     }
 }
