@@ -37,7 +37,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let command = args.first().map(String::as_str);
     // The daemon logs to the console, which is the machine's serial port
-    // and so libvirt's log on the host; a call's stderr is its caller's.
+    // and so its unit's journal on the host; a call's stderr is its caller's.
     Stderr::init(match command {
         Some("init" | "daemon") => "info",
         _ => "warn",

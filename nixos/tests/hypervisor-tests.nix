@@ -1,5 +1,4 @@
-# The desktop as a host of libvirt's machines (libvirt.nix), for flake.nix's
-# checks.
+# The desktop as a host of machines (hypervisor.nix), for flake.nix's checks.
 { pkgs, common }:
 
 let
@@ -13,13 +12,10 @@ in
   # nothing else, and the others only their own label's machines and
   # the LosOS boxes machine (machine-labels.nix).
   machine-labels = run ./machine-labels.nix;
-  # A machine still running when the PC shuts down: its memory stays off the
-  # disk, and it is started again.
-  machine-memory = run ./machine-memory.nix;
   # Opening the Agent starts the person's own machine, whose window reaches the
   # host from its address, whose home is its own encrypted disk, kept across
   # starts, and whose tools channel their session answers (agent.nix).
   agent-machine = run ./agent-machine.nix;
-  # LosOS inside virt-manager, on libvirt's own addresses.
+  # LosOS inside virt-manager, on the addresses libvirt has there.
   nested-network = run ./nested-network.nix;
 }

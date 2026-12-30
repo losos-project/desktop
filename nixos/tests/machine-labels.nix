@@ -3,11 +3,11 @@
 # "Labels on the network").
 #
 # Each stand-in machine is a network namespace whose card is plugged into
-# virbr0 the way libvirt plugs a machine's, and the hook is given the
-# definition libvirt would give it, label and all. So the test checks the
+# virbr0 the way a machine's unit plugs its own, and the hook is given the
+# definition the unit would give it, label and all. So the test checks the
 # table's rules for every label at once without booting a guest per label.
 # One real machine, a guest with no disk that idles in its firmware, shows
-# that libvirt runs the hook and that the hook finds its card.
+# that its unit runs the hook and that the hook finds its card.
 #
 # A red machine gets an address from the host's DHCP, answers from its DNS
 # and the internet, here an address past the LAN's router, and not the
@@ -25,7 +25,7 @@ in
 {
   name = "losos-desktop-machine-labels";
 
-  # Stock nixpkgs with this one package, not the OS's whole overlay.
+  # Stock nixpkgs with these packages, not the OS's whole overlay.
   node.pkgsReadOnly = false;
 
   nodes.internet =
@@ -45,16 +45,21 @@ in
     { nodes, pkgs, ... }:
     {
       imports = [
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/machine-labels.nix
       ];
       nixpkgs.overlays = [
         (final: prev: {
-          inherit (import ../pkgs final prev) losos-workspace losos-machine-labels;
+          inherit (import ../pkgs final prev)
+            losos-workspace
+            losos-machine-keeper
+            losos-machine-labels
+            virt-viewer
+            ;
         })
       ];
 
-      # The image's firewall is nftables (network.nix), as libvirt's rules are.
+      # The image's firewall is nftables (network.nix), as the machines' rules are.
       networking.nftables.enable = true;
       # A name the host's DNS for machines answers itself, so the answer
       # does not depend on a resolver past it.
@@ -112,7 +117,7 @@ in
         start_all()
         internet.wait_for_unit("network.target")
         machine.wait_for_unit("losos-machine-labels.service")
-        machine.wait_for_unit("libvirt-defaults.service")
+        machine.wait_for_unit("losos-bridge-virbr0.service")
         machine.wait_for_unit("host-service.service")
         machine.wait_for_open_port(8000)
         machine.succeed("nft list table bridge losos-machine-labels")
