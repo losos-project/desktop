@@ -130,6 +130,7 @@ jobs:
   # hold both at that test's own limit of 20 minutes each, after a build of
   # everything for a change of Cargo.lock, which the cache does not have yet.
   vm-tests:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env: *env

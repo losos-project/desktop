@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# A trial: what an app that waits costs once its memory is compressed, and
+# how long it takes to answer then.
+set -uo pipefail
+group=/sys/fs/cgroup/app-machine-squeeze
+sudo sh -c '
+  modprobe zstd 2>/dev/null; swapoff -a
+  fallocate -l 14G /mnt/squeeze.swap && chmod 600 /mnt/squeeze.swap && mkswap -q /mnt/squeeze.swap && swapon /mnt/squeeze.swap
+  echo zstd > /sys/module/zswap/parameters/compressor; echo 1 > /sys/module/zswap/parameters/enabled
+  mkdir -p '$group'; echo "+memory" > /sys/fs/cgroup/cgroup.subtree_control; chown -R '$(id -u)' '$group
+grep -H . /sys/module/zswap/parameters/* /proc/sys/vm/swappiness /proc/sys/vm/page-cluster /sys/kernel/mm/transparent_hugepage/enabled; uname -r; nproc; free -m; swapon --show
+ms() { echo $((($(date +%s%N) - $1) / 1000000)); }
+until_true() { for _ in $(seq 2400); do "$@" && return 0; sleep 0.025; done; return 1; }
+window() { swaymsg -t get_tree | jq -e --arg id "$1" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+no_window() { ! window "$1"; }
+grouped() { sudo sh -c "echo $BASHPID > $group/cgroup.procs" && exec "$@"; }
+frozen() { grep -q "frozen $1" "$group/cgroup.events"; }
+stat() { awk -v k="$1" '$1 == k { print int($2 / 1048576) }' "$group/memory.stat"; }
+free_mb() { echo $(($(awk '/^MemAvailable/ { print $2 }' /proc/meminfo) / 1024)); }
+costs() { echo "SQUEEZE $app $how: $1: current $(($(cat $group/memory.current) >> 20)) anon $(stat anon) file $(stat file) shmem $(stat shmem) zswap $(stat zswap) zswapped $(stat zswapped) swap $(($(cat $group/memory.swap.current) >> 20)) | gone from what is free $((free0 - $(free_mb)))"; }
+pasted() { [ "$(timeout 3 wl-paste --no-newline 2>/dev/null)" = "$1" ]; }
+flatpak --user install -y --noninteractive flathub org.gnome.TextEditor org.mozilla.firefox | tail -n 2
+n=0
+for how in as-it-is squeezed squeezed as-it-is; do
+  for app in org.gnome.Calculator org.gnome.TextEditor org.mozilla.firefox; do
+    n=$((n + 1)); wl-copy --clear; sync; sleep 1; free0=$(free_mb)
+    (grouped flatpak run --ready "$app") > "$OUT/squeeze-$n.log" 2>&1 &
+    until_true window "$app" || { echo "SQUEEZE $app has no window"; tail -5 "$OUT/squeeze-$n.log"; continue; }
+    sleep 6
+    echo 1 > $group/cgroup.freeze; until_true frozen 1
+    costs "frozen"
+    if [ $how = squeezed ]; then
+      echo 0 > $group/memory.zswap.writeback || echo "no writeback switch"
+      for turn in 1 2 3; do
+        t=$(date +%s%N); cat $group/memory.current > $group/memory.reclaim 2>/dev/null; costs "after $(ms $t) ms of reclaim $turn"
+      done
+      grep -E 'pswpout|zswpout|zswpwb|workingset_refault_anon' $group/memory.stat | tr '\n' ' '; echo
+    fi
+    swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
+    text=$((RANDOM + 10000)); first=(); [ $app = org.mozilla.firefox ] && first=(-M ctrl l -m ctrl -s 50)
+    t=$(date +%s%N); echo 0 > $group/cgroup.freeze; until_true frozen 0; thaw=$(ms $t)
+    python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' "$XDG_RUNTIME_DIR/losos-app-machine/waiting/$app"
+    t=$(date +%s%N); wtype -s 100 "${first[@]}" $text -M ctrl a c -m ctrl; typed=$(ms $t)
+    until_true pasted $text && echo "SQUEEZE $app $how: goes on in $thaw ms, typed after $typed ms, answered after $(ms $t) ms" || echo "SQUEEZE $app $how: never answered: $(timeout 3 wl-paste | head -c 80)"
+    sleep 1; costs "in use"; grep -E 'pswpin|zswpin' $group/memory.stat | tr '\n' ' '; echo
+    grim "$OUT/squeeze-$n.png"
+    swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null
+    until_true no_window "$app"; sleep 1
+    echo 1 > $group/cgroup.kill; sleep 2
+  done
+done
