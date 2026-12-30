@@ -103,8 +103,12 @@ impl Sibling {
     /// `flatpak <arguments>` as the portal calls it, in the namespaces of
     /// the app that asked the portal: in the host's, the new sandbox would
     /// reach what the app itself cannot.
-    pub fn command(tools: &Tools, person: &Person, arguments: &[String]) -> Result<Command> {
-        let request = Request::parse(arguments.get(1..).unwrap_or_default())?;
+    pub fn command(
+        tools: &Tools,
+        person: &Person,
+        request: &Request,
+        arguments: &[String],
+    ) -> Result<Command> {
         let launcher = std::env::var(Self::LAUNCHER).unwrap_or_default();
         let running = Instance::running(person, &request.app).into_iter();
         let inside = running
