@@ -1,18 +1,18 @@
-//! Where a machine's parts go in libvirt, and what they are called there.
+//! Where a machine's parts are, and what they are called.
 //!
 //! These names are what machines made by earlier releases are known by, so
 //! they stay as they were.
 
 use crate::{Media, Template};
 
-/// The names libvirt and the machines' readers agree on.
+/// The names in the machines' definitions, which their readers agree on.
 pub struct Names;
 
 impl Names {
-    /// The storage pool templates and disks live in: the one libvirt and
-    /// virt-manager use when told nothing else.
+    /// Where templates and disks live: the folder of the machines' disks, as
+    /// libvirt's format calls it.
     pub const POOL: &'static str = "default";
-    /// The network machines are on: libvirt's own NAT network.
+    /// The network machines are on, behind the host's own NAT.
     pub const NETWORK: &'static str = "default";
     /// The XML namespace of what is recorded in a machine's `<metadata>`: the
     /// desktop reads the label from there to frame the machine's windows.

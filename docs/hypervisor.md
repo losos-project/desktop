@@ -8,20 +8,20 @@ hardware and the desktop: the kernel, systemd, libvirt, derisk and the host's
 settings. Your apps are meant to run in machines. Each machine has a colour
 label, and its windows carry that colour.
 
-[libvirt](https://libvirt.org) runs the machines you make. `losos-machine`,
-virsh and virt-manager all talk to `qemu:///system` and see the same machines.
-The machines the OS runs parts of itself in are not libvirt's:
-[systemd starts their QEMU](#lososs-own-machines). Yours will follow
-([Who keeps the machines](#who-keeps-the-machines)).
+Each machine is QEMU in a systemd unit of its own. `org.losos.Machines` keeps
+the ones you make ([Who keeps the machines](#who-keeps-the-machines)): derisk
+and `losos-machine` ask it, and see the same machines. The ones the OS runs
+parts of itself in are [units of the image](#lososs-own-machines).
 
 ## The host
 
-`nixos/modules/libvirt.nix` turns the PC into the host:
+`nixos/modules/libvirt.nix` turns the PC into the host. None of LosOS's machines
+are libvirt's any more, and a later version goes without it:
 
 - libvirtd runs from boot, with QEMU for the PC's architecture and KVM where
   the processor has it. Without hardware virtualisation the image is the same,
   and machines run slowly under emulation.
-- `LIBVIRT_DEFAULT_URI` is `qemu:///system` in every session, so `virsh`, `losos-machine`
+- `LIBVIRT_DEFAULT_URI` is `qemu:///system` in every session, so `virsh`
   and virt-manager find the machines without being told. A per-user
   `qemu:///session` would see none of them, and could not give a machine a
   vsock device, because `/dev/vhost-vsock` belongs to root.
@@ -98,8 +98,8 @@ its QEMU ends.
 
 The host's services ask one Rust crate, `losos-machines` from
 `losos-project/common`, which machine is calling. It looks in
-`/run/losos-machines` and in libvirt. When both name a machine for one address,
-or libvirt can't be asked, it names none, and the caller is refused.
+`/run/losos-machines`. When two records name one address, or one can't be read,
+it names none, and the caller is refused.
 
 `nixos/tests/unit-machine.nix` and `nixos/tests/qemu-user.nix` test how QEMU is
 confined, and that each machine can read the folders it is given.
@@ -107,9 +107,9 @@ confined, and that each machine can read the folders it is given.
 ## Who keeps the machines
 
 `losos-machine-keeper` (`src/losos-machine-keeper`) keeps the machines you make
-and runs QEMU for each, without libvirt. So far it runs the
-[Agent's machine](agent.md): `losos-machine`, Machines and virt-manager still
-make libvirt's.
+and runs QEMU for each: yours, the [Agent's](agent.md), the
+[LosOS boxes machine](losos-boxes.md), Danube's, the games and the
+[gaming machine](gaming-machine.md).
 
 - A machine's definition is `/var/lib/losos-machine-definitions/<name>/machine.xml`,
   in the XML that libvirt writes. The keeper reads what LosOS uses of it and
@@ -138,29 +138,36 @@ make libvirt's.
 - A machine's screen is a SPICE socket in `/run/losos-machine-screens`, which
   the keeper opens to whoever may manage machines and asks for it.
 - When the PC shuts down, machines are asked to shut down too and get two
-  minutes. They start again with the PC.
+  minutes. They start again with the PC. Their memory is never written to disk:
+  it holds sign-ins and the keys of open disks, and root is only encrypted with a
+  [PIN](installer.md#asking-for-a-pin-at-startup).
+- A file inside your home can be given to a machine, with the password. Disks
+  and CDs that `losos-machine` makes are copied among the machines' own.
 
-`losos-machine-keeper carry` takes over the machines that libvirt kept.
+LosOS used to run these machines with libvirt. At the first start of a version
+with the keeper, `losos-machine-keeper carry` takes over what libvirt had: the
+definitions, which machines ran and which start with the PC. Their disks,
+firmware variables and TPMs stay where they are. A machine that has something
+LosOS does not run is listed too, and starting it says what that is.
+`virsh` and virt-manager do not see the machines any more.
 
 `nixos/tests/machine-keeper.nix` tests who may do what, how QEMU is confined,
 and that a machine of libvirt's comes along with its disk, variables and TPM.
 
 ## Machines
 
-`losos-machine create` makes machines (`src/losos-machine`). It talks to
-libvirt's own protocol through the `losos-libvirt` crate from
-`losos-project/common`: the machine's definition, its volumes in the pool and
-the upload of an image into it all go through libvirtd, so the daemon owns what
-it makes and nothing links `libvirt.so`. In libvirt, a machine has three parts:
+`losos-machine create` makes machines (`src/losos-machine`). It asks
+`org.losos.Machines` for everything: the definition, the disks, and the copy of
+an image among them. A machine has three parts:
 
-- A template: a read-only volume in the `default` pool, shared by every
+- A template: a read-only disk in `/var/lib/libvirt/images`, shared by every
   machine made from it.
-- A disk: a qcow2 overlay on the template in the same pool, holding only the
+- A disk: a qcow2 overlay on the template in the same folder, holding only the
   machine's changes.
-- A definition: a persistent domain with UEFI, a virtio disk, a network card on
-  `default`, a QEMU guest agent channel, and a vsock device whose address
-  libvirt picks. It has no graphics card and no USB controller. Its
-  `<metadata>` holds the label and template.
+- A definition: UEFI, a virtio disk, a network card on `virbr0`, a QEMU guest
+  agent channel, and a vsock device whose address the keeper picks. It has no
+  graphics card and no USB controller. Its `<metadata>` holds the label and
+  template.
 
 By hand, `losos-machine` does what the Machines app does:
 
@@ -175,14 +182,13 @@ losos-machine kill work        # pulls the plug
 losos-machine remove work      # the machine and its disk; the template stays
 ```
 
-The template becomes a read-only volume named after it and its digest
+The template becomes a read-only disk named after it and its digest
 (`pm-template-<name>-<digest>.<format>`), so every machine made from one image
 shares it. A machine's disk, `pm-machine-<name>.qcow2`, is a qcow2 overlay on
-it, as large as `--disk` says and never smaller than the template. The volume
+it, as large as `--disk` says and never smaller than the template. The disk
 and metadata names are the ones machines made by earlier releases have, so
 those machines keep working. A qcow2 image that reads part of its disk from
-another file is refused, because libvirt would open the file it names, any disk
-of the host included, as root. `qemu-img convert` makes a complete copy of an
+another file is refused, because it could name any file of the host. `qemu-img convert` makes a complete copy of an
 image you trust. Making a machine takes back what it made if a later step
 fails, and removing one deletes only its own disk, never a template or CD
 another machine may share.
@@ -210,32 +216,30 @@ With **Show virtual machines** off, which is the default:
   manage anything.
 - A machine the desktop starts for an app is shut down again two minutes after
   its last window closes, or ten minutes after the app was opened if it never
-  drew one. Machines started any other way, such as with `losos-machine start` or
-  virt-manager, are left alone.
+  drew one. Machines started any other way, such as with `losos-machine start`,
+  are left alone.
 - While a machine starts, the bar names the app you opened, as in "Maps is
   starting", and the Store says it is starting while its machine does. If the
   machine can't start, a notification names the app and says why.
 
 ## Starting, running or failed
 
-libvirt calls a machine running as soon as it is switched on, long before
-anything in it answers. derisk calls it **starting** until its guest agent
-connects, which it reads in the machine's libvirt XML (the agent's channel has
-`state='connected'`), and **running** from then on. A machine without that
-channel counts as running at once. A machine that didn't start says **failed**,
-with libvirt's reason. The Machines app says so for each machine, those LosOS
+A machine's QEMU runs long before anything in the machine answers. derisk calls
+it **starting** until its guest agent has opened its channel, which the keeper
+tells (`Status`), and **running** from then on. A machine without that channel
+counts as running at once. A machine that didn't start says **failed**, with
+the reason. The Machines app says so for each machine, those LosOS
 runs for itself included, and the bar's dot is a ring until the machine runs.
 
 ## The machines' network
 
 LosOS makes the networks machines are on itself (`nixos/modules/machine-networks.nix`).
-Each is a bridge from a unit of its own, `losos-bridge-<name>`. libvirt starts
-no network, address server or firewall rules for them. It only plugs a machine's
-card into a bridge that is already there.
+Each is a bridge from a unit of its own, `losos-bridge-<name>`. A machine's unit
+plugs its cards into them.
 
-Most machines are on `virbr0`, which libvirt calls `default`:
+Most machines are on `virbr0`, which definitions call `default`:
 
-- The host is `10.139.122.1/24` on it. The range is not libvirt's own
+- The host is `10.139.122.1/24` on it. The range is not libvirt's
   `192.168.122.0/24`, because LosOS in virt-manager or GNOME Boxes gets its
   network from a router at `192.168.122.1`, and two networks can't share it.
 - `losos-machine-dns` (`nixos/modules/machine-dns.nix`) is dnsmasq as a user of
@@ -245,10 +249,6 @@ Most machines are on `virbr0`, which libvirt calls `default`:
   address. Nothing outside can open a connection to one. The firewall accepts
   only DHCP and DNS from them.
 - The network has no IPv6.
-
-libvirt's own definition of `default` stays on the disk, unused, for an earlier
-version of LosOS that the computer may go back to. Changes made to that network
-in virt-manager have no effect.
 
 Schizo mode and the VPN have two bridges each. The host has no address on them
 while the network machine routes them, and forwards nothing to or from them.
@@ -302,8 +302,8 @@ router, a printer, a LosOS box or the other machines.
 `losos-machine-labels` (`nixos/modules/machine-labels.nix`) enforces this with
 a bridge-family nftables table, `losos-machine-labels`, that filters between
 `virbr0`'s ports. Rules in the host's own tables could not, because machines on
-one bridge reach each other without the host routing anything. libvirt runs the
-program as a hook whenever a machine starts or stops, with the machine's
+one bridge reach each other without the host routing anything. A machine's unit
+runs the program whenever the machine starts or stops, with the machine's
 definition on stdin. It reads the label from `<metadata>`, or recognises the
 LosOS boxes template, and puts the machine's ports into that label's set.
 
@@ -322,12 +322,11 @@ The table fails closed:
 - An unknown label is treated as red.
 - If the table is missing, the next machine start recreates it.
   `losos-system reload losos-machine-labels` rebuilds it from the running machines.
-- A label changed while the machine runs applies from its next start, because
-  libvirt runs no hook on a metadata change.
+- A label changed while the machine runs applies from its next start.
 
 `nixos/tests/machine-labels.nix` checks every row of the table, with network
 namespaces standing in for machines of each label and one real machine that
-libvirt starts and stops.
+is started and stopped.
 
 ## A machine's windows
 
@@ -339,7 +338,7 @@ came in, never by anything the guest says:
    carries its Wayland connection to the host (vsock address 2), port 7350.
 2. systemd listens on that port from boot (`losos-machine-windows.socket`), so
    no account can take it. The kernel stamps each connection with the sender's
-   vsock address, and `losos-portal windows` asks libvirt which machine has that
+   vsock address, and `losos-portal windows` looks up which machine has that
    address now.
 3. It carries on as the person the machine was made for, or as the person in
    front when the machine is nobody's, and hands the connection to the machine's
@@ -356,7 +355,7 @@ came in, never by anything the guest says:
    title. Each of the machine's windows has a border in that colour, focused or
    not, and the top bar shows a dot in that colour for each running machine.
 
-To start an app, derisk asks libvirt to run the guest's `losos-guest-run` with
+To start an app, derisk asks the keeper to run the guest's `losos-guest-run` with
 the app's desktop file ID through the QEMU guest agent. That starts the app as
 the guest's user under waypipe.
 
@@ -384,7 +383,7 @@ desktop starts things:
   stay on the host, and so does everything once the machine is removed. An app
   the machine lacks opens nowhere, and the session log says why.
 - A machine with a screen, such as Windows or one installing from a CD, gets
-  its screen in a virt-viewer window framed in its colour. Closing the window
+  its screen in a remote-viewer window framed in its colour. Closing the window
   hides the screen until the machine restarts or you pick "Show win's screen"
   in the palette.
 - **Keep on Top**, in a window's menu and the palette, works for any window
@@ -461,7 +460,7 @@ The host runs `losos-guest-run` in the guest through the agent:
   (`systemd-run --user --machine=user@.host`). It returns once the app starts.
 
 A reduced guest, without Danube, Flatpak and the Calculator, was booted from
-the template under libvirt with TCG, no KVM, no network and no vsock device. It
+the template with TCG, no KVM, no network and no vsock device. It
 answered the agent within two minutes, with its root grown from 3.3 GiB to fill
 an 8 GiB disk. `--list` showed foot's three desktop entries, and
 `losos-guest-run foot` started foot, which connected to the waypipe server.
@@ -505,15 +504,15 @@ losos-machine create win --installer Win11_24H2_English_x64.iso --system windows
 losos-machine create fedora --installer Fedora-Workstation-Live-43.iso --label green
 ```
 
-Each CD becomes a read-only volume in the `default` pool, shared by every
+Each CD becomes a read-only disk among the machines' own, shared by every
 machine given the same file. The disk starts empty. The machine boots its disk
 first, and the first CD while the disk is empty, so the installer runs once and
 the installed system starts after it. Such a machine has a SPICE screen
-attached through libvirt, never on a port, and with no clipboard channel. It
+on a socket, never on a port, and with no clipboard channel. It
 also has a USB tablet, and its CDs are on SATA, which every installer supports.
 The desktop shows the screen in its own window
-([On the desktop](#on-the-desktop)). Outside a session, run
-`virt-viewer --attach -c qemu:///system win`.
+([On the desktop](#on-the-desktop)). Outside derisk, run
+`losos-machine screen win`.
 
 `losos-machine` also attaches the image's guest tools CD for the machine's
 system, from `share/losos/machines/<system>-tools.iso`. `nixos/modules/machines-tools.nix`
@@ -544,7 +543,7 @@ account. Answer the firmware's "Press any key to boot from CD" on the machine's
 screen. If you miss it, the machine stops at the firmware boot menu, and
 starting it again offers it again.
 
-The Windows machine shows its whole desktop in virt-viewer. To run Windows apps
+The Windows machine shows its whole desktop in remote-viewer. To run Windows apps
 in their own windows, use [Windows app support](windows-apps.md), which
 installs its own Windows in a rootless container. WinApps, which used to open a
 Windows machine's apps, went away with that change.
@@ -573,7 +572,7 @@ framed in its colour. The socket is `losos-wayland`, not `wayland-0`, so a
 desktop running on the machine's own screen keeps its socket.
 
 > [!NOTE]
-> The machines VM test (`nixos/tests/machines.nix`), under libvirt without KVM,
+> The machines VM test (`nixos/tests/machines.nix`), without KVM,
 > defines a Windows machine from a stand-in CD with the drivers CD, a TPM and a
 > screen, starts it with its swtpm, and removes it while keeping both CDs for
 > other machines. Nobody has installed Windows or another distribution from

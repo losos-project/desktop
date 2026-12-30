@@ -5,14 +5,8 @@
   "src/losos-machine/src/image.rs": {
     "open-field": 11
   },
-  "src/losos-machine/src/machines.rs": {
-    "open-field": 1
-  },
   "src/losos-machine/src/spec.rs": {
     "open-field": 9
-  },
-  "src/losos-machine/src/store.rs": {
-    "open-field": 1
   },
   "src/losos-machine/src/xml/board.rs": {
     "open-field": 7
