@@ -10,6 +10,7 @@ use std::process::ExitCode;
 use miette::{Context, IntoDiagnostic, Result, bail};
 use rustix::mount::{MountFlags, mount, mount_bind};
 
+use crate::direct::Sibling;
 use crate::environment::Environment;
 use crate::network::Network;
 use crate::person::Person;
@@ -57,6 +58,9 @@ impl Inside {
             .env_clear()
             .envs(Environment::kept())
             .env("PULSE_SERVER", self.person.sound_address());
+        if let Some(launcher) = folder.file_name() {
+            command.env(Sibling::LAUNCHER, launcher);
+        }
         if windows == "x11" {
             command.env("DISPLAY", XServer::new(&self.tools, folder).start()?);
         }

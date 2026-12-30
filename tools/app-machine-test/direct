@@ -59,9 +59,15 @@ flatpak --user override --reset "$app"
 SECRET_KEY=1 in_app env | grep -q SECRET_KEY && wrong "it is told what the terminal knows" || ok "the terminal's environment stays there"
 
 # Flatpak's portal starts them on the host, from where they would reach it.
+# The app runs twice, and each has its own.
+flatpak run --command=sleep "$app" 600 2>> "$OUT/in-app.log" &
+other=$!
+sleep 2
 said=$(in_app 'readlink /proc/self/ns/net; flatpak-spawn readlink /proc/self/ns/net; flatpak-spawn --sandbox id -u')
 [ "$(sed -n 1p <<< "$said")" = "$(sed -n 2p <<< "$said")" ] && [ "$(sed -n 1p <<< "$said")" != "$(readlink /proc/self/ns/net)" ] && [ "$(sed -n 3p <<< "$said")" = "$(id -u)" ] &&
   ok "the programs it starts in sandboxes are where it is" || wrong "its sandboxed programs: $said"
+kill "$other"
+wait "$other" 2> /dev/null
 
 first=$(app_does secret)
 [ "${#first}" = 130 ] && [ "${first%% *}" = 0 ] && ok "it has its secret" || wrong "of its secret it got ${#first} characters"
