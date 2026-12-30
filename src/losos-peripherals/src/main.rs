@@ -20,23 +20,16 @@
 //! camera machine's, which streams its camera to the host; `cameras` is
 //! the host's, which makes a camera apps can open of each.
 
-use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
+use losos_trace::Stderr;
 use miette::{bail, IntoDiagnostic, WrapErr};
-use tracing_subscriber::EnvFilter;
 
 use losos_peripherals::{camera, guest, host, keep};
 
 fn main() -> miette::Result<()> {
     // stderr: the journal for the router, the serial console in a machine.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(std::io::stderr().is_terminal())
-        .init();
+    Stderr::init("info");
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |name: &str| {

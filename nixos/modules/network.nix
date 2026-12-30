@@ -24,11 +24,6 @@
         "interface-name:virbr*"
         "interface-name:vnet*"
       ];
-      # With resolved, NetworkManager leaves a link's mDNS at resolved's
-      # per-link default, which is off; LosOS boxes are found over mDNS
-      # (losos-boxes.nix), so every connection turns it on. 2 is "yes".
-      # LLMNR's per-link default is already on.
-      settings.connection."connection.mdns" = 2;
     };
 
     # NetworkManager runs wpa_supplicant over D-Bus, and no networks are kept
@@ -42,27 +37,21 @@
     # default, because libvirt's own rules are nftables here too.
     nftables.enable = true;
 
-    firewall = {
-      enable = true;
-      # mDNS and LLMNR are answered by resolved, so it has to be reachable.
-      allowedUDPPorts = [
-        5353
-        5355
-      ];
-    };
+    firewall.enable = true;
   };
 
-  # resolved answers mDNS and LLMNR for the whole machine, on the links
-  # NetworkManager turns them on for above. DNS over TLS where the network's
-  # server offers it; adblock-forwarder.nix turns it off for its forwarder.
-  services.resolved = {
+  # resolved answers mDNS and LLMNR for the whole machine, on every link, and
+  # the firewall lets both in: losos-project/common's module, which LosOS uses
+  # too. LosOS boxes are found over mDNS (losos-boxes.nix), and Windows
+  # computers look this one up over LLMNR.
+  losos.common.mdns = {
     enable = true;
-    settings.Resolve = {
-      DNSOverTLS = "opportunistic";
-      MulticastDNS = true;
-      LLMNR = true;
-    };
+    llmnr = true;
   };
+
+  # DNS over TLS where the network's server offers it; adblock-forwarder.nix
+  # turns it off for its forwarder.
+  services.resolved.settings.Resolve.DNSOverTLS = "opportunistic";
 
   # NixOS lets members of `networkmanager` do everything NetworkManager asks
   # polkit about. Joining and changing networks is what the group is for; the

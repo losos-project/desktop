@@ -3,7 +3,7 @@
 { pkgs, common }:
 
 let
-  run = pkgs.testers.runNixOSTest;
+  run = import ./run.nix { inherit pkgs common; };
 in
 {
   # losos-system asks for a password, and losos-vpn works, without root.

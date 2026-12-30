@@ -14,11 +14,11 @@ path = "src/main.rs"
 [dependencies]
 # The kernel's side of a file system in a program, which std has no part of.
 fuser = "0.23"
+losos-trace = { git = "https://github.com/losos-project/common", rev = "4e869c304551c742fc5f7673eb09088f91427a60" }
 miette = { version = "7.6.0", features = ["fancy"] }
 # Files opened by their folder and never through a link, which std cannot do.
 rustix = { version = "1.1", features = ["fs", "process"] }
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "async-io"] }
 
 [dev-dependencies]

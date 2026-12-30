@@ -1,7 +1,7 @@
 # The flake's NixOS module, with what it takes from losos-project/common:
-# the brand, the kernel hardening and system administration without root. The installer's
-# own evaluation (modules/installer.nix) imports the same list, which it
-# reads from the commonModules argument.
+# the brand, the kernel hardening, mDNS and system administration without
+# root. The installer's own evaluation (modules/installer.nix) imports the
+# same list, which it reads from the commonModules argument.
 { common }:
 let
   commonModules = [
@@ -20,6 +20,8 @@ in
       common.nixosModules.impermanence
       common.nixosModules.boot-assessment
       common.nixosModules.updates
+      # mDNS and LLMNR (network.nix).
+      common.nixosModules.mdns
     ]
     ++ commonModules;
     _module.args = { inherit commonModules; };
