@@ -100,7 +100,7 @@ mod tests {
     fn an_app_owns_only_its_own_names() {
         let app = AppId::parse("org.gimp.GIMP").unwrap();
         let text = "[Session Bus Policy]\norg.freedesktop.Flatpak=talk\norg.freedesktop.Notifications=talk\n";
-        let filter = Bus::filter(&app, &Permissions { text: text.into() });
+        let filter = Bus::filter(&app, &Permissions::read(text));
         assert_eq!(filter[0], "--filter");
         assert_eq!(filter[1], "--own=org.gimp.GIMP.*");
         assert_eq!(

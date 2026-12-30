@@ -3,6 +3,8 @@
 use miette::Result;
 
 use crate::names::AppId;
+use crate::overrides::Overrides;
+use crate::person::Person;
 use crate::tool::{Tool, Tools};
 
 /// The desktop's services an app may be let to talk to. Any other name in
@@ -44,14 +46,22 @@ impl Service {
 pub struct Permissions {
     /// The keyfile itself, which the portals read too.
     pub text: String,
+    /// Whether the graphics card was taken from the app ([`Overrides`]).
+    pub no_card: bool,
 }
 
 impl Permissions {
     /// What `flatpak info` says of `app`: its metadata with the overrides
     /// of the computer and the person applied.
-    pub fn of(tools: &Tools, app: &AppId) -> Result<Self> {
+    pub fn of(tools: &Tools, person: &Person, app: &AppId) -> Result<Self> {
         let text = tools.output(Tool::Flatpak, &["info", "--show-permissions", app.as_str()])?;
-        Ok(Self { text })
+        let mut permissions = Self {
+            text,
+            no_card: false,
+        };
+        let asks = permissions.lists("devices", "dri");
+        permissions.no_card = !asks && Overrides::of(person).take_card(app);
+        Ok(permissions)
     }
 
     /// Whether it may use the network.
@@ -64,11 +74,10 @@ impl Permissions {
         self.lists("sockets", "pulseaudio")
     }
 
-    /// Whether it may draw on the graphics card. The person's word against
-    /// it holds for an app that asks for every device too.
+    /// Whether it may draw on the graphics card: every app may, asked for or
+    /// not, until the person says otherwise.
     pub fn graphics(&self) -> bool {
-        let asks = self.lists("devices", "dri") || self.lists("devices", "all");
-        asks && !self.lists("devices", "!dri")
+        !self.no_card
     }
 
     /// Whether it knows X11 and nothing else, or wants it as well.
@@ -110,6 +119,14 @@ impl Permissions {
             .take_while(|line| !line.starts_with('['))
             .filter_map(|line| line.split_once('='))
     }
+
+    #[cfg(test)]
+    pub fn read(text: &str) -> Self {
+        Self {
+            text: text.into(),
+            no_card: false,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -119,7 +136,7 @@ mod tests {
     #[test]
     fn reads_what_flatpak_prints() {
         let text = "[Context]\nshared=network;ipc;\nsockets=wayland;pulseaudio;\ndevices=dri;\n\n[Session Bus Policy]\norg.freedesktop.Notifications=talk\norg.freedesktop.Flatpak=talk\norg.kde.StatusNotifierWatcher=none\n";
-        let permissions = Permissions { text: text.into() };
+        let permissions = Permissions::read(text);
         assert!(permissions.network());
         assert!(permissions.sound());
         assert!(permissions.graphics());
@@ -128,19 +145,8 @@ mod tests {
     }
 
     #[test]
-    fn the_card_can_be_taken_from_an_app_that_asks_for_all() {
-        let of = |devices| Permissions {
-            text: format!("[Context]\ndevices={devices}\n"),
-        };
-        assert!(of("all;").graphics());
-        assert!(!of("!dri;all;").graphics());
-    }
-
-    #[test]
     fn x11_is_for_apps_that_use_it() {
-        let of = |sockets| Permissions {
-            text: format!("[Context]\nsockets={sockets}\n"),
-        };
+        let of = |sockets| Permissions::read(&format!("[Context]\nsockets={sockets}\n"));
         assert!(of("x11;wayland;").x11());
         assert!(of("fallback-x11;").x11());
         assert!(!of("wayland;fallback-x11;").x11());
@@ -148,8 +154,10 @@ mod tests {
 
     #[test]
     fn a_machine_is_what_the_person_asks_for() {
-        let of = |value| Permissions {
-            text: format!("[Context]\n\n[Environment]\nLOSOS_APP_MACHINE={value}\n"),
+        let of = |value| {
+            Permissions::read(&format!(
+                "[Context]\n\n[Environment]\nLOSOS_APP_MACHINE={value}\n"
+            ))
         };
         assert!(of("1").machine());
         assert!(!of("0").machine());
@@ -158,12 +166,10 @@ mod tests {
 
     #[test]
     fn nothing_is_given_that_is_not_listed() {
-        let permissions = Permissions {
-            text: "[Context]\nshared=ipc;\n[Other]\nsockets=pulseaudio;\n".into(),
-        };
+        let permissions =
+            Permissions::read("[Context]\nshared=ipc;\n[Other]\nsockets=pulseaudio;\n");
         assert!(!permissions.network());
         assert!(!permissions.sound());
-        assert!(!permissions.graphics());
         assert_eq!(permissions.services().count(), 0);
     }
 }

@@ -59,7 +59,7 @@ Each socket is a vsock port, which libkrun connects to one Unix socket.
 | Its secret, to lock the passwords it stores | the host asks the secret portal for the app, and hands it over on port 7353 |
 | Sound | a sound server for apps' machines, on port 7352, if the app has the permission |
 | The network | a network card through passt, if the app has the permission |
-| The graphics card | the commands to draw with it, if the app has the permission. See [below](#the-graphics-card) |
+| The graphics card | the commands to draw with it, unless you took it away. See [below](#the-graphics-card) |
 
 The host decides all of this from the app's permissions, before the machine
 starts. Flatpak in the machine applies them again, but the host does not
@@ -116,7 +116,7 @@ gets the person's own.
 
 ## The graphics card
 
-An app that asks for the graphics card has it, as most apps do. To take it
+Every app has the graphics card, whether it asks for it or not. To take it
 away, turn **GPU acceleration** off on the app's page in **Settings >
 Privacy**, or run `flatpak override --user --nodevice=dri <app>`. It holds
 from the app's next start.
