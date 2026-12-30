@@ -2,7 +2,8 @@
 # Cargo.lock. nixos/pkgs/workspace-part.nix cuts it into the parts Nix builds:
 # the programs under src/, which share one build of their dependencies
 # (nixos/pkgs/workspace.nix), and Danube, whose GPUI and WebKit the others must
-# not wait for. proxy/ is WebAssembly, built by proxy/build.sh.
+# not wait for. proxy/ is WebAssembly, built by proxy/build.sh, and tools/ is
+# for CI alone, built where it runs.
 [workspace]
 resolver = "3"
 members = [
@@ -50,6 +51,7 @@ members = [
     "src/losos-vm-call",
     "src/losos-vpn",
     "src/losos-windows-installer",
+    "tools/agent-guard",
 ]
 
 # Clippy's rules for every crate, which takes them with `[lints] workspace =
