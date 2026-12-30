@@ -1,0 +1,125 @@
+# A coding agent's pull request for one part of LosOS that breaks apps, from
+# what app-trial.yml found on main (docs/app-trial.md, docs/ci-agents.md).
+#
+# Off until the repository variable APP_FIXES is `on` and OPENCODE_API_KEY is
+# set. Once a day it takes the part that breaks the most apps, one that has
+# no pull request open and was not tried with the same results before. So
+# there is one agent a day at most, and one pull request for each part.
+#
+# What apps print is text by strangers, and goes through agent.yml's checks.
+# The agent may change the launcher, without its sandbox, and exceptions for
+# single apps. It can loosen nothing for all of them. A person merges.
+name: app-fixes
+
+on:
+  schedule:
+    - cron: "21 5 * * *"
+  workflow_dispatch:
+
+# Each job asks for what it needs itself.
+permissions: {}
+
+concurrency:
+  group: app-fixes
+  cancel-in-progress: false
+
+jobs:
+  pick:
+    if: vars.APP_FIXES == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      cause: ${{ steps.pick.outputs.cause }}
+      results: ${{ steps.pick.outputs.results }}
+      apps: ${{ steps.pick.outputs.apps }}
+      only: ${{ steps.pick.outputs.only }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Pick the part that breaks the most apps
+        id: pick
+        env:
+          # Empty means it is not set. The secret itself stays with agent.yml.
+          HAS_API_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          skip() { echo "::notice::$1"; exit 0; }
+          [ "$HAS_API_KEY" = true ] || skip "OPENCODE_API_KEY is not set in the repository's actions secrets"
+          # Only today's first run counts, however it was started.
+          runs=$(gh api "repos/$GH_REPO/actions/workflows/app-fixes.yml/runs?created=$(date -u +%F)" --jq .total_count)
+          [ "$runs" -le 1 ] || skip "it ran today already"
+          results=$(gh run list --workflow app-trial.yml --branch main --status success --limit 1 \
+            --json databaseId --jq '.[].databaseId')
+          [ -n "$results" ] || skip "the apps were not opened on main yet"
+          gh run download "$results" --name report --dir report
+
+          open=$(gh pr list --state open --limit 200 --json headRefName --jq '.[].headRefName')
+          tried=()
+          for cause in allocator overrides launcher; do
+            marks=$(gh api "repos/$GH_REPO/actions/artifacts?name=tried-$cause-$results" --jq .total_count)
+            if [ "$marks" -gt 0 ] || grep -q "^app-fix/$cause-" <<< "$open"; then tried+=("$cause"); fi
+          done
+          "$(tools/app-trial/build)" cause report/results.json task "${tried[@]}"
+          [ -e task/cause ] || skip "nothing is left to try"
+
+          cause=$(cat task/cause)
+          only=nixos/flatpak-exceptions/flathub/
+          [ "$cause" != launcher ] || only="src/losos-app-machine/src/ $only"
+          { cat tools/app-trial/agent/brief.txt; echo; cat "tools/app-trial/agent/$cause.txt"; } > task/brief.txt
+          end=$(openssl rand -hex 16)
+          {
+            echo "cause=$cause"
+            echo "results=$results"
+            echo "only=$only"
+            echo "apps<<$end"
+            cat task/apps.md
+            echo "$end"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pick.outputs.cause != ''
+        with: { name: agent-task, path: task, retention-days: 14 }
+      # So that a day without an answer, or with a refused one, isn't repeated.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pick.outputs.cause != ''
+        with:
+          name: tried-${{ steps.pick.outputs.cause }}-${{ steps.pick.outputs.results }}
+          path: task/apps.md
+          retention-days: 90
+
+  fix:
+    needs: pick
+    if: needs.pick.outputs.cause != ''
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/agent.yml
+    with:
+      branch: main
+      sha: ${{ github.sha }}
+      text-name: what the apps printed
+      message: "fix(flatpak): open apps that the ${{ needs.pick.outputs.cause }} breaks"
+      only: ${{ needs.pick.outputs.only }}
+      new-branch: app-fix/${{ needs.pick.outputs.cause }}-${{ needs.pick.outputs.results }}
+      new-body: |
+        ## Description
+
+        These apps from Flathub open on stock Flatpak and not on LosOS, and they open without its ${{ needs.pick.outputs.cause }}. [This run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ needs.pick.outputs.results }}) opened them.
+
+        ${{ needs.pick.outputs.apps }}
+
+        ## Screenshots
+
+        No visible change.
+
+        ## Reviewer notes
+
+        A coding agent wrote this in [this run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}), and nobody has read or tried it. Close and reopen the pull request to start CI.
+    secrets:
+      OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}

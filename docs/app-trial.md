@@ -50,6 +50,19 @@ published.
 The apps are other people's programs. The jobs that run them have no secrets,
 a token that can only read, and accounts without `sudo` for the apps.
 
+## Fixing what it finds
+
+A fix belongs in the part that breaks the app. Where one app needs less than
+all others can have, it gets a file in `nixos/flatpak-exceptions/flathub/`.
+`nixos/pkgs/flatpak/exceptions.nix` says what such a file can do. It can't give
+an app your files, the whole of a bus or other system calls.
+
+`app-fixes.yml` has a coding agent propose fixes. Once a day it takes the part
+that breaks the most apps and opens one pull request for it, unless one is open
+or the same results were tried before. A person merges it.
+[Coding agents in CI](ci-agents.md) says what holds the agent. The workflow is
+off until the repository variable `APP_FIXES` is `on`.
+
 ## What the Store shows
 
 An app's page says "Works", "Has problems" with the reason, or "Not tested

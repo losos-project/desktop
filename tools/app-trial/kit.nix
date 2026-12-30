@@ -51,6 +51,8 @@ pkgs.linkFarm "app-trial-kit" {
   share = "${desktop}/share";
   "dbus-1/session.conf" = "${pkgs.dbus}/share/dbus-1/session.conf";
   "config/overrides/global" = sandbox.environment.etc."flatpak/overrides/global".source;
+  "config/overrides/flathub" =
+    "${import ../../nixos/pkgs/flatpak/exceptions.nix { inherit pkgs; }}/flathub";
   "no-config/.keep" = pkgs.emptyFile;
   overlay = runtime.overlay;
   preload = pkgs.writeText "preload" runtime.preload;

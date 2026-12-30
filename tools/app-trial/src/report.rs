@@ -24,6 +24,10 @@ impl Report {
                 .is_some_and(|extension| extension == "json")
             {
                 let trial: Trial = serde_json::from_slice(&fs::read(&path)?)?;
+                // It ends up in pull requests and in the Store's file.
+                if !trial.app.is_named() {
+                    return Err(format!("{} is of no app", path.display()).into());
+                }
                 trials.push(trial);
             }
         }

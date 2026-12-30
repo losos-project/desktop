@@ -39,6 +39,11 @@ impl Part {
             Self::Launcher => "launcher",
         }
     }
+
+    /// Its name for files and branches.
+    pub fn slug(self) -> String {
+        self.name().replace(' ', "-")
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -64,7 +69,7 @@ impl Way {
         match self {
             Self::Stock => "stock".to_owned(),
             Self::Ours => "ours".to_owned(),
-            Self::Without(part) => format!("without-{}", part.name().replace(' ', "-")),
+            Self::Without(part) => format!("without-{}", part.slug()),
         }
     }
 
