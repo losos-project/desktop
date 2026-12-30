@@ -47,6 +47,9 @@ let
     "org.derisk.android"
     "org.derisk.windows"
     "org.derisk.macos"
+    "org.derisk.ios"
+    "org.derisk.ipados"
+    "org.derisk.watchos"
     "org.derisk.terminal"
     "org.derisk.agent"
   ];
