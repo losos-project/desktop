@@ -136,7 +136,7 @@ impl Phone {
     /// What the log says about why `package` ended or shows nothing.
     pub fn said(&self, package: &str) -> Vec<String> {
         let log = self.shell(&["logcat", "-d", "-v", "brief"]);
-        let mut said = Log(log.unwrap_or_default()).about(package);
+        let mut said = Log::new(log.unwrap_or_default()).about(package);
         if self.hides(package) {
             said.push("Its window is marked secure, so Android draws it black here.".to_owned());
         }
@@ -173,14 +173,4 @@ impl Install {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_download_that_failed_says_nothing_of_the_app() {
-        let refused = Install::failed("Android did not take it: no such ABI");
-        assert_eq!(refused, Install::Refused("no such ABI".to_owned()));
-        let offline = Install::failed("f-droid.org could not be reached: timeout");
-        assert!(matches!(offline, Install::NotGot(_)));
-    }
-}
+mod tests;

@@ -2,7 +2,13 @@
 
 use serde::Deserialize;
 
-use crate::{app::App, digest::Digest, error::Error, lead::Part, words::Words};
+use crate::{
+    app::{App, Detail},
+    digest::Digest,
+    error::Error,
+    lead::Part,
+    words::Words,
+};
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
@@ -51,28 +57,25 @@ impl Manifest {
     }
 
     pub fn app(self, id: &str) -> App {
-        App {
-            id: id.to_owned(),
-            name: self.package_name,
-            summary: Words(&self.short_description).line(),
-            description: Words(if self.description.is_empty() {
-                &self.short_description
-            } else {
-                &self.description
-            })
-            .plain(),
-            developer: self.publisher,
-            license: self.license,
-            homepage: if self.package_url.is_empty() {
+        let description = if self.description.is_empty() {
+            &self.short_description
+        } else {
+            &self.description
+        };
+        App::new(id, self.package_name).with([
+            Detail::Summary(Words::of(&self.short_description).line()),
+            Detail::Description(Words::of(description).plain()),
+            Detail::Developer(self.publisher),
+            Detail::License(self.license),
+            Detail::Homepage(if self.package_url.is_empty() {
                 self.publisher_url
             } else {
                 self.package_url
-            },
-            version: self.package_version,
-            icon: !self.icons.is_empty(),
-            checked: true,
-            ..App::default()
-        }
+            }),
+            Detail::Version(self.package_version),
+            Detail::Icon(!self.icons.is_empty()),
+            Detail::Checked(true),
+        ])
     }
 
     /// The installer the virtual PC gets: for its own processor before one
@@ -88,12 +91,7 @@ impl Manifest {
             .ok_or_else(|| Error::NoVersion(id.to_owned()))?;
         let sha256 = Digest::hex(&best.sha256)
             .ok_or_else(|| Error::Unexpected("winget", "an installer without a digest".into()))?;
-        Ok(Part {
-            url: best.url.clone(),
-            sha256: Some(sha256),
-            size: None,
-            signer: None,
-        })
+        Ok(Part::new(best.url.clone(), Some(sha256)))
     }
 
     fn rank(&self, installer: &Installer) -> Option<(u8, u8)> {

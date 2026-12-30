@@ -58,7 +58,9 @@ fn args() -> Result<Args> {
                 println!("{USAGE}");
                 std::process::exit(0);
             }
-            _ => bail!("unknown argument {flag}\n{USAGE}"),
+            _ => {
+                bail!("unknown argument {flag}\n{USAGE}");
+            }
         }
     }
     Ok(Args {

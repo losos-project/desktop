@@ -8,7 +8,6 @@ use std::{
 
 use crate::{
     appgallery::AppGallery,
-    digest::Digest,
     error::Error,
     guest::Guest,
     http::Client,
@@ -67,13 +66,7 @@ impl<'a> Install<'a> {
                 Ok(vec![Winget::new(self.client).part(id, &lead)?])
             }
             Source::FDroid | Source::Izzy | Source::Homebrew => {
-                let lead = Shelf::of(source).lead(id)?;
-                Ok(vec![Part {
-                    sha256: Digest::hex(&lead.sha256),
-                    signer: Digest::hex(&lead.signer),
-                    url: lead.url,
-                    size: None,
-                }])
+                Ok(vec![Shelf::of(source).lead(id)?.part()])
             }
             _ => Err(Error::Unsupported(source.title())),
         }
@@ -88,29 +81,29 @@ impl<'a> Install<'a> {
     ) -> Result<Vec<PathBuf>, Error> {
         let mut progress = Progress {
             done: 0,
-            whole: parts.iter().filter_map(|part| part.size).sum(),
+            whole: parts.iter().filter_map(Part::size).sum(),
             shown: None,
         };
         let mut files = Vec::new();
         for (number, part) in parts.iter().enumerate() {
             let new = folder.join(format!("part-{number}"));
             let mut here = 0;
-            let digest = self.client.save(&part.url, &new, |done, size| {
+            let digest = self.client.save(part.url(), &new, |done, size| {
                 here = done;
                 progress.show(done, size);
             })?;
             progress.done += here;
-            if part.sha256.is_some_and(|sha256| sha256 != digest) {
+            if !part.is(digest) {
                 return Err(Error::Checksum);
             }
-            if let Some(signer) = part.signer
+            if let Some(signer) = part.signer()
                 && Signer::of(&new)? != signer
             {
                 return Err(Error::OtherSigner);
             }
             let ending = match source.platform() {
                 Platform::Android => "apk".to_owned(),
-                _ => Sniff::ending(&new, &part.url),
+                _ => Sniff::ending(&new, part.url()),
             };
             // The name the person sees in the guest's Downloads.
             let name = match (number, ending.as_str()) {

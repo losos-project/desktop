@@ -24,30 +24,29 @@ pub struct Question {
 }
 
 impl Question {
-    /// Which parts of an answer to send, copied from Google Play's own
-    /// pages. They mean nothing without those.
-    const SEARCH: &'static str = include_str!("tokens/search.json");
-    const METADATA: &'static str = include_str!("tokens/metadata.json");
-
-    /// The first page of a search.
+    /// The first page of a search. Which parts of an answer to send is
+    /// copied from Google Play's own pages, and means nothing without those.
     pub fn search(words: &str) -> Self {
         let quoted = Value::from(words);
         Self {
             procedure: "lGYRle",
             argument: format!(
                 "[[[],{},[{quoted}],4,[null,1],null,null,[]]]",
-                Self::SEARCH.trim_end()
+                include_str!("tokens/search.json").trim_end()
             ),
             key: words.to_owned(),
         }
     }
 
-    /// An app's own page.
+    /// An app's own page, with the parts to send copied as well.
     pub fn app(id: &str) -> Self {
         let quoted = Value::from(id);
         Self {
             procedure: "Ws7gDc",
-            argument: format!("[{},[[{quoted},7]]]", Self::METADATA.trim_end()),
+            argument: format!(
+                "[{},[[{quoted},7]]]",
+                include_str!("tokens/metadata.json").trim_end()
+            ),
             key: id.to_owned(),
         }
     }
@@ -60,21 +59,26 @@ impl Question {
 }
 
 pub struct Rpc<'a> {
-    pub client: &'a Client,
-    pub locale: &'a Locale,
+    client: &'a Client,
+    locale: &'a Locale,
 }
 
-impl Rpc<'_> {
+impl<'a> Rpc<'a> {
+    pub fn new(client: &'a Client, locale: &'a Locale) -> Self {
+        Self { client, locale }
+    }
+
     pub fn ask(&self, questions: &[Question]) -> Result<HashMap<String, Value>, Error> {
         let questions: Vec<String> = questions
             .iter()
-            .map(|question| Words(&question.json()).encoded())
+            .map(|question| Words::of(&question.json()).encoded())
             .collect();
         // Aurora found Google Play to accept exactly this white space.
         let body = format!("f.req=[[\n{:16}{}\n{:12}]]", "", questions.join(","), "");
         let url = format!(
             "https://play.google.com/_/PlayStoreUi/data/batchexecute?hl={}&gl={}",
-            self.locale.language, self.locale.country
+            self.locale.language(),
+            self.locale.country()
         );
         let form = "application/x-www-form-urlencoded;charset=utf-8".to_owned();
         let answer = self

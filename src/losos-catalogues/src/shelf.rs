@@ -52,10 +52,8 @@ impl Shelf {
             .write_all(xml.as_bytes())
             .and_then(|()| packed.finish())
             .map_err(|e| Error::File(self.folder.clone(), e))?;
-        let leads: BTreeMap<&str, &Lead> = listing
-            .iter()
-            .map(|(app, lead)| (app.id.as_str(), lead))
-            .collect();
+        let leads: BTreeMap<&str, &Lead> =
+            listing.iter().map(|(app, lead)| (app.id(), lead)).collect();
         let leads = serde_json::to_vec(&leads)
             .map_err(|e| Error::Unexpected(self.source.title(), e.to_string()))?;
         self.write("installers.json", &leads)?;

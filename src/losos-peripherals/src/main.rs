@@ -96,6 +96,11 @@ fn main() -> miette::Result<()> {
                 .wrap_err("cannot reach the Bluetooth machine")?;
             std::process::exit(status)
         }
-        _ => bail!("usage: losos-peripherals keep|serve|usb-machine|receiver|bluetooth-machine|forward|camera-machine|cameras|bluetoothctl"),
+        _ => {
+            bail!(
+                "usage: losos-peripherals keep|serve|usb-machine|receiver|bluetooth-machine|\
+                 forward|camera-machine|cameras|bluetoothctl"
+            );
+        }
     }
 }

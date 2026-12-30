@@ -59,7 +59,9 @@ fn password_for(dir: &Path, uuid: &str) -> Result<String> {
     let path = dir.join(uuid);
     match std::fs::read_to_string(&path) {
         Ok(password) if !password.is_empty() => return Ok(password),
-        Ok(_) => bail!("{} is empty", path.display()),
+        Ok(_) => {
+            bail!("{} is empty", path.display());
+        }
         Err(e) if e.kind() == ErrorKind::NotFound => {}
         Err(e) => {
             return Err(e)

@@ -59,8 +59,12 @@ pub(super) fn parse(mut args: impl Iterator<Item = String>) -> Result<Options> {
             "--yes" => o.yes = true,
             "--uninstall" => o.task = Task::Uninstall,
             "--insecure-no-verify" => o.insecure_no_verify = true,
-            "--help" | "-h" => bail!(help = USAGE, "LosOS's installer for Windows machines"),
-            _ => bail!(help = USAGE, "unknown argument {flag}"),
+            "--help" | "-h" => {
+                bail!(help = USAGE, "LosOS's installer for Windows machines");
+            }
+            _ => {
+                bail!(help = USAGE, "unknown argument {flag}");
+            }
         }
     }
     Ok(o)

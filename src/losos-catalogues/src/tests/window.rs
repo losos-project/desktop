@@ -8,13 +8,7 @@ impl Package {
     fn is_app(&self) -> bool {
         let Self(name, tags, listed, commands) = *self;
         let tags = tags.iter().map(|tag| (*tag).to_owned()).collect();
-        Window {
-            name,
-            tags,
-            listed,
-            commands,
-        }
-        .is_app()
+        Window::new(name, tags, listed, commands).is_app()
     }
 }
 

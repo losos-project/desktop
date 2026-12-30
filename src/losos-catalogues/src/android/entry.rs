@@ -8,12 +8,12 @@ use crate::{digest::Digest, error::Error, scratch::Scratch, tool::Tool};
 
 #[derive(Deserialize)]
 pub struct Entry {
-    pub index: IndexFile,
+    index: IndexFile,
 }
 
 #[derive(Deserialize)]
-pub struct IndexFile {
-    pub name: String,
+struct IndexFile {
+    name: String,
     sha256: String,
 }
 
@@ -24,13 +24,13 @@ impl Entry {
         let wrong = || Error::Signature(title);
         let scratch = Scratch::new(&format!("entry-{}", &fingerprint[..8]))?;
         let jar = scratch.write("entry.jar", jar)?;
-        let file = |name: &str| Tool("unzip").output(&["-p", &jar, name]);
+        let file = |name: &str| Tool::named("unzip").output(&["-p", &jar, name]);
         // The signer's own name is in the file's: CIARANG.RSA, NEBO.RSA.
         let block = scratch.write("block", &file("META-INF/*.RSA")?)?;
         let digests = file("META-INF/*.SF")?;
         let content = scratch.write("signed", &digests)?;
         let signer = scratch.path("signer.pem");
-        let checked = Tool("openssl").run(&[
+        let checked = Tool::named("openssl").run(&[
             "cms",
             "-verify",
             "-binary",
@@ -46,10 +46,11 @@ impl Entry {
             "-out",
             "/dev/null",
         ])?;
-        if !checked.ok {
+        if !checked.ok() {
             return Err(wrong());
         }
-        let certificate = Tool("openssl").output(&["x509", "-in", &signer, "-outform", "DER"])?;
+        let certificate =
+            Tool::named("openssl").output(&["x509", "-in", &signer, "-outform", "DER"])?;
         if Digest::of(&certificate).to_string() != fingerprint {
             return Err(wrong());
         }
@@ -63,6 +64,11 @@ impl Entry {
             return Err(wrong());
         }
         serde_json::from_slice(&entry).map_err(|e| Error::Unexpected(title, e.to_string()))
+    }
+
+    /// Where the index is, below the repository's address.
+    pub fn index_path(&self) -> &str {
+        &self.index.name
     }
 
     pub fn index_digest(&self, title: &'static str) -> Result<Digest, Error> {

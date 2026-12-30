@@ -65,7 +65,7 @@ pub(super) fn keys_from_host(options: &GuestOptions) -> Result<()> {
                         }
                     }
                     Frame::Serves { .. } | Frame::Stopped { .. } => {
-                        bail!("the host cannot say that")
+                        bail!("the host cannot say that");
                     }
                 }
             }

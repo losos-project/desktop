@@ -20,31 +20,36 @@ use std::{error::Error, path::Path, process::ExitCode};
 /// Every failure here ends the job, and only has to be read.
 type Failure = Box<dyn Error + Send + Sync>;
 
-fn run(args: &[&str]) -> Result<(), Failure> {
-    match args {
-        ["plan", counts, lists, count, jobs, others @ ..] => {
-            let popular = popular::Popular::read(Path::new(counts), Path::new(lists))?;
-            let apps = popular.first(count.parse()?, others);
-            println!("{}", plan::Plan::divide(&apps, jobs.parse()?)?);
-            Ok(())
-        }
-        ["try", lists, out, apps @ ..] if !apps.is_empty() => {
-            trial::Stage::set(Path::new(lists), Path::new(out))?.open(apps)
-        }
-        ["report", results, out] => report::Report::read(Path::new(results))?.write(Path::new(out)),
-        _ => Err(
-            "usage: android-app-trial plan COUNTS LISTS COUNT JOBS [SOURCE/ID...]\n\
+struct CommandLine(Vec<String>);
+
+impl CommandLine {
+    fn run(&self) -> Result<(), Failure> {
+        let args: Vec<&str> = self.0.iter().map(String::as_str).collect();
+        match args.as_slice() {
+            ["plan", counts, lists, count, jobs, others @ ..] => {
+                let popular = popular::Popular::read(Path::new(counts), Path::new(lists))?;
+                let apps = popular.first(count.parse()?, others);
+                println!("{}", plan::Plan::divide(&apps, jobs.parse()?)?);
+                Ok(())
+            }
+            ["try", lists, out, apps @ ..] if !apps.is_empty() => {
+                trial::Stage::set(Path::new(lists), Path::new(out))?.open(apps)
+            }
+            ["report", results, out] => {
+                report::Report::read(Path::new(results))?.write(Path::new(out))
+            }
+            _ => Err(
+                "usage: android-app-trial plan COUNTS LISTS COUNT JOBS [SOURCE/ID...]\n\
              \x20      android-app-trial try LISTS OUT SOURCE/ID...\n\
              \x20      android-app-trial report RESULTS OUT"
-                .into(),
-        ),
+                    .into(),
+            ),
+        }
     }
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    match run(&args) {
+    match CommandLine(std::env::args().skip(1).collect()).run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             eprintln!("android-app-trial: {failure}");

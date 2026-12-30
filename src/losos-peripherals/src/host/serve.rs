@@ -20,7 +20,7 @@ use crate::control::Callers;
 use crate::guest::Report;
 use crate::keep::mounted_disks;
 use crate::machines;
-use crate::ports::{self, Ports};
+use crate::ports::Ports;
 use crate::uevent;
 
 /// Runs the router until the kernel's events stop.
@@ -38,7 +38,7 @@ pub fn serve(config: Config) -> io::Result<()> {
     // The ports first, so nothing plugged in from now on is configured
     // behind the router's back; then what was there before.
     let later = Path::new("/sys/module/usbcore/parameters/authorized_default");
-    if let Err(e) = ports::ask_first(later) {
+    if let Err(e) = Ports::ask_first(later) {
         warn!(error = %e, "the kernel uses a new controller's devices unasked");
     }
     for dir in Router::present() {

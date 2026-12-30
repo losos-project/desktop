@@ -42,10 +42,12 @@ pub(super) fn settings(o: &Options) -> Result<Settings> {
         (None, Some(url), _, _) => Source::Channel(url.clone()),
         (None, None, Some(url), _) => Source::Channel(url.into()),
         (None, None, None, Some(url)) => Source::Index(url.into()),
-        (None, None, None, None) => bail!(
-            help = USAGE,
-            "this build has no channel; pass --channel or --release"
-        ),
+        (None, None, None, None) => {
+            bail!(
+                help = USAGE,
+                "this build has no channel; pass --channel or --release"
+            );
+        }
     };
     Ok(Settings {
         arch,
@@ -71,10 +73,12 @@ pub(super) fn choose_release(s: &Settings, cache: &std::path::Path) -> Result<Re
                 bail!("nothing was changed");
             }
         }
-        None => bail!(
-            help = "Use an installer built with the GPG update key, or pass --insecure-no-verify to install without checking.",
-            "this build has no GPG update key, so the release cannot be verified"
-        ),
+        None => {
+            bail!(
+                help = "Use an installer built with the GPG update key, or pass --insecure-no-verify to install without checking.",
+                "this build has no GPG update key, so the release cannot be verified"
+            );
+        }
     }
     release::newest(&String::from_utf8_lossy(&sums), config::IMAGE_ID, &s.arch)
 }

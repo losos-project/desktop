@@ -5,8 +5,8 @@ use std::path::Path;
 /// The person's language and country, which the stores' texts, prices and
 /// choice of apps follow.
 pub struct Locale {
-    pub language: String,
-    pub country: String,
+    language: String,
+    country: String,
 }
 
 impl Locale {
@@ -20,14 +20,14 @@ impl Locale {
         // Many people use English far from the US, and stores offer each
         // country its own apps. The time zone knows better where this is.
         let zones = Path::new("/etc/zoneinfo/zone.tab");
-        if let Some(country) = Self::country(Path::new("/etc/localtime"), zones) {
+        if let Some(country) = Self::country_of(Path::new("/etc/localtime"), zones) {
             locale.country = country;
         }
         locale
     }
 
     /// The country of the time zone that `clock` is a link to.
-    pub fn country(clock: &Path, zones: &Path) -> Option<String> {
+    pub fn country_of(clock: &Path, zones: &Path) -> Option<String> {
         let clock = std::fs::read_link(clock).ok()?;
         let zone = clock.to_str()?.split_once("zoneinfo/")?.1.to_owned();
         let zones = std::fs::read_to_string(zones).ok()?;
@@ -53,7 +53,21 @@ impl Locale {
         }
     }
 
+    pub fn language(&self) -> &str {
+        &self.language
+    }
+
+    pub fn country(&self) -> &str {
+        &self.country
+    }
+
+    /// As the web writes it: `sk-SK`.
     pub fn tag(&self) -> String {
         format!("{}-{}", self.language, self.country)
+    }
+
+    /// As Unix and Android write it: `sk_SK`.
+    pub fn name(&self) -> String {
+        format!("{}_{}", self.language, self.country)
     }
 }

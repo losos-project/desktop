@@ -186,7 +186,7 @@ impl Target for WindowsTarget {
         if errors.is_empty() {
             Ok(())
         } else {
-            bail!("undoing the install failed: {}", errors.join("; "))
+            bail!("undoing the install failed: {}", errors.join("; "));
         }
     }
 }
