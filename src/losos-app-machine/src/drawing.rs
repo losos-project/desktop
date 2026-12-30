@@ -32,13 +32,14 @@ impl Drawing {
     }
 
     /// The kernel lists a virtual machine's plain display as a card that
-    /// draws. The first feature virtio's has, or has not, is 3D.
+    /// draws, and so its stand-ins for one, which newer kernels all have on a
+    /// driver of one name. The first feature virtio's has, or has not, is 3D.
     fn draws(device: &Path) -> bool {
         let driver = device.join("driver").read_link().unwrap_or_default();
         match driver.file_name().and_then(|name| name.to_str()) {
             Some("virtio_gpu") => std::fs::read_to_string(device.join("features"))
                 .is_ok_and(|features| features.starts_with('1')),
-            Some("vgem" | "vkms") => false,
+            Some("faux_driver" | "vgem" | "vkms") => false,
             _ => true,
         }
     }

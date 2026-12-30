@@ -45,6 +45,9 @@ let
           '';
         }
       }</servicedir>
+      <!-- A machine in a virtual machine takes minutes to start the portal.
+           Unsaid, it has 25 seconds. -->
+      <limit name="service_start_timeout">600000</limit>
       <policy context="default">
         <allow send_destination="*" eavesdrop="true"/>
         <allow eavesdrop="true"/>
