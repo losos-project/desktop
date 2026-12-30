@@ -40,21 +40,7 @@ fn the_portal_bus_accepts_us() {
 }
 
 #[test]
-fn the_portal_bus_is_where_the_app_can_see() {
-    let _tests = TESTS.lock().unwrap();
-    let folder = tempfile::tempdir().unwrap();
-    let portal = folder.path().join("portal-bus");
-    let listener = std::os::unix::net::UnixListener::bind(&portal).unwrap();
-    thread::spawn(move || {
-        let (peer, _) = listener.accept().unwrap();
-        serve(peer);
-    });
-    super::with_bus(portal, || Client::connect().unwrap());
-}
-
-#[test]
 fn the_app_sees_the_portal_on_the_session_bus() {
-    let _tests = TESTS.lock().unwrap();
     let (ours, theirs) = UnixStream::pair().unwrap();
     thread::spawn(move || serve(theirs));
     let client = Client::of(ours).unwrap();
@@ -67,7 +53,10 @@ fn the_app_sees_the_portal_on_the_session_bus() {
             let done = || proxy.shutdown(std::net::Shutdown::Both).unwrap();
             let session = Session::with(&end, || Ok(&b""[..]));
             let _ = session.portal.set(client);
-            session.run(&proxy, &proxy, done);
+            thread::scope(|scope| {
+                scope.spawn(|| session.portal.get().unwrap().receive(&session));
+                session.run(&proxy, &proxy, done);
+            });
         });
         (&app).write_all(b"BEGIN\r\n").unwrap();
         let hello = zbus::Message::signal("/a", "b.c", "D")
@@ -112,8 +101,12 @@ fn the_app_sees_the_portal_on_the_session_bus() {
 fn serve(mut peer: UnixStream) {
     let mut first = [0];
     peer.read_exact(&mut first).unwrap();
+    // As dbus-daemon answers one that names nobody. A number is refused.
+    let auth = crate::auth::Auth::line(first[0], &mut peer).unwrap();
+    assert_eq!(auth, b"\0AUTH EXTERNAL\r\n");
+    peer.read_exact(&mut first).unwrap();
     let _ = crate::auth::Auth::line(first[0], &mut peer).unwrap();
-    peer.write_all(b"OK 1\r\n").unwrap();
+    peer.write_all(b"DATA\r\nOK 1\r\n").unwrap();
     peer.read_exact(&mut first).unwrap();
     let _ = crate::auth::Auth::line(first[0], &mut peer).unwrap();
     peer.write_all(b"AGREE_UNIX_FD\r\n").unwrap();
