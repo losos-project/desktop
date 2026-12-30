@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Trial: what a start and a waiting app take with each change.
+app=$1
+group=/sys/fs/cgroup/lean
+echo "trial: $(grep -m1 'model name' /proc/cpuinfo) $(nproc) processors, $(awk '/MemTotal/ { print $2 }' /proc/meminfo) kB, thp $(cat /sys/kernel/mm/transparent_hugepage/enabled)"
+flatpak list --columns=application,branch,installation | sed 's/^/trial: has /'
+ls -l /dev/dri /sys/class/drm 2>&1 | sed 's/^/trial: card /'
+cat /sys/fs/cgroup/cgroup.controllers /sys/fs/cgroup/cgroup.subtree_control 2>&1 | sed 's/^/trial: cgroup /'
+sudo sh -c 'echo +memory > /sys/fs/cgroup/cgroup.subtree_control' 2>&1 | sed 's/^/trial: cgroup /'
+cat > /tmp/win.py <<'P'
+import json, os, socket, struct, subprocess, sys, time, statistics
+def ipc():
+    s = socket.socket(socket.AF_UNIX); s.connect(os.environ["SWAYSOCK"]); return s
+def send(s, kind, body=b""): s.sendall(b"i3-ipc" + struct.pack("<II", len(body), kind) + body)
+def recv(s):
+    h = b""
+    while len(h) < 14: h += s.recv(14 - len(h))
+    n, k = struct.unpack("<II", h[6:]); b = b""
+    while len(b) < n: b += s.recv(n - len(b))
+    return k, json.loads(b)
+n, name, cmd = int(sys.argv[1]), sys.argv[2], sys.argv[3:]
+ts = []
+log = open(os.environ["OUT"] + "/win.log", "a")
+for i in range(n):
+    s = ipc(); send(s, 2, b'["window"]'); recv(s); s.settimeout(60)
+    t = time.perf_counter(); p = subprocess.Popen(cmd, stdout=log, stderr=log)
+    try:
+        while True:
+            k, e = recv(s)
+            if e.get("change") == "new": break
+        ts.append((time.perf_counter() - t) * 1000)
+        time.sleep(1)
+        c = ipc(); send(c, 0, b"[con_id=%d] kill" % e["container"]["id"]); recv(c)
+    except TimeoutError: p.kill(); print("no window")
+    p.wait(); time.sleep(1)
+print(f"start {name}: " + " ".join(f"{x:.0f}" for x in ts), "median", round(statistics.median(ts or [0])), flush=True)
+P
+win() { python3 /tmp/win.py "$@"; }
+window() { swaymsg -t get_tree | jq -e --arg id "$app" '[.. | objects | select($id == .sandbox_app_id?)] | length > 0' > /dev/null; }
+until_window() { for _ in $(seq 3000); do if window; then return 0; fi; sleep 0.01; done; return 1; }
+grouped() { sudo sh -c "echo $BASHPID > $group/cgroup.procs" && exec "$@"; }
+waits() {
+  name=$1; shift
+  for round in 1 2; do
+    sudo mkdir -p "$group"; sudo chown -R "$(id -u)" "$group"
+    sync; echo 1 | sudo tee /proc/sys/vm/compact_memory > /dev/null
+    (grouped env "$@" flatpak run --ready "$app") > "$OUT/lean-wait.log" 2>&1 &
+    until_window; sleep "${LONGER:-6}"
+    echo 1 > "$group/cgroup.freeze"; sleep 0.5
+    sudo python3 - "$group" "$name" "$round" <<'P'
+import collections, os, sys
+group, name, turn = sys.argv[1:]
+each = collections.Counter()
+for folder, _, _ in os.walk(group):
+    for pid in open(folder + "/cgroup.procs").read().split():
+        try:
+            comm = open(f"/proc/{pid}/comm").read().strip()
+            for line in open(f"/proc/{pid}/smaps_rollup"):
+                if line.startswith("Pss:"): each[comm] += int(line.split()[1])
+        except OSError: pass
+try: whole = int(open(group + "/memory.current").read()) >> 20
+except OSError: whole = -1
+print(f"waits {name}: {sum(each.values()) >> 10} MiB, {whole} by cgroup;", ", ".join(f"{k} {v >> 10}" for k, v in each.most_common(9)) if turn == "1" else "", flush=True)
+P
+    [ "$round" = 1 ] && grep trial: "$OUT/lean-wait.log" | grep -v kernel | tail -2
+    echo 0 > "$group/cgroup.freeze"
+    python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' "$XDG_RUNTIME_DIR/losos-app-machine/waiting/$app"
+    a=$(date +%s%N)
+    swaymsg "[sandbox_app_id=\"$app\"] focus" > /dev/null
+    before=$(grim - | sha256sum); wtype 7
+    for _ in $(seq 200); do [ "$(grim - | sha256sum)" != "$before" ] && break; done
+    echo "waits $name: a key shows after $((($(date +%s%N) - a) / 1000000)) ms"
+    swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null; wait $!; sleep 1
+    sudo rmdir "$group"
+  done
+}
+flatpak run --command=true "$app"
+direct() {
+  for r in default cairo vulkan gl; do
+    [ $r = default ] && env=() || env=(--env=GSK_RENDERER=$r)
+    : > "$OUT/win.log"
+    rm -rf ~/.var/app/$app/cache
+    win 1 "direct $1 $r, cache empty" flatpak run "${env[@]}" --env=GSK_DEBUG=renderer "$app"
+    win 7 "direct $1 $r" flatpak run "${env[@]}" --env=GSK_DEBUG=renderer "$app"
+    grep -iE "using renderer|not using|failed to realize" "$OUT/win.log" | sed 's/.*Gsk-WARNING[^:]*: [0-9:.]*: //' | sort | uniq -c | cut -c1-230 | sed "s/^/trial: $r /"
+  done
+  for r in cairo vulkan; do
+    flatpak --user override --env=GSK_RENDERER=$r "$app"; waits "direct $1 $r"; flatpak --user override --reset "$app"
+  done
+}
+direct "as installed"
+flatpak --user install -y --noninteractive flathub $(flatpak list --runtime --columns=application | grep -q GL.default || echo org.freedesktop.Platform.GL.default//26.08) 2>&1 | tail -2 | sed 's/^/trial: /'
+direct "with Mesa"
+for r in cairo vulkan; do
+  rm -rf ~/.var/app/$app/cache; sync; echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null
+  win 1 "direct $r, disk cold" flatpak run --env=GSK_RENDERER=$r "$app"
+done
+flatpak --user override --env=LOSOS_APP_MACHINE=1
+win 2 "machine warm-up" flatpak run "$app"
+TRIAL_BOOT=1 flatpak run --command=true "$app" 2>&1 | grep "trial: kernel" | cut -c1-220
+TRIAL_BOOT=1 TRIAL_MB=2048 flatpak run --command=true "$app" 2>&1 | grep -E "trial: kernel.*(Memory|table)" | cut -c1-220
+# What it gives back once it is done with it.
+sudo mkdir -p "$group"; sudo chown -R "$(id -u)" "$group"
+(grouped flatpak run --command=python3 "$app" -c 'import time; x = bytearray(b"1" * (1 << 30)); print("trial: has", len(x), flush=True); time.sleep(4); del x; print("trial: gave", flush=True); time.sleep(14)') &
+for _ in $(seq 24); do
+  sleep 1; sudo python3 -c 'import sys
+t=0
+for p in open(sys.argv[1]).read().split():
+    try: t+=sum(int(l.split()[1]) for l in open(f"/proc/{p}/smaps_rollup") if l.startswith("Pss:"))
+    except OSError: pass
+print("trial: gives", t>>10, "MiB")' $group/cgroup.procs
+done
+wait $!; sudo rmdir "$group"
+waits "machine as it is" TRIAL_SAY=1
+waits "machine drop then pack" TRIAL_SAY=1 TRIAL_DROP=2500
+waits "machine 4 GiB" TRIAL_MB=4096 TRIAL_SAY=1
+waits "machine 4 GiB, drop then pack" TRIAL_MB=4096 TRIAL_SAY=1 TRIAL_DROP=2500
+waits "machine 2 GiB, drop then pack" TRIAL_MB=2048 TRIAL_SAY=1 TRIAL_DROP=2500
+for round in 1 2; do
+  win 7 "machine as it is" env TRIAL_NOTHING=1 flatpak run "$app"
+  win 7 "machine 4 GiB" env TRIAL_MB=4096 flatpak run "$app"
+done
+echo never | sudo tee /sys/kernel/mm/transparent_hugepage/enabled > /dev/null
+win 7 "machine without huge pages" flatpak run "$app"
+waits "machine without huge pages" TRIAL_SAY=1
+waits "machine without huge pages, 4 GiB, drop then pack" TRIAL_SAY=1 TRIAL_MB=4096 TRIAL_DROP=2500
+exit 0
