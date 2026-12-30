@@ -18,7 +18,7 @@ fn only_visible_folders_are_shared() {
     home.prepare().unwrap();
     assert!(home.own().join("Projects").is_dir());
     let (_folder, none) = self::home(Shared::None, &["Projects"]);
-    assert!(none.folders().is_empty());
+    assert_eq!(none.folders(), [] as [std::ffi::OsString; 0]);
     assert_eq!(none.base(), none.own());
 }
 
