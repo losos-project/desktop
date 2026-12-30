@@ -177,30 +177,15 @@ in
   android-app-support = final.callPackage ./android-app-support.nix {
     inherit (prev) scrcpy buildFHSEnv;
   };
-  # Danube for the image is the Danube machine, against Arch's WPE WebKit
-  # (danube-machine.nix); this build, against nixpkgs' wpewebkit from the
-  # binary cache, is the Flatpak's payload (flatpak/apps.nix).
-  danube = callWithMold ./danube.nix { };
-  # The LosOS part of org.losos.Platform, over the mirrored Flathub
-  # Platform (flatpak/runtime.nix), and every app the image ships as a
-  # Flatpak on it (flatpak/apps.nix, export.nix).
-  flatpakRuntimeOverlay = import ./flatpak/runtime.nix { pkgs = final; };
-  flatpakApps = import ./flatpak/apps.nix { pkgs = final; };
-  # The mirror/publish commands as Nix shell applications
-  # (flatpak/runtime-script.nix, flatpak/build-script.nix).
-  flatpakRuntimeScript = import ./flatpak/runtime-script.nix {
-    pkgs = final;
-    overlay = final.flatpakRuntimeOverlay;
-  };
-  flatpakBuildScript = import ./flatpak/build-script.nix {
-    pkgs = final;
-    runtimeScript = final.flatpakRuntimeScript;
-  };
-  #
-  # Danube replaced Uranium, which was Chromium under the OS's name with a
-  # native messaging host for derisk's menus (docs/danube.md, "What it
-  # replaced"); Chromium could not be drawn inside an mcsapi window, so it
-  # is not coming back.
+  inherit (import ./flatpak { pkgs = final; })
+    flatpakHardenedMalloc
+    flatpakRuntime
+    losos-flatpak-mirror
+    losos-flatpak-publish
+    ;
+  # Danube replaced Uranium, which was Chromium under the OS's name
+  # (docs/danube.md, "What it replaced"); Chromium could not be drawn inside
+  # an mcsapi window, so it is not coming back.
   # QEMU is nixpkgs' build. virt-viewer draws a machine's screen, and the
   # VM tests run headless, so nothing here needs a second QEMU.
   qemu = prev.qemu;
