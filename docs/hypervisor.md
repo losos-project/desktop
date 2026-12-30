@@ -24,15 +24,10 @@ exception is the [portal machine](portal-machine.md), whose QEMU
   and virt-manager find the machines without being told. A per-user
   `qemu:///session` would see none of them, and could not give a machine a
   vsock device, because `/dev/vhost-vsock` belongs to root.
-- The `default` storage pool (`/var/lib/libvirt/images`) and network
-  (libvirt's NAT on `virbr0`, `10.139.122.0/24`) start with the host. The
-  oneshot `libvirt-defaults` defines them through libvirt's API at boot, so
-  changes you make in virt-manager stick. The range is not libvirt's own
-  `192.168.122.0/24`, because LosOS in virt-manager or GNOME Boxes gets its
-  network from a router at `192.168.122.1`, and two networks can't share it.
-  An installed computer that still has libvirt's range moves at its next boot.
-  The firewall accepts only DHCP and DNS from machines on `virbr0`, and
-  libvirt's nftables table masquerades their traffic.
+- The `default` storage pool (`/var/lib/libvirt/images`) and network start with
+  the host. The oneshot `libvirt-defaults` defines the pool through libvirt's
+  API at boot, so changes you make to it in virt-manager stick. The network is
+  [LosOS's own](#the-machines-network).
 - Machines that still run when the PC shuts down are asked to shut down too, and
   get two minutes for it. They start again with the PC. Their memory is never
   written to disk, which is libvirt's default on NixOS: it holds sign-ins and
@@ -174,9 +169,36 @@ channel counts as running at once. A machine that didn't start says **failed**,
 with libvirt's reason. The Machines app says so for each machine, those LosOS
 runs for itself included, and the bar's dot is a ring until the machine runs.
 
+## The machines' network
+
+LosOS makes the networks machines are on itself (`nixos/modules/machine-networks.nix`).
+Each is a bridge from a unit of its own, `losos-bridge-<name>`. libvirt starts
+no network, address server or firewall rules for them. It only plugs a machine's
+card into a bridge that is already there.
+
+Most machines are on `virbr0`, which libvirt calls `default`:
+
+- The host is `10.139.122.1/24` on it. The range is not libvirt's own
+  `192.168.122.0/24`, because LosOS in virt-manager or GNOME Boxes gets its
+  network from a router at `192.168.122.1`, and two networks can't share it.
+- `losos-machine-dns` (`nixos/modules/machine-dns.nix`) is dnsmasq as a user of
+  its own. It gives the machines addresses and answers their names. Its leases
+  are in `/var/lib/losos-machine-network/leases`.
+- The nftables table `losos-machines` puts the machines behind the host's
+  address. Nothing outside can open a connection to one. The firewall accepts
+  only DHCP and DNS from them.
+- The network has no IPv6.
+
+libvirt's own definition of `default` stays on the disk, unused, for an earlier
+version of LosOS that the computer may go back to. Changes made to that network
+in virt-manager have no effect.
+
+Schizo mode and the VPN have two bridges each. The host has no address on them
+while the network machine routes them, and forwards nothing to or from them.
+
 ## Names on the network
 
-libvirt's NAT carries no multicast between `virbr0` and the host's networks,
+The host's NAT carries no multicast between `virbr0` and the host's networks,
 so a machine's own mDNS query would never reach a LosOS box, printer or PC on
 your LAN. The host is on both networks, so it looks `.local` names up for the
 machine:
@@ -186,7 +208,7 @@ machine:
    `.local` lookups go to the DNS server from DHCP, the host at
    `10.139.122.1`. Without that routing domain, resolved never sends `.local`
    names to a unicast server.
-2. libvirt's dnsmasq on `virbr0` answers from the host's resolver,
+2. `losos-machine-dns` on `virbr0` answers from the host's resolver,
    `/etc/resolv.conf`, which is resolved's stub.
 3. The host's resolved asks every link it does mDNS on, the LAN and `virbr0`
    alike, and returns the address.
@@ -205,7 +227,7 @@ mDNS, and pings the address it gets.
 
 ## Labels on the network
 
-Every machine `losos-machine` creates is on `virbr0`, where libvirt's NAT alone would let it
+Every machine `losos-machine` creates is on `virbr0`, where the NAT alone would let it
 reach the host, the LAN and every other machine. The machine's label decides
 what it reaches instead:
 
@@ -230,7 +252,7 @@ LosOS boxes template, and puts the machine's ports into that label's set.
 
 Each port must send frames from its registered MAC before the bridge learns
 that address. ARP is accepted only when the sender MAC and IPv4 address match
-the port's current libvirt DHCP lease, and lease changes refresh those bindings.
+the port's current DHCP lease, and lease changes refresh those bindings.
 Guest IPv6 neighbour advertisements and non-DAD solicitations are dropped until
 the network has an authoritative per-port IPv6 binding. The guest's label also
 follows traffic routed through the host, so sending to a peer via

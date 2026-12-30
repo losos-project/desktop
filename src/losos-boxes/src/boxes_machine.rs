@@ -3,18 +3,22 @@
 use std::net::IpAddr;
 
 use losos_boxes::MACHINE_TEMPLATE;
+use losos_machine_leases::LeaseFile;
 use losos_machines::{Machine, Machines};
 use miette::{bail, miette, IntoDiagnostic, Result};
 
-/// The address libvirt's DHCP gave the machine `name` on its network.
+/// The address DHCP gave the running machine `name` on its network.
 pub(super) fn machine_address(name: &str) -> Result<IpAddr> {
-    let addresses = Machines::look()
-        .and_then(|machines| machines.addresses(name))
-        .into_diagnostic()?;
-    addresses
-        .into_iter()
-        .min_by_key(IpAddr::is_ipv6)
-        .ok_or_else(|| miette!("libvirt has no address for the machine {name} yet"))
+    let leases = LeaseFile::default().leases().into_diagnostic()?;
+    Machines::look()
+        .and_then(|machines| machines.definitions())
+        .into_diagnostic()?
+        .iter()
+        .filter(|definition| Machine::read(definition, true).is_ok_and(|m| m.name == name))
+        .flat_map(|definition| leases.of(definition))
+        .map(IpAddr::from)
+        .next()
+        .ok_or_else(|| miette!("the machine {name} has no address yet"))
 }
 
 /// The running machine at vsock address `cid`, if it was made from the LosOS
