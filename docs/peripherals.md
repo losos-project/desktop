@@ -59,8 +59,12 @@ before udev acts on them, and moves each device one of two ways:
   see a device it can't use. The router judges a device by the configuration the
   device is in, or else by its first, which is then the one it configures.
   The port is claimed again the moment a kept device goes, whatever the router is
-  busy with, and if the kernel had more to say than the router could follow, it
-  claims every port and looks at every device again.
+  busy with. A device can be swapped for another faster than that, so the router
+  also has the kernel start every new device unauthorized (`authorized_default`),
+  and authorizes each one once it has judged it. When the router stops, the
+  kernel goes back to using new devices at once, so a keyboard still works. If
+  the kernel had more to say than the router could follow, the router claims
+  every port and looks at every device again.
 - A device in sys-usb reaches its machine over USB/IP on vsock. The kernel's
   `usbip-host` in sys-usb and `vhci-hcd` in the receiving machine each only
   need a stream socket, which vsock is. The router connects to both and copies
