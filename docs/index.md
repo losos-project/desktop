@@ -25,9 +25,9 @@ with [FlatPark](https://flatpark.org) as an alternative, through derisk's
 [Flatpak's sandbox with less than they ask for](flatpak-apps.md), which is
 [stricter](flatpak-sandbox.md) than Flatpak's own, or in
 [a machine each](app-machines.md) if you want that, and their file dialogs run in
-[the portal machine](portal-machine.md). Derisk, its core apps and Danube
-themselves are also published as Flatpaks on [the LosOS remote](flatpak-remote.md),
-on a patched Flathub runtime that outranks Flathub's own.
+[the portal machine](portal-machine.md). [The LosOS remote](flatpak-remote.md)
+has hardened copies of Flathub's runtimes for them, and derisk and its apps as
+Flatpaks.
 
 - [Danube](danube.md) is the web browser: WPE WebKit in an mcsapi window.
 - [Ad blocking](adblock.md) uses filter lists and covers every app.

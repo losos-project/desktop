@@ -48,37 +48,6 @@ fn a_build_cache_part_is_a_layer_of_its_arch_tag() {
 }
 
 #[test]
-fn the_flatpak_index_lists_both_packages() {
-    let plan = plan("/flatpak/index/static");
-    assert!(plan.starts_with("flatpak-index losos "), "{plan}");
-    assert!(
-        plan.contains("losos-project/losos-desktop/flatpak:platform-x86_64:amd64"),
-        "{plan}"
-    );
-    assert!(
-        plan.contains("losos-project/derisk/flatpak:derisk-files-x86_64:amd64"),
-        "{plan}"
-    );
-    assert!(
-        plan.contains("losos-project/losos-desktop/flatpak:losos-danube-x86_64:amd64"),
-        "{plan}"
-    );
-}
-
-#[test]
-fn flatpak_objects_are_by_digest_in_either_package() {
-    let digest = format!("sha256:{}", "a".repeat(64));
-    for what in ["manifests", "blobs"] {
-        assert_eq!(
-            plan(&format!("/flatpak/v2/losos/{what}/{digest}")),
-            format!(
-                "registry {what} {digest} losos-project/losos-desktop/flatpak,losos-project/derisk/flatpak"
-            )
-        );
-    }
-}
-
-#[test]
 fn crafted_paths_find_nothing() {
     for path in [
         "/",
@@ -103,11 +72,8 @@ fn crafted_paths_find_nothing() {
         "/build-cache/losos/x86_64/../x86_64/ccache.tar.zst.part-00",
         "/build-cache/losos/x86_64",
         "/build-cache/uranium/x86_64/ccache.tar.zst.part-00",
+        "/flatpak/index/static",
         &format!("/flatpak/v2/uranium/blobs/sha256:{}", "a".repeat(64)),
-        &format!("/flatpak/v2/losos/blobs/sha256:{}", "g".repeat(64)),
-        "/flatpak/v2/losos/manifests/latest",
-        "/flatpak/v2/losos/tags/list",
-        "/flatpak/index/other",
     ] {
         assert!(
             plan(path).starts_with("missing "),

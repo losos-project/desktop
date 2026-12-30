@@ -1,54 +1,28 @@
-# Every app the image ships, as a Flatpak on the Platform runtime, uploaded
-# to the LosOS remote (docs/flatpak-remote.md).
+# The hardened runtimes of the LosOS Flatpak remote (docs/flatpak-remote.md):
+# those of Flathub that nixos/pkgs/flatpak/runtimes.json lists, under
+# Flathub's own IDs, with what nixos/pkgs/flatpak/runtime.nix adds, and the
+# extensions they need as they are. derisk's workflow of the same name
+# uploads derisk and its apps.
 #
-# It runs in the common container (ghcr.io/losos-project/common), like
-# the jobs of docs.yml that build with Nix: the container carries Nix
-# and its pinned nixpkgs, and tools/flatpak-build adds the rest
-# ephemerally. Nothing here compiles the image; the apps are the
-# overlay's own packages (nixos/pkgs/flatpak/apps.nix), built by Nix and
-# exported, so a flatpak here and the same program in the image are one
-# build.
-#
-# A pull request builds everything and signs and pushes nothing
-# (DRY_RUN). On main, the `flatpak` environment's key signs each OCI
-# bundle and tools/flatpak-build mirrors Flathub's Platform as
-# org.freedesktop.Platform under its own ID (patched: the hardened
-# allocator preloaded, QEMU/libvirt added; KVM by default is the image's
-# system-wide override), then pushes every app beside it to
-# ghcr.io/losos-project/losos-desktop/flatpak as <app>-x86_64, which the
-# proxy serves at /flatpak/ as the remote users add.
+# A pull request builds everything and signs and pushes nothing (DRY_RUN).
+# On main, and every day for what Flathub updated, the key of the `flatpak`
+# environment signs each image, and it goes to
+# ghcr.io/losos-project/losos-desktop/flatpak. One that did not change stays
+# as it is. flatpak-index.yml then has the site list the new ones.
 name: flatpak
 
 on:
+  schedule:
+    - cron: "40 3 * * *"
   push:
     branches: [main]
-    paths:
+    paths: &paths
       - .github/workflows/flatpak.yml
-      - tools/flatpak-build
-      - tools/flatpak-runtime
       - flake.lock
+      - nixos/modules/flathub.flatpakrepo
       - nixos/pkgs/flatpak/**
-      - nixos/pkgs/derisk.nix
-      - nixos/pkgs/derisk/**
-      - nixos/pkgs/danube.nix
-      - nixos/pkgs/danube/**
-      - nixos/pkgs/default.nix
-      - nixos/patches/derisk-*.patch
-      - nixos/patches/rten-gemm-*.patch
   pull_request:
-    paths:
-      - .github/workflows/flatpak.yml
-      - tools/flatpak-build
-      - tools/flatpak-runtime
-      - flake.lock
-      - nixos/pkgs/flatpak/**
-      - nixos/pkgs/derisk.nix
-      - nixos/pkgs/derisk/**
-      - nixos/pkgs/danube.nix
-      - nixos/pkgs/danube/**
-      - nixos/pkgs/default.nix
-      - nixos/patches/derisk-*.patch
-      - nixos/patches/rten-gemm-*.patch
+    paths: *paths
   workflow_dispatch:
 
 # Read-only by default, as in ci.yml; the publish job asks for what it
@@ -62,50 +36,61 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    if: github.event_name == 'pull_request'
+  runtimes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 355
-    container: ghcr.io/losos-project/common:latest
-    env:
-      DRY_RUN: "1"
-      # The project's binary cache when the deployment var is set, as in
-      # ci.yml; empty, only cache.nixos.org substitutes.
-      LOSOS_PROXY_URL: ${{ vars.LOSOS_PROXY_URL }}
-      NIX_CONFIG: |
-        experimental-features = nix-command flakes
-        substituters = https://cache.nixos.org/ ${{ vars.LOSOS_PROXY_URL }}
-        trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ vars.NIX_CACHE_PUBLIC_KEY }}
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: Build every Flatpak (unsigned, nothing pushed)
-        run: nix run --impure .#flatpakBuildScript
+      - id: list
+        run: echo "list=$(jq -c . nixos/pkgs/flatpak/runtimes.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: runtimes
+    if: github.event_name == 'pull_request'
+    name: build (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    container: ghcr.io/losos-project/common:latest
+    strategy: &matrix
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include: ${{ fromJSON(needs.runtimes.outputs.list) }}
+    env:
+      DRY_RUN: "1"
+      NIX_CONFIG: "experimental-features = nix-command flakes"
+    steps: &steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build the commands
+        run: |
+          nix build --impure --out-link mirror .#losos-flatpak-mirror
+          nix build --impure --out-link publish .#losos-flatpak-publish
+      - name: Mirror, and on main sign and upload
+        env:
+          ID: ${{ matrix.id }}
+          BRANCHES: ${{ join(matrix.branches, ' ') }}
+          GHCR_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+          FLATPAK_GPG_FINGERPRINT: ${{ secrets.FLATPAK_GPG_FINGERPRINT }}
+          GHCR_REF: ghcr.io/losos-project/losos-desktop/flatpak
+        run: tools/ci-flatpak-publish
 
   publish:
+    needs: runtimes
     if: github.event_name != 'pull_request'
+    name: publish (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 355
+    timeout-minutes: 120
     container: ghcr.io/losos-project/common:latest
     environment: flatpak
     permissions:
       contents: read
       packages: write
+    strategy: *matrix
     env:
-      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GITHUB_ACTOR: ${{ github.actor }}
-      FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
-      FLATPAK_GPG_FINGERPRINT: ${{ secrets.FLATPAK_GPG_FINGERPRINT }}
-      GHCR_REF: ghcr.io/losos-project/losos-desktop/flatpak
-      # The project's binary cache when the deployment var is set, as in
-      # ci.yml; empty, only cache.nixos.org substitutes.
-      LOSOS_PROXY_URL: ${{ vars.LOSOS_PROXY_URL }}
-      NIX_CONFIG: |
-        experimental-features = nix-command flakes
-        substituters = https://cache.nixos.org/ ${{ vars.LOSOS_PROXY_URL }}
-        trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= ${{ vars.NIX_CACHE_PUBLIC_KEY }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - name: Mirror the runtime, build, sign and upload every Flatpak
-        run: nix run --impure .#flatpakBuildScript
+      NIX_CONFIG: "experimental-features = nix-command flakes"
+    steps: *steps
