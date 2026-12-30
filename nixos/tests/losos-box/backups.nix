@@ -32,7 +32,7 @@
       assert made["cloud"] and made["git"] and not made["problems"], made
       status = json.loads(alice("losos-backup status"))
       assert status["cloud"] and status["git"], status
-      # The token is LosOS Git's own, named for this computer.
+      # The token is LosOS Repos' own, named for this computer.
       token = alice("cat ~/.config/losos-backup/secrets.json | jq -r .git").strip()
       who = json.loads(desktop.succeed(
           f"curl -sk -H 'Authorization: token {token}' {URL}/git/api/v1/user"
@@ -50,10 +50,10 @@
       user = json.loads(alice("cat ~/.config/losos-backup/config.json"))["cloud"]["user"]
       listing = desktop.succeed(
           f"curl -sk -u matus:{PASSWORD} -X PROPFIND -H 'Depth: infinity'"
-          f" {URL}/nextcloud/remote.php/dav/files/{user}/Backups/desktop/"
+          f" {URL}/remote.php/dav/files/{user}/Backups/desktop/"
       )
       assert "letter.txt" in listing and "big.bin" in listing, listing
-      # The repository went to LosOS Git, not to LosOS Cloud as files.
+      # The repository went to LosOS Repos, not to LosOS Cloud as files.
       assert report["repos"] >= 1, report
       repos = json.loads(desktop.succeed(
           f"curl -sk -H 'Authorization: token {token}' {URL}/git/api/v1/user/repos"

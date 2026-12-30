@@ -7,7 +7,7 @@
 //! repositories got and the last run's report. Neither directory is backed
 //! up (walk/excluded.rs).
 //!
-//! The secrets are a LosOS cloud app password and a LosOS Git access token,
+//! The secrets are a LosOS cloud app password and a LosOS Repos access token,
 //! each made for this computer when the person signs in on the Backups page
 //! and revocable on the box on its own. They are in a file readable by the
 //! person alone, not in the Secret Service like `losos`'s keys: the timer
@@ -54,7 +54,7 @@ pub struct Config {
     pub enabled: bool,
     /// The LosOS cloud account files go to.
     pub cloud: Option<Account>,
-    /// The LosOS Git account repositories go to.
+    /// The LosOS Repos account repositories go to.
     pub git: Option<Account>,
     /// Hours from one backup that went through to the next, from 1 to
     /// [`MAX_HOURS`]. The timer asks every hour, so an hour is the finest.
@@ -89,7 +89,7 @@ impl Config {
 pub struct Secrets {
     /// The LosOS cloud app password.
     pub cloud: Option<String>,
-    /// The LosOS Git access token.
+    /// The LosOS Repos access token.
     pub git: Option<String>,
 }
 

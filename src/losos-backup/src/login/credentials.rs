@@ -18,7 +18,7 @@ pub struct Credential {
 pub struct Credentials {
     pub cloud: Option<Credential>,
     pub git: Option<Credential>,
-    /// The box runs no LosOS Git: repositories go to LosOS Cloud as files.
+    /// The box runs no LosOS Repos: repositories go to LosOS Cloud as files.
     pub git_off: bool,
     /// Why an app made nothing, when the other did.
     pub problems: Vec<String>,

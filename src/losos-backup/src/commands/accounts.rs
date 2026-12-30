@@ -70,7 +70,7 @@ pub fn sign_in_box(paths: &Paths) -> Result<()> {
 
 /// One account with what is on standard input: LosOS cloud with the
 /// account's password, which buys an app password of this computer's,
-/// or LosOS Git with a token made in its settings, kept as it is.
+/// or LosOS Repos with a token made in its settings, kept as it is.
 pub fn sign_in(paths: &Paths, which: &str, login: &str) -> Result<()> {
     let mut config = paths.load_config().into_diagnostic()?;
     if config.box_name.is_empty() {
@@ -101,7 +101,7 @@ pub fn sign_in(paths: &Paths, which: &str, login: &str) -> Result<()> {
 }
 
 /// Forgets an account. The cloud's app password is revoked on the box
-/// when the box can be reached; a Git token stays listed in LosOS Git's
+/// when the box can be reached; a Git token stays listed in LosOS Repos'
 /// settings, where the person removes it, and a new sign-in from this
 /// computer replaces it.
 pub fn sign_out(paths: &Paths, which: &str) -> Result<()> {

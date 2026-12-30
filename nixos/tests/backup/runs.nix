@@ -2,7 +2,7 @@
 { gitPassword }:
 
 ''
-  with subtest("files go to LosOS cloud, the repository to LosOS Git"):
+  with subtest("files go to LosOS cloud, the repository to LosOS Repos"):
       report = back_up()
       assert report["uploaded"] == 2 and report["repos"] == 2 and report["failed"] == 0, report
       assert box.succeed(f"cat {files}/Documents/letter.txt").strip() == "hello"

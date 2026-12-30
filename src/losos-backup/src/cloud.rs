@@ -1,5 +1,6 @@
-//! LosOS cloud, the box's Nextcloud at `/nextcloud`: signing in for an app
-//! password, and the WebDAV requests a run makes.
+//! LosOS cloud, which answers at the box's own root as Nextcloud's apps
+//! expect (`/remote.php`, `/ocs`): signing in for an app password, and the
+//! WebDAV requests a run makes.
 //!
 //! Files go under `Backups/<computer>/` in the person's own files, at their
 //! path in the home, with their modification time (`X-OC-MTime`). A file
@@ -39,7 +40,7 @@ pub fn basic(login: &str, secret: &str) -> String {
 /// LosOS cloud's address on `box_name`.
 #[must_use]
 pub fn base(box_name: &str) -> String {
-    format!("https://{box_name}/nextcloud")
+    format!("https://{box_name}")
 }
 
 /// A person's files in LosOS cloud, under `Backups/<computer>`.
@@ -172,11 +173,11 @@ mod tests {
         );
         assert_eq!(
             cloud.url("Documents/a b.txt"),
-            "https://mattbox.local/nextcloud/remote.php/dav/files/matus/Backups/losos%20desktop/Documents/a%20b.txt"
+            "https://mattbox.local/remote.php/dav/files/matus/Backups/losos%20desktop/Documents/a%20b.txt"
         );
         assert_eq!(
             cloud.url(""),
-            "https://mattbox.local/nextcloud/remote.php/dav/files/matus/Backups/losos%20desktop"
+            "https://mattbox.local/remote.php/dav/files/matus/Backups/losos%20desktop"
         );
         assert_eq!(basic("a", "b"), "Basic YTpi");
     }
