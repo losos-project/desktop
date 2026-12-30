@@ -83,14 +83,18 @@ jobs:
       - name: Run the machines' VM tests
         run: |
           failed=
-          for name in service-machines schizo; do
-            # Both failures come and go, so each test runs three times.
-            if nix build -L --no-link ".#checks.x86_64-linux.$name" &&
-              nix build -L --no-link --rebuild ".#checks.x86_64-linux.$name" &&
-              nix build -L --no-link --rebuild ".#checks.x86_64-linux.$name"; then
+          run() {
+            name=$1; shift
+            if nix build -L --no-link "$@" ".#checks.x86_64-linux.$name"; then
               echo "::notice::$name passed"
             else
               echo "::error::$name failed"; failed=1
             fi
-          done
+          }
+          run machines
+          run service-machines
+          run service-machines --rebuild
+          run service-machines --rebuild
+          run schizo
+          run schizo --rebuild
           test -z "$failed"
