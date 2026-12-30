@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use losos_device_calls::VideoOutput;
 use tracing::{info, warn};
 
 use super::loopback::{set_format, show, subscribe, used, Loopback};
@@ -28,6 +29,7 @@ fn camera(socket: &Path, stop: &AtomicBool) -> io::Result<()> {
         .read(true)
         .write(true)
         .open(device.path())?;
+    let video = VideoOutput::from_node(video)?;
     set_format(&video)?;
     let black = black();
     show(&video, &black)?;

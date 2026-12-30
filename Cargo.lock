@@ -4752,6 +4752,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-device-calls"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "losos-edge-chain"
 version = "0.1.0"
 dependencies = [
@@ -4936,6 +4943,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "libc",
+ "losos-device-calls",
  "losos-machines",
  "losos-trace",
  "losos-vm-call",

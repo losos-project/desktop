@@ -1,0 +1,20 @@
+[package]
+name = "losos-device-calls"
+description = "The kernel's ioctls for USB hub ports (usbfs), V4L2 video outputs and v4l2loopback, as safe functions"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# The ioctl numbers' types and the call itself: neither nix nor rustix has
+# these ioctls.
+libc = "0.2"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
