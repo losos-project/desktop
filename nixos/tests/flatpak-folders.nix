@@ -20,6 +20,8 @@
         config.common.default = "gtk";
       };
       environment.etc."flatpak-probe".source = pkgs.callPackage ./flatpak-probe.nix { };
+      # What opens apps on the image (modules/flatpak-apps.nix).
+      environment.systemPackages = [ (lib.hiPrio pkgs.losos-app-machine.flatpak) ];
       systemd.user.services.folder-answers = {
         wantedBy = [ "default.target" ];
         environment.GI_TYPELIB_PATH = lib.makeSearchPathOutput "out" "lib/girepository-1.0" [

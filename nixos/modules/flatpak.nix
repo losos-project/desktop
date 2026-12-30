@@ -6,8 +6,8 @@
 # partition, so a sysupdate of /usr leaves them alone and a factory reset
 # removes them with the rest of the state.
 #
-# The apps are installed on the host and run in machines of their own
-# (flatpak-apps.nix).
+# The apps are installed on the host and run there under Flatpak's sandbox
+# (flatpak-sandbox.nix, flatpak-apps.nix).
 {
   config,
   ...

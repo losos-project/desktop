@@ -31,7 +31,7 @@ Whatever an app's permissions say, it has none of the first column:
 
 | Taken | Why | What it has |
 | --- | --- | --- |
-| Your files | they are yours | file dialogs, and the files you open with it |
+| Your files | they are yours | file dialogs, the files you open with it, and [the folders you allow](flatpak-folders.md) |
 | Programs that listen on this computer, such as a local model or a database | many trust whoever connects from the same computer | the internet and your local network, if it may use the network. DNS is 10.0.2.3, forwarded to resolved |
 | Your own sound server, and the sound cards | [the server writes files and opens ports](app-machines.md#sound) | the sound server for apps, if it may use sound |
 | The desktop's X server | its programs read each other's keys and windows | an X server of its own, if it knows X11. Its windows then cross through waypipe, as pixels |
