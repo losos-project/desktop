@@ -18,12 +18,7 @@ objc2-screen-capture-kit = "0.3"
 objc2-application-services = "0.3"
 objc2-app-kit = "0.3"
 
-[lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-missing_docs = "deny"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+# It leaves out `[lints] workspace = true`, which forbids unsafe code.
+[package.metadata.losos]
+std = "takes pictures of windows"
+unsafe = "Apple's frameworks"
