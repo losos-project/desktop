@@ -25,7 +25,22 @@ let
       };
     }
   );
-  sources = [
+  # Linked into each of them, so that none is unloaded while the program that
+  # let go of it runs.
+  stay = stdenv.mkDerivation {
+    name = "windows-card-stay";
+    src = ../../../src/windows-card/libraries;
+    buildPhase = "$CC -Wall -Wextra -Werror -O2 -c stay.c";
+    installPhase = "install -D -t $out stay.o";
+  };
+  staying =
+    library:
+    library.overrideAttrs (old: {
+      env = (old.env or { }) // {
+        NIX_LDFLAGS = "${old.env.NIX_LDFLAGS or ""} ${stay}/stay.o -lkernel32";
+      };
+    });
+  sources = map staying [
     (callPackage ./mesa.nix { inherit mesa directx-headers venus-protocol; })
     (callPackage ./vulkan-loader.nix { })
     (callPackage ./vkd3d-proton.nix { inherit wine; })

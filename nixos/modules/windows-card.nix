@@ -2,6 +2,7 @@
 # losos-windows-card, which each person has running beside their Windows, and
 # what the kernel must let it do. Windows' container gets no card.
 {
+  config,
   lib,
   pkgs,
   ...
@@ -9,10 +10,11 @@
 
 {
   # The card reads Windows' memory where it is, through the kernel's udmabuf.
-  # That takes 64 MiB at most at once unless told, and what a game keeps on the
-  # card is larger. It lies in pages of 2 MiB, of which it takes a list.
-  boot.kernelModules = [ "udmabuf" ];
-  boot.extraModprobeConfig = "options udmabuf size_limit_mb=4096 list_limit=2048";
+  # It lies in pages of 2 MiB, of which udmabuf takes a list of 1024 unless
+  # told, and a game may keep more than those 2 GiB on the card. It is built
+  # into the kernel, which reads no modprobe.d for it.
+  boot.kernelParams = [ "udmabuf.list_limit=2048" ];
+  system.requiredKernelConfig = [ (config.lib.kernelConfig.isYes "UDMABUF") ];
   # For the person who is signed in at this PC, as for the card. The rule must
   # come before systemd's 73-seat-late.rules, which acts on the tag.
   services.udev.packages = [

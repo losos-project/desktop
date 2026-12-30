@@ -53,7 +53,7 @@ jobs:
       volumes: ["/:/host"]
     # More than the parts of tools/ci-windows-install add up to, so that it
     # ends by itself and says why.
-    timeout-minutes: 230
+    timeout-minutes: 270
     env:
       # The project's cache, as ci.yml reads it.
       NIX_CACHE_URL: http://127.0.0.1:8484
