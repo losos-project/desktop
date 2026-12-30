@@ -13,6 +13,8 @@ mod helpers;
 mod installer;
 mod kernel;
 mod licence;
+mod mac_apps;
+mod mac_files;
 mod network;
 mod panel;
 mod places;
@@ -39,7 +41,7 @@ fn main() -> ExitCode {
     };
     let usage = || {
         eprintln!(
-            "usage: apple-systems ios|ipados|watchos|tvos|homeview \
+            "usage: apple-systems ios|ipados|watchos|tvos|homeview|macos-arm64 \
              status|setup|start|stop|screen|install FILE|open-url URL"
         );
         ExitCode::from(2)

@@ -26,6 +26,8 @@ fn reads_pictures_between_other_records() {
 fn writes_records_of_the_length_ikernel_reads() {
     let touch = Input::Touch(Touch::Up, 0.5, 1.0).bytes();
     assert_eq!((&touch[..4], touch[8], touch.len()), (&b"IDTC"[..], 2, 20));
+    let mouse = Input::Mouse(2, 0.5, 1.0).bytes();
+    assert_eq!((&mouse[..4], mouse[4], mouse[8]), (&b"IDPT"[..], 2, 1));
     let back = Input::Remote(Remote::Back, true).bytes();
     assert_eq!((&back[..4], back[4], back[8]), (&b"IDKY"[..], 7, 0x29));
     assert_eq!(Input::Side(true).bytes().len(), 20);

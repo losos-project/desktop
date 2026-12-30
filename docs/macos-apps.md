@@ -223,6 +223,8 @@ that, PureDarwin starts without it and draws on the processor.
 ## Apple silicon
 
 dockur/macos runs Intel macOS, so macOS app support is for x86-64 only.
+The macOS after it, for Apple silicon, is
+[an app of its own](apple-systems.md), without a virtual machine.
 On an Apple silicon Mac, arm64 macOS runs in QEMU's vmapple machine, and
 [arm64 macOS](macos-arm64.md) describes that machine. The app server and
 `app-windows` are the same on both.

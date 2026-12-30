@@ -359,9 +359,10 @@ working part.
 - [App support for iOS and Apple's other systems](apple-systems.md) hasn't
   started a system of Apple's. The project doesn't start them on hardware that
   Apple didn't make, so its tests download and unpack iOS and watchOS, and run
-  a program of our own the same way. tvOS and HomeView haven't been downloaded
-  either, and their graphics host has only started with lavapipe, for a program
-  that draws without Metal. Sound, the camera and the battery's level don't
+  a program of our own the same way. tvOS, HomeView and macOS for Apple silicon
+  haven't been downloaded either, and their graphics host has only started with
+  lavapipe, for a program that draws without Metal. iDroid calls its macOS
+  experimental. Sound, the camera and the battery's level don't
   reach the system. Files and the clipboard don't cross between it and this
   desktop, and its apps don't open in windows of their own. A new release of
   Apple's needs new addresses and sizes in `src/apple-systems/src/firmware.rs`.
