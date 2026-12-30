@@ -26,8 +26,8 @@ differs from the most common colour. Otherwise it has problems:
 | --- | --- |
 | doesn't install | Android refused the file |
 | shows no window | no window came within the minute |
-| shows an empty window | the window stayed one colour |
-| closes by itself | the app ended |
+| shows an empty window | the window stayed one colour, or the app hides it |
+| closes by itself | the app ended, or Android said that it keeps stopping |
 
 An app that has nothing to open, such as an add-on, counts as not tested. So
 does one whose download failed, and one under which the emulator itself
