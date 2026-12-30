@@ -25,7 +25,7 @@ storage=${XDG_DATA_HOME:-$HOME/.local/share}/windows-app-support
 # The minutes each step may take, as `windows-app-support status` counts them:
 # the container, Windows' download, its preparation, and its installation.
 step_minutes=(5 35 10 60)
-edition=$(grep -q 'VERSION = "11e"' nixos/pkgs/windows-app-support.nix && echo '|will try a different method now') || true
+edition=$(grep -q 'VERSION = "11e"' nixos/pkgs/windows-container.nix && echo '|will try a different method now') || true
 needed_gb=30 # Windows' peak.
 floor_gb=2 # A full disk.
 
