@@ -163,7 +163,7 @@ impl<'a> Machine<'a> {
         }
         for (name, _) in std::env::vars_os() {
             let name = name.to_string_lossy();
-            if name == "LANG" || name == "LANGUAGE" || name == "TERM" || name.starts_with("LC_") {
+            if name == "LANG" || name == "LANGUAGE" || name == "TERM" || name.starts_with("LC_") || name.starts_with("TRIAL_") {
                 podman.args(["--env", &name]);
             }
         }
