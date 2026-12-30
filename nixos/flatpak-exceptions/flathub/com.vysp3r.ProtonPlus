@@ -1,0 +1,4 @@
+# Version 0.6.10 reads past the end of a list of strings as it starts. It
+# finds the allocator's mark there and crashes.
+[Context]
+unset-environment=LD_PRELOAD;
