@@ -70,6 +70,14 @@ input is pinned.
   of its own for macOS. A new version is a hand decision. What they download
   in turn, [Windows](windows-apps.md#where-windows-comes-from) and macOS, is
   not pinned here.
+- iDroid's helpers for [iOS and iPadOS](apple-systems.md), from its release's
+  Android package at the version and checksum in
+  `nixos/pkgs/apple-systems/guest.nix`: the installer of apps, the sound
+  driver and the hooks. They are free software, prebuilt because building them
+  takes Apple's Xcode, and they run only inside a person's own iOS or iPadOS.
+  `ikernel` and `fwprep` are built here from iDroid's source. The systems
+  themselves come from Apple, only for a person who sets one up, at the
+  addresses in `src/apple-systems/src/firmware.rs`.
 - Flathub, for apps installed later. Its repo file, with the signing key every
   install is checked against, is `nixos/modules/flathub.flatpakrepo` in this
   tree. The image adds the remote from that copy at boot and never fetches the
