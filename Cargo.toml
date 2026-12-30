@@ -38,6 +38,7 @@ members = [
     "src/losos-installer",
     "src/losos-login-bridge",
     "src/losos-machine",
+    "src/losos-machine-keeper",
     "src/losos-machine-labels",
     "src/losos-machine-leases",
     "src/losos-netd",

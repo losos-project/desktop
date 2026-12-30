@@ -11,7 +11,8 @@ label, and its windows carry that colour.
 [libvirt](https://libvirt.org) runs the machines you make. `losos-machine`,
 virsh and virt-manager all talk to `qemu:///system` and see the same machines.
 The machines the OS runs parts of itself in are not libvirt's:
-[systemd starts their QEMU](#lososs-own-machines).
+[systemd starts their QEMU](#lososs-own-machines). Yours will follow
+([Who keeps the machines](#who-keeps-the-machines)).
 
 ## The host
 
@@ -102,6 +103,46 @@ or libvirt can't be asked, it names none, and the caller is refused.
 
 `nixos/tests/unit-machine.nix` and `nixos/tests/qemu-user.nix` test how QEMU is
 confined, and that each machine can read the folders it is given.
+
+## Who keeps the machines
+
+`losos-machine-keeper` (`src/losos-machine-keeper`) keeps the machines you make
+and runs QEMU for each, without libvirt. No machine is its yet: `losos-machine`,
+Machines and virt-manager still make libvirt's.
+
+- A machine's definition is `/var/lib/losos-machine-definitions/<name>/machine.xml`,
+  in the XML that libvirt writes. The keeper reads what LosOS uses of it and
+  refuses the rest by name, so a machine never starts without something it had.
+  Every account may read it, and the definition of a machine that runs is in
+  `/run/losos-machines` too, with its vsock address and network ports.
+- What changes a machine is asked over the system bus, at `org.losos.Machines`.
+  Programs of an administrator make, start, stop and remove machines without a
+  prompt (`org.losos.machines.manage`). Everyone else is asked for an
+  administrator's password.
+- Giving a machine a disk, a file, a folder, a network or a device of the PC
+  takes the password every time (`org.losos.machines.give-host`), and the prompt
+  names what it gets. Whoever may do that can read and change everything on the
+  PC. A machine keeps what it was given when it is defined again.
+- Only root can say that a machine is a part of LosOS, give it a fixed vsock
+  address or an encrypted disk, or make one for another person.
+- Each machine is a unit, `losos-machine@<name>`. Its QEMU runs as an account
+  that is there only while it runs, with no capabilities and no sight of a home.
+  Root opens its disks, keys and devices and hands them over open, so QEMU has
+  the right to open none of them. A file you gave a machine can't be swapped for
+  a link to another.
+- Disks stay in `/var/lib/libvirt/images`, and firmware variables and TPMs where
+  libvirt had them, so an earlier version of LosOS still finds them. What a disk
+  is a layer over is written in the definition. It is never read from the disk
+  itself, where the machine could write the name of any file of the PC.
+- A machine's screen is a SPICE socket in `/run/losos-machine-screens`, which
+  the keeper opens to whoever may manage machines and asks for it.
+- When the PC shuts down, machines are asked to shut down too and get two
+  minutes. They start again with the PC.
+
+`losos-machine-keeper carry` takes over the machines that libvirt kept.
+
+`nixos/tests/machine-keeper.nix` tests who may do what, how QEMU is confined,
+and that a machine of libvirt's comes along with its disk, variables and TPM.
 
 ## Machines
 
