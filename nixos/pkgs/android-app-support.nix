@@ -16,7 +16,6 @@
   writeShellApplication,
   writeShellScript,
   fetchurl,
-  makeDesktopItem,
   symlinkJoin,
   jdk21_headless,
   android-tools,
@@ -124,26 +123,11 @@ let
         ;
     };
   };
-
-  # "Open" on an APK in Files installs it into the Pixel, whose app then
-  # joins the app grid. It is the handler android-apps.nix makes the
-  # default for Android's package type, and not an app of its own.
-  installer = makeDesktopItem {
-    name = "android-app-support-install";
-    desktopName = "Install in Android";
-    exec = "android-app-support install %F";
-    icon = "phone";
-    mimeTypes = [ "application/vnd.android.package-archive" ];
-    noDisplay = true;
-  };
 in
 symlinkJoin {
   pname = "android-app-support";
   version = "1";
-  paths = [
-    cli
-    installer
-  ];
+  paths = [ cli ];
   passthru = {
     inherit
       appsDex

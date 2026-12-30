@@ -4,23 +4,13 @@
 # macos-apps.nix, for macOS in a container on a Mac.
 #
 # What it does without a window: Mac packages, disk images and installers,
-# opened in Files or downloaded into Downloads, go to macOS and open there.
-# Both wait for a person who has a macOS guest, which is when its token is
-# in their config.
+# downloaded into Downloads go to macOS and open there. That waits for a
+# person who has a macOS guest, which is when its token is in their config.
+# One opened in Files gets there through the package portal (packages.nix).
 { pkgs, ... }:
 
 {
   environment.systemPackages = [ pkgs.app-windows ];
-
-  # "Open" on a .dmg or .pkg hands it to macOS. A .pkg is a xar archive to
-  # shared-mime-info, and xar is rare enough off a Mac to give it up.
-  xdg.mime = {
-    enable = true;
-    defaultApplications = {
-      "application/x-apple-diskimage" = "app-windows-open-macos.desktop";
-      "application/x-xar" = "app-windows-open-macos.desktop";
-    };
-  };
 
   # A disk image or package a browser downloads here opens in macOS, as it
   # would have on a Mac. The watcher is a look at the folder every two

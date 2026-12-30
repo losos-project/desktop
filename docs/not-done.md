@@ -194,6 +194,11 @@ working part.
   with the GTK portal backend itself, and a VM test sends one through the
   portal machine, but nobody has seen it on a real PC. An app cannot hand a file from such a folder to a portal. The
   screen, the graphics card, the network and PulseAudio have no question.
+- [Packages](packages.md). Nothing has been handed to a real macOS or iOS
+  through the portal. An Android app in several files (`.xapk`, `.apks`,
+  `.apkm`) is refused, though the Store installs such apps. PureDarwin takes no
+  packages. An app in [a machine of its own](app-machines.md) can't ask, because
+  an open file cannot cross into a machine.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only
   been read. The Linux tools CD's `setup.sh` has not run in any distribution.

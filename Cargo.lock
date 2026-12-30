@@ -5068,6 +5068,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-packages"
+version = "0.1.0"
+dependencies = [
+ "losos-asking",
+ "losos-trace",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tracing",
+ "zbus 5.19.0",
+]
+
+[[package]]
 name = "losos-peripherals"
 version = "0.1.0"
 dependencies = [

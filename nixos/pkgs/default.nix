@@ -40,6 +40,8 @@ in
   losos-focus = callWithMold ./losos-focus.nix { };
   # A person's folders as Flatpak apps see them (docs/flatpak-folders.md).
   losos-folders = callWithMold ./losos-folders.nix { };
+  # Any package, opened in the system it is for (docs/packages.md).
+  losos-packages = callWithMold ./losos-packages { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };

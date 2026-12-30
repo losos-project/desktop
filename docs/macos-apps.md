@@ -80,8 +80,9 @@ Once the server answers on port 7180, the setup says macOS is ready, and
 `macos-app-support` starts the container if it has stopped, waits for the
 server, and runs `app-windows show`. Each macOS app's entry runs
 `macos-app-support open ID`, which does the same and then starts the app.
-A `.dmg` or `.pkg` downloaded here or opened in Files opens in macOS
-([Mac packages](app-windows.md#mac-packages)). [The
+A `.dmg` or `.pkg` downloaded here opens in macOS
+([Mac packages](app-windows.md#mac-packages)), and so does one opened in Files,
+once you say yes ([Packages](packages.md)). [The
 Store](store.md#apps-for-other-systems) downloads Homebrew's casks and opens
 them the same way. For an app of the Mac App Store's, it opens the app's page in
 macOS's own App Store. Apple may refuse to sign you in there, because the guest

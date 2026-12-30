@@ -164,9 +164,8 @@ this desktop opens in macOS, as a double click would open it on a Mac: an
 image is mounted and its window shown, a package starts Installer. Two ways
 lead there:
 
-- **Opening one in Files.** "Open in macOS" is the default app for both
-  types. It runs `app-windows send`, which waits for macOS if it is still
-  starting.
+- **Opening one in Files**, or from any app, which asks you first
+  ([Packages](packages.md)). `macos-app-support send` hands it over.
 - **Downloading one.** The `app-windows-downloads` user unit runs
   `app-windows watch ~/Downloads` for each person with a macOS guest, which
   is anyone with a token in `~/.config/app-windows/macos/`. It looks at the

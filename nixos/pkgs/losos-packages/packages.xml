@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The packages that shared-mime-info has no type for. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ios-app">
+    <comment>iPhone or iPad app</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.ipa"/>
+  </mime-type>
+  <mime-type type="application/vnd.losos.mac-app+zip">
+    <comment>Mac app</comment>
+    <sub-class-of type="application/zip"/>
+  </mime-type>
+  <mime-type type="application/vnd.losos.android-parts+zip">
+    <comment>Android app in parts</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.apks"/>
+    <glob pattern="*.apkm"/>
+    <glob pattern="*.xapk"/>
+  </mime-type>
+  <mime-type type="application/x-xar">
+    <glob pattern="*.mpkg"/>
+  </mime-type>
+</mime-info>

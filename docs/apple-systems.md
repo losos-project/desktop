@@ -84,7 +84,8 @@ inside the system, and nothing of it is sent to Apple as proof of anything.
 - **Region:** Slovakia, in the person's own language, with the location in
   Bratislava. The EU's rules let people in Slovakia install other app stores.
 - **Developer mode:** on. `ikernel` answers for it, as Apple's kernel would.
-- **Apps from a file:** `ios-app-support install FILE.ipa`. `ikernel` does
+- **Apps from a file:** open the `.ipa` in Files ([Packages](packages.md)), or
+  run `ios-app-support install FILE.ipa`. `ikernel` does
   not check signatures, so an app that is not signed by Apple installs too.
 - **Loopback:** the system has the address 10.7.0.1, where apps such as
   SideStore look for the device they run on.
