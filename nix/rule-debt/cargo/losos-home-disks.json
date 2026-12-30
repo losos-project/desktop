@@ -1,0 +1,12 @@
+{
+  "src/losos-home-disks/src/blocks.rs": {
+    "open-field": 4
+  },
+  "src/losos-home-disks/src/layout.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/losos-home-disks/src/mounts.rs": {
+    "open-field": 1
+  }
+}

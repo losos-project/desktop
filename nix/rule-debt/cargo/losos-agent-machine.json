@@ -1,0 +1,12 @@
+{
+  "src/losos-agent-machine/src/person.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/losos-agent-machine/src/socket.rs": {
+    "inline-test": 1
+  },
+  "src/losos-agent-machine/src/tools.rs": {
+    "inline-test": 1
+  }
+}

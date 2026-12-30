@@ -1,0 +1,52 @@
+{
+  "src/losos-peripherals/src/bridge.rs": {
+    "open-field": 3
+  },
+  "src/losos-peripherals/src/bridge/account.rs": {
+    "open-field": 1
+  },
+  "src/losos-peripherals/src/bridge/user.rs": {
+    "inline-test": 1
+  },
+  "src/losos-peripherals/src/camera.rs": {
+    "inline-test": 1
+  },
+  "src/losos-peripherals/src/camera/loopback.rs": {
+    "open-field": 2
+  },
+  "src/losos-peripherals/src/camera/stream.rs": {
+    "inline-test": 1
+  },
+  "src/losos-peripherals/src/camera/v4l2.rs": {
+    "open-field": 29
+  },
+  "src/losos-peripherals/src/control.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/losos-peripherals/src/descriptors.rs": {
+    "open-field": 5
+  },
+  "src/losos-peripherals/src/guest/bluetooth.rs": {
+    "open-field": 4
+  },
+  "src/losos-peripherals/src/host/bluetooth.rs": {
+    "open-field": 2
+  },
+  "src/losos-peripherals/src/host/config.rs": {
+    "open-field": 16
+  },
+  "src/losos-peripherals/src/host/placed.rs": {
+    "open-field": 7
+  },
+  "src/losos-peripherals/src/uevent.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "src/losos-peripherals/src/usb.rs": {
+    "open-field": 18
+  },
+  "src/losos-peripherals/src/usbip.rs": {
+    "inline-test": 1
+  }
+}

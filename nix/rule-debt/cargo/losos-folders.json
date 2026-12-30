@@ -1,0 +1,17 @@
+{
+  "src/losos-folders/src/app.rs": {
+    "open-field": 2
+  },
+  "src/losos-folders/src/caller.rs": {
+    "open-field": 1
+  },
+  "src/losos-folders/src/handles.rs": {
+    "open-field": 3
+  },
+  "src/losos-folders/src/place.rs": {
+    "open-field": 3
+  },
+  "src/losos-folders/src/store.rs": {
+    "open-field": 1
+  }
+}

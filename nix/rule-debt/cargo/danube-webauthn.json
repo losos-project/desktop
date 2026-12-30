@@ -1,0 +1,15 @@
+{
+  "src/danube/crates/danube-webauthn/src/lib.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  },
+  "src/danube/crates/danube-webauthn/src/origin.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-webauthn/src/request.rs": {
+    "open-field": 6
+  },
+  "src/danube/crates/danube-webauthn/src/status.rs": {
+    "inline-test": 1
+  }
+}

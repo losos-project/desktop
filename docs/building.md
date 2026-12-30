@@ -62,10 +62,20 @@ Evaluate the image. This runs every module and assertion without building it:
 nix eval --raw .#nixosConfigurations.losos-desktop-x86_64.config.system.build.toplevel.drvPath
 ```
 
-CI also runs `cargo clippy --workspace --all-targets --locked` with the rules in
-the root `Cargo.toml`. Danube's crates need WPE WebKit's headers for it; on a
-system without them, name the crates you changed with `-p`. A newer Clippy can
-find more, so CI uses the version in `.github/workflows/clippy.yml`.
+The Rust rules are `cargo-losos-rules` from
+[losos-project/common](https://github.com/losos-project/common/tree/main/crates/cargo-losos-rules),
+the same ones LosOS has. `just check-rules` (the `code-rules` flake check) holds
+the ones Clippy cannot check: private fields, methods instead of free functions,
+enums instead of constants, short doc comments, tests in their own files, and no
+new unsafe code. The findings that were here before are counted in
+`nix/cargo-rules.json` and `nix/rule-debt/`; a count may fall and not rise, and
+`just check-rules --update` writes the lower ones down.
+
+`just lint` is Clippy with that tool's lints, and CI runs it over the whole
+workspace. Plain `cargo clippy` does not know them. Danube's crates need WPE
+WebKit's headers for it; on a system without them, name the crates you changed
+with `-p`. A newer Clippy can find more, so CI uses the version in
+`.github/workflows/clippy.yml`.
 
 No source file may pass 200 lines, so a person can still read the code without
 help. `just check-lines` (the `line-limit` flake check) fails a new file over

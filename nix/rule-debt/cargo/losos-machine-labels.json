@@ -1,0 +1,9 @@
+{
+  "src/losos-machine-labels/src/domain.rs": {
+    "open-field": 3
+  },
+  "src/losos-machine-labels/src/leases.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  }
+}

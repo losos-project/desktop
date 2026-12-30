@@ -1,0 +1,17 @@
+{
+  "src/losos-gaming/src/defined.rs": {
+    "inline-test": 1
+  },
+  "src/losos-gaming/src/domain.rs": {
+    "open-field": 16
+  },
+  "src/losos-gaming/src/gpu.rs": {
+    "open-field": 8
+  },
+  "src/losos-gaming/src/host.rs": {
+    "inline-test": 1
+  },
+  "src/losos-gaming/src/linux.rs": {
+    "inline-test": 1
+  }
+}

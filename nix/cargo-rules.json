@@ -1,0 +1,2721 @@
+{
+  "exclude": [],
+  "adopting": [
+    "allow-attribute",
+    "unsafe-code",
+    "local-lints",
+    "no-std"
+  ],
+  "baseline": {
+    "proxy/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "proxy/src/abi.rs": {
+      "free-function": 9,
+      "long-doc-comment": 1,
+      "short-name": 1,
+      "unsafe-code": 14
+    },
+    "proxy/src/flatpak.rs": {
+      "constant": 5,
+      "long-doc-comment": 1
+    },
+    "proxy/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "proxy/src/names.rs": {
+      "constant": 2,
+      "free-function": 7,
+      "short-name": 7
+    },
+    "proxy/src/narinfo.rs": {
+      "constant": 2,
+      "free-function": 2,
+      "long-doc-comment": 2
+    },
+    "proxy/src/ping.rs": {
+      "constant": 3,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "proxy/src/policy.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "proxy/src/region.rs": {
+      "constant": 2
+    },
+    "proxy/src/route.rs": {
+      "constant": 2,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "proxy/src/route/tests.rs": {
+      "constant": 2
+    },
+    "src/app-windows/client/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/app-windows/client/src/apps.rs": {
+      "free-function": 4
+    },
+    "src/app-windows/client/src/decode.rs": {
+      "allow-attribute": 1,
+      "free-function": 1,
+      "unsafe-code": 6
+    },
+    "src/app-windows/client/src/decode/convert.rs": {
+      "constant": 1,
+      "unsafe-code": 2
+    },
+    "src/app-windows/client/src/decode/open.rs": {
+      "free-function": 1,
+      "unsafe-code": 3
+    },
+    "src/app-windows/client/src/derisk.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/client/src/derisk/answers.rs": {
+      "free-function": 2
+    },
+    "src/app-windows/client/src/derisk/jobs.rs": {
+      "free-function": 3
+    },
+    "src/app-windows/client/src/files.rs": {
+      "constant": 3,
+      "free-function": 4
+    },
+    "src/app-windows/client/src/files/downloads.rs": {
+      "free-function": 1
+    },
+    "src/app-windows/client/src/frames/memory.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/client/src/link.rs": {
+      "free-function": 1
+    },
+    "src/app-windows/client/src/main.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/client/src/options.rs": {
+      "free-function": 3
+    },
+    "src/app-windows/client/src/record.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/client/src/record/arguments.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/app-windows/client/src/record/keys.rs": {
+      "constant": 2,
+      "free-function": 3,
+      "short-name": 1
+    },
+    "src/app-windows/client/src/record/report.rs": {
+      "free-function": 1
+    },
+    "src/app-windows/client/src/record/steps/menus.rs": {
+      "free-function": 1
+    },
+    "src/app-windows/client/src/record/steps/pictures.rs": {
+      "free-function": 2
+    },
+    "src/app-windows/client/src/show.rs": {
+      "free-function": 2
+    },
+    "src/app-windows/client/src/stream.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/client/src/stream/decoding.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/client/src/wayland.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/client/src/wayland/clipboard.rs": {
+      "constant": 1
+    },
+    "src/app-windows/client/src/wayland/keyboard.rs": {
+      "short-name": 1
+    },
+    "src/app-windows/client/src/wayland/pointer.rs": {
+      "constant": 3
+    },
+    "src/app-windows/client/src/wayland/run.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/app-windows/client/src/wayland/shown.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/entries/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/app-windows/entries/src/lib.rs": {
+      "free-function": 6,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/protocol/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/app-windows/protocol/src/exchange.rs": {
+      "constant": 1
+    },
+    "src/app-windows/protocol/src/input.rs": {
+      "constant": 5
+    },
+    "src/app-windows/protocol/src/lib.rs": {
+      "constant": 3,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/protocol/src/menu.rs": {
+      "free-function": 1
+    },
+    "src/app-windows/protocol/src/message.rs": {
+      "constant": 1
+    },
+    "src/app-windows/protocol/src/message/decode.rs": {
+      "free-function": 3
+    },
+    "src/app-windows/protocol/src/message/encode.rs": {
+      "free-function": 2
+    },
+    "src/app-windows/protocol/src/message/kind.rs": {
+      "constant": 27
+    },
+    "src/app-windows/protocol/src/secure.rs": {
+      "constant": 4,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/protocol/src/secure/stream.rs": {
+      "constant": 1
+    },
+    "src/app-windows/protocol/src/wire.rs": {
+      "free-function": 3,
+      "short-name": 3
+    },
+    "src/app-windows/server-core/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/app-windows/server-core/src/clipboard.rs": {
+      "free-function": 1
+    },
+    "src/app-windows/server-core/src/connection.rs": {
+      "free-function": 3
+    },
+    "src/app-windows/server-core/src/files.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/server-core/src/files/name.rs": {
+      "free-function": 2
+    },
+    "src/app-windows/server-core/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/server-core/src/options.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/server-core/src/server.rs": {
+      "free-function": 1
+    },
+    "src/app-windows/server/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/app-windows/server/src/apps.rs": {
+      "allow-attribute": 2,
+      "constant": 3,
+      "free-function": 12,
+      "unsafe-code": 6
+    },
+    "src/app-windows/server/src/ax.rs": {
+      "free-function": 7,
+      "long-doc-comment": 1,
+      "unsafe-code": 11
+    },
+    "src/app-windows/server/src/ax/menu.rs": {
+      "free-function": 4,
+      "unsafe-code": 3
+    },
+    "src/app-windows/server/src/capture.rs": {
+      "constant": 2,
+      "free-function": 2,
+      "long-doc-comment": 1,
+      "unsafe-code": 1
+    },
+    "src/app-windows/server/src/capture/backoff.rs": {
+      "constant": 2
+    },
+    "src/app-windows/server/src/capture/encoder.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "unsafe-code": 6
+    },
+    "src/app-windows/server/src/capture/encoder/annex_b.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "unsafe-code": 9
+    },
+    "src/app-windows/server/src/capture/encoder/session.rs": {
+      "free-function": 2,
+      "unsafe-code": 6
+    },
+    "src/app-windows/server/src/capture/encoder/sink.rs": {
+      "free-function": 1,
+      "unsafe-code": 4
+    },
+    "src/app-windows/server/src/capture/kinds.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "short-name": 1
+    },
+    "src/app-windows/server/src/capture/list.rs": {
+      "free-function": 3,
+      "unsafe-code": 6
+    },
+    "src/app-windows/server/src/capture/output.rs": {
+      "unsafe-code": 1
+    },
+    "src/app-windows/server/src/capture/output/pictures.rs": {
+      "constant": 4,
+      "free-function": 1,
+      "long-doc-comment": 1,
+      "unsafe-code": 4
+    },
+    "src/app-windows/server/src/capture/screenshot.rs": {
+      "long-doc-comment": 1,
+      "unsafe-code": 2
+    },
+    "src/app-windows/server/src/capture/shareable.rs": {
+      "free-function": 2,
+      "unsafe-code": 8
+    },
+    "src/app-windows/server/src/capture/stream.rs": {
+      "allow-attribute": 1,
+      "free-function": 6,
+      "unsafe-code": 4
+    },
+    "src/app-windows/server/src/capture/windows.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/app-windows/server/src/input.rs": {
+      "free-function": 2
+    },
+    "src/app-windows/server/src/input/keyboard.rs": {
+      "free-function": 3,
+      "unsafe-code": 2
+    },
+    "src/app-windows/server/src/input/permissions.rs": {
+      "free-function": 2,
+      "unsafe-code": 2
+    },
+    "src/app-windows/server/src/input/pointer.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/app-windows/server/src/keymap.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/server/src/keymap/keys.rs": {
+      "free-function": 4
+    },
+    "src/app-windows/server/src/main.rs": {
+      "allow-attribute": 1,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/server/src/server/dispatch.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/app-windows/windows-console/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/app-windows/windows-console/src/lib.rs": {
+      "allow-attribute": 1,
+      "free-function": 4,
+      "unsafe-code": 2
+    },
+    "src/app-windows/windows-server/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/app-windows/windows-server/src/apps/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/windows-server/src/capture/latest.rs": {
+      "short-name": 1
+    },
+    "src/app-windows/windows-server/src/capture/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/windows-server/src/filter.rs": {
+      "free-function": 4
+    },
+    "src/app-windows/windows-server/src/input/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/windows-server/src/main.rs": {
+      "allow-attribute": 1,
+      "long-doc-comment": 1
+    },
+    "src/app-windows/windows-server/src/menus.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/windows-server/src/selftest/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/windows-server/src/selftest/readback.rs": {
+      "long-doc-comment": 1
+    },
+    "src/app-windows/windows-server/src/selftest/watching.rs": {
+      "short-name": 2
+    },
+    "src/app-windows/windows-server/src/tracker/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-engine/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/danube/crates/danube-engine/src/commands/window.rs": {
+      "constant": 2
+    },
+    "src/danube/crates/danube-engine/src/downloads.rs": {
+      "free-function": 4
+    },
+    "src/danube/crates/danube-engine/src/downloads/watch.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-engine/src/filters.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube-engine/src/keys.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-engine/src/lib.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/notify.rs": {
+      "constant": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-engine/src/notify/card.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube-engine/src/notify/download.rs": {
+      "constant": 1
+    },
+    "src/danube/crates/danube-engine/src/notify/progress.rs": {
+      "free-function": 4
+    },
+    "src/danube/crates/danube-engine/src/notify/site.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube-engine/src/policy.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-engine/src/portal.rs": {
+      "constant": 4,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-engine/src/portal/message.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube-engine/src/report.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/danube/crates/danube-engine/src/run.rs": {
+      "free-function": 5
+    },
+    "src/danube/crates/danube-engine/src/runtime.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/alarms.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube-engine/src/runtime/api.rs": {
+      "constant": 2
+    },
+    "src/danube/crates/danube-engine/src/runtime/background.rs": {
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/call.rs": {
+      "free-function": 5,
+      "short-name": 3
+    },
+    "src/danube/crates/danube-engine/src/runtime/call/interface.rs": {
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/call/messaging.rs": {
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/call/pages.rs": {
+      "free-function": 1,
+      "short-name": 2
+    },
+    "src/danube/crates/danube-engine/src/runtime/call/scripting.rs": {
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/call/tabs.rs": {
+      "free-function": 1,
+      "short-name": 5
+    },
+    "src/danube/crates/danube-engine/src/runtime/call/windows.rs": {
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/contexts.rs": {
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/contexts/reach.rs": {
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/enter.rs": {
+      "free-function": 3,
+      "short-name": 4
+    },
+    "src/danube/crates/danube-engine/src/runtime/popup.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "short-name": 3
+    },
+    "src/danube/crates/danube-engine/src/runtime/ports.rs": {
+      "short-name": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/scripting.rs": {
+      "short-name": 3
+    },
+    "src/danube/crates/danube-engine/src/runtime/serve.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/storage.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-engine/src/runtime/tabs.rs": {
+      "short-name": 5
+    },
+    "src/danube/crates/danube-engine/src/runtime/toolbar.rs": {
+      "short-name": 4
+    },
+    "src/danube/crates/danube-engine/src/runtime/views.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-extensions/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/danube/crates/danube-extensions/src/access.rs": {
+      "constant": 1
+    },
+    "src/danube/crates/danube-extensions/src/crx.rs": {
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-extensions/src/crx/tests.rs": {
+      "constant": 1
+    },
+    "src/danube/crates/danube-extensions/src/inline.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-extensions/src/inline/sheets.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube-extensions/src/inline/tag.rs": {
+      "free-function": 3,
+      "short-name": 2
+    },
+    "src/danube/crates/danube-extensions/src/manifest.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-extensions/src/manifest/locale.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-extensions/src/manifest/parse.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-extensions/src/manifest/parts.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-extensions/src/manifest/patterns.rs": {
+      "free-function": 6
+    },
+    "src/danube/crates/danube-extensions/src/mime.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-extensions/src/store.rs": {
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-extensions/src/store/install.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-extensions/src/store/paths.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube-extensions/src/store/tests.rs": {
+      "constant": 2
+    },
+    "src/danube/crates/danube-extensions/src/store/unpack.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube-gpc/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/danube/crates/danube-gpc/src/ffi.rs": {
+      "allow-attribute": 1
+    },
+    "src/danube/crates/danube-gpc/src/lib.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1,
+      "unsafe-code": 10
+    },
+    "src/danube/crates/danube-sandbox/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/danube/crates/danube-sandbox/src/browser.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-sandbox/src/browser/gpu.rs": {
+      "constant": 3,
+      "free-function": 4,
+      "long-doc-comment": 1,
+      "unsafe-code": 2
+    },
+    "src/danube/crates/danube-sandbox/src/browser/proxy.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-sandbox/src/browser/runtime_dir.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-sandbox/src/browser/syscalls.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-sandbox/src/bwrap.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-sandbox/src/launch.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 2,
+      "unsafe-code": 1
+    },
+    "src/danube/crates/danube-sandbox/src/launch/container.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-sandbox/src/launch/enter.rs": {
+      "free-function": 1,
+      "unsafe-code": 1
+    },
+    "src/danube/crates/danube-sandbox/src/launch/mounts.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-sandbox/src/lib.rs": {
+      "long-doc-comment": 2
+    },
+    "src/danube/crates/danube-shared/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/danube/crates/danube-shared/src/channel.rs": {
+      "constant": 2
+    },
+    "src/danube/crates/danube-shared/src/config.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-shared/src/downloads.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-shared/src/downloads/aria2.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-shared/src/downloads/options.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube-shared/src/downloads/rpc.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-shared/src/downloads/status.rs": {
+      "constant": 1
+    },
+    "src/danube/crates/danube-shared/src/downloads/worker.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/danube/crates/danube-shared/src/input.rs": {
+      "short-name": 1
+    },
+    "src/danube/crates/danube-shared/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-shared/src/library.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-shared/src/permissions.rs": {
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-webauthn/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/danube/crates/danube-webauthn/src/credential.rs": {
+      "free-function": 4
+    },
+    "src/danube/crates/danube-webauthn/src/keys.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube-webauthn/src/keys/start.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube-webauthn/src/launcher.rs": {
+      "free-function": 4
+    },
+    "src/danube/crates/danube-webauthn/src/lib.rs": {
+      "constant": 5,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-webauthn/src/origin.rs": {
+      "free-function": 3,
+      "short-name": 2
+    },
+    "src/danube/crates/danube-webauthn/src/request.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-webauthn/src/request/options.rs": {
+      "constant": 3,
+      "free-function": 6
+    },
+    "src/danube/crates/danube-webkit/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/danube/crates/danube-webkit/src/address.rs": {
+      "unsafe-code": 2
+    },
+    "src/danube/crates/danube-webkit/src/bus.rs": {
+      "unsafe-code": 14
+    },
+    "src/danube/crates/danube-webkit/src/bus/signal.rs": {
+      "free-function": 2,
+      "short-name": 3,
+      "unsafe-code": 7
+    },
+    "src/danube/crates/danube-webkit/src/bus/value.rs": {
+      "free-function": 2,
+      "unsafe-code": 7
+    },
+    "src/danube/crates/danube-webkit/src/context.rs": {
+      "free-function": 2,
+      "short-name": 1,
+      "unsafe-code": 12
+    },
+    "src/danube/crates/danube-webkit/src/cstrings.rs": {
+      "free-function": 7,
+      "short-name": 2,
+      "unsafe-code": 5
+    },
+    "src/danube/crates/danube-webkit/src/display.rs": {
+      "free-function": 1,
+      "short-name": 1,
+      "unsafe-code": 7
+    },
+    "src/danube/crates/danube-webkit/src/download.rs": {
+      "free-function": 3,
+      "short-name": 3,
+      "unsafe-code": 12
+    },
+    "src/danube/crates/danube-webkit/src/download/handover.rs": {
+      "free-function": 1,
+      "short-name": 1,
+      "unsafe-code": 8
+    },
+    "src/danube/crates/danube-webkit/src/event.rs": {
+      "unsafe-code": 5
+    },
+    "src/danube/crates/danube-webkit/src/ffi.rs": {
+      "allow-attribute": 1,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-webkit/src/filter_store.rs": {
+      "free-function": 1,
+      "unsafe-code": 16
+    },
+    "src/danube/crates/danube-webkit/src/find.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "short-name": 2,
+      "unsafe-code": 8
+    },
+    "src/danube/crates/danube-webkit/src/finish.rs": {
+      "free-function": 3,
+      "short-name": 1,
+      "unsafe-code": 7
+    },
+    "src/danube/crates/danube-webkit/src/gpc.rs": {
+      "constant": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-webkit/src/lib.rs": {
+      "constant": 2,
+      "free-function": 1,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/danube/crates/danube-webkit/src/main_loop.rs": {
+      "free-function": 5,
+      "short-name": 2,
+      "unsafe-code": 10
+    },
+    "src/danube/crates/danube-webkit/src/network_session.rs": {
+      "free-function": 1,
+      "short-name": 1,
+      "unsafe-code": 12
+    },
+    "src/danube/crates/danube-webkit/src/notification.rs": {
+      "free-function": 1,
+      "short-name": 1,
+      "unsafe-code": 7
+    },
+    "src/danube/crates/danube-webkit/src/object.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1,
+      "short-name": 1,
+      "unsafe-code": 5
+    },
+    "src/danube/crates/danube-webkit/src/page_request.rs": {
+      "unsafe-code": 15
+    },
+    "src/danube/crates/danube-webkit/src/script_message.rs": {
+      "free-function": 1,
+      "short-name": 1,
+      "unsafe-code": 9
+    },
+    "src/danube/crates/danube-webkit/src/settings.rs": {
+      "long-doc-comment": 1,
+      "unsafe-code": 5
+    },
+    "src/danube/crates/danube-webkit/src/uri_scheme.rs": {
+      "unsafe-code": 5
+    },
+    "src/danube/crates/danube-webkit/src/user_content.rs": {
+      "unsafe-code": 13
+    },
+    "src/danube/crates/danube-webkit/src/view.rs": {
+      "free-function": 1,
+      "short-name": 1,
+      "unsafe-code": 13
+    },
+    "src/danube/crates/danube-webkit/src/web_view.rs": {
+      "unsafe-code": 20
+    },
+    "src/danube/crates/danube-webkit/src/web_view/evaluate.rs": {
+      "unsafe-code": 5
+    },
+    "src/danube/crates/danube-webkit/src/web_view/requests.rs": {
+      "free-function": 5,
+      "short-name": 5,
+      "unsafe-code": 13
+    },
+    "src/danube/crates/danube-webkit/src/web_view/signals.rs": {
+      "free-function": 6,
+      "short-name": 7,
+      "unsafe-code": 16
+    },
+    "src/danube/crates/danube-window/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/danube/crates/danube-window/src/bars.rs": {
+      "short-name": 3
+    },
+    "src/danube/crates/danube-window/src/derisk.rs": {
+      "constant": 2,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-window/src/derisk/commands.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/danube/crates/danube-window/src/derisk/connection.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube-window/src/derisk/library.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube-window/src/derisk/menus.rs": {
+      "free-function": 1
+    },
+    "src/danube/crates/danube-window/src/derisk/palette.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube-window/src/find.rs": {
+      "short-name": 1
+    },
+    "src/danube/crates/danube-window/src/input/keys.rs": {
+      "short-name": 1
+    },
+    "src/danube/crates/danube-window/src/input/pointer.rs": {
+      "constant": 1
+    },
+    "src/danube/crates/danube-window/src/lib.rs": {
+      "allow-attribute": 2,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube-window/src/page/input.rs": {
+      "short-name": 2
+    },
+    "src/danube/crates/danube-window/src/render.rs": {
+      "short-name": 2
+    },
+    "src/danube/crates/danube/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/danube/crates/danube/src/args.rs": {
+      "free-function": 2
+    },
+    "src/danube/crates/danube/src/background.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube/src/background/stdio.rs": {
+      "free-function": 3
+    },
+    "src/danube/crates/danube/src/captive.rs": {
+      "free-function": 3,
+      "long-doc-comment": 2
+    },
+    "src/danube/crates/danube/src/captive/check.rs": {
+      "constant": 2,
+      "free-function": 3
+    },
+    "src/danube/crates/danube/src/instance.rs": {
+      "free-function": 4
+    },
+    "src/danube/crates/danube/src/main.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/danube/crates/danube/src/sandbox.rs": {
+      "free-function": 5,
+      "long-doc-comment": 2
+    },
+    "src/danube/crates/danube/src/start.rs": {
+      "free-function": 2
+    },
+    "src/losos-adblock/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-adblock/src/dns.rs": {
+      "constant": 3,
+      "free-function": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/encrypted.rs": {
+      "constant": 2,
+      "long-doc-comment": 2
+    },
+    "src/losos-adblock/src/encrypted/connection.rs": {
+      "constant": 4,
+      "free-function": 1
+    },
+    "src/losos-adblock/src/encrypted/http.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-adblock/src/encrypted/line.rs": {
+      "free-function": 2
+    },
+    "src/losos-adblock/src/lists.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/lists/compile.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/lists/fetch.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-adblock/src/main.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/own.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/portal.rs": {
+      "constant": 4,
+      "free-function": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/rules.rs": {
+      "constant": 3,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/serve.rs": {
+      "constant": 4,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/serve/answer.rs": {
+      "constant": 3,
+      "free-function": 2
+    },
+    "src/losos-adblock/src/serve/forward.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/losos-adblock/src/serve/local.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/serve/mode.rs": {
+      "free-function": 2
+    },
+    "src/losos-adblock/src/serve/state.rs": {
+      "free-function": 3
+    },
+    "src/losos-adblock/src/serve/switch.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-adblock/src/upstreams.rs": {
+      "constant": 3,
+      "free-function": 6
+    },
+    "src/losos-adblock/tests/passed_sockets.rs": {
+      "constant": 1
+    },
+    "src/losos-admin-call/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-admin-call/src/client.rs": {
+      "constant": 1
+    },
+    "src/losos-admin-call/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-admin-call/src/request.rs": {
+      "constant": 1
+    },
+    "src/losos-agent-machine/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-agent-machine/src/delivery.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-agent-machine/src/lib.rs": {
+      "constant": 3,
+      "free-function": 4,
+      "long-doc-comment": 2
+    },
+    "src/losos-agent-machine/src/machine.rs": {
+      "free-function": 6
+    },
+    "src/losos-agent-machine/src/main.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-agent-machine/src/open.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-agent-machine/src/person.rs": {
+      "constant": 1
+    },
+    "src/losos-agent-machine/src/socket.rs": {
+      "free-function": 2
+    },
+    "src/losos-app-machine/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-app-machine/src/auth.rs": {
+      "constant": 1
+    },
+    "src/losos-app-machine/src/card.rs": {
+      "constant": 1
+    },
+    "src/losos-app-machine/src/files.rs": {
+      "constant": 1
+    },
+    "src/losos-app-machine/src/hold.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-app-machine/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-app-machine/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-app-machine/src/message/args.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-app-machine/src/message/mod.rs": {
+      "constant": 2
+    },
+    "src/losos-app-machine/src/portal.rs": {
+      "constant": 5,
+      "free-function": 9
+    },
+    "src/losos-app-machine/src/portal/client.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-app-machine/src/portal/keep.rs": {
+      "free-function": 2
+    },
+    "src/losos-app-machine/src/secrets.rs": {
+      "constant": 2
+    },
+    "src/losos-app-machine/src/walls.rs": {
+      "constant": 2,
+      "free-function": 1
+    },
+    "src/losos-app-support/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-app-support/src/act.rs": {
+      "constant": 1
+    },
+    "src/losos-app-support/src/main.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-app-support/src/monitor.rs": {
+      "constant": 1
+    },
+    "src/losos-app-support/src/observe.rs": {
+      "constant": 1
+    },
+    "src/losos-app-support/src/puredarwin.rs": {
+      "constant": 2
+    },
+    "src/losos-app-support/src/room.rs": {
+      "constant": 2
+    },
+    "src/losos-app-support/src/server.rs": {
+      "constant": 1
+    },
+    "src/losos-app-support/src/stage.rs": {
+      "constant": 1
+    },
+    "src/losos-backup/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-backup/src/boxes.rs": {
+      "constant": 1,
+      "free-function": 6,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/boxes/certificate.rs": {
+      "free-function": 3
+    },
+    "src/losos-backup/src/boxes/machine.rs": {
+      "constant": 2,
+      "free-function": 2
+    },
+    "src/losos-backup/src/boxes/tls.rs": {
+      "free-function": 3
+    },
+    "src/losos-backup/src/cloud.rs": {
+      "constant": 2,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/cloud/account.rs": {
+      "free-function": 2
+    },
+    "src/losos-backup/src/cloud/chunked.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/losos-backup/src/commands.rs": {
+      "free-function": 2
+    },
+    "src/losos-backup/src/commands/accounts.rs": {
+      "free-function": 3
+    },
+    "src/losos-backup/src/config.rs": {
+      "constant": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/config/json.rs": {
+      "free-function": 2
+    },
+    "src/losos-backup/src/direct.rs": {
+      "constant": 1
+    },
+    "src/losos-backup/src/forge.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/forge/git.rs": {
+      "free-function": 3
+    },
+    "src/losos-backup/src/forge/lfs.rs": {
+      "constant": 2,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/forge/lfs/store.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/forge/names.rs": {
+      "free-function": 1
+    },
+    "src/losos-backup/src/lib.rs": {
+      "free-function": 5,
+      "long-doc-comment": 1,
+      "short-name": 3
+    },
+    "src/losos-backup/src/login.rs": {
+      "constant": 3,
+      "free-function": 5,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/losos-backup/src/login/code.rs": {
+      "free-function": 2
+    },
+    "src/losos-backup/src/login/credentials.rs": {
+      "free-function": 2
+    },
+    "src/losos-backup/src/main.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/losos-backup/src/run.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/run/back_up.rs": {
+      "free-function": 1
+    },
+    "src/losos-backup/src/run/changed.rs": {
+      "constant": 2,
+      "free-function": 1
+    },
+    "src/losos-backup/src/run/delete.rs": {
+      "free-function": 1
+    },
+    "src/losos-backup/src/run/due.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-backup/src/run/links.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-backup/src/run/report.rs": {
+      "constant": 1
+    },
+    "src/losos-backup/src/run/status.rs": {
+      "free-function": 1
+    },
+    "src/losos-backup/src/scratch.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/start.rs": {
+      "long-doc-comment": 2
+    },
+    "src/losos-backup/src/walk.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-backup/src/walk/excluded.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-backup/src/walk/tree.rs": {
+      "free-function": 2
+    },
+    "src/losos-boxes/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-boxes/src/away.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-boxes/src/boxes_machine.rs": {
+      "free-function": 3
+    },
+    "src/losos-boxes/src/discover.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/losos-boxes/src/entries.rs": {
+      "free-function": 4
+    },
+    "src/losos-boxes/src/entry.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/keyring.rs": {
+      "constant": 3,
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/lib.rs": {
+      "constant": 10,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/logins.rs": {
+      "free-function": 4
+    },
+    "src/losos-boxes/src/losos.rs": {
+      "constant": 1,
+      "free-function": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/paired.rs": {
+      "constant": 2,
+      "free-function": 4
+    },
+    "src/losos-boxes/src/present.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/probe.rs": {
+      "free-function": 3
+    },
+    "src/losos-boxes/src/relay.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/resolved.rs": {
+      "free-function": 5
+    },
+    "src/losos-boxes/src/route.rs": {
+      "free-function": 4
+    },
+    "src/losos-boxes/src/router.rs": {
+      "constant": 3,
+      "free-function": 3
+    },
+    "src/losos-boxes/src/search.rs": {
+      "constant": 1,
+      "free-function": 7,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/varlink.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/wake.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-boxes/src/watch.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-edge-chain/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-edge-chain/src/destination.rs": {
+      "free-function": 2
+    },
+    "src/losos-edge-chain/src/edge.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-edge-chain/src/lib.rs": {
+      "constant": 2,
+      "free-function": 4,
+      "long-doc-comment": 1,
+      "short-name": 3
+    },
+    "src/losos-edge-chain/src/main.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-edge-chain/src/socks.rs": {
+      "free-function": 5,
+      "short-name": 1
+    },
+    "src/losos-edge-chain/tests/chain.rs": {
+      "constant": 1
+    },
+    "src/losos-filesd/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-filesd/src/daemon.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-filesd/src/daemon/mounted.rs": {
+      "free-function": 1
+    },
+    "src/losos-filesd/src/devices.rs": {
+      "free-function": 3
+    },
+    "src/losos-filesd/src/host_calls.rs": {
+      "free-function": 5
+    },
+    "src/losos-filesd/src/init.rs": {
+      "free-function": 2
+    },
+    "src/losos-filesd/src/lib.rs": {
+      "constant": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-filesd/src/main.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-filesd/src/network_shares.rs": {
+      "constant": 1,
+      "free-function": 5
+    },
+    "src/losos-filesd/src/setup.rs": {
+      "free-function": 2
+    },
+    "src/losos-filesd/src/share.rs": {
+      "free-function": 1
+    },
+    "src/losos-filesd/src/volume.rs": {
+      "constant": 1,
+      "free-function": 7
+    },
+    "src/losos-focus/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-focus/src/lib.rs": {
+      "free-function": 2
+    },
+    "src/losos-focus/src/main.rs": {
+      "constant": 1,
+      "free-function": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-focus/src/system.rs": {
+      "constant": 2,
+      "free-function": 2
+    },
+    "src/losos-focus/src/units.rs": {
+      "free-function": 5
+    },
+    "src/losos-folders/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-folders/src/desk.rs": {
+      "constant": 1
+    },
+    "src/losos-folders/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-folders/src/main.rs": {
+      "free-function": 1
+    },
+    "src/losos-folders/src/nodes.rs": {
+      "constant": 1
+    },
+    "src/losos-folders/src/settle.rs": {
+      "constant": 1,
+      "short-name": 1
+    },
+    "src/losos-folders/src/store.rs": {
+      "constant": 3
+    },
+    "src/losos-gaming/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-gaming/src/commands.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-gaming/src/commands/card.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-gaming/src/commands/create.rs": {
+      "free-function": 3
+    },
+    "src/losos-gaming/src/commands/machine.rs": {
+      "free-function": 6
+    },
+    "src/losos-gaming/src/defined.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-gaming/src/domain.rs": {
+      "constant": 7,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-gaming/src/domain/devices.rs": {
+      "free-function": 6,
+      "short-name": 1
+    },
+    "src/losos-gaming/src/domain/xml.rs": {
+      "free-function": 1
+    },
+    "src/losos-gaming/src/gpu.rs": {
+      "constant": 2,
+      "free-function": 8,
+      "long-doc-comment": 1
+    },
+    "src/losos-gaming/src/host.rs": {
+      "free-function": 5
+    },
+    "src/losos-gaming/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-gaming/src/linux.rs": {
+      "constant": 4,
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-gaming/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-gaming/tests/gpu.rs": {
+      "constant": 1
+    },
+    "src/losos-hardware/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-hardware/src/ids.rs": {
+      "free-function": 1,
+      "short-name": 2
+    },
+    "src/losos-hardware/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-hardware/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-hardware/src/plan.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-hardware/src/report.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-hardware/src/rule.rs": {
+      "free-function": 1,
+      "long-doc-comment": 2
+    },
+    "src/losos-home-disks/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-home-disks/src/blocks.rs": {
+      "constant": 3
+    },
+    "src/losos-home-disks/src/home.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-home-disks/src/layout.rs": {
+      "constant": 6,
+      "long-doc-comment": 1
+    },
+    "src/losos-home-disks/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-home-disks/src/main.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-home-disks/tests/pc/mod.rs": {
+      "constant": 3
+    },
+    "src/losos-installer/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-installer/src/busy.rs": {
+      "free-function": 8,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/catalogue.rs": {
+      "constant": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/choice.rs": {
+      "long-doc-comment": 2
+    },
+    "src/losos-installer/src/choice/tests.rs": {
+      "constant": 1
+    },
+    "src/losos-installer/src/confined.rs": {
+      "constant": 3
+    },
+    "src/losos-installer/src/disks.rs": {
+      "constant": 1,
+      "free-function": 5
+    },
+    "src/losos-installer/src/encrypt.rs": {
+      "constant": 1,
+      "free-function": 6,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/events.rs": {
+      "free-function": 3
+    },
+    "src/losos-installer/src/github.rs": {
+      "constant": 1,
+      "free-function": 6,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/install.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/install/archive.rs": {
+      "constant": 2,
+      "free-function": 2
+    },
+    "src/losos-installer/src/install/archive/members.rs": {
+      "free-function": 1
+    },
+    "src/losos-installer/src/install/channel.rs": {
+      "free-function": 3
+    },
+    "src/losos-installer/src/install/command.rs": {
+      "free-function": 2
+    },
+    "src/losos-installer/src/install/confirm.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/install/download.rs": {
+      "free-function": 2
+    },
+    "src/losos-installer/src/install/events.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-installer/src/install/ghcr.rs": {
+      "free-function": 4
+    },
+    "src/losos-installer/src/install/transfers.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/losos-installer/src/install/verify.rs": {
+      "constant": 2,
+      "free-function": 3
+    },
+    "src/losos-installer/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/main.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/report.rs": {
+      "constant": 2,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/request.rs": {
+      "free-function": 1
+    },
+    "src/losos-installer/src/serve.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/serve/config.rs": {
+      "free-function": 4
+    },
+    "src/losos-installer/src/serve/installing.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/serve/messages.rs": {
+      "free-function": 5
+    },
+    "src/losos-installer/src/signature.rs": {
+      "constant": 4
+    },
+    "src/losos-installer/src/smallest.rs": {
+      "constant": 2
+    },
+    "src/losos-installer/src/spread.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/stage.rs": {
+      "constant": 1,
+      "free-function": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/stage/scratch.rs": {
+      "constant": 2,
+      "free-function": 3
+    },
+    "src/losos-installer/src/stage/wanted.rs": {
+      "free-function": 4
+    },
+    "src/losos-installer/src/stateless/medium.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/stateless/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-installer/src/stateless/plan.rs": {
+      "free-function": 1
+    },
+    "src/losos-installer/src/stateless/serve.rs": {
+      "free-function": 5
+    },
+    "src/losos-installer/src/stateless/target.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-installer/tests/several_disks.rs": {
+      "constant": 1
+    },
+    "src/losos-login-bridge/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/losos-login-bridge/src/account.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/account/password_age.rs": {
+      "constant": 1
+    },
+    "src/losos-login-bridge/src/bin/losos-account.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/homed.rs": {
+      "constant": 1,
+      "free-function": 6,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/homed/args.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/losos-login-bridge/src/homed/homectl.rs": {
+      "constant": 3,
+      "free-function": 5
+    },
+    "src/losos-login-bridge/src/homed/record.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-login-bridge/src/join.rs": {
+      "constant": 1,
+      "free-function": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/lib.rs": {
+      "constant": 4,
+      "free-function": 1,
+      "long-doc-comment": 1,
+      "short-name": 2
+    },
+    "src/losos-login-bridge/src/login.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/login/answers.rs": {
+      "free-function": 6,
+      "short-name": 1
+    },
+    "src/losos-login-bridge/src/login/session.rs": {
+      "constant": 1
+    },
+    "src/losos-login-bridge/src/main.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/losos-login-bridge/src/manage.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/manage/actions.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "short-name": 1
+    },
+    "src/losos-login-bridge/src/manage/link.rs": {
+      "free-function": 1
+    },
+    "src/losos-login-bridge/src/manage/run.rs": {
+      "constant": 2,
+      "free-function": 3
+    },
+    "src/losos-login-bridge/src/pam.rs": {
+      "allow-attribute": 1,
+      "free-function": 2,
+      "long-doc-comment": 1,
+      "unsafe-code": 3
+    },
+    "src/losos-login-bridge/src/pam/decide.rs": {
+      "free-function": 1
+    },
+    "src/losos-login-bridge/src/pam/handle.rs": {
+      "unsafe-code": 7
+    },
+    "src/losos-login-bridge/src/schizo.rs": {
+      "constant": 1,
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/service.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/service/caller.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-login-bridge/src/service/joining.rs": {
+      "free-function": 4,
+      "short-name": 1
+    },
+    "src/losos-login-bridge/src/service/joining/token.rs": {
+      "free-function": 4
+    },
+    "src/losos-login-bridge/src/sync.rs": {
+      "free-function": 6,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/tls.rs": {
+      "constant": 2,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-login-bridge/src/tls/certificate.rs": {
+      "free-function": 3
+    },
+    "src/losos-login-bridge/tests/schizo.rs": {
+      "constant": 1
+    },
+    "src/losos-machine-labels/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-machine-labels/src/domain.rs": {
+      "constant": 3,
+      "free-function": 3
+    },
+    "src/losos-machine-labels/src/domain/tests.rs": {
+      "constant": 1
+    },
+    "src/losos-machine-labels/src/hook.rs": {
+      "free-function": 3
+    },
+    "src/losos-machine-labels/src/leases.rs": {
+      "constant": 1
+    },
+    "src/losos-machine-labels/src/lock.rs": {
+      "constant": 2,
+      "free-function": 3
+    },
+    "src/losos-machine-labels/src/main.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-machine-labels/src/nft.rs": {
+      "constant": 3,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-machine-labels/src/nft/changes.rs": {
+      "free-function": 12,
+      "long-doc-comment": 1
+    },
+    "src/losos-machine-labels/src/nft/listing.rs": {
+      "free-function": 6
+    },
+    "src/losos-machine-labels/src/nft/table.rs": {
+      "constant": 2,
+      "free-function": 4
+    },
+    "src/losos-machine-labels/src/nft/tests.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-machine-labels/src/sync.rs": {
+      "free-function": 5
+    },
+    "src/losos-machine/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-machine/src/args.rs": {
+      "constant": 1
+    },
+    "src/losos-machine/src/create.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-machine/src/image.rs": {
+      "constant": 3
+    },
+    "src/losos-machine/src/kinds.rs": {
+      "constant": 1
+    },
+    "src/losos-machine/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-machine/src/machines.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-machine/src/names.rs": {
+      "constant": 4
+    },
+    "src/losos-machine/src/store.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-machine/src/xml/board.rs": {
+      "constant": 2
+    },
+    "src/losos-machine/src/xml/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-netd/src/client.rs": {
+      "free-function": 2
+    },
+    "src/losos-netd/src/daemon/answers.rs": {
+      "free-function": 3
+    },
+    "src/losos-netd/src/daemon/answers/devices.rs": {
+      "free-function": 4
+    },
+    "src/losos-netd/src/daemon/answers/saved.rs": {
+      "free-function": 7
+    },
+    "src/losos-netd/src/daemon/answers/wifi.rs": {
+      "free-function": 3
+    },
+    "src/losos-netd/src/daemon/cards.rs": {
+      "free-function": 1
+    },
+    "src/losos-netd/src/daemon/control.rs": {
+      "free-function": 6
+    },
+    "src/losos-netd/src/daemon/dhcp.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-netd/src/daemon/files.rs": {
+      "free-function": 4
+    },
+    "src/losos-netd/src/daemon/host.rs": {
+      "constant": 2
+    },
+    "src/losos-netd/src/daemon/link.rs": {
+      "free-function": 1
+    },
+    "src/losos-netd/src/daemon/power.rs": {
+      "free-function": 1
+    },
+    "src/losos-netd/src/daemon/programs.rs": {
+      "free-function": 4
+    },
+    "src/losos-netd/src/daemon/shared.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-netd/src/daemon/tunnels.rs": {
+      "free-function": 2
+    },
+    "src/losos-netd/src/daemon/wifi.rs": {
+      "constant": 2,
+      "free-function": 1
+    },
+    "src/losos-netd/src/daemon/wifi/join.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-netd/src/dnssd.rs": {
+      "constant": 6,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/edge.rs": {
+      "constant": 6,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/edge/address.rs": {
+      "free-function": 3
+    },
+    "src/losos-netd/src/edge_run.rs": {
+      "constant": 2,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/edge_run/ask.rs": {
+      "constant": 1,
+      "free-function": 2,
+      "short-name": 1
+    },
+    "src/losos-netd/src/edge_run/browse.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-netd/src/edge_run/look.rs": {
+      "free-function": 1
+    },
+    "src/losos-netd/src/edge_run/routes.rs": {
+      "free-function": 4
+    },
+    "src/losos-netd/src/edge_run/tunnel.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/losos-netd/src/edge_run/view.rs": {
+      "free-function": 1
+    },
+    "src/losos-netd/src/init.rs": {
+      "free-function": 1
+    },
+    "src/losos-netd/src/lib.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/main.rs": {
+      "constant": 3,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/mdns.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/mdns/socket.rs": {
+      "constant": 2,
+      "free-function": 4
+    },
+    "src/losos-netd/src/nmcli.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/nmcli/parse.rs": {
+      "free-function": 7
+    },
+    "src/losos-netd/src/nmcli/print.rs": {
+      "free-function": 4
+    },
+    "src/losos-netd/src/own_range.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/saved.rs": {
+      "free-function": 3
+    },
+    "src/losos-netd/src/saved/files.rs": {
+      "free-function": 4
+    },
+    "src/losos-netd/src/saved/keyfile.rs": {
+      "free-function": 1
+    },
+    "src/losos-netd/src/start.rs": {
+      "free-function": 2
+    },
+    "src/losos-netd/src/vpn.rs": {
+      "constant": 3,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-netd/src/wpa.rs": {
+      "constant": 2,
+      "free-function": 1
+    },
+    "src/losos-netd/src/wpa/scan.rs": {
+      "free-function": 6
+    },
+    "src/losos-peripherals/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/losos-peripherals/src/bridge/user.rs": {
+      "constant": 1
+    },
+    "src/losos-peripherals/src/camera.rs": {
+      "constant": 6,
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/camera/loopback.rs": {
+      "free-function": 4,
+      "unsafe-code": 1
+    },
+    "src/losos-peripherals/src/camera/running.rs": {
+      "free-function": 1
+    },
+    "src/losos-peripherals/src/camera/stream.rs": {
+      "constant": 3,
+      "free-function": 2,
+      "short-name": 1
+    },
+    "src/losos-peripherals/src/camera/v4l2.rs": {
+      "constant": 15,
+      "free-function": 1,
+      "unsafe-code": 1
+    },
+    "src/losos-peripherals/src/descriptors.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/descriptors/tests.rs": {
+      "constant": 2
+    },
+    "src/losos-peripherals/src/guest.rs": {
+      "constant": 5,
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/guest/bluetooth.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-peripherals/src/guest/camera.rs": {
+      "free-function": 3
+    },
+    "src/losos-peripherals/src/guest/usb_machine.rs": {
+      "free-function": 4
+    },
+    "src/losos-peripherals/src/host.rs": {
+      "constant": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/host/bluetoothctl.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/host/machine.rs": {
+      "free-function": 1
+    },
+    "src/losos-peripherals/src/host/relay.rs": {
+      "free-function": 3
+    },
+    "src/losos-peripherals/src/host/serve.rs": {
+      "free-function": 2
+    },
+    "src/losos-peripherals/src/host/usb_machine.rs": {
+      "free-function": 3
+    },
+    "src/losos-peripherals/src/keep.rs": {
+      "constant": 10,
+      "free-function": 8,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/losos-peripherals/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/machines.rs": {
+      "free-function": 8,
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/ports.rs": {
+      "constant": 2,
+      "free-function": 4,
+      "long-doc-comment": 1,
+      "unsafe-code": 1
+    },
+    "src/losos-peripherals/src/route.rs": {
+      "constant": 11,
+      "free-function": 2,
+      "long-doc-comment": 2,
+      "short-name": 2
+    },
+    "src/losos-peripherals/src/route/tests/common.rs": {
+      "constant": 7
+    },
+    "src/losos-peripherals/src/splice.rs": {
+      "free-function": 2,
+      "short-name": 2
+    },
+    "src/losos-peripherals/src/uevent.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/usb.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/usb/address.rs": {
+      "free-function": 4
+    },
+    "src/losos-peripherals/src/usbip.rs": {
+      "constant": 2,
+      "free-function": 6,
+      "long-doc-comment": 1
+    },
+    "src/losos-peripherals/src/vsock.rs": {
+      "constant": 2,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-portal/src/agent.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/body.rs": {
+      "free-function": 4
+    },
+    "src/losos-portal/src/files.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/files/replace.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/losos-portal/src/files/staging/write_back.rs": {
+      "free-function": 2
+    },
+    "src/losos-portal/src/forward.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/forward/describe.rs": {
+      "free-function": 2
+    },
+    "src/losos-portal/src/forward/handover.rs": {
+      "free-function": 2
+    },
+    "src/losos-portal/src/grants.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/lib.rs": {
+      "constant": 16,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/main.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/picture.rs": {
+      "constant": 1
+    },
+    "src/losos-portal/src/privileged.rs": {
+      "free-function": 1
+    },
+    "src/losos-portal/src/question.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/question/tests.rs": {
+      "constant": 1
+    },
+    "src/losos-portal/src/relay.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/relay/as_person.rs": {
+      "free-function": 3
+    },
+    "src/losos-portal/src/relay/caller.rs": {
+      "free-function": 2
+    },
+    "src/losos-portal/src/relay/portal.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-portal/src/serve.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/serve/withdrawal.rs": {
+      "constant": 1
+    },
+    "src/losos-portal/src/tests/bus.rs": {
+      "constant": 1
+    },
+    "src/losos-portal/src/uri.rs": {
+      "free-function": 3
+    },
+    "src/losos-portal/src/windows.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-portal/src/wire.rs": {
+      "constant": 2,
+      "free-function": 7
+    },
+    "src/losos-power/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-power/src/amd.rs": {
+      "free-function": 3
+    },
+    "src/losos-power/src/intel.rs": {
+      "constant": 1,
+      "free-function": 5
+    },
+    "src/losos-power/src/lib.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-power/src/main.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-power/src/state.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-power/src/sysfs.rs": {
+      "constant": 1,
+      "free-function": 7
+    },
+    "src/losos-power/src/tests.rs": {
+      "constant": 1
+    },
+    "src/losos-report/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-report/src/lib.rs": {
+      "free-function": 5,
+      "long-doc-comment": 2
+    },
+    "src/losos-report/src/main.rs": {
+      "constant": 2,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-report/src/problem.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-report/src/problem/build.rs": {
+      "free-function": 1
+    },
+    "src/losos-report/src/problem/evidence.rs": {
+      "constant": 2,
+      "free-function": 4
+    },
+    "src/losos-report/src/serve.rs": {
+      "constant": 1,
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-security/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-security/src/attr.rs": {
+      "constant": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-security/src/checks.rs": {
+      "free-function": 3,
+      "long-doc-comment": 2
+    },
+    "src/losos-security/src/checks/boot.rs": {
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-security/src/checks/disks.rs": {
+      "free-function": 2
+    },
+    "src/losos-security/src/checks/kernel.rs": {
+      "free-function": 4
+    },
+    "src/losos-security/src/main.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-security/tests/checks.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-tokens/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-tokens/src/ctaphid.rs": {
+      "constant": 2,
+      "free-function": 3
+    },
+    "src/losos-tokens/src/frame.rs": {
+      "constant": 6,
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/losos-tokens/src/guest.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-tokens/src/guest/keys.rs": {
+      "free-function": 4
+    },
+    "src/losos-tokens/src/guest/localhost.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-tokens/src/hid.rs": {
+      "free-function": 3
+    },
+    "src/losos-tokens/src/host.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-tokens/src/host/connections.rs": {
+      "free-function": 3
+    },
+    "src/losos-tokens/src/host/hidraw.rs": {
+      "constant": 1,
+      "free-function": 3
+    },
+    "src/losos-tokens/src/host/machines.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-tokens/src/host/route.rs": {
+      "free-function": 1
+    },
+    "src/losos-tokens/src/lib.rs": {
+      "constant": 7
+    },
+    "src/losos-tokens/src/localhost.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-tokens/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-tokens/src/options.rs": {
+      "constant": 1,
+      "free-function": 4
+    },
+    "src/losos-tokens/src/pkcs11.rs": {
+      "free-function": 3
+    },
+    "src/losos-tokens/src/readers.rs": {
+      "free-function": 1
+    },
+    "src/losos-tokens/src/router.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-tokens/src/splice.rs": {
+      "free-function": 1,
+      "short-name": 2
+    },
+    "src/losos-tokens/src/uhid.rs": {
+      "constant": 13,
+      "free-function": 8
+    },
+    "src/losos-vm-call/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-vm-call/src/access.rs": {
+      "free-function": 3
+    },
+    "src/losos-vm-call/src/call.rs": {
+      "free-function": 1
+    },
+    "src/losos-vm-call/src/frame.rs": {
+      "constant": 7,
+      "free-function": 4
+    },
+    "src/losos-vm-call/src/lib.rs": {
+      "constant": 2,
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-vm-call/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-vm-call/src/peer.rs": {
+      "free-function": 2
+    },
+    "src/losos-vm-call/src/ports.rs": {
+      "constant": 2,
+      "free-function": 2
+    },
+    "src/losos-vm-call/src/privileged.rs": {
+      "free-function": 1
+    },
+    "src/losos-vm-call/src/relay.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-vm-call/src/serve.rs": {
+      "free-function": 3
+    },
+    "src/losos-vpn/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/losos-vpn/src/choice.rs": {
+      "constant": 1
+    },
+    "src/losos-vpn/src/config.rs": {
+      "constant": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-vpn/src/config/parse.rs": {
+      "free-function": 1
+    },
+    "src/losos-vpn/src/config/value.rs": {
+      "free-function": 3
+    },
+    "src/losos-vpn/src/host.rs": {
+      "constant": 3,
+      "free-function": 9
+    },
+    "src/losos-vpn/src/lib.rs": {
+      "constant": 4
+    },
+    "src/losos-vpn/src/main.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-vpn/src/provider.rs": {
+      "constant": 1,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "src/losos-vpn/src/tunnel.rs": {
+      "constant": 4,
+      "free-function": 6
+    },
+    "src/losos-windows-installer/Cargo.toml": {
+      "local-lints": 1,
+      "no-std": 1
+    },
+    "src/losos-windows-installer/build.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/disk.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/disk/aligned.rs": {
+      "constant": 1,
+      "unsafe-code": 4
+    },
+    "src/losos-windows-installer/src/disk/xz.rs": {
+      "free-function": 1
+    },
+    "src/losos-windows-installer/src/efi.rs": {
+      "constant": 3,
+      "free-function": 10,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/efi/device_path.rs": {
+      "free-function": 1
+    },
+    "src/losos-windows-installer/src/fat.rs": {
+      "free-function": 4,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/guid.rs": {
+      "constant": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/image.rs": {
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/image/sfdisk.rs": {
+      "free-function": 1
+    },
+    "src/losos-windows-installer/src/image_install.rs": {
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/losos-windows-installer/src/install.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-windows-installer/src/install/files.rs": {
+      "free-function": 1
+    },
+    "src/losos-windows-installer/src/layout.rs": {
+      "constant": 9,
+      "free-function": 5,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/lib.rs": {
+      "allow-attribute": 1
+    },
+    "src/losos-windows-installer/src/main.rs": {
+      "free-function": 3,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/options.rs": {
+      "constant": 1,
+      "free-function": 1
+    },
+    "src/losos-windows-installer/src/platform.rs": {
+      "constant": 1,
+      "free-function": 4,
+      "short-name": 2
+    },
+    "src/losos-windows-installer/src/platform/install.rs": {
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/losos-windows-installer/src/platform/install/job.rs": {
+      "short-name": 1
+    },
+    "src/losos-windows-installer/src/platform/size.rs": {
+      "constant": 1,
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/losos-windows-installer/src/platform/uninstall.rs": {
+      "free-function": 1,
+      "short-name": 1
+    },
+    "src/losos-windows-installer/src/release.rs": {
+      "constant": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/release/download.rs": {
+      "free-function": 2
+    },
+    "src/losos-windows-installer/src/release/source.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
+    "src/losos-windows-installer/src/release/sums.rs": {
+      "free-function": 5,
+      "short-name": 3
+    },
+    "src/losos-windows-installer/src/settings.rs": {
+      "free-function": 2,
+      "short-name": 2
+    },
+    "src/losos-windows-installer/src/signature.rs": {
+      "constant": 9,
+      "free-function": 1
+    },
+    "src/losos-windows-installer/src/windows.rs": {
+      "free-function": 5,
+      "long-doc-comment": 1,
+      "short-name": 2
+    },
+    "src/losos-windows-installer/src/windows/bitlocker.rs": {
+      "constant": 1,
+      "free-function": 2
+    },
+    "src/losos-windows-installer/src/windows/disk.rs": {
+      "unsafe-code": 4
+    },
+    "src/losos-windows-installer/src/windows/esp.rs": {
+      "unsafe-code": 1
+    },
+    "src/losos-windows-installer/src/windows/firmware.rs": {
+      "free-function": 5,
+      "unsafe-code": 8
+    },
+    "src/losos-windows-installer/src/windows/ioctl.rs": {
+      "free-function": 3,
+      "unsafe-code": 2
+    },
+    "src/losos-windows-installer/src/windows/layout.rs": {
+      "free-function": 1,
+      "unsafe-code": 4
+    },
+    "src/losos-windows-installer/src/windows/machine.rs": {
+      "constant": 2,
+      "free-function": 6,
+      "unsafe-code": 9
+    },
+    "src/losos-windows-installer/src/windows/powershell.rs": {
+      "free-function": 2
+    },
+    "src/losos-windows-installer/src/windows/target.rs": {
+      "unsafe-code": 1
+    },
+    "src/losos-windows-installer/src/windows/uninstall.rs": {
+      "free-function": 6
+    },
+    "src/losos-windows-installer/src/windows/volume.rs": {
+      "free-function": 5,
+      "unsafe-code": 2
+    },
+    "src/losos-windows-installer/tests/disk.rs": {
+      "constant": 1
+    },
+    "src/losos-windows-installer/tests/release.rs": {
+      "constant": 1
+    },
+    "src/puredarwin-apps/Cargo.toml": {
+      "no-std": 1
+    },
+    "src/puredarwin-apps/src/bin/darwin-app-server/apps.rs": {
+      "constant": 1
+    },
+    "src/puredarwin-apps/src/bin/darwin-app-server/icon.rs": {
+      "constant": 2
+    },
+    "src/puredarwin-apps/src/bin/darwin-app-server/session.rs": {
+      "constant": 1
+    },
+    "src/puredarwin-apps/src/call.rs": {
+      "constant": 2
+    },
+    "src/puredarwin-apps/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "src/puredarwin-apps/src/machine.rs": {
+      "constant": 2
+    },
+    "src/puredarwin-apps/src/main.rs": {
+      "constant": 3
+    },
+    "src/puredarwin-apps/src/windows.rs": {
+      "constant": 2
+    }
+  }
+}

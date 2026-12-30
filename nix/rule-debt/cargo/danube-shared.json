@@ -1,0 +1,40 @@
+{
+  "src/danube/crates/danube-shared/src/command.rs": {
+    "open-field": 1
+  },
+  "src/danube/crates/danube-shared/src/config.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "src/danube/crates/danube-shared/src/downloads.rs": {
+    "inline-test": 1,
+    "open-field": 6
+  },
+  "src/danube/crates/danube-shared/src/downloads/aria2.rs": {
+    "open-field": 2
+  },
+  "src/danube/crates/danube-shared/src/downloads/options.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-shared/src/downloads/rpc.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-shared/src/downloads/status.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-shared/src/event.rs": {
+    "open-field": 8
+  },
+  "src/danube/crates/danube-shared/src/frame.rs": {
+    "inline-test": 1
+  },
+  "src/danube/crates/danube-shared/src/lib.rs": {
+    "open-field": 19
+  },
+  "src/danube/crates/danube-shared/src/library.rs": {
+    "open-field": 5
+  },
+  "src/danube/crates/danube-shared/src/permissions.rs": {
+    "inline-test": 1
+  }
+}
