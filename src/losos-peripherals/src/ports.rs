@@ -15,8 +15,9 @@
 //! files, so if the router stops they go with it and the ports behave as
 //! they did without it.
 //!
-//! A port given back is claimed again as soon as its device goes, so that
-//! what comes next waits too.
+//! A port given back is claimed again as soon as its device goes. A device
+//! can be swapped for another faster than that, so on top of it the kernel
+//! is told to use none before the router allows it (ports/allowed.rs).
 
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
@@ -27,7 +28,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tracing::warn;
 
-use crate::usb::Device;
+mod allowed;
+
+pub use allowed::{ask_first, configure, is_still};
 
 /// _IOR('U', 24, unsigned int) and _IOR('U', 25, unsigned int), from
 /// `linux/usbdevice_fs.h`.
@@ -163,31 +166,6 @@ pub fn parent_port(busid: &str) -> Option<(String, u32)> {
         )),
         None => Some((format!("usb{bus}"), ports.parse().ok()?)),
     }
-}
-
-/// Whether the device at sysfs `dir` is `device`, and not one that came to
-/// its port since: each is given the next number on its bus.
-#[must_use]
-pub fn is_still(dir: &Path, device: &Device) -> bool {
-    fs::read_to_string(dir.join("devnum")).is_ok_and(|n| n.trim() == device.devnum.to_string())
-}
-
-/// Configures the device at sysfs `dir` as `device` was judged, as the
-/// kernel would have: interfaces appear and their drivers bind.
-///
-/// # Errors
-/// When it is gone, or the kernel does not configure it.
-pub fn configure(dir: &Path, device: &Device) -> io::Result<()> {
-    if !is_still(dir, device) {
-        return Err(io::Error::other("it is gone"));
-    }
-    // Empty while it is in none. 0 is one a few devices number so.
-    let value = dir.join("bConfigurationValue");
-    let wanted = device.configuration.to_string();
-    if fs::read_to_string(&value)?.trim() == wanted {
-        return Ok(());
-    }
-    fs::write(value, wanted)
 }
 
 #[cfg(test)]
