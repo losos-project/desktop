@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Give a CI container what apps find on a LosOS PC, before `app-trial try`
+# (docs/app-trial.md). Without it, apps fail that LosOS opens.
+#
+#   tools/ci-setup --nix dbus fuse3 procps shadow socat util-linux
+#   tools/app-trial/computer
+set -euo pipefail
+
+# Wine's and games' maps.
+sysctl -w vm.max_map_count=1048576
+install -m 4755 "$(realpath "$(command -v fusermount3)")" /run/wrappers/bin/fusermount3
+
+# As systemd mounts it. The document portal's folder does not reach an app
+# that is already in a mount namespace of its own otherwise.
+mount --make-rshared /
+
+# Flatpak keeps files in the first while it installs an app. The second has
+# to be root's: the first account to start Xwayland would make it its own.
+install -d -m 1777 /var/tmp /tmp/.X11-unix
+
+# As udev has them. The document portal needs the first.
+chmod 0666 /dev/fuse /dev/net/tun
+
+# Apps get their network through systemd-resolved's address.
+resolver=$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)
+for kind in UDP TCP; do
+  nohup socat "$kind-LISTEN:53,bind=127.0.0.53,fork,reuseaddr" "$kind:$resolver:53" > /dev/null 2>&1 &
+done
+
+# The system bus, with none of a PC's services on it.
+dbus-uuidgen --ensure=/etc/machine-id
+id messagebus > /dev/null 2>&1 || useradd --system --no-create-home messagebus
+mkdir -p /run/dbus
+dbus-daemon --config-file="$(dirname "$(dirname "$(realpath "$(command -v dbus-daemon)")")")/share/dbus-1/system.conf" --fork

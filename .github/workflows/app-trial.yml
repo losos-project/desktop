@@ -30,7 +30,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  # A run of all apps takes longer than a night, and the next one waits.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
 # another nixpkgs built, as this flake's programs are.
@@ -121,42 +122,34 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  apps:
-    name: apps ${{ matrix.number }}
+  # One app that opens on LosOS, before the others take their hours. When it
+  # doesn't, the fault is this workflow's or all of LosOS's Flatpak's.
+  known:
+    name: a known app
     needs: kit
     runs-on: ubuntu-24.04
     container: *container
-    timeout-minutes: 120
+    timeout-minutes: 30
     strategy:
-      fail-fast: false
-      # The organisation's other workflows need runners too.
-      max-parallel: 6
-      matrix: ${{ fromJSON(needs.kit.outputs.matrix) }}
-    steps:
+      matrix:
+        include:
+          - { kind: known, number: 1, apps: org.gnome.Calculator }
+    steps: &open
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: kit, path: kit }
       - name: Set up the container
-        run: tools/ci-setup --nix fuse3 procps shadow socat util-linux
+        run: tools/ci-setup --nix dbus fuse3 procps shadow socat util-linux
       - name: Make the container like a LosOS PC
         run: |
-          sysctl -w vm.max_map_count=1048576
-          install -m 4755 "$(realpath "$(command -v fusermount3)")" /run/wrappers/bin/fusermount3
-          # Apps get their network through these two, and app-trial looks
-          # whether they are there: the device, and systemd-resolved's address.
-          chmod 0666 /dev/net/tun
-          resolver=$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)
-          for kind in UDP TCP; do
-            nohup socat "$kind-LISTEN:53,bind=127.0.0.53,fork,reuseaddr" "$kind:$resolver:53" > /dev/null 2>&1 &
-          done
-          # Flatpak keeps files there while it installs an app.
-          install -d -m 1777 /var/tmp
+          tools/app-trial/computer
           mkdir -p /srv/app-trial
           tar --extract --zstd --absolute-names --skip-old-files --file kit/store.tar.zst
           rm kit/store.tar.zst
           df -h /
-      - name: Open the apps
+      - id: open
+        name: Open the apps
         env:
           APPS: ${{ matrix.apps }}
         run: |
@@ -166,13 +159,28 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: apps-${{ matrix.number }}
+          # The report takes `apps-*`. What a broken job says of its apps
+          # is only for a person to look at.
+          name: ${{ steps.open.outcome != 'success' && 'failed' || matrix.kind || 'apps' }}-${{ matrix.number }}
           path: /srv/app-trial/out/
           retention-days: 14
 
+  apps:
+    name: apps ${{ matrix.number }}
+    needs: [kit, known]
+    runs-on: ubuntu-24.04
+    container: *container
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # The organisation's other workflows need runners too.
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.kit.outputs.matrix) }}
+    steps: *open
+
   report:
-    needs: [kit, apps]
-    if: ${{ !cancelled() && needs.kit.result == 'success' }}
+    needs: [kit, known, apps]
+    if: ${{ !cancelled() && needs.known.result == 'success' }}
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
