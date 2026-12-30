@@ -1,9 +1,9 @@
 # The gaming machine (gaming.nix, docs/gaming-machine.md), as far as a test
 # VM goes: it has one emulated card and no IOMMU, so nothing can be moved
-# to vfio-pci, and no KVM, so libvirt will not define a KVM machine. What
+# to vfio-pci and the machine cannot start. What
 # is checked is that the card is listed and refused for the right reasons,
 # that a boot with a card reserved carries on when it cannot go, and that
-# the machine losos-gaming would define is one libvirt's schema accepts,
+# the machine losos-gaming would define is one the machines' keeper takes,
 # with its firmware there and nothing on it that says virtual machine.
 { ... }:
 
@@ -14,22 +14,27 @@
   node.pkgsReadOnly = false;
 
   nodes.machine =
-    { pkgs, ... }:
+    { ... }:
     {
       imports = [
-        ../modules/libvirt.nix
+        ../modules/machine-keeper.nix
         ../modules/gaming.nix
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
-      # virt-xml-validate checks with xmllint.
-      environment.systemPackages = [ pkgs.libxml2 ];
       virtualisation.memorySize = 2048;
     };
 
   testScript = ''
     import json
 
+    def kept(path):
+        """Has the keeper keep the definition in the file, as root: nobody is asked."""
+        keeper = "org.losos.Machines /org/losos/Machines org.losos.Machines"
+        machine.succeed(f'busctl call {keeper} Define s "$(cat {path})"')
+        machine.succeed("losos-gaming status | grep -qx 'The gaming machine is shut off.'")
+
     machine.wait_for_unit("multi-user.target")
+    machine.succeed("losos-gaming status | grep -qx 'There is no gaming machine.'")
 
     with subtest("the one card is listed and stays with the desktop"):
         gpus = json.loads(machine.succeed("losos-gaming gpus --json"))
@@ -52,10 +57,10 @@
         machine.succeed("systemctl start losos-gaming-reserve@none.service")
         machine.fail("test -e /var/lib/losos-gaming/gpu")
 
-    with subtest("the machine's definition is one libvirt takes"):
+    with subtest("the machine's definition is one the keeper takes"):
         machine.succeed("test -s /etc/losos-gaming/OVMF_CODE.fd")
         machine.succeed("test -s /etc/losos-gaming/OVMF_VARS.ms.fd")
-        machine.succeed("stat -c %U:%G:%a /dev/shm/looking-glass | grep -qx qemu-libvirtd:wheel:660")
+        machine.succeed("stat -c %U:%G:%a /dev/shm/looking-glass | grep -qx root:wheel:660")
         # As bind would have left it with a card: its two functions.
         machine.succeed("mkdir -p /run/losos-gaming && printf '0000:01:00.0\\n0000:01:00.1\\n' > /run/losos-gaming/functions")
         for screen, installing in [
@@ -64,7 +69,7 @@
             ("monitor", ""),
         ]:
             machine.succeed(f"losos-gaming xml {screen}{installing} > /tmp/gaming.xml")
-            machine.succeed("virt-xml-validate /tmp/gaming.xml domain")
+            kept("/tmp/gaming.xml")
             xml = machine.succeed("cat /tmp/gaming.xml")
             for expected in [
                 "<hidden state='on'/>",
@@ -81,10 +86,10 @@
             assert ("<model type='vga'/>" in xml) == bool(installing), xml
             assert ("<shmem name='looking-glass'>" in xml) == (screen == "looking-glass"), xml
 
-    with subtest("the Linux machine is one libvirt takes, with an IOMMU and none of Windows' interfaces"):
+    with subtest("the Linux machine is one the keeper takes, with an IOMMU and none of Windows' interfaces"):
         for installing in ["", " --installing"]:
             machine.succeed(f"losos-gaming xml --linux{installing} > /tmp/gaming-linux.xml")
-            machine.succeed("virt-xml-validate /tmp/gaming-linux.xml domain")
+            kept("/tmp/gaming-linux.xml")
             xml = machine.succeed("cat /tmp/gaming-linux.xml")
             for expected in [
                 "<iommu model='intel'>",

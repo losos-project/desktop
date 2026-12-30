@@ -80,10 +80,14 @@ $ losos-gaming create --cd ~/Downloads/Win11_English_x64.iso
 $ losos-gaming start
 ```
 
-`create` copies the ISO into libvirt's `default` pool, makes a 256 GiB
+`create` copies the ISO in among the machines' disks, makes a 256 GiB
 disk there (`--disk-gib` changes the size), and defines the machine
 `gaming`. While Windows installs, the machine also has an emulated
-screen. virt-viewer, or the Machines app, shows it.
+screen, which the Machines app shows.
+
+The card, the PC's serial numbers and each game pad are parts of the
+computer, so giving them to the machine asks for your password. It asks
+once for each: what the machine has already, it keeps.
 
 Once Windows is installed:
 
@@ -103,7 +107,7 @@ is open, [focus mode](focus-mode.md) holds the host's background work.
 
 | Screen | How the picture comes | Keyboard and pointer |
 | --- | --- | --- |
-| `looking-glass`, the default | The card draws each frame into memory shared with the host, `/dev/shm/looking-glass`, and Looking Glass's client shows it in a window | through SPICE, from the client's window |
+| `looking-glass`, the default | The card draws each frame into memory shared with the host, `/dev/shm/looking-glass`, and Looking Glass's client shows it in a window | through SPICE, over a socket only you can open, from the client's window |
 | `monitor` | A screen plugged into the card | every keyboard and pointer plugged in, through evdev; both Ctrl keys at once switch them between the machine and the desktop |
 
 `losos-gaming screen monitor` or `losos-gaming screen looking-glass`
