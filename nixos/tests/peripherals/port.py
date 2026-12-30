@@ -8,6 +8,9 @@
 # a stick: QEMU would plug that into the USB 3 side of the same port.)
 def a_port_waits_for_a_busy_router():
     keyboard = "grep -q 'QEMU USB Keyboard' /proc/bus/input/devices"
+    # The router waits for libvirt's answer.
+    router = "$(systemctl show -P MainPID losos-peripherals.service)"
+    busy = f"grep unix_stream /proc/{router}/wchan"
     held = plug("usb-kbd", port=4)
     machine.wait_until_succeeds(keyboard, timeout=300)
     assert controller_driver() == "xhci_hcd", controller_driver()
@@ -15,7 +18,7 @@ def a_port_waits_for_a_busy_router():
     machine.succeed("modprobe dummy_hcd", f"{virsh} list")
     machine.succeed("systemctl kill --signal=STOP --kill-whom=main libvirtd.service")
     machine.succeed("modprobe g_printer")
-    machine.wait_until_succeeds("pgrep -x virsh", timeout=60)
+    machine.wait_until_succeeds(busy, timeout=60)
 
     unplug(held)
     machine.wait_until_fails(keyboard, timeout=60)
@@ -26,7 +29,7 @@ def a_port_waits_for_a_busy_router():
     # There, in no configuration, and so with no driver of the host's.
     value = machine.succeed(f"cat $(dirname $({there}))/bConfigurationValue")
     assert value.strip() == "", value
-    machine.succeed("pgrep -x virsh")
+    machine.succeed(busy)
 
     machine.succeed("systemctl kill --signal=CONT --kill-whom=main libvirtd.service")
     sound = lambda ds: any(d["route"] == "audio" and d["attached"] for d in ds)

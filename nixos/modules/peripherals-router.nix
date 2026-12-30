@@ -92,6 +92,14 @@ in
     ];
     serviceConfig = {
       ExecStart = "${peripherals} serve --config ${routerConfig}";
+      # The router has the kernel use no new USB device before it allows it.
+      # With no router to ask, a keyboard plugged in must still work.
+      ExecStopPost = pkgs.writeShellScript "losos-peripherals-allow-usb" ''
+        for default in /sys/module/usbcore/parameters/authorized_default \
+          /sys/bus/usb/devices/usb*/authorized_default; do
+          echo 1 > "$default"
+        done
+      '';
       Restart = "always";
       RestartSec = 1;
       StateDirectory = "losos-peripherals";

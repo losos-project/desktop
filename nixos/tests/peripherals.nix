@@ -147,6 +147,13 @@
           machine.fail("systemctl is-active losos-service-machine-sys-usb.service")
           machine.fail("virsh -c qemu:///system list --name | grep .")
 
+      with subtest("the kernel leaves new devices to the router, while there is one"):
+          default = "/sys/bus/usb/devices/usb1/authorized_default"
+          machine.wait_until_succeeds(f"grep -qx 0 {default}", timeout=60)
+          machine.succeed("systemctl stop losos-peripherals.service", f"grep -qx 1 {default}")
+          machine.succeed("systemctl start losos-peripherals.service")
+          machine.wait_until_succeeds(f"grep -qx 0 {default}", timeout=60)
+
       with subtest("the machines are hidden from the Machines app"):
           machine.succeed("systemctl start losos-service-machine-sys-bluetooth.service")
           machine.succeed("virsh -c qemu:///system dumpxml sys-bluetooth | grep -q '<pm:service>true</pm:service>'")

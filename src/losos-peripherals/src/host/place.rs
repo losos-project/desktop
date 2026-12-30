@@ -9,6 +9,7 @@ use tracing::{info, warn};
 use super::relay::{export, relay};
 use super::{Delivery, Msg, Placed, Router, Source};
 use crate::machines;
+use crate::ports;
 use crate::route::Route;
 use crate::usb::Device;
 use crate::usbip;
@@ -71,7 +72,11 @@ impl Router {
     /// take it yet.
     fn deliver(&self, source: Source, device: &Device, machine: &str, cid: u32) -> bool {
         match source {
-            Source::Host => match machines::attach(machine, device) {
+            // QEMU leaves the configuring of a device with one configuration
+            // to the host. The port stays claimed, so no driver binds here.
+            Source::Host => match ports::configure(&device.dir(), device)
+                .and_then(|()| machines::attach(machine, device))
+            {
                 Ok(()) => {
                     info!(busid = %device.busid, name = %device.name, machine, "passed through");
                     true

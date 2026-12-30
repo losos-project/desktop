@@ -10,7 +10,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -109,6 +109,12 @@ impl Device {
             name,
             controller,
         })
+    }
+
+    /// Its sysfs directory.
+    #[must_use]
+    pub fn dir(&self) -> PathBuf {
+        Path::new("/sys/bus/usb/devices").join(&self.busid)
     }
 
     #[must_use]
