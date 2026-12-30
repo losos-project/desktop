@@ -89,8 +89,6 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      # The runners are shared with every other workflow.
-      max-parallel: 10
       # The organisation's other workflows need runners too.
       max-parallel: 10
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
