@@ -139,7 +139,7 @@ impl Monitor {
 
     /// Asks for the device back, again every few seconds: a machine that is
     /// still starting does not hear the first time.
-    fn unplug(&mut self, id: &str) -> Result<()> {
+    pub(crate) fn unplug(&mut self, id: &str) -> Result<()> {
         let end = Instant::now() + Duration::from_secs(20);
         while Instant::now() < end {
             match self.run("device_del", &json!({ "id": id })) {
