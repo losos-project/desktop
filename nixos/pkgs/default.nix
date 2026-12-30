@@ -130,6 +130,7 @@ in
     })
     flatpakHardenedMalloc
     flatpakRuntime
+    losos-flatpak-app-results
     losos-flatpak-mirror
     losos-flatpak-publish
     ;

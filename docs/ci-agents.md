@@ -1,13 +1,16 @@
 # Coding agents in CI
 
-Two workflows let [tinycode](https://github.com/dasmatus/tinycode) work on
+Three workflows let [tinycode](https://github.com/dasmatus/tinycode) work on
 this repository:
 
 - `opencode-autofix.yml` makes a pull request's branch match its description.
 - `tinycode-autofix.yml` fixes a branch whose `ci` run failed.
+- `app-fixes.yml` opens a pull request for apps that LosOS breaks
+  ([opening Flathub's apps](app-trial.md)).
 
-Each runs ten times a day at most. Neither does anything without the
-`OPENCODE_CID` actions secret.
+Each runs ten times a day at most, and `app-fixes.yml` once. None does anything
+without the `OPENCODE_CID` actions secret. `app-fixes.yml` also needs the
+repository variable `APP_FIXES` set to `on`.
 
 There is no stored key. `tools/agent/sign-in` shows OpenCode a proof from GitHub
 that the job runs on this repository's `main`, and gets a token that soon ends.
@@ -68,6 +71,10 @@ whole patch if it
   agent instructions such as `CLAUDE.md`, or sandbox and polkit rules,
 - has binary files, links, new programs or hidden characters, or
 - changes more than 20 files or 600 lines.
+
+A workflow can name the only folders its agent may change. `app-fixes.yml`
+names the launcher, whose sandbox stays refused, and the exceptions for single
+apps, which no other agent may touch.
 
 A refused patch stays in the run's artifacts, and the pull request gets a
 comment that says why.

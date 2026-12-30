@@ -37,6 +37,7 @@ jobs:
           - agent-guard-${{ github.head_ref }}
           - android-app-trial-${{ github.head_ref }}
           - app-machines-${{ github.head_ref }}
+          - app-trial-${{ github.head_ref }}
           - clippy-${{ github.head_ref }}
           - flatpak-catalogue-${{ github.head_ref }}
           - hashes-pr-${{ github.head_ref }}

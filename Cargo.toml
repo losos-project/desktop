@@ -75,6 +75,7 @@ members = [
     "src/windows-card/system",
     "tools/agent-guard",
     "tools/android-app-trial",
+    "tools/app-trial",
 ]
 
 # Clippy's rules are not here: `cargo losos-rules --clippy` holds them, the
