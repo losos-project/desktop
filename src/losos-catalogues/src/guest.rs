@@ -75,7 +75,14 @@ impl Guest {
         };
         self.ready()?;
         if self.0 != Platform::Macos {
-            return self.tell(&["open-url".to_owned(), address]);
+            self.tell(&["open-url".to_owned(), address])?;
+            return match self.0 {
+                // Which run with their window closed, and don't open it.
+                Platform::Ios | Platform::Ipados => {
+                    Tool::named(self.0.command()).leave(&["screen"])
+                }
+                _ => Ok(()),
+            };
         }
         // macOS's app server opens files, and this is an address in one.
         let folder =

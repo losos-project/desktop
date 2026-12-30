@@ -46,6 +46,18 @@ impl Tool {
         })
     }
 
+    /// Starts it and leaves it running, as a window that the person closes.
+    pub fn leave<S: AsRef<OsStr>>(&self, args: &[S]) -> Result<(), Error> {
+        Command::new(self.0)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(drop)
+            .map_err(|e| Error::Tool(self.0, e.to_string()))
+    }
+
     /// Its output, when it said it went well.
     pub fn output<S: AsRef<OsStr>>(&self, args: &[S]) -> Result<Vec<u8>, Error> {
         let ran = self.run(args)?;
