@@ -35,8 +35,8 @@ is in it, because root mounts there. It uses sshfs, with
 OpenSSH's `sftp-server` in the machine at the other end of a
 `losos-vm-call` connection. The name is the volume's label. The files show
 as the person's own, and the kernel checks access as it would for their
-own files. No program on a volume can be started from there; copy it to the
-home first.
+own files. Other accounts cannot open them. No program on a volume can be
+started from there; copy it to the home first.
 
 `losos-files eject <name>` unmounts a volume and tells the kernel the drive
 is going, so it can be pulled out. `losos-files list` lists what is

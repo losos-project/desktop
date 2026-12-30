@@ -5087,7 +5087,6 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "losos-device-calls",
- "losos-machines",
  "losos-trace",
  "losos-vm",
  "losos-vm-call",
