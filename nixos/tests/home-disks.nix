@@ -95,7 +95,8 @@ in
               "--disk-size=256M --member-of=wheel --enforce-password-policy=no"
           )
           machine.wait_until_succeeds("homectl inspect alice | grep -q 'State: inactive'")
-          machine.succeed("PASSWORD=correct-horse homectl activate alice")
+          machine.execute("PASSWORD=correct-horse homectl activate alice")
+          machine.wait_until_succeeds("homectl inspect alice | grep -q 'State: active'")
           machine.succeed("touch /home/alice/file && homectl deactivate alice")
     '';
 }

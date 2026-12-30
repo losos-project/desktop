@@ -1,6 +1,7 @@
-# Flatpak, with Flathub as the remote and derisk's Store in front of it.
+# Flatpak, with Flathub as the primary remote, FlatPark as the alternative,
+# and derisk's Store in front of them.
 #
-# Apps the image does not ship come from Flathub as Flatpaks: sandboxed,
+# Apps the image does not ship come from those remotes as Flatpaks: sandboxed,
 # updated on their own schedule, and kept in /var/lib/flatpak on the root
 # partition, so a sysupdate of /usr leaves them alone and a factory reset
 # removes them with the rest of the state.
@@ -14,6 +15,35 @@
 
 let
   flatpak = config.services.flatpak.package;
+  # Repo files are in the image rather than fetched, so the signing key every
+  # install is verified against is the one this tree pins and reviews, not
+  # whatever an HTTPS fetch at first boot returns. --if-not-exists makes it a
+  # no-op on every later boot, and leaves a remote the user changed alone.
+  # Once the remote and its key are saved, `remote-add` asks the hub for what
+  # the repo file already says. Without a network it warns and is done; on one
+  # that never answers it waits for minutes, and multi-user.target with it. So
+  # it gets no network. Higher --prio is preferred when an app is on both:
+  # Flathub stays primary, FlatPark the alternative.
+  addRemote =
+    {
+      name,
+      file,
+      prio,
+      after ? [ "systemd-tmpfiles-setup.service" ],
+    }:
+    {
+      description = "Add the ${name} Flatpak remote";
+      wantedBy = [ "multi-user.target" ];
+      # The system helper and /var/lib/flatpak's tmpfiles are both in place by
+      # then.
+      inherit after;
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        PrivateNetwork = true;
+        ExecStart = "${flatpak}/bin/flatpak remote-add --system --if-not-exists --prio=${toString prio} ${name} ${file}";
+      };
+    };
 in
 {
   imports = [ ./flathub-catalogue.nix ];
@@ -31,27 +61,21 @@ in
   # changing a remote asks everyone, administrators included.
   services.flatpak.enable = true;
 
-  # Flathub, added once at boot and kept by flatpak afterwards. The repo file
-  # is in the image rather than fetched, so the signing key every Flathub
-  # install is verified against is the one this tree pins and reviews, not
-  # whatever an HTTPS fetch at first boot returns. --if-not-exists makes it a
-  # no-op on every later boot, and leaves a remote the user changed alone.
-  systemd.services.flatpak-flathub = {
-    description = "Add the Flathub Flatpak remote";
-    wantedBy = [ "multi-user.target" ];
-    # The system helper and /var/lib/flatpak's tmpfiles are both in place by
-    # then.
-    after = [ "systemd-tmpfiles-setup.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      # Once the remote and its key are saved, `remote-add` asks Flathub for
-      # what the repo file already says. Without a network it warns and is
-      # done; on one that never answers it waits for minutes, and
-      # multi-user.target with it. So it gets no network.
-      PrivateNetwork = true;
-      ExecStart = "${flatpak}/bin/flatpak remote-add --system --if-not-exists flathub ${./flathub.flatpakrepo}";
-    };
+  systemd.services.flatpak-flathub = addRemote {
+    name = "flathub";
+    file = ./flathub.flatpakrepo;
+    prio = 1;
+  };
+
+  systemd.services.flatpak-flatpark = addRemote {
+    name = "flatpark";
+    file = ./flatpark.flatpakrepo;
+    prio = 0;
+    # After Flathub, so a listing of remotes starts with the primary one.
+    after = [
+      "systemd-tmpfiles-setup.service"
+      "flatpak-flathub.service"
+    ];
   };
 
   # The store is derisk's Store (org.derisk.store), one of the desktop's

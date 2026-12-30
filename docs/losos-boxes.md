@@ -69,9 +69,8 @@ and release.
 The machine does no mDNS of its own
 ([Names on the network](hypervisor.md#names-on-the-network)), and its multicast
 wouldn't pass libvirt's NAT anyway, so it browses through the host's resolved,
-which does mDNS on every host network. `LOSOS_BOXES_RESOLVE` points
-`losos-boxes` at `/run/losos-boxes/resolve`, a socket that
-`systemd-socket-proxyd` carries to the host over vsock port 7351. On the host,
+which does mDNS on every host network. With `LOSOS_BOXES_RESOLVE=host`,
+`losos-boxes` connects to the host on vsock port 7351 for that. On the host,
 `losos-boxes relay` (`nixos/modules/losos-boxes.nix`) asks libvirt which
 machine has the connection's kernel-stamped vsock address. It passes the
 connection to resolved's Varlink socket only if `losos-machine` recorded that machine's

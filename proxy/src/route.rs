@@ -1,6 +1,9 @@
 //! Which request is which: a path to the artifact and layer that answer it.
 
-use crate::names::{ARCH, is_cache_part, is_channel, is_nar_file, is_release_file, is_store_hash};
+use crate::flatpak::{FLATPAK_IMAGES, FLATPAK_NAME, FLATPAK_REPOSITORIES, FlatpakImage};
+use crate::names::{
+    ARCH, is_cache_part, is_channel, is_digest, is_nar_file, is_release_file, is_store_hash,
+};
 
 /// What a request maps to.
 #[derive(Debug, PartialEq)]
@@ -17,6 +20,17 @@ pub enum Route {
         title: String,
         /// How the layer's bytes reach the client.
         kind: Kind,
+    },
+    /// The Flatpak remote's index, built by the host from these images'
+    /// labels (`flatpak.rs`).
+    FlatpakIndex(&'static [FlatpakImage]),
+    /// A manifest or blob of one of the index's images, by digest, in
+    /// either of the remote's GHCR repositories.
+    Registry {
+        /// `manifests` or `blobs`.
+        what: &'static str,
+        /// `sha256:` and 64 hex digits.
+        digest: String,
     },
     /// Nothing here; the reason goes in the 404's body.
     Missing(&'static str),
@@ -113,18 +127,36 @@ pub fn route(path: &str) -> Route {
                 kind: Kind::Redirect,
             }
         }
-        // `/flatpak/` was a Flatpak remote serving the Uranium Flatpak. It
-        // went with Uranium when Danube replaced it (docs/danube.md), and is
-        // not coming back.
+        ["flatpak", "index", "static"] => Route::FlatpakIndex(FLATPAK_IMAGES),
+        [
+            "flatpak",
+            "v2",
+            name,
+            what @ ("manifests" | "blobs"),
+            digest,
+        ] => {
+            if *name != FLATPAK_NAME || !is_digest(digest) {
+                return Route::Missing("not an image of this remote");
+            }
+            Route::Registry {
+                what: if *what == "manifests" {
+                    "manifests"
+                } else {
+                    "blobs"
+                },
+                digest: (*digest).into(),
+            }
+        }
         _ => Route::Missing("unknown path"),
     }
 }
 
 /// Render a [`Route`] as the one-line plan the host reads.
 ///
-/// `static <content-type>\n<body>`, `layer <repository> <tag> <title> <kind>`
-/// or `missing <reason>`. Every field of a plan was validated above and
-/// contains no space.
+/// `static <content-type>\n<body>`, `layer <repository> <tag> <title> <kind>`,
+/// `flatpak-index <name> <repository>:<tag>:<arch>...`,
+/// `registry <what> <digest> <repository,...>` or `missing <reason>`.
+/// Every field of a plan was validated above and contains no space.
 #[must_use]
 pub fn plan(path: &str) -> String {
     match route(path) {
@@ -141,6 +173,20 @@ pub fn plan(path: &str) -> String {
                 Kind::Inline => "inline",
             };
             format!("layer {repository} {tag} {title} {kind}")
+        }
+        Route::FlatpakIndex(images) => format!(
+            "flatpak-index {FLATPAK_NAME} {}",
+            images
+                .iter()
+                .map(|i| format!("{}:{}:{}", i.repository, i.tag, i.arch))
+                .collect::<Vec<_>>()
+                .join(" ")
+        ),
+        Route::Registry { what, digest } => {
+            format!(
+                "registry {what} {digest} {}",
+                FLATPAK_REPOSITORIES.join(",")
+            )
         }
         Route::Missing(reason) => format!("missing {reason}"),
     }

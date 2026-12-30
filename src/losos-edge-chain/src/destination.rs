@@ -1,8 +1,10 @@
 //! Where a redirected connection was going, and whether it may go there.
 
 use std::io;
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
-use std::os::fd::AsRawFd;
+use std::net::{SocketAddr, TcpStream};
+
+use nix::sys::socket::sockopt::{Ip6tOriginalDst, OriginalDst};
+use nix::sys::socket::{getsockopt, SockaddrIn, SockaddrIn6};
 
 /// Where a connection the firewall redirected was going. Linux keeps it in
 /// conntrack and hands it back through `SO_ORIGINAL_DST`.
@@ -10,54 +12,13 @@ use std::os::fd::AsRawFd;
 /// # Errors
 /// If the kernel knows no destination for `stream`, or `stream` has no address.
 pub fn original_dst(stream: &TcpStream) -> io::Result<SocketAddr> {
-    // linux/netfilter_ipv4.h and linux/netfilter_ipv6/ip6_tables.h, both
-    // 80; libc does not export the IPv6 one on every target.
-    const SO_ORIGINAL_DST: libc::c_int = 80;
-    const IP6T_SO_ORIGINAL_DST: libc::c_int = 80;
-    let fd = stream.as_raw_fd();
-    if stream.local_addr()?.is_ipv4() {
-        // SAFETY: a zeroed sockaddr_in is a valid value, and the kernel
-        // writes at most `len` bytes into it.
-        let mut addr: libc::sockaddr_in = unsafe { std::mem::zeroed() };
-        let mut len = socklen::<libc::sockaddr_in>()?;
-        let r = unsafe {
-            libc::getsockopt(
-                fd,
-                libc::SOL_IP,
-                SO_ORIGINAL_DST,
-                (&raw mut addr).cast(),
-                &raw mut len,
-            )
-        };
-        if r != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let ip = Ipv4Addr::from(u32::from_be(addr.sin_addr.s_addr));
-        Ok(SocketAddr::new(ip.into(), u16::from_be(addr.sin_port)))
+    let going_to = if stream.local_addr()?.is_ipv4() {
+        SocketAddr::from(SockaddrIn::from(getsockopt(stream, OriginalDst)?))
     } else {
-        // SAFETY: as above, for sockaddr_in6.
-        let mut addr: libc::sockaddr_in6 = unsafe { std::mem::zeroed() };
-        let mut len = socklen::<libc::sockaddr_in6>()?;
-        let r = unsafe {
-            libc::getsockopt(
-                fd,
-                libc::SOL_IPV6,
-                IP6T_SO_ORIGINAL_DST,
-                (&raw mut addr).cast(),
-                &raw mut len,
-            )
-        };
-        if r != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let ip = Ipv6Addr::from(addr.sin6_addr.s6_addr);
-        Ok(SocketAddr::new(ip.into(), u16::from_be(addr.sin6_port)))
-    }
-}
-
-/// The size of `T`, as socket calls take it.
-fn socklen<T>() -> io::Result<libc::socklen_t> {
-    libc::socklen_t::try_from(size_of::<T>()).map_err(io::Error::other)
+        SocketAddr::from(SockaddrIn6::from(getsockopt(stream, Ip6tOriginalDst)?))
+    };
+    // Only the address and the port: an IPv6 one's flow and link are left out.
+    Ok(SocketAddr::new(going_to.ip(), going_to.port()))
 }
 
 /// Whether a destination may go out through the edge. The gateway's inside

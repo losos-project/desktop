@@ -3,19 +3,14 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use app_server_core::Hub;
 use app_windows_protocol::WindowKind;
 
+use super::backoff::Backoff;
 use super::shareable::{display_of, shareable};
 use super::stream::{start, stop, Stream};
 use super::windows::Current;
-
-/// How long a window ScreenCaptureKit did not offer waits before it is
-/// asked about again.
-const RETRY: Duration = Duration::from_millis(200);
-const RETRY_MAX: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub(super) struct Streams {
@@ -25,7 +20,7 @@ pub(super) struct Streams {
     /// menu is often asked about within that moment. One that stays
     /// unoffered, as every window does without Screen Recording, is asked
     /// about less and less often.
-    unshareable: HashMap<u32, (Instant, Duration)>,
+    unshareable: HashMap<u32, Backoff>,
 }
 
 impl Streams {
@@ -52,6 +47,7 @@ impl Streams {
                 continue;
             };
             stream.fit(info);
+            stream.first_picture();
         }
     }
 
@@ -60,11 +56,7 @@ impl Streams {
         current
             .keys()
             .filter(|id| {
-                !self.running.contains_key(id)
-                    && self
-                        .unshareable
-                        .get(id)
-                        .is_none_or(|(at, wait)| at.elapsed() >= *wait)
+                !self.running.contains_key(id) && self.unshareable.get(id).is_none_or(Backoff::due)
             })
             .copied()
             .collect()
@@ -115,10 +107,9 @@ impl Streams {
 
     /// Waits twice as long as the last time before asking about a window.
     fn ask_later(&mut self, id: u32) {
-        let wait = self
-            .unshareable
-            .get(&id)
-            .map_or(RETRY, |(_, w)| (*w * 2).min(RETRY_MAX));
-        self.unshareable.insert(id, (Instant::now(), wait));
+        self.unshareable
+            .entry(id)
+            .and_modify(Backoff::again)
+            .or_insert_with(Backoff::new);
     }
 }

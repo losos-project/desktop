@@ -40,6 +40,10 @@ let
   proxySettings =
     lib.optionalAttrs (proxyUrl != "") {
       losos.ping.url = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/ping";
+      # The LosOS Flatpak remote the same proxy serves, derisk installed
+      # from it system-wide (modules/flatpak-losos.nix).
+      losos.flatpak.enable = lib.mkDefault true;
+      losos.flatpak.remoteUrl = lib.mkDefault "${lib.removeSuffix "/" proxyUrl}/flatpak/";
     }
     // lib.optionalAttrs (releaseRepo != "") {
       losos.release.repository = lib.mkDefault releaseRepo;

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Build every app in nixos/pkgs/flatpak/apps.nix as a Flatpak on
+# org.freedesktop.Platform, bundle each as a signed OCI image, and upload it to
+# the LosOS Flatpak remote in GHCR (docs/flatpak-remote.md).
+#
+# Run in the losos-project/common container image (CI) or anywhere Nix
+# and the tools below are: `nix profile add` fetches what is missing.
+# The runtime is mirrored from Flathub by tools/flatpak-runtime; each
+# app's commit is assembled beside it, appstream generated, and the pair
+# bundled with `flatpak build-bundle --oci --gpg-sign` — when
+# FLATPAK_GPG_PRIVATE_KEY is set, from CI's `flatpak` GitHub
+# Environment, so the key never enters a Nix build.
+#
+# DRY_RUN=1 builds and bundles everything and pushes nothing (a pull
+# request runs this way). FLATPAK_SKIP_RUNTIME_PUSH=1 leaves the
+# runtime's push to tools/flatpak-runtime. Arguments name the apps to
+# build instead of all of them: tools/flatpak-build derisk-files
+# losos-danube.
+set -euo pipefail
+
+# Prefer RUNNER_TEMP/host-backed temp: container overlayfs can lack O_TMPFILE.
+# Prefer a filesystem that supports O_TMPFILE (container overlayfs may not).
+_tmpbase="${RUNNER_TEMP:-/tmp}"
+[ -d /dev/shm ] && [ -w /dev/shm ] && _tmpbase=/dev/shm
+work=${WORK:-$(mktemp -d "$_tmpbase/flatpak.XXXXXX")}
+mkdir -p "$work"
+export WORK="$work"
+export HOME="$work/home"
+export XDG_DATA_HOME="$work/home/.local/share"
+export XDG_CACHE_HOME="$work/home/.cache"
+export XDG_RUNTIME_DIR="$work/run"
+mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+
+for tool in flatpak ostree skopeo jq; do
+  command -v "$tool" >/dev/null 2>&1 || \
+    nix profile add nixpkgs#flatpak nixpkgs#ostree nixpkgs#skopeo nixpkgs#jq nixpkgs#gnupg
+done
+command -v gpg >/dev/null 2>&1 || nix profile add nixpkgs#gnupg
+
+sign_args=()
+if [ -n "${FLATPAK_GPG_PRIVATE_KEY:-}" ]; then
+  export GNUPGHOME="$work/gnupg"
+  mkdir -m 700 "$GNUPGHOME"
+  printf '%s' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --import
+  sign_args=(--gpg-sign="${FLATPAK_GPG_FINGERPRINT:?set FLATPAK_GPG_FINGERPRINT with the key}" --gpg-homedir="$GNUPGHOME")
+fi
+
+# The runtime first: mirrored, patched, and pushed unless asked not to.
+runtime_repo=$("$PWD/tools/flatpak-runtime" --repo-only | tail -1)
+if [ "${FLATPAK_SKIP_RUNTIME_PUSH:-}" != 1 ] && [ "${DRY_RUN:-}" != 1 ]; then
+  WORK="$work" "$PWD/tools/flatpak-runtime" >/dev/null
+fi
+
+if [ $# -gt 0 ]; then
+  slugs=("$@")
+else
+  mapfile -t slugs < <(
+    nix eval --impure --raw --apply 'a: builtins.concatStringsSep "\n" (builtins.attrNames a)' \
+      ".#flatpakApps" 2>/dev/null \
+    || nix eval --impure --json --apply 'builtins.attrNames' ".#flatpakApps" | jq -r '.[]'
+  )
+fi
+
+ref_base=${GHCR_REF:-ghcr.io/losos-project/losos-desktop/flatpak}
+
+for slug in "${slugs[@]}"; do
+  echo "=== $slug"
+  drv=$(nix build --no-link --print-out-paths ".#flatpakApps.$slug" | head -1)
+  app_id=$(jq -r .appId "$drv/flatpak.json")
+  branch=$(jq -r .branch "$drv/flatpak.json")
+  tag=$(jq -r .tag "$drv/flatpak.json")
+
+  repo="$work/repo-$slug"
+  mkdir -p "$repo"
+  ostree --repo="$repo" init --mode=bare-user
+  ostree --repo="$repo" pull-local "$runtime_repo" \
+    runtime/org.freedesktop.Platform/x86_64/${FLATPAK_UPSTREAM_RUNTIME:-25.08}
+  ostree --repo="$repo" pull-local "$drv/repo" "app/$app_id/x86_64/$branch"
+  flatpak build-update-repo --generate-appstream --title="LosOS" "$repo" || \
+    echo "::warning::appstream generation failed for $slug; shipping without it"
+
+  oci="$work/oci-$slug"
+  flatpak build-bundle --oci "${sign_args[@]}" "$repo" "$oci" "$app_id" "$branch"
+
+  if [ "${DRY_RUN:-}" = 1 ]; then
+    echo "built $oci ($tag), not pushed (DRY_RUN)"
+    continue
+  fi
+  skopeo copy --dest-creds "${GITHUB_ACTOR:?}:$GHCR_TOKEN" \
+    "oci:$oci" "docker://${ref_base}:${tag}"
+  echo "pushed ${ref_base}:${tag}"
+done
+echo "work dir: $work"

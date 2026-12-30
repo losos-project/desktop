@@ -14,7 +14,9 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # mounts; and the signals that hold an app's network until it is shown.
 rustix = { version = "1.1.6", features = ["mount", "net", "process"] }
 # D-Bus messages: the host asks the secret portal with them, and the machine
-# answers its app. As losos-portal has it.
+# answers its app. As losos-portal has it. serde is how a call's arguments
+# are written again, for Flatpak's portal.
+serde = { version = "1", default-features = false }
 zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "async-io"] }
 # The machine's way to the host's sockets.
 vsock = "0.5.4"

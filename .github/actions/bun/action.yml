@@ -1,0 +1,27 @@
+name: Bun
+description: Put Bun on the PATH and install the packages bun.lock names for one member of the workspace.
+
+inputs:
+  member:
+    description: The member's name, from its package.json.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        # nixpkgs' version at the time, so a lock resolves the same in both.
+        BUN_VERSION: "1.4.4"
+        BUN_SHA256: "93ca5a2abe45f3bcac6dd55baff8bb06c4ac824b70f89650b54e5c8b80dbef18"
+        MEMBER: ${{ inputs.member }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+        curl -sSfL --proto '=https' --retry 3 -o "$RUNNER_TEMP/bun.tgz" \
+          "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-$BUN_VERSION.tgz"
+        echo "$BUN_SHA256  $RUNNER_TEMP/bun.tgz" | sha256sum -c -
+        mkdir -p "$RUNNER_TEMP/bun"
+        tar -xzf "$RUNNER_TEMP/bun.tgz" -C "$RUNNER_TEMP/bun" --strip-components=2 package/bin/bun
+        echo "$RUNNER_TEMP/bun" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/bun/bun" install --frozen-lockfile --ignore-scripts --filter "$MEMBER"

@@ -4,7 +4,9 @@
 # dummy controller has none of, and FunctionFS takes no video class
 # descriptors, so this is the whole device: its descriptors, its answers to
 # the probe and commit uvcvideo makes, and a bulk endpoint sending 160x120
-# YUYV frames of one colour, ten a second, while uvcvideo reads them.
+# YUYV frames of one colour, ten a second, while uvcvideo reads them. The
+# dummy controller has no pace of its own and takes some 250 a second, more
+# than a camera's machine on a slow processor can turn into a stream.
 #
 #     python3 uvc-camera.py
 #
@@ -14,6 +16,7 @@ import ctypes
 import os
 import struct
 import threading
+import time
 
 libc = ctypes.CDLL(None, use_errno=True)
 
@@ -114,6 +117,7 @@ def stream():
         try:
             ioctl(fd, EP_WRITE, ctypes.create_string_buffer(io, len(io)))
             fid ^= 1
+            time.sleep(INTERVAL / 10_000_000)
         except OSError:
             # A reset, or the endpoint gone with the configuration.
             streaming.clear()

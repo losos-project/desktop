@@ -119,23 +119,23 @@ fn run(args: Args) -> Result<ExitCode, Error> {
     }
 
     let settings = danube_shared::config::Settings::load(&home);
-    // SAFETY: no other thread has started yet.
-    unsafe {
-        // JavaScriptCore reads its options from JSC_ variables in every
-        // process, the web processes WebKit starts included.
-        if !settings.jit {
-            std::env::set_var("JSC_useJIT", "false");
-        }
-        // Set for a WebKit that honours it. Arch's wpewebkit does not, and
-        // web processes stay in bwrap.
-        if std::env::var_os("WEBKIT_SANDBOX_LAUNCHER").is_none() {
-            if let Some(launcher) = exe
-                .parent()
-                .map(|d| d.join("danube-sandbox"))
-                .filter(|p| p.exists())
-            {
-                std::env::set_var("WEBKIT_SANDBOX_LAUNCHER", launcher);
-            }
+    // The environment is changed here, before any other thread starts: one
+    // that read it meanwhile could read freed memory.
+    //
+    // JavaScriptCore reads its options from JSC_ variables in every
+    // process, the web processes WebKit starts included.
+    if !settings.jit {
+        std::env::set_var("JSC_useJIT", "false");
+    }
+    // Set for a WebKit that honours it. Arch's wpewebkit does not, and
+    // web processes stay in bwrap.
+    if std::env::var_os("WEBKIT_SANDBOX_LAUNCHER").is_none() {
+        if let Some(launcher) = exe
+            .parent()
+            .map(|d| d.join("danube-sandbox"))
+            .filter(|p| p.exists())
+        {
+            std::env::set_var("WEBKIT_SANDBOX_LAUNCHER", launcher);
         }
     }
 

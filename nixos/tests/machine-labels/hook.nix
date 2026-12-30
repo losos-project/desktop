@@ -26,6 +26,24 @@
       machine.fail("nft list set bridge losos-machine-labels blue | grep -q lab-blue2")
       not_reaches("blue", blue2_ip)
 
+  # libvirt opens its record of the leases for writing, which starts the
+  # refresh, and only then replaces it. Each wait puts that at another moment.
+  with subtest("a lease written while the bindings are refreshed is bound"):
+      record = "/var/lib/libvirt/dnsmasq/virbr0.status"
+      binding = "nft list map bridge losos-machine-labels arp4 | grep -q lab-green"
+      machine.succeed(f"cp {record} /tmp/leases")
+      for wait in ["0.02", "0.05", "0.08", "0.12", "0.16", "0.2"]:
+          machine.succeed(f"echo '[]' > {record}.new && mv {record}.new {record}")
+          machine.wait_until_fails(binding, timeout=30)
+          machine.wait_until_succeeds(
+              "systemctl show -P ActiveState losos-machine-labels-leases.service | grep -qx inactive",
+              timeout=30,
+          )
+          machine.succeed(
+              f"cp /tmp/leases {record}.new; : >> {record}; sleep {wait}; mv {record}.new {record}"
+          )
+          machine.wait_until_succeeds(binding, timeout=10)
+
   with subtest("libvirt runs the hook for a real machine"):
       machine.succeed(
           "cat > /tmp/idle.xml <<'EOF'\n"

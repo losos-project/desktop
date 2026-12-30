@@ -16,7 +16,7 @@
 //
 // The index is written when the site is built, from GitHub's API: by docs.yml
 // on a change to the docs, and by ci.yml's publish job, which starts docs.yml
-// once a release is up. Without GITHUB_REPOSITORY (a local `npm run build`),
+// once a release is up. Without GITHUB_REPOSITORY (a local `bun run build`),
 // or for the offline copy, nothing is written.
 
 const fs = require('node:fs/promises');

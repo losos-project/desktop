@@ -650,7 +650,7 @@ dependencies = [
  "num-traits",
  "pastey",
  "rayon",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "v_frame",
  "y4m",
 ]
@@ -821,7 +821,7 @@ dependencies = [
  "strum",
  "strum_macros",
  "syn 3.0.10",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -1295,7 +1295,7 @@ version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fa961b519f0b462e3a3b4a34b64d119eeaca1d59af726fe450bbba07a9fc0a1"
 dependencies = [
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -1934,10 +1934,10 @@ dependencies = [
  "danube-webauthn",
  "danube-webkit",
  "danube-window",
- "libc",
  "miette",
+ "nix 0.31.4",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tracing",
  "tracing-subscriber",
 ]
@@ -1961,12 +1961,11 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "danube-shared",
- "libc",
  "ring",
  "serde_json",
  "sha2 0.11.3",
  "spki 0.8.1",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tracing",
  "zip",
 ]
@@ -1987,7 +1986,7 @@ dependencies = [
  "libc",
  "miette",
  "nix 0.29.0",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tracing",
  "tracing-subscriber",
 ]
@@ -2306,7 +2305,7 @@ checksum = "c278cf01d971a2ce2e4a97f2af1c13706e111c2c05636a88f93520b61c75b3cb"
 dependencies = [
  "documented-macros",
  "phf",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -3216,7 +3215,7 @@ dependencies = [
  "hashbrown 0.16.1",
  "log",
  "presser",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "windows 0.62.2",
 ]
 
@@ -3298,7 +3297,7 @@ dependencies = [
  "strum",
  "sum_tree",
  "taffy",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "ttf-parser",
  "url",
  "usvg",
@@ -3597,7 +3596,7 @@ dependencies = [
  "procfs",
  "serde",
  "tempfile",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -4214,7 +4213,7 @@ dependencies = [
  "jni-sys 0.4.1",
  "log",
  "simd_cesu8",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "walkdir",
  "windows-link 0.2.1",
 ]
@@ -4342,7 +4341,7 @@ checksum = "4cca98e95f35b29d469dade6724c6f96cec9236640f745a0e99b0334ec320ab1"
 dependencies = [
  "enumflags2",
  "libc",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -4502,6 +4501,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
+name = "listenfd"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b87bc54a4629b4294d0b3ef041b64c40c611097a677d9dc07b2c67739fe39dba"
+dependencies = [
+ "libc",
+ "uuid",
+ "winapi",
+]
+
+[[package]]
 name = "litemap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4556,12 +4566,13 @@ version = "0.1.0"
 dependencies = [
  "adblock",
  "crossbeam-channel",
- "libc",
+ "listenfd",
  "miette",
+ "nix 0.31.4",
  "rustls",
  "rustls-platform-verifier",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tracing",
  "tracing-subscriber",
  "ureq 3.5.0",
@@ -4582,8 +4593,9 @@ dependencies = [
 name = "losos-agent-machine"
 version = "0.1.0"
 dependencies = [
- "libc",
+ "losos-vm-call",
  "miette",
+ "nix 0.31.4",
  "serde_json",
  "tracing",
  "tracing-subscriber",
@@ -4596,6 +4608,7 @@ version = "0.1.0"
 dependencies = [
  "miette",
  "rustix",
+ "serde",
  "tempfile",
  "tracing",
  "tracing-subscriber",
@@ -4646,8 +4659,8 @@ dependencies = [
 name = "losos-edge-chain"
 version = "0.1.0"
 dependencies = [
- "libc",
  "miette",
+ "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
@@ -4668,8 +4681,8 @@ dependencies = [
 name = "losos-filesd"
 version = "0.1.0"
 dependencies = [
- "libc",
  "miette",
+ "rustix",
  "tracing",
  "tracing-subscriber",
 ]
@@ -4745,6 +4758,7 @@ dependencies = [
  "bindgen 0.73.2",
  "libc",
  "miette",
+ "nix 0.31.4",
  "rustls",
  "serde",
  "serde_json",
@@ -4775,7 +4789,7 @@ dependencies = [
  "miette",
  "roxmltree 0.21.3",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "tracing",
  "tracing-subscriber",
 ]
@@ -4793,9 +4807,10 @@ dependencies = [
 name = "losos-netd"
 version = "0.1.0"
 dependencies = [
- "libc",
  "losos-edge-path",
  "miette",
+ "nix 0.31.4",
+ "rustix",
  "serde",
  "serde_json",
  "tracing",
@@ -4810,11 +4825,14 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "losos-machines",
+ "losos-vm-call",
  "miette",
+ "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
  "tracing-subscriber",
+ "vsock",
 ]
 
 [[package]]
@@ -4822,9 +4840,10 @@ name = "losos-portal"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
- "libc",
  "losos-machines",
+ "losos-vm-call",
  "miette",
+ "nix 0.31.4",
  "serde",
  "serde_json",
  "tracing",
@@ -4884,6 +4903,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "losos-machines",
+ "losos-vm-call",
  "miette",
  "nix 0.31.4",
  "tracing",
@@ -4896,8 +4916,8 @@ name = "losos-vm-call"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
- "libc",
  "miette",
+ "nix 0.31.4",
  "tracing",
  "tracing-subscriber",
  "vsock",
@@ -5078,7 +5098,7 @@ version = "0.1.0"
 source = "git+https://github.com/losos-project/mcsapi?rev=fff9f7e8211e9678a803f3507853a743bf8d7536#fff9f7e8211e9678a803f3507853a743bf8d7536"
 dependencies = [
  "miette",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -5365,7 +5385,7 @@ dependencies = [
  "once_cell",
  "rustc-hash 1.1.0",
  "spirv",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "unicode-ident",
 ]
 
@@ -6914,9 +6934,9 @@ dependencies = [
 
 [[package]]
 name = "psl"
-version = "2.1.282"
+version = "2.1.283"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0bf7811e8f288c4e51712d00e1955e7eae0088155411f0c546bef88d11d00485"
+checksum = "2340eed5346825622847452b39d0ed75c708776208659031cae68884585eabff"
 dependencies = [
  "psl-types",
 ]
@@ -7094,7 +7114,7 @@ dependencies = [
  "rand 0.9.5",
  "rand_chacha 0.9.0",
  "simd_helpers",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "v_frame",
  "wasm-bindgen",
 ]
@@ -7199,7 +7219,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
 dependencies = [
  "libredox",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
 ]
 
 [[package]]
@@ -8049,7 +8069,7 @@ dependencies = [
  "memmap2",
  "pkg-config",
  "rustix",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "wayland-client",
  "wayland-csd-frame",
  "wayland-cursor",
@@ -8483,7 +8503,7 @@ version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f37a6c354fd28fc9e322ed9bd47e3959576dad28c9d58ea1cf888cce1c7ccb36"
 dependencies = [
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "windows 0.62.2",
  "windows-version",
 ]
@@ -8541,11 +8561,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "9db61b622b9f55b89547fe01fd3aa62b9a706d134861ddb1756ee1ddab6749e2"
 dependencies = [
- "thiserror-impl 2.0.21",
+ "thiserror-impl 2.0.23",
 ]
 
 [[package]]
@@ -8561,9 +8581,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "647b465dac7ed29b9fc76840e98499e8923b0a8f4c559590c8a5aead4a78422b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -9114,15 +9134,25 @@ dependencies = [
 
 [[package]]
 name = "uuid"
-version = "1.29.3"
+version = "1.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 dependencies = [
  "getrandom 0.4.4",
  "js-sys",
  "serde_core",
  "sha1_smol",
+ "uuid-rng-internal",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "uuid-rng-internal"
+version = "1.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d90d96a7f8195eef73b28dbfe2934da0b4c8b605407bf8c6abd58d7e00ed68cb"
+dependencies = [
+ "getrandom 0.4.4",
 ]
 
 [[package]]
@@ -9555,7 +9585,7 @@ dependencies = [
  "raw-window-handle",
  "rustc-hash 1.1.0",
  "smallvec",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "wgpu-core-deps-apple",
  "wgpu-core-deps-emscripten",
  "wgpu-core-deps-wasm",
@@ -9644,7 +9674,7 @@ dependencies = [
  "raw-window-metal",
  "renderdoc-sys",
  "smallvec",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "wasm-bindgen",
  "wayland-sys",
  "web-sys",
@@ -9789,6 +9819,7 @@ dependencies = [
  "serde_json",
  "uiautomation",
  "windows-capture 2.0.1",
+ "windows-console",
  "windows-icons",
  "winreg",
 ]
@@ -9801,7 +9832,7 @@ checksum = "3a4df73e95feddb9ec1a7e9c2ca6323b8c97d5eeeff78d28f1eccdf19c882b24"
 dependencies = [
  "parking_lot 0.12.5",
  "rayon",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "windows 0.61.3",
  "windows-future 0.2.1",
 ]
@@ -9814,7 +9845,7 @@ checksum = "09046acbe9b6d039cde50e8c8178d95bb0f9b33ed7feccc4465dadc5404b31b4"
 dependencies = [
  "parking_lot 0.12.5",
  "rayon",
- "thiserror 2.0.21",
+ "thiserror 2.0.23",
  "windows 0.62.2",
  "windows-future 0.3.2",
 ]
@@ -9844,6 +9875,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c988c3f56b2a0cf740d2837950f25c43539ea6c004a5244085ce6749e1c61f29"
 dependencies = [
  "windows-core 0.101.0",
+]
+
+[[package]]
+name = "windows-console"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10832,9 +10870,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.10.0"
+version = "9.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
