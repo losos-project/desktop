@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   compare:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -24,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup nodejs-slim gh
       - name: Publish the site again if the remote has changed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,5 +35,5 @@ jobs:
           outdated=$(node website/flatpak-index.js "$site")
           echo "outdated: $outdated"
           if [ "$outdated" = true ]; then
-            gh workflow run docs.yml --ref "$GITHUB_REF_NAME"
+            gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
           fi

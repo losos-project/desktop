@@ -35,9 +35,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The CI image's LD_LIBRARY_PATH breaks programs of the flake's nixpkgs.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
 jobs:
   runtimes:
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 5
     outputs:
       list: ${{ steps.list.outputs.list }}
@@ -45,7 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - id: list
-        run: echo "list=$(jq -c . nixos/pkgs/flatpak/runtimes.json)" >> "$GITHUB_OUTPUT"
+        run: echo "list=$(tr -d '\n' < nixos/pkgs/flatpak/runtimes.json)" >> "$GITHUB_OUTPUT"
 
   build:
     needs: runtimes

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Installs Flatpak on a runner of flatpak-catalogue.yml, with the two remotes
-# the image has and their keys.
+# Adds the two remotes the image has, with their keys, to the Flatpak of a job
+# of flatpak-catalogue.yml.
 set -euo pipefail
 cd "$(dirname "$0")/../nixos/modules"
 
-sudo apt-get update -qq
-sudo apt-get install -qq --no-install-recommends flatpak >/dev/null
-sudo flatpak remote-add --system flathub flathub.flatpakrepo
-sudo flatpak remote-add --system flatpark flatpark.flatpakrepo
+[ -d /var/tmp ] || mkdir -m 1777 /var/tmp # Flatpak works there
+flatpak remote-add --system flathub flathub.flatpakrepo
+flatpak remote-add --system flatpark flatpark.flatpakrepo
 flatpak remotes --system

@@ -119,7 +119,12 @@ in
   shim-signed = final.callPackage ./shim-signed.nix { };
   # Post-build Secure Boot signing CLI for UKIs, installer ISOs, and disk images.
   losos-desktop-sign = final.callPackage ./losos-desktop-sign.nix { };
-  inherit (import ./flatpak { pkgs = final; })
+  inherit
+    (import ./flatpak {
+      pkgs = final // {
+        inherit (prev) flatpak;
+      };
+    })
     flatpakHardenedMalloc
     flatpakRuntime
     losos-flatpak-mirror

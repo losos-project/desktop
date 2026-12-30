@@ -34,8 +34,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  RUST_VERSION: "1.99.0"
+# The CI image's LD_LIBRARY_PATH breaks programs of the flake's nixpkgs.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
 
 jobs:
   allocator:
@@ -57,20 +59,22 @@ jobs:
 
   plan:
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 60
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - name: Set up the container
+        run: |
+          tools/ci-setup cargo rustc gcc flatpak
+          tools/ci-flatpak-remotes
       - name: Test and build the checker
         run: |
-          rustup toolchain install "$RUST_VERSION" --profile minimal
-          cargo "+$RUST_VERSION" test --locked -p losos-flatpak-check
-          cargo "+$RUST_VERSION" build --release --locked -p losos-flatpak-check
+          cargo test --locked -p losos-flatpak-check
+          cargo build --release --locked -p losos-flatpak-check
           cp target/release/losos-flatpak-check .
-      - name: Install Flatpak and add both remotes
-        run: tools/ci-flatpak-remotes
       - id: plan
         name: Divide the apps
         run: echo "matrix=$(./losos-flatpak-check plan plan.json flathub flatpark)" >> "$GITHUB_OUTPUT"
@@ -86,6 +90,12 @@ jobs:
     name: ${{ matrix.name }}
     needs: plan
     runs-on: ubuntu-24.04
+    # Privileged, as the apps whose files come from their vendor's server are
+    # unpacked in a sandbox while they install.
+    container:
+      image: ghcr.io/losos-project/common:latest
+      options: --privileged
+      volumes: ["/:/host"]
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -108,16 +118,16 @@ jobs:
           path: facts
           key: ${{ steps.key.outputs.key }}-${{ github.run_id }}
           restore-keys: ${{ steps.key.outputs.key }}-
-      - name: Install Flatpak and add both remotes
-        run: tools/ci-flatpak-remotes
-      # As root: the apps whose files come from their vendor's server are
-      # unpacked in a sandbox while they install.
+      - name: Set up the container
+        run: |
+          tools/ci-setup --nix flatpak
+          tools/ci-flatpak-remotes
       - name: Read the apps
         env:
           PART: ${{ matrix.part }}
         run: |
           chmod +x losos-flatpak-check
-          sudo ./losos-flatpak-check scan plan.json "$PART" facts
+          ./losos-flatpak-check scan plan.json "$PART" facts
       - if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -133,6 +143,7 @@ jobs:
     needs: [allocator, apps]
     if: ${{ !cancelled() && needs.allocator.result == 'success' }}
     runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

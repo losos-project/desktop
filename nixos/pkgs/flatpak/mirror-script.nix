@@ -24,7 +24,7 @@ pkgs.writeShellApplication {
     repo=''${1:?repository} id=''${2:?runtime} branch=''${3:?branch}
     [ -d "$repo/objects" ] || ostree init --mode=archive --repo="$repo"
     # Flatpak works there, and a small container may not have it.
-    mkdir -p -m 1777 /var/tmp
+    [ -d /var/tmp ] || mkdir -m 1777 /var/tmp
     work=$(mktemp -d)
     trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
     export HOME="$work" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"

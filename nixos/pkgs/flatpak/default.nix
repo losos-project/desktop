@@ -1,5 +1,6 @@
 # The hardened copies of Flathub's runtimes, and the commands that make and
-# publish them (docs/flatpak-remote.md).
+# publish them (docs/flatpak-remote.md). `pkgs` has nixpkgs' own Flatpak: what
+# LosOS adds to it is for running apps, and CI would build it each time.
 { pkgs }:
 
 rec {

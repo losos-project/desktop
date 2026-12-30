@@ -25,7 +25,7 @@ pkgs.writeShellApplication {
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
     # Flatpak works there, and a small container may not have it.
-    mkdir -p -m 1777 /var/tmp
+    [ -d /var/tmp ] || mkdir -m 1777 /var/tmp
     export HOME="$work" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 
     IFS=/ read -r kind id _ branch <<< "$ref"
