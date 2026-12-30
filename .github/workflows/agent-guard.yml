@@ -1,0 +1,42 @@
+# What stands between a coding agent in CI and the text it reads
+# (docs/ci-agents.md): an instruction planted in a build log, against each
+# wall in turn. The model is a stand-in that obeys it, so this needs no key.
+name: agent-guard
+
+on:
+  pull_request:
+    paths: &paths
+      - tools/agent/**
+      - tools/agent-guard/**
+      - .github/workflows/agent-guard.yml
+      - .github/workflows/agent.yml
+  push:
+    branches: [main]
+    paths: *paths
+  schedule:
+    # The published tinycode is checked against a hash, and moves.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # On the runner and not in the common container, as agent.yml's job is.
+  planted-instruction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Try an agent that obeys the log
+        run: |
+          set -euo pipefail
+          TINYCODE=$(tools/agent/tinycode "$RUNNER_TEMP")
+          export TINYCODE
+          tools/agent/test
