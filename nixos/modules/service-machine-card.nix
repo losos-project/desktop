@@ -10,39 +10,41 @@ let
   portOf = mac: "vnet-${builtins.substring 0 8 (builtins.hashString "sha256" mac)}";
 
   # Its address starts with fe, so that the bridge never takes it for its own.
+  create = user: mac: ''
+    ${ip} tuntap add dev ${portOf mac} mode tap user ${user} vnet_hdr
+    ${ip} link set ${portOf mac} address fe${lib.removePrefix "52" mac}
+  '';
+  join = bridge: mac: ''
+    ${ip} link set ${portOf mac} master ${bridge} up
+  '';
+  unmake = mac: ''
+    ${ip} link del ${portOf mac} 2>/dev/null || true
+  '';
   make =
     {
       user,
       bridge,
       mac,
     }:
-    ''
-      ${ip} link del ${portOf mac} 2>/dev/null || true
-      ${ip} tuntap add dev ${portOf mac} mode tap user ${user} vnet_hdr
-      ${ip} link set ${portOf mac} address fe${lib.removePrefix "52" mac}
-      ${ip} link set ${portOf mac} master ${bridge} up
-    '';
-  unmake = mac: ''
-    ${ip} link del ${portOf mac} 2>/dev/null || true
-  '';
+    unmake mac + create user mac + join bridge mac;
 in
 {
   inherit portOf make unmake;
 
-  # The same for a machine that runs already.
-  plug =
-    machine: bridge: mac:
-    make {
-      user = "losos-vm-${machine}";
-      inherit bridge mac;
-    }
-    + ''
-      ${losos-vm} plug-card ${machine} ${portOf mac} ${mac}
-    '';
-  unplug =
-    machine: mac:
-    ''
-      ${losos-vm} unplug-card ${machine} ${portOf mac} || true
-    ''
-    + unmake mac;
+  # The same for a machine that runs already. It may still hold the card from
+  # before, so a port that is there is used again.
+  plug = machine: bridge: mac: ''
+    if [ ! -e /sys/class/net/${portOf mac} ]; then
+      ${create "losos-vm-${machine}" mac}
+    fi
+    ${join bridge mac}
+    ${losos-vm} plug-card ${machine} ${portOf mac} ${mac}
+  '';
+  # A machine that does not let go of the card keeps one that leads nowhere.
+  unplug = machine: mac: ''
+    ${ip} link set ${portOf mac} nomaster down 2>/dev/null || true
+    if ${losos-vm} unplug-card ${machine} ${portOf mac}; then
+      ${unmake mac}
+    fi
+  '';
 }
