@@ -32,18 +32,36 @@ impl Window {
     }
 
     /// Something other than one colour, on at least one pixel in a thousand,
-    /// as tools/app-trial counts it. The picture is a PPM: three lines of
-    /// text, then the pixels.
+    /// as tools/app-trial counts it. Pixels near the edges don't count: a line
+    /// there made an empty window pass. The picture is a PPM: three lines of
+    /// text, the second its size, then the pixels.
     fn has_picture(ppm: &[u8]) -> bool {
-        let header = ppm.iter().enumerate().filter(|(_, byte)| **byte == b'\n');
-        let Some((end, _)) = header.take(3).last() else {
+        let mut parts = ppm.splitn(4, |byte| *byte == b'\n');
+        let (Some(_), Some(size), Some(_), Some(pixels)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
             return false;
         };
-        let (pixels, _) = ppm[end + 1..].as_chunks::<3>();
-        let mut sorted = pixels.to_vec();
+        let mut sizes = size.split(|byte| *byte == b' ').map(Self::number);
+        let (Some(Some(width)), Some(Some(height))) = (sizes.next(), sizes.next()) else {
+            return false;
+        };
+        let (pixels, _) = pixels.as_chunks::<3>();
+        let inner = |length: usize| length / 50..length - length / 50;
+        let mut sorted: Vec<_> = pixels
+            .chunks(width.max(1))
+            .take(inner(height).end)
+            .skip(inner(height).start)
+            .filter_map(|row| row.get(inner(width)))
+            .flatten()
+            .collect();
         sorted.sort_unstable();
         let most = sorted.chunk_by(PartialEq::eq).map(<[_]>::len).max();
-        (pixels.len() - most.unwrap_or(0)) * 1000 >= pixels.len().max(1)
+        (sorted.len() - most.unwrap_or(0)) * 1000 >= sorted.len().max(1)
+    }
+
+    fn number(digits: &[u8]) -> Option<usize> {
+        str::from_utf8(digits).ok()?.parse().ok()
     }
 }
 
