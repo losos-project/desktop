@@ -9,9 +9,6 @@
 }:
 
 let
-  libvirt = config.virtualisation.libvirtd.package;
-  qemu = config.virtualisation.libvirtd.qemu.package;
-
   inherit
     (import ./agent-domain.nix {
       inherit
@@ -29,51 +26,47 @@ let
   # their uid on vsock.
   cidBase = 1000000;
 
-  # The libvirt secret that holds the key of the disk of the person with
-  # $uid while their machine starts, one for each person.
-  secret = "printf '1b0e3f5a-6a1d-4c8e-9f2b-%012x' \"$uid\"";
+  # What the machines' keeper is asked, as root, with the method's own words.
+  ask = "busctl call --quiet --timeout=300 org.losos.Machines /org/losos/Machines org.losos.Machines";
 in
 {
   # The machine's own closure, for `nix build` and the checks.
   system.build.agentMachine = guest.system.build.toplevel;
 
-  # The machine of the person with this uid. Bound to their own systemd, so
-  # it runs only while their home, and the disk's key in it, is open. Its
-  # main process watches the machine, so the unit ends when the machine
-  # powers itself off. At shutdown it stops before libvirt-guests, which
-  # writes the memory of any machine still running, unencrypted, to disk.
+  # The machine of the person with this uid: the machines' keeper runs it
+  # (machine-keeper.nix), and this gives it the key of its disk. Bound to
+  # their own systemd, so it runs only while their home, and the disk's key in
+  # it, is open. Its main process watches the machine, so the unit ends when
+  # the machine powers itself off.
   systemd.services."losos-agent-machine@" = {
     description = "The Agent's machine for uid %i";
     bindsTo = [ "user@%i.service" ];
-    requires = [ "libvirtd.service" ];
     after = [
       "user@%i.service"
-      "libvirtd.service"
-      "libvirt-guests.service"
+      "dbus.socket"
+      "losos-machine-keeper.service"
+      "losos-machine-labels.service"
     ];
     path = [
-      libvirt
-      qemu
+      config.systemd.package
+      pkgs.qemu-utils
       pkgs.coreutils
       pkgs.gnused
       pkgs.getent
       pkgs.util-linux
     ];
-    environment = {
-      LIBVIRT_DEFAULT_URI = "qemu:///system";
-      # The instance, for every script below: only ExecStart gets arguments.
-      uid = "%i";
-    };
+    # The instance, for every script below: only ExecStart gets arguments.
+    environment.uid = "%i";
     # Defined again at every start, so an update's machine is the one that
-    # starts, with the UUID it has: libvirt refuses a name it knows without.
+    # starts, with the UUID it has.
     preStart = ''
       IFS=: read -r user _ _ gid _ home _ < <(getent passwd "$uid")
       name=agent-$user
       run=/run/losos-agent-machine/$uid
       disk=/var/lib/losos-agent-machine/$uid/home.qcow2
-      mkdir -p -m 0700 "$run"
-      # QEMU, as libvirt's own user, opens the disk inside.
-      mkdir -p -m 0711 "''${disk%/*}"
+      # Where the keeper looks for the key of an encrypted disk.
+      keys=/run/losos-machine-keys
+      mkdir -p -m 0700 "$run" "$keys" "''${disk%/*}"
       as() { setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$@"; }
 
       # The disk's key, made by the person the first time and read as them
@@ -88,60 +81,48 @@ in
         # A disk whose key is gone opens for no one.
         rm -f "$disk"
       fi
-      (umask 077 && as cat "$key" | head -c 4096 > "$run/key")
-      [ -s "$run/key" ]
+      (umask 077 && as cat "$key" | head -c 4096 > "$keys/$name")
+      [ -s "$keys/$name" ]
       [ -e "$disk" ] || qemu-img create -q -f qcow2 \
-        --object secret,id=key,file="$run/key" \
+        --object secret,id=key,file="$keys/$name" \
         -o encrypt.format=luks,encrypt.key-secret=key "$disk" 32G
+      chown root:root "$disk"
       chmod 0600 "$disk"
-
-      # The key, to libvirt for this start alone: kept in its memory, never
-      # shown by it, and forgotten once QEMU has opened the disk.
-      secret=$(${secret})
-      cat > "$run/secret.xml" <<EOF
-      <secret ephemeral='yes' private='yes'><uuid>$secret</uuid></secret>
-      EOF
-      virsh -q secret-define "$run/secret.xml" >/dev/null
-      virsh -q secret-set-value "$secret" --file "$run/key" --plain >/dev/null
-      rm -f "$run/key"
 
       if [ -e /dev/kvm ]; then
         type=kvm cpu="<cpu mode='host-passthrough'/>"
       else
         type=qemu cpu="<cpu mode='maximum'/>"
       fi
-      uuid=$(virsh -q domuuid "$name" 2>/dev/null) || uuid=
       sed -e "s|@TYPE@|$type|" -e "s|@CPU@|$cpu|" -e "s|@NAME@|$name|" \
-        -e "s|@PERSON@|$user|" -e "s|@UUID@|''${uuid:+<uuid>$uuid</uuid>}|" \
-        -e "s|@CID@|$((${toString cidBase} + uid))|" -e "s|@DISK@|$disk|" \
-        -e "s|@SECRET@|$secret|" ${domain} > "$run/domain.xml"
-      virsh -q define "$run/domain.xml" >/dev/null
-      # Never from memory saved at a shutdown: --force-boot deletes that.
-      [ "$(virsh -q domstate "$name")" = running ] || virsh -q start --force-boot "$name"
-      virsh -q secret-undefine "$secret" >/dev/null
+        -e "s|@PERSON@|$user|" -e "s|@CID@|$((${toString cidBase} + uid))|" \
+        -e "s|@DISK@|$disk|" ${domain} > "$run/machine.xml"
+      ${ask} Define s "$(cat "$run/machine.xml")"
+      ${ask} Start s "$name"
+      # QEMU has opened the disk with it.
+      rm -f "$keys/$name"
     '';
     script = ''
       name=agent-$(getent passwd "$uid" | cut -d: -f1)
-      # No answer means that libvirtd is starting again, not that the machine
-      # has stopped.
-      while [ "$(virsh -q domstate "$name" || echo running)" = running ]; do
+      # What the keeper leaves there for as long as the machine runs.
+      while [ -e "/run/losos-machines/$name.xml" ]; do
         sleep 5
       done
     '';
     # Asked to shut down, then stopped if it has not within half a minute.
     preStop = ''
       name=agent-$(getent passwd "$uid" | cut -d: -f1)
-      virsh -q shutdown "$name" 2>/dev/null || true
+      ${ask} ShutDown s "$name" || true
       for _ in $(seq 30); do
-        [ "$(virsh -q domstate "$name" || echo running)" = running ] || break
+        [ -e "/run/losos-machines/$name.xml" ] || break
         sleep 1
       done
-      virsh -q destroy "$name" 2>/dev/null || true
+      ${ask} PowerOff s "$name" || true
     '';
     # What a start that failed halfway leaves of the key.
     postStop = ''
-      rm -f /run/losos-agent-machine/$uid/key
-      virsh -q secret-undefine "$(${secret})" >/dev/null 2>&1 || true
+      name=agent-$(getent passwd "$uid" | cut -d: -f1)
+      rm -f "/run/losos-machine-keys/$name"
     '';
     serviceConfig.Type = "simple";
   };

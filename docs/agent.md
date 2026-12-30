@@ -51,8 +51,7 @@ chats, routines and Claude Code's sign-in live on its one disk, its home, at
 `/var/lib/losos-agent-machine/<uid>/home.qcow2`. The disk is LUKS-encrypted
 with the key `~/.local/share/losos/agent-machine.key`, inside your encrypted
 home, so it opens only while you are signed in. The host reads the key as you
-and hands it to libvirt as an ephemeral secret, forgotten once QEMU has opened
-the disk.
+and keeps it in memory that only root reads, until QEMU has opened the disk.
 
 > [!WARNING]
 > Deleting the key deletes the Agent's disk. The next open creates a new key
