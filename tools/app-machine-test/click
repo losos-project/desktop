@@ -31,7 +31,7 @@ costs() { for g in $(groups); do echo "$(basename "$g" | cut -c1-60) frozen $(ca
 for i in $(seq 40); do sleep 10; n=$(grep -l 1 $(groups | sed 's|$|/cgroup.freeze|') /dev/null 2>/dev/null | wc -l); [ "$n" -ge ${#apps[@]} ] && break; done
 echo "$n apps wait after $((i * 10)) s"; costs; sleep 10; costs
 import -display :77 -window root "$OUT/waiting.png"
-python3 "$here/click.py" "$OUT" "${apps[@]}" || true
+python3 "$here/click.py" "$OUT" org.mozilla.firefox "${apps[@]:0:5}" || true
 costs
 timeout 25 flatpak run org.gnome.Weather > "$OUT/weather.log" 2>&1; echo "Weather by itself: $?"; tail -5 "$OUT/weather.log"
 flatpak list --app --columns=application
