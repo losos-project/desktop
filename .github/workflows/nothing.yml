@@ -1,0 +1,14 @@
+# Does nothing, without a runner: cancel-closed.yml calls it.
+name: nothing
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  nothing:
+    if: false
+    runs-on: ubuntu-24.04
+    steps:
+      - run: "true"
