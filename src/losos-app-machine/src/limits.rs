@@ -69,7 +69,7 @@ mod tests {
     use super::*;
 
     fn limits(text: &str) -> Vec<String> {
-        Permissions { text: text.into() }.limits()
+        Permissions::read(text).limits()
     }
 
     #[test]
@@ -89,11 +89,14 @@ mod tests {
     }
 
     #[test]
-    fn an_app_that_asks_for_all_devices_gets_the_card() {
+    fn an_app_gets_the_card_and_no_other_device() {
         let all = limits("[Context]\ndevices=all;\n");
         let taken = all.iter().position(|limit| limit == "--nodevice=all");
         let given = all.iter().position(|limit| limit == "--device=dri");
         assert!(taken.unwrap() < given.unwrap());
-        assert!(!limits("[Context]\n").contains(&"--device=dri".into()));
+        let mut permissions = Permissions::read("[Context]\n");
+        assert!(permissions.limits().contains(&"--device=dri".into()));
+        permissions.no_card = true;
+        assert!(!permissions.limits().contains(&"--device=dri".into()));
     }
 }

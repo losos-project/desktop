@@ -37,13 +37,18 @@ Whatever an app's permissions say, it has none of the first column:
 | The desktop's X server | its programs read each other's keys and windows | an X server of its own, if it knows X11. Its windows then cross through waypipe, as pixels |
 | Services on the session bus | several start programs or hand out passwords | the portals, notifications, the tray, keeping the screen on and media keys |
 | Services on the system bus | they manage the computer | nothing |
-| `/dev`, KVM, game pads and USB devices | each is a way into the kernel | the graphics card, if it has the permission |
+| `/dev`, KVM, game pads and USB devices | each is a way into the kernel | the graphics card, whether it asks for it or not |
 | Your SSH and GPG agents, smart cards and CUPS | they act as you | the portals for printing and for its secret |
 | The terminal's environment variables | they often have keys and passwords in them | the language, the time zone and what the desktop sets |
 
 `src/losos-app-machine/src/limits.rs` has the options and
 `src/losos-app-machine/src/inside.rs` what is hidden. An option you type
 yourself, such as `flatpak run --device=input <app>`, counts more than these.
+
+To take the graphics card away from an app, turn **GPU acceleration** off on
+its page in **Settings > Privacy**, or run
+`flatpak override --user --nodevice=dri <app>`. It holds from the app's next
+start.
 
 ## Sandboxes within the app
 
