@@ -39,12 +39,10 @@ impl Trial {
             .filter(move |opening| opening.way == way)
     }
 
-    /// What was wrong as LosOS opened it, in words a person reads.
-    pub fn trouble(&self) -> &'static str {
+    /// What came of it the first time LosOS opened it.
+    pub fn first(&self) -> Outcome {
         let first = self.seen(Way::Ours).next();
-        first
-            .map_or(Outcome::Broken, |opening| opening.seen.outcome)
-            .words()
+        first.map_or(Outcome::Broken, |opening| opening.seen.outcome)
     }
 
     pub fn seconds(&self) -> u64 {
