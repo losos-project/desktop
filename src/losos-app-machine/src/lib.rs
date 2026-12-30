@@ -28,6 +28,7 @@ mod names;
 mod permissions;
 mod person;
 mod port;
+mod portal;
 mod request;
 mod retrieval;
 mod root;

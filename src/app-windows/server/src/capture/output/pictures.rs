@@ -61,6 +61,28 @@ impl WindowOutput {
         self.encode(&image);
     }
 
+    /// The window's first picture from a screenshot instead, unless its
+    /// stream sent one meanwhile. `last` stays locked until this one is
+    /// encoded, so a newer picture from the stream is encoded after it.
+    pub(in crate::capture) fn screenshot(&self, sample: &CMSampleBuffer) {
+        let ivars = self.ivars();
+        let mut last = ivars.last.lock().unwrap();
+        if last.is_some() || ivars.closed.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(image) = (unsafe { sample.image_buffer() }) else {
+            eprintln!("window {}: a screenshot, no picture", ivars.window);
+            return;
+        };
+        eprintln!("window {}: first picture, a screenshot", ivars.window);
+        self.encode(&image);
+        *last = Some(Last {
+            image,
+            at: Instant::now(),
+            flushed: false,
+        });
+    }
+
     /// Called each tick, off the window's queue. Once a window has stayed
     /// the same a moment, its latest picture is pushed out of the encoder,
     /// which may hold a picture back until the next one comes, and that

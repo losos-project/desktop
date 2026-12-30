@@ -1,6 +1,6 @@
 # App machines
 
-An app from Flathub is someone else's code. So on a PC each one runs in a
+An app from Flathub or FlatPark is someone else's code. So on a PC each one runs in a
 machine of its own: a [libkrun](https://github.com/containers/libkrun)
 machine that starts when the app is opened and ends when the app does. It
 has no disk image, no firmware and no login, and libvirt has no part in it.
@@ -101,7 +101,8 @@ So that memory is hidden in the container, and so are the computer's devices
 in `/sys` (`src/losos-app-machine/src/walls.rs`).
 
 An app with the network cannot reach what listens on the host for the host's
-own programs. pasta has an address for that, which is off here.
+own programs. pasta has an address for that, which is off here. DNS is
+10.0.2.3 in the machine, forwarded to resolved on this PC.
 
 ## Sound
 
@@ -181,9 +182,10 @@ reaches the same two. So this is what the card adds, and no more:
 - **Sandboxes within the app.** Chromium's tabs and what reads pictures for
   GNOME's apps run in sandboxes of their own, which Flatpak's portal starts.
   The host's would start them on the host, so apps cannot reach it, and each
-  machine has one of its own behind the runtime's `flatpak-spawn`. A program
-  that calls the portal without `flatpak-spawn`, as Steam does, gets no
-  answer.
+  machine has one of its own. Calls to `org.freedesktop.portal.Flatpak` on
+  the session bus, including those from zypak, go to that portal, with the
+  open files they pass. Other session-bus traffic still goes to the host's
+  proxy.
 - **The graphics card.** An app draws on it, but its windows cross to the
   desktop as pixels, which costs a copy. Video is decoded on the processor.
 
@@ -224,8 +226,9 @@ file's bytes. Those do have the host read what a machine says, so each needs
 more care than the secret.
 
 An app's machine may use up to half the memory, 8 GiB at most, and up to 8
-processors. The memory is a limit. The host gives a page only when the
-machine first touches it.
+processors. The memory is a limit. The host gives a part of it only when the
+machine first touches it, 2 MiB at a time where it can: at 4 KiB at a time,
+an app's window took longer to open the more memory its machine could have.
 
 ## KVM
 

@@ -1,10 +1,10 @@
 //! A connection to systemd-resolved's Varlink socket.
 
 use std::io::{BufRead, BufReader, Write};
+use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
 
-use losos_boxes::{frame, parse_reply, RESOLVE_SOCKET};
+use losos_boxes::{frame, parse_reply, RELAY_PORT, RESOLVE_SOCKET};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 use serde_json::Value;
 
@@ -13,22 +13,47 @@ pub(super) struct Varlink {
     reader: BufReader<UnixStream>,
 }
 
-/// The socket resolved answers on: its own, or the one `LOSOS_BOXES_RESOLVE`
-/// names, which in the LosOS boxes machine reaches the host's.
-fn resolve_socket() -> PathBuf {
-    std::env::var_os("LOSOS_BOXES_RESOLVE")
-        .filter(|s| !s.is_empty())
-        .map_or_else(|| PathBuf::from(RESOLVE_SOCKET), PathBuf::from)
+/// Which resolved to ask.
+enum Resolved {
+    /// This machine's own.
+    Here,
+    /// The host's, through its relay (relay.rs).
+    Host,
+}
+
+impl Resolved {
+    /// The host's if `LOSOS_BOXES_RESOLVE` is `host`, as the LosOS boxes
+    /// machine sets it.
+    fn chosen() -> Resolved {
+        match std::env::var_os("LOSOS_BOXES_RESOLVE") {
+            Some(which) if which == "host" => Resolved::Host,
+            _ => Resolved::Here,
+        }
+    }
+
+    fn connect(&self) -> Result<UnixStream> {
+        match self {
+            Resolved::Here => UnixStream::connect(RESOLVE_SOCKET)
+                .into_diagnostic()
+                .wrap_err_with(|| format!("cannot reach systemd-resolved at {RESOLVE_SOCKET}")),
+            // Reading, writing and shutting down are the same calls on
+            // either kind of socket, so one stream type does for both.
+            Resolved::Host => {
+                vsock::VsockStream::connect_with_cid_port(vsock::VMADDR_CID_HOST, RELAY_PORT)
+                    .map(|stream| UnixStream::from(OwnedFd::from(stream)))
+                    .into_diagnostic()
+                    .wrap_err_with(|| {
+                        format!("cannot reach the host's relay on vsock port {RELAY_PORT}")
+                    })
+            }
+        }
+    }
 }
 
 impl Varlink {
     pub(super) fn connect() -> Result<Varlink> {
-        let socket = resolve_socket();
-        let stream = UnixStream::connect(&socket)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("cannot reach systemd-resolved at {}", socket.display()))?;
         Ok(Varlink {
-            reader: BufReader::new(stream),
+            reader: BufReader::new(Resolved::chosen().connect()?),
         })
     }
 

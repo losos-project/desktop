@@ -156,7 +156,8 @@ again.
 empty until the installed system had fetched one. The installer now fetches it
 (`src/losos-installer/src/catalogue.rs`), so the Store is full on the first
 start, with a network or without. It is a 54 MB download, and takes about
-130 MB on the disk.
+130 MB on the disk. FlatPark's catalogue is not fetched here, so an
+unreachable flatpark.org cannot hold the install.
 
 The program that fetches it, `/usr/lib/losos/flathub-seed`, is the new
 system's (`nixos/modules/flathub-seed.nix`). The installer mounts the `/usr`

@@ -177,10 +177,25 @@ in
   android-app-support = final.callPackage ./android-app-support.nix {
     inherit (prev) scrcpy buildFHSEnv;
   };
-  # Danube is not built here. The browser runs in the Danube machine and
-  # links Arch's WPE WebKit (danube-machine.nix). Compiling WebKit in this
-  # overlay is a project outside losos-project, and nothing on cache.nixos.org
-  # substitutes that build.
+  # Danube for the image is the Danube machine, against Arch's WPE WebKit
+  # (danube-machine.nix); this build, against nixpkgs' wpewebkit from the
+  # binary cache, is the Flatpak's payload (flatpak/apps.nix).
+  danube = callWithMold ./danube.nix { };
+  # The LosOS part of org.losos.Platform, over the mirrored Flathub
+  # Platform (flatpak/runtime.nix), and every app the image ships as a
+  # Flatpak on it (flatpak/apps.nix, export.nix).
+  flatpakRuntimeOverlay = import ./flatpak/runtime.nix { pkgs = final; };
+  flatpakApps = import ./flatpak/apps.nix { pkgs = final; };
+  # The mirror/publish commands as Nix shell applications
+  # (flatpak/runtime-script.nix, flatpak/build-script.nix).
+  flatpakRuntimeScript = import ./flatpak/runtime-script.nix {
+    pkgs = final;
+    overlay = final.flatpakRuntimeOverlay;
+  };
+  flatpakBuildScript = import ./flatpak/build-script.nix {
+    pkgs = final;
+    runtimeScript = final.flatpakRuntimeScript;
+  };
   #
   # Danube replaced Uranium, which was Chromium under the OS's name with a
   # native messaging host for derisk's menus (docs/danube.md, "What it

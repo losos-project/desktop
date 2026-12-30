@@ -5,16 +5,16 @@ ask for a password, the ones an administrator gets without being asked, and the
 services and programs that run as root.
 
 polkit makes these decisions. An administrator is a member of `wheel`, as the
-account [Setup](first-boot.md) makes is. Everyone else can still do anything
-that asks for an administrator, by having one type their password in
-[the dialog](sign-in.md#polkit-and-losos-system).
+account [Setup](first-boot.md) makes is. The dialog names that person, not
+root: administrators here are homed records, not `/etc/group`, so a rule in
+`nixos/modules/system-control.nix` asks them as themselves. Everyone else can
+still do anything that asks for an administrator, by having one type their
+password in [the dialog](sign-in.md#polkit-and-losos-system).
 
 ## What asks for a password
 
 | Action | Where | How it runs |
 | --- | --- | --- |
-| Turn [schizo mode](schizo-mode.md) on or off | Settings › Network, `losos-schizo on\|off` | `losos-system start losos-schizo@…` |
-| Change [encrypted DNS](adblock.md) | Settings › Network | `losos-system start losos-adblock-encrypted-dns@…` |
 | Change the [update cadence](releases.md#choosing-a-cadence) | Settings › System | `losos-system start losos-update-channel@…` |
 | Enroll the [Secure Boot](secure-boot.md) key, or take that back | Settings › System | `losos-system start losos-secure-boot-enroll` or `-cancel` |
 | Reserve the graphics card for the [gaming machine](gaming-machine.md) | Terminal | `losos-system start losos-gaming-reserve@…` |
@@ -34,9 +34,9 @@ that asks for an administrator, by having one type their password in
 | Change the computer's name, time zone or language | Terminal | `hostnamectl`, `timedatectl`, `localectl` |
 | Manage the system's machines as a standard user | Machines, `virsh` | libvirt |
 
-Settings asks for each change. In a terminal window, an answer counts for a few
-minutes for the same action in that window, except where the table says it asks
-every time.
+Settings asks for each of these. In a terminal window, an answer counts for a
+few minutes for the same action in that window, except where the table says it
+asks every time.
 
 ## What an administrator isn't asked for
 
@@ -47,10 +47,11 @@ every time.
 
 Whoever is signed in at the screen can, without being asked, restart or shut
 down the computer, restart into the firmware's settings, use security keys and
-smart cards, and pause background work with their own
-[focus mode](focus-mode.md). Members of `networkmanager`, which Setup and
-Settings put new accounts in, can change networks, but not the computer's name
-or NetworkManager's own settings. Everyone can change their own account's
+smart cards, pause background work with their own
+[focus mode](focus-mode.md), turn [schizo mode](schizo-mode.md) on or off, and
+change [encrypted DNS](adblock.md). Members of `networkmanager`, which Setup
+and Settings put new accounts in, can change networks, but not the computer's
+name or NetworkManager's own settings. Everyone can change their own account's
 name, password and security keys.
 
 ## What is refused
@@ -96,7 +97,8 @@ of security keys, the update source, Skydive's speech recognition and
 | `systemd-sysupdate`, `losos-limine-*`, `losos-boot-order`, `losos-secure-boot-*` | write the system partitions, the boot partition and the firmware's variables |
 | `losos-login-health` | reads what the display manager has on the screen, and remembers that it once had something |
 | `losos-update-channel@` | writes the system's settings in `/var/lib/losos` |
-| `flatpak-flathub`, `flatpak-flathub-catalogue` | write Flatpak's remotes and Flathub's catalogue in `/var/lib/flatpak`, the second with no capability but to clear away the Store's broken downloads there |
+| `flatpak-flathub`, `flatpak-flatpark`, `flatpak-flathub-catalogue`, `flatpak-flatpark-catalogue` | write Flatpak's remotes and each hub's catalogue in `/var/lib/flatpak`, the catalogue units with no capability but to clear away the Store's broken downloads there |
+| `flatpak-losos`, `flatpak-losos-install` | add the LosOS remote (signed by the tree's key) and install derisk and its core apps system-wide in `/var/lib/flatpak`, the install unit with the catalogue units' hardening |
 | `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
 | `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |
 | `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |

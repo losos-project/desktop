@@ -21,7 +21,9 @@ pkgs.runCommand "losos-puredarwin-network" { } ''
   cat nic
   grep '^passt,' nic
   grep ',map-host-loopback=none' nic
-  # With loopback out and this left out, the guest is told of no resolver.
-  grep ',dns-forward=' nic
+  # DHCP names 10.0.2.3; passt forwards those queries to resolved.
+  grep ',dns=10.0.2.3' nic
+  grep ',dns-forward=10.0.2.3' nic
+  grep ',dns-host=127.0.0.53' nic
   touch $out
 ''

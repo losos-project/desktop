@@ -55,10 +55,11 @@ def picture(path):
 
 def opengl():
     """What draws OpenGL for a window."""
-    gi.require_version("Gdk", "4.0")
-    from gi.repository import Gdk
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Gdk, Gtk
 
-    context = Gdk.Display.open(None).create_gl_context()
+    Gtk.init()
+    context = Gdk.Display.get_default().create_gl_context()
     context.realize()
     context.make_current()
     gl = ctypes.CDLL("libGLESv2.so.2")
@@ -160,6 +161,22 @@ def choose(folder):
     sys.exit(status[0] if status else 0)
 
 
+def portal():
+    """The machine's Flatpak portal, as zypak asks for it on the session bus."""
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    reply = bus.call_sync(
+        "org.freedesktop.portal.Flatpak",
+        "/org/freedesktop/portal/Flatpak",
+        "org.freedesktop.DBus.Properties",
+        "Get",
+        GLib.Variant("(ss)", ("org.freedesktop.portal.Flatpak", "version")),
+        GLib.VariantType("(v)"),
+        Gio.DBusCallFlags.NONE,
+        -1,
+    )
+    print(reply.unpack()[0])
+
+
 {
     "names": names,
     "network": network,
@@ -169,4 +186,5 @@ def choose(folder):
     "secret": secret,
     "play": play,
     "choose": choose,
+    "portal": portal,
 }[sys.argv[1]](*sys.argv[2:])

@@ -45,6 +45,7 @@ let
     "systemd-sysupdate-update.timer"
     "losos-adblock-update.timer"
     "flatpak-flathub-catalogue.timer"
+    "flatpak-flatpark-catalogue.timer"
     "fwupd-refresh.timer"
     "logrotate.timer"
     "fstrim.timer"
@@ -86,6 +87,7 @@ in
     {
       losos-adblock-update = background;
       flatpak-flathub-catalogue = background;
+      flatpak-flatpark-catalogue = background;
       fwupd-refresh = lib.mkIf config.services.fwupd.enable background;
       logrotate = lib.mkIf config.services.logrotate.enable background;
       fstrim = lib.mkIf config.services.fstrim.enable background;

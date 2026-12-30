@@ -9,11 +9,16 @@
 # so machines.nix ships it as share/losos/machines/losos-boxes.qcow2, and pm
 # records that name as the machine's template, which is what the host's
 # relay there lets through to its resolved.
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 let
-  # Where losos-boxes reaches the host's resolved, below.
-  hostResolve = "/run/losos-boxes/resolve";
+  # The boxes are found by mDNS, which this machine cannot do itself: it
+  # does none (common.nix), and libvirt's NAT would keep its multicast off
+  # the host's LAN anyway. So losos-boxes browses through the host's
+  # resolved, which does mDNS on every network the host is on: it asks the
+  # host's relay on vsock port 7351, which passes it to resolved's Varlink
+  # socket there.
+  resolve.LOSOS_BOXES_RESOLVE = "host";
 
   # common.nix's one account, whose keyring holds what `losos` signed in to.
   user = "user";
@@ -56,28 +61,6 @@ in
     pkgs.gh
   ];
 
-  # The boxes are found by mDNS, which this machine cannot do itself: it
-  # does none (common.nix), and libvirt's NAT would keep its multicast off
-  # the host's LAN anyway. So it browses through the host's resolved,
-  # which does mDNS on every network the host is on: this socket, which
-  # any account here may use, is carried to the host's relay on vsock port
-  # 7351, and the relay passes it to resolved's Varlink socket there.
-  systemd.sockets.losos-host-resolve = {
-    description = "The host's resolved, for finding LosOS boxes";
-    wantedBy = [ "sockets.target" ];
-    socketConfig = {
-      ListenStream = hostResolve;
-      SocketMode = "0666";
-    };
-  };
-  systemd.services.losos-host-resolve = {
-    description = "Carry lookups to the host's resolved over vsock";
-    serviceConfig = {
-      ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd vsock:2:7351";
-      DynamicUser = true;
-    };
-  };
-
   # The other machines reach a box through this one (docs/losos-boxes.md,
   # "From the other machines"): the host's DNS for machines answers a box's
   # name with this machine's address, and `losos-boxes route` passes each
@@ -88,9 +71,7 @@ in
   systemd.services.losos-boxes-route = {
     description = "Pass the other machines' connections to LosOS boxes on";
     wantedBy = [ "multi-user.target" ];
-    requires = [ "losos-host-resolve.socket" ];
-    after = [ "losos-host-resolve.socket" ];
-    environment.LOSOS_BOXES_RESOLVE = hostResolve;
+    environment = resolve;
     serviceConfig = {
       ExecStart = "${pkgs.losos-boxes}/bin/losos-boxes route";
       DynamicUser = true;
@@ -113,7 +94,7 @@ in
   systemd.user.services.losos-boxes = {
     description = "Offer the LosOS boxes on the host's networks as applications";
     wantedBy = [ "default.target" ];
-    environment.LOSOS_BOXES_RESOLVE = hostResolve;
+    environment = resolve;
     path = [ pkgs.losos ];
     serviceConfig = {
       ExecStart = "${pkgs.losos-boxes}/bin/losos-boxes watch --terminal";

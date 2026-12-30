@@ -37,6 +37,10 @@ rec {
         useEFIBoot = lib.mkDefault true;
         fileSystems = lib.mkVMOverride { };
         memorySize = lib.mkDefault 3072;
+        # The network's machine starts inside this one. With a single
+        # processor, on GitHub's older AMD runners, it left so little of it
+        # that unlocking a home took three minutes, and PAM waits two.
+        cores = lib.mkDefault 4;
         # A second disk, which boot.nix gives a losos-swap partition of its
         # own to check swap stays on the disk that booted.
         emptyDiskImages = lib.mkDefault [ 64 ];

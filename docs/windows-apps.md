@@ -124,7 +124,8 @@ At Windows' first sign-in `install.bat` copies the server and token into
 `%ProgramData%\LosOS App Server`, lets the server's port through Windows'
 firewall, and makes a scheduled task that starts the server at every
 sign-in with the account's highest rights, so windows of programs that run
-as administrator can be driven too. Run again, it replaces what it
+as administrator can be driven too. The server is a Windows-subsystem
+program, so that task opens no console window. Run again, it replaces what it
 installed. The server's port is forwarded to `127.0.0.1:7181` on
 this PC and nowhere else. macOS's container uses 7180.
 
@@ -199,6 +200,13 @@ again without that port. Windows' disk stays where it is, and Windows starts
 from it. A container that is running keeps the port until then. So does one
 whose Windows never finished installing, because a new container would start
 that installation over and empty the disk.
+
+## Networking
+
+The container uses QEMU's user network. Only the server's port, 7180 inside
+Windows and 7181 here, is bound on 127.0.0.1. Names Windows looks up go to
+10.0.2.3, which pasta forwards to resolved on this PC; the guest still
+cannot open 127.0.0.1.
 
 ## A new server
 

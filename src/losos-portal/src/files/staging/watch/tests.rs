@@ -4,30 +4,9 @@ use super::*;
 
 /// Every change the events so far ask for.
 fn drain(staging: &Staging) -> Vec<Change> {
-    let mut buf = vec![0u8; 64 * 1024];
-    let mut out = Vec::new();
-    loop {
-        let mut poll = libc::pollfd {
-            fd: staging.inotify.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        // SAFETY: one valid pollfd.
-        if unsafe { libc::poll(&raw mut poll, 1, 200) } <= 0 {
-            return out;
-        }
-        // SAFETY: buf is valid for writes of its length.
-        let n = unsafe {
-            libc::read(
-                staging.inotify.as_raw_fd(),
-                buf.as_mut_ptr().cast(),
-                buf.len(),
-            )
-        };
-        for (wd, mask, name) in events(&buf[..usize::try_from(n).unwrap_or(0)]) {
-            out.extend(staging.changes(wd, mask, &name));
-        }
-    }
+    std::iter::from_fn(|| staging.next_changes(200u8.into()))
+        .flatten()
+        .collect()
 }
 
 #[test]
@@ -68,12 +47,22 @@ fn a_folders_copy_goes_back_whole() {
 }
 
 #[test]
-fn parses_inotify_events() {
-    let head = std::mem::size_of::<libc::inotify_event>();
-    let mut buf = vec![0u8; head + 16];
-    buf[..4].copy_from_slice(&7i32.to_ne_bytes());
-    buf[4..8].copy_from_slice(&libc::IN_CLOSE_WRITE.to_ne_bytes());
-    buf[12..16].copy_from_slice(&16u32.to_ne_bytes());
-    buf[head..head + 5].copy_from_slice(b"a.txt");
-    assert_eq!(events(&buf), [(7, libc::IN_CLOSE_WRITE, b"a.txt".to_vec())]);
+fn a_file_picked_alone_goes_back_without_its_neighbours() {
+    let dir = std::env::temp_dir().join(format!("losos-portal-alone-{}", std::process::id()));
+    let staging = Staging::at(dir.join("staging")).unwrap();
+    let copy = Copy {
+        local: dir.join("a.txt"),
+        host: "/home/a/a.txt".into(),
+    };
+    staging.watch(copy.clone()).unwrap();
+    assert_eq!(staging.next_changes(PollTimeout::ZERO), None);
+
+    // More events than one read takes, with a neighbour's among them.
+    for n in 0..200 {
+        fs::write(dir.join(format!("a-neighbour-with-a-long-name-{n}")), "").unwrap();
+    }
+    fs::write(dir.join("a.txt.new"), "saved").unwrap();
+    fs::rename(dir.join("a.txt.new"), &copy.local).unwrap();
+    assert_eq!(drain(&staging), [Change::Store(copy)]);
+    fs::remove_dir_all(&dir).unwrap();
 }
