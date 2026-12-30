@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::{app::App, lead::Lead, shelf::Listing, source::Source, words::Words};
+use crate::{app::App, lead::Lead, part::Part, shelf::Listing, source::Source, words::Words};
 
 use super::choose::Version;
 
@@ -78,6 +78,11 @@ impl Package {
             source_code,
             categories,
         } = self.metadata;
+        let name = Self::local(name).unwrap_or_else(|| id.clone());
+        let summary = Words(&Self::local(summary).unwrap_or_default()).line();
+        if Self::is_part(&id, &name, &summary) {
+            return None;
+        }
         let icon = Self::local(icon).unwrap_or_default();
         let lead = Lead {
             signer: version.signer(),
@@ -93,8 +98,8 @@ impl Package {
         };
         let shots = Self::local(screenshots.phone).unwrap_or_default();
         let app = App {
-            name: Self::local(name).unwrap_or_else(|| id.clone()),
-            summary: Words(&Self::local(summary).unwrap_or_default()).line(),
+            name,
+            summary,
             description: Words(&Self::local(description).unwrap_or_default()).plain(),
             developer: author_name,
             license,
@@ -118,6 +123,20 @@ impl Package {
             ..App::default()
         };
         Some((app, lead))
+    }
+
+    /// Whether it only adds to another app. The index does not say if an app
+    /// has an icon to open it by, but its texts and its ID say what it is.
+    fn is_part(id: &str, name: &str, summary: &str) -> bool {
+        let is_kind = |part: &str| {
+            matches!(
+                part,
+                "plugin" | "languagepack" | "theme" | "module" | "iconpack"
+            )
+        };
+        id.split('.').skip(1).any(is_kind)
+            || Part::of(name).is_addition()
+            || Part::of(summary).is_addition()
     }
 
     fn game(categories: &[String]) -> Vec<String> {

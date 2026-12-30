@@ -2,8 +2,8 @@
 
 use crate::{
     app::App, appgallery::AppGallery, apple::AppleStore, error::Error, fetch::Fetch, guest::Guest,
-    http::Client, icon::Icon, install::Install, play::Play, route::Route, shelf::Shelf,
-    source::Source, winget::Winget,
+    http::Client, icon::Icon, install::Install, play::Play, route::Route, screenshot::Screenshot,
+    shelf::Shelf, source::Source, winget::Winget,
 };
 
 pub enum Command {
@@ -11,6 +11,7 @@ pub enum Command {
     Search(Source, String),
     About(Source, String),
     Icon(Source, String),
+    Screenshot(Source, String),
     Install(Source, String),
     Page(Source, String),
     Route,
@@ -35,7 +36,12 @@ impl Command {
             return None;
         };
         let source = Source::named(source)?;
-        if verb != "search" && !source.names(what) {
+        let known = match verb.as_str() {
+            "search" => true,
+            "screenshot" => Screenshot::is_of(source, what),
+            _ => source.names(what),
+        };
+        if !known {
             return None;
         }
         let what = what.clone();
@@ -43,6 +49,7 @@ impl Command {
             "search" => Some(Self::Search(source, what)),
             "about" => Some(Self::About(source, what)),
             "icon" => Some(Self::Icon(source, what)),
+            "screenshot" => Some(Self::Screenshot(source, what)),
             "install" => Some(Self::Install(source, what)),
             "page" => Some(Self::Page(source, what)),
             _ => None,
@@ -90,6 +97,11 @@ impl Command {
             }
             Self::Icon(source, id) => {
                 println!("{}", Icon::new(&client).file(source, &id)?.display());
+                Ok(())
+            }
+            Self::Screenshot(source, address) => {
+                let file = Screenshot::file(&client, source, &address)?;
+                println!("{}", file.display());
                 Ok(())
             }
             Self::Install(source, id) => Install::new(&client).run(source, &id),

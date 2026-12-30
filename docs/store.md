@@ -26,8 +26,12 @@ catch-all, comes last whenever an app names something narrower. Each category
 page is split into sections by its apps' additional categories, such as
 Arcade, Strategy and Emulators.
 
-An app's page says what the app is, then what people think of it, then what
-changed in its releases. Flathub has no ratings, so ratings and reviews come
+An app's page says what the app is with its screenshots, then what people think
+of it, then what changed in its releases, then what it may use on this computer
+and its details: version, download and installed size, runtime, age rating and
+who verified it. The sizes and what it may use come from
+`flatpak remote-info`, the rest from Flathub's catalogue. A screenshot is
+downloaded when its page is open. Flathub has no ratings, so ratings and reviews come
 from GNOME's [Open Desktop Ratings Service](https://odrs.gnome.org) (ODRS),
 which GNOME Software also reads. The page shows the average, the star
 distribution, and the five most helpful reviews in your language. The Store
@@ -105,6 +109,30 @@ button for each, and all are off until you press them: a store that is on
 learns what you type. On the page of a system without a list, its App Store is
 searched without pressing anything.
 
+### Which apps are listed
+
+Only apps with a window are listed, and each app once. Command-line tools,
+drivers, libraries, plug-ins, runtimes and fonts are left out
+(`src/part.rs`). How sure that is depends on what a list says:
+
+| List | What decides |
+| --- | --- |
+| Flathub | It names each app's type. |
+| Homebrew | It names what a cask installs. For a cask with only the maker's own installer, the name and the description decide. |
+| winget | It has no field for this. The name, the tags, whether Windows lists the program among the installed apps and whether it adds commands to the terminal decide (`src/winget/window.rs`). |
+| F-Droid, IzzyOnDroid | They do not say whether an app has an icon to open. The app's ID, name and summary decide. |
+| Google Play, AppGallery, Apple's stores | They have only apps. |
+
+So some mistakes remain. From winget, some servers, background programs and
+terminal programs without tags are still listed, and a few small tools with a
+lower-case name are not.
+
+Several versions of one app, such as a beta, a long-term version or one for
+each language, are one entry (`src/edition.rs`): the one its maker names
+without an addition, or else the newest.
+
+### An app's page
+
 An app that several stores have is shown once, and its page has a button for
 each store. **Install** downloads the file from the store you picked, checks it
 and hands it to the guest:
@@ -115,6 +143,10 @@ and hands it to the guest:
   has none for some apps, and their page says so under Details.
 - Google Play and AppGallery give a SHA-256 with each download. If another
   store here has the same Android app, its signing key has to match as well.
+
+The screenshots of Android apps come through `losos-catalogues screenshot`,
+which downloads only from the store the app is in, and through Tor when that is
+on.
 
 If the guest is not set up yet, the Store offers to set it up. A store's own
 app in the guest does the rest where the Store can't: a paid app of Google

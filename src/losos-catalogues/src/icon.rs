@@ -1,6 +1,9 @@
 //! An app's icon, downloaded when the Store first shows it and kept.
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use crate::{
     appgallery::AppGallery, digest::Digest, error::Error, http::Client, play::Play, shelf::Shelf,
@@ -37,9 +40,15 @@ impl<'a> Icon<'a> {
         if Digest::hex(&sha256).is_some_and(|sha256| sha256 != Digest::of(&bytes)) {
             return Err(Error::Checksum);
         }
-        fs::create_dir_all(&folder).map_err(|e| Error::File(folder.clone(), e))?;
-        let new = folder.join(format!(".{id}.new"));
-        fs::write(&new, &bytes)
+        Self::keep(&folder, id, &bytes)
+    }
+
+    /// Writes the picture, whole or not at all.
+    pub fn keep(folder: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Error> {
+        fs::create_dir_all(folder).map_err(|e| Error::File(folder.to_owned(), e))?;
+        let path = folder.join(name);
+        let new = folder.join(format!(".{name}.{}", std::process::id()));
+        fs::write(&new, bytes)
             .and_then(|()| fs::rename(&new, &path))
             .map_err(|e| Error::File(path.clone(), e))?;
         Ok(path)

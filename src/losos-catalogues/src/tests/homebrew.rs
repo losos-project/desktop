@@ -26,3 +26,30 @@ fn casks_are_read_for_the_guests_macos() {
     assert_eq!(found[1].0.name, "Open (6)");
     assert!(!found[1].0.checked && found[1].1.sha256.is_empty());
 }
+
+#[test]
+fn casks_without_a_window_and_older_versions_are_left_out() {
+    let cask = |token: &str, name: &str, desc: &str, artifact: &str| {
+        format!(
+            r#"{{"token":"{token}","name":["{name}"],"desc":"{desc}","url":"https://a/{token}",
+                "version":"1","sha256":"aa","artifacts":[{{"{artifact}":["x"]}}]}}"#
+        )
+    };
+    let json = [
+        cask("editor@beta", "Editor", "Text editor", "app"),
+        cask("editor", "Editor", "Text editor", "app"),
+        cask(
+            "temurin",
+            "Temurin",
+            "JDK from the Eclipse Foundation",
+            "pkg",
+        ),
+        cask("printer", "Printer", "Driver for printers", "pkg"),
+        cask("office", "Office", "Office suite", "pkg"),
+        cask("tool", "Tool", "Command-line tool", "binary"),
+    ];
+    let json = format!("[{}]", json.join(","));
+    let found = Homebrew::listing(json.as_bytes()).unwrap();
+    let ids: Vec<_> = found.iter().map(|(app, _)| app.id.as_str()).collect();
+    assert_eq!(ids, ["editor", "office"]);
+}

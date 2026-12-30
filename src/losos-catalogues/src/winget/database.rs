@@ -5,9 +5,11 @@ use std::collections::HashSet;
 use serde::Deserialize;
 
 use crate::{
-    app::App, error::Error, lead::Lead, scratch::Scratch, shelf::Listing, source::Source,
-    tool::Tool,
+    app::App, edition::Edition, error::Error, lead::Lead, scratch::Scratch, shelf::Listing,
+    source::Source, tool::Tool,
 };
+
+use super::window::Window;
 
 /// One app, as the question below asks for it.
 #[derive(Deserialize)]
@@ -52,10 +54,13 @@ impl Database {
 
     fn apps(rows: Vec<Row>) -> Listing {
         let ids: HashSet<String> = rows.iter().map(|row| row.id.clone()).collect();
-        rows.into_iter()
-            .filter(|row| !row.is_translation(&ids) && !row.is_for_terminals())
+        let apps = rows
+            .into_iter()
+            .filter(|row| !row.is_translation(&ids) && row.has_window())
             .filter_map(Row::listed)
-            .collect()
+            .map(|(app, lead)| (Edition::winget(&app.id), (app, lead)))
+            .collect();
+        Edition::newest(apps)
     }
 }
 
@@ -73,16 +78,14 @@ impl Row {
         is_language && ids.contains(parent)
     }
 
-    /// A program without a window: Windows does not list it as an app, and
-    /// it adds a command or says itself what it is.
-    fn is_for_terminals(&self) -> bool {
-        let says = self.tags().any(|tag| {
-            matches!(
-                tag.to_ascii_lowercase().as_str(),
-                "cli" | "command-line" | "commandline" | "console" | "shell" | "terminal" | "tui"
-            )
-        });
-        self.listed == 0 && (self.commands != 0 || says)
+    fn has_window(&self) -> bool {
+        let window = Window {
+            name: &self.name,
+            tags: self.tags().map(str::to_lowercase).collect(),
+            listed: self.listed != 0,
+            commands: self.commands != 0,
+        };
+        window.is_app()
     }
 
     fn tags(&self) -> impl Iterator<Item = &str> {

@@ -6,6 +6,7 @@
 pub mod database;
 pub mod manifest;
 pub mod versions;
+pub mod window;
 
 use crate::{
     app::App,

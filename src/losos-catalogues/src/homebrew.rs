@@ -7,9 +7,11 @@ use serde_json::Value;
 
 use crate::{
     app::App,
+    edition::Edition,
     error::Error,
     http::{Changed, Client},
     lead::Lead,
+    part::Part,
     shelf::{Listing, Shelf},
     words::Words,
 };
@@ -67,27 +69,44 @@ impl<'a> Homebrew<'a> {
     pub fn listing(json: &[u8]) -> Result<Listing, Error> {
         let casks: Vec<Cask> = serde_json::from_slice(json)
             .map_err(|e| Error::Unexpected("Homebrew", e.to_string()))?;
-        Ok(casks.into_iter().filter_map(Cask::listed).collect())
+        let apps = casks
+            .into_iter()
+            .filter_map(Cask::listed)
+            .map(|(app, lead)| (Edition::homebrew(&app.id), (app, lead)))
+            .collect();
+        Ok(Edition::newest(apps))
     }
 }
 
 impl Cask {
-    /// Whether the guest can open what it downloads. Fonts, plug-ins and
-    /// tools for a terminal are casks too.
+    /// Whether the guest gets an app from it. Fonts, plug-ins and tools for
+    /// a terminal are casks too.
     fn is_app(&self) -> bool {
-        let opens = |artifact: &BTreeMap<String, Value>| {
-            ["app", "pkg", "suite", "installer"]
-                .iter()
-                .any(|kind| artifact.contains_key(*kind))
-        };
         let runs = self
             .supported_platforms
             .as_ref()
             .is_none_or(|names| names.iter().any(|name| name == Homebrew::GUEST));
         !self.disabled
             && runs
-            && !self.token.starts_with("font-")
-            && self.artifacts.iter().any(opens)
+            && (self.has(&["app", "suite"])
+                || (self.has(&["pkg", "installer"]) && !self.installs_a_part()))
+    }
+
+    fn has(&self, kinds: &[&str]) -> bool {
+        let is_one = |artifact: &BTreeMap<String, Value>| {
+            kinds.iter().any(|kind| artifact.contains_key(*kind))
+        };
+        self.artifacts.iter().any(is_one)
+    }
+
+    /// Homebrew does not say what an installer of the maker's own puts on
+    /// the Mac. Its name and its description do.
+    fn installs_a_part(&self) -> bool {
+        self.name
+            .iter()
+            .chain(&self.desc)
+            .map(|text| Part::of(text))
+            .any(|part| part.is_part() || part.is_for_terminals())
     }
 
     fn listed(mut self) -> Option<(App, Lead)> {
@@ -107,7 +126,7 @@ impl Cask {
             .into_iter()
             .next()
             .unwrap_or_else(|| self.token.clone());
-        // `dotnet-sdk@8` is called .NET SDK, and so is every other one.
+        // `little-snitch@4` is called Little Snitch, and so is the newest.
         if let Some((_, edition)) = self.token.split_once('@') {
             name = format!("{name} ({edition})");
         }
