@@ -90,6 +90,7 @@ let
     "app-windows-protocol"
     "losos-windows-installer"
     "macos-app-server"
+    "macos-calls"
     "windows-app-server"
     "windows-card-protocol"
     "windows-card-renderer"

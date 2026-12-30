@@ -66,7 +66,7 @@ impl Streams {
     fn start(&mut self, hub: &Arc<Hub>, missing: Vec<u32>) {
         let shareable = shareable();
         for id in missing {
-            let Some(window) = shareable.windows.get(&id) else {
+            let Some(window) = shareable.window(id) else {
                 // ScreenCaptureKit does not offer every window the
                 // window server lists (without Screen Recording, none).
                 if !self.unshareable.contains_key(&id) {
@@ -79,10 +79,10 @@ impl Streams {
                 continue;
             };
             let display = match tracked.info.kind {
-                WindowKind::Popup => display_of(&shareable.displays, &tracked.info),
+                WindowKind::Popup => display_of(shareable.displays(), &tracked.info),
                 WindowKind::Normal => None,
             };
-            match start(hub, window, display.as_deref(), &tracked) {
+            match start(hub, window, display, &tracked) {
                 Ok(stream) => {
                     eprintln!(
                         "window {id}: capturing {} at {}x{}{}",

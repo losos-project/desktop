@@ -39,7 +39,7 @@ defaults:
 # tests/ look for it.
 env:
   CARGO_TARGET_DIR: target
-  PACKAGES: -p app-windows -p app-windows-entries -p app-windows-ffmpeg -p app-windows-protocol -p app-server-core -p macos-app-server -p windows-app-server -p windows-console
+  PACKAGES: -p app-windows -p app-windows-entries -p app-windows-ffmpeg -p app-windows-protocol -p app-server-core -p macos-app-server -p macos-calls -p windows-app-server -p windows-console
 
 jobs:
   linux:
@@ -65,8 +65,8 @@ jobs:
       # the slower jobs below build it there.
       - run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          ../../tools/losos-rules --clippy -p macos-app-server --locked --target aarch64-apple-darwin
-          ../../tools/losos-rules --clippy -p macos-app-server --locked --target x86_64-apple-darwin
+          ../../tools/losos-rules --clippy -p macos-app-server -p macos-calls --all-targets --locked --target aarch64-apple-darwin
+          ../../tools/losos-rules --clippy -p macos-app-server -p macos-calls --all-targets --locked --target x86_64-apple-darwin
       # The client for the LosOS VM below, with every library it links, run
       # through the loader it came with: the released image has no
       # app-windows yet, and its libraries are not Ubuntu's.
@@ -115,12 +115,12 @@ jobs:
       - if: matrix.client
         run: cargo build --release --locked -p app-windows -p macos-app-server
       - if: matrix.client
-        run: cargo test --locked -p app-windows -p app-windows-entries -p app-windows-ffmpeg -p app-windows-protocol -p app-server-core -p macos-app-server
+        run: cargo test --locked -p app-windows -p app-windows-entries -p app-windows-ffmpeg -p app-windows-protocol -p app-server-core -p macos-app-server -p macos-calls
       - if: ${{ !matrix.client }}
         name: The server alone, on Intel
         run: |
           cargo build --release --locked -p macos-app-server
-          cargo test --locked -p macos-app-server -p app-server-core -p app-windows-protocol
+          cargo test --locked -p macos-app-server -p macos-calls -p app-server-core -p app-windows-protocol
       - if: matrix.client
         name: Drive TextEdit and Calculator through the server
         run: tests/macos-ci.sh "$RUNNER_TEMP/app-windows-${{ matrix.runner }}"

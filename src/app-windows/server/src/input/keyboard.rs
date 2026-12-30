@@ -1,6 +1,7 @@
 //! The keyboard: keys by their place, and text typed as it is.
 
 use app_windows_protocol::modifiers::{ALT, CAPS_LOCK, CONTROL, SHIFT, SUPER};
+use macos_calls::core_graphics::Characters;
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventType};
 
 use super::{post, source};
@@ -66,12 +67,8 @@ pub fn key(code: u32, pressed: bool, modifiers: u32, text: Option<&str>, repeat:
         shortcut,
     ) {
         let units: Vec<u16> = text.encode_utf16().take(20).collect();
-        unsafe {
-            CGEvent::keyboard_set_unicode_string(
-                event.as_deref(),
-                units.len() as _,
-                units.as_ptr(),
-            );
+        if let Some(event) = &event {
+            Characters::set(event, &units);
         }
     }
     if repeat {
@@ -104,12 +101,8 @@ pub fn text(text: &str) {
     for chunk in units.chunks(20) {
         for down in [true, false] {
             let event = CGEvent::new_keyboard_event(source().as_deref(), 0, down);
-            unsafe {
-                CGEvent::keyboard_set_unicode_string(
-                    event.as_deref(),
-                    chunk.len() as _,
-                    chunk.as_ptr(),
-                );
+            if let Some(event) = &event {
+                Characters::set(event, chunk);
             }
             post(event);
         }

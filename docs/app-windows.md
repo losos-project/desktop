@@ -16,6 +16,8 @@ Its Rust crates are in `src/app-windows`:
 | `windows-server` | `windows-app-server`, which runs inside Windows |
 | `client` | `app-windows`, which runs here and is in the image |
 | `ffmpeg` | the client's calls to FFmpeg, and nothing else |
+| `macos-calls` | `macos-app-server`'s calls to Apple's frameworks that Rust can't check, and nothing else |
+| `windows-console` | `windows-app-server`'s calls about its console, and nothing else |
 
 ## What happens on the guest
 

@@ -1,0 +1,29 @@
+[package]
+name = "macos-calls"
+version = "0.1.0"
+edition = "2021"
+description = "Apple's frameworks, called safely: Accessibility, AppKit, CoreGraphics, ScreenCaptureKit and VideoToolbox"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-foundation = "0.3"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
+objc2-video-toolbox = "0.3"
+objc2-screen-capture-kit = "0.3"
+objc2-application-services = "0.3"
+objc2-app-kit = "0.3"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
