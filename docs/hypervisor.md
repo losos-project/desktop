@@ -8,10 +8,10 @@ hardware and the desktop: the kernel, systemd, libvirt, derisk and the host's
 settings. Your apps are meant to run in machines. Each machine has a colour
 label, and its windows carry that colour.
 
-[libvirt](https://libvirt.org) runs the machines. `losos-machine`, virsh and
-virt-manager all talk to `qemu:///system` and see the same machines. The one
-exception is the [portal machine](portal-machine.md), whose QEMU
-[systemd starts](#a-machine-without-libvirt).
+[libvirt](https://libvirt.org) runs the machines you make. `losos-machine`,
+virsh and virt-manager all talk to `qemu:///system` and see the same machines.
+The machines the OS runs parts of itself in are not libvirt's:
+[systemd starts their QEMU](#lososs-own-machines).
 
 ## The host
 
@@ -38,8 +38,7 @@ exception is the [portal machine](portal-machine.md), whose QEMU
   root and opens the vsock, network and TPM devices for QEMU, and gives that
   account the disks and passed-through devices of a machine while it runs. The
   folders a machine sees over 9p are read by QEMU itself, so they must be
-  readable by it. `nixos/tests/qemu-user.nix` starts each of LosOS's machines
-  that has one. A machine you define by hand can't use a disk or CD inside your
+  readable by it. A machine you define by hand can't use a disk or CD inside your
   home, because a home is closed to every other account. Put it in the pool, as
   `losos-machine` does.
 - `vhost_vsock` loads at boot. It is the host's end of each machine's
@@ -59,34 +58,50 @@ exception is the [portal machine](portal-machine.md), whose QEMU
 All of this is state under `/var/lib/libvirt` and `/run/libvirt` on the root
 partition. The verity `/usr` and the [update model](systemd.md) stay the same.
 
-## A machine without libvirt
+## LosOS's own machines
 
-A service machine with `libvirt = false` in `losos.serviceMachines` is run by
-its systemd unit, `losos-service-machine-<name>`
-(`nixos/modules/service-machine-qemu.nix`). It is for a machine with no network
-card and no disk. sys-portal is the only one.
+A service machine, one of `losos.serviceMachines`, is run by its systemd unit,
+`losos-service-machine-<name>` (`nixos/modules/service-machine-unit.nix`):
+sys-net, sys-files, sys-shares, sys-portal, sys-vpn, sys-usb, sys-bluetooth, the
+Tor gateway and the eID machine. A [disposable machine](peripherals.md) is an
+instance of a template unit, `losos-disposable-<kind>@<vsock address>`.
 
 - QEMU runs as a user that only this machine has, `losos-vm-<name>`, with no
-  capabilities, no network and no sight of a home. It can't write outside its
-  own `/tmp`. Every other machine's QEMU shares `qemu-libvirtd`.
-- Of the devices, it can open only `/dev/kvm`. systemd opens
-  `/dev/vhost-vsock` for it, so the unit is the only way to a vsock address. The
-  kernel gives an address to one machine at a time.
+  capabilities and no sight of a home. It can write only to its own `/tmp`, its
+  state disk in `/var/lib/losos-service-machines/<name>`, and a folder it is
+  told it may write, which only sys-bluetooth has.
+- Of the devices, it can open `/dev/kvm`. systemd opens `/dev/vhost-vsock` for
+  it, so the unit is the only way to a vsock address. The kernel gives an
+  address to one machine at a time.
+- A network card is a tap device, `vnet-<number>`, that root makes, puts on its
+  bridge and gives to the machine's user (`service-machine-card.nix`). QEMU
+  itself can make no network connection. A machine without a card has no
+  network at all.
+- PCI devices leave the host through `losos-passthrough`. The machine's user is
+  given the file of their IOMMU group, and nothing else of `/dev/vfio`.
 - Before QEMU starts, root puts the machine's definition in
   `/run/losos-machines`, and removes it once QEMU has ended, also when it was
   killed. The definition is written the way libvirt writes one.
-- There is no QMP or monitor socket, so nothing can change the machine while it
-  runs. Stopping the unit ends QEMU at once.
-- A folder the machine may write comes from virtiofsd, over a socket that only
-  `losos-vm-<name>` may open. For sys-portal, virtiofsd runs as the person.
+- QEMU's monitor is a socket in `/run/losos-vm/<name>`, which only root and that
+  QEMU reach. `losos-vm` (`src/losos-vm`) uses it to ask the machine to shut
+  down, and to plug in network cards and USB devices. It opens a USB device and
+  hands it to QEMU open, so QEMU needs no right to it.
+- A folder the machine may write as a person comes from virtiofsd, over a socket
+  that only `losos-vm-<name>` may open. For sys-portal, virtiofsd runs as the
+  person.
+- What a machine says on its console is in its unit's journal.
+
+Stopping the unit asks the machine to shut down and ends QEMU after half a
+minute. A machine the host can't do without, sys-net, is started again whenever
+its QEMU ends.
 
 The host's services ask one Rust crate, `losos-machines` from
 `losos-project/common`, which machine is calling. It looks in
 `/run/losos-machines` and in libvirt. When both name a machine for one address,
 or libvirt can't be asked, it names none, and the caller is refused.
 
-`nixos/tests/unit-machine.nix` tests all of this but what sys-portal does once
-it is up, which `nixos/tests/portal-machine.nix` tests.
+`nixos/tests/unit-machine.nix` and `nixos/tests/qemu-user.nix` test how QEMU is
+confined, and that each machine can read the folders it is given.
 
 ## Machines
 
