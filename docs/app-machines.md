@@ -1,17 +1,30 @@
 # App machines
 
-An app from Flathub or FlatPark is someone else's code. So on a PC each one runs in a
-machine of its own: a [libkrun](https://github.com/containers/libkrun)
-machine that starts when the app is opened and ends when the app does. It
-has no disk image, no firmware and no login, and libvirt has no part in it.
+A Flatpak app opens [without a machine](flatpak-apps.md), under Flatpak's
+own sandbox. An app you trust less can have a machine of its own around that:
+a [libkrun](https://github.com/containers/libkrun) machine that starts when
+the app is opened and ends when the app does. It has no disk image, no
+firmware and no login, and libvirt has no part in it.
+
+| To open | Run |
+| --- | --- |
+| an app in a machine from now on | `flatpak override --user --env=LOSOS_APP_MACHINE=1 <app>` |
+| every app in a machine | the same without `<app>` |
+| an app in a machine this once | `flatpak run --machine <app>` |
+| it without one again | `flatpak override --user --env=LOSOS_APP_MACHINE=0 <app>` |
+
+With a machine, an app that breaks out of Flatpak's sandbox finds a kernel
+that is not your computer's. Without one, it finds your computer's own. A
+machine costs time at each start and memory, and
+[some features](#what-differs-from-flatpak-on-the-host).
 
 `losos-app-machine` (`src/losos-app-machine`) makes these machines, and
 `nixos/modules/flatpak-apps.nix` puts it in the image.
 
 ## How an app opens
 
-Flatpak and its apps are installed on the host, but no app's code runs
-there. The image's `flatpak` command is `losos-app-machine`'s. Flatpak writes that command
+Flatpak and its apps are installed on the host, but no code of an app with a
+machine runs there. The image's `flatpak` command is `losos-app-machine`'s. Flatpak writes that command
 into every launcher it makes, so the app grid, the terminal, D-Bus and other
 programs all open an app the same way:
 
@@ -30,35 +43,6 @@ In a terminal, `flatpak run` is the app's: it gets a terminal of the same
 size, or pipes when its input and output are pipes, and its exit status comes
 back. Ctrl-C reaches it, and the machine ends when `flatpak` does, whatever
 ends that: a signal, or logging out.
-
-## Apps that wait for you
-
-A machine, its kernel and the app take about two seconds to the first window.
-So the desktop opens the Flatpak apps you used last ahead of time, up to four
-of them, one at a time and only while the computer has memory to spare:
-
-1. After you sign in, and again some seconds after you close an app, the
-   desktop runs `flatpak run --ready <app>`. The app starts as always, but
-   the compositor keeps its window to itself.
-2. Once the app has drawn, the desktop freezes its control group: the
-   launcher, waypipe, the bus proxy and the machine with its processors. It
-   takes memory then and no processor time.
-3. When you open the app, the desktop lets it go on and shows the window that
-   is drawn already.
-
-An app does nothing on the network before you open it. With `--ready`, the
-launcher stops `pasta`, which all of the machine's traffic goes through, and
-only then lets the app start. The desktop connects to
-`$XDG_RUNTIME_DIR/losos-app-machine/waiting/<app>` when it shows the app, and
-the launcher has `pasta` go on. What the app sent by then waits in the
-machine, so an app that needs a server shows itself first and loads after.
-
-The one that waits is thrown away and the app starts anew if it was updated
-or its permissions changed since, or if it is opened another way: with a file,
-with arguments or from a terminal. The desktop ends the ones that wait when
-memory runs short, in low power mode, and when Settings › Desktop › Quick
-apps is off. It also has none if Settings › Privacy does not remember what
-you use, for it goes by the list in `~/.local/state/derisk/used-apps`.
 
 ## What the app reaches
 
@@ -112,7 +96,7 @@ server gives whoever connects much more: it loads modules, which make files
 and open network ports as the person, writes a stream to any file the
 stream's properties name, and tells of every other program's streams and
 records them. Their own programs need it so, a USB sound card's machine
-among them, so apps' machines have a second one.
+among them, so Flatpak apps have a second one, with a machine or without.
 
 `losos-app-machine-sound.service` is another `pipewire-pulse`, listening at
 `losos-app-machine/sound` in the person's runtime folder and playing to the
@@ -171,7 +155,8 @@ reaches the same two. So this is what the card adds, and no more:
 ## What differs from Flatpak on the host
 
 - **Your home.** An app that Flatpak lets into your home folder finds an
-  empty one there, kept in `~/.local/share/losos-app-machine/<app>`. Your own
+  empty one there, kept in `~/.local/share/losos-app-machine/<app>`. The app has another when it runs
+  without a machine. Your own
   files reach it through a file dialog or by opening them with it.
 - **The session bus.** Of the services an app's permissions name, it gets
   notifications, the tray, and keeping the screen on. The others stay out of
@@ -235,7 +220,8 @@ an app's window took longer to open the more memory its machine could have.
 ## KVM
 
 libkrun has no emulation. Without `/dev/kvm`, because the processor has no
-virtualisation or the firmware has it off, an app does not open.
+virtualisation or the firmware has it off, an app that is to have a machine
+does not open.
 
 ## From the Flatpak machine
 
@@ -269,7 +255,7 @@ have Flathub disabled, that is all of them, and they come once you enable it.
 opens it from its launcher. It tries the window, over Wayland and over X11,
 the clipboard, a file dialog, sound and the network, and checks what the app
 may not reach. A small app then tries pipes, a terminal and a launcher that
-is killed.
+is killed. All of that is tried both in a machine and without one.
 `.github/workflows/app-machines.yml` runs it on a runner with KVM.
 `nixos/tests/flatpak-apps.nix` opens an app the way the image does, and
 `nixos/tests/flatpak-leave-machine.nix` moves apps out of a stand-in for the
