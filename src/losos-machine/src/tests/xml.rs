@@ -1,9 +1,8 @@
 use crate::{
     Definition, DiskFormat, Firmware, Label, Media, Names, Source, Spec, System, Template,
-    VolumeXml,
 };
 
-fn template(firmware: Firmware) -> Template {
+pub fn template(firmware: Firmware) -> Template {
     Template {
         name: "losos-guest".into(),
         digest: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
@@ -15,7 +14,7 @@ fn template(firmware: Firmware) -> Template {
     }
 }
 
-fn spec(arch: &str, kvm: bool, source: Source) -> Spec {
+pub fn spec(arch: &str, kvm: bool, source: Source) -> Spec {
     Spec {
         name: "work".into(),
         label: Label::Blue,
@@ -29,7 +28,7 @@ fn spec(arch: &str, kvm: bool, source: Source) -> Spec {
     }
 }
 
-fn cd(name: &str) -> Media {
+pub fn cd(name: &str) -> Media {
     Media {
         name: name.into(),
         digest: "ab".repeat(32),
@@ -38,7 +37,7 @@ fn cd(name: &str) -> Media {
     }
 }
 
-fn render(spec: &Spec) -> miette::Result<String> {
+pub fn render(spec: &Spec) -> miette::Result<String> {
     Definition {
         spec,
         disk: &Names::disk(&spec.name),
@@ -79,6 +78,7 @@ fn the_definition_carries_the_label_vsock_and_agent() {
         "<type arch='x86_64' machine='q35'>hvm</type>",
         "<cpu mode='host-passthrough'/>",
         "<source pool='default' volume='pm-machine-work.qcow2'/>",
+        "volume='pm-template-losos-guest-0123456789abcdef.qcow2'/>",
         "<source network='default'/>",
         "name='org.qemu.guest_agent.0'",
         "<cid auto='yes'/>",
@@ -157,16 +157,4 @@ fn an_installer_needs_a_cd() {
         media: vec![],
     };
     assert!(render(&spec("x86_64", true, none)).is_err());
-}
-
-#[test]
-fn volumes_are_described_for_libvirt() {
-    let plain = VolumeXml::plain("a&b", 1024, DiskFormat::Raw);
-    assert!(plain.contains("<name>a&amp;b</name>"));
-    assert!(plain.contains("<capacity unit='bytes'>1024</capacity>"));
-    assert!(plain.contains("<format type='raw'/>"));
-    let layer = VolumeXml::layer("d.qcow2", 99, "/var/lib/t.qcow2", DiskFormat::Qcow2);
-    assert!(layer.contains("<path>/var/lib/t.qcow2</path>"));
-    assert!(layer.contains("<backingStore>"));
-    roxmltree::Document::parse(&layer).unwrap();
 }
