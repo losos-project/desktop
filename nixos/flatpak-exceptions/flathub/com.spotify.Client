@@ -1,0 +1,3 @@
+# Version 1.2.95 closes as it starts with the allocator, and says no reason.
+[Context]
+unset-environment=LD_PRELOAD;
