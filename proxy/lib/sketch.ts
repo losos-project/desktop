@@ -1,6 +1,6 @@
 // A HyperLogLog: how many different ids were added, to within about 1%, from
-// which no id can be read back. Kept here and not only in the store, so that
-// the service has the counts while the store does not.
+// which no id can be read back. Kept here and not only in the stores, so that
+// the service has the counts while they do not.
 
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 

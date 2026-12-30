@@ -72,18 +72,36 @@ shows its count, when CI's Actions variable `LOSOS_PING_URL` is
 minutes without a request, and the next answer takes about a minute;
 `losos-ping` retries for longer than that.
 
-The proxy holds the counts in memory. Every minute, and when Render stops it,
-it saves them to a Render Key Value store, whose address `render.yaml` gives
-it as `REDIS_URL`, and it reads them back when it starts. Saving merges both
-ways, so a store that was restarted gets its counts back from the proxy.
-Counts are lost only if the store is restarted while the proxy sleeps.
-Everyone still active is then counted again at their next daily ping, so the
-numbers can be too low for a while, never too high.
+The proxy holds the counts in memory and saves them in two places. Saving
+merges both ways, so a place that lost its data gets it back from the proxy.
 
-The store is a free one, in memory only, that belongs to another project. The
-proxy puts `losos:` before the name of every key and touches no other. The
-counts take at most about 250 KB of it, months for 100 days and days for 3.
-Without a store the proxy counts all the same, and a restart begins at zero.
+- **The cache** is a Render Key Value store, at the address `render.yaml` gives
+  the proxy as `REDIS_URL`. The proxy saves to it every minute and when Render
+  stops it, and reads the counts back from it when it starts. It is a free
+  store, in memory only, that belongs to another project. The proxy puts
+  `losos:` before the name of every key and touches no other. The counts take
+  at most about 250 KB of it, months for 100 days and days for 3.
+- **The database** is a Postgres at [Neon](https://neon.com), the project
+  `losos-desktop` in Frankfurt, at the address in `DATABASE_URL`. The proxy
+  asks it at most once an hour, and once more when it stops after counting
+  someone. The free plan gives a database 400 hours of running a month, and one
+  that was asked something runs for five minutes.
+
+The table `counts` that `proxy/schema.sql` creates has a row for each count,
+with the number of people and the HyperLogLog. The HyperLogLog is cleared the
+first time the database is asked after those 100 or 3 days. The number stays,
+so the table is also the history of how many people used LosOS on each day and
+in each month:
+
+```sql
+select name, people from counts order by name;
+```
+
+The proxy signs in as `losos_proxy`, a role that can read, add and change rows
+but not delete them. `DATABASE_URL` holds its password, so it is set on the
+service in Render and `render.yaml` has only its name. With one of the two
+places down, the proxy goes on with the other. With neither, it counts all the
+same, and a restart begins at zero.
 
 `PING_KEY` is a long random secret, which Render generates when it creates the
 service. The proxy counts each id keyed with it. Without it, the

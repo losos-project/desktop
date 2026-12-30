@@ -81,7 +81,7 @@ Six things are set up once, outside the repository:
    ping and build cache routes. All free services of a Render workspace share
    750 hours a month, and a sleeping one uses none.
    [Setting up the count](choice-screens.md#setting-up-the-count) has the
-   store for the pings.
+   cache and the database for the pings.
 2. **GHCR.** Make the `desktop/nix-cache`, `desktop/images` and
    `desktop/losos-ccache` packages public once CI has created them.
    Or give the proxy a read-only token as `GHCR_TOKEN`, with its owner's
