@@ -12,10 +12,12 @@ impl Program {
     fn run(arguments: &[&str]) -> Result<Outcome, String> {
         match arguments {
             ["task", brief, name, text, limit] => Task::read(brief, name, text, limit)?.compose(),
-            ["patch", repository] => Ok(Patch::staged(repository)?.outcome()),
+            ["patch", repository, only @ ..] => {
+                Ok(Patch::staged(repository)?.within(only).outcome())
+            }
             _ => Err(
                 "usage: agent-guard task <brief> <name> <text> <limit>\n       \
-                      agent-guard patch <repository>"
+                      agent-guard patch <repository> [<folder>...]"
                     .into(),
             ),
         }

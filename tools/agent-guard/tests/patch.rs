@@ -89,6 +89,7 @@ fn what_only_people_change_is_refused() {
         ("nixos/pkgs/flatpak/runtime.nix", "a sandbox"),
         ("nixos/modules/allocator.nix", "a sandbox"),
         ("nixos/patches/flatpak-sandbox.patch", "a sandbox"),
+        ("nixos/flatpak-exceptions/org.example.Paint", "a sandbox"),
         ("src/.gitattributes", "developers' tools"),
         ("CLAUDE.md", "developers' tools"),
         ("Cargo.lock", "a pinned source"),
@@ -144,4 +145,31 @@ fn code_that_is_not_what_it_looks_like_is_refused() {
         repository.reasons(),
         ["it adds characters that no screen shows"]
     );
+}
+
+#[test]
+fn a_task_can_be_about_some_folders_alone() {
+    let repository = Repository::new("only");
+    let only = ["src/losos-app-machine/src/", "nixos/flatpak-exceptions/"];
+    let outcome = |path: &str| {
+        repository.write(path, "changed\n");
+        repository.git(&["add", "--all"]);
+        let patch = Patch::staged(repository.0.to_str().unwrap()).unwrap();
+        std::fs::remove_file(repository.0.join(path)).unwrap();
+        patch.within(&only).outcome()
+    };
+    for path in [
+        "src/losos-app-machine/src/x11.rs",
+        "nixos/flatpak-exceptions/org.example.Paint",
+    ] {
+        assert_eq!(outcome(path), Outcome::Passed(format!("{path}\n")));
+    }
+    // Its sandbox is still for people, and so is the rest of the tree.
+    for path in [
+        "src/losos-app-machine/src/walls.rs",
+        "src/losos-portal/src/main.rs",
+        "nixos/modules/flatpak-sandbox.nix",
+    ] {
+        assert!(matches!(outcome(path), Outcome::Refused(_)), "{path}");
+    }
 }

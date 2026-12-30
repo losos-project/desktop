@@ -15,7 +15,7 @@ pub enum Outcome {
 
 impl Outcome {
     /// 3 is a refusal, apart from the 1 of a check that could not be made.
-    #[must_use]
+    #[must_use = "it says whether there is a next step"]
     pub fn code(&self) -> ExitCode {
         match self {
             Self::Passed(_) => ExitCode::SUCCESS,
