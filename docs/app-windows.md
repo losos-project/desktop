@@ -6,7 +6,7 @@ windows opens as a window of its own here, beside the desktop's own. The
 guest can be macOS in a machine or a Mac on the same network, or Windows in a
 machine. All it needs is an app server that speaks the protocol below.
 
-It is five Rust crates in `src/app-windows`:
+Its Rust crates are in `src/app-windows`:
 
 | | |
 | --- | --- |
@@ -15,6 +15,7 @@ It is five Rust crates in `src/app-windows`:
 | `server` | `macos-app-server`, which runs inside macOS |
 | `windows-server` | `windows-app-server`, which runs inside Windows |
 | `client` | `app-windows`, which runs here and is in the image |
+| `ffmpeg` | the client's calls to FFmpeg, and nothing else |
 
 ## What happens on the guest
 

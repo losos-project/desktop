@@ -86,6 +86,7 @@ let
   others = [
     "app-server-core"
     "app-windows-entries"
+    "app-windows-ffmpeg"
     "app-windows-protocol"
     "losos-windows-installer"
     "macos-app-server"

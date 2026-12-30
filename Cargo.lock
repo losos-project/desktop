@@ -287,12 +287,11 @@ name = "app-windows"
 version = "0.1.0"
 dependencies = [
  "app-windows-entries",
+ "app-windows-ffmpeg",
  "app-windows-protocol",
  "base64 0.23.1",
- "bindgen 0.73.2",
  "crossbeam-channel",
  "num-traits",
- "pkg-config",
  "png 0.18.1",
  "serde",
  "serde_json",
@@ -305,6 +304,15 @@ version = "0.1.0"
 dependencies = [
  "app-windows-protocol",
  "base64 0.23.1",
+]
+
+[[package]]
+name = "app-windows-ffmpeg"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bindgen 0.73.2",
+ "pkg-config",
 ]
 
 [[package]]
