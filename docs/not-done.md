@@ -121,6 +121,8 @@ working part.
   Mesa llvmpipe under the existing EGL/GBM path ([rendering](rendering.md)),
   and no real card has run it yet; the VM tests are llvmpipe all the way. Apps
   drawing on the card meanwhile have run only with QEMU's virtual 3D card.
+  With NVIDIA's own OpenGL, that an app switched off in Settings > Graphics
+  card stays off it is untried, and so is that the desktop's own windows do.
   X11 apps run through xwayland-satellite, a user unit started with the session. It has served an X11 client under headless weston,
   not yet under derisk's compositor.
 - Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
@@ -311,8 +313,9 @@ working part.
 - [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
   The setup and rootless Podman ran, but dockur's Windows needs
   KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
-  Windows runner, not yet inside a dockur Windows. With no GPU, Windows draws
-  apps and encodes H.264 in software. USB passthrough is not offered, the
+  Windows runner, not yet inside a dockur Windows. Windows draws apps and
+  encodes H.264 on the processor, on every PC: no driver for QEMU's virtual 3D
+  card that Microsoft has signed exists. USB passthrough is not offered, the
   pointer is always the arrow, and only text crosses the clipboard. Apps that
   draw their own menus (browsers, Office, Store apps) have none to show in the
   global menu. Windows is not activated.

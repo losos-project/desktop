@@ -38,6 +38,7 @@
   losos-container-close,
   losos-container-download,
   losos-container-pull,
+  macos-app-support-card,
   podman-compose,
   puredarwin,
   systemd,
@@ -69,6 +70,7 @@ let
       libnotify
       losos-container-download
       losos-container-pull
+      macos-app-support-card
       podman-compose
       puredarwin
       systemd
@@ -100,12 +102,16 @@ let
       choose
       puredarwin
       losos-container-close
+      macos-app-support-card
       # Podman comes from the image's PATH, as above.
       podman-compose
     ];
     text = ''
       # Before anything that may start its container.
-      [[ ''${1:-} =~ ^(status|stop|screen)$ ]] || losos-container-close macos-app-support macOS || true
+      if ! [[ ''${1:-} =~ ^(status|stop|screen)$ ]]; then
+        losos-container-close macos-app-support macOS || true
+        macos-app-support-card || true
+      fi
       case ''${1:-} in
         choose) macos-app-support-choose forget && exec losos-app-support macos setup ;;
         status | setup | start | stop | screen) exec losos-app-support macos "$1" ;;

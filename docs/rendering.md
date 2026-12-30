@@ -41,6 +41,27 @@ the part that changed to memory, and the processor draws it into the desktop.
 An app that draws faster than the screen has at most two frames copied for
 each one the desktop draws, so it can't slow the other windows down.
 
+Every app does this until you switch it off for that app in **Settings >
+Graphics card**, which lists them all. The app then draws on the processor
+from its next start. How that is done depends on the app:
+
+| App | Switched off, it |
+| --- | --- |
+| derisk's own and installed programs | starts with the variables that have OpenGL and Vulkan take Mesa's software drivers |
+| Flatpak apps | loses `devices=dri` in Flatpak's own overrides, as with **GPU acceleration** in Settings > Privacy |
+| Android | has its whole Pixel [drawn by SwiftShader](android-apps.md#the-gpu) |
+| macOS | has its whole machine [made again without the card](macos-apps.md#graphics), once it is stopped |
+
+[Windows apps](windows-apps.md#windows-apps) draw on the processor either
+way, because Windows has no driver for the card yet.
+
+The switches of the first row work when the desktop starts the app. One that
+is started from a terminal, or by another program, draws with the card.
+
+The switches are in derisk's settings file as `graphics.off`, a list of app
+IDs. `losos-draws-with-card org.derisk.android` asks it for one, and fails
+when that app is to draw on the processor.
+
 A card without a 3D engine, such as a virtual machine's plain display, leaves
 the apps shared memory and Mesa's software drivers. A card that a virtual
 machine has been given is not the desktop's any more: apps draw with the other.
@@ -69,18 +90,14 @@ the bare seat no longer does, so what the screen copy saves is shown by
 telling the nested run to treat its buffers as two frames old: a moving
 pointer over the apps then took 0.7 cores of the machine instead of 1.3.
 
-## Drawing with the card
+## The desktop never takes the card
 
-Turn **Settings > Power > Draw the desktop with it** on to use the graphics
-card for your own session. It takes effect at the next sign-in. The setting
-is yours; the login screen has no settings of its own and follows the system's:
-
-```nix
-losos.desktop.gpuRendering = true;
-```
-
-sets it for everyone, the login screen included. `MCSAPI_RENDERER=gpu` in
-the compositor's environment does the same for one run.
+No setting moves the desktop to the graphics card. What derisk draws of its
+own is all drawn on the processor: the windows' frames, the bar, the overview,
+Skydive, the dialogs, and the login, lock and setup screens. Those that are
+programs of their own start with the variables that name Mesa's software
+drivers. Those that the compositor draws load Mesa's lavapipe before the first
+of them appears.
 
 If Mesa has no llvmpipe, or the card's display will not take what it draws,
 the compositor logs why and draws on the card itself. The log says what drew:

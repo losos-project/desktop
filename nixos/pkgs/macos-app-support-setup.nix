@@ -10,6 +10,7 @@
   libnotify,
   losos-container-download,
   losos-container-pull,
+  macos-app-support-card,
   podman-compose,
   puredarwin,
   systemd,
@@ -31,6 +32,7 @@ writeShellApplication {
     libnotify
     losos-app-support
     losos-container-pull
+    macos-app-support-card
     puredarwin
     share
     systemd
@@ -94,15 +96,9 @@ writeShellApplication {
       cores=$(( $(nproc) / 2 ))
       cores=$(( cores < 2 ? 2 : cores > 8 ? 8 : cores ))
 
-      # Reims vGPU where this PC has a render node for it: Metal inside
-      # macOS drawn by this GPU through Vulkan. Without one, QEMU's
-      # VMware adapter, drawn in software.
-      gpu=N
+      gpu=$(macos-app-support-card wanted)
       devices='[]'
-      if [ -e /dev/dri ]; then
-        gpu=Y
-        devices='["/dev/dri"]'
-      fi
+      [ "$gpu" = N ] || devices='["/dev/dri"]'
 
       jq \
         --arg memory "''${memory}G" --arg cores "$cores" --arg gpu "$gpu" \

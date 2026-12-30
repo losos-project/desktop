@@ -127,10 +127,14 @@ Xwayland's. So the Pixel's unit starts after `xwayland-satellite`, which
 puts `DISPLAY` into the user manager's environment. The unit's log says
 which mode it chose:
 
-- `-gpu host`, the GPU, when the PC has a render node in `/dev/dri` and
-  Xwayland is running;
+- `-gpu host`, the GPU, when the PC has a render node in `/dev/dri`,
+  Xwayland is running, and Android is on in **Settings > Graphics card**, as
+  it is at first;
 - `-gpu swiftshader_indirect`, the emulator's SwiftShader on the processor,
-  when either is missing.
+  when one of these is missing.
+
+The switch stands for the whole Pixel, not for one of its apps, and holds from
+the Pixel's next start.
 
 If the emulator dies on the GPU before Android has started, which happens
 when gfxstream gets no OpenGL context from the driver, the Pixel is started
