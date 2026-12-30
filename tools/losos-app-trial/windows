@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# The LosOS app (dasmatus/losos) in the Windows that tools/ci-windows-install
+# has set up here: opened from its Start menu entry in a window of its own, then
+# once more as a file that a person opens with Windows.
+#
+#   tools/losos-app-trial/windows EXE OUT
+set -euo pipefail
+
+exe=$(realpath "$1")
+out=$(realpath -m "$2")
+here=$(dirname "$(realpath "$0")")
+cd "$here/../.."
+mkdir -p "$out"
+share=$HOME/.local/state/windows-app-support/losos-app
+
+pkgs=.#legacyPackages.x86_64-linux
+PATH=$(nix build --no-link --print-out-paths "$pkgs.app-windows^out" "$pkgs.podman^out" | sed 's|$|/bin|' | paste -sd:):$PATH
+rm -rf "$share"
+mkdir -p "$share"
+install -m 0644 "$exe" "$share/LosOS.exe"
+install -m 0644 "$here/install.cmd" "$share/"
+
+windows() {
+  app-windows --server 127.0.0.1:7181 --token-file "${XDG_CONFIG_HOME:-$HOME/.config}/app-windows/windows/token" \
+    --prefix windows --name Windows --software "$@"
+}
+press() {
+  local key
+  for key in "$@"; do echo "sendkey $key"; done |
+    timeout 60 podman exec -i Windows sh -c 'while read -r line; do echo "$line"; sleep 0.1; done | nc -q 1 -w 2 -U /run/shm/monitor.sock' > /dev/null
+}
+type_keys() {
+  local text=$1 keys=() i c
+  for ((i = 0; i < ${#text}; i++)); do
+    c=${text:i:1}
+    case $c in
+      ' ') keys+=(spc) ;;
+      '.') keys+=(dot) ;;
+      '-') keys+=(minus) ;;
+      '/') keys+=(slash) ;;
+      "\\") keys+=(backslash) ;;
+      *) keys+=("$c") ;;
+    esac
+  done
+  press "${keys[@]}"
+}
+picture() {
+  # shellcheck disable=SC2016 # the container's shell reads it
+  timeout 30 podman exec Windows sh -c '
+    shot=/run/shm/losos-app.png
+    rm -f "$shot"
+    echo "screendump $shot -f png" | nc -q 1 -w 1 -U /run/shm/monitor.sock > /dev/null
+    cat "$shot"' > "$out/screen-$1.png" || true
+}
+
+echo "Putting the app into Windows' Start menu"
+for try in 1 2 3; do
+  press esc meta_l-r
+  sleep 5
+  type_keys 'cmd /c \\host.lan\data\.local\state\windows-app-support\losos-app\install.cmd'
+  press ret
+  for _ in $(seq 10); do
+    sleep 15
+    windows apps > "$out/apps.txt" || true
+    ! grep -qE $'\tLosOS$' "$out/apps.txt" || break 2
+  done
+  echo "Not there after try $try"
+  picture "try-$try"
+done
+cp "$share/webview.txt" "$out/" || true
+id=$(awk -F '\t' '$2 == "LosOS" { print $1; exit }' "$out/apps.txt")
+[ -n "$id" ] || { echo "::error::the app is not in Windows' Start menu"; exit 1; }
+
+status=0
+echo "Opening $id"
+cat > "$out/steps" <<END
+launch $id
+window $id 120
+wait 15000
+shot opened
+click 220 197
+wait 1000
+text https://losos.dasmat.us
+wait 2000
+shot typed
+END
+windows record "$out/steps" "$out/start-menu" || { echo "::error::the app did not go through its steps"; status=1; }
+picture windows-own-screen
+rm -f "$out/start-menu/session.rec"
+
+# What its entry in the app grid runs, on a desktop without a screen.
+echo "Showing its window on a desktop here"
+desktop=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#sway^out nixpkgs#grim^out nixpkgs#mesa^out nixpkgs#dejavu_fonts^out)
+PATH=$(echo "$desktop" | sed 's|$|/bin|' | paste -sd:):$PATH
+cat > "$out/sway.conf" <<END
+output HEADLESS-1 resolution 1280x900
+output HEADLESS-1 background #6d8fb3 solid_color
+for_window [app_id=".*"] floating enable
+END
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+sway --config "$out/sway.conf" > "$out/sway.txt" 2>&1 &
+sway=$!
+for _ in $(seq 30); do
+  display=$(basename "$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'wayland-*' ! -name '*.lock' | head -1)")
+  [ -z "$display" ] || break
+  sleep 1
+done
+export WAYLAND_DISPLAY=$display
+timeout 90 app-windows --server 127.0.0.1:7181 --token-file "${XDG_CONFIG_HOME:-$HOME/.config}/app-windows/windows/token" \
+  --prefix windows --name Windows --software open "$id" > "$out/open.txt" 2>&1 &
+open=$!
+for n in 1 2 3; do
+  sleep 20
+  grim "$out/desktop-$n.png" || status=1
+done
+SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*' | head -1) swaymsg -t get_tree > "$out/tree.json.txt" || true
+kill "$open" "$sway" 2> /dev/null || true
+cat "$out/open.txt"
+exit "$status"
