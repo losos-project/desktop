@@ -1,8 +1,8 @@
 diff --git a/src/init_blob/init/init.c b/src/init_blob/init/init.c
-index 1d61ae8..a4c2d1e 100644
+index 1d61ae8..985be6e 100644
 --- a/src/init_blob/init/init.c
 +++ b/src/init_blob/init/init.c
-@@ -1104,8 +1104,80 @@ int reopen_fd(int fd, char *path, int flags)
+@@ -1104,8 +1104,95 @@ int reopen_fd(int fd, char *path, int flags)
      return 0;
  }
  
@@ -76,8 +76,23 @@ index 1d61ae8..a4c2d1e 100644
 +    unsetenv("KRUN_PIPES");
 +}
 +
++// A machine that starts fast runs this before its kernel has a console, and
++// then without input or outputs. The first port opened would get an output's
++// number, and be closed again to make room for itself.
++static void open_missing()
++{
++    int fd;
++    do {
++        fd = open("/dev/null", O_RDWR);
++    } while (fd >= 0 && fd <= STDERR_FILENO);
++    if (fd >= 0) {
++        close(fd);
++    }
++}
++
  int setup_redirects()
  {
++    open_missing();
 +    wait_for_ports();
 +
      DIR *ports_dir = opendir("/sys/class/virtio-ports");
