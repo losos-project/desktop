@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use losos_filesd::{mount_name, mount_options, volume_line, Share, Volume, MEDIA, VOLUMES};
+use losos_filesd::{mount_name, Share, Volume, VolumeList, MEDIA, VOLUMES};
 use tracing::{info, warn};
 
+use super::way::Way;
 use crate::devices::{probe, size_of};
 use crate::network_shares::mount_share;
-use crate::run;
 
 /// A volume or a share that is mounted, under its name in the media folder.
 pub(super) struct Mounted {
@@ -37,35 +37,52 @@ impl Mounted {
 
     /// Mounts the volume on `device` if it holds files, under a name that is
     /// not one of those `taken`.
-    pub(super) fn volume(device: &str, taken: &[String]) -> Option<Self> {
-        let volume = probe(device)?;
-        let Some((fstype, options)) = mount_options(&volume.fstype) else {
+    ///
+    /// # Errors
+    /// The volume, when it could not be mounted.
+    pub(super) fn volume(device: &str, taken: &[String]) -> Result<Option<Self>, Volume> {
+        let Some(volume) = probe(device) else {
+            return Ok(None);
+        };
+        let Some(way) = Way::of(&volume) else {
             info!(device, fstype = volume.fstype, "not files; left alone");
-            return None;
+            return Ok(None);
         };
         let name = mount_name(&volume, taken);
         let path = Path::new(MEDIA).join(&name);
         let _ = std::fs::create_dir_all(&path);
-        let dev = format!("/dev/{device}");
-        let target = path.to_string_lossy();
-        if !run("mount", &["-t", fstype, "-o", options, &dev, &target]) {
-            warn!(device, fstype, "cannot mount");
+        let Some(read_only) = way.mount(&path) else {
+            warn!(device, fstype = volume.fstype, "cannot mount");
             let _ = std::fs::remove_dir(&path);
-            return None;
-        }
-        info!(device, name, fstype, "mounted");
-        Some(Self { name, volume })
+            return Err(volume);
+        };
+        info!(device, name, fstype = volume.fstype, read_only, "mounted");
+        Ok(Some(Self { name, volume }))
+    }
+
+    /// What the drive that has `device` calls itself: the serial of the USB
+    /// device it is, empty for a drive that is none or has none.
+    fn serial(device: &str) -> String {
+        let sys = std::fs::canonicalize(format!("/sys/class/block/{device}")).unwrap_or_default();
+        sys.ancestors()
+            .find(|dir| dir.join("idVendor").exists())
+            .and_then(|usb| std::fs::read_to_string(usb.join("serial")).ok())
+            .map_or_else(String::new, |serial| serial.trim().to_owned())
     }
 }
 
-/// Writes the list of volumes, which the host asks for.
-pub(super) fn write_volumes(mounted: &BTreeMap<String, Mounted>) {
-    let text: String = mounted
-        .values()
-        .map(|m| volume_line(&m.name, &m.volume, size_of(&m.volume.device)))
-        .collect();
+/// Writes the list of volumes, which the host asks for: those that are
+/// mounted, and those that could not be.
+pub(super) fn write_volumes(mounted: &BTreeMap<String, Mounted>, refused: &[Volume]) {
+    let mut list = VolumeList::default();
+    let named = mounted.values().map(|m| (m.name.as_str(), &m.volume));
+    for (name, volume) in named.chain(refused.iter().map(|volume| ("", volume))) {
+        let device = &volume.device;
+        list.add(name, volume, size_of(device), &Mounted::serial(device));
+    }
     let partial = format!("{VOLUMES}.new");
-    if let Err(e) = std::fs::write(&partial, text).and_then(|()| std::fs::rename(&partial, VOLUMES))
+    if let Err(e) =
+        std::fs::write(&partial, list.text()).and_then(|()| std::fs::rename(&partial, VOLUMES))
     {
         warn!(error = %e, "cannot write the volume list");
     }

@@ -82,6 +82,8 @@ while :; do
   # Another person in front: theirs, not the last one's.
   if [ "$now" != "$user" ]; then
     cleanup
+    # What the last one opened with an administrator's password is closed.
+    if [ -n "$user" ]; then @leave@; fi
     user=$now
   fi
   if [ -n "$user" ] && list=$(losos-vm-call call @list@ 2>/dev/null); then

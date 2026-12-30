@@ -19,6 +19,7 @@ password in [the dialog](sign-in.md#polkit-and-losos-system).
 | Enroll the [Secure Boot](secure-boot.md) key, or take that back | Settings › System | `losos-system start losos-secure-boot-enroll` or `-cancel` |
 | Reserve the graphics card for the [gaming machine](gaming-machine.md) | Terminal | `losos-system start losos-gaming-reserve@…` |
 | Add a [network share](files-machine.md#network-shares), while the machine for them is off | `losos-shares add` | `losos-system start losos-shares-wanted` |
+| Open one of [the PC's own drives](files-machine.md#the-pcs-own-drives) | Files, `losos-files open` | `losos-system start losos-files-drive@…` |
 | Turn on signing in with [the eID](tokens.md) for the first time | `losos-eid-signin` | `losos-system start losos-eid-fetch` |
 | Start, stop, restart or reload any other system unit, [with a few exceptions](system-control.md) | Terminal | `losos-system <verb> <unit>` |
 | Install an update now | Terminal | `losos-system update` |

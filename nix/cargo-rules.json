@@ -1424,7 +1424,7 @@
     },
     "src/losos-filesd/src/volume.rs": {
       "constant": 1,
-      "free-function": 7
+      "free-function": 4
     },
     "src/losos-focus/Cargo.toml": {
       "no-std": 1

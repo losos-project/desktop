@@ -9,6 +9,8 @@
 #  - USB drives reach it over USB/IP from the peripherals' router
 #    (peripherals.nix), whose receiver runs there; SD card readers, PCI
 #    class 0x0805, are handed to it whole at boot.
+#  - The PC's other drives, and cards in a reader it keeps, are handed to it
+#    one partition at a time (files-drives.nix).
 #  - losos-filesd (src/losos-filesd) is its PID 1: it mounts each
 #    filesystem it is given and serves it, on request, as SFTP over vsock.
 #  - On the host, losos-files-host mounts each one for the person at the
@@ -49,24 +51,13 @@ let
     inherit lib pkgs;
     machine = name;
     kind = "files";
+    leave = "systemctl stop 'losos-files-drive@*.service'";
     extraInputs = [ libvirt ];
-  };
-
-  # `losos-files eject <name>`, for Files and a terminal.
-  filesTool = pkgs.writeShellApplication {
-    name = "losos-files";
-    runtimeInputs = [ pkgs.losos-vm-call ];
-    text = ''
-      case ''${1:-} in
-        list) exec losos-vm-call call files-list ;;
-        eject) [ $# -eq 2 ] && exec losos-vm-call call files-eject "$2" ;;
-      esac
-      echo "usage: losos-files list | eject <name>" >&2
-      exit 2
-    '';
   };
 in
 {
+  imports = [ ./files-drives.nix ];
+
   options.losos.machines.files.idle = lib.mkOption {
     type = lib.types.ints.positive;
     default = 300;
@@ -176,7 +167,5 @@ in
         allow = [ "active-session" ];
       };
     };
-
-    environment.systemPackages = [ filesTool ];
   };
 }

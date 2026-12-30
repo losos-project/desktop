@@ -26,6 +26,9 @@ in
   # off, the machine destroyed and started again; drives copied to
   # and ejected from the files machine (service-machines.nix).
   service-machines = run ./service-machines.nix;
+  # The PC's second disk and an SD card in Files, opened in the files machine
+  # and never mounted by the host (files-drives.nix).
+  files-drives = run (import ./files-drives.nix { inherit common; });
   # No QEMU is root, and the OS's machines still read the host's folders they
   # are handed, and the disks an older LosOS left them (qemu-user.nix).
   qemu-user = run ./qemu-user.nix;
