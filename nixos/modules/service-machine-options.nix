@@ -55,8 +55,8 @@
             type = lib.types.bool;
             default = false;
             description = ''
-              Whether it has a USB controller, for USB devices handed to it
-              while it runs.
+              Whether it has a USB controller, for up to 15 USB devices handed
+              to it while it runs.
             '';
           };
           title = lib.mkOption {
