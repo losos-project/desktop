@@ -38,7 +38,7 @@
 
   with subtest("a red guest cannot poison the IPv6 neighbor cache"):
       target = "2001:db8::2"
-      # libvirt turns IPv6 off on a bridge it has no IPv6 address for.
+      # The bridge has none of its own (machine-networks.nix).
       machine.succeed("sysctl -w net.ipv6.conf.virbr0.disable_ipv6=0")
       machine.succeed(
           f"ip -6 neigh replace {target} lladdr {macs['blue']} nud reachable dev virbr0"

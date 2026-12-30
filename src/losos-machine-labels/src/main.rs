@@ -4,14 +4,14 @@
 //! A red machine, the untrusted one, gets the host's DHCP and DNS and the
 //! internet: not the host, the LAN, a LosOS box or any other machine. Any
 //! other machine reaches the machines with its own label and the LosOS
-//! boxes machine, and not the rest. libvirt runs this as a hook whenever a
-//! machine starts or stops, with the machine's definition, its label in
+//! boxes machine, and not the rest. Each machine's unit runs this as a
+//! hook when it starts or stops, with the machine's definition, its label in
 //! pm's metadata, on stdin.
 //!
 //!     losos-machine-labels load      # load the table, its sets empty
 //!     losos-machine-labels sync      # rebuild it from running machines
 //!     losos-machine-labels refresh-arp # refresh registered ports' DHCP addresses
-//!     losos-machine-labels hook DOMAIN OPERATION ...   # libvirt's qemu hook
+//!     losos-machine-labels hook DOMAIN OPERATION ...   # a machine starts or stops
 
 mod domain;
 mod hook;

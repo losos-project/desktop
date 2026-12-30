@@ -7,7 +7,7 @@
 # PureDarwin's own releases the first time and keeps a disk of their own.
 # `puredarwin` (puredarwin.sh) makes that disk, has puredarwin-predeploy.nix
 # add to it, and runs it in QEMU. Its apps' windows come over vsock and open
-# through waypipe (puredarwin-apps.nix); virt-viewer shows its own screen.
+# through waypipe (puredarwin-apps.nix); remote-viewer shows its own screen.
 {
   writeShellApplication,
   coreutils,
@@ -46,7 +46,7 @@ writeShellApplication {
     passt
     puredarwin-apps
     puredarwin-predeploy
-    # The QEMU libvirt runs, already in the image.
+    # The QEMU every machine runs in, already in the image.
     qemu_kvm
     socat
     systemd

@@ -24,9 +24,8 @@
         ./emulated-guests.nix
         ../modules/network.nix
         ../modules/adblock.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/machine-labels.nix
-        ../modules/machine-keeper.nix
       ];
       nixpkgs.overlays = [
         # Without its patched GTK and Qt, as service-machines.nix has it.
