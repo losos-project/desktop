@@ -3,7 +3,7 @@
 # (network.nix, adblock.nix): the host takes its address and resolver from
 # the LAN's DHCP and resolves names through the ad blocker, which blocks
 # what its list names. losos-machine makes a machine from the template
-# the image ships, the machine boots and takes an address on libvirt's
+# the image ships, the machine boots and takes an address on the machines'
 # network, its user pings the host and past it and NetworkManager finds it
 # online, its guest agent lists its apps, and opening one sends its window
 # to the host over vsock from the address libvirt gave that machine, which
@@ -57,7 +57,7 @@
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
-      # libvirt's dnsmasq passes the machines' queries to the host's
+      # The machines' dnsmasq passes their queries to the host's
       # resolved through /etc/resolv.conf, as on the image, and resolved
       # sends them on through the ad blocker.
       # One name the ad blocker blocks; the daily lists are out of reach.
@@ -91,9 +91,6 @@
       # box answers, and the LAN's box answers from the start. Started by
       # hand here instead, so it does not boot beside `work` under TCG.
       systemd.services.losos-boxes-wake.wantedBy = lib.mkForce [ ];
-
-      # What the relay's account could leave for root to follow.
-      systemd.tmpfiles.rules = [ "L /run/losos-boxes/network.xml - - - - /etc/followed" ];
     };
 
   testScript = lib.concatStringsSep "\n" [
@@ -128,6 +125,13 @@
               time.sleep(1)
           raise Exception(f"{path} {args} did not finish")
 
+      def address_of(name):
+          """The address DHCP gave a machine, by its card's MAC."""
+          mac = f"$({virsh} domiflist {name} | awk '/default/ {{print $5}}')"
+          lease = f'grep -i " {mac} " /var/lib/losos-machine-network/leases | cut -d" " -f3'
+          machine.wait_until_succeeds(f"{lease} | grep -q '^10.139.122.'", timeout=300)
+          return machine.succeed(lease).strip()
+
       start_all()
       machine.wait_for_unit("libvirt-defaults.service")
 
@@ -145,7 +149,7 @@
           machine.succeed("ping -c1 -W10 nmcheck.gnome.org")
           machine.succeed("systemctl start losos-adblock-update.service")
           machine.wait_until_succeeds("getent ahostsv4 ads.example | grep -q '^0.0.0.0'", timeout=60)
-          # NetworkManager leaves libvirt's bridge to libvirt.
+          # NetworkManager leaves the machines' bridge alone.
           machine.succeed("nmcli -t -f DEVICE,STATE device | grep -qx 'virbr0:unmanaged'")
           # network.nix turns mDNS on for every link NetworkManager hands resolved.
           machine.succeed("resolvectl mdns eth1 | grep -q ': yes'")
@@ -155,7 +159,9 @@
           machine.succeed(f"{virsh} pool-info default | grep -E '^State: +running'")
           machine.succeed(f"{virsh} pool-info default | grep -E '^Autostart: +yes'")
           machine.succeed(f"{virsh} net-info default | grep -E '^Active: +yes'")
-          machine.succeed(f"{virsh} net-info default | grep -E '^Autostart: +yes'")
+          # A bridge of LosOS's own, which libvirt only plugs cards into.
+          machine.succeed(f"{virsh} net-dumpxml default | grep -q \"forward mode='bridge'\"")
+          machine.succeed("systemctl is-active losos-bridge-virbr0.service losos-machine-dns.service")
           machine.succeed("bash -lc 'test \"$LIBVIRT_DEFAULT_URI\" = qemu:///system'")
           root_only = "test \"$(stat -c %a:%U /dev/vhost-vsock)\" = 600:root"
           machine.succeed(root_only, "udevadm trigger --settle /dev/vhost-vsock", root_only)

@@ -46,10 +46,10 @@
           f"ip -n {name} link set eth0 up",
           f"ip netns exec {name} dhcp-once",
       )
-      # libvirt keeps the leases itself, not in a file of dnsmasq's.
-      lease = f"virsh net-dhcp-leases default --mac {mac} | grep -o '10[.]139[.]122[.][0-9]*'"
-      machine.wait_until_succeeds(lease, timeout=30)
+      lease = f"grep -i ' {mac} ' /var/lib/losos-machine-network/leases | cut -d' ' -f3"
+      machine.wait_until_succeeds(f"{lease} | grep -q .", timeout=30)
       address = machine.succeed(lease).strip()
+      assert address.startswith('10.139.122.'), address
       machine.wait_until_succeeds(
           f"nft list map bridge losos-machine-labels arp4 | grep -q '\"{port}\" . {mac.lower()} . {address} : accept'",
           timeout=30,

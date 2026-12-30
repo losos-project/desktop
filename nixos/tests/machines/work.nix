@@ -25,7 +25,7 @@
       )
       size = int(in_guest("/run/current-system/sw/bin/df", "--output=size", "-B1G", "/").split()[-1])
       assert size >= 7, f"the root is {size} GiB, so it did not grow into the 8 GiB disk"
-      machine.wait_until_succeeds(f"{virsh} domifaddr work | grep -q 10.139.122.", timeout=300)
+      address_of("work")
 
   with subtest("the machine pings the host and past it, and is online"):
       # As the machine's user, from the login shell its apps get, the way

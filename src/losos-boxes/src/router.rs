@@ -34,7 +34,7 @@ pub(super) fn route() -> Result<()> {
         .into_iter()
         .map(|port| {
             // One socket for both families: the other machines are on
-            // libvirt's IPv4 network, but nothing here depends on it.
+            // the machines' IPv4 network, but nothing here depends on it.
             TcpListener::bind(SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), port))
                 .into_diagnostic()
                 .wrap_err_with(|| format!("cannot listen on port {port}"))
