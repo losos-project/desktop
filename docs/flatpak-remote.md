@@ -89,9 +89,9 @@ Published, from this tree: `org.losos.Danube`. From derisk's tree:
 `org.derisk.Shell` (the session, nested in the host compositor as
 `derisk session` runs anywhere), the core apps (`files`, `settings`,
 `editor`, `viewer`, `calculator`, `monitor`, `store`, `machines`,
-`android`, `windows`, `macos`), `org.derisk.terminal` and
-`org.derisk.agent`. The core apps are one binary, `derisk-gpui`,
-behind a launcher each.
+`android`, `windows`, `macos`, `ios`, `ipados`, `watchos`),
+`org.derisk.terminal` and `org.derisk.agent`. The core apps are one binary,
+`derisk-gpui`, behind a launcher each.
 
 Not Flatpaks, on purpose: the image's daemons (`losos-machine`,
 `losos-netd`, the machine programs), which are the system acting
