@@ -7,7 +7,9 @@ mod act;
 mod archive;
 mod fetch;
 mod firmware;
+mod graphics;
 mod guest_files;
+mod helpers;
 mod installer;
 mod kernel;
 mod licence;
@@ -21,6 +23,7 @@ mod size;
 mod status;
 mod system;
 mod tool;
+mod tv_files;
 mod unit;
 
 use std::process::ExitCode;
@@ -36,7 +39,7 @@ fn main() -> ExitCode {
     };
     let usage = || {
         eprintln!(
-            "usage: apple-systems ios|ipados|watchos \
+            "usage: apple-systems ios|ipados|watchos|tvos|homeview \
              status|setup|start|stop|screen|install FILE|open-url URL"
         );
         ExitCode::from(2)

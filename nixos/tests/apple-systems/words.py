@@ -7,9 +7,9 @@ from PIL import Image, ImageDraw, ImageFont
 WIDTH, HEIGHT = 704, 300
 LINES = [
     (0, 64, "LosOS test program"),
-    (96, 36, "This is not iOS. It is a small Darwin"),
-    (144, 36, "arm64 program of our own, run by the"),
-    (192, 36, "same iOS app support on this PC."),
+    (96, 36, "This is not Apple's. It is a Darwin arm64"),
+    (144, 36, "program of our own, run by the same"),
+    (192, 36, "app support on this PC."),
 ]
 
 picture = Image.new("1", (WIDTH, HEIGHT))

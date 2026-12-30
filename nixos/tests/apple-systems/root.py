@@ -1,4 +1,4 @@
-"""root.py PROGRAM ROOT: a system's root folder with program.c as its first program.
+"""root.py PROGRAM ROOT DEVICE: a system's root folder with program.c as its first program.
 
 Apple's kernel starts a program through /usr/lib/dyld, so that is it as well.
 """
@@ -11,6 +11,7 @@ PAGE = 0x4000
 code = Path(sys.argv[1]).read_bytes()
 code = code.ljust(-(-len(code) // PAGE) * PAGE, b"\0")
 root = Path(sys.argv[2])
+device = sys.argv[3]
 
 
 def segment(name, address, size, offset, stored, access):
@@ -66,7 +67,7 @@ struct.pack_into("<Q", cache, 0xE8, 0x4000000)
 struct.pack_into("<QQQII", cache, 0x200, 0x180000000, PAGE, 0, 1, 1)
 write("System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e", bytes(cache))
 
-# A phone that has a display and nothing else.
+# A device that has a display and nothing else.
 display = node(
     [
         ("name", b"disp0\0"),
@@ -77,8 +78,12 @@ display = node(
     ]
 )
 bus = node([("name", b"arm-io\0"), ("device_type", b"arm-io\0")], [display])
-phone = node([("name", b"device-tree\0"), ("model", b"iPhone14,7\0")], [bus])
-write("../firmware/DeviceTree.test.im4p", phone)
+tree = node([("name", b"device-tree\0"), ("model", device.encode() + b"\0")], [bus])
+write("../firmware/DeviceTree.test.im4p", tree)
+# A television as small as a window, so that it is soon drawn.
+if device.startswith("AppleTV"):
+    identity = f"machine={device}\npanel_width=1280\npanel_height=720\npanel_ppi=160\n"
+    write("System/Library/Caches/idroid/identity", identity.encode())
 
 # What an unpacked system has, and one that has started before.
 write("private/var/.data-volume", b"")

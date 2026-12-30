@@ -44,6 +44,8 @@ mod pointer;
 mod seat;
 mod talk;
 
+use keys::Typing;
+
 /// Whose turn it is to draw.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Turn {
@@ -67,6 +69,7 @@ pub struct Screen {
     viewport: Option<WpViewport>,
     keyboard: Option<WlKeyboard>,
     pointer: Option<WlPointer>,
+    typing: Typing,
 
     system: UnixStream,
     /// The newest picture that is not drawn yet. The window may be slower
@@ -89,7 +92,9 @@ impl Screen {
         let mut events: EventLoop<Self> =
             EventLoop::try_new().map_err(|error| error.to_string())?;
         let mut screen = Self::open(system, served, &connection, &events)?;
-        screen.say(Input::Keyboard);
+        if matches!(screen.typing, Typing::Keyboard) {
+            screen.say(Input::Keyboard);
+        }
         while !screen.is_over {
             events
                 .dispatch(None, &mut screen)
@@ -143,6 +148,7 @@ impl Screen {
             viewport,
             keyboard: None,
             pointer: None,
+            typing: Typing::on(system),
             system: served,
             newest,
             shown: Picture::default(),
@@ -161,6 +167,8 @@ impl Screen {
             System::Ios => (390, 844),
             System::Ipados => (744, 1133),
             System::Watchos => (352, 430),
+            System::Tvos => (1280, 720),
+            System::Homeview => (544, 544),
         }
     }
 }

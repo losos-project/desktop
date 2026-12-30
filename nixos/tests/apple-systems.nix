@@ -1,7 +1,8 @@
 # iOS app support (apple-systems.nix, docs/apple-systems.md) in a real session
 # of derisk's: a card says what Apple's licence allows, and Cancel fetches
 # nothing. A system that is set up starts in its own network and sandbox, its
-# screen opens in a window, and Stop ends it.
+# screen opens in a window, and Stop ends it. tvOS starts beside its graphics
+# host, which draws with the processor here.
 #
 # Nothing of Apple's is here. The setup ends where the download would start,
 # and the system is a program of our own that calls Apple's kernel and draws
@@ -17,7 +18,13 @@
     {
       imports = [ ../modules/apple-systems.nix ];
       nixpkgs.overlays = [ (import ../pkgs) ];
-      environment.etc."test-system".source = import ./apple-systems { inherit pkgs; };
+      environment.etc = {
+        "test-system".source = import ./apple-systems { inherit pkgs; };
+        "test-tv".source = import ./apple-systems {
+          inherit pkgs;
+          device = "AppleTV14,1";
+        };
+      };
 
       users.users.alice = {
         isNormalUser = true;
@@ -32,7 +39,7 @@
 
       virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
       hardware.graphics.enable = true;
-      virtualisation.memorySize = 3072;
+      virtualisation.memorySize = 4096;
       virtualisation.cores = 2;
     };
 
@@ -40,7 +47,8 @@
     import json
     import shlex
 
-    DATA = "/home/alice/.local/share/ios-app-support"
+    SHARE = "/home/alice/.local/share"
+    DATA = f"{SHARE}/ios-app-support"
     SESSION = (
         "systemd-run --quiet --uid=alice --setenv=XDG_RUNTIME_DIR=/run/user/1000"
         " --setenv=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
@@ -49,12 +57,31 @@
     )
 
 
+    def support(system, *args):
+        program = f"{system}-app-support {shlex.join(args)}"
+        return machine.succeed(f"{SESSION} --pipe --wait {program}")
+
+
     def ios(*args):
-        return machine.succeed(f"{SESSION} --pipe --wait ios-app-support {shlex.join(args)}")
+        return support("ios", *args)
 
 
-    def state():
-        return json.loads(ios("status"))["state"]
+    def state(system="ios"):
+        return json.loads(support(system, "status"))["state"]
+
+
+    def place(source, data):
+        machine.succeed(
+            f"rm -rf {data}",
+            f"runuser -u alice -- cp -rL {source} {data}",
+            f"chmod -R u+w {data}",
+        )
+
+
+    def wait_until_it_draws(system):
+        log = f"journalctl --user-unit apple-system@{system}.service _UID=1000"
+        machine.wait_until_succeeds(f"{log} | grep -q 'test program: drawing'", timeout=300)
+        return log
 
 
     machine.wait_for_unit("multi-user.target")
@@ -73,16 +100,11 @@
         machine.fail(f"ls {DATA}/firmware/* {DATA}/root")
 
     with subtest("A system starts in a network and a sandbox of its own"):
-        machine.succeed(
-            f"rm -rf {DATA}",
-            f"runuser -u alice -- cp -rL /etc/test-system {DATA}",
-            f"chmod -R u+w {DATA}",
-        )
+        place("/etc/test-system", DATA)
         assert state() == "off", state()
         ios("start")
         assert state() == "running", state()
-        log = "journalctl --user-unit apple-system@ios.service _UID=1000"
-        machine.wait_until_succeeds(f"{log} | grep -q 'test program: drawing'", timeout=300)
+        wait_until_it_draws("ios")
         network = "nsenter --net --target $(pgrep -u alice -f launchd | tail -1) ip -4 address"
         machine.succeed(f"{network} | grep -q 10.0.2.15", f"{network} | grep -q 10.7.0.1")
 
@@ -94,5 +116,18 @@
         ios("stop")
         retry(lambda _: state() == "off", timeout_seconds=120)
         machine.fail("pgrep -u alice -f launchd")
+
+    with subtest("tvOS draws through its graphics host"):
+        place("/etc/test-tv", f"{SHARE}/tvos-app-support")
+        support("tvos", "start")
+        assert state("tvos") == "running", state("tvos")
+        log = wait_until_it_draws("tvos")
+        machine.succeed(f"{log} | grep -q 'gpu-host: listening on'", "pgrep -u alice gpu-host")
+        machine.succeed(f"{SESSION} --unit=television tvos-app-support screen")
+        machine.sleep(20)
+        machine.succeed("systemctl is-active television.service")
+        machine.screenshot("television")
+        support("tvos", "stop")
+        machine.fail("pgrep -u alice gpu-host")
   '';
 }
