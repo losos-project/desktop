@@ -6,6 +6,7 @@
   losos-app-support,
   coreutils,
   gawk,
+  gnugrep,
   jq,
   libnotify,
   losos-container-download,
@@ -27,6 +28,7 @@ writeShellApplication {
     choose
     coreutils
     gawk
+    gnugrep
     jq
     libnotify
     losos-app-support
@@ -87,10 +89,14 @@ writeShellApplication {
     if ! exists; then
       mkdir -p "$storage"
       losos-app-support macos room # Or nothing is downloaded.
-      # Half the PC's memory and processors, within what macOS needs.
+      # Half the PC's memory and processors, within what macOS needs. On an
+      # AMD processor its installer hangs with more than 8 GB (dockur/macos'
+      # readme), and dockur's QEMU refuses 7 processors.
       memory=$(awk '/^MemTotal:/ { print int($2 / 1048576 / 2) }' /proc/meminfo)
-      memory=$(( memory < 4 ? 4 : memory > 16 ? 16 : memory ))
-      cores=$(( $(nproc) / 2 ))
+      most=16
+      if grep -q '^vendor_id.*AuthenticAMD' /proc/cpuinfo; then most=8; fi
+      memory=$(( memory < 4 ? 4 : memory > most ? most : memory ))
+      cores=$(( $(nproc) / 4 * 2 ))
       cores=$(( cores < 2 ? 2 : cores > 8 ? 8 : cores ))
 
       gpu=$(macos-app-support-card wanted)

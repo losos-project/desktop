@@ -20,6 +20,7 @@ mod guest;
 mod message;
 mod monitor;
 mod observe;
+mod picture;
 mod places;
 mod puredarwin;
 mod room;

@@ -70,7 +70,7 @@ impl Act {
 
     /// Starts the person's setup unit, which carries on by itself, and a
     /// container that an earlier setup left stopped, or its guest that a
-    /// full disk paused. The first setup is noted, for `resume` to go on
+    /// full disk paused or that could not start. The first setup is noted, for `resume` to go on
     /// with if a restart cuts it off.
     fn set_up(guest: Guest) -> Result<(), String> {
         let container = Self::inspect(guest, "{{.State.Status}}");
@@ -78,6 +78,8 @@ impl Act {
             Self::switch_on(guest)?;
         } else if Monitor(guest).is_out_of_room() {
             Monitor(guest).resume();
+        } else if Monitor(guest).shows_stop_sign() {
+            Monitor(guest).reset();
         }
         let places = Places::of(guest);
         // The apps of one that is gone may still be listed.

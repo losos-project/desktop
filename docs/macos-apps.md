@@ -35,7 +35,8 @@ For macOS, the unit then goes on:
    [dockur/macos](https://github.com/dockur/macos) 3.12, and starts it
    with rootless Podman and podman-compose. Its disk is in
    `~/.local/share/macos-app-support`. It gets half the computer's memory
-   (4 to 16 GB) and half its processors (2 to 8).
+   (4 to 16 GB, or 8 at most on an AMD processor, where macOS's installer
+   hangs with more) and half its processors (2, 4, 6 or 8).
 4. dockur downloads macOS 15's recovery from Apple's servers and installs
    it. That takes most of an hour. A network that goes away in the middle of
    the download is waited for, [as Windows' is](windows-apps.md#the-first-time).
@@ -54,6 +55,13 @@ is kept as it was.
 The app's Home page shows how far this is, with a percentage while something
 downloads, and **Show screen** opens macOS's screen again
 ([how it knows](windows-apps.md#its-progress)).
+
+If macOS shows a crossed-out circle with `support.apple.com/mac/startup`, its
+kernel cannot use the disk it starts from. The app then says so instead of
+**Setting up**, and **Try again** restarts macOS. `losos-app-support` knows
+the sign from a picture of macOS's screen, which it asks QEMU for and keeps
+in memory only. This has been seen where LosOS itself runs in a virtual
+machine, which the makers of dockur/macos advise against.
 
 When the Setup Assistant is done, one command in macOS's Terminal
 installs the app server:
@@ -100,17 +108,22 @@ sudo mount_9p shared && /Volumes/shared/install
 
 ## Graphics
 
-Where the computer has a GPU render node, the container gets `/dev/dri` and
-dockur's `GPU=Y`. macOS then draws with
-[Reims vGPU](https://github.com/steelbrain/reims-vgpu): macOS's own
-`AppleParavirtGPU` driver sends Metal, which the host runs on its GPU
-through Vulkan. Without a render node, or with macOS switched off in
-**Settings > Graphics card**, QEMU's VMware adapter draws in software. The
-switch stands for all of macOS. Podman cannot change the devices of a
-container that is made, so a stopped one is made again before it next starts
-(`nixos/pkgs/macos-app-support-card.nix`), with macOS's disk kept. Either way, the app server captures each window with
-ScreenCaptureKit and encodes it with VideoToolbox, and `app-windows`
-decodes it here through VA-API where it can.
+macOS draws in software, on QEMU's VMware adapter. dockur/macos 3.12, its
+newest release, takes `GPU=Y`, but on a computer with an Intel or AMD
+graphics card its QEMU then stops at once, so macOS never starts there. The
+container therefore gets neither `GPU=Y` nor `/dev/dri`.
+
+dockur's own source has [Reims vGPU](https://github.com/steelbrain/reims-vgpu)
+since: macOS's own `AppleParavirtGPU` driver sends Metal, which the host runs
+on its GPU through Vulkan. Once a release brings it,
+`nixos/pkgs/macos-app-support-card.nix` switches it on with `reims = true`.
+The switch in **Settings > Graphics card** then stands for all of macOS.
+Podman cannot change the devices of a container that is made, so a stopped
+one is made again before it next starts, with macOS's disk kept. A container
+that an earlier image made with the card loses it that way.
+
+The app server captures each window with ScreenCaptureKit and encodes it with
+VideoToolbox, and `app-windows` decodes it here through VA-API where it can.
 
 ## Networking
 
