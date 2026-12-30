@@ -1,5 +1,5 @@
 # Which account QEMU runs as (libvirt.nix), for the tests whose hosts run
-# machines: qemu-user.nix, machines.nix and portal-machine.nix.
+# machines of a person's: machines.nix.
 
 
 def qemu_is_unprivileged(host):

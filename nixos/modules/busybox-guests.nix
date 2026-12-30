@@ -9,7 +9,7 @@
 #
 # Each losos.busyboxGuests.<name> builds `build.kernel`, `build.initrd`
 # and `build.cmdline`, which service-machines.nix boots directly
-# (libvirt's <os><kernel/><initrd/><cmdline/>). The kernel is the host's,
+# (QEMU's -kernel, -initrd and -append). The kernel is the host's,
 # the file the host booted, so a guest runs whatever kernel the host
 # runs and an update moves both; the initrd holds BusyBox, the closure of
 # the machine's packages (a dynamically linked program brings its glibc,

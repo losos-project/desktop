@@ -25,43 +25,30 @@
               system, whose shares it is given; `module` is unused then.
             '';
           };
-          libvirt = lib.mkOption {
-            type = lib.types.bool;
-            default = true;
-            description = ''
-              Whether libvirt runs it. Without, its unit runs QEMU itself, as
-              a user of the machine's own (service-machine-qemu.nix), which
-              can give it a vsock address and folders, and no network card,
-              disk or device.
-            '';
-          };
           folders = lib.mkOption {
             type = lib.types.attrsOf lib.types.path;
             default = { };
             description = ''
-              Host folders it may read over 9p, by tag, without libvirt. QEMU
-              opens them as the machine's user.
+              Host folders it may read over 9p, by tag. QEMU opens them as the
+              machine's user, losos-vm-<name>.
             '';
           };
           virtiofs = lib.mkOption {
             type = lib.types.attrsOf lib.types.path;
             default = { };
-            description = ''
-              The sockets where virtiofsd serves it folders, by tag, without
-              libvirt.
-            '';
+            description = "The sockets where virtiofsd serves it folders, by tag.";
           };
           xhci = lib.mkOption {
             type = lib.types.bool;
             default = false;
             description = ''
-              Whether it has a USB controller, for USB devices handed to it
-              while it runs.
+              Whether it has a USB controller, for up to 15 USB devices handed
+              to it while it runs.
             '';
           };
           title = lib.mkOption {
             type = lib.types.str;
-            description = "What it is, in a few words: its unit's description and libvirt's title.";
+            description = "What it is, in a few words: its unit's description.";
           };
           memory = lib.mkOption {
             type = lib.types.ints.positive;
@@ -88,9 +75,9 @@
             type = lib.types.listOf (
               lib.types.submodule {
                 options = {
-                  network = lib.mkOption {
+                  bridge = lib.mkOption {
                     type = lib.types.str;
-                    description = "The libvirt network it is on.";
+                    description = "The host's bridge it is on.";
                   };
                   mac = lib.mkOption {
                     type = lib.types.str;
@@ -108,20 +95,15 @@
             default = "stop";
             description = ''
               What happens when the machine stops by itself (it powered off,
-              or it was destroyed): started again, for a machine the host
-              cannot do without, or its unit stopped too, for a lazy machine
-              that powers off when idle and is started again when needed.
+              or its QEMU ended): started again, for a machine the host
+              cannot do without, or left off, for a lazy machine that powers
+              off when idle and is started again when needed.
             '';
           };
           cid = lib.mkOption {
             type = lib.types.nullOr lib.types.ints.unsigned;
             default = null;
             description = "A fixed vsock address, for a host that talks to it; none without.";
-          };
-          extraDevices = lib.mkOption {
-            type = lib.types.lines;
-            default = "";
-            description = "More libvirt <devices>, such as a host device passed through.";
           };
         };
       }

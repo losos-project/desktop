@@ -120,7 +120,7 @@ in
       inherit cid;
       interfaces = [
         {
-          network = up.libvirt;
+          inherit (up) bridge;
           inherit (addresses.shares) mac;
         }
       ];

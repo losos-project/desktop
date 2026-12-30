@@ -35,7 +35,6 @@ let
     sftp = 5101;
     eject = 5102;
   };
-  libvirt = config.virtualisation.libvirtd.package;
   devices = "/run/losos-service-machines/${name}/devices";
 
   filesdConfig = pkgs.writeText "losos-filesd.conf" ''
@@ -52,7 +51,6 @@ let
     machine = name;
     kind = "files";
     leave = "systemctl stop 'losos-files-drive@*.service'";
-    extraInputs = [ libvirt ];
   };
 in
 {
@@ -127,7 +125,7 @@ in
       description = "Start the files machine for its card readers";
       wantedBy = [ "multi-user.target" ];
       after = [ "losos-passthrough-${name}.service" ];
-      unitConfig.ConditionPathExistsGlob = "${devices}/pci-*.xml";
+      unitConfig.ConditionFileNotEmpty = devices;
       serviceConfig = {
         Type = "oneshot";
         ExecStart = "${pkgs.systemd}/bin/systemctl start --no-block losos-service-machine-${name}.service";
@@ -142,7 +140,6 @@ in
         "losos-vm-call-relay.service"
       ];
       wantedBy = [ "losos-service-machine-${name}.service" ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
       serviceConfig = {
         ExecStart = lib.getExe filesHost;
         Restart = "on-failure";

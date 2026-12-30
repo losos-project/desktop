@@ -9,7 +9,7 @@ use serde::Deserialize;
 use crate::bridge::Bridge;
 use crate::route::Route;
 
-/// A service machine: its libvirt name, its vsock address, and the unit
+/// A service machine: its name, its vsock address, and the unit
 /// that starts and stops it.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Machine {
@@ -23,8 +23,7 @@ pub struct Machine {
 pub struct UsbMachine {
     #[serde(flatten)]
     pub machine: Machine,
-    /// Where the passthrough unit writes its hostdev definitions, which
-    /// name the controllers.
+    /// The file where the passthrough unit lists them, one address a line.
     pub devices: PathBuf,
 }
 
@@ -36,9 +35,9 @@ pub struct Config {
     pub network: Machine,
     pub bluetooth: Machine,
     pub storage: Machine,
-    /// The definition disposable machines are made from (machines.rs).
-    pub disposable: PathBuf,
-    /// The definitions for routes whose devices need a machine with more
+    /// The template unit disposable machines are instances of (machines.rs).
+    pub disposable: String,
+    /// The template units for routes whose devices need a machine with more
     /// in it, and what of each the host reaches.
     #[serde(default)]
     pub disposables: HashMap<Route, Disposable>,
@@ -53,8 +52,8 @@ pub struct Config {
 /// A disposable machine with a stack of its own for its device.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Disposable {
-    /// Its definition, filled in as the BusyBox one's is.
-    pub template: PathBuf,
+    /// Its template unit.
+    pub unit: String,
     #[serde(default)]
     pub bridges: Vec<Bridge>,
 }

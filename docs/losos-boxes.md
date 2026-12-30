@@ -68,7 +68,7 @@ and release.
 
 The machine does no mDNS of its own
 ([Names on the network](hypervisor.md#names-on-the-network)), and its multicast
-wouldn't pass libvirt's NAT anyway, so it browses through the host's resolved,
+wouldn't pass the host's NAT anyway, so it browses through the host's resolved,
 which does mDNS on every host network. With `LOSOS_BOXES_RESOLVE=host`,
 `losos-boxes` connects to the host on vsock port 7351 for that. On the host,
 `losos-boxes relay` (`nixos/modules/losos-boxes.nix`) asks libvirt which
@@ -112,9 +112,8 @@ only machine that talks to boxes:
    boxes the same way and sends their names to the host's relay on vsock port
    7352 whenever they change.
 2. The relay writes those names, with the machine's DHCP address, into
-   `/run/losos-boxes/hosts/<machine>`. libvirt's dnsmasq, every machine's DNS
-   server, rereads that directory on change through the `hostsdir` option that
-   `losos-boxes-dns` adds to the `default` network at boot. So dnsmasq answers
+   `/run/losos-boxes/hosts/<machine>`. `losos-machine-dns`, every
+   machine's DNS server, rereads that directory on change. So it answers
    `mattbox.local` with the LosOS boxes machine's address before asking the
    host's resolved.
 3. `route` takes each connection on ports 80 and 443, reads the name from the
