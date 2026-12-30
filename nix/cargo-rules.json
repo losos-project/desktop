@@ -1360,10 +1360,6 @@
     "src/losos-gaming/src/commands/machine.rs": {
       "free-function": 6
     },
-    "src/losos-gaming/src/defined.rs": {
-      "constant": 1,
-      "free-function": 1
-    },
     "src/losos-gaming/src/domain.rs": {
       "constant": 7,
       "free-function": 1,
