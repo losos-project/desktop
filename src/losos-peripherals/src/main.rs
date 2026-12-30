@@ -90,7 +90,8 @@ fn main() -> miette::Result<()> {
             camera::cameras(&dir).into_diagnostic()
         }
         Some("bluetoothctl") => {
-            let control = std::env::var_os("LOSOS_PERIPHERALS_CONTROL").map_or_else(|| "/run/losos-peripherals/control".into(), PathBuf::from);
+            let control = std::env::var_os("LOSOS_PERIPHERALS_CONTROL")
+                .map_or_else(|| "/run/losos-peripherals/control".into(), PathBuf::from);
             let status = host::bluetoothctl_client(&control, args[1..].to_vec())
                 .into_diagnostic()
                 .wrap_err("cannot reach the Bluetooth machine")?;

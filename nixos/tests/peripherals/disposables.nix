@@ -12,8 +12,7 @@
       machine.succeed("modprobe dummy_hcd")
       machine.succeed("modprobe g_printer iPNPstring='MFG:LosOS;MDL:Test Printer;CMD:POSTSCRIPT;CLS:PRINTER;'")
       wait(lambda ds: any(d["route"] == "printer" and d["attached"] for d in ds), "the printer")
-      dom = f"$({virsh} list --name | grep '^disposable-')"
-      machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A printer&apos;s disposable machine</title>\"")
+      machine.succeed(f"grep -q \"<title>A printer&apos;s disposable machine</title>\" {disposable}")
       try:
           retry(lambda _: machine.execute("lpstat -v | grep -q 'losos-peripherals%2Fprinter'")[0] == 0, 1800)
       except Exception:
@@ -30,7 +29,7 @@
       show("printer-in-disposable")
       machine.succeed("rmmod g_printer")
       machine.succeed("systemctl stop silent-printer")
-      retry(lambda _: machine.execute(f"{virsh} list --name | grep -q '^disposable-'")[0] != 0, 300)
+      retry(lambda _: machine.execute(f"ls {disposable}")[0] != 0, 300)
       retry(lambda _: machine.execute("lpstat -v | grep -q 'losos-peripherals%2Fprinter'")[0] != 0, 120)
       machine.succeed("rmmod dummy_hcd")
 
@@ -45,8 +44,7 @@
           wait(lambda ds: not any(d["route"] == "camera" for d in ds), "no camera")
           machine.succeed("systemd-run --unit camera python3 ${../uvc-camera.py}")
           wait(lambda ds: any(d["route"] == "camera" and d["attached"] for d in ds), "the camera")
-      dom = f"$({virsh} list --name | grep '^disposable-')"
-      machine.succeed(f"{virsh} dumpxml {dom} | grep -q \"<title>A camera&apos;s disposable machine</title>\"")
+      machine.succeed(f"grep -q \"<title>A camera&apos;s disposable machine</title>\" {disposable}")
       # The host's camera, named for the camera, from the machine.
       named = "grep -l 'LosOS Test Camera' /sys/devices/virtual/video4linux/*/name"
       try:
@@ -71,7 +69,7 @@
       # And it is off again once she stops.
       retry(lambda _: machine.execute(f"{cameras} | grep -q 'the camera is off'")[0] == 0, 60)
       machine.succeed("systemctl stop camera")
-      retry(lambda _: machine.execute(f"{virsh} list --name | grep -q '^disposable-'")[0] != 0, 300)
+      retry(lambda _: machine.execute(f"ls {disposable}")[0] != 0, 300)
       retry(lambda _: machine.execute(named)[0] != 0, 120)
       machine.succeed("rmmod raw_gadget dummy_hcd")
 ''

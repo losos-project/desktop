@@ -1,9 +1,9 @@
 //! The machines of a desktop: the persistent virtual machines of a person's
 //! work, each made from a template with a copy-on-write disk of its own.
 //!
-//! Everything goes through libvirt's own protocol (`losos-libvirt`): the
-//! machine's definition, its volumes in the `default` pool and the upload of a
-//! template into it, so the daemon, not the person, owns what it makes.
+//! Everything goes through the machines' keeper (`losos-machine-keeper`, over
+//! `losos-machines`): the machine's definition, its disks and the copy of a
+//! template among them, so root, not the person, owns what it makes.
 
 mod args;
 mod create;
@@ -28,7 +28,7 @@ pub use name::Name;
 pub use names::Names;
 pub use spec::{Source, Spec};
 pub use store::Store;
-pub use xml::{Definition, VolumeXml, Xml};
+pub use xml::{Definition, ServiceMark, Xml};
 
 #[cfg(test)]
 mod tests;

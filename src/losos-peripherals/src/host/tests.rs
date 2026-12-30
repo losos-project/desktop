@@ -1,7 +1,6 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::Path;
 use std::thread;
 
 use super::usb_machine::controllers;
@@ -10,20 +9,15 @@ use crate::route::Route;
 use crate::splice::splice;
 
 #[test]
-fn controllers_come_from_hostdev_definitions() {
-    let dir = std::env::temp_dir().join(format!("losos-hostdevs-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(
-        dir.join("0000:00:14.0.xml"),
-        "<hostdev mode='subsystem' type='pci' managed='yes'><source>\
-         <address domain='0x0000' bus='0x00' slot='0x14' function='0x0'/></source></hostdev>",
-    )
-    .unwrap();
+fn controllers_come_from_the_passthrough_units_list() {
+    let list = std::env::temp_dir().join(format!("losos-devices-{}", std::process::id()));
+    fs::write(&list, "0000:00:14.0\n0000:05:00.3\n").unwrap();
     assert_eq!(
-        controllers(&dir).into_iter().collect::<Vec<_>>(),
-        ["0000:00:14.0"]
+        controllers(&list).into_iter().collect::<Vec<_>>(),
+        ["0000:00:14.0", "0000:05:00.3"]
     );
-    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_file(&list).unwrap();
+    assert!(controllers(&list).is_empty());
 }
 
 #[test]
@@ -33,10 +27,10 @@ fn routes_name_their_disposable_machines() {
             "network": {"name": "sys-net", "cid": 4100, "unit": "n"},
             "storage": {"name": "sys-files", "cid": 4101, "unit": "f"},
             "bluetooth": {"name": "sys-bluetooth", "cid": 4111, "unit": "b"},
-            "disposable": "/busybox.xml",
+            "disposable": "losos-disposable-device",
             "disposables": {
                 "audio": {
-                    "template": "/sound.xml",
+                    "unit": "losos-disposable-sound",
                     "bridges": [{"dir": "/run/losos-peripherals/sound", "port": 3244}]
                 }
             },
@@ -47,7 +41,7 @@ fn routes_name_their_disposable_machines() {
     )
     .unwrap();
     let sound = &config.disposables[&Route::Audio];
-    assert_eq!(sound.template, Path::new("/sound.xml"));
+    assert_eq!(sound.unit, "losos-disposable-sound");
     assert_eq!(sound.bridges[0].port, 3244);
     assert!(!config.disposables.contains_key(&Route::Camera));
 }

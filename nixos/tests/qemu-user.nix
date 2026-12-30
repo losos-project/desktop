@@ -1,8 +1,8 @@
-# QEMU is not root (libvirt.nix), and every machine of the OS's own that is
-# handed a folder of the host's still starts and can read it: sys-vpn its
-# tunnel, the Tor gateway the edge and its state disk, the eID machine the eID
+# QEMU is a user of each machine's own (service-machine-unit.nix), and every
+# machine of the OS's own that is handed a folder of the host's still starts and
+# can read it: sys-vpn its tunnel, the Tor gateway the edge and its state disk, the eID machine the eID
 # klient, and sys-bluetooth its pairings, which it also writes. Disks and
-# pairings an older LosOS left as root's are theirs again.
+# pairings an older LosOS left as root's are theirs.
 #
 # What the machines do once they run is their own tests'; here each only has to
 # be started, which is when QEMU opens its folders and disks. sys-net is a
@@ -19,7 +19,7 @@
       ./sys-net-stand-in.nix
       ../modules/network.nix
       ../modules/adblock.nix
-      ../modules/libvirt.nix
+      ../modules/hypervisor.nix
       ../modules/service-machines.nix
       ../modules/busybox-guests.nix
       ../modules/busybox-host-kernel.nix
@@ -66,28 +66,25 @@
     };
   };
 
-  testScript = builtins.readFile ./qemu-user.py + ''
+  testScript = builtins.readFile ./unit-machine.py + ''
 
 
-    def starts(name):
+    def starts(name, cid=None):
         unit = f"losos-service-machine-{name}.service"
         try:
             host.succeed(f"systemctl start {unit}")
-            host.succeed(f"virsh -c qemu:///system domstate {name} | grep -qx running")
+            runs_by_itself(host, name, cid)
         except Exception:
-            print(host.execute(f"journalctl -b --no-pager -n 40 -u {unit} -u libvirtd")[1])
-            print(host.execute(f"tail -n 20 /var/log/libvirt/qemu/{name}.log")[1])
+            print(host.execute(f"journalctl -b --no-pager -n 40 -u {unit}")[1])
             raise
-        assert qemu_is_unprivileged(host) > 0
-        shares_are_readable(host, name)
+        folders_are_readable(host, name)
 
 
     def stops(name):
         # At once: a machine still booting listens to no shutdown.
-        host.succeed(
-            f"virsh -c qemu:///system destroy {name}",
-            f"systemctl stop losos-service-machine-{name}.service",
-        )
+        unit = f"losos-service-machine-{name}.service"
+        host.succeed(f"systemctl kill -s KILL {unit}", f"systemctl stop {unit}")
+        has_ended(host, name)
 
 
     pairings = "/var/lib/losos-peripherals/bluetooth"
@@ -105,17 +102,17 @@
             "systemd-tmpfiles --create",
         )
         owners = host.succeed(f"find {pairings} -printf '%u:%m\n'").split()
-        assert owners == ["qemu-libvirtd:700"] * 2 + ["qemu-libvirtd:600"], owners
+        assert owners == ["losos-vm-sys-bluetooth:700"] * 2 + ["losos-vm-sys-bluetooth:600"], owners
 
     with subtest("sys-bluetooth starts, and its pairings are QEMU's to write"):
-        starts("sys-bluetooth")
-        host.succeed(f"runuser -u qemu-libvirtd -- touch {pairings}/00:11/info")
+        starts("sys-bluetooth", 4111)
+        host.succeed(f"runuser -u losos-vm-sys-bluetooth -- touch {pairings}/00:11/info")
         stops("sys-bluetooth")
 
     with subtest("sys-vpn starts, and its tunnel file is no one else's"):
         host.succeed("losos-vpn set mullvad < /etc/vpn.conf")
         starts("sys-vpn")
-        host.succeed("runuser -u qemu-libvirtd -- cat /run/losos-vpn/tunnel.conf | grep -q PrivateKey")
+        host.succeed("runuser -u losos-vm-sys-vpn -- cat /run/losos-vpn/tunnel.conf | grep -q PrivateKey")
         host.fail("runuser -u nobody -- cat /run/losos-vpn/tunnel.conf")
         host.succeed("losos-vpn off")
 
@@ -123,12 +120,13 @@
         host.succeed("install -D -m 0600 /dev/null /var/lib/losos-edge/account", "losos-schizo on")
         starts("losos-tor-gateway")
         edge = "/run/losos-schizo/edge/edge.json"
-        assert host.succeed(f"stat -c %U:%G:%a {edge}").strip() == "root:qemu-libvirtd:640"
-        host.succeed(f"runuser -u qemu-libvirtd -- cat {edge} | grep -q pending")
+        assert host.succeed(f"stat -c %U:%G:%a {edge}").strip() == "root:losos-vm-losos-tor-gateway:640"
+        host.succeed(f"runuser -u losos-vm-losos-tor-gateway -- cat {edge} | grep -q pending")
         host.fail(f"runuser -u nobody -- cat {edge}")
         # What `losos-schizo status` asks, as anyone.
         host.succeed(f"runuser -u nobody -- test -e {edge}")
-        host.succeed(f"stat -c %U:%a {state}/state.qcow2 | grep -qx qemu-libvirtd:600")
+        host.succeed(f"stat -c %U {state}/state.qcow2 | grep -qx losos-vm-losos-tor-gateway")
+        host.fail(f"runuser -u nobody -- cat {state}/state.qcow2")
         host.succeed("losos-schizo off")
 
     with subtest("the eID machine starts with the eID klient, once there is one"):
@@ -140,8 +138,8 @@
         )
         host.wait_for_unit("losos-service-machine-losos-eid.service")
         starts("losos-eid")
-        host.succeed("runuser -u qemu-libvirtd -- cat /run/losos-eid-klient/app/AppRun | grep -qx klient")
+        host.succeed("runuser -u losos-vm-losos-eid -- cat /run/losos-eid-klient/app/AppRun | grep -qx klient")
         host.fail("touch /run/losos-eid-klient/app/AppRun")
-        host.fail("runuser -u qemu-libvirtd -- ls /var/lib/private")
+        host.fail("runuser -u losos-vm-losos-eid -- ls /var/lib/private")
   '';
 }

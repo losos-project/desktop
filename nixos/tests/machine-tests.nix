@@ -1,5 +1,5 @@
 # The VM tests of the service, app and games machines and of what crosses into
-# them, for ./default.nix. ./libvirt-tests.nix has the ones on libvirt itself.
+# them, for ./default.nix. ./hypervisor-tests.nix has the ones of the machines people make.
 {
   pkgs,
   common,
@@ -32,9 +32,13 @@ in
   # No QEMU is root, and the OS's machines still read the host's folders they
   # are handed, and the disks an older LosOS left them (qemu-user.nix).
   qemu-user = run ./qemu-user.nix;
-  # A machine that its unit runs without libvirt: a user of its own, nothing it
+  # A machine that its unit runs: a user of its own, nothing it
   # does not need, and an address nobody else gets (unit-machine.nix).
   unit-machine = run ./unit-machine.nix;
+  # The machines people make: what an administrator's programs may do to them,
+  # what takes the password, and how each one's QEMU is confined
+  # (machine-keeper.nix).
+  machine-keeper = run ./machine-keeper.nix;
   # The portal machine: a host app's request starts it, an app in
   # another machine gets a copy of the file picked for it and saves
   # it back to the host, and it stops when idle (portal-machine.nix).
@@ -66,7 +70,7 @@ in
   '';
   # The gaming machine without a card to give it: the card refused
   # for want of an IOMMU, a boot that carries on, and a definition
-  # libvirt's schema accepts with nothing on it that says virtual
+  # the machines' keeper takes with nothing on it that says virtual
   # machine (gaming.nix).
   gaming = run ./gaming.nix;
 }

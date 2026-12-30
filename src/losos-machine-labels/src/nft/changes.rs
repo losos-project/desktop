@@ -7,8 +7,8 @@ use super::{LABELS, OTHER_SETS, TABLE};
 use crate::domain::Machine;
 
 /// Takes `ports` out of every set they are in, which a port of a machine
-/// gone since may still be: libvirt names the next machine's card the
-/// same. Their entries in the maps go too, by the exact `pairs` a check
+/// gone since may still be: a card keeps its name over a machine's
+/// restart. Their entries in the maps go too, by the exact `pairs` a check
 /// of the table's elements holds — concat keys cannot be destroyed
 /// partly (`nft -c` accepts the shortened form, running nft does not).
 /// The IPv4 ownership map needs no destroy here: its refreshes flush and

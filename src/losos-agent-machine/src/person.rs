@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 
 /// A person's machine is at vsock address `CID_BASE + uid`. Unique for
-/// every account, fixed, so neither end has to ask libvirt, and far above
-/// the addresses libvirt hands out from 3 and the service machines' 41xx.
+/// every account, fixed, so neither end has to ask, and far above
+/// the addresses people's machines get from 3 and the service machines' 41xx.
 pub const CID_BASE: u32 = 1_000_000;
 
 /// Someone who may have a machine of their own.
@@ -24,7 +24,7 @@ impl Person {
     }
 
     /// Whose machine is at vsock address `cid`. The host, the service
-    /// machines and the ones libvirt numbers are nobody's.
+    /// machines and the ones numbered from 3 are nobody's.
     #[must_use]
     pub fn with_machine(cid: u32) -> Option<Self> {
         Self::new(cid.checked_sub(CID_BASE)?)
@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn no_other_address_is_anyones() {
-        // The hypervisor, this computer, the host, one libvirt gave out, a
+        // The hypervisor, this computer, the host, one of a person's machine, a
         // service machine, and where root's and a system account's would be.
         for cid in [0, 1, 2, 3, 4104, CID_BASE - 1, CID_BASE, CID_BASE + 999] {
             assert_eq!(Person::with_machine(cid), None, "{cid}");

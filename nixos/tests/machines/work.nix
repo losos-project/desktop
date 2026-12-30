@@ -7,22 +7,18 @@
           " --image /run/current-system/sw/share/losos/machines/losos-guest.qcow2"
           " --label blue --memory 1536 --cpus 2 --disk 8"
       )
-      metadata = machine.succeed(
-          f"{virsh} metadata work https://losos-project.github.io/xmlns/pm-machine/1"
-      )
+      metadata = machine.succeed(f"cat {definitions}/work/machine.xml")
       assert re.search(r"<\w*:?label>blue</", metadata), metadata
-      # The template as a volume of its own, which every machine made from
+      # The template as a disk of its own, which every machine made from
       # it shares, and the machine's disk over it.
-      machine.succeed(f"{virsh} vol-list default | grep -q 'pm-template-losos-guest-'")
-      machine.succeed(f"{virsh} vol-info --pool default pm-machine-work.qcow2")
+      machine.succeed(f"ls {images} | grep -q '^pm-template-losos-guest-'")
+      machine.succeed(f"test -s {images}/pm-machine-work.qcow2")
       machine.succeed("runuser -u nobody -- losos-machine list | grep '^work .*shut off'")  # no password
 
   with subtest("the machine boots, grows its disk and takes an address"):
       machine.succeed("losos-machine start work")
       assert qemu_is_unprivileged(machine) == 1
-      machine.wait_until_succeeds(
-          f"{virsh} qemu-agent-command work '{{\"execute\":\"guest-ping\"}}'", timeout=900
-      )
+      wait_for_agent("work")
       size = int(in_guest("/run/current-system/sw/bin/df", "--output=size", "-B1G", "/").split()[-1])
       assert size >= 7, f"the root is {size} GiB, so it did not grow into the 8 GiB disk"
       address_of("work")
@@ -83,12 +79,13 @@
           assert app in apps, f"{app} is not in {sorted(apps)}"
 
   with subtest("an app's window reaches the host from the machine's own address"):
-      xml = machine.succeed(f"{virsh} dumpxml work")
-      found = re.search(r"<cid auto=.yes. address=.(\d+).", xml)
+      xml = machine.succeed("cat /run/losos-machines/work.xml")
+      found = re.search(r"<cid [^>]*address=.(\d+).", xml)
       assert found, f"the running machine has no vsock address: {xml}"
       cid = found.group(1)
       machine.succeed("systemd-run --unit=vsock-listen python3 /etc/vsock-listen.py /tmp/peer")
-      machine.wait_until_succeeds("ss -l --vsock | grep -q 7350")
+      # A program in the machine may have reached it before anyone looks.
+      machine.wait_until_succeeds("ss -l --vsock | grep -q 7350 || test -s /tmp/peer")
       in_guest(guest_run, "org.derisk.terminal")
       machine.wait_until_succeeds("test -s /tmp/peer", timeout=120)
       peer = machine.succeed("cat /tmp/peer").strip()

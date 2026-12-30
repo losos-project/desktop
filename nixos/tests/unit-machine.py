@@ -1,8 +1,8 @@
-# What a machine that its unit runs without libvirt must be like
-# (service-machine-qemu.nix), for portal-machine.nix and unit-machine.nix.
+# What a machine that its unit runs must be like (service-machine-unit.nix),
+# for portal-machine.nix, qemu-user.nix and unit-machine.nix.
 
 
-def runs_by_itself(host, name, cid):
+def runs_by_itself(host, name, cid=None):
     """QEMU is the machine's own user's, confined, and known by its address."""
     unit = f"losos-service-machine-{name}.service"
     pid = host.succeed(f"systemctl show -P MainPID {unit}").strip()
@@ -17,16 +17,30 @@ def runs_by_itself(host, name, cid):
     # systemd's filter and QEMU's own.
     assert status["Seccomp"].strip() == "2"
     assert int(status["Seccomp_filters"]) >= 2, status["Seccomp_filters"]
-    # libvirt has no part in it, and nobody can give it orders.
-    host.fail(f"virsh -c qemu:///system dominfo {name}")
-    host.fail(f"tr '\\0' ' ' < /proc/{pid}/cmdline | grep -E -- '-(qmp|monitor|mon) '")
+    # Only root can give it orders.
+    folder = f"/run/losos-vm/{name}"
+    host.succeed(f"test \"$(stat -c '%U %a' {folder})\" = 'losos-vm-{name} 700'")
+    host.succeed(f"test -S {folder}/monitor.sock")
     # Only root says who it is, and it says so to everyone.
     record = f"/run/losos-machines/{name}.xml"
     host.succeed(f"test \"$(stat -c '%U %a' {record})\" = 'root 644'")
-    host.succeed(f"grep -q \"address='{cid}'\" {record}")
+    if cid is not None:
+        host.succeed(f"grep -q \"address='{cid}'\" {record}")
     host.fail(f"runuser -u losos-vm-{name} -- touch /run/losos-machines/impostor.xml")
     # Its user gets no vsock address of its own.
     host.fail(f"runuser -u losos-vm-{name} -- sh -c ': < /dev/vhost-vsock'")
+
+
+def folders_are_readable(host, name):
+    """QEMU opens the folders it shares over 9p, and all in them, by itself."""
+    pid = host.succeed(f"systemctl show -P MainPID losos-service-machine-{name}.service").strip()
+    args = host.succeed(f"tr '\\0' '\\n' < /proc/{pid}/cmdline").splitlines()
+    for share in (arg for arg in args if arg.startswith("local,")):
+        source = share.split("path=")[1].split(",")[0]
+        if source == "/nix/store":
+            continue
+        shut = host.succeed(f"runuser -u losos-vm-{name} -- find {source} ! -readable 2>&1").strip()
+        assert not shut, f"{name}'s QEMU cannot read {shut}"
 
 
 def has_ended(host, name):

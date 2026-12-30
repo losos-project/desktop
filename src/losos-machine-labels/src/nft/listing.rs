@@ -89,10 +89,9 @@ pub fn named(listing: &str) -> Vec<String> {
     ports
 }
 
-/// The changes that take out every port that is no longer there. libvirt
-/// hands a stopping machine's hook its definition with the names it made
-/// up, `vnet0` and on, already cleared, so a machine stopping cannot say
-/// which ports were its own; the ports gone from the host were.
+/// The changes that take out every port that is no longer there. A
+/// machine that stopped with QEMU killed may never have said which ports
+/// were its own; the ports gone from the host were.
 pub fn forget_gone() -> String {
     let Some(listing) = Command::new("nft")
         .args(["list", "table", "bridge", TABLE])

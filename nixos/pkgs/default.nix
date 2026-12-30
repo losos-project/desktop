@@ -83,6 +83,7 @@ in
   losos-agent-machine = callWithMold ./losos-agent-machine.nix { };
   # The host's way into its service machines: `nmcli` on the host runs in
   # the network machine (docs/network-machine.md).
+  losos-vm = callWithMold ./losos-vm.nix { };
   losos-vm-call = callWithMold ./losos-vm-call.nix { };
   # Runs the OS's own commands as root for an administrator
   # (docs/privileges.md).
@@ -104,9 +105,11 @@ in
   # The host's security keys and smart card readers, lent to its machines
   # (docs/tokens.md).
   losos-tokens = callWithMold ./losos-tokens.nix { };
-  # Keeps machines apart on libvirt's network by their label
+  # Keeps machines apart on their network by their label
   # (machine-labels.nix).
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };
+  # Keeps the machines and starts QEMU for each (machine-keeper.nix).
+  losos-machine-keeper = callWithMold ./losos-machine-keeper.nix { };
   # Makes, lists, starts, stops and removes the machines (docs/hypervisor.md).
   losos-machine = callWithMold ./losos-machine.nix { };
   # Schizo mode's way out through the person's LosOS edge: in the Tor
@@ -133,9 +136,18 @@ in
   # Danube replaced Uranium, which was Chromium under the OS's name
   # (docs/danube.md, "What it replaced"); Chromium could not be drawn inside
   # an mcsapi window, so it is not coming back.
-  # QEMU is nixpkgs' build. virt-viewer draws a machine's screen, and the
+  # QEMU is nixpkgs' build. remote-viewer draws a machine's screen, and the
   # VM tests run headless, so nothing here needs a second QEMU.
   qemu = prev.qemu;
+  # Without libvirt, which only its `virt-viewer` needs: `remote-viewer` is
+  # what is used, on a machine's own socket.
+  virt-viewer = prev.virt-viewer.overrideAttrs (old: {
+    buildInputs = prev.lib.subtractLists [
+      prev.libvirt
+      prev.libvirt-glib
+    ] old.buildInputs;
+    mesonFlags = old.mesonFlags ++ [ "-Dlibvirt=disabled" ];
+  });
   # The system-wide ad blocker (docs/adblock.md).
   losos-adblock = callWithMold ./losos-adblock.nix { };
   # Android, Windows and macOS apps for the Store (docs/store.md).

@@ -26,14 +26,15 @@ in
   pt = "0000:00:0e.0"
   plugs = 0
 
-  virsh = "virsh -c qemu:///system"
+  # The definition of the one disposable machine that runs.
+  disposable = "/run/losos-machines/disposable-*.xml"
 
   def diagnose():
-      for name in ("sys-usb", "sys-files", "disposable-*"):
-          print(machine.execute(f"tail -n 100 /var/log/libvirt/qemu/{name}-console.log")[1])
-      print(machine.execute(f"{virsh} list --all; cat /run/losos-peripherals/devices.json")[1])
-      # Whatever libvirt is still busy with, and what it said.
-      print(machine.execute("ps -eo pid,etime,args | grep -E '[v]irsh|[q]emu-system|[m]odprobe'; journalctl -b --no-pager -n 80 -u libvirtd -u virtqemud")[1])
+      for name in ("losos-service-machine-sys-usb", "losos-service-machine-sys-files", "losos-disposable-*"):
+          print(machine.execute(f"journalctl -b --no-pager -n 100 -u '{name}'")[1])
+      print(machine.execute("ls /run/losos-machines; cat /run/losos-peripherals/devices.json")[1])
+      # Whatever is still being waited for.
+      print(machine.execute("ps -eo pid,etime,args | grep -E '[s]ystemctl|[q]emu-system|[m]odprobe'")[1])
       print(machine.execute("journalctl -b --no-pager -n 150 -u losos-peripherals -u losos-peripherals-keep -u losos-passthrough-sys-usb -u losos-service-machine-sys-usb")[1])
 
   def devices():

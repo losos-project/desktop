@@ -12,7 +12,7 @@ losos-workspace.member {
   pname = "losos-files";
   version = "0.1.0";
 
-  # Which drives are offered, and what libvirt is told of one.
+  # Which drives are offered, and what QEMU is told of one.
   doCheck = true;
 
   meta = {

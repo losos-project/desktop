@@ -1,13 +1,13 @@
 # LosOS as a virtual machine of someone else's libvirt: virt-manager or GNOME
 # Boxes, whose default network is 192.168.122.0/24 with its router and DNS
-# server at 192.168.122.1 (libvirt.nix, "The default network's addresses").
+# server at 192.168.122.1 (network-addresses.nix).
 #
-# libvirt in LosOS would give its default network the same addresses. If the
+# libvirt in LosOS would give its own machines the same addresses. If the
 # machines were on them, 192.168.122.1 would be the host's own bridge and
 # no longer the router the host gets its network from.
 #
 # The network machine and a machine are network namespaces with
-# their cards where libvirt would plug them, as in machine-labels.nix, so
+# their cards where their units would plug them, as in machine-labels.nix, so
 # nothing has to boot a guest inside a guest.
 { lib, ... }:
 
@@ -62,7 +62,7 @@ in
         ./dhcp-only.nix
         ../modules/network.nix
         ../modules/adblock.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/machine-labels.nix
         ../modules/service-machines.nix
         ../modules/busybox-guests.nix
@@ -113,7 +113,7 @@ in
     outer.wait_for_unit("dnsmasq.service")
     outer.wait_for_unit("web.service")
     host.wait_for_unit("losos-machine-labels.service")
-    host.wait_for_unit("libvirt-defaults.service")
+    host.wait_for_unit("losos-bridge-virbr0.service")
     host.succeed("systemctl start losos-network-links.service")
     host.wait_until_succeeds("ip -4 addr show eth1 | grep -q 'inet 192.168.122.'", timeout=120)
     mine = host.succeed("ip -4 -o addr show eth1 | grep -o 'inet [0-9.]*' | cut -d' ' -f2").strip()

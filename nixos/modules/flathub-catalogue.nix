@@ -62,7 +62,7 @@ let
         # Root, whose /var/lib/flatpak is, with nothing else to write and one
         # capability: a download the Store could not finish stays in the repo as
         # the user `flatpak`'s, and ostree fails when it cannot clear it away. Of
-        # /run, where systemd and libvirt would do whatever root asks, it has only
+        # /run, where systemd would do whatever root asks, it has only
         # what looks up names.
         CapabilityBoundingSet = "CAP_DAC_OVERRIDE";
         NoNewPrivileges = true;
