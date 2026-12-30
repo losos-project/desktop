@@ -53,7 +53,7 @@ before udev acts on them, and moves each device one of two ways:
   router parses the descriptors itself, and counts every interface the kernel
   would bind a driver to, including one that has no alternate setting 0. Then
   it either gives the port back to the kernel, for a device the host keeps, or
-  configures the device and has libvirt pass it to its machine. The port stays
+  configures the device and hands it to its machine's QEMU, open. The port stays
   claimed then, so no driver of the host's binds to it. QEMU doesn't configure a
   device that has only one configuration, so without this step the machine would
   see a device it can't use. The router judges a device by the configuration the
@@ -107,14 +107,14 @@ memory (`virtio-balloon` with free page reporting).
 
 - sys-usb is stopped while nothing is plugged into its controllers. The host
   owns them then, with the router holding every port. The first device plugged
-  in starts sys-usb, libvirt takes the controllers, the device enumerates again
+  in starts sys-usb, its unit takes the controllers, the device enumerates again
   inside, and the router routes it. A minute after the last device is
-  unplugged, the router stops sys-usb and libvirt returns the controllers.
+  unplugged, the router stops sys-usb and the unit returns the controllers.
 - sys-bluetooth runs while Bluetooth is on. The on or off state survives
   reboots in `/var/lib/losos-peripherals/bluetooth`. While it is off, the radio
   stays where it is.
 - A disposable machine is created when its device is plugged in and destroyed
-  when it is unplugged. It is a transient libvirt domain with no disk, so
+  when it is unplugged. It has no disk, so
   whatever the device did inside is gone.
 
 ## Sound cards
