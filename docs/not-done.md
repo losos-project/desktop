@@ -61,8 +61,8 @@ working part.
   so an extension can add a program but not replace one.
 - Counting active users. [`proxy/`](binary-cache.md) answers the daily `/ping`
   on Render and [counts](choice-screens.md#setting-up-the-count) it, but images
-  ping it only once CI's variable `LOSOS_PING_URL` is set. The store is in
-  memory only, so a restart loses the counts so far.
+  ping it, and the front page shows the count, only once CI's variable
+  `LOSOS_PING_URL` is set.
 - Systems installed from an image built with a proxy URL, which are the
   releases up to 23 October 2026. They ask that proxy for updates and send it
   their pings, not the one on Render. The nightly of 10 October asks
