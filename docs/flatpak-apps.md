@@ -50,6 +50,11 @@ its page in **Settings > Privacy**, or run
 `flatpak override --user --nodevice=dri <app>`. It holds from the app's next
 start.
 
+derisk's own apps are left out of this. They manage the computer, so the ones
+the system installed from [the LosOS remote](flatpak-remote.md) run by
+Flatpak's rules alone. The launcher goes by where an app came from, not by its
+name.
+
 ## Sandboxes within the app
 
 Chromium's tabs, and what reads pictures for GNOME's apps, run in sandboxes of
