@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use losos_filesd::{device_of, names, valid_name, EJECTED, MEDIA, VOLUMES};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
+use rustix::process::{kill_process, Pid, Signal};
 
 use crate::{read_config, run, CONFIG};
 
@@ -23,8 +24,14 @@ pub fn list() {
 /// losos-vm-call carries to the host's sshfs. It starts in the volume; the
 /// rest of this machine is nothing but BusyBox and holds nothing of anyone's.
 pub fn sftp(name: &str) -> Result<()> {
-    if !valid_name(name) || !names(&volumes()).iter().any(|n| n == name) {
+    let text = volumes();
+    if !valid_name(name) || !names(&text).iter().any(|n| n == name) {
         bail!("no volume {name}");
+    }
+    // The daemon takes an ejected volume off the list a moment later. Served
+    // until then, it could not be unmounted.
+    if device_of(&text, name).is_some_and(|d| Path::new(EJECTED).join(d).exists()) {
+        bail!("{name} is being ejected");
     }
     let config = read_config(CONFIG)?;
     let server = config
@@ -41,6 +48,38 @@ pub fn sftp(name: &str) -> Result<()> {
         .wrap_err("cannot start sftp-server")
 }
 
+/// The sftp-servers started in the volume at `path`, which are the host's
+/// connections to it.
+fn serving(path: &Path) -> Vec<Pid> {
+    std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| Pid::from_raw(e.file_name().to_str()?.parse().ok()?))
+        .filter(|pid| {
+            std::fs::read_link(format!("/proc/{}/cwd", pid.as_raw_pid()))
+                .is_ok_and(|cwd| cwd == path)
+        })
+        .collect()
+}
+
+/// Ends the host's connections to the volume at `path`, whose host side then
+/// lets go of its mount, and unmounts it. Tried for two seconds: a server
+/// that is ending has left the volume before the kernel closes its files.
+fn release(path: &Path) -> bool {
+    for _ in 0..20 {
+        let serving = serving(path);
+        if serving.is_empty() && run("umount", &[&path.to_string_lossy()]) {
+            return true;
+        }
+        for pid in serving {
+            let _ = kill_process(pid, Signal::TERM);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
 /// Unmounts a volume, writing out what it holds, and tells the kernel its
 /// device is gone, so it can be pulled out; it stays unmounted until it is
 /// plugged in again.
@@ -49,28 +88,7 @@ pub fn eject(name: &str) -> Result<()> {
     let device = device_of(&text, name).ok_or_else(|| miette!("no volume {name}"))?;
     std::fs::write(Path::new(EJECTED).join(&device), "").into_diagnostic()?;
     let path = Path::new(MEDIA).join(name);
-    // The host's connections to it end first: each sftp-server started in
-    // the volume, whose host side then lets go of its mount.
-    for _ in 0..20 {
-        let serving: Vec<i32> = std::fs::read_dir("/proc")
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok())
-            .filter(|pid| {
-                std::fs::read_link(format!("/proc/{pid}/cwd")).is_ok_and(|cwd| cwd == path)
-            })
-            .collect();
-        if serving.is_empty() {
-            break;
-        }
-        for pid in serving {
-            // SAFETY: a plain syscall on integers.
-            unsafe { libc::kill(pid, libc::SIGTERM) };
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    if !run("umount", &[&path.to_string_lossy()]) {
+    if !release(&path) {
         let _ = std::fs::remove_file(Path::new(EJECTED).join(&device));
         bail!("{name} is in use");
     }

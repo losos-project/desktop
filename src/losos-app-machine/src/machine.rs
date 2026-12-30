@@ -17,7 +17,6 @@ use crate::port::Port;
 use crate::root::Root;
 use crate::secrets::Secrets;
 use crate::size::Size;
-use crate::spawner::Spawner;
 use crate::tool::{Tool, Tools};
 use crate::walls::Walls;
 use crate::windows::Windows;
@@ -86,13 +85,6 @@ impl Machine<'_> {
         for (host, inside, mode) in self.folders(&instance, &sound, &ports)? {
             let volume = format!("{}:{}:{mode}", host.display(), inside.display());
             podman.args(["--volume", &volume]);
-        }
-        match Spawner::of_runtime(self.tools, self.app) {
-            Ok(spawn) => {
-                let spawn = format!("LOSOS_APP_MACHINE_SPAWN={}", spawn.display());
-                podman.args(["--env", &spawn]);
-            }
-            Err(error) => tracing::warn!(%error, "the app's runtime is not found"),
         }
         let program = std::env::current_exe().into_diagnostic()?;
         let mut podman = podman

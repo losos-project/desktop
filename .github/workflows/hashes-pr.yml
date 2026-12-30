@@ -1,6 +1,6 @@
 # A hash pinned in a .nix file goes stale when what it is fetched from moves:
 # a hand-made bump of a component input in flake.lock, a Cargo.lock or
-# package-lock.json, or a package's own source pin. Nix does not notice on a
+# bun.lock, or a package's own source pin. Nix does not notice on a
 # machine that still has the old output, so the stale hash passes locally and
 # fails the clean build in CI (docs/trust.md, "Keeping the pins current").
 #
@@ -23,7 +23,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "**/Cargo.lock"
-      - "**/package-lock.json"
+      - bun.lock
       - flake.lock
       - nixos/pkgs/**
 

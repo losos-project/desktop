@@ -19,10 +19,13 @@ machines.
 
 ## What you get
 
-Apps that the image does not carry come from [Flathub](https://flathub.org)
-through derisk's [Store](store.md). They run in
+Apps that the image does not carry come from [Flathub](https://flathub.org),
+with [FlatPark](https://flatpark.org) as an alternative, through derisk's
+[Store](store.md). They run in
 [a machine each](app-machines.md), and their file dialogs run in
-[the portal machine](portal-machine.md).
+[the portal machine](portal-machine.md). Derisk, its core apps and Danube
+themselves are also published as Flatpaks on [the LosOS remote](flatpak-remote.md),
+on a patched Flathub runtime that outranks Flathub's own.
 
 - [Danube](danube.md) is the web browser: WPE WebKit in an mcsapi window.
 - [Ad blocking](adblock.md) uses filter lists and covers every app.

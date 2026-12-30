@@ -117,6 +117,7 @@
       };
       services.flatpak.enable = true;
       systemd.services.flatpak-flathub.enable = false;
+      systemd.services.flatpak-flatpark.enable = false;
 
       users.users.alice = {
         isNormalUser = true;

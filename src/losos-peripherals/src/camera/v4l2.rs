@@ -63,6 +63,7 @@ pub(super) struct Subscription {
     pub(super) reserved: [u32; 5],
 }
 
+#[derive(Default)]
 #[repr(C)]
 pub(super) struct Event {
     pub(super) kind: u32,

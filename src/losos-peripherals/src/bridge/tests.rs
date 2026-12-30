@@ -55,3 +55,13 @@ fn a_bridge_says_whom_it_is_for() {
     let cups = r#", "user": {"service": "cups"}"#;
     assert_eq!(user(cups), User::Service("cups".into()));
 }
+
+#[test]
+fn an_account_is_known_by_its_name_and_by_its_connection() {
+    assert_eq!(Account::named("root").unwrap().uid, 0);
+    let unknown = Account::named("no such account").err().unwrap();
+    assert_eq!(unknown.to_string(), "no account no such account");
+    let (near, _far) = UnixStream::pair().unwrap();
+    let own = fs::metadata("/proc/self").unwrap().uid();
+    assert_eq!(Account::peer(&near).unwrap().uid, own);
+}

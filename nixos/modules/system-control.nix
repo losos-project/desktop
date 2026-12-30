@@ -8,7 +8,7 @@
 # are gone and not replaced (accounts.nix). docs/system-control.md has the
 # commands. The module itself is common's `system-control`, imported by
 # flake.nix; this is the setting this OS gives it.
-{ ... }:
+{ lib, ... }:
 
 {
   losos.common.systemControl = {
@@ -54,6 +54,11 @@
     ];
   };
 
+  # Homed administrators are not in /etc/group. NixOS's unix-group:wheel
+  # then names nobody, and polkit's dialog asks for root, who has no
+  # password. The rule below names the caller when they are in wheel.
+  security.polkit.adminIdentities = lib.mkForce [ ];
+
   # Other services would run an administrator's own code as root, or write
   # root's files, for the same password, so polkit refuses them too. Root is
   # never asked, so libvirt still registers its machines with machined, and
@@ -78,6 +83,34 @@
   #   People still change their own name, password and security keys, and
   #   an administrator still removes an account.
   security.polkit.extraConfig = ''
+    polkit.addAdminRule(function (action, subject) {
+      if (subject.isInGroup("wheel")) {
+        return ["unix-user:" + subject.user];
+      }
+      return ["unix-group:wheel"];
+    });
+    // Settings' Network switches, started through losos-system. The person
+    // at the screen may change them without a password, as they change
+    // Wi-Fi. Any other unit still asks an administrator.
+    polkit.addRule(function (action, subject) {
+      if (
+        action.id !== "org.losos1.system.manage-units" ||
+        !subject.local ||
+        !subject.active ||
+        action.lookup("verb") !== "start"
+      ) {
+        return polkit.Result.NOT_HANDLED;
+      }
+      var unit = action.lookup("unit");
+      var own = ["losos-schizo@on.service", "losos-schizo@off.service"];
+      if (own.indexOf(unit) >= 0) {
+        return polkit.Result.YES;
+      }
+      if (unit.indexOf("losos-adblock-encrypted-dns@") === 0) {
+        return polkit.Result.YES;
+      }
+      return polkit.Result.NOT_HANDLED;
+    });
     polkit.addRule(function (action, subject) {
       var services = [
         "org.freedesktop.machine1.",

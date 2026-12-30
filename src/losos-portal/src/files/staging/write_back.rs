@@ -1,13 +1,13 @@
 //! Sending what an app changed in its copies back to the host.
 
 use std::io::{self, Read, Write};
-use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::time::Duration;
 
+use nix::poll::PollTimeout;
 use tracing::{info, warn};
 
-use super::watch::{events, Change};
+use super::watch::Change;
 use super::{Copy, Staging};
 use crate::files::open_plain;
 use crate::{read_json, send_stream, write_json, Reply, Request};
@@ -17,7 +17,6 @@ impl Staging {
     /// removes what it removed from a folder's copy, for as long as the
     /// program runs.
     pub fn write_back<S: Read + Write>(&self, connect: impl Fn() -> io::Result<S>) {
-        let mut buf = vec![0u8; 64 * 1024];
         loop {
             // One change for each host path, the last one asked for, in
             // the order the paths came: a file saved through a temporary
@@ -26,42 +25,23 @@ impl Staging {
             let mut changed: Vec<Change> = Vec::new();
             // The first event, then whatever comes within a moment of it:
             // an app saving often writes, renames and writes again.
-            let mut wait = -1;
-            loop {
-                let mut poll = libc::pollfd {
-                    fd: self.inotify.as_raw_fd(),
-                    events: libc::POLLIN,
-                    revents: 0,
-                };
-                // SAFETY: one valid pollfd.
-                let ready = unsafe { libc::poll(&raw mut poll, 1, wait) };
-                if ready <= 0 {
-                    break;
-                }
-                // SAFETY: buf is valid for writes of its length.
-                let n = unsafe {
-                    libc::read(self.inotify.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len())
-                };
-                let Ok(read @ 1..) = usize::try_from(n) else {
-                    break;
-                };
-                for (wd, mask, name) in events(&buf[..read]) {
-                    for change in self.changes(wd, mask, &name) {
-                        let host = match &change {
-                            Change::Store(copy) => copy.host.clone(),
-                            Change::Remove(host) => host.clone(),
-                        };
-                        let same = |c: &Change| match c {
-                            Change::Store(copy) => copy.host == host,
-                            Change::Remove(h) => *h == host,
-                        };
-                        match changed.iter_mut().find(|c| same(c)) {
-                            Some(earlier) => *earlier = change,
-                            None => changed.push(change),
-                        }
+            let mut wait = PollTimeout::NONE;
+            while let Some(changes) = self.next_changes(wait) {
+                for change in changes {
+                    let host = match &change {
+                        Change::Store(copy) => copy.host.clone(),
+                        Change::Remove(host) => host.clone(),
+                    };
+                    let same = |c: &Change| match c {
+                        Change::Store(copy) => copy.host == host,
+                        Change::Remove(h) => *h == host,
+                    };
+                    match changed.iter_mut().find(|c| same(c)) {
+                        Some(earlier) => *earlier = change,
+                        None => changed.push(change),
                     }
                 }
-                wait = 300;
+                wait = 300u16.into();
             }
             for change in changed {
                 match change {
@@ -80,7 +60,7 @@ impl Staging {
                     },
                 }
             }
-            if wait < 0 {
+            if wait.is_none() {
                 std::thread::sleep(Duration::from_secs(1));
             }
         }

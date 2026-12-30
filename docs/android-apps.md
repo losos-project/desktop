@@ -16,6 +16,7 @@ makes a Pixel 10 Pro. It runs on x86-64 only, and it needs KVM.
 | Each app's window | a scrcpy window onto a display of the Pixel's made for that app alone |
 | Sound | the emulator's own output, to the person's PipeWire |
 | Graphics | the PC's GPU, through the emulator's gfxstream and the GPU's own driver; SwiftShader on the processor when there is no GPU |
+| The network | QEMU's user net: the Pixel's DNS is 10.0.2.3, and the emulator's proxy asks resolved on this PC |
 
 The emulator and Android are Google's, under the Android SDK licence. It
 lets a person download and use them and lets nobody hand them on, so the

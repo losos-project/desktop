@@ -17,6 +17,7 @@
 
 pub mod browser;
 mod bwrap;
+mod inherited;
 mod launch;
 
 use std::os::fd::RawFd;

@@ -29,6 +29,11 @@ it has not. The encoder runs in real time with no reordered frames, so a
 picture leaves the guest as soon as it is drawn. A window whose contents do
 not change sends nothing.
 
+A stream that starts on a still window, such as a menu, sometimes gives no
+picture at all. When a window has none after 200 ms, the server asks macOS
+for one screenshot of it and sends that, and asks again at growing intervals
+until a picture comes. This needs macOS 14 or newer.
+
 Menus, tooltips and panels that macOS draws as windows of their own are
 sent as popups of the app's focused window, with their offset from it. So
 is a sheet, such as a save dialog or Game Center's sign-in, which hangs
@@ -67,11 +72,15 @@ starting a second copy.
 
 It has no unsafe code: every call into Windows goes through a crate that
 wraps it safely (`windows-capture`, `uiautomation`, `enigo`, `clipboard-win`,
-`winreg`, `windows-icons`), and the crate forbids `unsafe`.
+`winreg`, `windows-icons`, `windows-console`), and the crate forbids `unsafe`.
+It is a Windows-subsystem program, so the task that starts it at sign-in
+opens no console. When it is started from a terminal it attaches to that
+console so `selftest` and `apps` still print.
 
 Every 100 ms it reads the window list through UI Automation. A window is
 shown when it is visible, not minimized, and not part of Windows' own screen
-(the taskbar, the desktop, the Start menu). Menus, tooltips and drop-down
+(the taskbar, the desktop, the Start menu) or of the server itself (its
+process and the console it is attached to). Menus, tooltips and drop-down
 lists are popups over the window of their app behind them. Each window gets
 a Windows.Graphics.Capture session of its own, which captures the window
 alone, whatever covers it and without its cursor. Direct3D 11 draws it on

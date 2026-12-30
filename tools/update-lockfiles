@@ -11,13 +11,14 @@
 # - Every Cargo.lock: `cargo update`, which stays within the versions each
 #   Cargo.toml allows. The one manifest that changes is Danube's, whose
 #   mcsapi crates are named at the revision flake.lock pins mcsapi at.
-# - Every package-lock.json: `npm update --package-lock-only`, the same.
+# - bun.lock: resolved again from nothing, within what each package.json
+#   allows. `bun update` would write the new versions into those too.
 # - tools/update-packages: the custom packages whose upstreams move on
 #   their own schedule, each pin bumped forward only with the hash its
 #   upstream source lists.
 # - tools/refresh-linux-image: the Ubuntu cloud image losos-gaming pins, to
 #   Canonical's newest dated release and its SHA256SUMS hash.
-# - Then tools/nix-refresh-hashes, for losos-docs' npm deps and anything
+# - Then tools/nix-refresh-hashes, for losos-docs' packages and anything
 #   else whose fetch the above changed.
 #
 # - The component inputs derisk and mcsapi (flake.nix): derisk to
@@ -30,7 +31,7 @@
 #   needs gh and a token for the release and compare APIs; without them the
 #   pins stay where they are.
 #
-# cargo and npm come from the updated nixpkgs, so a lock is resolved by the
+# cargo and Bun come from the updated nixpkgs, so a lock is resolved by the
 # toolchain that will build it. Progress goes to stderr; stdout is a
 # Markdown summary.
 set -euo pipefail
@@ -123,7 +124,7 @@ nix flake update nixpkgs home-manager 2>&1 | tee "$work/flake" >&2
 
 # `nix shell` evaluates the newly locked nixpkgs, so this runs after the
 # flake update.
-PATH=$(nix shell --inputs-from . nixpkgs#cargo nixpkgs#nodejs -c printenv PATH)
+PATH=$(nix shell --inputs-from . nixpkgs#cargo nixpkgs#bun -c printenv PATH)
 # Danube draws with the components and theme derisk does, so it names the
 # mcsapi revision flake.lock now holds.
 sed -Ei "s|(losos-project/mcsapi\", rev = \")[0-9a-f]{40}|\1$(pinned_rev mcsapi)|" \
@@ -132,10 +133,9 @@ git ls-files ':(glob)**/Cargo.lock' | while read -r lock; do
   echo "cargo update in ${lock%/*}" >&2
   cargo update --manifest-path "$(dirname "$lock")/Cargo.toml" < /dev/null
 done
-git ls-files ':(glob)**/package-lock.json' | while read -r lock; do
-  echo "npm update in ${lock%/*}" >&2
-  (cd "$(dirname "$lock")" && npm update --package-lock-only --ignore-scripts --no-fund --no-audit < /dev/null) >&2
-done
+echo "Resolving bun.lock again" >&2
+rm bun.lock
+bun install --lockfile-only --ignore-scripts < /dev/null >&2
 
 # The custom packages' upstreams move without waiting for nixpkgs.
 tools/update-packages > "$work/packages"
@@ -147,7 +147,7 @@ grep -q ' -> ' "$work/image" && sed 's/^[^ ]*: /- /' "$work/image" >> "$work/pac
 
 tools/nix-refresh-hashes "$work/before" | tee "$work/hashes" >&2
 
-# What a reviewer reads first: which inputs moved, how many crates and npm
+# What a reviewer reads first: which inputs moved, how many crates and
 # packages each lock changed, and which pins were rewritten.
 echo "### flake.lock"
 echo
@@ -161,11 +161,11 @@ awk -F"'" '
 ' "$work/flake"
 grep -q "Updated input" "$work/flake" || echo "No input moved."
 echo
-echo "### Cargo.lock and package-lock.json"
+echo "### Cargo.lock and bun.lock"
 echo
-git diff --numstat -- ':(glob)**/Cargo.lock' ':(glob)**/package-lock.json' |
+git diff --numstat -- ':(glob)**/Cargo.lock' bun.lock |
   awk '{ printf "- `%s`: +%s -%s lines\n", $3, $1, $2 }'
-git diff --quiet -- ':(glob)**/Cargo.lock' ':(glob)**/package-lock.json' && echo "No lock moved."
+git diff --quiet -- ':(glob)**/Cargo.lock' bun.lock && echo "No lock moved."
 echo
 echo "### Component inputs"
 echo

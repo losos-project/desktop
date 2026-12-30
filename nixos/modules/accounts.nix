@@ -68,8 +68,8 @@
   # glibc finds nss-systemd in the store. Neither is restated here.
 
   # No root password and no root login. Administration is `losos-system`, which
-  # asks polkit, which asks a wheel member to authenticate -- as that member
-  # (system-control.nix).
+  # asks polkit, which asks a wheel member to authenticate as themselves
+  # (system-control.nix names them; they are not in /etc/group).
   #
   # NixOS refuses a configuration in which neither root nor any wheel user in
   # users.users can log in, to stop people locking themselves out. Every
