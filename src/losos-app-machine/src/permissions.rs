@@ -46,8 +46,8 @@ impl Service {
 pub struct Permissions {
     /// The keyfile itself, which the portals read too.
     pub text: String,
-    /// Whether the graphics card was taken from the app ([`Overrides`]).
-    no_card: bool,
+    /// What was changed of them by hand ([`Overrides`]).
+    changes: Vec<Self>,
 }
 
 impl Permissions {
@@ -55,16 +55,13 @@ impl Permissions {
     /// of the computer and the person applied.
     pub fn of(tools: &Tools, person: &Person, app: &AppId) -> Result<Self> {
         let text = tools.output(Tool::Flatpak, &["info", "--show-permissions", app.as_str()])?;
-        let listed = Self::new(text, false);
-        let asks = listed.lists("devices", "dri");
-        let no_card = !asks && Overrides::of(person).take_card(app);
-        Ok(Self { no_card, ..listed })
+        Ok(Self::new(text, Overrides::of(person).about(app)))
     }
 
-    pub(crate) fn new(text: impl Into<String>, no_card: bool) -> Self {
+    pub(crate) fn new(text: impl Into<String>, changes: Vec<Self>) -> Self {
         Self {
             text: text.into(),
-            no_card,
+            changes,
         }
     }
 
@@ -81,7 +78,18 @@ impl Permissions {
     /// Whether it may draw on the graphics card: every app may, asked for or
     /// not, until the person says otherwise.
     pub fn graphics(&self) -> bool {
-        !self.no_card
+        self.lists("devices", "dri") || !self.changed("devices", "!dri")
+    }
+
+    /// Whether `item` was added to `key` by hand, for this app or for all.
+    pub fn changed(&self, key: &str, item: &str) -> bool {
+        self.changes.iter().any(|change| change.lists(key, item))
+    }
+
+    /// Whether a service was allowed by hand, on the bus that `group` is for.
+    pub fn allowed(&self, group: &str, service: &str) -> bool {
+        let mut names = self.changes.iter().flat_map(|change| change.values(group));
+        names.any(|(name, policy)| name == service && matches!(policy, "talk" | "own"))
     }
 
     /// Whether it knows X11 and nothing else, or wants it as well.

@@ -1,9 +1,10 @@
 //! What the person, or who looks after the computer, changed of an app's
 //! permissions.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::names::AppId;
+use crate::permissions::Permissions;
 use crate::person::Person;
 
 /// The folders Flatpak keeps the changes in. It prints an app's permissions
@@ -21,19 +22,15 @@ impl Overrides {
         ])
     }
 
-    /// Whether the graphics card was taken from `app`, or from every app.
-    pub fn take_card(&self, app: &AppId) -> bool {
+    /// The files about `app` and about every app, each read as what it
+    /// gives. What it takes has a `!` in front there, or is `none`.
+    pub fn about(&self, app: &AppId) -> Vec<Permissions> {
         let files = self.0.iter();
-        let mut files = files.flat_map(|folder| ["global", app.as_str()].map(|f| folder.join(f)));
-        files.any(|file| Self::takes_card(&file))
-    }
-
-    fn takes_card(file: &Path) -> bool {
-        let text = std::fs::read_to_string(file).unwrap_or_default();
-        let mut devices = text
-            .lines()
-            .filter_map(|line| line.strip_prefix("devices="));
-        devices.any(|devices| devices.split(';').any(|device| device == "!dri"))
+        let files = files.flat_map(|folder| ["global", app.as_str()].map(|f| folder.join(f)));
+        files
+            .filter_map(|file| std::fs::read_to_string(file).ok())
+            .map(|text| Permissions::new(text, vec![]))
+            .collect()
     }
 }
 
