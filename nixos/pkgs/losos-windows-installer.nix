@@ -4,8 +4,8 @@
 # - from the overlay, for Linux, with nothing compiled in: its test suite
 #   runs, and `--image` installs into a disk image laid out like a Windows
 #   disk, which is how the install is checked without Windows;
-# - from windows-installer.nix, through pkgsCross.mingwW64, with the OS's own
-#   channel, release keys, layout and Limine compiled in: the .exe a
+# - from windows-installer.nix, through pkgsCross.mingw-msvcrt-x86_64, with the
+#   OS's own channel, release keys, layout and Limine compiled in: the .exe a
 #   release carries.
 #
 # The Windows build links with mingw's GNU ld, not mold: mold writes only

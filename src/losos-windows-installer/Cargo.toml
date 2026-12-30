@@ -20,10 +20,5 @@ uuid = { version = "1.28.0", features = ["v4"] }
 [target."cfg(windows)".dependencies]
 losos-windows-calls = { path = "../losos-windows-calls" }
 
-# Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds.
-[profile.release]
-lto = "thin"
-codegen-units = 1
-
 [lints]
 workspace = true

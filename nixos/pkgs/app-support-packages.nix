@@ -10,7 +10,7 @@
 {
   # What runs inside Windows for app windows (docs/app-windows.md): a Windows
   # program, so built through mingw-w64, as the Windows installer is.
-  windows-app-server = final.pkgsCross.mingwW64.callPackage ./windows-app-server.nix { };
+  windows-app-server = final.pkgsCross.mingw-msvcrt-x86_64.callPackage ./windows-app-server.nix { };
   # What the app supports share: their state, and downloads (the container's
   # image, the guest's system) that outlast a network that goes away.
   losos-app-support = callWithMold ./losos-app-support.nix { };

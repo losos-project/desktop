@@ -5,8 +5,8 @@
 # compiled in from its source. Its C++ runtime is a few mingw DLLs, which
 # the build puts in bin/ beside the .exe and the image carries along.
 #
-# Called through pkgsCross.mingwW64, as losos-windows-installer.nix is, and
-# linked by mingw's GNU ld, not mold, which writes only ELF. Built from
+# Called through pkgsCross.mingw-msvcrt-x86_64, as losos-windows-installer.nix
+# is, and linked by mingw's GNU ld, not mold, which writes only ELF. Built from
 # src/app-windows, a member of the root workspace, whose Cargo.lock pins every
 # crate with its SHA-256.
 {
