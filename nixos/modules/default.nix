@@ -42,6 +42,7 @@
     ./portal-machine.nix
     ./stay-awake.nix
     ./windows-apps.nix
+    ./apple-systems.nix
     ./macos-apps.nix
     ./android-apps.nix
     ./flatpak-apps.nix
