@@ -5,6 +5,7 @@
 
 let
   good = {
+    platform = "linux";
     apps = {
       "org.example.Paint" = {
         version = "2.0";
@@ -17,12 +18,14 @@ let
       };
     };
   };
-  one = app: { apps."org.example.Paint" = app; };
+  one = app: good // { apps."org.example.Paint" = app; };
   json = builtins.toJSON;
   bad = map json [
-    { apps = { }; }
+    (good // { apps = { }; })
+    (good // { platform = "android"; })
+    { inherit (good) apps; }
     (good // { more = 1; })
-    { apps."../Paint" = good.apps."org.example.Paint"; }
+    (good // { apps."../Paint" = good.apps."org.example.Paint"; })
     (one {
       version = "2.0";
       works = false;
@@ -66,13 +69,13 @@ pkgs.runCommand "losos-desktop-flatpak-app-results"
     ];
   }
   ''
-    losos-flatpak-app-results "$goodPath" repo
-    ostree --repo=repo cat runtime/org.losos.AppResults/x86_64/stable /files/apps.json > apps.json
+    losos-flatpak-app-results linux "$goodPath" repo
+    ostree --repo=repo cat runtime/org.losos.AppResults/x86_64/linux /files/apps.json > apps.json
     jq -e --slurpfile good "$goodPath" '. == $good[0]' apps.json
 
     for i in $(seq 0 ${toString (builtins.length bad - 1)}); do
       jq -j ".[$i]" "$badPath" > bad.json
-      if losos-flatpak-app-results bad.json refused; then
+      if losos-flatpak-app-results linux bad.json refused; then
         echo "taken: $(cat bad.json)" >&2
         exit 1
       fi
