@@ -1,58 +1,46 @@
 # Stop a pull request's runs when it closes.
 #
-# A pull request merged with `ci` still going, or closed because another
-# replaced it, leaves its image build running: up to six hours each of two
-# runners that nothing will read the result of, held while the open pull
-# requests wait. A merge is built again on main, and a closed one is not
-# built at all, so there is nothing a late result could be needed for.
+# Nobody reads the result of a run whose pull request was merged or closed: a
+# merge is built again on main, and a closed one is not built at all. Left
+# alone, those runs hold the runners. On 30 December 226 of them stood in the
+# queue, ahead of main's own build.
 #
-# The `concurrency` group below stops ci: it is the one ci.yml runs that pull
-# request in, and entering it cancels the run that is in it. GitHub does that
-# as soon as the pull request closes. The job has to wait for a runner first,
-# behind the very runs it is there to stop: on 25 December, 14 of these
-# waited while merged pull requests held the runners.
+# Each job below enters the `concurrency` group of one workflow's run for the
+# pull request, and GitHub cancels what is in that group at once. The job
+# calls a workflow that does nothing, so it never needs a runner: a job that
+# does would wait behind the very runs it is there to stop.
 #
-# The job stops what the group does not: docs, and a ci run from before the
-# two shared a group. A run of any other workflow has finished or is about
-# to. It takes only those of the commit it closed with: it can wait long
-# enough for the branch to be the next pull request's. The branch's name
-# reaches the shell only through the environment.
+# Every workflow that starts on `pull_request` belongs in the list, spelled as
+# its own `concurrency.group` comes out. Runs started by hand or by a push
+# have groups of their own and go on.
 name: cancel closed
 
 on:
   pull_request:
     types: [closed]
 
-# A pull request opened again starts a ci run in this group, which cancels
-# this one if it still waits.
-concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-  actions: write
+permissions: {}
 
 jobs:
-  cancel:
-    # A fork's token cannot cancel anything, and a fork's runs are not ours.
+  stop:
+    # A fork can name its branch like one of ours, whose runs are not its own.
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    container: ghcr.io/losos-project/common:latest
-    timeout-minutes: 5
-    steps:
-      - name: Install GitHub CLI and jq
-        run: nix profile add nixpkgs#gh nixpkgs#jq
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          COMMIT: ${{ github.event.pull_request.head.sha }}
-        run: |
-          gh run list --branch "$BRANCH" --commit "$COMMIT" --event pull_request --limit 50 \
-            --json databaseId,status,workflowName \
-            --jq '.[] | select(.status != "completed" and (.workflowName == "ci" or .workflowName == "docs")) | .databaseId' \
-            | while read -r id; do
-              echo "Cancelling run $id"
-              gh run cancel "$id" || echo "::warning::Could not cancel run $id."
-            done
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - ci-${{ github.event.pull_request.number }}
+          - opencode-autofix-${{ github.event.pull_request.number }}
+          - app-windows-refs/pull/${{ github.event.pull_request.number }}/merge
+          - docs-refs/pull/${{ github.event.pull_request.number }}/merge
+          - flatpak-refs/pull/${{ github.event.pull_request.number }}/merge
+          - agent-guard-${{ github.head_ref }}
+          - android-app-trial-${{ github.head_ref }}
+          - app-machines-${{ github.head_ref }}
+          - clippy-${{ github.head_ref }}
+          - flatpak-catalogue-${{ github.head_ref }}
+          - hashes-pr-${{ github.head_ref }}
+    concurrency:
+      group: ${{ matrix.group }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/nothing.yml
