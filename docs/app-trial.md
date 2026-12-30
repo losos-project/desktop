@@ -71,16 +71,24 @@ version that was opened: after an update the app is "not tested yet" until the
 next run.
 
 On main, `app-results.yml` publishes the results as the runtime
-`org.losos.AppResults` in [the LosOS remote](flatpak-remote.md).
-`nixos/modules/flatpak-app-results.nix` installs it and looks for a new one
-every day. Its only file has the results of all apps, so nobody learns which
-app someone looks at, and the last results stay there without a network.
-Flatpak checks its signature.
+`org.losos.AppResults` in [the LosOS remote](flatpak-remote.md), with a branch
+for each platform: `linux` for these apps, `android` for apps in the Android
+VM. `nixos/modules/flatpak-app-results.nix` installs them and looks for new
+ones every day. A branch's only file, `apps.json`, has the results of all the
+platform's apps, so nobody learns which app someone looks at, and the last
+results stay there without a network. Flatpak checks its signature.
+
+```json
+{"platform": "linux", "apps": {
+  "org.gnome.Calculator": {"version": "50.1", "works": true},
+  "org.example.Paint": {"version": "2.0", "works": false, "why": "closes by itself"}
+}}
+```
 
 The jobs that ran the apps could have been taken over by one of them. The job
 that signs therefore runs nothing they made. It takes one file from them, and
-`losos-flatpak-app-results` refuses it unless it has only IDs, versions and
-one of three reasons.
+`losos-flatpak-app-results` refuses it unless it has only the platform, IDs,
+versions and one of three reasons.
 
 ## Trying it
 

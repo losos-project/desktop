@@ -207,3 +207,4 @@ jobs:
       contents: read
       packages: write
     uses: ./.github/workflows/app-results.yml
+    with: { platform: linux }

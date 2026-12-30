@@ -19,9 +19,11 @@ struct Said<'a> {
 }
 
 /// By app. One that opens nowhere here is left out, as nothing is known of
-/// it, and so is one whose version Flathub doesn't say.
+/// it, and so is one whose version Flathub doesn't say. Other platforms' apps
+/// have a file like this of their own.
 #[derive(Debug, Eq, PartialEq, Serialize)]
 pub struct Store<'a> {
+    platform: &'static str,
     apps: BTreeMap<&'a str, Said<'a>>,
 }
 
@@ -46,6 +48,7 @@ impl<'a> Store<'a> {
             (!version.is_empty()).then_some((trial.app.id.as_str(), said))
         });
         Self {
+            platform: "linux",
             apps: said.collect(),
         }
     }
@@ -82,7 +85,7 @@ mod tests {
         let store = serde_json::to_string(&Store::of(&trials)).unwrap();
         assert_eq!(
             store,
-            r#"{"apps":{"a":{"version":"1","works":true},"b":{"version":"2","works":false,"why":"closes by itself"}}}"#
+            r#"{"platform":"linux","apps":{"a":{"version":"1","works":true},"b":{"version":"2","works":false,"why":"closes by itself"}}}"#
         );
     }
 }
