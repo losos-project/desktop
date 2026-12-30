@@ -9,7 +9,8 @@ still gets an encrypted home of their own on the computer, made the first
 time they log in.
 
 `losos-login-bridge` does the work. It is the bridge between LosOS Login and
-systemd-homed. Its code is in `src/losos-login-bridge` and its module in
+systemd-homed. Its code is in `src/losos-login-bridge`, the calls to and from
+PAM are in `src/losos-login-pam`, and the NixOS module is
 `nixos/modules/company.nix`.
 
 ## Joining a computer

@@ -71,6 +71,11 @@ new unsafe code. The findings that were here before are counted in
 `nix/cargo-rules.json` and `nix/rule-debt/`; a count may fall and not rise, and
 `just check-rules --update` writes the lower ones down.
 
+Only a small crate that does nothing but call one C library or system
+interface may hold unsafe code. It names what it calls as `unsafe` under
+`[package.metadata.losos]` in its `Cargo.toml`, and leaves out
+`[lints] workspace = true`; `src/losos-login-pam` is an example.
+
 `just lint` is Clippy with that tool's lints, and CI runs it over the whole
 workspace. Plain `cargo clippy` does not know them. Danube's crates need WPE
 WebKit's headers for it; on a system without them, name the crates you changed
