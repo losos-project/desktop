@@ -44,11 +44,21 @@ cd proxy && sh build.sh
 GHCR_REPOSITORY=losos-project/desktop node --experimental-strip-types serve.ts 127.0.0.1:8484
 ```
 
+The Nix cache also has a public address on [Render](https://render.com),
+`https://losos-desktop-ghcr-cache.onrender.com`. That is LosOS's
+[`tools/ghcr-cache`](https://github.com/dasmatus/losos/tree/main/tools/ghcr-cache),
+unchanged, which `render.yaml` at the root of this repository points at this
+project's package. It serves store paths only, so updates, `/ping` and the
+build caches still need `proxy/`, and `LOSOS_PROXY_URL` must not name it.
+derisk's CI pushes its packages to the same place, signed with the same key,
+so they come from this address too. The plan is Render's free one: after 15
+minutes without a request the first answer takes about a minute.
+
 To use it for a build:
 
 ```
-substituters = https://cache.nixos.org/ https://<proxy>/   # or http://127.0.0.1:8484/
-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= <the public half of NIX_CACHE_SIGNING_KEY>
+substituters = https://cache.nixos.org/ https://losos-desktop-ghcr-cache.onrender.com/   # or http://127.0.0.1:8484/
+trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= losos-desktop-1:dyW7JUBM96cVu8Ai3qEe0iubFqvI00IcOqyocI2Row0=
 ```
 
 > [!IMPORTANT]
@@ -56,17 +66,17 @@ trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDS
 > Without the optional project cache, Nix's default cache.nixos.org remains
 > enabled.
 
-Five things are set up once, outside the repository:
+Six things are set up once, outside the repository:
 
 1. **Vercel (optional for the binary cache).** A deployment with root
-   directory `proxy/` and `GHCR_REPOSITORY=dasmatus/losos-desktop` hosts the
+   directory `proxy/` and `GHCR_REPOSITORY=losos-project/desktop` hosts the
    proxy's update, ping and shared-cache HTTP routes. Direct Nix cache
    consumers can pull `nix-cache:<store hash>` from GHCR with `oras` and do
    not need this deployment for cache substitution. `vercel.json` has the
    rest. Its build installs a pinned Rust with rustup when Rust is missing,
    and adds the WebAssembly target when it is there.
-2. **GHCR.** Make the `losos-desktop/nix-cache`, `losos-desktop/images` and
-   `losos-desktop/losos-ccache` packages public once CI has created them.
+2. **GHCR.** Make the `desktop/nix-cache`, `desktop/images` and
+   `desktop/losos-ccache` packages public once CI has created them.
    Or put a read-only token in Vercel as `GHCR_TOKEN`, with its owner's
    GitHub login as `GHCR_USERNAME`.
 3. **A signing key.** Run `nix key generate-secret --key-name
@@ -110,6 +120,11 @@ Five things are set up once, outside the repository:
    reinstalled. A key that is still at hand can be replaced, as the next
    section says. The [release key](provisioning/release-key/README.md) signs
    the same manifest beside this one and is set up separately.
+6. **derisk's builds.** In the settings of the `desktop/nix-cache` package,
+   under Manage Actions access, add the repository `derisk` with the role
+   Write. In derisk's settings, give the environment `rust-binaries` the
+   secret `NIX_CACHE_SIGNING_KEY` from step 3 and let only `main` deploy to
+   it. Without either, derisk's CI warns and pushes nothing.
 
 > [!WARNING]
 > Before setting `LOSOS_PROXY_URL`, check the public deployment without a
