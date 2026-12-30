@@ -100,7 +100,7 @@ of security keys, the update source, Skydive's speech recognition and
 | `losos-login-health` | reads what the display manager has on the screen, and remembers that it once had something |
 | `losos-update-channel@` | writes the system's settings in `/var/lib/losos` |
 | `flatpak-flathub`, `flatpak-flatpark`, `flatpak-flathub-catalogue`, `flatpak-flatpark-catalogue` | write Flatpak's remotes and each hub's catalogue in `/var/lib/flatpak`, the catalogue units with no capability but to clear away the Store's broken downloads there |
-| `flatpak-losos`, `flatpak-losos-install` | add the LosOS remote (signed by the tree's key) and install derisk and its core apps system-wide in `/var/lib/flatpak`, the install unit with the catalogue units' hardening |
+| `flatpak-losos`, `flatpak-losos-install`, `flatpak-losos-runtimes`, `flatpak-losos-clean` | add the LosOS remote with this tree's key, install derisk's Flatpaks for everyone, replace Flathub's runtimes with the hardened ones, and remove runtimes no app uses, in `/var/lib/flatpak`; NVIDIA's driver is unpacked in a sandbox while it installs, so the last three have fewer limits than the catalogue units |
 | `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
 | `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |
 | `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |

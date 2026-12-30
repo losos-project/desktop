@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Mirrors the branches of one runtime or extension of Flathub and uploads
+# them (flatpak.yml, docs/flatpak-remote.md): $ID and $BRANCHES say which.
+# mirror/ and publish/ are the two commands, built by Nix.
+set -euo pipefail
+
+for branch in $BRANCHES; do
+  repo=$(mktemp -d)
+  mirror/bin/losos-flatpak-mirror "$repo" "$ID" "$branch"
+  # org.gnome.Platform 51 as org.gnome.Platform-51-x86_64.
+  publish/bin/losos-flatpak-publish "$repo" "runtime/$ID/x86_64/$branch" "$ID-$branch-x86_64"
+  machines=org.losos.Platform.Machines
+  if [ "$ID" = org.freedesktop.Platform ]; then
+    publish/bin/losos-flatpak-publish "$repo" "runtime/$machines/x86_64/$branch" \
+      "$machines-$branch-x86_64"
+  fi
+  rm -rf "$repo"
+done
