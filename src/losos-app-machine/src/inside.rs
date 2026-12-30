@@ -1,25 +1,27 @@
 //! The namespaces an app has around Flatpak's own sandbox.
 
 use std::ffi::CStr;
-use std::io::{copy, sink};
+use std::io::{Read, copy, sink};
 use std::os::unix::net::UnixStream;
-use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::ExitCode;
 
 use miette::{Context, IntoDiagnostic, Result, bail};
 use rustix::mount::{MountFlags, mount, mount_bind};
+use rustix::process::setpgid;
 
 use crate::direct::Sibling;
 use crate::environment::Environment;
+use crate::keeper::Keeper;
 use crate::network::Network;
 use crate::person::Person;
 use crate::port::Port;
+use crate::terminal::Terminal;
 use crate::tool::{Tool, Tools};
 use crate::x_server::XServer;
 
 /// The first program in them. It hides what Flatpak would let the app have
-/// of the host's, gives up its rights and becomes `flatpak run`.
+/// of the host's, gives up its rights and stays until the app has ended.
 #[derive(Debug)]
 pub struct Inside {
     tools: Tools,
@@ -45,9 +47,13 @@ impl Inside {
             bail!("usage: losos-app-machine inside <folder> <start> <windows> <arguments>");
         };
         let folder = Path::new(folder);
+        let mut keeper = Keeper::new()?;
+        keeper.in_terminal(Terminal::of_the_launcher()?);
+        // Ctrl-C is for the app and the launcher. This ends what they leave.
+        setpgid(None, None).into_diagnostic()?;
         self.hide(folder)?;
         std::fs::write(folder.join("inside"), std::process::id().to_string()).into_diagnostic()?;
-        Self::wait(&folder.join("door"))?;
+        Keeper::ends_with(Self::knock(&folder.join("door"))?);
         if start == "waits" {
             Self::wait(&folder.join("sockets").join(Port::Start.socket()))?;
         }
@@ -62,9 +68,21 @@ impl Inside {
             command.env(Sibling::launcher(), launcher);
         }
         if windows == "x11" {
-            command.env("DISPLAY", XServer::new(&self.tools, folder).start()?);
+            let (server, display) = XServer::new(&self.tools, folder).start()?;
+            command.env("DISPLAY", display);
+            keeper.beside(server.id());
         }
-        Err(command.exec()).into_diagnostic()
+        Keeper::give_up_rights()?;
+        keeper.run(&mut command)
+    }
+
+    /// Waits until the launcher opens. It holds the other end as long as it
+    /// runs.
+    fn knock(door: &Path) -> Result<UnixStream> {
+        let mut door = UnixStream::connect(door).into_diagnostic()?;
+        let opened = door.read_exact(&mut [0]);
+        opened.into_diagnostic().wrap_err("the launcher ended")?;
+        Ok(door)
     }
 
     /// Reads to the end of what the launcher has at `door`.

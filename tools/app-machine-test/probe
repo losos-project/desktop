@@ -57,6 +57,13 @@ said=$(echo typed | app_runs 'read x; echo got $x; exit 5') || code=$?
 [ "$code" = 5 ] && [ "$said" = "got typed" ] && ok "pipes and the exit status come back to a script" ||
   wrong "a script got $code and '$said'"
 
+# As VS Code's first program does: it starts the rest and ends.
+rm -f "$data/later"
+code=0
+app_runs '(sleep 3; echo later > /var/data/later) & exit 6' || code=$?
+[ "$code" = 6 ] && [ "$(cat "$data/later")" = later ] && gone && ok "an app goes on without its first program, and ends with the last" ||
+  wrong "without its first program the app got $code and '$(cat "$data/later")'"
+
 # This app asks for no device, and has the card like any other app.
 if [ "$how" = direct ]; then
   cards=$(app_runs 'echo /dev/dri/render*')
@@ -77,6 +84,11 @@ if [[ $said == *"33 101"* && $said == *waiting* && $said != *missed* ]] && [ -e 
 else
   wrong "in a terminal the app said: $said"
 fi
+
+typed="flatpak run --command=sh $app -c ': > /var/data/up; read x; echo got \$x'"
+rm -f "$up"
+said=$({ wait_up && echo typed && sleep 3; } | timeout 180 "$TOOLS/script" -qec "$typed" /dev/null)
+[[ $said == *"got typed"* ]] && ok "it reads what is typed there" || wrong "what is typed in a terminal came back as: $said"
 
 # The launcher alone, which leaves the rest for it to have ended.
 rm -f "$up"

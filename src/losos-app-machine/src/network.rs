@@ -69,7 +69,8 @@ impl Network {
 pub struct Door(UnixListener);
 
 impl Door {
-    /// The app's side, once it is there. It goes on when this is dropped.
+    /// The app's side, once it is there. It goes on at the first byte, and
+    /// ends when this is dropped.
     pub fn accept(&self, program: &mut Child) -> Result<UnixStream> {
         loop {
             if let Ok((inside, _)) = self.0.accept() {
