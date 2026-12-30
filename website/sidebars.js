@@ -69,6 +69,7 @@ module.exports = {
         'rendering',
         'battery',
         'android-apps',
+        'android-app-trial',
         'macos-apps',
         'macos-arm64',
         'app-windows',

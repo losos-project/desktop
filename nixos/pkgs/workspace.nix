@@ -3,8 +3,8 @@
 # derivation, and each program on top of it. Without this, every program
 # compiled its own copy of tokio, rustls, zbus and the rest.
 #
-# Danube and proxy/ are left out (workspace-part.nix): GPUI and its crates would
-# otherwise be fetched for every program.
+# Danube, proxy/ and tools/ are left out (workspace-part.nix): GPUI and its
+# crates would otherwise be fetched for every program, and only CI runs tools/.
 #
 #   losos-workspace.member { pname = "losos-netd"; ... }
 #
@@ -22,7 +22,7 @@ let
   );
 
   part = import ./workspace-part.nix { inherit (pkgs) lib runCommand; } (
-    path: path != "proxy" && !lib.hasPrefix "src/danube/" path
+    path: path != "proxy" && !lib.hasPrefix "tools/" path && !lib.hasPrefix "src/danube/" path
   );
   inherit (part) src;
 

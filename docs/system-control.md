@@ -20,8 +20,8 @@ the first call. It is `losos-system.service`, from
 [losos-project/common](https://github.com/losos-project/common)
 (`crates/system` and `modules/system-control`, which LosOS uses too), with
 this image's settings in `nixos/modules/system-control.nix`. The daemon asks
-polkit whether the caller is allowed. Starting `losos-schizo@on|off` or
-`losos-adblock-encrypted-dns@…` from the session on the seat is allowed
+polkit whether the caller is allowed. Starting `losos-schizo@on|off`,
+`losos-store-tor@on|off` or `losos-adblock-encrypted-dns@…` from the session on the seat is allowed
 without a password. Everything else asks an administrator, a member of
 `wheel`, to authenticate as themselves, either in derisk's dialog, as
 [polkit and `losos-system`](sign-in.md#polkit-and-losos-system) shows, or on

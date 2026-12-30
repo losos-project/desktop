@@ -22,78 +22,12 @@ set -euo pipefail
 out=$(realpath -m "${1:?usage: android-app-support-test OUT}")
 mkdir -p "$out"
 cd "$(dirname "$(dirname "$(realpath "$0")")")"
-config=".#nixosConfigurations.losos-desktop-x86_64.config"
+. tools/android-pixel.sh
 
-step() { printf '\n== %s\n' "$*"; }
-fail() {
-  printf '::error::%s\n' "$*"
-  exit 1
-}
-
-step "Building the image's android-app-support and its user units"
-package=$(nix build --no-link --print-out-paths .#legacyPackages.x86_64-linux.android-app-support)
-export PATH=$package/bin:$PATH
-units=$HOME/.config/systemd/user
-mkdir -p "$units"
-for unit in android-app-support.service android-app-support-setup.service android-app-support-apps.service android-app-support-adb.service; do
-  file=$(nix build --no-link --print-out-paths "$config.systemd.user.units.\"$unit\".unit")
-  install -m 0644 "$file/$unit" "$units/$unit"
-done
-systemctl --user daemon-reload
-
-# The desktop's Xwayland, which the emulator draws through with GLX, and
-# what the user manager would have from xwayland-satellite.
-export DISPLAY=:99
-Xvfb "$DISPLAY" -screen 0 1600x1200x24 -nolisten tcp &
-xvfb=$!
-sleep 2
-systemctl --user set-environment DISPLAY="$DISPLAY" ANDROID_APP_SUPPORT_GPU=host \
-  "ANDROID_APP_SUPPORT_EMULATOR_FLAGS=-feature -Vulkan"
-
+pixel_build
+trap pixel_journal EXIT
 data=${XDG_DATA_HOME:-$HOME/.local/share}/android-app-support
-# The units' log, kept with the screenshots and, when a step fails, printed
-# here too, since the emulator's own reasons for stopping are only there.
-# The runner's journald may keep a user's log only in the system journal.
-journal() {
-  local status=$?
-  journalctl --user --no-pager -o short-monotonic -u 'android-app-support*' > "$out/journal.txt" 2>&1 || true
-  if ! grep -q 'android-app-support' "$out/journal.txt"; then
-    # shellcheck disable=SC2024 # the file is the runner user's, as it should be
-    sudo -n journalctl --no-pager -o short-monotonic "_UID=$(id -u)" > "$out/journal.txt" 2>&1 || true
-  fi
-  if [ "$status" -ne 0 ]; then
-    echo "::group::The units' log"
-    # Without leaving out the line the emulator's libunwind writes each
-    # time llvmpipe compiles a shader, which is most of the log on a
-    # runner with no GPU.
-    grep -v '__unw_add_dynamic_fde' "$out/journal.txt" | tail -n 300
-    echo "::endgroup::"
-  fi
-}
-trap journal EXIT
-
-step "Setting Android up, as the Android app does the first time"
-android-app-support status
-systemctl --user start android-app-support-setup.service
-start=$SECONDS
-last=
-while :; do
-  status=$(android-app-support status)
-  state=$(jq -r .state <<< "$status")
-  detail=$(jq -r .detail <<< "$status")
-  if [ "$state $detail" != "$last" ]; then
-    printf '[%4ds] %s: %s\n' $((SECONDS - start)) "$state" "$detail"
-    last="$state $detail"
-  fi
-  case $state in
-    running) break ;;
-    failed | unsupported) fail "the setup stopped: $detail" ;;
-  esac
-  [ $((SECONDS - start)) -lt 2400 ] || fail "the setup took more than 40 minutes"
-  sleep 5
-done
-echo "Set up and booted in $((SECONDS - start)) s"
-systemctl --user is-active android-app-support-setup.service && fail "the setup unit is still running after the Pixel booted"
+pixel_set_up
 
 step "What the Pixel is"
 serial=$(android-app-support status | jq -r .serial)
@@ -103,6 +37,14 @@ adb -s "$serial" shell getconf PAGESIZE | tee -a "$out/getprop.txt"
 adb -s "$serial" shell wm size | tee -a "$out/getprop.txt"
 adb -s "$serial" shell wm density | tee -a "$out/getprop.txt"
 grep -q '^\[ro.build.version.release\]: \[17\]' "$out/getprop.txt" || fail "the Pixel does not run Android 17"
+
+step "How the Pixel describes itself to the Store"
+android-app-support device > "$out/device.txt"
+cat "$out/device.txt"
+grep -q '^sdk=37' "$out/device.txt" || fail "the description has no Android version"
+grep -q '^abis=x86_64' "$out/device.txt" || fail "the description has no processor"
+# Android's shell counts in 32 bits, which the memory in bytes is too big for.
+grep -Eq '^kilobytes=[1-9][0-9]{6,}$' "$out/device.txt" || fail "the description has no memory"
 
 step "The apps it came with"
 cp "$data/apps.tsv" "$out/apps-before.tsv"
@@ -128,6 +70,15 @@ cat "$entry" | tee "$out/android-org.fdroid.fdroid.desktop"
 grep -qx 'Exec=android-app-support run org.fdroid.fdroid' "$entry" || fail "F-Droid's entry does not open it"
 grep -qx 'StartupWMClass=android.org.fdroid.fdroid' "$entry" || fail "F-Droid's entry does not name its window"
 cp "$data/icons/org.fdroid.fdroid.png" "$out/icons/"
+
+step "Installing an app of several files, and opening an address, as the Store does"
+android-app-support install --together "$apk"
+status=0
+android-app-support open-url "market://x';reboot'" || status=$?
+[ "$status" -eq 2 ] || fail "an address with a quote in it was not refused"
+status=0
+android-app-support open-url nothing-opens-this://x || status=$?
+[ "$status" -eq 1 ] || fail "an address no app opens did not end with 1"
 
 step "Opening F-Droid in a window of its own"
 android-app-support run org.fdroid.fdroid > "$out/scrcpy.log" 2>&1 &

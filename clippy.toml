@@ -3,6 +3,7 @@
 doc-valid-idents = [
     "..",
     "AdGuard",
+    "AppStream",
     "BlueZ",
     "BusyBox",
     "CyberGhost",
@@ -11,6 +12,7 @@ doc-valid-idents = [
     "FFmpeg",
     "GLib",
     "GameMode",
+    "AppGallery", "IzzyOnDroid",
     "JavaScriptCore",
     "LosOS",
     "NetworkManager",
@@ -18,6 +20,7 @@ doc-valid-idents = [
     "PipeWire",
     "PulseAudio",
     "RemoteApp",
+    "SQLite",
     "ScreenCaptureKit",
     "SuperSpeed",
     "VideoToolbox",

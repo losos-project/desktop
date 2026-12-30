@@ -26,8 +26,12 @@ catch-all, comes last whenever an app names something narrower. Each category
 page is split into sections by its apps' additional categories, such as
 Arcade, Strategy and Emulators.
 
-An app's page says what the app is, then what people think of it, then what
-changed in its releases. Flathub has no ratings, so ratings and reviews come
+An app's page says what the app is with its screenshots, then what people think
+of it, then what changed in its releases, then what it may use on this computer
+and its details: version, download and installed size, runtime, age rating and
+who verified it. The sizes and what it may use come from
+`flatpak remote-info`, the rest from Flathub's catalogue. A screenshot is
+downloaded when its page is open. Flathub has no ratings, so ratings and reviews come
 from GNOME's [Open Desktop Ratings Service](https://odrs.gnome.org) (ODRS),
 which GNOME Software also reads. The page shows the average, the star
 distribution, and the five most helpful reviews in your language. The Store
@@ -82,3 +86,113 @@ and at most a quarter of an hour, until it gets through. It fetches nothing
 while you have that remote disabled. When nothing changed, a fetch is about 40 kB.
 Like the ad blocker's lists, it goes over whatever network there is, a metered
 one too, and through Tor in [schizo mode](schizo-mode.md).
+
+## Apps for other systems
+
+The Store's sidebar has a page for each system LosOS runs in a guest, with
+its apps from these places:
+
+| System | Listed here | Searched when you ask |
+| --- | --- | --- |
+| [Android](android-apps.md) | F-Droid, IzzyOnDroid | AppGallery, Google Play |
+| [Windows](windows-apps.md) | winget's packages | |
+| [macOS](macos-apps.md) | Homebrew's casks | Mac App Store |
+| iPhone, iPad, Apple Watch, Apple TV | | that device's App Store |
+
+`losos-catalogues` (`src/losos-catalogues`) does all of it. A timer fetches the
+four lists two minutes apart from Flathub's, once a day, into
+`/var/lib/losos-catalogues`, in the same AppStream form Flathub uses. The Store
+reads them there, so browsing and searching them tells nobody anything.
+
+The other stores have no list to fetch, only a search. **Also search** has a
+button for each, and all are off until you press them: a store that is on
+learns what you type. On the page of a system without a list, its App Store is
+searched without pressing anything.
+
+### Which apps are listed
+
+Only apps with a window are listed, and each app once. Command-line tools,
+drivers, libraries, plug-ins, runtimes and fonts are left out
+(`src/part.rs`). How sure that is depends on what a list says:
+
+| List | What decides |
+| --- | --- |
+| Flathub | It names each app's type. |
+| Homebrew | It names what a cask installs. For a cask with only the maker's own installer, the name and the description decide. |
+| winget | It has no field for this. The name, the tags, whether Windows lists the program among the installed apps and whether it adds commands to the terminal decide (`src/winget/window.rs`). |
+| F-Droid, IzzyOnDroid | They do not say whether an app has an icon to open. The app's ID, name and summary decide. |
+| Google Play, AppGallery, Apple's stores | They have only apps. |
+
+So some mistakes remain. From winget, some servers, background programs and
+terminal programs without tags are still listed, and a few small tools with a
+lower-case name are not.
+
+Several versions of one app, such as a beta, a long-term version or one for
+each language, are one entry (`src/edition.rs`): the one its maker names
+without an addition, or else the newest.
+
+### An app's page
+
+An app that several stores have is shown once, and its page has a button for
+each store. **Install** downloads the file from the store you picked, checks it
+and hands it to the guest:
+
+- F-Droid's and IzzyOnDroid's lists are signed, and their signing keys are in
+  this repository. The list has each file's SHA-256.
+- winget's list and Homebrew's have a SHA-256 for each installer. Homebrew's
+  has none for some apps, and their page says so under Details.
+- Google Play and AppGallery give a SHA-256 with each download. If another
+  store here has the same Android app, its signing key has to match as well.
+
+The screenshots of Android apps come through `losos-catalogues screenshot`,
+which downloads only from the store the app is in, and through Tor when that is
+on.
+
+If the guest is not set up yet, the Store offers to set it up. A store's own
+app in the guest does the rest where the Store can't: a paid app of Google
+Play's, or any app of the Mac App Store's, opens there, and you sign in and pay
+there. LosOS never sees that password.
+
+### Google Play
+
+The Store asks Google Play as a phone does that nobody has signed in to, with
+the virtual Pixel's own description. The code is ported from
+[gplayapi](https://gitlab.com/AuroraOSS/gplayapi), which Aurora Store is built
+on, and keeps its licence, GPL-3.0-or-later. It uses no shared account and none
+of Aurora's servers. Google gives free apps to such a phone. Google's terms
+do not allow programs other than its own to do this, so Google may stop it at any
+time. Apps that ask Google whether the phone is genuine (Play Integrity) can
+still refuse to run.
+
+### AppGallery
+
+Huawei's store has some apps, such as banks', without Google. It is asked for
+the country your time zone is in, and needs no account either.
+
+### iPhone, iPad, Apple Watch and Apple TV
+
+Apple encrypts the apps in these stores for the device that downloads them, and
+LosOS's guests can't decrypt them. Their pages say so under "Has problems",
+before you download or pay for anything.
+
+## Through Tor
+
+**Through Tor** next to the search is a switch for the whole computer. While it
+is on, a Tor client on this computer (`losos-store-tor.service`) carries the
+lists, the searches, the icons and the downloads of apps for other systems.
+Each server gets a circuit of its own, so an exit that sees one does not see
+the rest. `losos-catalogues` then connects no other way: when a store refuses
+Tor, or Tor is not running, the Store shows that and does not try again
+directly.
+
+Flathub's apps are not part of it, because flatpak downloads those itself, nor
+is what a guest's own store does. Turning it on or off starts
+`losos-store-tor@on.service` or `@off` through
+[`losos-system`](system-control.md), which the person at the screen may do
+without a password.
+
+## Which apps were tested
+
+An Android app's page says "Works", "Has problems" with the reason, or "Not
+tested yet". [Testing Android apps](android-app-trial.md) is how LosOS's CI
+finds out.

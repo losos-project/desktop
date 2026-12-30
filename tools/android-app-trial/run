@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Set the virtual Pixel up as a person does and open apps in it, on a CI
+# runner with KVM (docs/android-app-trial.md).
+#
+#   tools/android-app-trial/run KIT OUT SOURCE/ID...
+#
+# KIT has the programs tools/android-app-trial/build makes and, in lists/,
+# what `losos-catalogues fetch` wrote. OUT gets a result, a picture for each
+# opening and the logs. Needs what tools/android-pixel.sh does, and
+# ImageMagick and xdotool.
+set -euo pipefail
+
+kit=$(realpath "${1:?usage: android-app-trial/run KIT OUT SOURCE/ID...}")
+out=$(realpath -m "${2:?usage: android-app-trial/run KIT OUT SOURCE/ID...}")
+shift 2
+mkdir -p "$out/results"
+cd "$(dirname "$(realpath "$0")")/../.."
+. tools/android-pixel.sh
+
+pixel_build
+trap pixel_journal EXIT
+pixel_set_up
+
+export ADB_SERVER_SOCKET=localfilesystem:$XDG_RUNTIME_DIR/android-app-support-adb
+# losos-catalogues reads its lists here.
+export STATE_DIRECTORY=$kit/lists PATH=$kit:$PATH
+step "Opening $# apps"
+android-app-trial try "$kit/lists" "$out/results" "$@"
+android-app-support stop
+kill "$xvfb" 2> /dev/null || true

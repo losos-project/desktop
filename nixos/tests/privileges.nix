@@ -50,6 +50,8 @@
       for unit in [
           "losos-schizo@on.service",
           "losos-schizo@off.service",
+          "losos-store-tor@on.service",
+          "losos-store-tor@off.service",
           "losos-adblock-encrypted-dns@strict.service",
       ]:
           status, _ = machine.execute(
