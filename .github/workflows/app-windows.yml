@@ -39,7 +39,7 @@ defaults:
 # tests/ look for it.
 env:
   CARGO_TARGET_DIR: target
-  PACKAGES: -p app-windows -p app-windows-protocol -p app-server-core -p macos-app-server -p windows-app-server -p windows-console
+  PACKAGES: -p app-windows -p app-windows-entries -p app-windows-protocol -p app-server-core -p macos-app-server -p windows-app-server -p windows-console
 
 jobs:
   linux:
@@ -109,7 +109,7 @@ jobs:
       - if: matrix.client
         run: cargo build --release --locked -p app-windows -p macos-app-server
       - if: matrix.client
-        run: cargo test --locked -p app-windows -p app-windows-protocol -p app-server-core -p macos-app-server
+        run: cargo test --locked -p app-windows -p app-windows-entries -p app-windows-protocol -p app-server-core -p macos-app-server
       - if: ${{ !matrix.client }}
         name: The server alone, on Intel
         run: |

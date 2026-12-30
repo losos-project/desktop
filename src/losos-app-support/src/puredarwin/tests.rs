@@ -8,7 +8,7 @@ fn seen(unit: Unit) -> PureDarwin {
         disk: false,
         making: false,
         downloaded: 0,
-        screen: false,
+        answers: false,
     }
 }
 
@@ -41,7 +41,7 @@ fn with_a_disk_it_is_off_starting_or_running() {
     assert_eq!(darwin.status().state, State::Off);
     darwin.unit = Unit::Active;
     assert_eq!(darwin.status().state, State::Starting);
-    darwin.screen = true;
+    darwin.answers = true;
     let status = darwin.status();
     assert_eq!(status.state, State::Running);
     assert_eq!(

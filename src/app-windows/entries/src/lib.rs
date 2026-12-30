@@ -22,6 +22,9 @@ pub struct Places {
 
 impl Places {
     /// `$XDG_DATA_HOME/applications` and the hicolor theme's 128 px apps.
+    ///
+    /// # Errors
+    /// Without `HOME`, when `XDG_DATA_HOME` is not set either.
     pub fn of_this_user() -> Result<Self, String> {
         let data = match std::env::var_os("XDG_DATA_HOME") {
             Some(d) if !d.is_empty() => PathBuf::from(d),
@@ -37,6 +40,7 @@ impl Places {
 }
 
 /// The app id a guest app's windows and entry share.
+#[must_use]
 pub fn app_id(prefix: &str, app: &str) -> String {
     format!("{prefix}.{app}")
 }
@@ -68,6 +72,7 @@ fn quote(arg: &str) -> String {
     out.replace('%', "%%")
 }
 
+#[must_use]
 pub fn entry(prefix: &str, guest: &str, exec: &[String], app: &AppInfo) -> String {
     let id = app_id(prefix, &app.id);
     let mut command: Vec<String> = exec.iter().map(|a| quote(a)).collect();
@@ -91,6 +96,9 @@ pub fn entry(prefix: &str, guest: &str, exec: &[String], app: &AppInfo) -> Strin
 
 /// Writes an entry and icon for every app, and removes the ones for apps
 /// that are gone. Returns how many entries there are.
+///
+/// # Errors
+/// If a folder or a file in it cannot be written.
 pub fn sync(
     places: &Places,
     prefix: &str,

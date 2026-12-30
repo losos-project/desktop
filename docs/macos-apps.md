@@ -100,8 +100,11 @@ Where the computer has a GPU render node, the container gets `/dev/dri` and
 dockur's `GPU=Y`. macOS then draws with
 [Reims vGPU](https://github.com/steelbrain/reims-vgpu): macOS's own
 `AppleParavirtGPU` driver sends Metal, which the host runs on its GPU
-through Vulkan. Without a render node, QEMU's VMware adapter draws in
-software. Either way, the app server captures each window with
+through Vulkan. Without a render node, or with macOS switched off in
+**Settings > Graphics card**, QEMU's VMware adapter draws in software. The
+switch stands for all of macOS. Podman cannot change the devices of a
+container that is made, so a stopped one is made again before it next starts
+(`nixos/pkgs/macos-app-support-card.nix`), with macOS's disk kept. Either way, the app server captures each window with
 ScreenCaptureKit and encodes it with VideoToolbox, and `app-windows`
 decodes it here through VA-API where it can.
 
@@ -125,25 +128,30 @@ not macOS: it runs a few unmodified Mac apps, Firefox among them, and larger
 ones may not start. Its makers call it experimental and advise against
 using it for anything that has to be secure or can't be lost.
 
-`puredarwin show` starts the person's own `puredarwin.service` and opens its
-screen in one window:
+Its apps are in the app grid, and each opens in windows of its own, as macOS'
+do. The person's own `puredarwin.service` runs the machine:
 
 1. The first time, it downloads PureDarwin's desktop image from its GitHub
    release, about 660 MB, and checks it against the checksum in
    `nixos/pkgs/puredarwin.nix`. It makes `~/.local/share/puredarwin/disk.img`
    from it, grown from 6 GB to 64 GB. The file takes up only what is used.
-2. QEMU runs it with half the computer's memory (2 to 8 GB) and half its
+2. `puredarwin-predeploy` adds the parts that
+   [show its apps](#its-apps-windows) to that disk. It does so again when a
+   newer LosOS has newer ones. The rest of the disk stays PureDarwin's own.
+3. QEMU runs it with half the computer's memory (2 to 8 GB) and half its
    processors (2 to 8), under KVM where there is one. Without KVM it is
    emulated and slow.
-3. PureDarwin asks for a password for its account, `user`, on its own login
-   screen.
+4. Its apps come into the app grid once it is up. Opening one starts the
+   machine if it is off.
 
 The macOS app's Home page shows how much of the download is there and
 whether PureDarwin is starting, running or off, with Start, Stop and Show
 screen for it.
 
-Closing the window leaves PureDarwin running. Shut it down from its own
-menu, with `puredarwin stop`, or by logging out. It reaches the network
+**Show screen**, or `puredarwin show`, opens PureDarwin's own desktop in a
+window, where it asks the first time to choose a password for its account,
+`user`. Nobody needs it to use the apps. Closing it leaves PureDarwin running. Shut it down with
+**Stop**, with `puredarwin stop`, or by logging out. It reaches the network
 through [passt](https://passt.top/), and nothing reaches it. It does not reach
 the services this PC keeps to itself on 127.0.0.1, such as the assistant's
 model; only its DNS questions go to the PC's own resolver. A service that
@@ -151,10 +159,39 @@ listens on all of the PC's addresses is still open to it, as to any program
 here, because the firewall only stops other computers.
 
 Mac apps go in the way they do on a Mac: download one in PureDarwin's
-browser, open the `.dmg` or `.pkg`, and drag it to Applications. Its apps do
-not get windows of their own here, because `macos-app-server` needs
-ScreenCaptureKit, and PureDarwin's answers that screen capture is not
-available. Its screen is drawn in software.
+browser, open the `.dmg` or `.pkg`, and drag it to Applications. It is in the
+app grid here within half a minute.
+
+### Its apps' windows
+
+PureDarwin's desktop is Wayland, as this one is, so an app in it doesn't have
+to be filmed as macOS' are. [waypipe](https://gitlab.freedesktop.org/mstoeckl/waypipe)
+passes what the app says to its desktop on to this one instead:
+
+- `src/darwin-vsock` is a kernel extension. PureDarwin's kernel has vsock,
+  the sockets between a virtual machine and its host, but nothing that
+  carries them; this does, over virtio. On this side, `vhost-device-vsock`
+  runs as the person, so nobody else's programs reach it.
+- `darwin-app-server` (`src/puredarwin-apps`) runs in PureDarwin as the
+  account `user`. It lists the apps, and starts one under waypipe when this
+  PC asks. The app ends when its windows here do.
+- `puredarwin-apps` asks it, from here: `watch` keeps the app grid's entries,
+  `puredarwin.<app>.desktop`, and `open` shows one app. The compositor
+  treats the windows as [a sandboxed app's](app-machines.md).
+
+PureDarwin starts one file that holds its kernel and every extension the start
+needs, so `puredarwin-predeploy` joins that file again with one more, using
+PureDarwin's own `kc-builder`. All of it is built from source with LosOS.
+
+While someone is logged in on PureDarwin's own screen, the apps' menus are not
+in their windows, because they look for that desktop's menu bar.
+
+### Its graphics
+
+PureDarwin has a driver for QEMU's virtual graphics card, with OpenGL, Vulkan
+and Metal that this PC's card runs. It gets one unless macOS is switched off in
+**Settings > Graphics card**, from its next start. If the PC's driver can't do
+that, PureDarwin starts without it and draws on the processor.
 
 ## Apple silicon
 
