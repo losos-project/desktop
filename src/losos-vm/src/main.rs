@@ -1,10 +1,9 @@
 //! A running machine's QEMU, for its unit and those that plug something into
-//! it (nixos/modules/service-machine-unit.nix). Root's: nobody else reaches a
-//! machine's monitor.
-//!
-//!     losos-vm stop <machine>                    ask it to shut down, and wait
-//!     losos-vm plug-card <machine> <port> <mac>  give it a network card
-//!     losos-vm unplug-card <machine> <port>      take that card back
+//! it (nixos/modules/service-machine-unit.nix). Only root reaches its monitor.
+
+//     losos-vm stop <machine>                    ask it to shut down, and wait
+//     losos-vm plug-card <machine> <port> <mac>  give it a network card
+//     losos-vm unplug-card <machine> <port>      take that card back
 
 #![forbid(unsafe_code)]
 
@@ -33,7 +32,7 @@ fn main() -> Result<()> {
             }
         },
         ["plug-card", machine, port, mac] => soon(machine)?
-            .plug_card(Card { port, mac })
+            .plug_card(Card::new(port, mac))
             .into_diagnostic(),
         ["unplug-card", machine, port] => match Monitor::of(machine) {
             Err(Error::Monitor(_)) => Ok(()),

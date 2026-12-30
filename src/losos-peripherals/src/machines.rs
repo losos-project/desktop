@@ -16,10 +16,7 @@ use crate::usb::Device;
 
 /// Which of the host's USB devices it is, for QEMU.
 fn on_the_host(device: &Device) -> UsbDevice {
-    UsbDevice {
-        bus: device.busnum,
-        number: device.devnum,
-    }
+    UsbDevice::new(device.busnum, device.devnum)
 }
 
 /// Plugs a host port's device into a running machine: QEMU is handed it
