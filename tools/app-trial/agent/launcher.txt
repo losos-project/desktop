@@ -1,0 +1,6 @@
+All of them open without losos-app-machine, which gives an app its network, X
+server, devices and bus names (docs/flatpak-apps.md). Fix the launcher in
+src/losos-app-machine/src/, for all apps that fail the same way. Its files
+inside.rs, limits.rs and walls.rs are its sandbox, and you may not change
+them. nixos/flatpak-exceptions/flathub/ is for a single app that needs one
+more name on the session bus.
