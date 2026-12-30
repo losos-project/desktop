@@ -20,7 +20,10 @@ let
   libvirt = config.virtualisation.libvirtd.package;
 in
 {
-  imports = [ ./machine-networks.nix ];
+  imports = [
+    ./machine-networks.nix
+    ./vsock.nix
+  ];
 
   # libvirt is nixpkgs' own build, untouched, so it substitutes from
   # cache.nixos.org instead of compiling in CI. Only the daemon is here:
@@ -73,21 +76,6 @@ in
   # none of them. A session daemon could not give a machine the vsock its
   # windows come through anyway: /dev/vhost-vsock is root's.
   environment.sessionVariables.LIBVIRT_DEFAULT_URI = "qemu:///system";
-
-  # virtio-vsock's host side: the device libvirt gives each machine's
-  # <vsock>, and the transport the guests' windows come in over
-  # (machine-windows.nix). It loads on demand when QEMU opens
-  # /dev/vhost-vsock, but the port is there from boot, before any machine.
-  boot.kernelModules = [ "vhost_vsock" ];
-
-  # Whoever opens that device picks a machine's address, and the address is
-  # how derisk and the Agent's tools channel know which machine is calling.
-  # systemd leaves it open to every account. libvirtd opens it as root and
-  # hands it to QEMU, so nobody else needs it. static_node is for the node
-  # that is there before the module has loaded.
-  services.udev.extraRules = ''
-    KERNEL=="vhost-vsock", GROUP="root", MODE="0600", OPTIONS+="static_node=vhost-vsock"
-  '';
 
   # The other end of the guests' windows: derisk starts `waypipe client` for
   # each running machine, by name from the session's PATH, and it turns what
