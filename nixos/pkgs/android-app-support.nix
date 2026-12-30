@@ -50,19 +50,22 @@ let
     sha256 = "cbc7c3cfb83220b8a0f9c513fdab557712e74d339ec19ddffa43f23350ae9bdd";
     size = 349658551;
   };
-  # Android 17 (API level 37.2) with Google Play, in its 16 KB page size
-  # build, the page size a Pixel 10's kernel uses. Google's AOSP images
+  # Android 17 (API level 37.2) with Google Play, in its 4 KB page size
+  # build. The 16 KB one refuses to load the native code of older apps,
+  # which is laid out for 4 KB, and this one loads both. Google's AOSP images
   # without Google's apps stop at Android 16, and without Play Services
   # most of the apps people want do not run.
   image = {
     name = "Android 17 with Google Play";
     target = "android-37.2";
-    tag = "google_apis_playstore_ps16k";
+    tag = "google_apis_playstore";
+    # What Pixels had until 30 December 2026.
+    earlierTag = "google_apis_playstore_ps16k";
     tagDisplay = "Google Play";
-    revision = "6";
-    url = "https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-playstore-ps16k-37.2_r06.zip";
-    sha256 = "e5e925057f49476646d10fc79614f513ec3a3a21b6351b0c8d1382d88d3c262b";
-    size = 2461856017;
+    revision = "8";
+    url = "https://dl.google.com/android/repository/sys-img/google_apis_playstore/x86_64-37.2_r08.zip";
+    sha256 = "3da9bb1f20619b3a3b815daac147c5e1fb9c6d712c76775e69aec13ada6dff0c";
+    size = 2466342817;
   };
   # Android Studio's Pixel 10 Pro, the newest Pixel in its hardware
   # profiles (sdklib's devices/nexus.xml): its screen in pixels and its
