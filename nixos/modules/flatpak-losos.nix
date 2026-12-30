@@ -8,9 +8,10 @@
 # Flathub's, and losos-flatpak-runtimes replaces it afterwards.
 #
 # derisk and its apps are installed from it for the whole system. The session
-# opens the apps from there, and the image's own where that fails.
+# opens the apps from there, and the image's own where that is newer or the
+# Flatpak fails. flatpak-losos-remote.nix picks the update channel's list.
 #
-# The images are on GHCR. The list of them and their signatures are part of
+# The images are on GHCR. The lists of them and their signatures are part of
 # the documentation site (website/flatpak-index.js).
 {
   config,
@@ -46,12 +47,18 @@ let
       '';
     };
 
-  # Until all of them are there, so a computer first started offline gets
-  # them once it has a network.
+  # Until the ones that the remote has are there, so a computer first started
+  # offline gets them once it has a network. A slow update channel can lack an
+  # app, and Flatpak installs none of them when one is missing.
+  wanted = pkgs.writeText "losos-flatpak-apps" (lib.concatLines cfg.apps);
   apps = script "losos-flatpak-apps" ''
     wait=30
     while flatpak remotes --system --columns=name | grep -qx losos; do
-      ! install --or-update losos ${lib.escapeShellArgs cfg.apps} || exit 0
+      if offered=$(flatpak remote-ls --system --app --columns=application losos); then
+        mapfile -t offered < <(grep -xFf ${wanted} <<< "$offered")
+        [ "''${#offered[@]}" != 0 ] || exit 0
+        ! install --or-update losos "''${offered[@]}" || exit 0
+      fi
       sleep "$wait"
       wait=$((wait < 480 ? wait * 2 : 900))
     done
@@ -121,6 +128,7 @@ in
   imports = [
     ./flatpak-losos-daily.nix
     ./flatpak-losos-permissions.nix
+    ./flatpak-losos-remote.nix
     ./flatpak-losos-rules.nix
     ./system-first.nix
   ];
@@ -131,8 +139,9 @@ in
     defaultText = lib.literalExpression ''"''${config.losos.docs.url}/flatpak"'';
     example = "https://example.org/flatpak";
     description = ''
-      Where the LosOS Flatpak remote's list of images and their signatures
-      are. The system has no such remote when this is null.
+      Where the LosOS Flatpak remote's lists of images, one for each update
+      channel, and their signatures are. The system has no such remote when
+      this is null.
     '';
   };
 
@@ -145,14 +154,17 @@ in
       "calculator"
       "editor"
       "files"
+      "homeview"
       "ios"
       "ipados"
       "machines"
       "macos"
+      "macos-arm64"
       "monitor"
       "settings"
       "store"
       "terminal"
+      "tvos"
       "viewer"
       "watchos"
       "windows"
@@ -164,22 +176,6 @@ in
   };
 
   config = lib.mkIf (cfg.url != null) {
-    systemd.services.flatpak-losos = {
-      description = "Add the LosOS Flatpak remote";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "systemd-tmpfiles-setup.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        PrivateNetwork = true;
-        ExecStart = lib.concatStringsSep " " [
-          "${flatpak}/bin/flatpak remote-add --system --if-not-exists --prio=2 --title=LosOS"
-          "--gpg-import=${./losos-gpgkey.asc} --signature-lookaside=${cfg.url}/signatures"
-          "losos oci+${cfg.url}/"
-        ];
-      };
-    };
-
     # At every start, and whenever something was installed or updated.
     systemd.paths.flatpak-losos-runtimes = {
       wantedBy = [ "multi-user.target" ];

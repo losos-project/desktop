@@ -50,10 +50,8 @@ let
   inherit (lib) mkOption types;
   cfg = config.services.losos-update-source;
 
-  # The channel the machine follows: the one losos-update-channel wrote, when
-  # it is still one this image knows, and the image's own otherwise. Shared
-  # by the server and the command, so they cannot disagree.
-  current = ''
+  current = cfg.followed;
+  followed = ''
     channel=${lib.escapeShellArg cfg.channel}
     channels=${lib.escapeShellArg (toString cfg.channels)}
     if read -r chosen 2>/dev/null <${cfg.stateFile}; then
@@ -95,6 +93,19 @@ in
       type = types.path;
       default = "/var/lib/losos/update-channel";
       description = "Where the channel picked on this machine is kept.";
+    };
+
+    followed = mkOption {
+      type = types.lines;
+      readOnly = true;
+      default = followed;
+      defaultText = lib.literalMD "a shell script that reads `stateFile`";
+      description = ''
+        Shell code that sets `channel` to the channel the machine follows: the
+        one losos-update-channel wrote, when it is still one this image knows,
+        and the image's own otherwise. Shared by all that ask, so they cannot
+        disagree.
+      '';
     };
 
     defaultIndex = mkOption {
