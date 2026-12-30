@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::thread;
 
 use app_server_core::{serve, Hub, Options};
+use windows_console::Quiet;
 
 use super::Windows;
 use crate::apps::Apps;
@@ -37,10 +38,15 @@ impl Windows {
         hub
     }
 
-    /// The command line: `apps`, `selftest`, or the server itself.
+    /// The command line: `apps`, `selftest`, `quiet` with a console
+    /// program to run without its window, or the server itself.
     pub fn main() -> ExitCode {
-        windows_console::attach_parent();
         let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().is_some_and(|word| word == "quiet") {
+            // Attaching would keep the window of the batch file open.
+            return Quiet::new(&args[1..]).map_or(ExitCode::from(2), Quiet::run);
+        }
+        windows_console::attach_parent();
         match args.first().map(String::as_str) {
             Some("apps") => {
                 let apps = Apps::new().installed();

@@ -106,8 +106,8 @@ jobs:
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
       - name: Take the evaluation edition
         run: |
-          sed -i 's/VERSION = "11";/VERSION = "11e";/' nixos/pkgs/windows-app-support.nix
-          grep 'VERSION = "11e";' nixos/pkgs/windows-app-support.nix
+          sed -i 's/VERSION = "11";/VERSION = "11e";/' nixos/pkgs/windows-container.nix
+          grep 'VERSION = "11e";' nixos/pkgs/windows-container.nix
       - name: Set Windows up
         id: setup
         run: |
