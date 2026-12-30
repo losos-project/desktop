@@ -1,0 +1,15 @@
+[package]
+name = "losos-machine-leases"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[package.metadata.losos]
+std = "reads the lease file and the clock"
+
+[dependencies]
+# A machine's definition, read without a DOM of our own.
+roxmltree = "0.21"
+
+[lints]
+workspace = true

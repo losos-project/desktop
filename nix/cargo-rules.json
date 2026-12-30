@@ -2,8 +2,6 @@
   "exclude": [],
   "adopting": [
     "allow-attribute",
-    "unsafe-code",
-    "local-lints",
     "no-std"
   ],
   "baseline": {
@@ -1718,16 +1716,13 @@
     },
     "src/losos-machine-labels/src/domain.rs": {
       "constant": 3,
-      "free-function": 3
+      "free-function": 2
     },
     "src/losos-machine-labels/src/domain/tests.rs": {
       "constant": 1
     },
     "src/losos-machine-labels/src/hook.rs": {
       "free-function": 3
-    },
-    "src/losos-machine-labels/src/leases.rs": {
-      "constant": 1
     },
     "src/losos-machine-labels/src/lock.rs": {
       "constant": 2,

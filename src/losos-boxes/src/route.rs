@@ -82,7 +82,7 @@ pub fn tls_server_name(hello: &[u8]) -> Option<String> {
     None
 }
 
-/// A hosts file for libvirt's dnsmasq: each of `names` at `address`.
+/// A hosts file for the machines' dnsmasq: each of `names` at `address`.
 pub fn hosts_file<'a>(address: IpAddr, names: impl IntoIterator<Item = &'a str>) -> String {
     let lines: Vec<String> = names
         .into_iter()

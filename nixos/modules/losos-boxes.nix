@@ -14,12 +14,7 @@
 # later boots when the machine has a remembered box reachable through its
 # edge. It keeps the machine's keyring password, which the machine asks the
 # relay for at every boot, so nobody is asked for one.
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ lib, pkgs, ... }:
 
 let
   # The LosOS boxes machine the host makes, and the name it has on the
@@ -117,60 +112,15 @@ in
     group = "losos-boxes";
   };
   users.groups.losos-boxes = { };
-  # Made at boot, before libvirt's dnsmasq starts and watches it, and
+  # Made at boot, before the machines' dnsmasq starts and watches it, and
   # kept while the relay restarts.
   systemd.tmpfiles.rules = [
     "d /run/losos-boxes 0755 losos-boxes losos-boxes -"
     "d /run/losos-boxes/hosts 0755 losos-boxes losos-boxes -"
   ];
 
-  # libvirt's dnsmasq answers the machines' DNS on virbr0. hostsdir has
-  # it read every hosts file in /run/losos-boxes/hosts and read each
-  # again whenever it changes, so a box's name answered with the LosOS
-  # boxes machine's address is answered before dnsmasq asks the host's
-  # resolved for it (docs/hypervisor.md, "Names on the network"). An
-  # option of libvirt's dnsmasq namespace on the default network,
-  # added once, before any machine starts at boot; the network restarts
-  # for it only while no machine runs on it.
-  systemd.services.losos-boxes-dns = {
-    description = "Have libvirt's DNS for machines read the LosOS boxes' names";
-    wantedBy = [ "multi-user.target" ];
-    requires = [ "libvirt-defaults.service" ];
-    after = [ "libvirt-defaults.service" ];
-    before = [ "libvirt-guests.service" ];
-    path = [
-      config.virtualisation.libvirtd.package
-      pkgs.gnused
-      pkgs.gnugrep
-    ];
-    environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      # For the definition below, written as root: /run/losos-boxes is the
-      # relay's, which could leave a link there for root to follow.
-      RuntimeDirectory = "losos-boxes-dns";
-    };
-    script = ''
-      xml=$(virsh net-dumpxml --inactive default)
-      if printf '%s' "$xml" | grep -q 'hostsdir=/run/losos-boxes/hosts'; then
-        exit 0
-      fi
-      ns=http://libvirt.org/schemas/network/dnsmasq/1.0
-      printf '%s\n' "$xml" |
-        sed -e "0,/<network/s|<network|<network xmlns:dnsmasq='$ns'|" \
-          -e "s|</network>|<dnsmasq:options><dnsmasq:option value='hostsdir=/run/losos-boxes/hosts'/></dnsmasq:options></network>|" \
-          >"$RUNTIME_DIRECTORY/network.xml"
-      virsh -q net-define "$RUNTIME_DIRECTORY/network.xml"
-      rm "$RUNTIME_DIRECTORY/network.xml"
-      if [ "$(virsh -q net-info default | sed -n 's/^Active: *//p')" = yes ]; then
-        if [ -z "$(virsh -q list --name)" ]; then
-          virsh -q net-destroy default
-          virsh -q net-start default
-        else
-          echo "Machines are running: the default network reads the names from its next start."
-        fi
-      fi
-    '';
-  };
+  # A box's name, answered with the LosOS boxes machine's address before the
+  # machines' DNS asks the host's resolver for it (docs/hypervisor.md, "Names
+  # on the network").
+  losos.machineNames = [ "/run/losos-boxes/hosts" ];
 }
