@@ -33,6 +33,7 @@
   terminal,
   index,
   agent,
+  source,
 }:
 
 rustPlatform.buildRustPackage (
@@ -130,6 +131,10 @@ rustPlatform.buildRustPackage (
 
       # The OCR models screenshots are redacted with, where derisk looks.
       install -Dm644 -t $out/share/derisk/ocr ${ocrModels}/*
+
+      # The time of the commit: an app opens from here when its Flatpak is
+      # older (derisk's packed.rs).
+      echo ${toString source.lastModified} > $out/share/derisk/built
 
       # The desktop entries of the apps that open files, which otherwise live
       # only inside the binary: on disk, their MimeType= lines are what lets

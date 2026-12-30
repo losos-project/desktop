@@ -1,8 +1,9 @@
 // Writes the LosOS Flatpak remote into the published site
-// (docs/flatpak-remote.md): flatpak/index/static, the list of images that an
-// OCI remote's client asks for, and flatpak/signatures/, their signatures
-// where the client looks for them. The images themselves stay on GHCR, which
-// the list names as the registry, so nothing has to be hosted.
+// (docs/flatpak-remote.md): flatpak/<channel>/index/static, the list of
+// images that an OCI remote's client asks for, for each update channel, and
+// flatpak/signatures/, their signatures where the client looks for them. The
+// images themselves stay on GHCR, which the list names as the registry, so
+// nothing has to be hosted.
 //
 // Each image's labels are the ones `flatpak build-bundle --oci` gave it. Its
 // signature is an image of its own, tagged with the digest it signs
@@ -16,6 +17,8 @@
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
+
+const { CHANNELS } = require('./release-index.js');
 
 const REGISTRY = 'https://ghcr.io';
 // The runtime from this repository, and derisk with its apps.
@@ -96,23 +99,36 @@ class Repository {
   }
 }
 
-// The index, and the signatures of the images in it.
+// Whether a channel has an image. The apps are derisk's, and their tags start
+// with the channel's name; the runtimes are the same in all of them.
+const has = (channel, { Tags, Labels }) =>
+  Labels['org.flatpak.ref'].startsWith('runtime/') || Tags[0].startsWith(`${channel}-`);
+
+// Each channel's index, and the signatures of the images in them.
 async function remote(repositories = REPOSITORIES, registry = REGISTRY) {
-  const Results = [];
+  const all = [];
   const signatures = [];
   for (const Name of repositories) {
     const repository = new Repository(Name, registry);
     const tags = (await repository.tags()).filter((tag) => tag.endsWith(ARCH.tag));
     const images = (await Promise.all(tags.map((tag) => repository.image(tag)))).filter(Boolean);
-    if (images.length > 0) Results.push({ Name, Images: images.map((image) => image.entry) });
+    all.push({ Name, Images: images.map((image) => image.entry) });
     signatures.push(...images.map((image) => image.signature));
   }
-  return { index: { Registry: `${registry}/`, Results }, signatures };
+  const index = (channel) => ({
+    Registry: `${registry}/`,
+    Results: all
+      .map(({ Name, Images }) => ({ Name, Images: Images.filter((image) => has(channel, image)) }))
+      .filter(({ Images }) => Images.length > 0),
+  });
+  return { indexes: new Map(CHANNELS.map((channel) => [channel, index(channel)])), signatures };
 }
 
-async function write(dir, { index, signatures }) {
-  await fs.mkdir(path.join(dir, 'index'), { recursive: true });
-  await fs.writeFile(path.join(dir, 'index', 'static'), JSON.stringify(index));
+async function write(dir, { indexes, signatures }) {
+  for (const [channel, index] of indexes) {
+    await fs.mkdir(path.join(dir, channel, 'index'), { recursive: true });
+    await fs.writeFile(path.join(dir, channel, 'index', 'static'), JSON.stringify(index));
+  }
   for (const { path: name, bytes } of signatures) {
     const file = path.join(dir, 'signatures', name);
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -125,12 +141,14 @@ async function write(dir, { index, signatures }) {
 const digests = (index) =>
   index.Results.flatMap((result) => result.Images.map((image) => image.Digest)).sort().join();
 
-// Whether the site lists other images than the registry has.
-async function outdated(site) {
-  const response = await fetch(`${site}/flatpak/index/static`);
-  if (!response.ok && response.status !== 404) throw new Error(`${site}: ${response.status}`);
-  const listed = response.ok ? await response.json() : { Results: [] };
-  return digests(listed) !== digests((await remote()).index);
+// Whether the site lists other images in a channel than the registry has.
+async function outdated(site, { indexes }) {
+  const differs = async ([channel, index]) => {
+    const response = await fetch(`${site}/flatpak/${channel}/index/static`);
+    if (!response.ok && response.status !== 404) throw new Error(`${site}: ${response.status}`);
+    return !response.ok || digests(await response.json()) !== digests(index);
+  };
+  return (await Promise.all([...indexes].map(differs))).includes(true);
 }
 
 module.exports = () => ({
@@ -145,4 +163,6 @@ module.exports.remote = remote;
 module.exports.write = write;
 module.exports.outdated = outdated;
 
-if (require.main === module) outdated(process.argv[2]).then(console.log);
+if (require.main === module) {
+  remote().then((found) => outdated(process.argv[2], found)).then(console.log);
+}
