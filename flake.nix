@@ -15,6 +15,19 @@
 {
   description = "LosOS Desktop: a systemd-native, image-based derisk desktop on NixOS";
 
+  # The packages CI built, in desktop's Nix cache (docs/binary-cache.md).
+  # Nix checks each one against these keys, and asks before it uses this
+  # unless --accept-flake-config is given. With fallback it builds a
+  # package itself when the cache does not answer.
+  nixConfig = {
+    extra-substituters = [ "https://losos-desktop-ghcr-cache.onrender.com" ];
+    extra-trusted-public-keys = [
+      "losos-desktop-1:dyW7JUBM96cVu8Ai3qEe0iubFqvI00IcOqyocI2Row0="
+      "losos-derisk-1:4TJVvrpDe+4R4ge+3xBp4sclapqt2p6WO2vPpwkONjs="
+    ];
+    fallback = true;
+  };
+
   inputs = {
     # The channel tarball rather than github:NixOS/nixpkgs. It is the same
     # tree at the revision the channel's Hydra jobset tested, and resolves to
