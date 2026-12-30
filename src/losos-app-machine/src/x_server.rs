@@ -2,7 +2,7 @@
 
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{ExitCode, Stdio};
+use std::process::{Child, ExitCode, Stdio};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -41,7 +41,7 @@ impl<'a> XServer<'a> {
     }
 
     /// Starts it, and says which display it is.
-    pub(crate) fn start(&self) -> Result<String> {
+    pub(crate) fn start(&self) -> Result<(Child, String)> {
         let display = self.folder.join("display");
         // What waypipe starts outlives it, but not its process namespace.
         let mut server = self.tools.command(Tool::Setpriv);
@@ -56,7 +56,7 @@ impl<'a> XServer<'a> {
         let mut server = server.spawn().into_diagnostic()?;
         loop {
             if let Ok(display) = std::fs::read_to_string(&display) {
-                return Ok(display);
+                return Ok((server, display));
             }
             if let Some(status) = server.try_wait().into_diagnostic()? {
                 bail!("the app's X server ended: {status}");
