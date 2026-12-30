@@ -260,3 +260,18 @@ index 2231556..64d13a6 100644
  {
     return VK_SUCCESS;
  }
+diff --git a/src/vulkan/wsi/wsi_common_win32.cpp b/src/vulkan/wsi/wsi_common_win32.cpp
+index 0622857..19c6f9b 100644
+--- a/src/vulkan/wsi/wsi_common_win32.cpp
++++ b/src/vulkan/wsi/wsi_common_win32.cpp
+@@ -333,8 +333,9 @@ wsi_win32_surface_get_capabilities2(VkIcdSurfaceBase *surface,
+ static const struct {
+    VkFormat     format;
+ } available_surface_formats[] = {
++   /* Not R8G8B8A8: StretchBlt() reads blue first, and red and blue would be
++    * swapped in the window. */
+    { VK_FORMAT_B8G8R8A8_UNORM },
+-   { VK_FORMAT_R8G8B8A8_UNORM },
+    { VK_FORMAT_B8G8R8A8_SRGB },
+ };
+ 

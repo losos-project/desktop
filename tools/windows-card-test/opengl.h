@@ -33,6 +33,7 @@ opengl(HWND window)
       glVertex2f(0, .8f);
       glEnd();
       SwapBuffers(surface);
+      must_be_blue(window);
       Sleep(15);
    }
 }

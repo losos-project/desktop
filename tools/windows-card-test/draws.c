@@ -84,6 +84,18 @@ must(HWND window, const char *step, HRESULT result)
    ExitProcess(1);
 }
 
+/* The background is blue. Where a driver swaps red and blue it is brown. */
+static void
+must_be_blue(HWND window)
+{
+   HDC surface = GetDC(window);
+   const COLORREF seen = GetPixel(surface, 4, 4);
+   ReleaseDC(window, surface);
+   must(window, "blue",
+        seen != CLR_INVALID && GetRValue(seen) > GetBValue(seen) ? E_FAIL
+                                                                 : S_OK);
+}
+
 #include "direct3d11.h"
 #include "direct3d12.h"
 #include "opengl.h"
