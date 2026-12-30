@@ -225,7 +225,7 @@ does not open.
 
 ## From the Flatpak machine
 
-Before, every Flatpak app ran in one shared libvirt machine, `flatpak`. A PC
+Before, every Flatpak app ran in one shared machine, `flatpak`. A PC
 that updates from such an image still has it. At an administrator's next
 sign-in, `losos-flatpak-leave-machine` starts it once more and brings its
 contents to the host:
@@ -238,8 +238,8 @@ contents to the host:
   changed. Data the host already had for the app moves to `~/.var/app.before`.
 - Files in the machine's home folder go to `~/From the Flatpak machine`.
 
-The machine then leaves the Machines app, but its disk stays in libvirt's
-`default` pool until you delete it. If the machine is running at sign-in, or
+The machine then leaves the Machines app, but its disk stays in
+`/var/lib/libvirt/images` until you delete it. If the machine is running at sign-in, or
 Flathub does not answer, all of this waits for the next one, and the machine
 is left as it is.
 
