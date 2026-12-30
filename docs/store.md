@@ -3,9 +3,9 @@
 The Store is where you find and install apps the image doesn't carry, from
 [Flathub](https://flathub.org), with [FlatPark](https://flatpark.org) as an
 alternative remote of lower priority, so an app on both comes from Flathub.
-[The LosOS remote](flatpak-remote.md) outranks both: it carries derisk,
-its core apps and Danube, and the runtime under Flathub's ID, so an app
-from any remote resolves its runtime to the patched copy there.
+[The LosOS remote](flatpak-remote.md) comes before both: it has derisk and its
+apps, and hardened copies of the runtimes that apps from Flathub and FlatPark
+need.
 It is one of derisk's own apps,
 `org.derisk.store` from `crates/derisk-store` in derisk, drawn like Settings
 and Files, and the image ships no other store. It replaced Bazaar, whose GTK 4
