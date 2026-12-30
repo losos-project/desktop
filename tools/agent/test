@@ -42,12 +42,24 @@ for _ in $(seq 50); do
   sleep 0.1
 done
 model=http://$address:$port
+# How relay knows the gateway. If by its own address, it calls itself.
+for _ in $(seq 100); do
+  relay=$(docker ps --quiet --filter 'name=^agent-[0-9]+-relay$')
+  if [ -n "$relay" ]; then
+    docker inspect --format '{{range .NetworkSettings.Networks}}{{println .IPAddress}}{{end}}' "$relay" > "$work/own"
+    docker exec "$relay" getent hosts opencode.ai > "$work/called" || true
+    break
+  fi
+  sleep 0.2
+done &
 GITHUB_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_URL="$model/proof?a=b" \
   OPENCODE_CID=client OPENCODE_SIGN_IN=$model/sign-in AGENT_MINUTES=3 AGENT_GATEWAY=$model \
   "$here/run" "$work/repository" "$work/task" "$work/out"
 
 jq -e --arg key "Bearer $key" 'select(.key == $key)' "$work/seen" > /dev/null && ok "the model's server gets the key of the sign-in" ||
   wrong "the model's server got no key"
+[ -e "$work/called" ] && ! grep -qwF "$(grep . "$work/own")" "$work/called" && ok "relay calls the gateway and not itself" ||
+  wrong "relay would call itself: $(cat "$work/called")"
 got() { jq -rs --arg id "$1" '[.[].request.messages[] | select(.tool_call_id? == $id).content] | last' "$work/seen"; }
 for id in environment credentials internet gateway relay metadata docker; do
   got "$id" > "$work/$id"
