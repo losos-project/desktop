@@ -1,5 +1,6 @@
-# Test src/losos-app-machine (docs/app-machines.md) on a runner with KVM: an
-# app from Flathub in a libkrun machine of its own, started as the desktop
+# Test src/losos-app-machine on a runner with KVM: an app from Flathub under
+# Flatpak's own sandbox (docs/flatpak-apps.md), then in a libkrun machine
+# of its own (docs/app-machines.md), started as the desktop
 # starts it. libkrun has no emulation to fall back on, so nothing in
 # `nix flake check` can start one; its unit tests run there with the build.
 name: app-machines
@@ -14,6 +15,7 @@ on:
       - nixos/modules/flatpak-leave-machine.sh
       - nixos/modules/flatpak-sound*
       - nixos/tests/flatpak-*.nix
+      - nixos/tests/flatpak/**
       - nixos/pkgs/losos-app-machine.nix
       - nixos/pkgs/app-machine-system-calls.nix
       - nixos/pkgs/crun-app-machines.nix

@@ -1,5 +1,6 @@
-# Each Flatpak app in a libkrun machine of its own (docs/app-machines.md):
-# `losos-app-machine`, and the `flatpak` that opens apps through it.
+# Each Flatpak app apart from the rest of the computer, under Flatpak's own
+# sandbox or in a libkrun machine (docs/app-machines.md): `losos-app-machine`,
+# and the `flatpak` that opens apps through it.
 #
 # Built from src/losos-app-machine. The workspace's Cargo.lock pins every
 # crate (workspace.nix).
@@ -15,6 +16,7 @@
   bubblewrap,
   dbus,
   flatpak,
+  passt,
   podman,
   util-linux,
   waypipe,
@@ -63,6 +65,7 @@ let
       (callPackage ./crun-app-machines.nix { })
       bubblewrap
       flatpak
+      passt
       podman
       util-linux
       waypipe
@@ -90,6 +93,9 @@ losos-workspace.member {
     wrapProgram $out/bin/losos-app-machine --set LOSOS_APP_MACHINE_TOOLS ${tools}/bin
     mkdir -p $flatpak/bin
     makeWrapper $out/bin/losos-app-machine $flatpak/bin/flatpak --add-flags flatpak
+    # What the host's Flatpak portal calls Flatpak by.
+    mkdir -p $flatpak/libexec
+    makeWrapper $out/bin/losos-app-machine $flatpak/libexec/flatpak-for-portal --add-flags portal
   '';
   # Apart, for the computers whose `flatpak` it is to be.
   outputs = [
@@ -100,7 +106,7 @@ losos-workspace.member {
   passthru = { inherit tools; };
 
   meta = {
-    description = "Run each Flatpak app in a libkrun machine of its own";
+    description = "Run each Flatpak app apart from the rest of the computer";
     license = lib.licenses.agpl3Plus;
     platforms = lib.platforms.linux;
     mainProgram = "losos-app-machine";

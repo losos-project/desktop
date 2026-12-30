@@ -90,7 +90,6 @@ mod tests {
     use std::process::Command;
 
     use super::*;
-    use crate::permissions::Permissions;
 
     #[test]
     fn one_that_waits_makes_room_and_one_that_is_open_stays() {
@@ -102,14 +101,13 @@ mod tests {
             runtime: folder.path().join("run"),
         };
         let app = AppId::parse("org.gimp.GIMP").unwrap();
-        let text = String::new();
-        let made = Instance::create(&person, &app, &Permissions { text }).unwrap();
+        let made = Instance::create(&person, &app).unwrap();
         assert!(Earlier::of(&person, &app).refuse().is_ok());
         // The same folders, for a launcher that is another program.
         let mut launcher = Command::new("sleep").arg("60").spawn().unwrap();
         let id = launcher.id().to_string();
-        let other = person.runtime.join(".flatpak").join(id);
-        std::fs::rename(made.info().parent().unwrap(), &other).unwrap();
+        let other = made.folder().with_file_name(id);
+        std::fs::rename(made.folder(), &other).unwrap();
 
         let earlier = Earlier::of(&person, &app);
         assert!(earlier.refuse().is_err());

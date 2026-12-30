@@ -3,7 +3,6 @@ use std::os::unix::net::UnixStream;
 use std::process::{Child, Command};
 
 use super::*;
-use crate::permissions::Permissions;
 
 /// A person's runtime folder, and a `sleep` that goes by the name of pasta.
 struct Desk {
@@ -24,10 +23,7 @@ impl Desk {
             runtime: folder.path().join("run"),
         };
         let app = AppId::parse("org.gimp.GIMP").unwrap();
-        let permissions = Permissions {
-            text: String::new(),
-        };
-        let instance = Instance::create(&person, &app, &permissions).unwrap();
+        let instance = Instance::create(&person, &app).unwrap();
         let sleep = std::env::split_paths(&std::env::var_os("PATH").unwrap())
             .map(|folder| folder.join("sleep"))
             .find(|sleep| sleep.exists())

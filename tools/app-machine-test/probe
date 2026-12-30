@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# What a script and a terminal see of an app in its machine, and that a
-# killed launcher takes the machine with it, in the session `run` made.
+# What a script and a terminal see of an app, in a machine or `direct`, and
+# that a killed launcher takes all of it with it, in the session `run` made.
 #
 # The app is nixos/tests/flatpak-probe.nix's, a shell and little else. These
 # checks ask nothing of the image, so they are not in
@@ -8,6 +8,7 @@
 # up to eleven minutes nested in a VM test on the slowest of the runners.
 set -uo pipefail
 
+how=${1:-machine}
 app=org.losos.Probe
 data=$HOME/.var/app/$app/data
 up=$data/up
@@ -48,7 +49,7 @@ flatpak --user remote-add --if-not-exists --no-gpg-verify probe "file://$PROBE" 
 # The app's own --help, after its name, is not Flatpak's to answer. Were it
 # taken for that, the app would run on the host.
 kernel=$(app_runs 'cat /proc/sys/kernel/osrelease' sh --help)
-[ -n "$kernel" ] && [ "$kernel" != "$(uname -r)" ] && ok "an app's own --help does not open it on the host" ||
+[ -n "$kernel" ] && { [ "$how" = direct ] || [ "$kernel" != "$(uname -r)" ]; } && ok "an app's own --help does not open it on the host" ||
   wrong "with --help of its own the app ran on '$kernel'"
 
 code=0
@@ -73,7 +74,7 @@ launcher=$!
 if wait_up && kill -0 "$launcher"; then
   kill -KILL "$launcher"
   wait "$launcher" 2> /dev/null
-  gone && ok "killed, it takes the machine with it" || wrong "a killed launcher left its machine"
+  gone && ok "killed, it takes all of it with it" || wrong "a killed launcher left some of it"
 else
   wrong "the app to kill did not run"
 fi
