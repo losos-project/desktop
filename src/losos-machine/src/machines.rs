@@ -1,97 +1,116 @@
 //! The machines that exist: listing, starting, stopping and removing them.
 
-use losos_libvirt::{Connection, Domain, ErrorCode, Undefine};
+use std::process::Command;
+
+use losos_machines::{Keeper, Kept, Machine};
 use miette::{IntoDiagnostic, WrapErr, miette};
 use tracing::{info, warn};
 
-use crate::{Name, Names, Store};
+use crate::{Name, Names, ServiceMark, Store};
 
-/// libvirt's machines, on one connection.
-pub struct Machines<'a> {
-    pub connection: &'a Connection,
+/// Every machine there is, for looking at them and for acting on one.
+pub struct Machines {
+    machines: losos_machines::Machines,
 }
 
-impl Machines<'_> {
-    fn find(&self, name: &str) -> miette::Result<Domain> {
-        Name::check_machine(name)?;
-        self.connection
-            .lookup_domain_by_name(name)
-            .map_err(|error| {
-                if error.is(ErrorCode::NoDomain) {
-                    miette!("there is no machine called {name}")
-                } else {
-                    miette!("cannot find the machine {name}: {error}")
-                }
-            })
+impl Machines {
+    /// To look at them, which needs no permission.
+    ///
+    /// # Errors
+    /// What runs them does not answer.
+    pub fn look() -> miette::Result<Self> {
+        let machines = losos_machines::Machines::look().into_diagnostic()?;
+        Ok(Self { machines })
     }
 
-    fn running(&self, domain: &Domain) -> miette::Result<bool> {
-        self.connection.domain_is_active(domain).into_diagnostic()
+    /// To start, stop and remove them too, which may ask for a password.
+    ///
+    /// # Errors
+    /// What runs them does not answer, or refuses.
+    pub fn manage() -> miette::Result<Self> {
+        let machines = losos_machines::Machines::manage().into_diagnostic()?;
+        Ok(Self { machines })
+    }
+
+    fn find(&self, name: &str) -> miette::Result<Machine> {
+        Name::check_machine(name)?;
+        self.machines
+            .named(name)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("cannot find the machine {name}"))?
+            .ok_or_else(|| miette!("there is no machine called {name}"))
     }
 
     /// Print every machine: its name, state and title.
     ///
     /// # Errors
-    /// The daemon refuses.
+    /// What runs them does not answer.
     pub fn list(&self) -> miette::Result<()> {
-        let mut domains = self.connection.list_all_domains().into_diagnostic()?;
-        domains.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut rows = Vec::new();
+        for (definition, running) in self.machines.listed().into_diagnostic()? {
+            let document = roxmltree::Document::parse(&definition).into_diagnostic()?;
+            let says = |tag| {
+                document
+                    .root_element()
+                    .children()
+                    .find(|node| node.has_tag_name(tag))
+                    .and_then(|node| node.text())
+                    .unwrap_or_default()
+                    .to_owned()
+            };
+            rows.push((says("name"), running, says("title")));
+        }
+        rows.sort();
         println!("{:<34}{:<12}Title", "Name", "State");
-        for domain in &domains {
-            let state = self.connection.domain_state(domain).into_diagnostic()?.0;
-            let title = self.connection.domain_xml(domain).ok().and_then(|xml| {
-                roxmltree::Document::parse(&xml).ok().and_then(|doc| {
-                    doc.descendants()
-                        .find(|node| node.has_tag_name("title"))
-                        .and_then(|node| node.text().map(str::to_owned))
-                })
-            });
-            println!(
-                "{:<34}{:<12}{}",
-                domain.name,
-                Self::state_name(state),
-                title.unwrap_or_default()
-            );
+        for (name, running, title) in rows {
+            let state = if running { "running" } else { "shut off" };
+            println!("{name:<34}{state:<12}{title}");
         }
         Ok(())
-    }
-
-    /// What libvirt's `virDomainState` number means.
-    fn state_name(state: u32) -> &'static str {
-        match state {
-            1 => "running",
-            2 => "blocked",
-            3 => "paused",
-            4 => "shutting down",
-            5 => "shut off",
-            6 => "crashed",
-            7 => "suspended",
-            _ => "unknown",
-        }
     }
 
     /// Start the machine, unless it runs.
     ///
     /// # Errors
-    /// No such machine, or the daemon refuses.
+    /// No such machine, or it does not start.
     pub fn start(&self, name: &str) -> miette::Result<()> {
-        let domain = self.find(name)?;
-        if !self.running(&domain)? {
+        if !self.find(name)?.running {
             info!("start the machine {name}");
-            self.connection.domain_create(&domain).into_diagnostic()?;
+            self.machines.start(name).into_diagnostic()?;
         }
         Ok(())
+    }
+
+    /// Show the machine's own screen in a window, until that is closed.
+    ///
+    /// # Errors
+    /// No such machine, it does not run or has no screen, or the window's
+    /// program fails.
+    pub fn screen(&self, name: &str) -> miette::Result<()> {
+        self.find(name)?;
+        let screen = self.machines.screen(name).into_diagnostic()?;
+        let socket = screen.ok_or_else(|| miette!("the machine {name} shows no screen"))?;
+        let shown = Command::new("remote-viewer")
+            .arg(format!("--title={name}"))
+            .arg("--")
+            .arg(format!("spice+unix://{socket}"))
+            .status()
+            .into_diagnostic()
+            .wrap_err("cannot run remote-viewer")?;
+        shown
+            .success()
+            .then_some(())
+            .ok_or_else(|| miette!("remote-viewer failed: {shown}"))
     }
 
     /// Ask the machine to shut down, as its power button would, if it runs.
     ///
     /// # Errors
-    /// No such machine, or the daemon refuses.
+    /// No such machine, or it cannot be asked.
     pub fn stop(&self, name: &str) -> miette::Result<()> {
-        let domain = self.find(name)?;
-        if self.running(&domain)? {
+        if self.find(name)?.running {
             info!("ask the machine {name} to shut down");
-            self.connection.domain_shutdown(&domain).into_diagnostic()?;
+            self.machines.shut_down(name).into_diagnostic()?;
         }
         Ok(())
     }
@@ -99,49 +118,66 @@ impl Machines<'_> {
     /// Power the machine off at once, as pulling its plug would, if it runs.
     ///
     /// # Errors
-    /// No such machine, or the daemon refuses.
+    /// No such machine, or it cannot be stopped.
     pub fn kill(&self, name: &str) -> miette::Result<()> {
-        let domain = self.find(name)?;
-        if self.running(&domain)? {
+        if self.find(name)?.running {
             info!("power off the machine {name}");
-            self.connection.domain_destroy(&domain).into_diagnostic()?;
+            self.machines.stop_now(name).into_diagnostic()?;
         }
         Ok(())
     }
 
-    /// Power the machine off and delete it and its own disk: not the template
-    /// under it, and not its CDs, which other machines may be given too. The
-    /// UEFI variables libvirt keeps for it go too, which would otherwise greet
-    /// the next machine of the same name; a TPM's state goes unasked.
+    /// Power the machine off and delete it, its UEFI variables, its TPM and
+    /// its own disk: not the template under it, and not its CDs, which other
+    /// machines may be given too.
     ///
     /// # Errors
-    /// No such machine, or the daemon refuses.
+    /// No such machine, or it cannot be deleted.
     pub fn remove(&self, name: &str) -> miette::Result<()> {
-        let domain = self.find(name)?;
-        let disk = self
-            .connection
-            .domain_xml(&domain)
-            .into_diagnostic()
-            .wrap_err("cannot read the machine's definition")?;
-        let disk = Self::own_disk(&disk);
+        let definition = Self::kept(name)?;
         self.kill(name)?;
         info!("delete the machine {name} and its disk");
-        self.connection
-            .undefine_domain(&domain, &[Undefine::Nvram])
+        let keeper = Keeper::open().into_diagnostic()?;
+        keeper
+            .remove(name)
             .into_diagnostic()
             .wrap_err_with(|| format!("cannot delete the machine {name}"))?;
-        let Some(disk) = disk else {
-            warn!("the machine's disk is not a volume of a pool, so it stays");
+        let Some(disk) = Self::own_disk(&definition) else {
+            warn!("the machine's disk is not one of the machines' disks, so it stays");
             return Ok(());
         };
-        let store = Store::open(self.connection)?;
-        match store.find(&disk)? {
-            Some(volume) => store.delete(&volume),
-            None => Ok(()),
+        let store = Store::of(&keeper);
+        if store.has(&disk)? {
+            store.delete(&disk)?;
         }
+        Ok(())
     }
 
-    /// The pool volume of the disk the guest sees as `vda`, if it is one.
+    /// Mark the machine as one the OS runs parts of itself in, if it is not
+    /// yet. Only root may.
+    ///
+    /// # Errors
+    /// No such machine, or the keeper refuses.
+    pub fn mark_service(name: &str) -> miette::Result<()> {
+        if let Some(marked) = ServiceMark::on(&Self::kept(name)?)? {
+            info!("mark the machine {name} as the system's");
+            let keeper = Keeper::open().into_diagnostic()?;
+            keeper.define(&marked).into_diagnostic()?;
+        }
+        Ok(())
+    }
+
+    /// The definition of the machine `name`.
+    fn kept(name: &str) -> miette::Result<String> {
+        Name::check_machine(name)?;
+        Kept::default()
+            .definition(name)
+            .into_diagnostic()
+            .wrap_err("cannot read the machine's definition")?
+            .ok_or_else(|| miette!("there is no machine called {name}"))
+    }
+
+    /// The machines' disk that the guest sees as `vda`, if it is one.
     fn own_disk(xml: &str) -> Option<String> {
         let doc = roxmltree::Document::parse(xml).ok()?;
         let disk = doc.descendants().find(|node| {
