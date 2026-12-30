@@ -1,0 +1,210 @@
+# A coding agent at work on this repository, for the workflows that have one:
+# they say what it is to do, and this is how it runs (docs/ci-agents.md).
+#
+# An agent reads text that strangers can shape, and can be talked into things
+# by it. So the job it runs in has nothing to misuse: a read-only token that
+# it never sees, and the model's key only outside its container. What it
+# makes leaves as a patch. A second job, which has a token that can push and
+# no key, refuses the patch if it touches what only people change, takes the
+# pull request off auto-merge and pushes it.
+#
+# The caller uploads an artifact `agent-task` with `brief.txt`, which it wrote
+# itself, and `text.txt`, which came from outside.
+name: agent
+
+on:
+  workflow_call:
+    inputs:
+      branch: { type: string, required: true, description: "The branch to work on" }
+      sha: { type: string, required: true, description: "Its commit that the task is about" }
+      text-name: { type: string, required: true, description: "What text.txt is, such as `the failed run's log`" }
+      message: { type: string, required: true, description: "The commit's message" }
+      pr: { type: string, default: "", description: "The branch's pull request, if it has one" }
+      new-branch: { type: string, default: "", description: "Push here and open a pull request, not to `branch`" }
+      new-body: { type: string, default: "", description: "What that pull request says" }
+    secrets:
+      OPENCODE_API_KEY: { required: true }
+    outputs:
+      model: { value: "${{ jobs.agent.outputs.model }}" }
+      changed: { value: "${{ jobs.agent.outputs.changed }}" }
+      files: { value: "${{ jobs.push.outputs.files }}" }
+      sha: { value: "${{ jobs.push.outputs.sha }}" }
+      held: { value: "${{ jobs.push.outputs.held }}" }
+
+permissions: {}
+
+jobs:
+  # On the runner and not in the common container: the agent has containers
+  # and a network of its own (tools/agent/run).
+  agent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      refused: ${{ steps.task.outputs.refused }}
+      model: ${{ steps.work.outputs.model }}
+      changed: ${{ steps.work.outputs.changed }}
+    steps:
+      # The checks come from the default branch, which the branch that is
+      # worked on cannot change.
+      - &guard
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: guard
+          persist-credentials: false
+      - &branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          path: work
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: agent-task, path: task }
+      - name: Check the text
+        id: task
+        env:
+          TEXT_NAME: ${{ inputs.text-name }}
+        run: |
+          set -euo pipefail
+          guard=$(guard/tools/agent-guard/build)
+          code=0
+          "$guard" task task/brief.txt "$TEXT_NAME" task/text.txt 60000 > task/said || code=$?
+          case $code in
+            0) mv task/said task/task.txt ;;
+            3)
+              end=$(openssl rand -hex 16)
+              { echo "refused<<$end"; cat task/said; echo "$end"; } >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - name: Let the agent work
+        id: work
+        if: steps.task.outputs.refused == ''
+        env:
+          # tools/agent/run gives it to the relay alone.
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          set -euo pipefail
+          TINYCODE=$(guard/tools/agent/tinycode "$RUNNER_TEMP")
+          export TINYCODE
+          guard/tools/agent/run work task/task.txt out
+          echo "model=$(cat out/model)" >> "$GITHUB_OUTPUT"
+          [ -s out/patch ] && changed=true || changed=false
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.task.outputs.refused == '' }}
+        with:
+          name: agent-result
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  push:
+    needs: agent
+    if: needs.agent.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      refused: ${{ steps.check.outputs.refused }}
+      files: ${{ steps.check.outputs.files }}
+      sha: ${{ steps.push.outputs.sha }}
+      held: ${{ steps.hold.outputs.held }}
+    env:
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ inputs.pr }}
+      MESSAGE: ${{ inputs.message }}
+    steps:
+      - *guard
+      - *branch
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: agent-result, path: out }
+      - name: Check the patch
+        id: check
+        run: |
+          set -euo pipefail
+          guard=$(guard/tools/agent-guard/build)
+          git -C work apply --index "$PWD/out/patch"
+          code=0
+          "$guard" patch work > said || code=$?
+          case $code in
+            0) name=files ;;
+            3) name=refused ;;
+            *) exit "$code" ;;
+          esac
+          # Paths are the agent's, so the end mark is one it could not know.
+          end=$(openssl rand -hex 16)
+          { echo "$name<<$end"; cat said; echo "$end"; } >> "$GITHUB_OUTPUT"
+      # First this, then the push: with auto-merge on, a green run would take
+      # the agent's work to main before a person has read it.
+      - name: Take the pull request off auto-merge
+        id: hold
+        if: steps.check.outputs.refused == '' && inputs.pr != '' && inputs.new-branch == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          on=$(gh pr view "$PR" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$on" = true ]; then gh pr merge "$PR" --disable-auto; fi
+          echo "held=$on" >> "$GITHUB_OUTPUT"
+      - name: Push it
+        id: push
+        if: steps.check.outputs.refused == ''
+        working-directory: work
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          NEW_BRANCH: ${{ inputs.new-branch }}
+          NEW_BODY: ${{ inputs.new-body }}
+        run: |
+          set -euo pipefail
+          git config user.name losos-ci-bot
+          git config user.email losos-ci-bot@users.noreply.github.com
+          git commit --quiet --message "$MESSAGE"
+          if [ -z "$NEW_BRANCH" ]; then
+            git fetch --quiet origin "$BRANCH"
+            git rebase FETCH_HEAD || {
+              echo "::error::The branch has moved, and the agent's work is in conflict with it. It is in this run's artifacts."
+              exit 1
+            }
+          fi
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/${NEW_BRANCH:-$BRANCH}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ -n "$NEW_BRANCH" ]; then
+            gh pr create --base "$BRANCH" --head "$NEW_BRANCH" --title "$MESSAGE" --body "$NEW_BODY"
+          fi
+
+  # A refusal is for a person to see: on the pull request, and as a red run.
+  refused:
+    needs: [agent, push]
+    if: ${{ !cancelled() && (needs.agent.outputs.refused != '' || needs.push.outputs.refused != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ inputs.pr }}
+      TEXT: ${{ needs.agent.outputs.refused }}
+      PATCH: ${{ needs.push.outputs.refused }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Say what was refused
+        run: |
+          set -euo pipefail
+          {
+            if [ -n "$TEXT" ]; then
+              printf '### The coding agent did not run\n\nIts input reads as instructions to it ([run](%s)):\n\n%s\n' "$RUN_URL" "$TEXT"
+            else
+              printf "### The coding agent's patch was refused\n\nA person has to make this change ([run](%s) has the patch):\n\n%s\n" "$RUN_URL" "$PATCH"
+            fi
+          } | tee "$GITHUB_STEP_SUMMARY" > report.md
+          if [ -n "$PR" ]; then gh pr comment "$PR" --body-file report.md; fi
+          echo "::error::The guard around the coding agent refused this: see the summary of the run"
+          exit 1
