@@ -34,11 +34,18 @@ for tool in sway-unwrapped grim wtype wl-clipboard jq pipewire wireplumber pulse
   gnome-keyring; do
   path=$path:$(nixpkgs "$tool^bin" 2>/dev/null || nixpkgs "$tool^out")/bin
 done
-XDG_DATA_DIRS=$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk):$(nixpkgs gnome-keyring)
+flatpak=$(nix build --no-link --print-out-paths '.#legacyPackages.x86_64-linux.flatpak^out')
+XDG_DATA_DIRS=$flatpak:$(nixpkgs xdg-desktop-portal):$(nixpkgs xdg-desktop-portal-gtk):$(nixpkgs gnome-keyring)
 XDG_DATA_DIRS=${XDG_DATA_DIRS//:/\/share:}/share
 export XDG_DATA_DIRS PATH=$path:$PATH
-FLATPAK_PORTAL=$(nixpkgs flatpak^out)/libexec/flatpak-portal
+# What the image has every app do without (flatpak-sandbox.nix).
+overrides=$(nix build --no-link --print-out-paths \
+  '.#checks.x86_64-linux.flatpak-sandbox.nodes.machine.environment.etc."flatpak/overrides/global".source')
+[ -e /etc/flatpak/overrides/global ] || sudo install -D -m 644 "$overrides" /etc/flatpak/overrides/global
+FLATPAK_PORTAL=$flatpak/libexec/flatpak-portal
 export FLATPAK_PORTAL
+# What that portal calls Flatpak by (nixos/modules/flatpak-apps.nix).
+export FLATPAK=$package/libexec/flatpak-for-portal
 
 # A person signed in: a runtime folder, a session bus and a sound server. The
 # folder is where every desktop has it: the portals tell an app the path of a

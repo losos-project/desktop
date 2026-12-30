@@ -49,9 +49,9 @@ fetches the catalogue again and checks for updates.
 On a PC the Store installs apps on the host, into `/var/lib/flatpak`, by
 running the `flatpak` command. An administrator installs, updates and removes
 apps without a password. Anyone else gets an app they install for themselves
-alone. They can update one that is there for everyone, but not remove it. No
-app's code runs on the host, though: each app opens in
-[a machine of its own](app-machines.md).
+alone. They can update one that is there for everyone, but not remove it. Each
+app opens under [Flatpak's sandbox](flatpak-apps.md), which keeps your files
+and the rest of the computer from it.
 
 ## Opening a .flatpakref or .flatpakrepo
 

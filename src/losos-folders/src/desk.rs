@@ -2,6 +2,7 @@
 //! portal machine's (docs/portal-machine.md).
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::Arc;
@@ -26,18 +27,27 @@ pub struct SessionDesk {
     /// The portal backend that shows the dialog.
     backend: String,
     installed: Arc<Installations>,
+    /// Has a file by the name of each app that the desktop opened ahead of
+    /// time and has not shown yet (docs/flatpak-apps.md).
+    unseen: PathBuf,
     asked: Arc<AtomicU64>,
 }
 
 impl SessionDesk {
     #[must_use]
-    pub fn new(bus: Connection, backend: String, installed: Arc<Installations>) -> Self {
+    pub fn new(
+        bus: Connection,
+        backend: String,
+        installed: Arc<Installations>,
+        unseen: PathBuf,
+    ) -> Self {
         let asked = Arc::default();
         Self {
             store: Store(bus.clone()),
             bus,
             backend,
             installed,
+            unseen,
             asked,
         }
     }
@@ -105,6 +115,13 @@ impl Desk for SessionDesk {
     }
 
     fn ask(&self, place: &Place, is_over: &dyn Fn() -> bool) -> Option<Answer> {
+        // Nobody opened it, so a question about it would come from nowhere.
+        while self.unseen.join(place.app.as_str()).exists() {
+            if is_over() {
+                return None;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
         let number = self.asked.fetch_add(1, Ordering::Relaxed);
         let handle = format!("{PORTAL}/request/losos_folders/{number}");
         let Ok(handle) = ObjectPath::try_from(handle) else {

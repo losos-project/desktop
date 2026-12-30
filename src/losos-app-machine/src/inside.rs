@@ -1,0 +1,119 @@
+//! The namespaces an app has around Flatpak's own sandbox.
+
+use std::ffi::CStr;
+use std::io::{copy, sink};
+use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+use std::process::ExitCode;
+
+use miette::{Context, IntoDiagnostic, Result, bail};
+use rustix::mount::{MountFlags, mount, mount_bind};
+
+use crate::direct::Sibling;
+use crate::environment::Environment;
+use crate::network::Network;
+use crate::person::Person;
+use crate::port::Port;
+use crate::tool::{Tool, Tools};
+use crate::x_server::XServer;
+
+/// The first program in them. It hides what Flatpak would let the app have
+/// of the host's, gives up its rights and becomes `flatpak run`.
+#[derive(Debug)]
+pub struct Inside {
+    tools: Tools,
+    person: Person,
+}
+
+impl Inside {
+    /// # Errors
+    /// Without the folder of tools the package sets, or a person's folders.
+    pub fn from_environment() -> Result<Self> {
+        Ok(Self {
+            tools: Tools::from_environment()?,
+            person: Person::from_environment()?,
+        })
+    }
+
+    /// `inside <folder> waits|opens x11|wayland <flatpak's arguments>`.
+    ///
+    /// # Errors
+    /// When something cannot be hidden, or Flatpak does not start.
+    pub fn main(&self, arguments: &[String]) -> Result<ExitCode> {
+        let [folder, start, windows, flatpak @ ..] = arguments else {
+            bail!("usage: losos-app-machine inside <folder> <start> <windows> <arguments>");
+        };
+        let folder = Path::new(folder);
+        self.hide(folder)?;
+        std::fs::write(folder.join("inside"), std::process::id().to_string()).into_diagnostic()?;
+        Self::wait(&folder.join("door"))?;
+        if start == "waits" {
+            Self::wait(&folder.join("sockets").join(Port::Start.socket()))?;
+        }
+        let mut command = self.tools.without_rights("TERM");
+        command
+            .arg(self.tools.path(Tool::Flatpak))
+            .args(flatpak)
+            .env_clear()
+            .envs(Environment::kept())
+            .env("PULSE_SERVER", self.person.sound_address());
+        if let Some(launcher) = folder.file_name() {
+            command.env(Sibling::launcher(), launcher);
+        }
+        if windows == "x11" {
+            command.env("DISPLAY", XServer::new(&self.tools, folder).start()?);
+        }
+        Err(command.exec()).into_diagnostic()
+    }
+
+    /// Reads to the end of what the launcher has at `door`.
+    fn wait(door: &Path) -> Result<()> {
+        let waited = UnixStream::connect(door).and_then(|mut door| copy(&mut door, &mut sink()));
+        waited
+            .into_diagnostic()
+            .wrap_err_with(|| format!("waiting at {}", door.display()))?;
+        Ok(())
+    }
+
+    /// Nothing of this can be seen, or undone, outside the namespaces.
+    fn hide(&self, folder: &Path) -> Result<()> {
+        // Flatpak would have systemd move the app out of the unit that the
+        // desktop has it in, which it freezes and measures.
+        Self::empty(&self.person.runtime.join("systemd"), c"mode=0700")?;
+        // The desktop's X server: its programs read each other's keys.
+        let sockets = Path::new(XServer::sockets());
+        if sockets.exists() {
+            Self::show(&XServer::own_sockets(folder)?, sockets)?;
+        }
+        // Flatpak hands over the sound cards with the sound server.
+        Self::empty(Path::new("/dev/snd"), c"mode=0700")?;
+        // Flatpak gives the app the names of the servers from here.
+        let names = self.person.runtime.join(".flatpak-helper/monitor");
+        std::fs::create_dir_all(&names).into_diagnostic()?;
+        let own = Network::name(folder)?;
+        Self::show(&own, &names)?;
+        // Or from here, where nothing keeps that folder.
+        let resolver = Path::new("/etc/resolv.conf");
+        if resolver.exists() {
+            Self::show(&own.join("resolv.conf"), resolver)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn show(own: &Path, at: &Path) -> Result<()> {
+        mount_bind(own, at)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("mounting {}", at.display()))
+    }
+
+    pub(crate) fn empty(folder: &Path, mode: &CStr) -> Result<()> {
+        if !folder.exists() {
+            return Ok(());
+        }
+        let flags = MountFlags::NOSUID | MountFlags::NODEV;
+        mount("tmpfs", folder, "tmpfs", flags, mode)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("hiding {}", folder.display()))
+    }
+}

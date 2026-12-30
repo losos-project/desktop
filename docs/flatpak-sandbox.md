@@ -112,7 +112,10 @@ computer runs out.
 - There is no AppArmor or SELinux profile. The sandbox has the app's mounts,
   processes and permissions already, and one profile for all apps would have
   to allow what any of them needs.
-- An app that you let draw on the graphics card reaches the card's driver.
+- An app reaches the graphics card's driver, unless you
+  [took the card away](flatpak-apps.md#what-the-app-does-not-get).
+- What listens on the host, its sound and its other services are
+  [kept away by the launcher](flatpak-apps.md), around this sandbox.
 
 ## Testing
 

@@ -1,7 +1,8 @@
 # Flatpak as the image has it (flatpak-apps.nix, docs/app-machines.md): an
-# app is installed for the whole system, its launcher opens it in a libkrun
-# machine as the person, a homed one with the image's rootless Podman, and
-# nothing of the machine is left once it ends. Flathub's catalogue is fetched
+# app is installed for the whole system, and its launcher opens it as the
+# person, a homed one: under Flatpak's own sandbox, and then in a libkrun
+# machine with the image's rootless Podman. Nothing of either is left once it
+# ends. Flathub's catalogue is fetched
 # once there is a network (flathub-catalogue.nix). FlatPark is the
 # alternative remote, with its catalogue fetched on its own.
 #
@@ -98,43 +99,14 @@
     machine.succeed("loginctl enable-linger alice")
     machine.wait_for_unit("user@60001.service")
 
-    with subtest("the flatpak on PATH opens apps in machines and is Flatpak for the rest"):
+    with subtest("the flatpak on PATH opens apps apart and is Flatpak for the rest"):
         assert "losos-app-machine" in alice("readlink -f $(command -v flatpak)")
         remotes = alice("flatpak remotes --system --columns=name,prio")
         assert "flathub" in remotes
         assert "flatpark" in remotes
         assert "error:" in alice("flatpak install --user nothing.such 2>&1 >/dev/null; test $? = 1")
 
-    with subtest("Flathub's catalogue waits for a network, and is no failed unit meanwhile"):
-        # There is no Flathub here, so a folder takes its place later.
-        catalogue = "flatpak-flathub-catalogue.service"
-        park = "flatpak-flatpark-catalogue.service"
-        machine.succeed("systemctl is-active flatpak-flathub-catalogue.timer", f"systemctl start {catalogue}")
-        machine.succeed("systemctl is-active flatpak-flatpark-catalogue.timer", f"systemctl start {park}")
-        machine.wait_until_succeeds(f"journalctl -u {catalogue} | grep 'error: '", timeout=120)
-        machine.succeed(f"systemctl is-active {catalogue}", f"systemctl is-active {park}")
-        machine.succeed(
-            "cp -rL /etc/flatpak-probe /var/lib/stand-in && chmod -R u+w /var/lib/stand-in",
-            "flatpak build-update-repo /var/lib/stand-in",
-            "flatpak remote-modify --system --no-gpg-verify --url=file:///var/lib/stand-in flathub",
-        )
-        # What a download the Store could not finish leaves, a day later.
-        broken = "/var/lib/flatpak/repo/tmp/flatpak-cache-BROKEN"
-        machine.succeed(
-            f"install -d -m 700 -o flatpak {broken} && install -m 600 -o flatpak /dev/null {broken}/part",
-            f"touch -d '2 days ago' {broken}",
-        )
-        machine.wait_until_succeeds("test -e /var/lib/flatpak/appstream/flathub/x86_64/active", timeout=300)
-        machine.fail(f"test -e {broken}")
-        machine.wait_until_fails(f"systemctl is-active {catalogue}", timeout=60)
-        # FlatPark is its own unit: still trying, and no failed unit.
-        machine.succeed(f"systemctl is-active {park}")
-        machine.fail("test -e /var/lib/flatpak/appstream/flatpark")
-
-    with subtest("a disabled Flathub is not waited for"):
-        machine.succeed("flatpak remote-modify --system --disable flathub", f"systemctl start {catalogue}")
-        machine.wait_until_fails(f"systemctl is-active {catalogue}", timeout=60)
-
+    ${builtins.readFile ./flatpak/catalogue.py}
     with subtest("an installed app's launcher runs that command"):
         machine.succeed(
             "flatpak remote-add --system --no-gpg-verify probe file:///etc/flatpak-probe",
@@ -154,27 +126,55 @@
         assert "denied" in alice(server + "pactl load-module module-null-sink 2>&1 || true")
         assert alice(server + "pactl list clients short | wc -l").strip() == "1"
 
+    def opened():
+        out = alice("/var/lib/flatpak/exports/bin/org.losos.Probe")
+        print(out)
+        said = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+        assert said.get("app") == "1", out
+        assert said["uid"] == "60001", out
+        return said
+
+    def portal():
+        version = alice("flatpak run --command=portal-version org.losos.Probe").strip()
+        assert version.isdigit() and int(version) >= 1, version
+
+    def nothing_left():
+        # Flatpak clears its own folders away the next time it looks.
+        left = "ls /run/user/60001/losos-app-machine /run/user/60001/.flatpak | grep '^[0-9]'"
+        machine.wait_until_fails(typed(f"flatpak ps >&2; {left}"), timeout=30)
+
+    kernel = machine.succeed("uname -r").strip()
+
+    with subtest("the app runs under Flatpak's sandbox, in the unit it was started in"):
+        said = opened()
+        assert said["kernel"] == kernel, said
+        assert said["earlier-runs"] == "0", said
+        portal()
+        nothing_left()
+        path = "flatpak-for-portal"
+        assert path in alice("systemctl --user show flatpak-portal.service --property=Environment")
+        machine.succeed(
+            f"systemd-run --unit=direct --uid=alice -- bash -lc"
+            f" {shlex.quote(session + 'exec flatpak run --command=sleep org.losos.Probe 1500')}"
+        )
+        machine.wait_until_succeeds("grep -q direct.service /proc/$(pgrep -xo sleep -u alice)/cgroup", timeout=60)
+        machine.succeed("systemctl stop direct.service", timeout=30)
+        gone()
+
+    alice("flatpak override --user --env=LOSOS_APP_MACHINE=1")
     if machine.execute("test -e /dev/kvm")[0] == 0:
         with subtest("the app runs in a machine of its own"):
-            out = alice("/var/lib/flatpak/exports/bin/org.losos.Probe")
-            print(out)
-            said = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-            assert "app" in said, out
-            assert said["app"] == "1", out
-            assert said["uid"] == "60001", out
-            assert said["kernel"] != machine.succeed("uname -r").strip(), out
+            said = opened()
+            assert said["kernel"] != kernel, said
             # libkrun's kernel has a dummy0, which leads nowhere.
-            assert set(said["interfaces"].split()) <= {"lo", "dummy0"}, out
-            assert said["earlier-runs"] == "0", out
+            assert set(said["interfaces"].split()) <= {"lo", "dummy0"}, said
+            assert said["earlier-runs"] == "1", said
 
         with subtest("the Flatpak portal answers on the app's session bus"):
-            version = alice("flatpak run --command=portal-version org.losos.Probe").strip()
-            print(version)
-            assert version.isdigit() and int(version) >= 1, version
+            portal()
 
         with subtest("nothing of the machine outlives it"):
-            left = alice("ls /run/user/60001/losos-app-machine /run/user/60001/.flatpak || true")
-            assert not any(line.isdigit() for line in left.split()), left
+            nothing_left()
             assert alice("podman ps --all --quiet").strip() == ""
 
         with subtest("the app's data does, and the next machine has it"):
@@ -182,7 +182,7 @@
             opens = f"exec flatpak run --command=sh org.losos.Probe -c {shlex.quote(script)}"
             machine.succeed(f"systemd-run --unit=long --uid=alice -- bash -lc {shlex.quote(session + opens)}")
             machine.wait_for_file(f"{data}/up", timeout=start_limit)
-            assert machine.succeed(f"cat {data}/seen").strip() == "1"
+            assert machine.succeed(f"cat {data}/seen").strip() == "2"
 
         with subtest("interrupted, it takes the machine with it"):
             machine.succeed("systemctl is-active long.service")
