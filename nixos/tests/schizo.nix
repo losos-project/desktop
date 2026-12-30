@@ -1,5 +1,5 @@
 # Schizo mode (schizo.nix, docs/schizo-mode.md) on the image's own network
-# (network.nix, adblock.nix, libvirt.nix): with it off the host reaches a
+# (network.nix, adblock.nix, hypervisor.nix): with it off the host reaches a
 # web server directly; turned on, the kill switch is up before anything
 # else, the Tor gateway boots from the host's store, and the host's
 # connections, its names and a machine's connections all reach the
@@ -46,7 +46,7 @@ in
         ./emulated-guests.nix
         ../modules/network.nix
         ../modules/adblock.nix
-        ../modules/libvirt.nix
+        ../modules/hypervisor.nix
         ../modules/service-machines.nix
         ../modules/schizo.nix
       ];

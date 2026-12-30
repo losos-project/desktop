@@ -14,7 +14,7 @@ miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 thiserror = "2"
-# libvirt's domain XML, read without a DOM of our own.
+# A machine's definition, read without a DOM of our own.
 roxmltree = "0.21"
 # The addresses DHCP gave the machines.
 losos-machine-leases = { path = "../losos-machine-leases" }

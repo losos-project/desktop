@@ -1,5 +1,5 @@
 # The persistent machines of a person's work: make a machine from a template,
-# list, start, stop and remove them, through libvirt's own protocol.
+# list, start, stop and remove them, through org.losos.Machines.
 #
 # Built from src/losos-machine, in the workspace (workspace.nix).
 {
@@ -12,7 +12,7 @@ losos-workspace.member {
   version = "0.1.0";
 
   # Names, images, the machine's definition and the command line, on fixtures:
-  # no libvirtd, no KVM, no root.
+  # no keeper, no KVM, no root.
   doCheck = true;
 
   meta = {
