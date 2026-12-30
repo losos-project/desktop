@@ -148,7 +148,12 @@ cmd_gpu() {
   fi
 }
 
+# Saves the Pixel and stops it, or kills it when it froze (restart_frozen).
 cmd_shutdown() {
+  if [ -e "$state/frozen" ]; then
+    systemctl --user kill --kill-whom=main --signal=KILL android-app-support.service
+    return
+  fi
   adb -s "$serial" emu kill > /dev/null 2>&1 || true
 }
 

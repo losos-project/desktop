@@ -11,6 +11,7 @@ in
   macos-apps = run ./macos-apps.nix;
   container-download = run ./container-download.nix;
   app-support-lifetime = run ./app-support-lifetime.nix;
+  android-frozen = run ./android-frozen.nix;
   app-support-screen = run ./app-support-screen.nix;
   windows-keep = import ./windows-keep.nix { inherit pkgs; };
   windows-guest-install = import ./windows-guest-install.nix { inherit pkgs; };
