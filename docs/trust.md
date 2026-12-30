@@ -97,16 +97,15 @@ input is pinned.
   from that copy at boot and never fetches the key. Flathub stays the primary
   remote. Apps are FlatPark's builds, sandboxed by Flatpak, and nothing in the
   image depends on them.
-- The LosOS Flatpak remote ([LosOS Flatpak remote](flatpak-remote.md)), an OCI
-  remote the proxy serves out of GHCR. Its bundles are signed by a GPG key
-  held in CI's `flatpak` GitHub Environment in both repositories; the public
-  copy every install is checked against is `nixos/modules/losos-gpgkey.asc`
-  (fingerprint `DC5FA028672A854EE6CEC513FEE76FB17C739C8E`), committed here and
-  imported at boot, never fetched. It carries the runtime under Flathub's ID,
-  mirrored from Flathub and patched (the hardened allocator preloaded, QEMU
-  and libvirt added), at a higher priority than Flathub, so that ID resolves
-  here first. KVM by default is a system-wide Flatpak override the image
-  sets, not part of the runtime.
+- [The LosOS Flatpak remote](flatpak-remote.md), an OCI remote on GHCR, with
+  its list of images and their signatures on this site. The images are signed
+  by a GPG key held in CI's `flatpak` GitHub Environment in both repositories.
+  The public key every install is checked against is
+  `nixos/modules/losos-gpgkey.asc` (fingerprint
+  `DC5FA028672A854EE6CEC513FEE76FB17C739C8E`) in this tree, imported at boot
+  and never fetched. The remote comes before Flathub, so whoever has that key
+  can replace the runtime of every app. The runtimes are Flathub's builds, with
+  Flathub's signature checked in CI, and the additions named there.
 - The project's [binary cache](binary-cache.md) in GHCR, through `proxy/`. It
   holds optional paths that CI stores and signs. Clients check every narinfo
   against the public key they trust, so the proxy and GHCR carry bytes but

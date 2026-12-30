@@ -1,0 +1,172 @@
+# Checks every app of Flathub and FlatPark against what LosOS adds to
+# org.freedesktop.Platform, without running it (docs/flatpak-remote.md,
+# "Every app is checked"): src/losos-flatpak-check reads the programs and
+# libraries of each app, and says which would stop working with the hardened
+# allocator preloaded.
+#
+# The catalogues are over 4,000 apps and 320 GB to download, so they are
+# divided over a matrix. What a job reads of an app is cached by the app's
+# commit: only apps that changed since are downloaded again.
+name: flatpak-catalogue
+
+on:
+  # Twice a week, as GitHub drops a cache nobody read for 7 days.
+  schedule:
+    - cron: "17 2 * * 1,4"
+  pull_request:
+    paths: &paths
+      - .github/workflows/flatpak-catalogue.yml
+      - nixos/pkgs/flatpak/hardened-malloc.nix
+      - tools/ci-flatpak-remotes
+      - src/losos-flatpak-check/**
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+# A pull request's run executes branch code, and nothing here publishes.
+#
+# Every action is pinned to a commit, with its tag beside it, as in ci.yml.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The CI image's LD_LIBRARY_PATH breaks programs of the flake's nixpkgs.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  allocator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container: ghcr.io/losos-project/common:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build the allocator the runtime preloads
+        run: |
+          out=$(nix build --impure --no-link --print-out-paths .#flatpakHardenedMalloc)
+          cp "$out/lib/libhardened_malloc.so" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: allocator
+          path: libhardened_malloc.so
+          retention-days: 7
+
+  plan:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: |
+          tools/ci-setup cargo rustc gcc flatpak
+          tools/ci-flatpak-remotes
+      - name: Test and build the checker
+        run: |
+          cargo test --locked -p losos-flatpak-check
+          cargo build --release --locked -p losos-flatpak-check
+          cp target/release/losos-flatpak-check .
+      - id: plan
+        name: Divide the apps
+        run: echo "matrix=$(./losos-flatpak-check plan plan.json flathub flatpark)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: |
+            losos-flatpak-check
+            plan.json
+          retention-days: 7
+
+  apps:
+    name: ${{ matrix.name }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    # Privileged, as the apps whose files come from their vendor's server are
+    # unpacked in a sandbox while they install.
+    container:
+      image: ghcr.io/losos-project/common:latest
+      options: --privileged
+      volumes: ["/:/host"]
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      # The organisation's other workflows need runners too.
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: plan }
+      # By the code that reads apps too: facts it did not write are no use.
+      - id: key
+        env:
+          NAME: ${{ matrix.name }}
+          READER: ${{ hashFiles('src/losos-flatpak-check/src/app.rs', 'src/losos-flatpak-check/src/elf.rs', 'src/losos-flatpak-check/src/function.rs') }}
+        run: echo "key=flatpak-facts-${READER::12}-${NAME//[^a-zA-Z0-9.]/-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: facts
+          key: ${{ steps.key.outputs.key }}-${{ github.run_id }}
+          restore-keys: ${{ steps.key.outputs.key }}-
+      - name: Set up the container
+        run: |
+          tools/ci-setup --nix flatpak
+          tools/ci-flatpak-remotes
+      - name: Read the apps
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          chmod +x losos-flatpak-check
+          ./losos-flatpak-check scan plan.json "$PART" facts
+      - if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: facts
+          key: ${{ steps.key.outputs.key }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: facts-${{ matrix.part }}
+          path: facts
+          retention-days: 7
+
+  report:
+    needs: [allocator, apps]
+    if: ${{ !cancelled() && needs.allocator.result == 'success' }}
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: plan }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: allocator }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: facts-*
+          path: facts
+          merge-multiple: true
+      - name: Judge every app
+        run: |
+          set -o pipefail
+          chmod +x losos-flatpak-check
+          ./losos-flatpak-check report plan.json libhardened_malloc.so facts verdicts.json |
+            tee report.md
+      - if: ${{ !cancelled() }}
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: |
+            report.md
+            verdicts.json
