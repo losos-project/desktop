@@ -49,7 +49,11 @@ services:
       # What ids are counted under. Render makes it once and keeps it.
       - key: PING_KEY
         generateValue: true
-      # Where the counts are saved for a restart: another project's store, so
+      # The Neon database the counts stay in. The address holds a password, so
+      # it is set in Render, and only its name is here.
+      - key: DATABASE_URL
+        sync: false
+      # The cache in front of it, for a restart: another project's store, so
       # it is only referred to and never declared here, which would change its
       # settings.
       # The proxy puts "losos:" before every key (docs/choice-screens.md).
