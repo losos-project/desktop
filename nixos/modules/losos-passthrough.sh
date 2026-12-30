@@ -1,15 +1,18 @@
 # Hands a service machine the PCI devices of the classes it asks for, the
-# way Qubes gives sys-net the network cards: each is unbound from its
-# host driver and bound to vfio-pci, so the host never drives it again
-# this boot, and a <hostdev> for it is left in the machine's devices/ for
-# service-machines.nix to add to its definition.
+# way Qubes gives sys-net the network cards: each is unbound from its host
+# driver and bound to vfio-pci, whose file for it the machine's user is given.
 #
-# Usage: losos-passthrough NAME CLASS...   (CLASS as in sysfs, 0x0280)
+#   losos-passthrough choose NAME now|later CLASS...   which go (at boot)
+#   losos-passthrough take NAME USER                   before the machine starts
+#   losos-passthrough give-back NAME                   once it has stopped
 #
-# With LOSOS_PASSTHROUGH_MANAGED=1 the devices stay on their host drivers
-# for now, and the <hostdev>s say managed='yes': libvirt takes each from the
-# host when the machine starts and gives it back when it stops, for a
+# CLASS is as in sysfs, 0x0280. Chosen `now`, a device leaves the host at
+# once, and the host never drives it again this boot; `later`, it stays on its
+# host driver until the machine starts and comes back when it stops, for a
 # machine started only when it is needed (the USB machine).
+#
+# In /run/losos-service-machines/NAME, `devices` has the address of each, one a
+# line, and `devices.cfg` what QEMU reads of them (service-machine-qemu-args.nix).
 #
 # A device goes only when the IOMMU can fence it: its IOMMU group must hold
 # nothing but it, other devices this call takes, and PCI bridges, since
@@ -19,15 +22,12 @@
 # whichever machine asks: the peripherals' USB machine writes the
 # controller with the boot disk or the only keyboard there.
 
-name=$1
-shift
-classes=("$@")
-out=/run/losos-service-machines/$name/devices
+command=$1
+name=$2
+shift 2
+out=/run/losos-service-machines/$name
 keep=/run/losos-passthrough/keep
-managed=no
-[ "${LOSOS_PASSTHROUGH_MANAGED:-0}" = 1 ] && managed=yes
-mkdir -p "$out"
-rm -f "$out"/pci-*.xml
+pci=/sys/bus/pci/devices
 
 wanted() {
   local class want
@@ -42,50 +42,87 @@ kept() {
   [ -e "$keep" ] && grep -qxF "$1" "$keep"
 }
 
-if [ -z "$(ls -A /sys/kernel/iommu_groups 2>/dev/null)" ]; then
-  echo "no IOMMU: $name's devices stay on the host"
-  exit 0
-fi
-modprobe vfio-pci
+driver() {
+  [ ! -e "$pci/$1/driver" ] || basename "$(readlink "$pci/$1/driver")"
+}
 
-taken=0
-for dev in /sys/bus/pci/devices/*; do
-  addr=${dev##*/}
-  wanted "$dev" || continue
-  if kept "$addr"; then
-    echo "$addr: kept on the host"
-    continue
+# Has the driver $2 drive the device $1, or whichever the host has for it.
+hand() {
+  echo "$2" > "$pci/$1/driver_override"
+  if [ -n "$(driver "$1")" ] && [ "$(driver "$1")" != "$2" ]; then
+    echo "$1" > "$pci/$1/driver/unbind"
   fi
-  clean=1
-  for member in "$dev"/iommu_group/devices/*; do
-    other=${member##*/}
-    [ "$other" = "$addr" ] && continue
-    case $(cat "$member/class") in 0x0604*) continue ;; esac
-    if wanted "$member" && ! kept "$other"; then
+  [ -n "$(driver "$1")" ] || echo "$1" > /sys/bus/pci/drivers_probe
+}
+
+# The device as QEMU is told of it: where the host has it, behind a port of its
+# own or on the root bus.
+describe() {
+  local n=$1 addr=$2 bus=pcie.0
+  case $(basename "$(dirname "$(readlink -f "$pci/$addr")")") in
+    pci*) ;;
+    *)
+      bus=hostport$n
+      printf '[device "%s"]\n  driver = "pcie-root-port"\n  chassis = "%s"\n' "$bus" "$((200 + n))"
+      ;;
+  esac
+  printf '[device "hostdev%s"]\n  driver = "vfio-pci"\n  host = "%s"\n  bus = "%s"\n' "$n" "$addr" "$bus"
+}
+
+choose() {
+  local when=$1 taken=0 dev addr clean member other
+  shift
+  classes=("$@")
+  mkdir -p "$out"
+  : > "$out/devices"
+  : > "$out/devices.cfg"
+
+  if [ -z "$(ls -A /sys/kernel/iommu_groups 2>/dev/null)" ]; then
+    echo "no IOMMU: $name's devices stay on the host"
+    return
+  fi
+  modprobe vfio-pci
+
+  for dev in "$pci"/*; do
+    addr=${dev##*/}
+    wanted "$dev" || continue
+    if kept "$addr"; then
+      echo "$addr: kept on the host"
       continue
     fi
-    clean=0
-    echo "$addr: shares its IOMMU group with $other; it stays on the host"
+    clean=1
+    for member in "$dev"/iommu_group/devices/*; do
+      other=${member##*/}
+      [ "$other" = "$addr" ] && continue
+      case $(cat "$member/class") in 0x0604*) continue ;; esac
+      if wanted "$member" && ! kept "$other"; then
+        continue
+      fi
+      clean=0
+      echo "$addr: shares its IOMMU group with $other; it stays on the host"
+    done
+    [ "$clean" = 1 ] || continue
+
+    [ "$when" = later ] || hand "$addr" vfio-pci
+    echo "$addr" >> "$out/devices"
+    describe "$taken" "$addr" >> "$out/devices.cfg"
+    echo "$addr: $(cat "$dev/vendor"):$(cat "$dev/device") goes to $name"
+    taken=$((taken + 1))
   done
-  [ "$clean" = 1 ] || continue
+  echo "$taken device(s) for $name"
+}
 
-  if [ "$managed" = no ]; then
-    echo vfio-pci > "$dev/driver_override"
-    if [ -e "$dev/driver" ] && [ "$(basename "$(readlink "$dev/driver")")" != vfio-pci ]; then
-      echo "$addr" > "$dev/driver/unbind"
-    fi
-    [ -e "$dev/driver" ] || echo "$addr" > /sys/bus/pci/drivers_probe
-  fi
-
-  IFS=:. read -r domain bus slot function <<< "$addr"
-  cat > "$out/pci-$addr.xml" <<XML
-<hostdev mode='subsystem' type='pci' managed='$managed'>
-  <source>
-    <address domain='0x$domain' bus='0x$bus' slot='0x$slot' function='0x$function'/>
-  </source>
-</hostdev>
-XML
-  echo "$addr: $(cat "$dev/vendor"):$(cat "$dev/device") goes to $name"
-  taken=$((taken + 1))
-done
-echo "$taken device(s) for $name"
+case $command in
+  choose) choose "$@" ;;
+  take)
+    while read -r addr; do
+      hand "$addr" vfio-pci
+      chown "$1" "/dev/vfio/$(basename "$(readlink "$pci/$addr/iommu_group")")"
+    done < "$out/devices"
+    ;;
+  give-back)
+    while read -r addr; do
+      [ "$(driver "$addr")" != vfio-pci ] || hand "$addr" ""
+    done < "$out/devices"
+    ;;
+esac

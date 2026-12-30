@@ -94,7 +94,7 @@
         (pkgs.writeShellScriptBin "losos-test-show" ''
           printf '\033c'
           echo
-          virsh -c qemu:///system list --all
+          ls /run/losos-machines
           ${pkgs.jq}/bin/jq -r '.[] | "\(.busid)  \(.name)  ->  \(.machine // "host")"' \
             /run/losos-peripherals/devices.json
           lsblk -o NAME,SIZE,TRAN
@@ -145,11 +145,11 @@
           assert pt not in kept, kept
           assert controller_driver() == "xhci_hcd"
           machine.fail("systemctl is-active losos-service-machine-sys-usb.service")
-          machine.fail("virsh -c qemu:///system list --name | grep .")
+          machine.fail("ls /run/losos-machines | grep .")
 
       with subtest("the machines are hidden from the Machines app"):
           machine.succeed("systemctl start losos-service-machine-sys-bluetooth.service")
-          machine.succeed("virsh -c qemu:///system dumpxml sys-bluetooth | grep -q '<pm:service>true</pm:service>'")
+          machine.succeed("grep -q '<pm:service>true</pm:service>' /run/losos-machines/sys-bluetooth.xml")
           machine.succeed("systemctl stop losos-service-machine-sys-bluetooth.service")
     ''
     (import ./peripherals/sticks.nix)
@@ -162,7 +162,7 @@
           retry(lambda _: machine.execute("grep -q 'QEMU USB Keyboard' /proc/bus/input/devices")[0] != 0, 300)
 
       with subtest("sys-usb killed with a stick in it comes back, and so does the stick"):
-          machine.succeed("virsh -c qemu:///system destroy sys-usb")
+          machine.succeed("systemctl kill -s KILL losos-service-machine-sys-usb.service")
           machine.succeed("systemctl restart losos-service-machine-sys-usb.service")
           wait(routed("sys-files"), "the stick after sys-usb came back")
 

@@ -18,34 +18,10 @@ use crate::route::Route;
 use crate::usb::{is_busid, Device};
 use crate::vsock;
 
-/// The PCI functions in the passthrough unit's hostdev definitions:
-/// `<address domain='0x0000' bus='0x00' slot='0x14' function='0x0'/>`.
-pub(super) fn controllers(dir: &Path) -> BTreeSet<String> {
-    let hex = |s: &str, key: &str| -> Option<u32> {
-        let at = s.find(&format!("{key}='0x"))? + key.len() + 4;
-        let end = s[at..].find('\'')? + at;
-        u32::from_str_radix(&s[at..end], 16).ok()
-    };
-    fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| fs::read_to_string(e.path()).ok())
-        .flat_map(|xml| {
-            xml.split("<address ")
-                .skip(1)
-                .filter_map(|a| {
-                    Some(format!(
-                        "{:04x}:{:02x}:{:02x}.{:x}",
-                        hex(a, "domain")?,
-                        hex(a, "bus")?,
-                        hex(a, "slot")?,
-                        hex(a, "function")?
-                    ))
-                })
-                .collect::<Vec<_>>()
-        })
-        .collect()
+/// The PCI functions the passthrough unit lists, `0000:00:14.0`, one a line.
+pub(super) fn controllers(list: &Path) -> BTreeSet<String> {
+    let listed = fs::read_to_string(list).unwrap_or_default();
+    listed.lines().map(str::to_owned).collect()
 }
 
 pub(super) fn bound_to_vfio(function: &str) -> bool {

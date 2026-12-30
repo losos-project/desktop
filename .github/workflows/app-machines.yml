@@ -80,6 +80,8 @@ jobs:
       - *serve-cache-start
       - name: Open KVM to the build users
         run: sudo chmod 0666 /dev/kvm
+      - name: Let builds make user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run the machines' VM tests
         run: |
           failed=
@@ -91,10 +93,8 @@ jobs:
               echo "::error::$name failed"; failed=1
             fi
           }
-          run machines
-          run service-machines
-          run service-machines --rebuild
-          run service-machines --rebuild
-          run schizo
-          run schizo --rebuild
+          for test in machine-labels vpn schizo-hold unit-machine qemu-user \
+            service-machines schizo peripherals portal-machine nested-network machines; do
+            run "$test"
+          done
           test -z "$failed"

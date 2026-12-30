@@ -76,12 +76,16 @@
    ret = krun_start_enter (ctx_id);
    if (UNLIKELY (ret < 0))
      error (EXIT_FAILURE, -ret, "could not start krun");
-@@ -771,3 +819,3 @@
+@@ -750,7 +798,7 @@
+ {
+   struct krun_config *kconf = (struct krun_config *) cookie;
    pid_t pid;
 -  char *passt_argv[10];
 +  char *passt_argv[24];
    char fd_as_str[16];
-@@ -787,12 +835,26 @@
+   int use_passt;
+   int argv_idx;
+@@ -787,16 +835,30 @@
  
    argv_idx = 0;
    passt_argv[argv_idx++] = (char *) "passt";
@@ -99,7 +103,7 @@
 -      passt_argv[argv_idx++] = (char *) "--no-dhcp-dns";
 +      passt_argv[argv_idx++] = (char *) "none";
      }
-+
+ 
 +  /* DHCP names 10.0.2.3; passt forwards those queries to pasta's DNS,
 +   * which reaches resolved. The guest still cannot open 127.0.0.1.
 +   */
@@ -111,4 +115,7 @@
 +  passt_argv[argv_idx++] = (char *) "10.0.2.3";
 +  passt_argv[argv_idx++] = (char *) "--dns-host";
 +  passt_argv[argv_idx++] = (char *) "10.0.2.3";
- 
++
+   /* Set --no-map-gw. If the gateway for the network is also the DNS server
+    * we won't be able to query the DNS server without --no-map-gw.
+    * See discussion in https://github.com/containers/crun/pull/2099

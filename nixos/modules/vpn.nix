@@ -25,23 +25,16 @@ let
   addresses = import ./vpn-addresses.nix;
   network = import ./network-addresses.nix;
   inherit (addresses) inside uplink share;
-  libvirt = config.virtualisation.libvirtd.package;
+  card = import ./service-machine-card.nix { inherit lib pkgs; };
   name = "sys-vpn";
   netName = "sys-net";
   stateDir = "/var/lib/losos-vpn";
   tunnel = "${stateDir}/tunnel.conf";
 
-  # Plain bridges: the network machine and sys-vpn hold every address on
-  # them, and no dnsmasq, since sys-vpn's addresses are fixed.
-  bridge =
-    net:
-    pkgs.writeText "${net.bridge}.xml" ''
-      <network>
-        <name>${net.bridge}</name>
-        <bridge name='${net.bridge}' stp='off' delay='0'/>
-        <dns enable='no'/>
-      </network>
-    '';
+  bridges = [
+    "losos-bridge-${inside.bridge}.service"
+    "losos-bridge-${uplink.bridge}.service"
+  ];
 
   # Every unit runs only while a VPN is set, stops with the target, and
   # starts again with it.
@@ -75,13 +68,16 @@ in
       # sys-vpn's copy, the one directory of the host's it sees besides
       # the store. Only root's and QEMU's, which reads it for the machine:
       # the file holds the tunnel's private key.
-      "d ${share.hostDir} 0750 root qemu-libvirtd -"
+      "d ${share.hostDir} 0750 root losos-vm-${name} -"
     ];
 
-    networking.networkmanager.unmanaged = [
-      "interface-name:${inside.bridge}"
-      "interface-name:${uplink.bridge}"
-    ];
+    # The network machine and sys-vpn hold every address on them, all fixed.
+    losos.machineNetworks = {
+      ${inside.bridge}.mac = "52:54:00:4c:1e:13";
+      ${uplink.bridge}.mac = "52:54:00:4c:1e:14";
+    };
+    systemd.services."losos-bridge-${inside.bridge}".partOf = [ "losos-vpn.target" ];
+    systemd.services."losos-bridge-${uplink.bridge}".partOf = [ "losos-vpn.target" ];
 
     systemd.targets.losos-vpn = {
       description = "A VPN: every connection through sys-vpn";
@@ -91,32 +87,14 @@ in
 
     systemd.services.losos-vpn-network = lib.recursiveUpdate partOf {
       description = "sys-vpn's networks and its tunnel file";
-      requires = [ "libvirt-defaults.service" ];
-      after = [ "libvirt-defaults.service" ];
-      path = [
-        libvirt
-        pkgs.coreutils
-        pkgs.gnused
-      ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
+      requires = bridges;
+      after = bridges;
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
+        ExecStart = "${pkgs.coreutils}/bin/install -m 0640 -g losos-vm-${name} ${tunnel} ${share.hostDir}/tunnel.conf";
+        ExecStop = "${pkgs.coreutils}/bin/rm -f ${share.hostDir}/tunnel.conf";
       };
-      script = ''
-        ${builtins.readFile ./define-network.sh}
-        define_network ${bridge inside}
-        define_network ${bridge uplink}
-        for name in ${inside.bridge} ${uplink.bridge}; do
-          [ "$(virsh -q net-info "$name" | sed -n 's/^Active: *//p')" = yes ] || virsh -q net-start "$name"
-        done
-        install -m 0640 -g qemu-libvirtd ${tunnel} ${share.hostDir}/tunnel.conf
-      '';
-      preStop = ''
-        rm -f ${share.hostDir}/tunnel.conf
-        virsh -q net-destroy ${inside.bridge} || true
-        virsh -q net-destroy ${uplink.bridge} || true
-      '';
     };
 
     # The network machine joins both networks, as sys-vpn's router on its
@@ -142,29 +120,22 @@ in
         "losos-vm-call-relay.service"
       ];
       path = [
-        libvirt
         pkgs.losos-vm-call
         pkgs.coreutils
-        pkgs.gnugrep
       ];
-      environment.LIBVIRT_DEFAULT_URI = "qemu:///system";
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
       };
       script = ''
-        attach() {
-          virsh -q domiflist ${netName} | grep -qi "$2" ||
-            virsh -q attach-interface ${netName} network "$1" --mac "$2" --model virtio --live
-        }
-        attach ${inside.bridge} ${network.vpn.mac}
-        attach ${uplink.bridge} ${network.vpnext.mac}
+        ${card.plug netName inside.bridge network.vpn.mac}
+        ${card.plug netName uplink.bridge network.vpnext.mac}
         # Within seconds by itself; at once if the machine answers.
         losos-vm-call call net-apply || true
       '';
       preStop = ''
-        virsh -q detach-interface ${netName} network --mac ${network.vpn.mac} --live || true
-        virsh -q detach-interface ${netName} network --mac ${network.vpnext.mac} --live || true
+        ${card.unplug netName network.vpn.mac}
+        ${card.unplug netName network.vpnext.mac}
       '';
     };
 
@@ -172,20 +143,14 @@ in
       module = ../guest/vpn.nix;
       title = "The VPN's machine";
       memory = 192;
-      extraDevices = ''
-        <filesystem type='mount' accessmode='squash'>
-          <source dir='${share.hostDir}'/>
-          <target dir='${share.tag}'/>
-          <readonly/>
-        </filesystem>
-      '';
+      folders.${share.tag} = share.hostDir;
       interfaces = [
         {
-          network = uplink.bridge;
+          inherit (uplink) bridge;
           mac = addresses.machine.uplinkMac;
         }
         {
-          network = inside.bridge;
+          inherit (inside) bridge;
           mac = addresses.machine.insideMac;
         }
       ];

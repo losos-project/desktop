@@ -2,9 +2,9 @@
 
 use std::io::Read;
 
+use losos_machine_leases::LeaseFile;
 use miette::IntoDiagnostic;
 
-use crate::leases::Leases;
 use crate::lock::{advance_generation, with_lock};
 use crate::{domain, nft};
 
@@ -90,7 +90,7 @@ pub(super) fn locked_hook(operation: &str) -> miette::Result<()> {
 }
 
 fn hook_leases() -> Vec<(String, std::net::Ipv4Addr)> {
-    match Leases::snapshot().and_then(|record| Leases::read(&record)) {
+    match LeaseFile::default().leases() {
         Ok(leases) => leases.0,
         Err(error) => {
             tracing::warn!("cannot read DHCP leases: {error}");

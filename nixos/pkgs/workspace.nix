@@ -77,6 +77,7 @@ let
   others = [
     "app-server-core"
     "app-windows-protocol"
+    "losos-machine-leases"
     "losos-windows-installer"
     "macos-app-server"
     "windows-app-server"
