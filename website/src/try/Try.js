@@ -27,7 +27,7 @@ function Still({ href, start }) {
 
 export default function Try() {
   const [running, setRunning] = useState(false);
-  const demo = useBaseUrl('/derisk/demo.html');
+  const demo = useBaseUrl('/derisk-demo/demo.html');
   return (
     <Layout title="Try derisk" description="derisk's own apps, running in this page">
       <main className={styles.page}>

@@ -21,7 +21,9 @@ module.exports = (context) => ({
   },
   async postBuild({ outDir }) {
     if (!from) return;
-    const to = path.join(outDir, 'derisk');
+    // Not derisk/: GitHub Pages answers /derisk with a folder of that name
+    // before it looks for derisk.html, the page docs/derisk.md makes.
+    const to = path.join(outDir, 'derisk-demo');
     await fs.cp(from, to, { recursive: true });
     // Not index.html: a server that serves the folder without its last slash,
     // as `docusaurus serve` does, would have the page look for its files one
