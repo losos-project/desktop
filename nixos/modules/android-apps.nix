@@ -29,7 +29,7 @@
   # /run/opengl-driver.
   hardware.graphics.enable = true;
 
-  # Each person's own units. The Android app support app starts the setup
+  # Each person's own units. Compatibility starts the setup
   # when its person has no Pixel yet; the setup carries on while the app is
   # closed, since the system image alone is 2.5 GB. The Pixel runs while
   # anything asks for it and stops when the person stops it or signs out,

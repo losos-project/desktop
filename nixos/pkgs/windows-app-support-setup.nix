@@ -81,7 +81,7 @@ writeShellApplication {
       install -m 0600 "$token" "$oem/token"
       printf %s ${files} > "$oem/from"
       if exists; then
-        notify "Update Windows' app server" "On Windows' own screen (Show screen in the Windows app), run this as administrator: "'\\host.lan\Data\.local\state\windows-app-support\oem\install.bat'
+        notify "Update Windows' app server" "On Windows' own screen (Show screen on Compatibility's Windows page), run this as administrator: "'\\host.lan\Data\.local\state\windows-app-support\oem\install.bat'
       fi
     fi
 
@@ -90,7 +90,7 @@ writeShellApplication {
     # Windows has installed itself and run the installer above. Podman
     # opens the server's port with the container, long before that.
     if ! losos-app-support windows wait; then
-      notify "Windows stopped while setting up" "Open Windows from the app grid to start it again."
+      notify "Windows stopped while setting up" "Open Windows in Compatibility to start it again."
       exit 1
     fi
     # Before anything else: until then, a power cut costs the person this

@@ -14,6 +14,17 @@ let
   inherit (import ./flatpak-losos-service.nix { inherit config lib pkgs; }) script service;
   remotes = lib.filterAttrs (_: apps: apps != [ ]) cfg.apps;
 
+  # Compatibility has a page for each of these, which were apps before it.
+  gone = map (name: "org.derisk.${name}") (
+    lib.splitString " " "android fedora homeview ios ipados macos macos-arm64 tvos ubuntu watchos windows"
+  );
+  removal = ''
+    installed=$(flatpak list --system --app --columns=application)
+    for app in ${toString gone}; do
+      ! grep -qxF "$app" <<< "$installed" || flatpak uninstall --system --noninteractive "$app" || true
+    done
+  '';
+
   # Until the ones that the remote has are there, so a computer first started
   # offline gets them once it has a network. A slow update channel can lack an
   # app, and Flatpak installs none of them when one is missing.
@@ -23,6 +34,7 @@ let
       wanted = pkgs.writeText "${remote}-flatpak-apps" (lib.concatLines apps);
     in
     script "${remote}-flatpak-apps" ''
+      ${lib.optionalString (remote == "losos") removal}
       wait=30
       while flatpak remotes --system --columns=name | grep -qx ${remote}; do
         if offered=$(flatpak remote-ls --system --app --columns=application ${remote}); then
@@ -55,26 +67,16 @@ in
       map (name: "org.derisk.${name}") [
         "Shell"
         "agent"
-        "android"
         "calculator"
+        "compatibility"
         "editor"
-        "fedora"
         "files"
-        "homeview"
-        "ios"
-        "ipados"
         "machines"
-        "macos"
-        "macos-arm64"
         "monitor"
         "settings"
         "store"
         "terminal"
-        "tvos"
-        "ubuntu"
         "viewer"
-        "watchos"
-        "windows"
       ]
     );
 

@@ -1,8 +1,8 @@
 # iOS, iPadOS, watchOS, tvOS, HomeView and macOS 27 app support
 
 App support runs iOS, iPadOS, watchOS, tvOS, HomeView and macOS for Apple
-silicon on this desktop. Each is an app in the app grid, from `org.derisk.ios`
-to `org.derisk.macos-arm64`, and its screen opens in one window. There is no
+silicon on this desktop. Each is a page of
+[Compatibility](android-apps.md#the-first-time), and its screen opens in one window. There is no
 virtual machine: the systems' own programs run as programs of this computer's.
 
 > [!IMPORTANT]
@@ -25,7 +25,7 @@ GPL-3.0-or-later. iDroid runs the same systems on arm64 Android phones.
 | macOS 27 | 27.2.1 | MacBook Air (M1) | 13.7 GB | not measured |
 
 macOS 27 is for Apple silicon alone. [macOS app support](macos-apps.md) runs
-the last macOS for Intel in a virtual machine, and is another app.
+the last macOS for Intel in a virtual machine, and has a page of its own.
 
 ## The first time
 
