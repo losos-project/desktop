@@ -1,6 +1,6 @@
 # What every Flatpak app is let do, whatever it asks for
-# (docs/flatpak-sandbox.md). Flatpak's own part of it, the system calls and
-# Landlock, is the patch in nixos/pkgs/flatpak-hardened.nix.
+# (docs/flatpak-sandbox.md). The system calls and Landlock are in the patches
+# of nixos/pkgs/flatpak-hardened.nix and bubblewrap-hardened.nix.
 { pkgs, ... }:
 
 let

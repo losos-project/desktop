@@ -87,6 +87,17 @@
         alice("mkdir ~/.var/app/org.losos.Probe/.old && echo old > ~/.var/app/org.losos.Probe/.old/kept")
         alice(f"flatpak run --persist=.old {asks} 'grep -qx old ~/.old/kept && grep -qx mine ~/kept'")
 
+    with subtest("bubblewrap lets nothing in that it did not mount"):
+        # A folder that the caller left open leads to every file on the computer.
+        alice(f"flatpak run {asks} 'test ! -e /proc/self/fd/9' 9< /")
+        # What the app may read, it may not open again to write.
+        alice("echo mine > ~/input")
+        alice(f"flatpak run {asks} 'grep -qx mine /dev/stdin && ! echo app > /proc/self/fd/0' < ~/input")
+        alice("grep -qx mine ~/input")
+        alice(f"flatpak run {asks} 'echo said > /dev/stderr' 2> ~/output && grep -qx said ~/output")
+        alice(f"flatpak run {asks} 'test -e /proc/1/environ && ! grep -q . /proc/1/environ'")
+        alice(f"flatpak run {asks} 'test -e /proc/cmdline && ! grep -q . /proc/cmdline /proc/interrupts'")
+
     with subtest("what the person gives one app holds"):
         alice("flatpak override --user --filesystem=home org.losos.Probe")
         alice(f"flatpak run {asks} 'grep -qx private ~/letter'")

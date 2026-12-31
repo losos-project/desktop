@@ -10,7 +10,8 @@ file.
 
 `nixos/pkgs/flatpak-hardened.nix` builds Flatpak with
 `nixos/patches/flatpak-sandbox.patch`, and
-`nixos/modules/flatpak-sandbox.nix` has the permissions and the limits.
+`nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with the patches next
+to it. `nixos/modules/flatpak-sandbox.nix` has the permissions and the limits.
 
 ## The version
 
@@ -61,6 +62,26 @@ start.
 X11 has an abstract socket too, and an X11 app that is refused there does not
 try the other one. So Xwayland does not make it in this image
 (`nixos/pkgs/default.nix`).
+
+## Bubblewrap
+
+Bubblewrap mounts the files an app has and then starts it. Three patches add
+an option each, and Flatpak uses all of them. Other programs' bubblewrap stays
+as it was.
+
+- **`--close-dirs`.** An app inherits what the program that started Flatpak
+  had open. From an open folder it can go to any other file of yours, past
+  the sandbox. Bubblewrap closes open folders before the app starts. Open
+  files, pipes and sockets still reach it.
+- **`--landlock`.** Once everything is mounted, Landlock lets the app open only
+  what is in its sandbox, however it got there. A file you passed to it, such
+  as with `<`, it may open again only for what you opened it for. The app also
+  cannot change a mount, or look into the program that started it, which has
+  process number 1. Opening a file takes about 0.3 µs longer. A kernel without
+  Landlock leaves this out.
+- **`--mask-proc`.** `cmdline`, `config.gz`, `interrupts`, `kallsyms`,
+  `key-users`, `keys` and `softirqs` in `/proc` are empty. They describe your
+  computer and its kernel, and no app needs them.
 
 ## Permissions
 
@@ -113,9 +134,8 @@ computer runs out.
 - An app with Flatpak's `multiarch` permission, such as Steam or Wine, runs
   32-bit code, and Flatpak cannot apply the rules on sockets to it. The rules
   on the other system calls hold.
-- Landlock has no part in files. Bubblewrap mounts the folders an app has, and
-  a program under Landlock's file rules may not mount anything. The rules
-  would also only repeat the list of folders.
+- An app with the network sees the host's connections in `/proc/net`, with
+  their addresses but not the programs they belong to.
 - There is no AppArmor or SELinux profile. The sandbox has the app's mounts,
   processes and permissions already, and one profile for all apps would have
   to allow what any of them needs.
