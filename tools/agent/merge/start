@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Begin a merge that has conflicts, for a coding agent to finish
+# (docs/ci-agents.md, "Merge conflicts").
+#
+#   tools/agent/merge/start REPOSITORY MAIN
+#
+# REPOSITORY has a pull request's branch as its HEAD, and MAIN is a commit of
+# the branch it goes to. Both stay as they are. Afterwards HEAD is one more
+# commit, whose parents these two are, with git's marks around what is in
+# conflict. No file of the branch is written to the disk or run.
+#
+# Some conflicts have no marks, such as a file that one side changed and the
+# other removed. That commit's message lists them.
+#
+# Lock files are merged here (locks/merge). Prints `left` when conflicts are
+# left, `done` when none are, and `clean` when there was none.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+repository=$(realpath "$1") main=$2
+export GIT_DIR=$repository/.git GIT_COMMITTER_NAME=losos-ci-bot GIT_AUTHOR_NAME=losos-ci-bot
+export GIT_COMMITTER_EMAIL=losos-ci-bot@users.noreply.github.com GIT_AUTHOR_EMAIL=losos-ci-bot@users.noreply.github.com
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export GIT_INDEX_FILE=$work/index
+
+head=$(git rev-parse HEAD)
+# The marks have these names. agent-guard knows them (tools/agent-guard).
+git update-ref refs/heads/the-pull-request "$head"
+git update-ref refs/heads/the-main-branch "$main"
+code=0
+git -c merge.conflictStyle=merge merge-tree --write-tree --name-only --no-messages -z \
+  the-pull-request the-main-branch > "$work/merged" || code=$?
+[ "$code" -le 1 ] || exit "$code"
+mapfile -d '' -t merged < "$work/merged"
+tree=${merged[0]} said=clean unmarked=()
+if [ "$code" = 1 ]; then
+  said=done
+  base=$(git merge-base "$head" "$main")
+  git read-tree "$tree"
+  for path in "${merged[@]:1}"; do
+    kind=
+    case ${path##*/} in Cargo.lock) kind=cargo ;; flake.lock) kind=flake ;; esac
+    if [ -n "$kind" ] && git show "$base:$path" > "$work/base" 2> /dev/null &&
+      git show "$head:$path" > "$work/ours" 2> /dev/null && git show "$main:$path" > "$work/theirs" 2> /dev/null &&
+      "$here/locks/merge" "$kind" "$work/base" "$work/ours" "$work/theirs" > "$work/lock" 2> "$work/why"; then
+      git update-index --cacheinfo "100644,$(git hash-object -w "$work/lock"),$path"
+      echo "$path: merged" >&2
+    else
+      said=left
+      git cat-file blob "$tree:$path" 2> /dev/null | grep -aqE '^<<<<<<< the-pull-request(:|$)' || unmarked+=("$path")
+      echo "$path: in conflict${kind:+, $(tail -n 1 "$work/why" 2> /dev/null)}" >&2
+    fi
+  done
+  tree=$(git write-tree)
+fi
+message="A merge with conflicts"
+if [ "${#unmarked[@]}" -gt 0 ]; then message+=$(printf '\n\nWithout marks:'; printf '\n%s' "${unmarked[@]}"); fi
+commit=$(git commit-tree "$tree" -p "$head" -p "$main" -m "$message")
+# HEAD may name a branch, which stays.
+git update-ref --no-deref HEAD "$commit"
+echo "$said"

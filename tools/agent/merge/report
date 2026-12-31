@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# What a person reads on a pull request whose conflicts were resolved
+# (.github/workflows/merge-conflicts.yml), in Markdown.
+#
+# MODEL is empty when there were lock files alone. FILES are the files that it
+# changed, and LOST is what `lost` found. SHA is empty when nothing was pushed.
+set -euo pipefail
+
+# Paths and lines are the branch's, and are shown as plain text: no links,
+# pictures or mentions.
+plain() { printf '\n```text\n%s\n```\n' "$(tr -d '`' <<< "$1")"; }
+
+printf '### Merge conflicts\n\n'
+if [ -z "$SHA" ]; then
+  printf 'There is no result that could be pushed, so this takes a person. [The run](%s) has what was done.\n' "$RUN_URL"
+  exit
+fi
+if [ -n "$MODEL" ]; then
+  printf 'OpenCode resolved them with the model %s in [this run](%s). Nobody has read it yet. These files changed:\n' "$MODEL" "$RUN_URL"
+  plain "$FILES"
+else
+  printf 'Only lock files were in conflict, and a program merged them in [this run](%s).\n' "$RUN_URL"
+fi
+if [ -n "$LOST" ]; then
+  printf '\nThese lines were new on one side and are not there any more. Look at them first:\n'
+  plain "$LOST"
+fi
+if [ "$HELD" = true ]; then
+  printf '\nAuto-merge is off now, so that a person reads this before it is merged.\n'
+fi
