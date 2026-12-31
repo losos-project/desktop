@@ -78,6 +78,11 @@ installed that you didn't choose.
 An app asks through D-Bus, on the session bus. An app in Flatpak's sandbox
 needs no permission for it.
 
+An app in [a container](app-machines.md), which is one that was installed from
+a file or that opens a downloaded file, can't ask: the package would have to
+leave the container as an open file. `OpenFile` fails there with
+`org.freedesktop.DBus.Error.NotSupported`, and nobody is asked.
+
 | | |
 | --- | --- |
 | Name | `org.freedesktop.portal.losos.Packages` |
