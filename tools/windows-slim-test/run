@@ -28,7 +28,7 @@ report() {
   local tries
   rm -rf "$share"
   mkdir -p "$share"
-  install -m 0644 "$here"/report.* "$share"
+  install -m 0644 "$here"/*.cmd "$here"/*.ps1 "$share"
   for ((tries = 0; tries < $1; tries++)); do
     [ $((tries % 5)) != 0 ] || windows_runs 'slim-test\report.cmd'
     sleep 60
@@ -42,13 +42,21 @@ report() {
 }
 
 echo "Waiting for Windows to be slim"
+restarted=
 for _ in $(seq 12); do
   report 15
   ! grep -q '^slimming is over' "$out/report.txt" || break
+  # An update that waits for a restart keeps it from cleaning up until then.
+  if [ -z "$restarted" ] && grep -aq '^SIZE after' "$out/slim.txt"; then
+    restarted=1
+    echo "Windows is not done, so it restarts."
+    windows_runs 'slim-test\restart.cmd'
+  fi
   sleep 240
 done
 cat "$out/report.txt"
 grep -a '^SIZE' "$out/slim.txt" || true
+echo "Its disk takes $(podman exec Windows du -sm /storage | cut -f1) MB of this PC's."
 has 'slimming is over' "Windows was not done slimming down after an hour."
 for service in wuauserv UsoSvc WinDefend mpssvc; do
   ! grep -q "^service $service Disabled" "$out/report.txt" || fail "$service, which has to stay, is off."
