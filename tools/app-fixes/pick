@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Pick the next problem for a coding agent out of a platform's last results on
+# main (.github/workflows/app-fixes.yml): the fault that breaks the most apps,
+# has no pull request open and was not tried with the same apps before.
+#
+#   tools/app-fixes/pick linux|android|systems
+#
+# Leaves the agent's task in task/ and what the other jobs need in
+# $GITHUB_OUTPUT, or nothing and says why. Needs gh, with GH_TOKEN and
+# GH_REPO, jq, cargo, rustc and gcc.
+set -euo pipefail
+
+platform=${1:?usage: app-fixes/pick linux|android|systems}
+skip() { echo "::notice::$1"; exit 0; }
+cd "$(dirname "$0")/../.."
+
+# What the agent may change, where its instructions are, and which workflow
+# opens the apps. A `!` keeps a path out (tools/agent-guard).
+exceptions=nixos/flatpak-exceptions/flathub/
+branch=app-fix/
+case $platform in
+  linux)
+    trial=app-trial briefs=tools/app-trial/agent scope=flatpak
+    ;;
+  android)
+    trial=android-app-trial briefs=tools/android-app-trial/agent scope=android-apps
+    branch=app-fix/android-
+    # What checks that an app's file is its maker's.
+    only="src/losos-catalogues/src/ nixos/pkgs/android-app-support/"
+    for file in signer.rs jar.rs digest.rs android/entry.rs; do only+=" !src/losos-catalogues/src/$file"; done
+    ;;
+  systems)
+    trial=linux-app-trial briefs=tools/app-trial/agent scope=linux-apps
+    # Which image is downloaded, and what a machine is given of this PC.
+    only="src/linux-systems/src/ src/app-windows/machine/src/ nixos/pkgs/linux-systems/prepare.sh"
+    for file in image.rs engine/ engine.rs helper.rs; do only+=" !src/linux-systems/src/$file"; done
+    ;;
+  *) echo "there is no platform $platform" >&2; exit 2 ;;
+esac
+
+# Only today's first run for a platform counts, however it was started.
+runs=$(gh api "repos/$GH_REPO/actions/workflows/app-fixes.yml/runs?created=$(date -u +%F)&per_page=100" |
+  jq --arg title "app-fixes $platform" '[.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber)
+    and .display_title == $title and .conclusion != "skipped")] | length')
+[ "$runs" -eq 0 ] || skip "it ran today already"
+results=$(tools/last-app-results "$platform")
+[ -n "$results" ] || skip "the apps were not opened on main yet"
+gh run download "$results" --name report --dir report
+
+open=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].head.ref')
+if [ "$platform" = android ]; then
+  tools/android-app-trial/build program
+  program=program/android-app-trial
+else
+  program=$(tools/app-trial/build)
+fi
+tried=()
+while :; do
+  rm -rf ./task
+  "$program" cause report/results.json task "${tried[@]}"
+  [ -e task/cause ] || skip "nothing is left to try"
+  cause=$(cat task/cause)
+  # The same apps, failing in the same way, are not tried twice.
+  mark=tried-$platform-$cause-$(sha256sum task/apps.md | cut -c1-16)
+  marks=$(gh api "repos/$GH_REPO/actions/artifacts?name=$mark" --jq .total_count)
+  if [ "$marks" -eq 0 ] && ! grep -q "^$branch$cause-" <<< "$open"; then break; fi
+  tried+=("$cause")
+done
+
+case $platform-$cause in
+  linux-launcher) only="src/losos-app-machine/src/ $exceptions" ;;
+  linux-*) only=$exceptions ;;
+esac
+case $platform in
+  linux)
+    title="open apps that the $cause breaks"
+    what="open on stock Flatpak and not on LosOS, and they open without its $cause"
+    ;;
+  android)
+    title="open apps that fail with: $cause"
+    what="do not open in LosOS's Android (\`$cause\`)"
+    ;;
+  systems)
+    title="open apps that work only without LosOS"
+    what="open in Ubuntu or Fedora itself, and not as LosOS opens them"
+    ;;
+esac
+# What every cause has in common, and what is known of this one alone.
+brief=brief.txt
+[ "$platform" != systems ] || brief=systems.txt
+{
+  cat "$briefs/$brief"
+  if [ "$platform" != systems ] && [ -e "$briefs/$cause.txt" ]; then echo; cat "$briefs/$cause.txt"; fi
+} > task/brief.txt
+
+end=$(< /proc/sys/kernel/random/uuid)
+{
+  echo "cause=$cause"
+  echo "mark=$mark"
+  echo "ids=$(sed -n 's|^- `\([A-Za-z0-9._/+-]*\)`.*|\1|p' task/apps.md | paste -sd ' ')"
+  echo "results=$results"
+  echo "only=$only"
+  echo "trial=$trial"
+  echo "branch=$branch$cause-$results"
+  echo "message=fix($scope): $title"
+  echo "what=$what"
+  echo "apps<<$end"
+  cat task/apps.md
+  echo "$end"
+} >> "${GITHUB_OUTPUT:-/dev/stdout}"

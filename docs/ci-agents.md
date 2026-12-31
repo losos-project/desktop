@@ -4,10 +4,13 @@ Three workflows let [OpenCode](https://opencode.ai) work on this repository:
 
 - `opencode-autofix.yml` makes a pull request's branch match its description.
 - `ci-autofix.yml` fixes a branch whose `ci` run failed.
-- `app-fixes.yml` opens a pull request for apps that LosOS breaks
-  ([opening Flathub's apps](app-trial.md)).
+- `app-fixes.yml` opens a pull request for apps that LosOS breaks, from what CI
+  found when it opened [Flathub's](app-trial.md),
+  [Android's](android-app-trial.md) and [Ubuntu's and
+  Fedora's](linux-app-trial.md) apps.
 
-Each runs ten times a day at most, and `app-fixes.yml` once. None does anything
+Each runs ten times a day at most, and `app-fixes.yml` once for each of these
+three. None does anything
 without the `OPENCODE_CID` actions secret. The repository variable `APP_FIXES`
 set to `off` stops `app-fixes.yml`.
 
@@ -87,8 +90,10 @@ whole patch if it
 - changes more than 20 files or 600 lines.
 
 A workflow can name the only folders its agent may change. `app-fixes.yml`
-names the launcher, whose sandbox stays refused, and the exceptions for single
-apps, which no other agent may touch.
+names, for Flathub's apps, the launcher, whose sandbox stays refused, and the
+exceptions for single apps, which no other agent may touch. For the others it
+names their app support, without what checks an Android app's signature and what
+a Linux machine gets of this PC (`tools/app-fixes/pick`).
 
 A refused patch stays in the run's artifacts, and the pull request gets a
 comment that says why.
