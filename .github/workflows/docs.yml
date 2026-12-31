@@ -124,8 +124,6 @@ jobs:
           DOCS_URL: ${{ steps.pages.outputs.origin }}
           DOCS_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           DOCS_EDIT_BRANCH: ${{ github.event.repository.default_branch }}
-          # Where images ping, which the front page asks for the live count.
-          LOSOS_PING_URL: ${{ vars.LOSOS_PING_URL }}
           # release-index.js lists the releases through the API with it, so
           # the site carries each channel's newest one for installed systems
           # to update from.

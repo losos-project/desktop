@@ -101,8 +101,9 @@ Six things are set up once, outside the repository:
    ping and build cache routes. All free services of a Render workspace share
    750 hours a month, and a sleeping one uses none. When the hours are used
    up, Render stops all of them until the next month.
-   [Setting up the service](pings.md#setting-up-the-service) has the key, the
-   cache and the database for the pings. The three Neon addresses of
+   It doesn't count the pings; [Setting up the
+   service](pings.md#setting-up-the-service) says what that would take. The
+   three Neon addresses of
    `losos-desktop-ghcr-cache` go in its settings in Render, under the names in
    the table above: the databases as `postgresql://…?sslmode=require`, each
    with a login for that database alone, and the bucket as
