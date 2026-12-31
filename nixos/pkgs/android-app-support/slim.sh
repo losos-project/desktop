@@ -9,7 +9,7 @@
 # in with, and Android's own apps. An image that lacks one of these says so,
 # and that is all.
 slim_pixel() {
-  local app apps=(
+  local app unwanted=(
     com.google.android.googlequicksearchbox # Google, its Assistant and Discover
     com.google.android.as com.google.android.as.oss # Suggestions
     com.google.android.apps.bard
@@ -30,7 +30,7 @@ slim_pixel() {
   )
   progress "Switching off what the Pixel does not need"
   echo "Free before: $(pixel_memory)"
-  for app in "${apps[@]}"; do
+  for app in "${unwanted[@]}"; do
     # adb shell forwards its input, and a missing app is no failure.
     adb -s "$serial" shell pm disable-user --user 0 "$app" < /dev/null 2>&1 | tr -d '\r' | head -n 1 || true
   done

@@ -14,8 +14,8 @@ window took neither scrolling nor clicks under derisk.
 ## What it shows
 
 The front page leads with waiting updates, then what changed in your installed
-apps, then the categories, then the newest release notes across Flathub, each
-linking to its app.
+apps, then the categories, then the newest release notes across the
+remotes, each linking to its app.
 
 Categories come from each app's AppStream data. An app goes in every main
 category it names, such as `Game` or `Office`, and in the main category each of
@@ -30,8 +30,10 @@ An app's page says what the app is with its screenshots, then what people think
 of it, then what changed in its releases, then what it may use on this computer
 and its details: version, download and installed size, runtime, age rating and
 who verified it. The sizes and what it may use come from
-`flatpak remote-info`, the rest from Flathub's catalogue. A screenshot is
-downloaded when its page is open. Flathub has no ratings, so ratings and reviews come
+`flatpak remote-info`, the rest from its remote's catalogue, which the
+details name. A screenshot is
+downloaded when its page is open, and only from the server of one of your
+remotes. Flathub has no ratings, so ratings and reviews come
 from GNOME's [Open Desktop Ratings Service](https://odrs.gnome.org) (ODRS),
 which GNOME Software also reads. The page shows the average, the star
 distribution, and the five most helpful reviews in your language. The Store
@@ -40,7 +42,7 @@ here writes reviews, so ODRS learns which app was viewed but not by whom.
 
 Search matches names first, then keywords, then summaries and IDs, and every
 typed word must match. Names, summaries, descriptions and release notes show in
-your session's language where Flathub has a translation. An app's page
+your session's language where the catalogue has a translation. An app's page
 installs it, and once installed, opens, updates or removes it. **Refresh**
 fetches the catalogue again and checks for updates.
 
@@ -74,8 +76,15 @@ web page shouldn't be added for everyone on the computer.
 
 ## How it reads the catalogues
 
+The Store has no remote's name, address or folder in its code. It asks flatpak
+which remotes there are, where its installations are and which architecture
+this is, and shows the apps of every remote that lists them. An app that two
+remotes have is shown once, from the one flatpak looks in first. An installed
+app that no catalogue lists, as derisk's own, has the name and icon of its menu
+entry.
+
 flatpak keeps each remote's catalogue at
-`/var/lib/flatpak/appstream/<remote>/<arch>/active/appstream.xml.gz`, with its
+`<installation>/appstream/<remote>/<arch>/active/appstream.xml.gz`, with its
 icons in `icons/64x64/` next to it, and refreshes it with
 `flatpak update --appstream`, which any user may run. Inflated, Flathub's
 catalogue is about 50 MB of XML with every string in dozens of languages, so
