@@ -65,21 +65,30 @@ impl Call {
         }
     }
 
-    /// Starts an app that shows its windows at `port` here, and waits until it
-    /// is over, which is when the machine hangs up.
+    /// Starts an app, with a file of the machine's if there is one, that shows
+    /// its windows at `port` here. Waits until the machine hangs up after it.
     ///
     /// # Errors
     /// If the machine could not start it, and says why.
-    pub fn run(mut self, id: &str, port: u32) -> io::Result<()> {
-        self.send(&Message::Launch(Launch {
-            id: id.to_owned(),
-            windows: Some(port),
-        }))?;
+    pub fn run(mut self, id: &str, file: Option<&str>, port: u32) -> io::Result<()> {
+        let launch = Launch::new(id, file).with_windows_at(port);
+        self.send(&Message::Launch(launch))?;
         self.wait_at_most(None)?;
         match protocol::read(&mut self.stream) {
             Ok(message) => Err(self.unexpected(message)),
             Err(_) => Ok(()),
         }
+    }
+
+    /// Turns this into a connection to the machine's files, which speaks SFTP.
+    ///
+    /// # Errors
+    /// If the machine has gone.
+    pub fn files(mut self) -> io::Result<UnixStream> {
+        self.send(&Message::Files)?;
+        self.wait_at_most(None)?;
+        // The machine says nothing before it is asked something.
+        Ok(self.stream.into_inner())
     }
 
     /// Hands over a package, and waits until the machine has installed it.

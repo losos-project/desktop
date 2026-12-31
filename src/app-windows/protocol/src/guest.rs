@@ -38,13 +38,55 @@ pub struct AppInfo {
     /// A square PNG, base64.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// The kinds of files it opens: media types, or endings such as `.docx`
+    /// from a guest that has no media types.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opens: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Launch {
-    pub id: String,
+    id: String,
     /// The vsock port here that the app's windows go to, for a guest that
     /// sends them with waypipe (`PureDarwin`) and not as pictures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub windows: Option<u32>,
+    windows: Option<u32>,
+    /// A file for it to open, by its path in the guest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    file: Option<String>,
+}
+
+impl Launch {
+    /// The app `id`, with a file of the guest's if there is one.
+    #[must_use]
+    pub fn new(id: &str, file: Option<&str>) -> Self {
+        Self {
+            id: id.to_owned(),
+            windows: None,
+            file: file.map(str::to_owned),
+        }
+    }
+
+    #[must_use]
+    pub fn with_windows_at(self, port: u32) -> Self {
+        Self {
+            windows: Some(port),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    #[must_use]
+    pub const fn windows(&self) -> Option<u32> {
+        self.windows
+    }
+
+    #[must_use]
+    pub fn file(&self) -> Option<&str> {
+        self.file.as_deref()
+    }
 }

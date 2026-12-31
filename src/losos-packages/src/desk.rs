@@ -10,9 +10,18 @@ use losos_asking::{AppId, Asker, Installations, Question};
 use tracing::info;
 use zbus::blocking::Connection;
 
+use losos_package_kinds::{Holds, Kind, System};
+
 use crate::{
-    guest::Guest, kind::Kind, name::Name, notice::Notice, origin::Origin, problem::Problem,
-    stage::Stage, status::State, system::System,
+    archive::Archive,
+    beside::Beside,
+    find::Find,
+    name::Name,
+    notice::Notice,
+    origin::Origin,
+    problem::Problem,
+    stage::{Copy, Stage},
+    status::State,
 };
 
 /// Where every request is dealt with.
@@ -60,7 +69,17 @@ impl Desk {
     /// the program that asked has gone or changed its mind.
     pub fn open(&self, wish: &Wish, is_over: &dyn Fn() -> bool) -> Result<System, Problem> {
         let name = Name::of(&wish.package);
-        let done = self.steps(wish, &name, is_over);
+        self.told(&name, self.steps(wish, is_over))
+    }
+
+    /// Installs a package that the person has already said yes to.
+    pub fn install(&self, package: &File) -> Result<System, Problem> {
+        let name = Name::of(package);
+        let done = Find::of(package, &Origin::Person).and_then(|find| self.hand_over(&find));
+        self.told(&name, done)
+    }
+
+    fn told(&self, name: &Name, done: Result<System, Problem>) -> Result<System, Problem> {
         match &done {
             Ok(system) => info!(system = system.name(), "opened a package"),
             Err(why) => {
@@ -76,36 +95,38 @@ impl Desk {
         done
     }
 
-    fn steps(
-        &self,
-        wish: &Wish,
-        name: &Name,
-        is_over: &dyn Fn() -> bool,
-    ) -> Result<System, Problem> {
-        if !wish.package.metadata()?.is_file() {
-            return Err(Problem::NotAFile);
-        }
-        let kind = Kind::of(&wish.package)?;
-        let guest = Guest::of(kind).ok_or(Problem::Unsupported(kind))?;
-        let system = guest.system();
-        let state = guest.status()?.state();
-        let question = Self::question(system, kind, state, name).over(&wish.window);
+    fn steps(&self, wish: &Wish, is_over: &dyn Fn() -> bool) -> Result<System, Problem> {
+        let find = Find::of(&wish.package, &wish.origin)?;
+        let question = Self::question(&find).over(&wish.window);
         if !self.ask(&wish.origin, question, is_over)? {
             return Err(Problem::Refused);
         }
-        // From here on it is the person who wants it, whatever becomes of
-        // the program that asked and of its file.
-        let copy = self.stage.copy(&wish.package, &name.for_guest(kind))?;
-        if Kind::of(&File::open(copy.path())?)? != kind {
-            return Err(Problem::Changed);
-        }
-        if state != State::Running {
+        self.hand_over(&find)
+    }
+
+    /// From here on it is the person who wants it, whatever becomes of the
+    /// program that asked and of its file.
+    fn hand_over(&self, find: &Find) -> Result<System, Problem> {
+        let (guest, name) = (find.guest(), find.name());
+        let system = guest.system();
+        let copy = match find.beside() {
+            Beside::Nothing => Some(self.copy(find)?),
+            _ => None,
+        };
+        if find.state() != State::Running {
             let title = format!("{} is starting", system.name());
             let text = format!("“{}” opens as soon as it is ready.", name.as_str());
             Notice::new(&title, &text).show(&self.bus);
         }
         guest.ready()?;
-        guest.open(kind, copy.path())?;
+        match (find.beside(), copy) {
+            (Beside::Shared(program), _) => guest.start(program)?,
+            (Beside::Folder { folder, program }, _) => {
+                guest.start(&format!("{}\\{program}", guest.put(folder)?))?;
+            }
+            (Beside::Nothing, Some((kind, copy))) => guest.open(kind, copy.path())?,
+            (Beside::Nothing, None) => return Err(Problem::Changed),
+        }
         if system.lists_apps() {
             let title = format!("“{}” is installed", name.as_str());
             Notice::new(&title, "It is in the app grid.").show(&self.bus);
@@ -113,13 +134,43 @@ impl Desk {
         Ok(system)
     }
 
-    fn question(system: System, kind: Kind, state: State, name: &Name) -> Question {
-        let mut text = format!("It is {}. {}", kind.words(), system.reach());
-        if matches!(state, State::New | State::Failed) {
-            text = format!("{text}\n\n{}", system.setup());
+    /// The package that the guest gets, and what it is: the file itself, or
+    /// the one in it that the guest cannot take out.
+    fn copy(&self, find: &Find) -> Result<(Kind, Copy), Problem> {
+        let (kind, name) = (find.kind(), find.name());
+        let copy = self.stage.copy(find.package(), &name.for_guest(kind))?;
+        let whole = File::open(copy.path())?;
+        if Archive::kind(&whole)? != kind {
+            return Err(Problem::Changed);
+        }
+        // Windows opens the whole by itself, as its installers want all of it.
+        let holds = match kind {
+            Kind::Disc(holds) | Kind::Archive(holds) if kind.system() != Some(System::Windows) => {
+                holds
+            }
+            _ => return Ok((kind, copy)),
+        };
+        let inner = self.stage.unpack(&whole, holds)?;
+        let package = Kind::of(&File::open(inner.path())?)?;
+        if package.system() == kind.system() {
+            let ending = Name::of(&File::open(inner.path())?).for_guest(package);
+            return Ok((package, inner.called(&ending)?));
+        }
+        // An app of macOS is a folder, which is no file to take out.
+        if holds == Holds::For(System::Macos) {
+            return Ok((kind, copy));
+        }
+        Err(Problem::Unsupported(package))
+    }
+
+    fn question(find: &Find) -> Question {
+        let system = find.guest().system();
+        let mut text = format!("It is {}. {}", find.words(), system.reach());
+        if let Some(setup) = find.setup() {
+            text = format!("{text}\n\n{setup}");
         }
         let yes = if system.installs() { "Install" } else { "Open" };
-        Question::new(system.question(name.as_str()), text)
+        Question::new(system.question(find.name().as_str()), text)
             .with_buttons(yes, "Cancel")
             .with_icon("system-software-install")
     }

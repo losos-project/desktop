@@ -19,7 +19,7 @@ impl Guest for PureDarwin {
         Apps::installed().listed()
     }
 
-    fn app(id: &str, waypipe: &Waypipe) -> Result<Command, String> {
+    fn app(id: &str, file: Option<&str>, waypipe: &Waypipe) -> Result<Command, String> {
         let apps = Apps::installed();
         let app = apps
             .find(id)
@@ -27,7 +27,10 @@ impl Guest for PureDarwin {
         let folder = Apps::runtime_folder().map_err(|why| why.to_string())?;
         // It is beside this program.
         let mut command = waypipe.run("/usr/local/libexec/losos/waypipe", &[]);
-        command.arg(app.program()).env("XDG_RUNTIME_DIR", folder);
+        command
+            .arg(app.program())
+            .args(file)
+            .env("XDG_RUNTIME_DIR", folder);
         Ok(command)
     }
 }

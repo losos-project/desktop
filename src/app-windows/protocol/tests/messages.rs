@@ -24,7 +24,12 @@ fn every_kind_round_trips() {
         id: "com.apple.TextEdit".into(),
         name: "TextEdit".into(),
         icon: None,
+        opens: vec![".rtf".into()],
     }]));
+    round_trip(&Message::Launch(
+        Launch::new("com.apple.TextEdit", Some("/Users/admin/notes.rtf")).with_windows_at(7),
+    ));
+    round_trip(&Message::Files);
     round_trip(&Message::WindowOpened(WindowInfo {
         window: 7,
         app: "com.apple.TextEdit".into(),

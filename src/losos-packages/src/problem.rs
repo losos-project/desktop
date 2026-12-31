@@ -2,7 +2,7 @@
 
 use std::io;
 
-use crate::{kind::Kind, system::System};
+use losos_package_kinds::{Kind, System};
 
 /// What went wrong, in words for the person.
 #[derive(Debug, thiserror::Error)]

@@ -17,6 +17,12 @@
     <glob pattern="*.apkm"/>
     <glob pattern="*.xapk"/>
   </mime-type>
+  <mime-type type="application/vnd.losos.package-disc">
+    <comment>Installer disc</comment>
+  </mime-type>
+  <mime-type type="application/vnd.losos.package-archive">
+    <comment>Archive with an installer</comment>
+  </mime-type>
   <mime-type type="application/x-xar">
     <glob pattern="*.mpkg"/>
   </mime-type>

@@ -42,15 +42,29 @@
       environment.etc = {
         "flatpak-probe".source = probe;
         "test-system".source = import ./apple-systems { inherit pkgs; };
-        "samples".source = pkgs.runCommand "samples" { nativeBuildInputs = [ pkgs.flatpak ]; } ''
-          ${python}/bin/python3 ${./packages/samples.py} $out
-          export HOME=$TMPDIR
-          flatpak build-bundle ${probe} $out/probe.flatpak org.losos.Probe stable
-        '';
+        "samples".source =
+          pkgs.runCommand "samples"
+            {
+              nativeBuildInputs = [
+                pkgs.flatpak
+                pkgs.cdrkit
+              ];
+            }
+            ''
+              ${python}/bin/python3 ${./packages/samples.py} $TMPDIR/samples
+              cp -r $TMPDIR/samples $out
+              export HOME=$TMPDIR
+              flatpak build-bundle ${probe} $out/probe.flatpak org.losos.Probe stable
+            '';
       };
       environment.systemPackages = [
         pkgs.xdg-utils
         pkgs.glib.bin
+        # Router itself has a test of its own (router.nix).
+        (pkgs.writeShellScriptBin "losos-router" ''
+          echo "router $*" >> ~/desk/told
+          echo 'C:\Users\Ann\Downloads\OFFICE'
+        '')
         (lib.hiPrio pkgs.losos-app-machine.flatpak)
       ]
       ++
@@ -79,5 +93,5 @@
       virtualisation.memorySize = 2048;
     };
 
-  testScript = builtins.readFile ./packages/steps.py;
+  testScript = builtins.readFile ./packages/steps.py + builtins.readFile ./packages/installers.py;
 }

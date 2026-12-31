@@ -3,7 +3,9 @@ says its kind. Written into the folder that is the argument."""
 
 import pathlib
 import struct
+import subprocess
 import sys
+import tarfile
 import zipfile
 
 folder = pathlib.Path(sys.argv[1])
@@ -55,4 +57,20 @@ archive("letters.zip", "letter.txt")
 (folder / "tool.rpm").write_bytes(b"\xed\xab\xee\xdb\x03" + bytes(91))
 (folder / "tool.AppImage").write_bytes(b"\x7fELF\x02\x01\x01\0AI\x02" + bytes(53))
 (folder / "tool.snap").write_bytes(b"hsqs" + bytes(92))
+with tarfile.open(folder / "tool.tar.xz", "w:xz") as packed:
+    packed.add(folder / "tool.deb", "tool-1.0/tool.deb")
+with zipfile.ZipFile(folder / "image.zip", "w") as packed:
+    packed.write(folder / "tidy.dmg", "Tidy.dmg")
+# A disc as Office's, one that starts a PC, and one with pictures.
+for name, files in {
+    "office.iso": ["setup.exe", "autorun.inf", "office/data.cab"],
+    "system.iso": ["setup.exe", "efi/boot/bootx64.efi"],
+    "trip.iso": ["trip.jpg"],
+}.items():
+    disc = folder.parent / "disc" / name
+    for file in files:
+        (disc / file).parent.mkdir(parents=True, exist_ok=True)
+        (disc / file).write_bytes((folder / "setup.exe").read_bytes())
+    make = ["genisoimage", "-quiet", "-J", "-R", "-o", folder / name, disc]
+    subprocess.run(make, check=True)
 (folder / "holiday.jpg").write_bytes((folder / "setup.exe").read_bytes())

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+app-windows-files = { path = "../files" }
 app-windows-protocol = { path = "../protocol" }
 crossbeam-channel = "0.5"
 

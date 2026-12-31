@@ -1,4 +1,4 @@
-//! An app of the Start menu, started so that it draws with the card.
+//! An app, started so that it draws with the card.
 
 use std::io;
 use std::process::Command;
@@ -7,17 +7,22 @@ use std::time::{Duration, Instant};
 
 use windows_card_system::{App, Desktop, Libraries};
 
-/// The app, by its name in Windows' `shell:AppsFolder`.
-pub struct Open(String);
+/// The app, by its name in Windows' `shell:AppsFolder`, or its program's path
+/// where there is a file for it to open.
+pub struct Open {
+    app: String,
+    file: Option<String>,
+}
 
 impl Open {
     /// # Errors
-    /// If `app` cannot be the name of one.
-    pub fn new(app: String) -> io::Result<Self> {
-        if app.contains('"') || app.ends_with('\\') {
+    /// If `app` or `file` cannot be the name of one.
+    pub fn new(app: String, file: Option<String>) -> io::Result<Self> {
+        let is_name = |name: &String| !name.contains('"') && !name.ends_with('\\');
+        if !is_name(&app) || !file.iter().all(is_name) {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        Ok(Self(app))
+        Ok(Self { app, file })
     }
 
     /// Has the app started by this program again, with the rights that a
@@ -25,7 +30,9 @@ impl Open {
     /// administrator.
     pub fn ask(&self) -> io::Result<()> {
         let program = std::env::current_exe()?;
-        let command = format!("\"{}\" start \"{}\"", program.display(), self.0);
+        let file = self.file.as_ref();
+        let file = file.map_or_else(String::new, |file| format!(" \"{file}\""));
+        let command = format!("\"{}\" start \"{}\"{file}", program.display(), self.app);
         Desktop::find()?.run(&command)
     }
 
@@ -35,9 +42,12 @@ impl Open {
         if libraries.prefer().is_err() || !Self::draws().unwrap_or(false) {
             Libraries::leave();
         }
-        App::new(&self.0).start().or_else(|_| {
+        if let Some(file) = &self.file {
+            return Command::new(&self.app).arg(file).spawn().map(drop);
+        }
+        App::new(&self.app).start().or_else(|_| {
             Command::new("explorer.exe")
-                .arg(format!(r"shell:AppsFolder\{}", self.0))
+                .arg(format!(r"shell:AppsFolder\{}", self.app))
                 .spawn()
                 .map(drop)
         })

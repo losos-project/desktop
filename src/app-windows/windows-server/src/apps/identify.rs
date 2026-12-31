@@ -1,6 +1,6 @@
 //! Which app a window belongs to, and starting one.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use windows_capture::window::Window;
@@ -8,6 +8,29 @@ use windows_capture::window::Window;
 use super::Apps;
 
 impl Apps {
+    /// Starts an app with a file. The Start menu takes none for it, so this
+    /// goes to the program itself, which an app of the Store does not have.
+    pub fn open_with(&self, id: &str, file: &Path) -> Result<(), String> {
+        let apps = self.table();
+        let app = apps
+            .iter()
+            .find(|a| a.id == id)
+            .ok_or_else(|| format!("no app {id}"))?;
+        let path = app
+            .path
+            .as_ref()
+            .ok_or_else(|| format!("{} opens no files from outside Windows", app.name))?;
+        let file = file.to_str().ok_or("the file's name is no text")?;
+        if Self::card_open(&[path, file]) {
+            return Ok(());
+        }
+        Command::new(path)
+            .arg(file)
+            .spawn()
+            .map(drop)
+            .map_err(|e| format!("Windows could not start {}: {e}", app.name))
+    }
+
     /// Starts an app as the Start menu would, through windows-card-server
     /// (docs/windows-graphics.md), which has it draw with the PC's card.
     ///
@@ -19,7 +42,7 @@ impl Apps {
             .iter()
             .find(|a| a.id == id)
             .ok_or_else(|| format!("no app {id}"))?;
-        if Self::card_open(&app.target) {
+        if Self::card_open(&[&app.target]) {
             return Ok(());
         }
         Command::new("explorer.exe")
@@ -31,11 +54,12 @@ impl Apps {
 
     /// Has windows-card-server start an app, if install-quiet.bat put it
     /// there and it can.
-    fn card_open(target: &str) -> bool {
+    fn card_open(words: &[&str]) -> bool {
         std::env::var_os("ProgramFiles").is_some_and(|programs| {
             let server = r"LosOS Graphics Card\windows-card-server.exe";
             Command::new(PathBuf::from(programs).join(server))
-                .args(["open", target])
+                .arg("open")
+                .args(words)
                 .status()
                 .is_ok_and(|status| status.success())
         })
@@ -53,7 +77,7 @@ impl Apps {
                 .find(|a| a.target.contains('!') && title.contains(&a.name))?;
             return Some(app.id.clone());
         }
-        if let Some(app) = apps.iter().find(|a| a.exe.as_deref() == Some(&process)) {
+        if let Some(app) = apps.iter().find(|a| a.exe().as_deref() == Some(&process)) {
             return Some(app.id.clone());
         }
         let stem = process.strip_suffix(".exe").unwrap_or(&process);

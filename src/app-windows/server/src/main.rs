@@ -27,6 +27,8 @@ mod apps;
 mod ax;
 #[cfg(target_os = "macos")]
 mod capture;
+#[cfg(any(target_os = "macos", test))]
+mod documents;
 #[cfg(target_os = "macos")]
 mod input;
 // Plain tables, tested on any system.

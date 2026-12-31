@@ -6,12 +6,14 @@
 
 mod call;
 mod desktop;
+mod files;
 mod machine;
 mod served;
 mod windows;
 
 pub use call::Call;
 pub use desktop::Desktop;
+pub use files::Files;
 pub use machine::Machine;
 pub use served::{Guest, Server, Waypipe};
 pub use windows::Windows;

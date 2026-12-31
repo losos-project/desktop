@@ -58,6 +58,9 @@ in
   flatpak-folders = run ./flatpak-folders.nix;
   # Packages, each opened in its own system (packages.nix).
   packages = run ./packages.nix;
+  # A file opens in the right app of the right system, and what is saved
+  # there comes back (router.nix).
+  router = run ./router.nix;
   # Flathub and FlatPark remotes at boot, Flathub first, catalogues apart
   # (flatpak.nix).
   flatpak-remotes = run ./flatpak-remotes.nix;

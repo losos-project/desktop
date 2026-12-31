@@ -1,21 +1,20 @@
-# puredarwin open ID | show | stop: PureDarwin as a machine of the person's
-# own (docs/macos-apps.md#puredarwin). puredarwin.nix sets url, sha256,
-# firmware, vulkan and addition above this.
-#
+# puredarwin open ID [FILE] | files | show | stop: PureDarwin as a machine of
+# the person's own (docs/macos-apps.md#puredarwin). puredarwin.nix sets url,
+# sha256, firmware, vulkan and addition above this.
 #   open  starts the machine if it is off, and one of its apps, whose windows
 #         open here. The apps' entries in the app grid run this.
+#   files does the same for Router, and speaks SFTP (docs/router.md).
 #   show  starts the machine if it is off and opens its screen in a window.
 #         Closing the window leaves the machine running.
 #   stop  shuts PureDarwin down, and waits until it is off.
-#
 # puredarwin.service (macos-apps.nix) runs the other two: `run` makes the
 # disk the first time and is QEMU until the machine is off, and `power-off`
 # presses the machine's power button.
 
-# In use, and so awake, while an app or its screen is open (docs/guest-sleep.md).
+# In use while an app or its screen is open (docs/guest-sleep.md).
 case "${PUREDARWIN_HELD:-}${1:-show}" in
   show | open) PUREDARWIN_HELD=1 exec losos-guest-sleep using puredarwin "$0" "$@" ;;
-  stop) losos-guest-sleep wake puredarwin || true ;;
+  stop | files) losos-guest-sleep wake puredarwin || true ;;
 esac
 data=${XDG_DATA_HOME:-$HOME/.local/share}/puredarwin
 sockets=${XDG_RUNTIME_DIR:?}/puredarwin
@@ -34,8 +33,7 @@ verified() {
 # half full, so its partition and ext4 are grown to 64 GB. The file is sparse
 # and takes up what is used.
 make_disk() {
-  # Not the machine's whole life, so not something its unit wants: the PC
-  # stays awake for this alone (stay-awake.nix).
+  # The PC stays awake for this alone, not while it runs (stay-awake.nix).
   local awake=losos-stay-awake@puredarwin.service
   systemctl --user --no-block start "$awake" || true
   mkdir -p "$data"
@@ -174,8 +172,9 @@ show() {
 
 # As long as the app runs, so that the desktop knows it is open.
 open() {
+  : "${1:?which app}"
   systemctl --user start puredarwin.service
-  puredarwin-apps open "$1" || notify "The app could not be opened" "See journalctl --user -u puredarwin."
+  puredarwin-apps open "$@" || notify "The app could not be opened" "See journalctl --user -u puredarwin."
 }
 
 stop() {
@@ -191,10 +190,11 @@ power_off() {
 
 case "${1:-show}" in
   show | run | stop) "${1:-show}" ;;
-  open) open "${2:?which app}" ;;
+  open) open "${@:2}" ;;
+  files) systemctl --user start puredarwin.service && exec puredarwin-apps files ;;
   power-off) power_off ;;
   *)
-    echo "usage: puredarwin open ID | show | stop" >&2
+    echo "usage: puredarwin open ID [FILE] | files | show | stop" >&2
     exit 2
     ;;
 esac

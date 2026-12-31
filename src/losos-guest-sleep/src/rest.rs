@@ -36,8 +36,7 @@ impl Rest {
             return Ok(());
         };
         // Its files in Files, which would wait for it.
-        let files = format!("losos-router-files@{}.service", self.system.key());
-        let _ = Tool::new("systemctl", ["--user", "stop", &files]).run();
+        let _ = Tool::new("losos-router", ["close", self.system.key()]).run();
         let memory = self.cgroup.memory().unwrap_or(u64::MAX);
         match self.system.way() {
             Way::Freeze if Swap::now().takes(memory) => {

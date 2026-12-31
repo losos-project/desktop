@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::documents::Documents;
 use app_windows_protocol::AppInfo;
 use base64::Engine;
 use macos_calls::accessibility::Element;
@@ -88,6 +89,7 @@ fn describe(path: &Path) -> Option<AppInfo> {
         id,
         name,
         icon: icon(path),
+        opens: Documents::of(path),
     })
 }
 
@@ -105,11 +107,12 @@ pub fn bundle_of(pid: i32) -> Option<String> {
 }
 
 /// Starts an app, or brings it forward when it is running, as opening it
-/// from the Finder does.
-pub fn launch(id: &str) -> Result<(), String> {
+/// from the Finder does. A file is opened in it.
+pub fn launch(id: &str, file: Option<&Path>) -> Result<(), String> {
     let status = Command::new("/usr/bin/open")
         .arg("-b")
         .arg(id)
+        .args(file)
         .status()
         .map_err(|e| e.to_string())?;
     if status.success() {

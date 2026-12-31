@@ -46,8 +46,8 @@ impl Guest for Mac {
         apps::installed()
     }
 
-    fn launch(&self, id: &str) -> Result<(), String> {
-        apps::launch(id)
+    fn launch(&self, id: &str, file: Option<&Path>) -> Result<(), String> {
+        apps::launch(id, file)
     }
 
     fn connect(&self) -> Held {

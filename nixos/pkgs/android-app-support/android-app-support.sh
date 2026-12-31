@@ -13,6 +13,8 @@
 #                                       install apps and open them
 #   android-app-support open-url URL    open an address in a window
 #   android-app-support device          what the Pixel is, for Google Play
+#   android-app-support files           the phone's files, as SFTP on standard
+#                                       input and output (docs/router.md)
 #   android-app-support sync            list the apps again, with icons
 #   android-app-support gpu [PACKAGE]   what the Pixel draws with, and how
 #                                       fast an app's frames came
@@ -155,11 +157,11 @@ esac
 command=${1:-status}
 shift || true
 case $command in
-  status | setup | start | stop | run | phone | install | open-url | link | device | sync | gpu | emulator | shutdown | watch | adb-server)
+  status | setup | start | stop | run | phone | install | open-url | link | device | files | sync | gpu | emulator | shutdown | watch | adb-server)
     "cmd_${command//-/_}" "$@"
     ;;
   *)
-    say "usage: android-app-support status|setup|start|stop|run PACKAGE|phone|install [--together] [--open] APK...|open-url URL|device|sync|gpu [PACKAGE]"
+    say "usage: android-app-support status|setup|start|stop|run PACKAGE|phone|install [--together] [--open] APK...|open-url URL|device|files|sync|gpu [PACKAGE]"
     exit 2
     ;;
 esac

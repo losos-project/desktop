@@ -2,10 +2,10 @@
 
 use app_server_core::Locked;
 use std::os::windows::process::CommandExt;
-use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
+use super::opens::Opens;
 use super::{App, Apps};
 
 /// Windows' own words for folders that app ids start with, by GUID, and
@@ -65,9 +65,16 @@ impl Apps {
     }
 
     fn read() -> Result<Vec<App>, String> {
-        let script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; \
+        // Some programs, such as Word, are listed under a name of their own.
+        // Where they are is in the shortcut.
+        let script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $paths = @{}; \
+                      $folder = (New-Object -ComObject Shell.Application)\
+                      .NameSpace('shell:AppsFolder'); \
+                      foreach ($app in $folder.Items()) { $paths[$app.Path] = \
+                      $app.ExtendedProperty('System.Link.TargetParsingPath') }; \
                       ConvertTo-Json -Compress -InputObject @(Get-StartApps | \
-                      Select-Object Name, AppID)";
+                      Select-Object Name, AppID, \
+                      @{ Name = 'Path'; Expression = { $paths[$_.AppID] } })";
         let output = Command::new("powershell.exe")
             .args(["-NoProfile", "-NonInteractive", "-Command", script])
             // No console window to flash up on the guest's screen.
@@ -76,6 +83,7 @@ impl Apps {
             .map_err(|e| format!("starting PowerShell: {e}"))?;
         let listed: Vec<serde_json::Value> =
             serde_json::from_slice(&output.stdout).map_err(|e| format!("reading apps: {e}"))?;
+        let opens = Opens::registered();
         let mut apps: Vec<App> = Vec::new();
         for entry in &listed {
             let (Some(name), Some(target)) = (entry["Name"].as_str(), entry["AppID"].as_str())
@@ -89,22 +97,22 @@ impl Apps {
                 n += 1;
                 id = format!("{}.{n}", Self::sanitize(target));
             }
-            let path = Some(Folders::expand(target))
-                .filter(|p| !target.contains('!') && p.to_lowercase().ends_with(".exe"));
+            let is_program = |p: &String| p.to_lowercase().ends_with(".exe");
+            let path = entry["Path"]
+                .as_str()
+                .map(str::to_owned)
+                .filter(is_program)
+                .or_else(|| Some(Folders::expand(target)).filter(is_program))
+                .filter(|_| !target.contains('!'));
             apps.push(App {
                 id,
                 name: name.to_owned(),
                 target: target.to_owned(),
-                exe: path.as_deref().and_then(Self::file_name),
+                opens: path.as_deref().map_or_else(Vec::new, |p| opens.of(p)),
                 path,
             });
         }
         apps.sort_by_key(|a| a.name.to_lowercase());
         Ok(apps)
-    }
-
-    fn file_name(path: &str) -> Option<String> {
-        let name = Path::new(path).file_name()?;
-        Some(name.to_string_lossy().to_lowercase())
     }
 }

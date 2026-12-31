@@ -17,14 +17,17 @@ mod dispatch;
 pub mod files;
 mod guest;
 mod hub;
+mod installer;
 mod limit;
 mod locked;
 mod options;
+mod own_files;
 mod server;
 mod slots;
 
 pub use guest::Guest;
 pub use hub::{Hub, Session, Tracked};
+pub use installer::Installer;
 pub use locked::Locked;
 pub use options::Options;
 pub use server::serve;
