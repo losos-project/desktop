@@ -1,0 +1,143 @@
+# Opens Windows' or macOS's apps as LosOS opens them, through its server
+# inside the system, and without LosOS where that fails, to find the apps that
+# LosOS breaks (docs/guest-app-trial.md). windows-app-trial.yml and
+# macos-app-trial.yml call it.
+#
+# It runs on GitHub's own Windows and Macs. Those are Apple's computers, the
+# only ones that macOS may run on, and have Intel's processors, as the macOS that
+# LosOS sets up expects. The apps are other people's programs, so the
+# jobs that run them have no secret and a token that can only read.
+name: guest-app-trial
+
+on:
+  workflow_call:
+    inputs:
+      system: { type: string, required: true, description: windows or macos }
+      count: { type: string, required: true, description: How many of the most used apps to open }
+      apps: { type: string, default: "", description: "Open these instead, as windows.VideoLAN.VLC" }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15-intel' }}
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ inputs.system }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: plan
+        name: Pick the apps and divide them
+        env:
+          APPS: ${{ inputs.apps }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          read -ra named <<< "$APPS"
+          matrix=$(tools/guest-app-trial/packages "$SYSTEM" "$COUNT" "${named[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - run: cargo test --locked -p guest-app-trial
+      - name: Build LosOS's server and what opens the apps
+        run: |
+          cargo build --release --locked -p guest-app-trial -p "$SYSTEM-app-server"
+          mkdir programs
+          for program in guest-app-trial "$SYSTEM-app-server"; do
+            cp "target/release/$program" programs/ || cp "target/release/$program.exe" programs/
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs
+          path: programs/
+          retention-days: 7
+
+  apps:
+    name: ${{ inputs.system }} ${{ matrix.number }}
+    needs: build
+    runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15-intel' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      # The organisation's other workflows need runners too, above all Macs.
+      max-parallel: ${{ inputs.system == 'windows' && 4 || 2 }}
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      SYSTEM: ${{ inputs.system }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: programs, path: programs }
+      - name: Allow the server what a person allows it once
+        if: inputs.system == 'macos'
+        run: |
+          chmod +x programs/*
+          mkdir -p server
+          # It starts the server as well, and stops it again at its end.
+          bin=$PWD/programs out=$PWD/server bash -c '. src/app-windows/tests/macos-server.sh'
+          cat server/server.log
+      - id: open
+        name: Install the apps and open them
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          read -ra packages <<< "$PACKAGES"
+          end=
+          if [ "$SYSTEM" = windows ]; then end=.exe; fi
+          "programs/guest-app-trial$end" "programs/$SYSTEM-app-server$end" out "${packages[@]}"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # The report takes `apps-*`. What a broken job says of its apps
+          # is only for a person to look at.
+          name: ${{ steps.open.outcome == 'success' && 'apps' || 'failed' }}-${{ matrix.number }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    needs: [build, apps]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        # The image's own LD_LIBRARY_PATH is for the runner's node and breaks
+        # what another nixpkgs built.
+        shell: env -u LD_LIBRARY_PATH bash -e {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup nodejs-slim cargo rustc gcc lld
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: apps-*
+          path: results
+          merge-multiple: true
+      - name: Put the results together
+        run: |
+          "$(tools/app-trial/build)" report results report
+          cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+          # The Store shows none of these.
+          mv report/apps.json report/opened.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report/
+          retention-days: 90
+      # What a coding agent looks for (app-fixes.yml).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.system }}-results
+          path: report/results.json
+          retention-days: 90
