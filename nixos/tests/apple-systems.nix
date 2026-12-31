@@ -83,7 +83,7 @@
 
 
     def wait_until_it_draws(system):
-        log = f"journalctl --user-unit apple-system@{system}.service _UID=1000"
+        log = f"journalctl _SYSTEMD_USER_UNIT=apple-system@{system}.service _UID=1000"
         machine.wait_until_succeeds(f"{log} | grep -q 'test program: drawing'", timeout=300)
         return log
 
@@ -92,6 +92,7 @@
     machine.succeed("udevadm settle")
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_for_file("/run/user/1000/derisk/agent.sock", timeout=900)
+    machine.wait_for_file("/run/user/1000/wayland-1", timeout=900)
 
     with subtest("Cancel leaves everything as it was"):
         assert state() == "new", state()
