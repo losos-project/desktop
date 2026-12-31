@@ -70,14 +70,9 @@ in
   # It only builds with Flatpak's library and runs nothing of it, so it stays
   # the build nixpkgs tested, and the cache has.
   xdg-desktop-portal = prev.xdg-desktop-portal.override { inherit (prev) flatpak; };
-  # Xwayland for X11 apps, listening on its folder's socket alone. The abstract
-  # one, which has no folder, is every app's that has the network, and Flatpak
-  # keeps those from its apps with an error that makes an X11 app give up
-  # before it tries the other (docs/flatpak-sandbox.md).
-  xwayland-satellite = prev.xwayland-satellite.override {
-    xwayland = final.writeShellScriptBin "Xwayland" ''
-      exec ${final.lib.getExe prev.xwayland} "$@" -nolisten local
-    '';
+  # X11 apps' windows, whatever size they ask for (docs/flatpak-sandbox.md).
+  xwayland-satellite = final.callPackage ./xwayland-satellite.nix {
+    inherit (prev) xwayland xwayland-satellite;
   };
   # Each Flatpak app in a libkrun machine of its own (docs/app-machines.md).
   losos-app-machine = callWithMold ./losos-app-machine.nix { };

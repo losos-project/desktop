@@ -81,6 +81,11 @@ impl Permissions {
         self.lists("devices", "dri") || !self.changed("devices", "!dri")
     }
 
+    /// Whether it wants `device`, which it may not get ([`Self::limits`]).
+    pub fn asks(&self, device: &str) -> bool {
+        self.lists("devices", device)
+    }
+
     /// Whether `item` was added to `key` by hand, for this app or for all.
     pub fn changed(&self, key: &str, item: &str) -> bool {
         self.changes.iter().any(|change| change.lists(key, item))

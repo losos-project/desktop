@@ -39,7 +39,7 @@ Whatever an app asks for, it has none of the first column:
 | The desktop's X server | its programs read each other's keys and windows | an X server of its own, if it knows X11. Its windows then cross through waypipe, as pixels |
 | Services on the session bus | several start programs or hand out passwords | the portals, notifications, the tray, keeping the screen on, media keys, and names of its own that are none of the desktop's (`src/losos-app-machine/src/owned.rs`) |
 | Services on the system bus | they manage the computer | nothing |
-| `/dev`, KVM, game pads and USB devices | each is a way into the kernel | the graphics card, whether it asks for it or not |
+| `/dev`, KVM, game pads and USB devices | each is a way into the kernel | the graphics card, whether it asks for it or not, and an empty `/dev/input` if it looks for game pads |
 | Your SSH and GPG agents, smart cards and CUPS | they act as you | the portals for printing and for its secret |
 | The terminal's environment variables | they often have keys and passwords in them | the language, the time zone and what the desktop sets |
 
@@ -56,6 +56,15 @@ something from the table:
 | Hidamari | `ServiceUnknown` at `.login1` | `flatpak override --user --system-talk-name=org.freedesktop.login1 io.github.jeffshee.Hidamari` lets it hear when you sign out, and also restart or turn off the computer |
 
 `flatpak override --user --reset <app>` takes it back.
+
+Some apps start programs outside their sandbox with `flatpak-spawn --host`.
+LosOS lets none of them, because such a program can do all that you can. These
+apps close at once then:
+
+| App | What it starts |
+| --- | --- |
+| Rio, Ashy Terminal and other terminals from Flathub | your shell. Use the terminal that LosOS has |
+| Refine | a shell that says where GNOME's settings are |
 
 To take the graphics card away from an app, turn **GPU acceleration** off on
 its page in **Settings > Privacy**, or run
