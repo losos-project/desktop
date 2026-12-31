@@ -10,9 +10,10 @@ let
   overrides = (pkgs.formats.ini { }).generate "flatpak-overrides" {
     Context = {
       # No file of the person's that they did not pick for the app. Its home
-      # is ~/.var/app/<app>, where what it writes stays.
+      # is ~/.var/app/<app>/home, where what it writes stays. Only the patched
+      # Flatpak knows `@home`.
       filesystems = "!host:reset;";
-      persistent = ".;";
+      persistent = "@home;";
       # The whole of a bus, with no proxy between, and the keys to other
       # computers.
       sockets = "!session-bus;!system-bus;!ssh-auth;!gpg-agent;";

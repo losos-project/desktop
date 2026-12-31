@@ -1,3 +1,95 @@
+diff --git a/common/flatpak-context.c b/common/flatpak-context.c
+index 829ab01..405870b 100644
+--- a/common/flatpak-context.c
++++ b/common/flatpak-context.c
+@@ -4209,6 +4209,53 @@ mkdir_p_open_nofollow_at (int          base_fd,
+   return TRUE;
+ }
+ 
++/* LosOS: `persistent=@home` in the image's overrides gives an app a home that
++ * keeps what it writes, in the folder `home` of its own. `persistent=.` would
++ * show it config, data and cache there too, which some apps take for theirs. */
++#define LOSOS_HOME "@home"
++
++static gboolean
++losos_add_home (FlatpakContext *context,
++                FlatpakBwrap   *bwrap,
++                const char     *app_id)
++{
++  g_autofree char *appdir = g_build_filename (g_get_home_dir (), ".var/app", app_id, NULL);
++  g_autofree char *src_via_proc = NULL;
++  g_autoptr(GError) local_error = NULL;
++  glnx_autofd int src_fd = -1;
++
++  if (!g_hash_table_contains (context->persistent, LOSOS_HOME) ||
++      g_hash_table_contains (context->persistent, "."))
++    return FALSE;
++
++  /* Don't follow a link to it, as it is under the app's control */
++  if (g_mkdir_with_parents (appdir, 0755) != 0 ||
++      !mkdir_p_open_nofollow_at (AT_FDCWD, appdir, 0755,
++                                 "home", &src_fd,
++                                 &local_error))
++    {
++      g_warning ("Failed to create %s/home: %s", appdir,
++                 local_error != NULL ? local_error->message : g_strerror (errno));
++      return FALSE;
++    }
++
++  src_via_proc = g_strdup_printf ("%d", src_fd);
++  flatpak_bwrap_add_fd (bwrap, g_steal_fd (&src_fd));
++  flatpak_bwrap_add_bind_arg (bwrap, "--bind-fd", src_via_proc, g_get_home_dir ());
++  return TRUE;
++}
++
++/* The app's own folder is in its home, so it may not show the home again: an
++ * app that watches the one for changes would go round for ever. */
++static void
++losos_hide_home (FlatpakBwrap *bwrap,
++                 GFile        *app_id_dir)
++{
++  g_autofree char *path = g_build_filename (flatpak_file_get_path_cached (app_id_dir), "home", NULL);
++
++  flatpak_bwrap_add_args (bwrap, "--tmpfs", path, "--remount-ro", path, NULL);
++}
++
+ void
+ flatpak_context_append_bwrap_filesystem (FlatpakContext  *context,
+                                          FlatpakBwrap    *bwrap,
+@@ -4220,6 +4267,7 @@ flatpak_context_append_bwrap_filesystem (FlatpakContext  *context,
+ {
+   GHashTableIter iter;
+   gpointer key, value;
++  gboolean losos_home = FALSE;
+ 
+   if (app_id_dir != NULL)
+     flatpak_context_apply_env_appid (bwrap, app_id_dir);
+@@ -4228,9 +4276,15 @@ flatpak_context_append_bwrap_filesystem (FlatpakContext  *context,
+     {
+       /* Enable persistent mapping only if no access to real home dir */
+ 
++      /* LosOS: first, as the others go into it */
++      losos_home = losos_add_home (context, bwrap, app_id);
++
+       g_hash_table_iter_init (&iter, context->persistent);
+       while (g_hash_table_iter_next (&iter, &key, NULL))
+         {
++          if (g_str_equal (key, LOSOS_HOME))
++            continue;
++
+           const char *persist = key;
+           g_autofree char *appdir = g_build_filename (g_get_home_dir (), ".var/app", app_id, NULL);
+           g_autofree char *dest = g_build_filename (g_get_home_dir (), persist, NULL);
+@@ -4282,6 +4336,9 @@ flatpak_context_append_bwrap_filesystem (FlatpakContext  *context,
+    * in the exports */
+   flatpak_exports_append_bwrap_args (exports, bwrap);
+ 
++  if (losos_home && app_id_dir != NULL)
++    losos_hide_home (bwrap, app_id_dir);
++
+   /* Special case subdirectories of the cache, config and data xdg
+    * dirs.  If these are accessible explicitly, then we bind-mount
+    * these in the app-id dir. This allows applications to explicitly
 diff --git a/common/flatpak-dir.c b/common/flatpak-dir.c
 index 6ccd75c..8c6a802 100644
 --- a/common/flatpak-dir.c
@@ -130,7 +222,7 @@ index 6ccd75c..8c6a802 100644
        /* Only load system overrides for system installed apps */
        if (!self->user)
 diff --git a/common/flatpak-run.c b/common/flatpak-run.c
-index 0bceca7..059f2dd 100644
+index 0bceca7..8051802 100644
 --- a/common/flatpak-run.c
 +++ b/common/flatpak-run.c
 @@ -34,6 +34,10 @@
@@ -299,8 +391,8 @@ index 0bceca7..059f2dd 100644
      {SCMP_SYS (personality), EPERM, &SCMP_A0 (SCMP_CMP_NE, allowed_personality)},
 -    {SCMP_SYS (ptrace), EPERM}
 +    {SCMP_SYS (ptrace), EPERM},
-+    /* LosOS: the same reach into another process as ptrace */
-+    {SCMP_SYS (process_vm_readv), EPERM},
++    /* LosOS: the same reach into another process as ptrace. Reading one stays:
++     * Android's runtime reads its own code that way, and ends without it */
 +    {SCMP_SYS (process_vm_writev), EPERM},
 +    {SCMP_SYS (pidfd_getfd), EPERM}
    };

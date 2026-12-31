@@ -35,11 +35,13 @@ without and which kernel exploits have often used:
 | `fanotify_init`, `open_by_handle_at` | watching and opening files without their path |
 | `open_tree_attr`, `quotactl_fd`, `set_mempolicy_home_node` | newer forms of calls Flatpak refuses already |
 | `ioctl` with `TIOCSETD` | loading a terminal driver |
-| `process_vm_readv`, `process_vm_writev`, `pidfd_getfd` | reading another program's memory and open files |
+| `process_vm_writev`, `pidfd_getfd` | changing another program's memory and taking its open files |
 
 An app gets the last row back with Flatpak's `--devel` or `--allow=devel`,
 as it does `ptrace`. `io_uring` and `userfaultfd` say that the kernel does
-not have them, which programs handle by doing without.
+not have them, which programs handle by doing without. `process_vm_readv`
+stays, as Android's runtime reads its own code with it and ends when it
+cannot, NewPipe among its apps. It reaches only programs in the same sandbox.
 
 ## Sockets
 
@@ -69,8 +71,12 @@ computer and of the person.
 - **Files.** No app sees your files, whatever it asks for. It has files you
   open with it or pick in a file dialog, and
   [asks you](flatpak-folders.md) before it opens one of your folders. Its home
-  folder is `~/.var/app/<app>`, so what it writes there stays, out of your
-  way.
+  folder is `~/.var/app/<app>/home`, so what it writes there stays, out of
+  your way. Flatpak's own folders `config`, `data` and `cache` are beside it
+  and not in it: some apps look for a `data` where they start, and end when it
+  is not theirs. The app sees `~/.var/app/<app>/home` itself as empty, as one
+  that watches its home for changes would otherwise find that home in it again
+  and again.
 - **The buses.** An app talks to the services its permissions name, and never
   to the whole session or system bus.
 - **Ways out.** `org.freedesktop.Flatpak` starts programs on the host,

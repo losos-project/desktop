@@ -107,7 +107,7 @@
         assert len(questions()) == 1, questions()
 
     with subtest("the person takes an answer back, and the app loses the folder at once"):
-        own = f"{home}/.var/app/org.losos.Probe"
+        own = f"{home}/.var/app/org.losos.Probe/home"
         waits = "exec 3< ~/Music/song; echo up > ~/up; while [ -e ~/up ]; do sleep 1; done; ls ~/Music > ~/got; cat <&3 >> ~/got; echo end > ~/end"
         machine.succeed(f"systemd-run --unit=reader {app(waits)}")
         machine.wait_for_file(f"{own}/up")
