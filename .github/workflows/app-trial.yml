@@ -24,6 +24,10 @@ on:
         description: How many of the most popular apps to open
         default: "100"
         type: string
+      apps:
+        description: Or the IDs of the apps to open, with spaces between them
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -68,12 +72,21 @@ jobs:
         name: Divide the apps
         env:
           COUNT: ${{ inputs.count || (github.event_name == 'pull_request' && '6' || '100') }}
+          APPS: ${{ inputs.apps }}
         run: |
-          popular="https://flathub.org/api/v2/collection/popular?per_page=250"
-          # With one page more, as some of the apps are for ARM alone.
-          for page in $(seq $(( (COUNT + 249) / 250 + 1 ))); do
-            curl -sSf --retry 3 "$popular&page=$page"
-          done | jq --slurp '{hits: map(.hits) | add}' > popular.json
+          read -ra named <<< "$APPS"
+          if [ "${#named[@]}" -gt 0 ]; then
+            COUNT=${#named[@]}
+            jq --null-input '{hits: [$ARGS.positional[]
+              | if test("^[A-Za-z0-9._-]+$") then . else error("\(.) is no app ID") end
+              | {app_id: ., arches: ["x86_64"], runtime: ""}]}' --args "${named[@]}" > popular.json
+          else
+            popular="https://flathub.org/api/v2/collection/popular?per_page=250"
+            # With one page more, as some of the apps are for ARM alone.
+            for page in $(seq $(( (COUNT + 249) / 250 + 1 ))); do
+              curl -sSf --retry 3 "$popular&page=$page"
+            done | jq --slurp '{hits: map(.hits) | add}' > popular.json
+          fi
           # GitHub takes 256 jobs in a matrix.
           jobs=$(( (COUNT + 9) / 10 ))
           [ "$jobs" -le 250 ] || jobs=250
