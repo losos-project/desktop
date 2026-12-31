@@ -6,7 +6,7 @@
 #
 # REPOSITORY is a checkout without credentials, TASK a file of `agent-guard
 # task`. OUT gets `patch`, `answer.txt`, `model` and the agent's log. Exits 1
-# when no model answered.
+# when no model answered, and 4 when that is OpenCode's usage limit.
 #
 # The agent runs in a container that has its copy and nothing else: no key, no
 # token, no privileges, and a network that leads to `relay` alone. Relay is a
@@ -118,7 +118,11 @@ for model in ${AGENT_MODELS:-glm-5.3-flash deepseek-v4.1-flash}; do
   docker rm --force "$name" > /dev/null 2>&1 || true
 done
 docker logs "$name-relay" > "$out/relay.log" 2>&1 || true
-[ -n "$answered" ] || exit 1
+if [ -z "$answered" ]; then
+  # The log is broken into lines anywhere.
+  tr -cd '[:alnum:]' < "$out/agent.log" | grep -q GoUsageLimitError || exit 1
+  exit 4
+fi
 echo "$answered" > "$out/model"
 jq -r 'select(.type == "done") | .text' "$out/events.ndjson" | tail -n 1 | head -c 4000 > "$out/answer.txt"
 
