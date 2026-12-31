@@ -158,10 +158,10 @@ jobs:
   # different versions and keeping what did not change, so a package a
   # later overlay or module adds is prebuilt without editing this file.
   # Whatever a substituter has is skipped. On main and a nightly's tag,
-  # whatever it builds goes to the project cache, so later runs, and any build host that reads the
-  # proxy, substitute it instead of compiling it again. In every run it also
+  # whatever it builds goes to the project cache, so later runs, and any build host that reads
+  # it, substitute it instead of compiling it again. In every run it also
   # hands what it compiled to `flake` as an artifact, because a pull request
-  # writes nothing to the cache and the proxy may not be configured yet.
+  # writes nothing to the cache.
   #
   # It has the same time budget as `flake` and the same rules: what finished
   # is kept, running out of time passes with a warning, a failed derivation
@@ -190,19 +190,12 @@ jobs:
       # With LOSOS_PROXY_URL set, the images update from that proxy; without
       # it they update from GitHub Releases through the documentation site's
       # index (nixos/modules/update-source.nix). LOSOS_PING_URL is where they
-      # send the daily ping; without it, to that proxy or nowhere. The
-      # project's Nix cache is read through proxy/serve.ts on the runner
-      # itself (the step after the checkout), not through the public
-      # deployment, so a build substitutes what earlier runs pushed even
-      # while that deployment is down. The optional key configures it
-      # alongside cache.nixos.org.
+      # send the daily ping; without it, to that proxy or nowhere.
       LOSOS_PROXY_URL: ${{ vars.LOSOS_PROXY_URL }}
       LOSOS_PING_URL: ${{ vars.LOSOS_PING_URL }}
       # The GitHub App the installer ISO signs in with to report a failed
       # install as an issue (docs/installer.md); unset, it offers no report.
       LOSOS_REPORT_CLIENT_ID: ${{ vars.LOSOS_REPORT_CLIENT_ID }}
-      NIX_CACHE_URL: http://127.0.0.1:8484
-      NIX_CACHE_PUBLIC_KEY: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
     steps:
       # derisk and mcsapi are flake inputs (flake.nix) the flake fetches
       # from the revisions flake.lock pins, so a plain checkout carries
@@ -213,19 +206,11 @@ jobs:
         with: { persist-credentials: false }
 
       # Nix as a PC has it, with KVM for the VM tests, and every program the
-      # jobs below run that the image lacks: cargo, rustc, lld and node are the
-      # cache's (the next step).
+      # jobs below run that the image lacks. Nix reads the project's cache too,
+      # so a build substitutes what earlier runs pushed.
       - &setup-nix
         name: Set up the container
-        run: tools/ci-setup --nix jq gh oras procps util-linux nodejs-slim cargo rustc lld
-
-      # The project's cache at NIX_CACHE_URL, before anything asks Nix to
-      # substitute, in the background for the rest of the job.
-      - &serve-cache
-        name: Serve the project's Nix cache to this job
-        env:
-          GHCR_REPOSITORY: ${{ github.repository }}
-        run: tools/ci-serve-cache
+        run: tools/ci-setup --nix jq gh oras procps util-linux
 
       # Evaluation adds the release's derivations and the flake's own sources
       # to the store. What a build needs from upstream, Nix takes from
@@ -273,8 +258,6 @@ jobs:
       # build it again. A pull request, or a run started by hand on another
       # branch, reads the cache and writes nothing: whoever trusts the cache's
       # key trusts what was merged.
-      # Uploading is independent of NIX_CACHE_URL: the GHCR paths can be served
-      # by the proxy later, even when CI is not configured to fetch through it.
       - &cache-push
         name: Push what was built to the cache
         if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/nightly-'))
@@ -377,7 +360,6 @@ jobs:
     steps:
       - *checkout
       - *setup-nix
-      - *serve-cache
 
       # This runs before the import, because evaluation is what adds the
       # flake's own sources (a crate's Cargo.lock, an eval-time fetch) to the
@@ -650,7 +632,6 @@ jobs:
         run: date +%s > "$RUNNER_TEMP/job-started"
       - *checkout
       - *setup-nix
-      - *serve-cache
       - *evaluate
       - *download-prebuilt
       - *import-prebuilt
@@ -749,7 +730,6 @@ jobs:
     steps:
       - *checkout
       - *setup-nix
-      - *serve-cache
       - *evaluate
       - *download-prebuilt
       - *import-prebuilt
@@ -1219,7 +1199,6 @@ jobs:
           fi
       - *checkout
       - *setup-nix
-      - *serve-cache
       - name: Build the test and the image it boots
         id: build-driver
         run: |

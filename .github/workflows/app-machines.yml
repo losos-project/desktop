@@ -60,12 +60,6 @@ jobs:
       options: --privileged --init --shm-size=8g
       volumes: ["/:/host"]
     timeout-minutes: 90
-    # Both jobs read the project's cache as ci.yml's do, and write nothing to
-    # it. Without it each compiled every crate of the workspace again, which
-    # took 36 of the 40 minutes before a VM test could boot.
-    env: &env
-      NIX_CACHE_URL: http://127.0.0.1:8484
-      NIX_CACHE_PUBLIC_KEY: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,12 +68,7 @@ jobs:
       # tools/ci-session gives a person whose apps Podman keeps.
       - &setup-nix
         name: Set up the container
-        run: tools/ci-setup --nix nodejs-slim cargo rustc rustfmt clippy gcc lld jq python3 procps util-linux iproute2 shadow fuse3
-      - &serve-cache
-        name: Serve the project's Nix cache to this job
-        env:
-          GHCR_REPOSITORY: ${{ github.repository }}
-        run: tools/ci-serve-cache
+        run: tools/ci-setup --nix cargo rustc rustfmt clippy gcc jq python3 procps util-linux iproute2 shadow fuse3
       - name: Give the container a graphics card
         run: tools/ci-card
       - name: Open an app in its own machine
@@ -109,11 +98,9 @@ jobs:
     runs-on: ubuntu-24.04
     container: *container
     timeout-minutes: 90
-    env: *env
     steps:
       - *checkout
       - *setup-nix
-      - *serve-cache
       - name: Move out of the machine Flatpak had
         run: nix build -L --no-link .#checks.x86_64-linux.flatpak-leave-machine
       - name: Boot the image's Flatpak

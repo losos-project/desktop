@@ -9,8 +9,10 @@
 # build then runs as on a PC with Nix installed: in Nix's sandbox, as a build
 # user that sees neither the job's environment nor its files, with the
 # runner's KVM. `sudo` works as it does for the runner's user, since tools/
-# call it, which people run too. NIX_CACHE_URL and NIX_CACHE_PUBLIC_KEY name a
-# cache to read beside cache.nixos.org (proxy/serve.ts, tools/ci-serve-cache).
+# call it, which people run too. Nix also reads the project's cache, at the
+# address flake.nix names and with its keys, for the builds that do not read
+# flake.nix. While it wakes up, Nix waits and asks again; one that stays away
+# is left out, and Nix compiles what cache.nixos.org lacks.
 #
 # The programs come before the job notes what is in the store, so nothing
 # here goes to the project's cache.
@@ -62,16 +64,17 @@ if [ -n "$builds" ]; then
     chmod 0666 /dev/kvm
     features="$features kvm"
   fi
+  flake=$(dirname "$0")/../flake.nix
+  address=$(nix eval --raw --file "$flake" nixConfig.extra-substituters --apply toString)
+  keys=$(nix eval --raw --file "$flake" nixConfig.extra-trusted-public-keys --apply toString)
   {
     echo "sandbox = true"
     echo "sandbox-fallback = false"
     echo "filter-syscalls = true"
     echo "build-users-group = nixbld"
     echo "system-features = $features"
-    if [ -n "${NIX_CACHE_URL:-}" ] && [ -n "${NIX_CACHE_PUBLIC_KEY:-}" ]; then
-      echo "extra-substituters = $NIX_CACHE_URL"
-      echo "extra-trusted-public-keys = $NIX_CACHE_PUBLIC_KEY"
-    fi
+    echo "extra-substituters = $address"
+    echo "extra-trusted-public-keys = $keys"
   } >> /etc/nix/nix.conf
   df -h /
 
@@ -87,6 +90,6 @@ if [ -n "$builds" ]; then
 fi
 
 if [ $# -gt 0 ]; then
-  # cache.nixos.org alone: the project's cache is not up yet.
+  # cache.nixos.org has them all, so nothing waits for the project's cache.
   nix profile add --option extra-substituters "" "${@/#/nixpkgs#}"
 fi

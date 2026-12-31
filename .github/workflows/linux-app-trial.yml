@@ -53,14 +53,11 @@ jobs:
     timeout-minutes: 180
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
-    env:
-      NIX_CACHE_URL: http://127.0.0.1:8484
-      NIX_CACHE_PUBLIC_KEY: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Set up the container
-        run: tools/ci-setup --nix nodejs-slim cargo rustc gcc lld gawk
+        run: tools/ci-setup --nix cargo rustc gcc gawk
       - name: Build app-trial
         run: |
           program=$(tools/app-trial/build test)
@@ -76,10 +73,6 @@ jobs:
           tools/app-trial/packages lists
           matrix=$(kit/app-trial packages lists tools/app-trial/makers.txt "$COUNT" 20 "${named[@]}")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-      - name: Serve the project's Nix cache to this job
-        env:
-          GHCR_REPOSITORY: ${{ github.repository }}
-        run: tools/ci-serve-cache
       - id: kit
         name: Name the systems' programs
         run: |
