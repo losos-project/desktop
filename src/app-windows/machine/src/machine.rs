@@ -10,30 +10,34 @@ use std::{
 
 use crate::Call;
 
-/// A person's `PureDarwin`, whether or not it is on.
+/// A person's machine, whether or not it is on.
 #[derive(Clone, Debug)]
 pub struct Machine {
+    name: String,
+    unit: String,
     sockets: PathBuf,
 }
 
 impl Machine {
-    const UNIT: &str = "puredarwin.service";
-    /// How long to let it be before asking again.
-    const PAUSE: Duration = Duration::from_millis(500);
-
-    /// The one of whoever runs this.
+    /// The machine that people call `name`, which `unit` of whoever runs this
+    /// is, with its sockets in `sockets`.
     #[must_use]
-    pub fn mine() -> Self {
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_default();
-        Self::at(&Path::new(&runtime).join("puredarwin"))
+    pub fn new(name: &str, unit: &str, sockets: &Path) -> Self {
+        Self {
+            name: name.to_owned(),
+            unit: unit.to_owned(),
+            sockets: sockets.to_owned(),
+        }
     }
 
-    /// The one with its sockets in `folder`.
+    /// How long to let it be before asking again.
+    const fn pause() -> Duration {
+        Duration::from_millis(500)
+    }
+
     #[must_use]
-    pub fn at(folder: &Path) -> Self {
-        Self {
-            sockets: folder.to_owned(),
-        }
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     /// Where vhost-device-vsock takes connections into the machine.
@@ -44,7 +48,7 @@ impl Machine {
 
     /// Where it hands over what the machine connects to `port` here.
     #[must_use]
-    pub fn window(&self, port: u32) -> PathBuf {
+    pub fn port(&self, port: u32) -> PathBuf {
         self.sockets.join(format!("vsock_{port}"))
     }
 
@@ -64,17 +68,17 @@ impl Machine {
             match Call::to(self) {
                 Ok(call) => return Ok(call),
                 Err(why) if began.elapsed() > patience => return Err(why),
-                Err(_) if !Self::is_on() => {
-                    return Err(io::Error::other("PureDarwin is not running"));
+                Err(_) if !self.is_on() => {
+                    return Err(io::Error::other(format!("{} is not running", self.name)));
                 }
-                Err(_) => thread::sleep(Self::PAUSE),
+                Err(_) => thread::sleep(Self::pause()),
             }
         }
     }
 
-    fn is_on() -> bool {
+    fn is_on(&self) -> bool {
         Command::new("systemctl")
-            .args(["--user", "--quiet", "is-active", Self::UNIT])
+            .args(["--user", "--quiet", "is-active", &self.unit])
             .status()
             .is_ok_and(|status| status.success())
     }

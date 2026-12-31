@@ -1,4 +1,4 @@
-//! Parts of a file on Apple's servers, through curl, which knows the
+//! Parts of a file on a server, through curl, which knows the
 //! person's proxy and certificates.
 
 use std::{
@@ -12,6 +12,7 @@ use std::{
 pub struct Remote(&'static str);
 
 impl Remote {
+    #[must_use]
     pub const fn at(url: &'static str) -> Self {
         Self(url)
     }
@@ -34,6 +35,9 @@ impl Remote {
     }
 
     /// The bytes of `range`, `first-last` or `-last ones`: `length` of them.
+    ///
+    /// # Errors
+    /// If the server hands out anything else.
     pub fn read(self, range: &str, length: usize) -> Result<Vec<u8>, String> {
         let output = self
             .curl(range)
@@ -44,13 +48,15 @@ impl Remote {
         if output.status.success() && output.stdout.len() == length {
             Ok(output.stdout)
         } else {
-            Err("Apple's servers did not answer".to_owned())
+            Err("The server did not answer".to_owned())
         }
     }
 
-    /// Downloads `length` bytes from `start` on into `file`, going on from
-    /// what is there of them. One that stops is taken up again, until it got
-    /// no further ten times.
+    /// Downloads `length` bytes from `start` on into `file`, on from what is
+    /// there of them, until it got no further ten times.
+    ///
+    /// # Errors
+    /// If it stopped, or `file` cannot be written.
     pub fn save(self, start: u64, length: u64, file: &Path) -> Result<(), String> {
         let have = || file.metadata().map_or(0, |file| file.len());
         let mut tries = 0_u64;

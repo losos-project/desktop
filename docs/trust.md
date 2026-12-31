@@ -62,6 +62,13 @@ input is pinned.
   `nixos/pkgs/puredarwin.nix`. It runs in a virtual machine of that person's
   own, and nothing of it is in the image. What
   [shows its apps here](macos-apps.md#its-apps-windows) is built from source.
+- Ubuntu's and Fedora's images for virtual machines, only for a person who sets
+  up [app support](linux-apps.md) for one: from `cloud-images.ubuntu.com` and
+  `download.fedoraproject.org`, at the address and checksum in
+  `src/linux-systems/src/image.rs`. Each runs in a virtual machine of that
+  person's own, and nothing of either is in the image. What is installed in it
+  comes from Ubuntu's and Fedora's servers and is checked by their own `apt`
+  and `dnf`.
 - dockur's container images, only for a person who sets up
   [Windows](windows-apps.md) or [macOS](macos-apps.md) app support:
   `dockur/windows` 6.05 and `dockur/macos` 3.12, prebuilt, from `ghcr.io`,
@@ -172,10 +179,12 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   The emulator's system image, shim-signed's Fedora build and reims' commit
   stay hand decisions. The losos client's pin belongs to the losos
   repository's desktop-pin workflow.
-- Runs `tools/refresh-linux-image` to move the Ubuntu cloud image the games
-  machine downloads (`losos-gaming create --linux`) to Canonical's newest dated
-  release, with the hash that release's `SHA256SUMS` lists. Canonical drops old
-  dated releases, so that pin goes stale with no lockfile moving at all.
+- Runs `tools/refresh-linux-image` to move the Ubuntu image that the games
+  machine (`losos-gaming create --linux`) and [Ubuntu app
+  support](linux-apps.md) download to Canonical's newest dated release, and
+  Fedora app support's to Fedora's newest version, each with the hash that the
+  release itself lists. Both drop old releases, so those pins go stale with no
+  lockfile moving at all. Machines that are set up already stay as they are.
 - Runs `tools/nix-refresh-hashes` to re-fetch every fixed output pinned here
   whose derivation changed, and write back its real hash. It must re-fetch,
   because a stale hash still names the old store path, and a machine or cache

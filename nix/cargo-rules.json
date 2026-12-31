@@ -2504,24 +2504,6 @@
     },
     "src/puredarwin-apps/src/bin/darwin-app-server/icon.rs": {
       "constant": 2
-    },
-    "src/puredarwin-apps/src/bin/darwin-app-server/session.rs": {
-      "constant": 1
-    },
-    "src/puredarwin-apps/src/call.rs": {
-      "constant": 2
-    },
-    "src/puredarwin-apps/src/lib.rs": {
-      "long-doc-comment": 1
-    },
-    "src/puredarwin-apps/src/machine.rs": {
-      "constant": 2
-    },
-    "src/puredarwin-apps/src/main.rs": {
-      "constant": 3
-    },
-    "src/puredarwin-apps/src/windows.rs": {
-      "constant": 2
     }
   }
 }
