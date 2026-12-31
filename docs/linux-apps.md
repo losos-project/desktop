@@ -134,4 +134,5 @@ started.
 stand-ins for its download, systemd and QEMU, and checks what QEMU is told.
 `nixos/tests/packages.nix` opens a `.deb` and an `.rpm` as Files does. Neither
 starts a real Ubuntu or Fedora: that takes both downloads, which the tests'
-sandbox doesn't allow.
+sandbox doesn't allow. [`linux-app-trial.yml`](linux-app-trial.md) does, and
+opens a hundred apps in each.

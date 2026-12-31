@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Make the lists that `app-trial packages` picks Ubuntu's and Fedora's most
+# used apps from (docs/linux-app-trial.md), from the systems' own servers.
+#
+#   tools/app-trial/packages OUT
+#
+# OUT gets `ubuntu` and `fedora`, each package with its address, `apps`, each
+# with its app's desktop entry, and `popular`, the most used first. Needs
+# curl, awk, gzip and zstd.
+set -euo pipefail
+
+out=${1:?usage: app-trial/packages OUT}
+mkdir -p "$out"
+fetch() { curl -sSfL --retry 3 --max-time 300 "$1"; }
+root=$(cd "$(dirname "$0")/../.." && pwd)
+images=$root/src/linux-systems/src/image.rs
+
+# The releases that LosOS sets up.
+ubuntu=$(sed -n 's|.*/releases/\([a-z]*\)/release-.*|\1|p' "$images")
+fedora=$(sed -n 's|.*/linux/releases/\([0-9]*\)/.*|\1|p' "$images")
+[ -n "$ubuntu" ] && [ -n "$fedora" ] || { echo "no release in $images" >&2; exit 1; }
+
+archive=https://archive.ubuntu.com/ubuntu
+for part in "$ubuntu"/{main,universe} "$ubuntu-updates"/{main,universe}; do
+  fetch "$archive/dists/${part%/*}/${part#*/}/binary-amd64/Packages.gz" | gzip -d |
+    awk -v base="$archive" '/^Package: / { name = $2 } /^Filename: / { print name, base "/" $2 }'
+done > "$out/ubuntu"
+
+# Which packages are apps that a person opens. Both systems name most of them
+# the same.
+for part in main universe; do
+  fetch "$archive/dists/$ubuntu/$part/dep11/Components-amd64.yml.gz" | gzip -d
+done | awk '
+  /^---$/ { name = ""; app = 0; next_is_id = 0 }
+  /^Type: / { app = $2 == "desktop-application" }
+  /^Package: / { name = $2 }
+  next_is_id && name != "" && !(name in seen) { print name, $2; seen[name] }
+  { next_is_id = app && /^  desktop-id:$/ }' > "$out/apps"
+
+mirror=https://dl.fedoraproject.org/pub/fedora/linux
+for part in "releases/$fedora/Everything/x86_64/os" "updates/$fedora/Everything/x86_64"; do
+  list=$(fetch "$mirror/$part/repodata/repomd.xml" | grep -o 'repodata/[^"]*-primary\.xml\.zst')
+  fetch "$mirror/$part/$list" | zstd -dc | awk -v base="$mirror/$part" -F '[<>"]' '
+    /^  <name>/ { name = $3 }
+    /^  <arch>/ { here = $3 == "x86_64" || $3 == "noarch" }
+    /^  <location href=/ && here { print name, base "/" $3 }'
+done > "$out/fedora"
+
+fetch https://popcon.debian.org/by_vote.gz | gzip -d |
+  awk '$1 ~ /^[0-9]+$/ && $1 <= 20000 { print $2 }' > "$out/popular"
+wc -l "$out"/{ubuntu,fedora,apps,popular}

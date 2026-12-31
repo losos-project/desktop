@@ -34,7 +34,8 @@ impl Patch {
     }
 
     /// The same, for a task that is about these folders alone. Naming one
-    /// that only people change lets the agent work there.
+    /// that only people change lets the agent work there. A `!` before a path
+    /// keeps it out.
     #[must_use]
     pub fn within(self, only: &[&str]) -> Self {
         let only = only.iter().map(|&folder| folder.to_owned()).collect();
@@ -67,6 +68,13 @@ impl Patch {
             .any(|letter| odd(letter) || Hidden::of(letter).is_some())
         {
             return Some("a file has a name with characters that no name here has".into());
+        }
+        let mut kept_out = self
+            .only
+            .iter()
+            .filter_map(|folder| folder.strip_prefix('!'));
+        if kept_out.any(|folder| path.starts_with(folder)) {
+            return Some(format!("`{path}` is what only people change in this task"));
         }
         let folder = self.only.iter().find(|folder| path.starts_with(*folder));
         if folder.is_none() && !self.only.is_empty() {

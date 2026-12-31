@@ -1,30 +1,41 @@
-# A coding agent's pull request for one part of LosOS that breaks apps, from
-# what app-trial.yml found on main (docs/app-trial.md, docs/ci-agents.md).
+# A coding agent's pull requests for apps that LosOS breaks, from what the
+# workflows that open apps found on main (docs/app-trial.md,
+# docs/android-app-trial.md, docs/linux-app-trial.md, docs/ci-agents.md).
 #
 # Needs the actions secret OPENCODE_CID, and the repository variable APP_FIXES
-# set to `off` stops it. Once a day it takes the part that breaks the most
-# apps, one that has no pull request open and was not tried with the same apps
-# before. So there is one agent a day at most, and one pull request for each
-# part.
+# set to `off` stops it. Once a day for each platform it takes the fault that
+# breaks the most apps (tools/app-fixes/pick). So there are three agents a day
+# at most, and one pull request for each fault.
 #
-# The agent can't open an app. app-trial.yml then does, on the pull request's
-# branch, and writes there which ones open with the change.
+# The agent can't open an app. The platform's workflow then does, on the pull
+# request's branch, and writes there which ones open with the change.
 #
 # What apps print is text by strangers, and goes through agent.yml's checks.
-# The agent may change the launcher, without its sandbox, and exceptions for
-# single apps. It can loosen nothing for all of them. A person merges.
+# The agent may change only what the platform's apps go through, and no check
+# or sandbox of it. A person merges.
 name: app-fixes
+# tools/app-fixes/pick tells a platform's runs by this.
+run-name: app-fixes ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || 'linux' }}
 
 on:
   schedule:
+    # Flathub's apps, Android's, and Ubuntu's and Fedora's.
     - cron: "21 5 * * *"
+    - cron: "51 5 * * *"
+    - cron: "21 6 * * *"
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Whose apps to repair
+        type: choice
+        options: [linux, android, systems]
+        default: linux
 
 # Each job asks for what it needs itself.
 permissions: {}
 
 concurrency:
-  group: app-fixes
+  group: app-fixes-${{ inputs.platform || github.event.schedule }}
   cancel-in-progress: false
 
 # The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
@@ -49,6 +60,10 @@ jobs:
       apps: ${{ steps.pick.outputs.apps }}
       ids: ${{ steps.pick.outputs.ids }}
       only: ${{ steps.pick.outputs.only }}
+      trial: ${{ steps.pick.outputs.trial }}
+      branch: ${{ steps.pick.outputs.branch }}
+      message: ${{ steps.pick.outputs.message }}
+      what: ${{ steps.pick.outputs.what }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -57,51 +72,17 @@ jobs:
         with: { persist-credentials: false }
       - name: Set up the container
         run: tools/ci-setup cargo rustc gcc gh jq
-      - name: Pick the part that breaks the most apps
+      - name: Pick the fault that breaks the most apps
         id: pick
         env:
           OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+          PLATFORM: ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || 'linux' }}
         run: |
-          set -euo pipefail
-          skip() { echo "::notice::$1"; exit 0; }
-          [ -n "$OPENCODE_CID" ] || skip "OPENCODE_CID is not set in the repository's actions secrets"
-          # Only today's first run counts, however it was started.
-          runs=$(gh api "repos/$GH_REPO/actions/workflows/app-fixes.yml/runs?created=$(date -u +%F)" --jq '
-            [.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber) and .conclusion != "skipped")] | length')
-          [ "$runs" -eq 0 ] || skip "it ran today already"
-          results=$(tools/last-app-results linux)
-          [ -n "$results" ] || skip "the apps were not opened on main yet"
-          gh run download "$results" --name report --dir report
-
-          open=$(gh pr list --state open --limit 200 --json headRefName --jq '.[].headRefName')
-          program=$(tools/app-trial/build)
-          tried=()
-          while :; do
-            rm -rf task
-            "$program" cause report/results.json task "${tried[@]}"
-            [ -e task/cause ] || skip "nothing is left to try"
-            cause=$(cat task/cause)
-            # The same apps, failing in the same way, are not tried twice.
-            mark=tried-$cause-$(sha256sum task/apps.md | cut -c1-16)
-            marks=$(gh api "repos/$GH_REPO/actions/artifacts?name=$mark" --jq .total_count)
-            if [ "$marks" -eq 0 ] && ! grep -q "^app-fix/$cause-" <<< "$open"; then break; fi
-            tried+=("$cause")
-          done
-
-          only=nixos/flatpak-exceptions/flathub/
-          [ "$cause" != launcher ] || only="src/losos-app-machine/src/ $only"
-          { cat tools/app-trial/agent/brief.txt; echo; cat "tools/app-trial/agent/$cause.txt"; } > task/brief.txt
-          end=$(< /proc/sys/kernel/random/uuid)
-          {
-            echo "cause=$cause"
-            echo "mark=$mark"
-            echo "ids=$(sed -n 's/^- `\([A-Za-z0-9._-]*\)`.*/\1/p' task/apps.md | paste -sd ' ')"
-            echo "results=$results"
-            echo "only=$only"
-            echo "apps<<$end"
-            cat task/apps.md
-            echo "$end"
-          } >> "$GITHUB_OUTPUT"
+          if [ -z "$OPENCODE_CID" ]; then
+            echo "::notice::OPENCODE_CID is not set in the repository's actions secrets"
+            exit 0
+          fi
+          env -u OPENCODE_CID tools/app-fixes/pick "$PLATFORM"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.pick.outputs.cause != ''
         with: { name: agent-task, path: task, retention-days: 14 }
@@ -126,13 +107,13 @@ jobs:
       branch: main
       sha: ${{ github.sha }}
       text-name: what the apps printed
-      message: "fix(flatpak): open apps that the ${{ needs.pick.outputs.cause }} breaks"
+      message: ${{ needs.pick.outputs.message }}
       only: ${{ needs.pick.outputs.only }}
-      new-branch: app-fix/${{ needs.pick.outputs.cause }}-${{ needs.pick.outputs.results }}
+      new-branch: ${{ needs.pick.outputs.branch }}
       new-body: |
         ## Description
 
-        These apps from Flathub open on stock Flatpak and not on LosOS, and they open without its ${{ needs.pick.outputs.cause }}. [This run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ needs.pick.outputs.results }}) opened them.
+        These apps ${{ needs.pick.outputs.what }}. [This run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ needs.pick.outputs.results }}) opened them.
 
         ${{ needs.pick.outputs.apps }}
 
@@ -160,8 +141,9 @@ jobs:
       - name: Open the apps with the patch
         env:
           APPS: ${{ needs.pick.outputs.ids }}
-          BRANCH: app-fix/${{ needs.pick.outputs.cause }}-${{ needs.pick.outputs.results }}
+          BRANCH: ${{ needs.pick.outputs.branch }}
           GH_TOKEN: ${{ github.token }}
+          TRIAL: ${{ needs.pick.outputs.trial }}
         run: |
           nix profile add nixpkgs#gh
-          gh workflow run app-trial.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f apps="$APPS"
+          gh workflow run "$TRIAL.yml" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f apps="$APPS"

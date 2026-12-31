@@ -75,6 +75,11 @@ impl Seen {
         Self { exit, ..self }
     }
 
+    /// With what it printed kept elsewhere than in the session's log.
+    pub fn saying(self, said: Vec<String>) -> Self {
+        Self { said, ..self }
+    }
+
     pub fn outcome(&self) -> Outcome {
         self.outcome
     }
@@ -100,6 +105,11 @@ pub struct Opening {
 impl Opening {
     pub fn of(way: Way, seconds: u64, seen: Seen) -> Self {
         Self { way, seconds, seen }
+    }
+
+    pub fn saying(self, said: Vec<String>) -> Self {
+        let seen = self.seen.saying(said);
+        Self { seen, ..self }
     }
 
     pub fn way(&self) -> Way {
