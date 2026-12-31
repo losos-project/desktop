@@ -251,7 +251,8 @@ security update or a new feature. LosOS keeps all three.
 
 Removing apps comes before the app server's first start, so they are never in the
 app grid. The rest is a task, `LosOS Slim`, that goes on for some minutes while
-Windows can be used. It runs at every sign-in until it is through. Its log,
+Windows can be used. It runs at every sign-in until it is through: while an
+update waits for a restart, Windows can't clean up old versions. Its log,
 `slim.log` in `%ProgramData%\LosOS App Server`, says what Windows took before and
 after.
 

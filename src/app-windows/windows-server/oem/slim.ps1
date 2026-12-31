@@ -79,6 +79,17 @@ Set-Values "$current\Themes\Personalize" @{ EnableTransparency = 0 }
 # LosOS puts this PC to sleep from outside, so a file for that is no use.
 powercfg.exe /hibernate off
 
+# The copy of Windows' installer for repairs: a new Windows is set up instead.
+reagentc.exe /disable
+Remove-Item -Force "$env:SystemRoot\System32\Recovery\Winre.wim" -ErrorAction SilentlyContinue
+
+# Room kept free for updates, and old versions of what they replaced. This
+# comes before the parts below: once one of those is gone, Windows cleans up
+# no more until it has restarted.
+dism.exe /Online /Set-ReservedStorageState /State:Disabled
+dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase
+$cleaned = $LASTEXITCODE
+
 $unneeded = 'Browser.InternetExplorer*', 'App.StepsRecorder*', 'Media.WindowsMediaPlayer*',
     'Microsoft.Windows.WordPad*', 'MathRecognizer*', 'Hello.Face*', 'OneCoreUAP.OneSync*',
     'Language.Handwriting*', 'Language.OCR*', 'Language.Speech*', 'Language.TextToSpeech*',
@@ -90,19 +101,12 @@ Get-WindowsCapability -Online | Where-Object State -eq 'Installed' | ForEach-Obj
     Remove-WindowsCapability -Online -Name $name | Out-Null
 }
 
-# The copy of Windows' installer for repairs: a new Windows is set up instead.
-reagentc.exe /disable
-Remove-Item -Force "$env:SystemRoot\System32\Recovery\Winre.wim" -ErrorAction SilentlyContinue
-
-# Room kept free for updates, old versions of what they replaced, and
-# Windows' own files, which are compressed.
-dism.exe /Online /Set-ReservedStorageState /State:Disabled
-dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase
-$cleaned = $LASTEXITCODE
+# Windows' own files, compressed.
 compact.exe /CompactOS:always
 Optimize-Volume -DriveLetter $env:SystemDrive[0] -ReTrim
 
 Show-Size 'after'
-# 3010 asks for a restart, which the next start is.
+# 3010 asks for a restart, which the next start is. When it could not clean
+# up, as an update waits for a restart, it runs again then.
 if ($cleaned -in 0, 3010) { schtasks.exe /delete /f /tn 'LosOS Slim' }
 Stop-Transcript | Out-Null
