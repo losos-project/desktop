@@ -55,6 +55,10 @@ boxPkgs.testers.runNixOSTest {
   # The desktop's packages come from an overlay.
   node.pkgsReadOnly = false;
 
+  # What takes an hour to compile. CI builds these before the VM tests and
+  # keeps them in the cache (ci.yml, `prebuild`).
+  passthru = { inherit (lososPkgs) losos-ctl losos-db losos-plugins; };
+
   nodes.box =
     { pkgs, ... }:
     {
