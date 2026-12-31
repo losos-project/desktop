@@ -18,8 +18,7 @@ artifact `design-review` has a picture for every step.
 
 - It is one model's opinion after an hour or two. Look at the pictures it names
   before you change something.
-- It can't see motion, hear sound or feel how fast a click is answered. The
-  mouse pointer isn't in its pictures either.
+- It can't see motion, hear sound or feel how fast a click is answered.
 - The virtual PC has no graphics card, battery, Wi-Fi or TPM.
 
 ## The agent

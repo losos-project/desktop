@@ -9,10 +9,11 @@ A PC with the system just installed is running beside you, and you use it with
 
 Each command saves a picture of the screen and prints its name. Open every
 picture with your read tool before the next command, because it is the only
-way you see anything. A command waits up to six seconds for the screen to
-stand still, so you can't judge how an animation moves. The mouse pointer is
-not in the pictures. If a click hits the wrong place, the size of the screen
-is in `desk click 99999 0`'s answer.
+way you see anything. A command waits until the screen stands still for half a
+second, and four seconds at most. An app can take longer to open: look again
+before you call it broken. You can't judge how an animation moves. The mouse
+pointer is in the pictures, so you see where a click went. The size of the
+screen is in `desk click 99999 0`'s answer.
 
 This folder is empty apart from the pictures, and there is no internet for
 you. The PC may have it.

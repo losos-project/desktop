@@ -80,9 +80,9 @@ class Machine:
                 self.key([letter])
 
     def settle(self, path):
-        """Take a picture once the screen stands still, or after six seconds."""
+        """Take a picture once the screen stands still, or after four seconds."""
         before = None
-        for _ in range(12):
+        for _ in range(8):
             time.sleep(0.5)
             self.call("screendump", filename=str(path), format="png")
             now = path.read_bytes()
