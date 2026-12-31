@@ -49,6 +49,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Build the allocator the runtime preloads
         run: |
+          losos-ci-cache ghcr.io/losos-project/desktop/nix-cache flake.nix
           out=$(nix build --impure --no-link --print-out-paths .#flatpakHardenedMalloc)
           cp "$out/lib/libhardened_malloc.so" .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

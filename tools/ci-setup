@@ -9,10 +9,10 @@
 # build then runs as on a PC with Nix installed: in Nix's sandbox, as a build
 # user that sees neither the job's environment nor its files, with the
 # runner's KVM. `sudo` works as it does for the runner's user, since tools/
-# call it, which people run too. Nix also reads the project's cache, at the
-# address flake.nix names and with its keys, for the builds that do not read
-# flake.nix. While it wakes up, Nix waits and asks again; one that stays away
-# is left out, and Nix compiles what cache.nixos.org lacks.
+# call it, which people run too. Nix also reads the project's cache, from
+# GHCR through a program of the image that runs in the job (losos-ci-cache),
+# with the keys flake.nix names. The address flake.nix names is for people's
+# computers, and no job asks it.
 #
 # The programs come before the job notes what is in the store, so nothing
 # here goes to the project's cache.
@@ -64,18 +64,14 @@ if [ -n "$builds" ]; then
     chmod 0666 /dev/kvm
     features="$features kvm"
   fi
-  flake=$(dirname "$0")/../flake.nix
-  address=$(nix eval --raw --file "$flake" nixConfig.extra-substituters --apply toString)
-  keys=$(nix eval --raw --file "$flake" nixConfig.extra-trusted-public-keys --apply toString)
   {
     echo "sandbox = true"
     echo "sandbox-fallback = false"
     echo "filter-syscalls = true"
     echo "build-users-group = nixbld"
     echo "system-features = $features"
-    echo "extra-substituters = $address"
-    echo "extra-trusted-public-keys = $keys"
   } >> /etc/nix/nix.conf
+  losos-ci-cache ghcr.io/losos-project/desktop/nix-cache "$(dirname "$0")/../flake.nix"
   df -h /
 
   # A program in the store cannot be setuid, so sudo is copied out of it.
