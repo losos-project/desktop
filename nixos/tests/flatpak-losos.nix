@@ -92,6 +92,20 @@ in
             )
         machine.wait_until_succeeds("systemctl is-active flatpak-losos-install.service")
 
+    with subtest("the remote follows a change made while it is given the one before"):
+        given = "systemctl show -p ActiveState --value flatpak-losos-channel | grep -x inactive"
+        machine.wait_until_succeeds(given)
+        machine.succeed(
+            "echo weekly > /var/lib/losos/update-channel;"
+            " until grep -q flatpak/weekly/ /var/lib/flatpak/repo/config; do :; done;"
+            " echo nightly > /var/lib/losos/update-channel"
+        )
+        machine.wait_until_succeeds(given)
+        machine.succeed(
+            "flatpak remotes --system --columns=url"
+            " | grep -qx 'oci+https://site.invalid/flatpak/nightly/'"
+        )
+
     with subtest("no app has more permissions because of it"):
         machine.fail("test -e /var/lib/flatpak/overrides/global")
 
