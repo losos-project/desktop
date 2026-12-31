@@ -52,10 +52,11 @@ The Nix cache also has a public address on [Render](https://render.com),
 unchanged, which `render.yaml` at the root of this repository points at this
 project's package. It serves store paths only, so updates, `/ping` and the
 build caches need `proxy/`, and `LOSOS_PROXY_URL` must not name it.
-derisk's CI pushes its packages to the same place, signed with a key of its
-own, `losos-derisk-1`, so they come from this address too. The plan is
-Render's free one: after 15 minutes without a request the first answer takes
-about a minute.
+derisk's CI pushes everything it builds to the same place, its packages and
+the crates and dependencies they are compiled from, signed with a key of its
+own, `losos-derisk-1`, so they come from this address too. Its `/stats` page
+counts what was found and what was missing. The plan is Render's free one:
+after 15 minutes without a request the first answer takes about a minute.
 
 `flake.nix` here and in derisk names this address and both public keys in
 `nixConfig`. Nix asks whether to use them, and `--accept-flake-config` says
