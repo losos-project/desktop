@@ -21,6 +21,9 @@ on:
         description: How many of the most downloaded apps to open
         default: "100"
         type: string
+      apps:
+        description: Open these instead, as SOURCE/ID SOURCE/ID
+        type: string
 
 permissions:
   contents: read
@@ -56,7 +59,8 @@ jobs:
       - id: plan
         name: Pick the most downloaded apps and divide them
         env:
-          COUNT: ${{ inputs.count || (github.event_name == 'pull_request' && '4' || '100') }}
+          COUNT: ${{ inputs.apps && '0' || inputs.count || (github.event_name == 'pull_request' && '4' || '100') }}
+          NAMED: ${{ inputs.apps || 'appgallery/C101459073 play/sk.slsp.georgego' }}
         run: |
           fdroid=https://fdroid.gitlab.io/metrics/http02.fdroid.net
           izzy=https://dlstats.izzyondroid.org/iod-stats-collector/stats/basic/monthly
@@ -67,8 +71,8 @@ jobs:
           curl -sSf --retry 3 --parallel --parallel-max 4 --config counts/weeks
           curl -sSf --retry 3 "$izzy/$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m).json" -o counts/izzy.json
           jobs=$(( (COUNT + 19) / 20 ))
-          matrix=$(kit/android-app-trial plan counts kit/lists "$COUNT" "$jobs" \
-            appgallery/C101459073 play/sk.slsp.georgego)
+          read -ra named <<< "$NAMED"
+          matrix=$(kit/android-app-trial plan counts kit/lists "$COUNT" "$jobs" "${named[@]}")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -129,7 +133,15 @@ jobs:
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
+    permissions:
+      # For the results of the run before.
+      actions: read
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup gh jq
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: kit, path: kit }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -143,6 +155,10 @@ jobs:
           chmod +x kit/android-app-trial
           kit/android-app-trial report results report
           cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the results of the other apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/keep-app-results android report/apps.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: report
@@ -151,6 +167,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store
+          path: report/apps.json
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-results
           path: report/apps.json
           retention-days: 90
 

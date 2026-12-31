@@ -205,21 +205,10 @@ jobs:
           chmod +x kit/app-trial
           kit/app-trial report results report
           cat report/report.md >> "$GITHUB_STEP_SUMMARY"
-      # What is published replaces what was, and most runs open a part of the
-      # apps alone. A fork can have a branch `main` too.
       - name: Keep the results of the other apps
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          before=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=linux-results&per_page=100" --jq '
-            [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main"
-              and .workflow_run.head_repository_id == .workflow_run.repository_id)]
-            | max_by(.created_at).workflow_run.id // empty')
-          if [ -n "$before" ]; then
-            gh run download "$before" --repo "$GITHUB_REPOSITORY" --name linux-results --dir before
-            jq --slurp --compact-output '.[0].apps += .[1].apps | .[0]' before/apps.json report/apps.json > all.json
-            mv all.json report/apps.json
-          fi
+        run: tools/keep-app-results linux report/apps.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: report
