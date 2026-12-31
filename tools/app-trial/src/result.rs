@@ -33,6 +33,7 @@ pub struct Trial {
 }
 
 impl Trial {
+    #[must_use]
     pub fn of(app: App, verdict: Verdict, install_seconds: u64, openings: Vec<Opening>) -> Self {
         let first = openings.first().is_some_and(|first| first.seen().opened());
         Self {
@@ -44,22 +45,27 @@ impl Trial {
         }
     }
 
+    #[must_use]
     pub fn app(&self) -> &App {
         &self.app
     }
 
+    #[must_use]
     pub fn verdict(&self) -> &Verdict {
         &self.verdict
     }
 
+    #[must_use]
     pub fn wavers(&self) -> bool {
         self.wavers
     }
 
+    #[must_use]
     pub fn install_seconds(&self) -> u64 {
         self.install_seconds
     }
 
+    #[must_use]
     pub fn openings(&self) -> usize {
         self.openings.len()
     }
@@ -71,6 +77,7 @@ impl Trial {
     }
 
     /// What came of it the first time LosOS opened it.
+    #[must_use]
     pub fn first(&self) -> Outcome {
         let first = self.seen(Way::Ours).next();
         first.map_or(Outcome::Broken, |opening| opening.seen().outcome())
