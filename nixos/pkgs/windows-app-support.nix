@@ -136,8 +136,9 @@ let
       # It answers, whether or not a setup was there to see it.
       windows-app-support-keep >&2 || true
       [ $# -gt 0 ] || set -- show
-      # A file takes as long as it takes, with no window to keep it awake.
-      [ "$1" != send ] || exec losos-guest-sleep using windows ${client} "$@"
+      # A file or a disc takes as long as it takes, with no window to keep
+      # it awake.
+      [[ $1 != send && $1 != open-file ]] || exec losos-guest-sleep using windows ${client} "$@"
       exec ${client} "$@"
     '';
   };
