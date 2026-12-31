@@ -11,12 +11,15 @@
 # One conversation at a time, which it keeps, so that it reads only what is new
 # in each question. The first question's answer takes minutes. It thinks for a
 # few hundred words at most: a processor writes about five a second.
+#
+# It has 5 GB of its own and reads 11 GB of the model over and over. With less
+# free memory than that it gets several times slower.
 set -euo pipefail
 
 image=ghcr.io/ggml-org/llama.cpp:server@sha256:70418097fb0c345b461a32359a2ac0273e7bf455180037ee4ebc0952dbe220c2
 docker run --detach --name "$1" --network "$2" --cap-drop all --cap-add NET_BIND_SERVICE \
   --security-opt no-new-privileges --read-only --tmpfs /tmp --no-healthcheck \
-  --memory 10g --memory-swap 10g --volume "$3:/model:ro" "$image" \
+  --volume "$3:/model:ro" "$image" \
   --model /model/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf --mmproj /model/mmproj-BF16.gguf \
   --alias qwen4 --host 0.0.0.0 --port 80 --jinja --reasoning-effort low --reasoning-budget 400 \
   --parallel 1 --ctx-size 163840 --cache-type-k q8_0 --cache-type-v q8_0 --cache-ram 0 > /dev/null

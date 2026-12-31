@@ -86,6 +86,7 @@ class Machine:
     def settle(self, path):
         """Take a picture once the screen stands still, or after SETTLE_SECONDS."""
         before = None
+        time.sleep(1)  # until what was clicked has begun to answer
         for _ in range(2 * SETTLE):
             time.sleep(0.5)
             self.call("screendump", filename=str(path), format="png")

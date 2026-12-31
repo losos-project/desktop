@@ -157,10 +157,13 @@ try() {
   jq -c 'select(.type == "error") | .error' "$out/events.ndjson" > "$out/error" || true
   if jq -se 'any(.[]; .status == 429)' "$out/error" > /dev/null; then limited=yes; fi
   cat "$out/error" >> "$out/agent.log"
-  if grep -q '"type":"tool_use"' "$out/events.ndjson"; then went_on=yes; fi
+  if grep -q '"type":"tool_use"' "$out/events.ndjson"; then
+    went_on=yes text='Another model was at work on this task and had to stop. Go on from there.'
+  elif [ "$text" = "$(cat "$task")" ]; then
+    text='Do this task now, from the start.'
+  fi
   echo "the agent failed on $1"
   docker rm --force "$name" > /dev/null 2>&1 || true
-  text='Another model was at work on this task and had to stop. Go on from there.'
   return 1
 }
 went_on=yes
