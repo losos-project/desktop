@@ -1,10 +1,6 @@
 //! The day and month a ping is counted in, the ones before, and the names of
 //! their counts.
 
-use crate::names::ARCH;
-use crate::ping::{KEEP_DAY_DAYS, KEEP_MONTH_DAYS};
-use crate::region::Region;
-
 /// The days and months a ping is counted in, from the server's date.
 #[derive(Debug, PartialEq)]
 pub struct Dates {
@@ -57,45 +53,29 @@ impl Dates {
     /// `<kept> <shown>`, or an empty string for what is no date. `kept` is
     /// every count the host holds, as `key=seconds the store keeps it`: this
     /// month's and the last one's, today's and yesterday's. `shown` is what
-    /// anyone may see: everyone this month and everyone today.
+    /// anyone may see: the pings this month and today.
     #[must_use]
     pub fn counts(date: &str) -> String {
         let Some(dates) = Dates::of(date) else {
             return String::new();
         };
-        let (month_secs, day_secs) = (KEEP_MONTH_DAYS * 86_400, KEEP_DAY_DAYS * 86_400);
-        let months = [&dates.month, &dates.last_month].map(|month| {
-            format!(
-                "actives:{month}={month_secs},actives:{month}:{ARCH}={month_secs},\
-                 actives:{month}:eu={month_secs}"
-            )
+        // A month stays readable all through the next one, and a day through
+        // the one after it.
+        let [months, days] = [
+            ([&dates.month, &dates.last_month], 100 * 86_400),
+            ([&dates.day, &dates.yesterday], 3 * 86_400),
+        ]
+        .map(|(names, seconds)| {
+            names
+                .map(|name| format!("pings:{name}={seconds}"))
+                .join(",")
         });
-        let days = [&dates.day, &dates.yesterday]
-            .map(|day| format!("actives:{day}={day_secs},actives:{day}:eu={day_secs}"));
-        let (months, days) = (months.join(","), days.join(","));
-        format!(
-            "{months},{days} actives:{},actives:{}",
-            dates.month, dates.day
-        )
+        format!("{months},{days} {}", dates.adds())
     }
 
-    /// The counts a ping from `region` is added to: the month's, its
-    /// architecture's and the day's, and from the EU also the EU's of both.
-    pub(crate) fn adds(&self, region: Region) -> String {
-        let (month, day) = (&self.month, &self.day);
-        let everyone = format!("actives:{month},actives:{month}:{ARCH},actives:{day}");
-        match region {
-            Region::Eu => format!("{everyone},actives:{month}:eu,actives:{day}:eu"),
-            _ => everyone,
-        }
-    }
-
-    /// The EU's counts, which the policy depends on: this and last month's,
-    /// today's and yesterday's.
-    pub(crate) fn reads(&self) -> String {
-        [&self.month, &self.last_month, &self.day, &self.yesterday]
-            .map(|date| format!("actives:{date}:eu"))
-            .join(",")
+    /// The counts a ping is added to: the month's and the day's.
+    pub(crate) fn adds(&self) -> String {
+        format!("pings:{},pings:{}", self.month, self.day)
     }
 }
 

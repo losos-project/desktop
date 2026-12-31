@@ -37,11 +37,21 @@ in
         default = null;
         example = "https://losos-desktop-proxy.onrender.com/ping";
         description = ''
-          Where the ping goes: the proxy's `/ping` (proxy/). The flake sets
-          it from LOSOS_PING_URL, or from LOSOS_PROXY_URL when only that is
-          set; with neither, nothing is sent and the choice screens stay hidden. A user turns
-          it off for themselves with Settings, Privacy, which writes
-          `privacy.usage_ping = false` (ping.nix).
+          Where the pings of people who turned them on go: the proxy's
+          `/ping` (proxy/). The flake sets it from LOSOS_PING_URL, or from
+          LOSOS_PROXY_URL when only that is set; with neither, nobody can be
+          counted. Setting it turns the pings on for nobody: that is
+          `privacy.ping = true`, in Settings, Privacy (ping.nix).
+        '';
+      };
+
+      publicKey = mkOption {
+        type = types.nullOr types.path;
+        default = null;
+        description = ''
+          The public half of the key the proxy at `losos.ping.url` signs
+          tokens with, as its `/ping/key` answers (docs/pings.md). Without it
+          nobody can be counted.
         '';
       };
     };

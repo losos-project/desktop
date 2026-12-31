@@ -7,7 +7,8 @@
 import type { Core } from "./core.ts";
 import { Counts } from "./counts.ts";
 import type { Env } from "./env.ts";
-import { ping, totals } from "./ping.ts";
+import { ping, publicKey, tokens, totals } from "./ping.ts";
+import type { Signer } from "./signer.ts";
 
 export { bind, type Core } from "./core.ts";
 
@@ -48,16 +49,25 @@ async function token(fetchImpl: Fetch, repository: string, env: Env): Promise<st
 }
 
 // Build the request handler. `env` is read as described on Env.
-export function handler(core: Core, env: Env, fetchImpl: Fetch = fetch, counts = new Counts()): Handler {
+// `signer` signs tokens; without one the pings are not counted.
+export function handler(
+  core: Core,
+  env: Env,
+  fetchImpl: Fetch = fetch,
+  counts = new Counts(),
+  signer: () => Promise<Signer | undefined> = async () => undefined,
+): Handler {
   const namespace = (env.GHCR_REPOSITORY || "").toLowerCase();
 
   return async function handle(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === "/ping") {
-      if (request.method === "POST") return ping(core, env, counts, request);
+      if (request.method === "POST") return ping(core, counts, await signer(), request);
       if (request.method === "GET") return totals(core, counts);
       return text(405, "GET or POST\n", "no-store");
     }
+    if (path === "/ping/tokens" && request.method === "POST") return tokens(await signer(), request);
+    if (path === "/ping/key" && request.method === "GET") return publicKey(await signer());
     if (request.method !== "GET" && request.method !== "HEAD") {
       return text(405, "GET or HEAD\n", "no-store");
     }

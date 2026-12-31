@@ -1,14 +1,5 @@
 {
   "proxy/src/narinfo.rs": {
     "inline-test": 1
-  },
-  "proxy/src/ping.rs": {
-    "inline-test": 1
-  },
-  "proxy/src/policy.rs": {
-    "inline-test": 1
-  },
-  "proxy/src/region.rs": {
-    "inline-test": 1
   }
 }

@@ -1,0 +1,36 @@
+[package]
+name = "losos-ping"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.losos]
+std = "files, HTTPS and the date"
+
+[lib]
+name = "losos_ping"
+path = "src/lib.rs"
+
+[[bin]]
+name = "losos-ping"
+path = "src/main.rs"
+
+[dependencies]
+# Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
+# failures are reported by miette, as in every LosOS program.
+miette = { version = "7.6.0", features = ["fancy"] }
+tracing = "0.1.44"
+losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+# Blind signatures as RFC 9474 has them, so that none of it is written here.
+blind-rsa-signatures = "0.19.0"
+# How a token is written in a header.
+base64 = "0.22.1"
+# Which day it is, by UTC, which is the day a token is for.
+time = { version = "0.3.55", default-features = false, features = ["std"] }
+# HTTPS with no C dependencies.
+ureq = { version = "3.4", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

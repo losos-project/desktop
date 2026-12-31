@@ -1,5 +1,5 @@
-// How many people use LosOS Desktop, from the service their computers ping
-// (docs/choice-screens.md). Asked again every ten seconds, and only while the
+// How many pings came from people who turned them on in LosOS Desktop
+// (docs/pings.md). Asked again every ten seconds, and only while the
 // numbers are on screen: the service is free as long as it may sleep.
 import React, { useEffect, useRef, useState } from 'react';
 import Link from '@docusaurus/Link';
@@ -54,7 +54,7 @@ function useCounts(url, box) {
 function Figure({ value, when }) {
   return (
     <div>
-      <dt>{value === 1 ? 'person' : 'people'} {when}</dt>
+      <dt>{value === 1 ? 'ping' : 'pings'} {when}</dt>
       <dd>{value === undefined ? '–' : value.toLocaleString('en')}</dd>
     </div>
   );
@@ -73,7 +73,7 @@ function Counted({ url }) {
         <Figure value={counts?.day} when="today" />
         <Figure value={counts?.month} when="this month" />
       </dl>
-      <p><Link to="/choice-screens">How people are counted, and how to opt out</Link></p>
+      <p><Link to="/pings">What a ping is, and how to turn it on</Link></p>
       {note && <p>{note}</p>}
     </section>
   );
