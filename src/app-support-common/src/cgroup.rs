@@ -29,6 +29,19 @@ impl Cgroup {
         &self.0
     }
 
+    /// What of it is frozen: the subgroup that guest-sleep.nix has systemd
+    /// put a unit's main process in. What systemd starts to stop a unit is
+    /// beside that, or it would be frozen as it starts, and systemd, which
+    /// waits for that, with it. A container is frozen whole.
+    fn body(&self) -> Self {
+        let guest = self.0.join("guest");
+        Self(if guest.is_dir() {
+            guest
+        } else {
+            self.0.clone()
+        })
+    }
+
     #[must_use]
     pub fn is_there(&self) -> bool {
         self.0.join("cgroup.freeze").exists()
@@ -36,7 +49,8 @@ impl Cgroup {
 
     #[must_use]
     pub fn is_frozen(&self) -> bool {
-        self.read("cgroup.freeze")
+        self.body()
+            .read("cgroup.freeze")
             .is_some_and(|text| text.trim() == "1")
     }
 
@@ -48,7 +62,7 @@ impl Cgroup {
     pub fn freeze(&self) -> io::Result<()> {
         // A kernel without zswap has nothing to go around.
         let _ = self.write("memory.zswap.max", "0");
-        self.write("cgroup.freeze", "1")
+        self.body().write("cgroup.freeze", "1")
     }
 
     /// Lets its processes go on.
@@ -57,7 +71,7 @@ impl Cgroup {
     /// If the kernel refuses.
     pub fn thaw(&self) -> io::Result<()> {
         let _ = self.write("memory.zswap.max", "max");
-        self.write("cgroup.freeze", "0")
+        self.body().write("cgroup.freeze", "0")
     }
 
     /// Pushes about `bytes` of its programs' memory out to swap.

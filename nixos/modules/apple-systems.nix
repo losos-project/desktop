@@ -32,6 +32,7 @@ in
       serviceConfig = {
         Type = "exec";
         ExecStart = run "run";
+        ExecStop = "-${lib.getExe pkgs.losos-guest-sleep} wake %i";
         TimeoutStopSec = 20;
       };
     };
