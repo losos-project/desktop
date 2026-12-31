@@ -19,9 +19,10 @@ in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 | [derisk's apps](derisk-apps.md) | Files, Settings, Store and the others, and how GPUI draws them |
 | [Working on derisk](derisk-development.md) | Building, crates, the browser demo, Flatpaks, releases |
 
-[The terminal](terminal.md), [the Agent](agent.md), [Skydive](skydive.md),
-[Ask derisk](assistant.md), [the Store](store.md), [screenshots](screenshots.md)
-and [how the desktop draws](rendering.md) have pages of their own.
+[The terminal](terminal.md), [the Agent](agent.md),
+[Enhanced Assistance](enhanced-assistance.md), [Ask derisk](assistant.md),
+[the Store](store.md), [screenshots](screenshots.md) and
+[how the desktop draws](rendering.md) have pages of their own.
 
 ## Keyboard
 

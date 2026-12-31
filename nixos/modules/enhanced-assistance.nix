@@ -1,9 +1,10 @@
-# Skydive (docs/skydive.md): the overlay on Super+Shift+Space whose agent
-# looks at the screen and does or shows what it is asked.
+# Enhanced Assistance (docs/enhanced-assistance.md): the overlay on
+# Super+Shift+Space whose agent looks at the screen and does or shows what it
+# is asked.
 #
-# derisk starts the agent with Skydive and ends it with Stop. Its model runs
-# in Ollama (assistant.nix), which downloads it the first time it is asked
-# something. Speech goes to whisper.cpp on this computer, started by the
+# derisk starts the agent with Enhanced Assistance and ends it with Stop. Its
+# model runs in Ollama (assistant.nix), which downloads it the first time it is
+# asked something. Speech goes to whisper.cpp on this computer, started by the
 # first thing said to it. A LosOS box can do the model's part instead, and
 # nothing goes to a cloud API.
 {
@@ -13,7 +14,7 @@
   ...
 }:
 let
-  cfg = config.losos.skydive;
+  cfg = config.losos.enhancedAssistance;
 
   # Only its server is used, which reads the WAV the agent sends by itself.
   # Everyone with an account here shares it, so it can't be asked to load
@@ -62,11 +63,16 @@ let
   };
 in
 {
-  options.losos.skydive = {
+  # It was called Skydive before.
+  imports = [
+    (lib.mkRenamedOptionModule [ "losos" "skydive" ] [ "losos" "enhancedAssistance" ])
+  ];
+
+  options.losos.enhancedAssistance = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Ship what Skydive needs: its agent, and where its models are.";
+      description = "Ship what Enhanced Assistance needs: its agent, and where its models are.";
     };
 
     inference = {
@@ -125,17 +131,18 @@ in
   config = lib.mkIf cfg.enable {
     environment.sessionVariables = {
       # The Agent's window is in a machine of its own (agent.nix); on the
-      # host the same program is only Skydive's agent, which derisk starts.
-      DERISK_SKYDIVE_AGENT = lib.getExe pkgs.derisk.agent;
-      DERISK_SKYDIVE_LOCAL_URL = cfg.inference.localUrl;
-      DERISK_SKYDIVE_MODEL = cfg.inference.model;
+      # host the same program is only Enhanced Assistance's agent, which
+      # derisk starts.
+      DERISK_ENHANCED_ASSISTANCE_AGENT = lib.getExe pkgs.derisk.agent;
+      DERISK_ENHANCED_ASSISTANCE_LOCAL_URL = cfg.inference.localUrl;
+      DERISK_ENHANCED_ASSISTANCE_MODEL = cfg.inference.model;
     }
     // lib.optionalAttrs (cfg.inference.boxUrl != null) {
       LOSOS_BOX_VLM_URL = cfg.inference.boxUrl;
     }
     // lib.optionalAttrs cfg.voice.enable {
-      DERISK_SKYDIVE_STT_URL = cfg.voice.sttUrl;
-      DERISK_SKYDIVE_STT_MODEL = cfg.voice.model;
+      DERISK_ENHANCED_ASSISTANCE_STT_URL = cfg.voice.sttUrl;
+      DERISK_ENHANCED_ASSISTANCE_STT_MODEL = cfg.voice.model;
     };
 
     # The agent records with pw-record.
@@ -145,30 +152,30 @@ in
     # takes 100 MB with its model, and stops it once nobody has spoken for a
     # while. As in assistant.nix it keeps the address whatever fails, so that
     # no other program hears what is said.
-    systemd.sockets.skydive-whisper = lib.mkIf cfg.voice.enable {
-      description = "Speech recognition for Skydive";
+    systemd.sockets.enhanced-assistance-whisper = lib.mkIf cfg.voice.enable {
+      description = "Speech recognition for Enhanced Assistance";
       wantedBy = [ "sockets.target" ];
       listenStreams = [ "127.0.0.1:8178" ];
       socketConfig.TriggerLimitIntervalSec = 0;
     };
-    systemd.services.skydive-whisper = lib.mkIf cfg.voice.enable {
-      description = "Speech recognition for Skydive, on demand";
-      requires = [ "skydive-whisper-server.service" ];
-      after = [ "skydive-whisper-server.service" ];
+    systemd.services.enhanced-assistance-whisper = lib.mkIf cfg.voice.enable {
+      description = "Speech recognition for Enhanced Assistance, on demand";
+      requires = [ "enhanced-assistance-whisper-server.service" ];
+      after = [ "enhanced-assistance-whisper-server.service" ];
       startLimitIntervalSec = 0;
-      unitConfig.JoinsNamespaceOf = "skydive-whisper-server.service";
+      unitConfig.JoinsNamespaceOf = "enhanced-assistance-whisper-server.service";
       serviceConfig = whisperSandbox // {
         ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:8178";
       };
     };
-    systemd.services.skydive-whisper-server = lib.mkIf cfg.voice.enable {
-      description = "whisper.cpp for Skydive";
+    systemd.services.enhanced-assistance-whisper-server = lib.mkIf cfg.voice.enable {
+      description = "whisper.cpp for Enhanced Assistance";
       startLimitIntervalSec = 0;
       unitConfig.StopWhenUnneeded = true;
       serviceConfig = whisperSandbox // {
         ExecStart = "${lib.getExe' whisper "whisper-server"} --no-gpu --model ${whisperModel} --port 8178";
         # It listens once the model is loaded.
-        ExecStartPost = pkgs.writeShellScript "skydive-whisper-ready" ''
+        ExecStartPost = pkgs.writeShellScript "enhanced-assistance-whisper-ready" ''
           until (: </dev/tcp/127.0.0.1/8178) 2>/dev/null; do
             ${lib.getExe' pkgs.coreutils "sleep"} 0.1
           done

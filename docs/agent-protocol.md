@@ -81,8 +81,8 @@ window, actions on them come back to it as
 they disappear when it disconnects.
 
 `tree` with `"redact":true` has dots in place of the secrets that
-[screenshots](screenshots.md) black out. Skydive asks for that when its model is
-on another computer.
+[screenshots](screenshots.md) black out. Enhanced Assistance asks for that when
+its model is on another computer.
 
 ## Accessibility
 
