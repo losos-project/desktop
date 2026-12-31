@@ -139,7 +139,6 @@ impl Stage {
         let mut run = Phone::open(package)?;
         let outcome = self.watch(package, &mut run);
         let ending = if second { "2.png" } else { "png" };
-        // A picture that can't be taken takes nothing from the result.
         if let Err(error) = Window::keep(&self.file(app, ending)) {
             eprintln!("{app}: no picture: {error}");
         }
@@ -156,9 +155,10 @@ impl Stage {
 
     /// What a window that something is drawn in came to.
     fn shown(&self, package: &str) -> Outcome {
-        if self.phone.has_stopped(package) {
+        let windows = self.phone.windows();
+        if windows.tell_a_stop(package) {
             Outcome::Ended
-        } else if self.phone.hides(package) {
+        } else if windows.hide(package) {
             Outcome::Empty
         } else {
             Outcome::Opened
@@ -181,7 +181,8 @@ impl Stage {
             if seen.alive && !matches!(run.try_wait(), Ok(None)) {
                 return Outcome::Ended;
             }
-            if alive && window.is_some_and(|window| window.drawn()) {
+            let drawn = alive && window.is_some_and(|window| window.drawn());
+            if drawn && !self.phone.windows().show_a_start(package) {
                 let drawn = seen.drawn_since.get_or_insert_with(Instant::now);
                 if drawn.elapsed() >= Wait::Stays.long() {
                     return self.shown(package);
@@ -192,8 +193,7 @@ impl Stage {
         }
         match (seen.window, seen.alive) {
             (true, true) => Outcome::Empty,
-            // It was gone before the first look.
-            (true, false) => Outcome::Ended,
+            (true, false) => Outcome::Ended, // before the first look
             (false, _) => Outcome::NoWindow,
         }
     }
