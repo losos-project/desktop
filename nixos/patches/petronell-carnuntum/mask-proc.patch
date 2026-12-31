@@ -1,0 +1,127 @@
+diff --git a/bubblewrap.c b/bubblewrap.c
+index 0b5b195..a4a41ea 100644
+--- a/bubblewrap.c
++++ b/bubblewrap.c
+@@ -79,6 +79,7 @@ static bool opt_unshare_cgroup_try = false;
+ static bool opt_needs_devpts = false;
+ static bool opt_new_session = false;
+ static bool opt_die_with_parent = false;
++static bool opt_mask_proc = false;
+ static bool opt_landlock = false;
+ static bool opt_close_dirs = false;
+ static uid_t opt_sandbox_uid = -1;
+@@ -359,6 +360,7 @@ usage (int ecode, FILE *out)
+            "    --die-with-parent            Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.\n"
+            "    --close-dirs                 Do not pass on open directories from outside the sandbox\n"
+            "    --landlock                   Let COMMAND open only files that are in the sandbox\n"
++           "    --mask-proc                  Empty the files in /proc that describe the computer\n"
+            "    --as-pid-1                   Do not install a reaper process with PID=1\n"
+            "    --cap-add CAP                Add cap CAP when running as privileged user\n"
+            "    --cap-drop CAP               Drop cap CAP when running as privileged user\n"
+@@ -1134,6 +1136,38 @@ reopen_newroot_fd (int dest_fd, const char *dest_path)
+   return dest_fd;
+ }
+ 
++/* An empty file over each file of a new procfs that describes the computer
++ * rather than the sandbox */
++static void
++mask_proc (int dest_fd, const char *dest_path)
++{
++  static const char * const names[] = {
++    "cmdline", "config.gz", "interrupts", "kallsyms", "key-users", "keys", "softirqs"
++  };
++  cleanup_fd int empty_fd = -1;
++  unsigned int i;
++
++  /* Next to newroot, where nothing in the sandbox can reach it */
++  empty_fd = TEMP_FAILURE_RETRY (open ("/empty", O_CREAT | O_RDONLY | O_CLOEXEC, 0444));
++  if (empty_fd < 0)
++    die_with_error ("Can't create an empty file");
++
++  for (i = 0; i < N_ELEMENTS (names); i++)
++    {
++      cleanup_fd int file_fd = TEMP_FAILURE_RETRY (
++        openat (dest_fd, names[i], O_PATH | O_NOFOLLOW | O_CLOEXEC));
++
++      if (file_fd < 0)
++        {
++          if (errno == ENOENT)
++            continue;
++          die_with_error ("Can't open %s/%s", dest_path, names[i]);
++        }
++
++      setup_op_bind_mount_fd (BIND_READONLY, empty_fd, "/empty", file_fd, names[i]);
++    }
++}
++
+ static void
+ setup_newroot (bool unshare_pid)
+ {
+@@ -1433,6 +1467,9 @@ setup_newroot (bool unshare_pid)
+                                         subdir_fd, cover_proc_dirs[i]);
+               }
+ 
++            if (opt_mask_proc && (unshare_pid || opt_pidns_fd != -1))
++              mask_proc (dest_fd, op->dest);
++
+             break;
+           }
+ 
+@@ -2588,6 +2625,10 @@ parse_args_recurse (int          *argcp,
+         {
+           opt_landlock = true;
+         }
++      else if (strcmp (arg, "--mask-proc") == 0)
++        {
++          opt_mask_proc = true;
++        }
+       else if (strcmp (arg, "--as-pid-1") == 0)
+         {
+           opt_as_pid_1 = true;
+diff --git a/bwrap.xml b/bwrap.xml
+index 284c4da..496a12d 100644
+--- a/bwrap.xml
++++ b/bwrap.xml
+@@ -615,6 +615,18 @@
+         if the kernel has no Landlock.
+       </para></listitem>
+     </varlistentry>
++    <varlistentry>
++      <term><option>--mask-proc</option></term>
++      <listitem><para>
++        Cover some files of the procfs that <option>--proc</option> mounts with
++        an empty one: <filename>cmdline</filename>,
++        <filename>config.gz</filename>, <filename>interrupts</filename>,
++        <filename>kallsyms</filename>, <filename>key-users</filename>,
++        <filename>keys</filename> and <filename>softirqs</filename>. They
++        describe the computer, its kernel and the keyrings, not the
++        sandbox. Does nothing without a pid namespace of its own.
++      </para></listitem>
++    </varlistentry>
+     <varlistentry>
+       <term><option>--as-pid-1</option></term>
+       <listitem><para>
+diff --git a/completions/bash/bwrap b/completions/bash/bwrap
+index 1b21a3a..2234386 100644
+--- a/completions/bash/bwrap
++++ b/completions/bash/bwrap
+@@ -44,6 +44,7 @@ _bwrap() {
+ 		--dev-bind
+ 		--close-dirs
+ 		--landlock
++		--mask-proc
+ 		--die-with-parent
+ 		--dir
+ 		--exec-label
+diff --git a/completions/zsh/_bwrap b/completions/zsh/_bwrap
+index 44854a1..2a37d1f 100644
+--- a/completions/zsh/_bwrap
++++ b/completions/zsh/_bwrap
+@@ -44,6 +44,7 @@ _bwrap_args=(
+     '--dev[Mount new dev on DEST]:mount point for /dev:_files -/'
+     "--close-dirs[Do not pass on open directories from outside the sandbox]"
+     "--landlock[Let COMMAND open only files that are in the sandbox]"
++    "--mask-proc[Empty the files in /proc that describe the computer]"
+     "--die-with-parent[Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.]"
+     '--disable-userns[Disable further use of user namespaces inside sandbox]'
+     '--exec-label[Exec label for the sandbox]:SELinux label:_selinux_contexts'
