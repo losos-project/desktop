@@ -1,6 +1,9 @@
 # The active-user count, and the choice screens it turns on.
 #
-# Once a day, and a few minutes into each login, every signed-in user's
+# Only for people who agreed to be counted, which nothing asks yet, so today
+# nobody is. The proxy does not count what older images still send either.
+#
+# Once a day, and a few minutes into each login, such a user's
 # systemd user manager sends the proxy's /ping two lines: an id and the
 # architecture. The id is SHA-256 of a random secret that never leaves the
 # user's home and the current month, so the proxy can count a user once per
@@ -40,9 +43,9 @@ let
       config="''${XDG_CONFIG_HOME:-$HOME/.config}"
       state="''${XDG_STATE_HOME:-$HOME/.local/state}"
 
-      # The Privacy page's switch. Off sends nothing and leaves the last
-      # policy where it is, so a screen already shown does not vanish.
-      if grep -Eqs '^[[:space:]]*privacy\.usage_ping[[:space:]]*=[[:space:]]*false[[:space:]]*$' \
+      # Nothing is sent before the person says yes. `usage_ping`, which older
+      # settings files hold, was on without asking and does not count as one.
+      if ! grep -Eqs '^[[:space:]]*privacy\.count_me[[:space:]]*=[[:space:]]*true[[:space:]]*$' \
           "$config/derisk/settings.conf"; then
         exit 0
       fi

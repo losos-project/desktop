@@ -3,7 +3,6 @@
 
 import type { Core } from "./core.ts";
 import type { Counts, Kept } from "./counts.ts";
-import type { Env } from "./env.ts";
 
 // A ping body is two short lines; anything much longer is not one.
 const PING_MAX = 512;
@@ -56,41 +55,11 @@ async function bounded(request: Request, max: number): Promise<string | null> {
   return new TextDecoder().decode(all);
 }
 
-// `id` keyed with the proxy's secret, when it has one: HyperLogLog hashes
-// with a public function, so an id could otherwise be chosen to count as
-// many; chosen through a key no one has, it cannot.
-async function keyed(secret: string | undefined, id: string): Promise<string> {
-  if (!secret) return id;
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(id)));
-  return Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// POST /ping: count the id, then answer with the policy. No address, header or
-// timestamp of the request is kept, only the HyperLogLogs, from which no id
-// can be read back.
-export async function ping(core: Core, env: Env, counts: Counts, request: Request): Promise<Response> {
+// POST /ping: answered, and counted for nobody: the systems that send it
+// never asked the person first. They get the policy they expect, with both
+// screens off, since an error would show them a failed service every day.
+export async function ping(core: Core, request: Request): Promise<Response> {
   const body = await bounded(request, PING_MAX);
   if (body === null) return json(413, '{"error":"too long"}');
-  // Cloudflare, in front of every Render service, names the request's
-  // country. Only the code goes on, to decide whether the EU's rules apply;
-  // the address does not.
-  const country = request.headers.get("cf-ipcountry") || "";
-  if (!country) console.warn("a ping without cf-ipcountry: it counts as from outside the EU");
-  const verdict = core.ping(`${today()}\n${country}\n${body}`);
-  if (!verdict.startsWith("count ")) {
-    return json(400, JSON.stringify({ error: verdict.slice("bad ".length) }));
-  }
-  const [, plainId, region, adds, reads] = verdict.split(" ");
-  const id = await keyed(env.PING_KEY, plainId);
-
-  counts.add(adds.split(","), id);
-  const [month, lastMonth, day, yesterday] = reads.split(",").map((key) => counts.size(key));
-  // The month and the day that just started have barely been counted, so each
-  // size is the larger of it and the one before.
-  const [monthly, daily] = [String(Math.max(month, lastMonth)), String(Math.max(day, yesterday))];
-  // Only the log has the EU's counts.
-  console.log(`active EU users: ${monthly} in a month, ${daily} in a day`);
-  const settings = [env.CHOICE_SCREENS || "auto", region, env.CHOICE_SCREENS_AT || "", env.CHOICE_SCREENS_DAILY_AT || ""];
-  return json(200, core.policy([...settings, monthly, daily].join("\n")));
+  return json(200, core.policy("off\nother\n\n\n0\n0"));
 }

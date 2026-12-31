@@ -54,7 +54,7 @@ export function handler(core: Core, env: Env, fetchImpl: Fetch = fetch, counts =
   return async function handle(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === "/ping") {
-      if (request.method === "POST") return ping(core, env, counts, request);
+      if (request.method === "POST") return ping(core, request);
       if (request.method === "GET") return totals(core, counts);
       return text(405, "GET or POST\n", "no-store");
     }

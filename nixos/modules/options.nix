@@ -39,9 +39,9 @@ in
         description = ''
           Where the ping goes: the proxy's `/ping` (proxy/). The flake sets
           it from LOSOS_PING_URL, or from LOSOS_PROXY_URL when only that is
-          set; with neither, nothing is sent and the choice screens stay hidden. A user turns
-          it off for themselves with Settings, Privacy, which writes
-          `privacy.usage_ping = false` (ping.nix).
+          set; with neither, nothing is sent and the choice screens stay
+          hidden. It is sent only for a user whose settings say
+          `privacy.count_me = true` (ping.nix), which nothing sets yet.
         '';
       };
     };

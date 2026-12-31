@@ -2,7 +2,6 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { Counts } from "../lib/counts.ts";
 import { handler, type Handler } from "../lib/handler.ts";
 import { listener } from "../lib/listener.ts";
 import { BLOBS, D3, ID, core, env, registry } from "./fakes.ts";
@@ -14,17 +13,15 @@ async function serve(t: TestContext, handle: Handler): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-test("a ping's body reaches the count", async (t) => {
-  const counts = new Counts();
-  const at = await serve(t, handler(core, env, registry(), counts));
+test("a ping is answered", async (t) => {
+  const at = await serve(t, handler(core, env, registry()));
   const response = await fetch(`${at}/ping`, {
     method: "POST",
     body: `id=${ID}\narch=x86_64\n`,
     headers: { "cf-ipcountry": "SK" },
   });
   assert.equal(response.status, 200);
-  assert.equal(((await response.json()) as { region: string }).region, "eu");
-  assert.equal(counts.size(`actives:${new Date().toISOString().slice(0, 7)}:eu`), 1);
+  assert.equal(((await response.json()) as { region: string }).region, "other");
 });
 
 test("a body that is too long is refused", async (t) => {
