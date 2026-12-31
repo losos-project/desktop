@@ -1,13 +1,14 @@
-# Skydive
+# Enhanced Assistance
 
-Skydive is an agent that works in the apps you have open. It looks at the
-screen, then clicks, types and scrolls, or draws on the screen to show you how
-to do it yourself. Its models run on the computer.
+Enhanced Assistance is an agent that works in the apps you have open. It looks
+at the screen, then clicks, types and scrolls, or draws on the screen to show
+you how to do it yourself. Its models run on the computer.
 
 Press **Super+Shift+Space** to open it. A blue frame goes around the screen and
 a pill appears at the bottom. Type what you want into the pill and press Enter,
-or press **Mic** and say it. The pill tells you what Skydive is doing. Its own
-pointer, labelled Skydive, shows where it is working.
+or press **Mic** and say it. The pill tells you what Enhanced Assistance is
+doing. Its own pointer, labelled Enhanced Assistance, shows where it is
+working.
 
 - **Act** and **Guide** switch between the two ways to work. In Guide mode it
   can't click or type. It circles things and writes what to do beside them.
@@ -21,9 +22,9 @@ pointer, labelled Skydive, shows where it is working.
 
 ## When you step in
 
-Move the mouse, click or type, and Skydive waits. It goes on once you have done
-nothing for a second and a half. If the thing it was about to press is gone or
-has changed by then, it looks at the screen again instead.
+Move the mouse, click or type, and Enhanced Assistance waits. It goes on once
+you have done nothing for a second and a half. If the thing it was about to
+press is gone or has changed by then, it looks at the screen again instead.
 
 Before it sends a message, buys something or deletes something, it asks in the
 pill. **Allow** lets it do that one thing. **Skip** tells it no, and it goes on
@@ -53,8 +54,8 @@ then ends the agent's process, even in the middle of a thought, and refuses any
 input still on its way from it. Only a real keyboard and mouse count for this,
 so the agent can neither press Stop nor prevent it.
 
-Locking the screen stops Skydive too, and its microphone with it. The shortcut
-does nothing until you unlock.
+Locking the screen stops Enhanced Assistance too, and its microphone with it.
+The shortcut does nothing until you unlock.
 
 ## The models
 
@@ -65,9 +66,9 @@ it, and the pill shows how far that is. The other accounts on the computer can a
 the same model, but [can't change it or stand in for it](assistant.md#who-can-reach-it).
 
 Of five small models tried on derisk's own apps, it was the best at pressing
-the right button. Without a GPU it is slow: a 4-core cloud machine needed
-about a minute for each look at the screen. Ollama uses the GPU when there is
-one. If the model answers within five seconds, Skydive also shows it small
+the right button. Without a GPU it is slow: a 4-core cloud machine needed about
+a minute for each look at the screen. Ollama uses the GPU when there is one. If
+the model answers within five seconds, Enhanced Assistance also shows it small
 pictures of the last few seconds, so it can follow what moves.
 
 Speech goes to Whisper's `base.en` model in
@@ -80,16 +81,16 @@ systemd holds its address whether it runs or not.
 
 ## Using another server
 
-These options are in `nixos/modules/skydive.nix`:
+These options are in `nixos/modules/enhanced-assistance.nix`:
 
 | Option | What |
 | --- | --- |
-| `losos.skydive.enable` | Whether the image has what Skydive needs |
-| `losos.skydive.inference.model` | The model's name in Ollama |
-| `losos.skydive.inference.localUrl` | The model server on this computer |
-| `losos.skydive.inference.boxUrl` | A LosOS box to use instead when it answers, such as `https://losos-box.local/v1` |
-| `losos.skydive.voice.enable` | Whether Whisper runs on this computer |
-| `losos.skydive.voice.sttUrl` | Where speech is sent |
+| `losos.enhancedAssistance.enable` | Whether the image has what Enhanced Assistance needs |
+| `losos.enhancedAssistance.inference.model` | The model's name in Ollama |
+| `losos.enhancedAssistance.inference.localUrl` | The model server on this computer |
+| `losos.enhancedAssistance.inference.boxUrl` | A LosOS box to use instead when it answers, such as `https://losos-box.local/v1` |
+| `losos.enhancedAssistance.voice.enable` | Whether Whisper runs on this computer |
+| `losos.enhancedAssistance.voice.sttUrl` | Where speech is sent |
 
 Every address has to be on this computer or on the local network. The agent
 refuses any other, since a server sees your whole screen.
@@ -99,9 +100,9 @@ nothing is sent, and the pill says so. Ollama and whisper.cpp only speak HTTP,
 so the box needs a web server with a certificate in front of them. If you made
 that certificate yourself, add its authority to
 `security.pki.certificateFiles`. While the certificate isn't trusted, the box
-counts as not answering and Skydive uses the model on this computer. The agent's
-log says why. If the model server on this computer doesn't answer, Skydive says
-so and tries no other port.
+counts as not answering and Enhanced Assistance uses the model on this
+computer. The agent's log says why. If the model server on this computer
+doesn't answer, Enhanced Assistance says so and tries no other port.
 
 Before a screenshot leaves derisk, the secrets found in it are
 [blacked out](screenshots.md). For a model on another computer, the same secrets
@@ -113,5 +114,5 @@ Screenshots turns both off.
 | Path | What |
 | --- | --- |
 | `ollama.service` | Runs the model, behind `ollama-front.service` on `127.0.0.1:11434` |
-| `skydive-whisper.socket` | Listens on `127.0.0.1:8178` for speech |
-| `skydive-whisper-server.service` | whisper.cpp, while it is needed |
+| `enhanced-assistance-whisper.socket` | Listens on `127.0.0.1:8178` for speech |
+| `enhanced-assistance-whisper-server.service` | whisper.cpp, while it is needed |

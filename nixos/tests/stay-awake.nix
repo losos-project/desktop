@@ -4,7 +4,7 @@
 #
 # derisk suspends after a minute here, and the suspend itself is written down
 # instead: a machine in a test has nobody to wake it. cage stands in for a
-# seat and a login, as in skydive.nix.
+# seat and a login, as in enhanced-assistance.nix.
 { lib, ... }:
 
 {

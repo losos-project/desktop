@@ -100,12 +100,12 @@ pointer over the apps then took 0.7 cores of the machine instead of 1.3.
 
 ## The desktop never takes the card
 
-No setting moves the desktop to the graphics card. What derisk draws of its
-own is all drawn on the processor: the windows' frames, the bar, the overview,
-Skydive, the dialogs, and the login, lock and setup screens. Those that are
-programs of their own start with the variables that name Mesa's software
-drivers. Those that the compositor draws load Mesa's lavapipe before the first
-of them appears.
+No setting moves the desktop to the graphics card. What derisk draws of its own
+is all drawn on the processor: the windows' frames, the bar, the overview,
+Enhanced Assistance, the dialogs, and the login, lock and setup screens. Those
+that are programs of their own start with the variables that name Mesa's
+software drivers. Those that the compositor draws load Mesa's lavapipe before
+the first of them appears.
 
 If Mesa has no llvmpipe, or the card's display will not take what it draws,
 the compositor logs why and draws on the card itself. The log says what drew:
