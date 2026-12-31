@@ -195,6 +195,10 @@ jobs:
       # install as an issue (docs/installer.md); unset, it offers no report.
       LOSOS_REPORT_CLIENT_ID: ${{ vars.LOSOS_REPORT_CLIENT_ID }}
     steps:
+      # GitHub does not say when a job started, so the job notes it itself.
+      - &note-start
+        name: Note the start time
+        run: date +%s > "$RUNNER_TEMP/job-started"
       # derisk and mcsapi are flake inputs (flake.nix) the flake fetches
       # from the revisions flake.lock pins, so a plain checkout carries
       # everything the build reads. Both are public, so
@@ -319,6 +323,24 @@ jobs:
           path: ${{ env.CI_TEMP }}/prebuilt/
           if-no-files-found: error
           retention-days: 1
+
+      # The box of the `losos-box` VM test runs LosOS's own programs, built
+      # with LosOS's nixpkgs. The release needs none of them and no cache had
+      # them, so every run compiled them in the VM tests' job, for 40 to 70
+      # minutes. Main compiles them here when they change and puts them in the
+      # cache. After the handover, as only the VM tests use them. The last 40
+      # minutes are the push's. Failing is only a warning here: the test then
+      # says that its machine did not build.
+      - name: Build the box's programs for the VM tests
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          box=.#checks.x86_64-linux.losos-box
+          left=$(($(cat "$RUNNER_TEMP/job-started") + (355 - 40) * 60 - $(date +%s)))
+          [ "$left" -gt 0 ] || exit 0
+          timeout --signal=INT "$left" nix build --impure -L --keep-going --no-link --max-jobs 1 \
+            "$box.losos-ctl" "$box.losos-db" "$box.losos-plugins" \
+            || echo "::warning::The box's programs are not all built, so the VM tests compile what is missing."
+      - *cache-push
 
   # The flake, built and checked. From an empty cache
   # the whole OS is thousands of derivations, far more than one runner's six
@@ -605,16 +627,17 @@ jobs:
   # back.
   #
   # They were `flake`'s last step and got what it left of its time and disk:
-  # over half of them never ran, and the release waited for the rest. Two
-  # runners take half the list each, in alphabetical order, so the boot tests,
-  # and the installer tests, share the images they start from.
+  # over half of them never ran, and the release waited for the rest. Three
+  # runners take a third of the list each, in alphabetical order, so the boot
+  # tests, and most installer tests, share the images they start from. With two
+  # runners, a slow one did not get to the last dozen tests in its six hours.
   vm-tests:
     strategy:
       fail-fast: false
       matrix:
-        half: [0, 1]
+        part: [0, 1, 2]
     concurrency:
-      group: ci-build-vm-tests-${{ matrix.half }}-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
+      group: ci-build-vm-tests-${{ matrix.part }}-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     needs: [changes, prebuild]
     if: needs.changes.outputs.image == 'true'
@@ -625,30 +648,28 @@ jobs:
       contents: read
     env: *nix-env
     steps:
-      # GitHub does not say when a job started, so the job notes it itself.
-      - name: Note the start time
-        run: date +%s > "$RUNNER_TEMP/job-started"
+      - *note-start
       - *checkout
       - *setup-nix
       - *evaluate
       - *download-prebuilt
       - *import-prebuilt
       - *note-prebuilt
-      - name: Pick this runner's half of the tests
-        id: half
+      - name: Pick this runner's part of the tests
+        id: part
         env:
-          HALF: ${{ matrix.half }}
+          PART: ${{ matrix.part }}
           SYSTEM: x86_64-linux
         run: |
           tools/ci-list-checks
           # `start` runs these two.
           sed -i -E '/^start(-bios)?$/d' vm-tests.txt
-          split -n l/2 -d vm-tests.txt half.
-          mv "half.0$HALF" vm-tests.txt
+          split -n l/3 -d vm-tests.txt part.
+          mv "part.0$PART" vm-tests.txt
           cat vm-tests.txt
           split -n l/8 -d vm-tests.txt vm-tests.txt.
       # In slices, a step apiece, with the results so far uploaded after each.
-      # On 24 December 2026 GitHub lost the runner of the first half inside one
+      # On 24 December 2026 GitHub lost the runner of the first part inside one
       # long step. No log was kept, so nothing said which test was on or
       # whether memory or disk was short. GitHub does keep the time each step
       # started and what was uploaded. A slice with a test that was not tried
@@ -657,53 +678,53 @@ jobs:
       # The tests end with 20 minutes to spare, so that the last slices can
       # still say which had no turn before the job runs out of time.
       - name: Boot the VM tests (1 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: &vm-env
           JOB_MINUTES: *vm-minutes
           SYSTEM: x86_64-linux
         run: tools/ci-vm-tests 00
       - &save-vm-results
         name: Save the VM test results so far
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vm-results-${{ matrix.half }}
+          name: vm-results-${{ matrix.part }}
           path: ${{ env.CI_TEMP }}/vm-results/
           overwrite: true
           retention-days: 7
       - name: Boot the VM tests (2 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: *vm-env
         run: tools/ci-vm-tests 01
       - *save-vm-results
       - name: Boot the VM tests (3 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: *vm-env
         run: tools/ci-vm-tests 02
       - *save-vm-results
       - name: Boot the VM tests (4 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: *vm-env
         run: tools/ci-vm-tests 03
       - *save-vm-results
       - name: Boot the VM tests (5 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: *vm-env
         run: tools/ci-vm-tests 04
       - *save-vm-results
       - name: Boot the VM tests (6 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: *vm-env
         run: tools/ci-vm-tests 05
       - *save-vm-results
       - name: Boot the VM tests (7 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: *vm-env
         run: tools/ci-vm-tests 06
       - *save-vm-results
       - name: Boot the VM tests (8 of 8)
-        if: ${{ !cancelled() && steps.half.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.part.outcome == 'success' }}
         env: *vm-env
         run: tools/ci-vm-tests 07
       - *save-vm-results
