@@ -171,6 +171,14 @@ own = f"{home}/.var/app/org.losos.Probe/data"
 package = machine.succeed("readlink -f /run/current-system/sw/bin/losos-packages").strip()
 inside = f"flatpak run --filesystem=/nix/store:ro --command={package} org.losos.Probe open"
 
+with subtest("the same app from a store takes its place"):
+    # An app from a file opens in a container, which no open file can leave, so
+    # it can't ask (docs/app-machines.md; losos-app-machine's own tests).
+    store = "flatpak install --user --noninteractive -y --reinstall probe org.losos.Probe"
+    machine.succeed(as_alice(store))
+    origin = machine.succeed(as_alice("flatpak info --user --show-origin org.losos.Probe"))
+    assert origin.strip() == "probe", origin
+
 with subtest("an app in the sandbox asks, is named, and has one question at a time"):
     machine.succeed(as_alice(f"mkdir -p {own}; cp {samples}/notes.apk {own}/"))
     begin(0)
