@@ -86,8 +86,10 @@ let
   names = map (m: (lib.importTOML (../.. + "/${m}/Cargo.toml")).package.name) part.members;
   others = [
     "app-server-core"
+    "app-support-common"
     "app-windows-entries"
     "app-windows-ffmpeg"
+    "app-windows-machine"
     "app-windows-protocol"
     "losos-asking"
     "losos-device-calls"

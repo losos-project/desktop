@@ -9,6 +9,8 @@ pub enum System {
     Ipados,
     Tvos,
     Macos,
+    Ubuntu,
+    Fedora,
     /// Not a machine: Flatpak's sandbox on this system.
     Flatpak,
 }
@@ -22,6 +24,8 @@ impl System {
             Self::Ipados => "iPadOS",
             Self::Tvos => "tvOS",
             Self::Macos => "macOS",
+            Self::Ubuntu => "Ubuntu",
+            Self::Fedora => "Fedora",
             Self::Flatpak => "Flatpak",
         }
     }
@@ -35,6 +39,8 @@ impl System {
             Self::Ipados => "ipados-app-support",
             Self::Tvos => "tvos-app-support",
             Self::Macos => "macos-app-support",
+            Self::Ubuntu => "ubuntu-app-support",
+            Self::Fedora => "fedora-app-support",
             Self::Flatpak => "flatpak",
         }
     }
@@ -43,6 +49,12 @@ impl System {
     /// click would.
     pub const fn installs(self) -> bool {
         !matches!(self, Self::Windows | Self::Macos)
+    }
+
+    /// Whether what is installed there stays closed: its apps are in the app
+    /// grid, as this desktop's own are.
+    pub const fn lists_apps(self) -> bool {
+        matches!(self, Self::Ubuntu | Self::Fedora | Self::Flatpak)
     }
 
     /// The question about a package called `name`.
@@ -67,6 +79,8 @@ impl System {
             Self::Ipados => "It stays in iPadOS, which can't see your files.",
             Self::Tvos => "It stays in tvOS, which can't see your files.",
             Self::Macos => "It stays in macOS, which can't see your files.",
+            Self::Ubuntu => "It stays in Ubuntu, which can't see your files.",
+            Self::Fedora => "It stays in Fedora, which can't see your files.",
             Self::Flatpak => "It runs in a sandbox, which asks you before it opens your folders.",
         }
     }
@@ -93,6 +107,10 @@ impl System {
             Self::Macos => {
                 "macOS is not set up yet. That takes most of an hour and some steps of yours, \
                  and then this opens."
+            }
+            Self::Ubuntu | Self::Fedora => {
+                "The system is not set up yet. That downloads about 1 GB, and then this is \
+                 installed."
             }
             Self::Flatpak => "",
         }

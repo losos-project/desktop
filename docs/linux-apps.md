@@ -1,0 +1,116 @@
+# Ubuntu and Fedora app support
+
+App support runs Ubuntu's and Fedora's apps on this desktop, each in a window
+of its own. Ubuntu and Fedora are apps in the app grid, `org.derisk.ubuntu`
+and `org.derisk.fedora`, and each is a virtual machine that belongs to the
+person who sets it up. You can have one, both or neither.
+
+Use it for an app that comes as a `.deb` or an `.rpm`, or that only `apt` or
+`dnf` has. The [Store](store.md)'s Flatpak apps need none of this.
+
+| App | System | Download | Space it needs to set up |
+| --- | ------ | -------- | ------------------------ |
+| Ubuntu | Ubuntu 26.04 LTS | 846 MB, then about 100 MB of packages | 8 GB |
+| Fedora | Fedora 45 | 607 MB, then about 100 MB of packages | 8 GB |
+
+## The first time
+
+Opening Ubuntu for the first time sets it up. That starts the person's own unit,
+`linux-system-setup@ubuntu`, through `ubuntu-app-support setup`. The unit goes
+on while no window is open, and keeps the PC awake:
+
+1. It checks that there is room.
+2. It downloads the system's own image for virtual machines from its makers,
+   and checks it against the checksum in `src/linux-systems/src/image.rs`. A
+   download that was cut off goes on where it stopped.
+3. It makes the machine's disk of it, in `~/.local/share/ubuntu-app-support`.
+   The disk can grow to 64 GB, and takes up what is used.
+4. It starts the machine, which installs what an image for servers doesn't
+   have: a terminal, fonts, icons, OpenGL and Vulkan. They come from Ubuntu's
+   or Fedora's own servers.
+
+It is over when the machine says which apps it has.
+
+## Every time after
+
+An app opens from the app grid, and the machine starts by itself if it is off.
+**Stop** shuts it down properly, and so does logging out. **Open terminal**
+opens a terminal in the machine, where you are the user `user` and `sudo` asks
+for no password.
+
+To install an app, open its `.deb` or `.rpm` in Files ([Packages](packages.md)),
+or type it in the terminal:
+
+```sh
+sudo apt install gimp      # Ubuntu
+sudo dnf install gimp      # Fedora
+```
+
+It is in the app grid within half a minute. An app that only runs in a
+terminal is not in the grid. Both systems install their own security updates
+while they are on. A new version of Ubuntu or Fedora is yours to move to, as
+on any PC.
+
+To start over, press **Stop** and remove `~/.local/share/ubuntu-app-support`.
+That removes every app and file in the machine.
+
+## What an app can reach
+
+The app runs in the machine, with a disk of its own. It sees none of your
+files, and none of your other apps. It reaches:
+
+- the internet, through [passt](https://passt.top), as your own apps do. It
+  can't reach this computer's own services on `127.0.0.1`,
+- the screen, for its own windows, as a sandboxed app: the compositor keeps it
+  from the screen, the clipboard's history and other apps' windows,
+- the sound server for sandboxed apps ([App machines](app-machines.md)), for the
+  speakers and the microphone,
+- the graphics card, as a virtual one. Switch that off in **Settings >
+  Graphics card**,
+- LosOS's own programs in `/nix/store`, which it can read and not change. There
+  are no secrets in there.
+
+An app can become root in the machine, and so can change every other app in
+there. The machine is the boundary, not the app.
+
+## How it works
+
+`linux-systems` (`src/linux-systems`) is the program behind both commands. The
+unit `linux-system@ubuntu` (`nixos/modules/linux-systems.nix`) is the machine:
+the person's own QEMU, with KVM where the PC has it, half of the PC's memory up
+to 8 GB, and half of its processors up to 8. Memory that the machine doesn't
+use goes back to the PC.
+
+The machine gets a CD, `nixos/pkgs/linux-systems/seed.nix`. The first time,
+cloud-init, which both images have, reads from it that it is to make the user
+and a unit, `losos-apps`. At every start that unit runs two scripts from the
+CD: `prepare` installs what is missing, and `serve` starts `linux-app-server`.
+That program is in LosOS's `/nix/store`, so the machine always has the one that
+fits this LosOS and nothing in it needs an update of ours.
+
+`linux-app-server` listens on the machine's vsock, a connection that only the
+person's own programs have the other end of. It speaks
+[app windows' messages](app-windows.md#the-protocol):
+
+- It lists the apps from their desktop entries, with their icons. LosOS writes
+  them into the app grid as `ubuntu.<id>.desktop`.
+- It starts an app under [waypipe](https://gitlab.freedesktop.org/mstoeckl/waypipe),
+  which carries its Wayland windows to this desktop. Nothing is filmed or
+  encoded: the compositor here draws them as it does any app's. An app for X11
+  gets an `xwayland-satellite` of its own.
+- It installs a package it is handed, with `apt-get` or `dnf`, and says why if
+  that fails.
+
+PureDarwin's apps come the same way ([macOS](macos-apps.md#its-apps-windows)),
+and both use `src/app-windows/machine`.
+
+`journalctl --user -u linux-system@ubuntu` has what the machine printed as it
+started.
+
+## Testing
+
+`nixos/tests/linux-systems.nix` sets Ubuntu up, starts and stops it with
+stand-ins for its download, systemd and QEMU, and checks what QEMU is told.
+`nixos/tests/packages.nix` opens a `.deb` and an `.rpm` as Files does. Neither
+starts a real Ubuntu or Fedora: that takes both downloads, which the tests'
+sandbox doesn't allow.

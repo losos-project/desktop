@@ -1,49 +1,94 @@
 #!/usr/bin/env bash
-# Move the Ubuntu cloud image `losos-gaming create --linux` downloads to
-# Canonical's newest dated release, and write the SHA-256 Canonical lists for
-# it. Canonical drops old dated releases, so the pinned URL goes stale and
-# machine creation fails on a 404 until someone repins it
-# (src/losos-gaming/src/linux.rs, docs/trust.md, "Keeping the pins current").
+# Move the Linux images that LosOS downloads to their makers' newest: Ubuntu's
+# for `losos-gaming create --linux` (src/losos-gaming/src/linux.rs) and for
+# Ubuntu app support, and Fedora's for its own (src/linux-systems/src/image.rs).
+# Canonical drops old dated releases, and Fedora old versions, so a pinned URL
+# goes stale and a setup fails on a 404 until someone repins it
+# (docs/trust.md, "Keeping the pins current").
 #
 #   tools/refresh-linux-image
 #
-# The release series (26.04) and the image name stay as the pin has them;
-# only the dated directory and the hash move, and only forward. The hash is
-# the one in that release's own SHA256SUMS, so nothing is downloaded but two
-# small text files. CLOUD_IMAGES_URL (default https://cloud-images.ubuntu.com)
-# replaces the host, for a mirror or a test. Prints what it rewrote.
+# Ubuntu's series (26.04) stays as the pin has it, and only the dated directory
+# moves. Fedora moves to its newest version. Pins only move forward, and the
+# hash is the one in the release's own list, so nothing is downloaded but
+# small text files. CLOUD_IMAGES_URL and FEDORA_URL replace the hosts, for a
+# mirror or a test. Prints what it rewrote.
 set -euo pipefail
 
 [ $# = 0 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
 cd "$(git rev-parse --show-toplevel)"
 
-file=src/losos-gaming/src/linux.rs
-host=${CLOUD_IMAGES_URL:-https://cloud-images.ubuntu.com}
+gaming=src/losos-gaming/src/linux.rs
+systems=src/linux-systems/src/image.rs
+ubuntu=${CLOUD_IMAGES_URL:-https://cloud-images.ubuntu.com}
+fedora=${FEDORA_URL:-https://dl.fedoraproject.org/pub/fedora/linux}
 
-url=$(sed -n 's|^pub const IMAGE_URL: &str = "\(.*\)";$|\1|p' "$file")
-pattern='^https://[^/]+/releases/([0-9.]+)/release-([0-9.]+)/(.+\.img)$'
-[[ $url =~ $pattern ]] || { echo "::error::$file: IMAGE_URL is not a dated release image: $url" >&2; exit 1; }
-series=${BASH_REMATCH[1]} pinned=${BASH_REMATCH[2]} image=${BASH_REMATCH[3]}
+fail() { echo "::error::$1" >&2; exit 1; }
+get() { curl -sSfL --proto '=https,http' "$@"; }
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$2" ]; }
+sha256() { [[ $1 =~ ^[0-9a-f]{64}$ ]]; }
+
+# The url: line of SYSTEM in image.rs.
+pinned() { sed -n "/System::$1 => Self {/,/}/ s|^ *url: \"\(.*\)\",\$|\1|p" "$systems"; }
+
+# repin SYSTEM URL BYTES SHA256
+repin() {
+  local bytes
+  bytes=$(printf '%s' "$3" | rev | sed 's/.../&_/g; s/_$//' | rev)
+  sed -i "/System::$1 => Self {/,/}/ {
+    s|url: \".*\"|url: \"$2\"|
+    s|bytes: [0-9_]*|bytes: $bytes|
+    s|sha256: \".*\"|sha256: \"$4\"|
+  }" "$systems"
+  grep -qF "\"$2\"" "$systems" && grep -qF "\"$4\"" "$systems" || fail "$systems: $1 was not rewritten"
+  echo "$systems: $1 -> $2 ($4)"
+}
 
 # Dated release directories are named release-YYYYMMDD, with a .N suffix when
 # Canonical respins a day; `release` and `release-<series>` links are skipped.
-newest=$(curl -sSfL --proto '=https,http' "$host/releases/$series/" |
-  grep -oE 'release-[0-9]{8}(\.[0-9]+)?' | sed 's/^release-//' | sort -uV | tail -n 1)
-[ -n "$newest" ] || { echo "::error::No dated release of $series at $host" >&2; exit 1; }
+pattern='/releases/([0-9.]+)/release-([0-9.]+)/([^/]+\.img)$'
+refresh_ubuntu() { # FILE URL
+  [[ $2 =~ $pattern ]] || fail "$1: not a dated release image: $2"
+  local series=${BASH_REMATCH[1]} pinned=${BASH_REMATCH[2]} image=${BASH_REMATCH[3]} newest sum bytes
+  newest=$(get "$ubuntu/releases/$series/" | grep -oE 'release-[0-9]{8}(\.[0-9]+)?' |
+    sed 's/^release-//' | sort -uV | tail -n 1)
+  [ -n "$newest" ] || fail "No dated release of $series at $ubuntu"
+  newer "$pinned" "$newest" || { echo "$1: Ubuntu $series is at release-$pinned, the newest."; return; }
+  local folder=$ubuntu/releases/$series/release-$newest
+  sum=$(get "$folder/SHA256SUMS" | awk -v name="$image" '$2 == name || $2 == "*" name { print $1 }')
+  sha256 "$sum" || fail "release-$newest lists no SHA-256 for $image"
+  if [ "$1" = "$systems" ]; then
+    bytes=$(get --head "$folder/$image" | tr -d '\r' | awk 'tolower($1) == "content-length:" { n = $2 } END { print n }')
+    repin Ubuntu "${2/release-$pinned/release-$newest}" "${bytes:?}" "$sum"
+    return
+  fi
+  sed -i \
+    -e "s|^\(pub const IMAGE_URL: &str = \".*/release-\)$pinned/|\1$newest/|" \
+    -e "s|^\(pub const IMAGE_SHA256: &str = \)\".*\";|\1\"$sum\";|" \
+    "$1"
+  grep -qF "release-$newest/" "$1" && grep -qF "\"$sum\"" "$1" || fail "$1: the pin was not rewritten"
+  echo "$1: Ubuntu $series image release-$pinned -> release-$newest ($sum)"
+}
 
-if [ "$(printf '%s\n%s\n' "$pinned" "$newest" | sort -V | tail -n 1)" = "$pinned" ]; then
-  echo "Ubuntu $series image is at release-$pinned, the newest."
-  exit 0
-fi
+# A version that is still to come has a directory, too, before its image.
+refresh_fedora() {
+  local url pinned newest folder list image bytes sum
+  url=$(pinned Fedora)
+  [[ $url =~ /releases/([0-9]+)/Cloud/ ]] || fail "$systems: not a Fedora release: $url"
+  pinned=${BASH_REMATCH[1]}
+  newest=$(get "$fedora/releases/" | grep -oE 'href="[0-9]+/"' | tr -dc '0-9\n' | sort -n | tail -n 1)
+  newer "$pinned" "${newest:-$pinned}" || { echo "$systems: Fedora is at $pinned, the newest."; return; }
+  folder=releases/$newest/Cloud/x86_64/images
+  list=$(get "$fedora/$folder/" | grep -oE "Fedora-Cloud-$newest-[0-9.]+-x86_64-CHECKSUM" | head -n 1) ||
+    { echo "$systems: Fedora $newest has no cloud image yet."; return; }
+  list=$(get "$fedora/$folder/$list")
+  image=$(grep -oE "Fedora-Cloud-Base-Generic-$newest-[0-9.]+\.x86_64\.qcow2" <<< "$list" | head -n 1)
+  bytes=$(awk -v name="$image:" '$2 == name { print $3 }' <<< "$list")
+  sum=$(awk -v name="($image)" '$1 == "SHA256" && $2 == name { print $4 }' <<< "$list")
+  sha256 "$sum" || fail "Fedora $newest lists no SHA-256 for its image"
+  repin Fedora "https://download.fedoraproject.org/pub/fedora/linux/$folder/$image" "${bytes:?}" "$sum"
+}
 
-sum=$(curl -sSfL --proto '=https,http' "$host/releases/$series/release-$newest/SHA256SUMS" |
-  awk -v name="$image" '$2 == name || $2 == "*" name { print $1 }')
-[[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "::error::release-$newest lists no SHA-256 for $image" >&2; exit 1; }
-
-sed -i \
-  -e "s|^\(pub const IMAGE_URL: &str = \".*/release-\)$pinned/|\1$newest/|" \
-  -e "s|^\(pub const IMAGE_SHA256: &str = \)\".*\";|\1\"$sum\";|" \
-  "$file"
-grep -qF "release-$newest/" "$file" && grep -qF "\"$sum\"" "$file" ||
-  { echo "::error::$file: the pin was not rewritten" >&2; exit 1; }
-echo "$file: Ubuntu $series image release-$pinned -> release-$newest ($sum)"
+refresh_ubuntu "$gaming" "$(sed -n 's|^pub const IMAGE_URL: &str = "\(.*\)";$|\1|p' "$gaming")"
+refresh_ubuntu "$systems" "$(pinned Ubuntu)"
+refresh_fedora

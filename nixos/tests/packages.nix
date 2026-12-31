@@ -2,11 +2,11 @@
 # package is told by what is in it and goes to its own system, once the person
 # says yes, and an app in Flatpak's sandbox can ask for that and is named.
 #
-# Windows, Android and macOS are stand-ins that write down what they are told
-# (packages/guest.sh). iOS is the image's own app support, with a program of
-# our own in Apple's place (apple-systems.nix). Flatpak is itself. A stand-in
-# for the portal backend answers (folder-answers.py), because the portal
-# machine needs KVM.
+# Windows, Android, macOS, Ubuntu and Fedora are stand-ins that write down what
+# they are told (packages/guest.sh). iOS is the image's own app support, with a
+# program of our own in Apple's place (apple-systems.nix). Flatpak is itself. A
+# stand-in for the portal backend answers (folder-answers.py), because the
+# portal machine needs KVM.
 {
   name = "losos-desktop-packages";
 
@@ -59,6 +59,8 @@
             "windows"
             "android"
             "macos"
+            "ubuntu"
+            "fedora"
           ];
       systemd.user.services = {
         folder-answers = standIn "${./folder-answers.py} /home/alice/desk";

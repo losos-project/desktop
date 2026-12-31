@@ -1,0 +1,17 @@
+[package]
+name = "app-windows-machine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+app-server-core = { path = "../server-core" }
+app-windows-entries = { path = "../entries" }
+app-windows-protocol = { path = "../protocol" }
+# The guest's listening end; it knows Darwin's sockets as well as Linux's.
+vsock = "0.5.4"
+
+[package.metadata.losos]
+std = "It talks over sockets, starts programs and reads files."
+
+[lints]
+workspace = true

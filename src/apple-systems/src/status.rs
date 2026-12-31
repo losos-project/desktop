@@ -2,7 +2,7 @@
 
 use std::{fs, os::unix::net::UnixStream};
 
-use serde::Serialize;
+use app_support_common::status::{State, Status};
 
 use crate::{
     firmware::Firmware,
@@ -13,36 +13,9 @@ use crate::{
     unit::{State as UnitState, Unit},
 };
 
-/// Where a system is.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum State {
-    New,
-    SettingUp,
-    Failed,
-    Off,
-    Starting,
-    Running,
-}
-
-/// The status, printed as a line of JSON.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Status {
-    state: State,
-    detail: String,
-    /// How far the step under way is, from 0 to 100, when that is known.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    percent: Option<f64>,
-    /// The setup's step under way, in `steps`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    step: Option<usize>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    steps: Vec<String>,
-}
-
 /// Everything a status is told from.
 #[derive(Clone, Debug)]
-struct Seen {
+pub struct Seen {
     setup: UnitState,
     running: UnitState,
     is_set_up: bool,
@@ -55,11 +28,12 @@ struct Seen {
     problem: Option<String>,
 }
 
-impl Status {
+impl Seen {
+    /// What there is to see of a system now.
     pub fn of(system: System) -> Self {
         let places = Places::of(system);
         let unpacked = || fs::read_to_string(places.progress()).ok()?.parse().ok();
-        Seen {
+        Self {
             setup: Unit::Setup.state(system),
             running: Unit::System.state(system),
             is_set_up: places.is_set_up(),
@@ -69,26 +43,9 @@ impl Status {
             unpacked: unpacked(),
             problem: places.problem(),
         }
-        .status(system)
     }
 
-    fn new(state: State, detail: impl Into<String>) -> Self {
-        Self {
-            state,
-            detail: detail.into(),
-            percent: None,
-            step: None,
-            steps: Vec::new(),
-        }
-    }
-
-    pub fn json(&self) -> String {
-        serde_json::to_string(self).unwrap_or_default()
-    }
-}
-
-impl Seen {
-    fn status(self, system: System) -> Status {
+    pub fn status(self, system: System) -> Status {
         let name = system.name();
         match (self.setup, self.running) {
             (UnitState::Active, _) if !self.is_set_up => self.setting_up(system),
@@ -132,12 +89,8 @@ impl Seen {
             );
             (0, detail, Some(have.percent_of(Size::of(whole))))
         };
-        Status {
-            percent,
-            step: Some(step),
-            steps: vec![format!("Download {name}"), "Unpack it".to_owned()],
-            ..Status::new(State::SettingUp, detail)
-        }
+        let steps = vec![format!("Download {name}"), "Unpack it".to_owned()];
+        Status::new(State::SettingUp, detail).at(step, steps, percent)
     }
 }
 
