@@ -83,7 +83,7 @@
 
 
     def wait_until_it_draws(system):
-        log = f"journalctl --user-unit apple-system@{system}.service _UID=1000"
+        log = f"journalctl _SYSTEMD_USER_UNIT=apple-system@{system}.service _UID=1000"
         machine.wait_until_succeeds(f"{log} | grep -q 'test program: drawing'", timeout=300)
         return log
 
