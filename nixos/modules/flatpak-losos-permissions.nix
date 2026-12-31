@@ -25,7 +25,6 @@ let
   everything = folders "host;xdg-run/derisk;${systems}";
   # The files of other systems, which Router opens (router.nix).
   systems = "xdg-run/losos-router;";
-  home = folders "home;xdg-run/derisk;";
   # Which machines there are and run, and their screens.
   keeper = "/var/lib/losos-machine-definitions:ro;/run/losos-machines:ro;/run/losos-machine-screens;";
   machines = folders "home;xdg-run/derisk;${keeper}" // programs;
@@ -41,7 +40,8 @@ let
     files = folders "host;xdg-run/derisk;${systems}/run/losos-files-drives:ro;" // programs;
     inherit machines;
     monitor = folders look;
-    settings = home // programs;
+    # And the keys of the remotes, to give a person one for themselves.
+    settings = folders "home;xdg-run/derisk;/var/lib/flatpak:ro;" // programs;
     # A package that it opens can be anywhere.
     store = folders "host:ro;/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
     terminal = everything // programs;
