@@ -34,13 +34,22 @@ let
       e2fsprogs
       gawk
       gnused
-      systemd
+      # The machine's own, or a second systemd comes along.
+      config.systemd.package
       util-linux
     ];
     text = builtins.replaceStrings [ "@user@" "@display@" ] [ user "wayland-0" ] (
       builtins.readFile ./losos-guest-run.sh
     );
   };
+
+  # GTK's portal without the one for the wallpaper, which is the host's to
+  # change: that one part brings GNOME's desktop library, GTK 4 and every
+  # codec of GStreamer.
+  portalGtk = pkgs.xdg-desktop-portal-gtk.overrideAttrs (old: {
+    mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwallpaper=disabled" ];
+    buildInputs = lib.remove pkgs.gnome-desktop old.buildInputs;
+  });
 
   inherit (config.losos.guest) name;
 in
@@ -50,6 +59,7 @@ in
     ./common/disk.nix
     ./common/network.nix
     ./common/display.nix
+    ./common/kernel.nix
     # The same browser as the host, which opens a link in any machine.
     ../modules/danube.nix
     # The folders apps expect in the user's home, made as on the host.
@@ -62,7 +72,8 @@ in
     ./eid.nix
     # The portals' dialogs, from the portal machine.
     ../modules/portal-backend.nix
-    # The host's security keys and smart card readers.
+    # The host's fonts, so a machine's windows are lettered like its own.
+    ../modules/fonts.nix
   ];
 
   options.losos.guest.name = lib.mkOption {
@@ -82,6 +93,9 @@ in
     # made from it keeps what its owner changes on its own disk.
     nix.enable = false;
     documentation.enable = false;
+    # It looks an unknown command up in a list of Nix's packages, to say how
+    # to install it with Nix.
+    programs.command-not-found.enable = false;
 
     services.qemuGuest.enable = true;
 
@@ -104,7 +118,7 @@ in
     };
     xdg.portal = {
       enable = true;
-      extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+      extraPortals = [ portalGtk ];
       config.common = {
         default = "gtk";
         "org.freedesktop.impl.portal.FileChooser" = "losos";
@@ -118,15 +132,6 @@ in
     # A captive portal is the host's to deal with: the guest is behind
     # the host's NAT.
     losos.captivePortal.enable = false;
-
-    # Hack Nerd Font for derisk-terminal, and Inter as sans-serif, so a
-    # guest's windows are lettered like the host's (modules/fonts.nix).
-    fonts.enableDefaultPackages = true;
-    fonts.packages = [
-      pkgs.inter
-      pkgs.nerd-fonts.hack
-    ];
-    fonts.fontconfig.defaultFonts.sansSerif = [ "Inter" ];
 
     environment.systemPackages = [
       guestRun

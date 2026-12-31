@@ -400,8 +400,8 @@ The guest boots its UKI from the ESP's fallback path, with no boot loader. Its
 root is one ext4 partition holding the Nix store and state, as small as the
 store allows. The disk is as large as `losos-machine create --disk` says, 32 GiB
 by default, and systemd-repart in the initrd grows the root over it on first
-boot. The qcow2 holds only what the build wrote: 0.96 GB for the reduced build
-described below, more with all apps. The guest has:
+boot. The qcow2 holds only what the build wrote, packed with zstd: 0.89 GB with
+all apps. The guest has:
 
 - The QEMU guest agent, through which the host starts apps.
 - One account, `user`, with no password and no login. Its systemd manager runs
@@ -436,6 +436,24 @@ The host runs `losos-guest-run` in the guest through the agent:
   codes, in a login shell as a transient unit of the user's manager
   (`systemd-run --user --machine=user@.host`). It returns once the app starts.
 
+A template leaves out what a machine never uses, so the image is smaller and a
+new machine takes less room:
+
+- The kernel's drivers for a PC's own hardware, such as USB, sound and network
+  cards (`nixos/pkgs/machine-modules.nix`). A machine from a template has virtio
+  devices alone.
+- Mesa's drivers for real graphics cards, and what LLVM needs only to compile
+  (`nixos/pkgs/machine-mesa.nix`). llvmpipe, lavapipe, VirGL and virtio's Vulkan
+  driver stay.
+- Fonts other than the host's, and video codecs in waypipe.
+- Languages that the machine is not set up for, in the environments that run the
+  eID klient, the Epic Games Launcher and Heroic
+  (`nixos/pkgs/machine-fhs-env.nix`).
+
+These copies take the names of the packages that nixpkgs built, so nothing is
+compiled again. A driver that a machine turns out to need goes back in by taking
+its folder off the list in `machine-modules.nix`.
+
 A reduced guest, without Danube, Flatpak and the Calculator, was booted from
 the template with TCG, no KVM, no network and no vsock device. It
 answered the agent within two minutes, with its root grown from 3.3 GiB to fill
@@ -451,7 +469,8 @@ at first boot and does not start it. Opening Danube from the palette starts
 it. At that first boot, cloud-init provisions it from a CD
 (`nixos/modules/danube-machine-cd.nix`) the way the Linux tools CD's
 `setup.sh` does by hand, and builds the browser from the CD's vendored
-sources against Arch's WPE WebKit, which takes several minutes.
+sources against Arch's WPE WebKit, which takes several minutes. The sources and
+the compilers go again afterwards: 1.7 GB, and what Cargo built.
 
 The QEMU guest agent stays down until that is done: `danube`,
 `losos-guest-run`, `/etc/losos-guest-user`, the waypipe server and lingering
