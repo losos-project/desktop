@@ -11,6 +11,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
+#include <sys/uio.h>
 #include <sys/un.h>
 #include <termios.h>
 #include <unistd.h>
@@ -48,6 +49,13 @@ static void abstract_socket(const char *what, const char *name, int listens) {
   close(server);
 }
 
+/* As Android's runtime reads the instruction that failed. */
+static void own_memory(void) {
+  char from = 1, to = 0;
+  struct iovec there = {&from, 1}, here = {&to, 1};
+  say("own_memory", process_vm_readv(getpid(), &here, 1, &there, 1, 0));
+}
+
 int main(int argc, char **argv) {
   int discipline = 0;
 
@@ -59,10 +67,10 @@ int main(int argc, char **argv) {
   call("fanotify_init", SYS_fanotify_init);
   call("open_by_handle_at", SYS_open_by_handle_at);
   call("open_tree_attr", 467);
-  call("process_vm_readv", SYS_process_vm_readv);
   call("process_vm_writev", SYS_process_vm_writev);
   call("pidfd_getfd", SYS_pidfd_getfd);
   call("ptrace", SYS_ptrace);
+  own_memory();
   say("line_discipline", ioctl(open("/dev/ptmx", O_RDWR | O_NOCTTY), TIOCSETD, &discipline));
 
   open_socket("tcp", AF_INET, SOCK_STREAM, 0);

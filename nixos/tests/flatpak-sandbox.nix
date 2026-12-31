@@ -55,15 +55,15 @@
         out = alice(f"{run} --command=sandbox-probe org.losos.Probe losos-host")
         print(out)
         got = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-        for name in ("tcp", "tcp_named", "udp", "netlink_route", "netlink_uevent", "own_abstract"):
+        for name in ("tcp", "tcp_named", "udp", "netlink_route", "netlink_uevent", "own_abstract", "own_memory"):
             assert got[name] == "ok", (name, got[name])
         refused = {
             "Function not implemented": (
                 "io_uring_setup", "io_uring_enter", "io_uring_register", "userfaultfd", "open_tree_attr",
             ),
             "Operation not permitted": (
-                "bpf", "fanotify_init", "open_by_handle_at", "process_vm_readv", "process_vm_writev",
-                "pidfd_getfd", "ptrace", "line_discipline", "host_abstract",
+                "bpf", "fanotify_init", "open_by_handle_at", "process_vm_writev", "pidfd_getfd",
+                "ptrace", "line_discipline", "host_abstract",
             ),
             "Protocol not supported": (
                 "sctp", "sctp_unnamed", "udplite", "netlink_netfilter", "netlink_sockets",
@@ -78,7 +78,14 @@
         asks = "--command=sh org.losos.Probe -c"
         alice(f"flatpak run {asks} 'test ! -e ~/letter && echo mine > ~/kept'")
         alice(f"flatpak run {asks} 'grep -qx mine ~/kept'")
-        alice("test ! -e ~/kept && grep -qx mine ~/.var/app/org.losos.Probe/kept")
+        alice("test ! -e ~/kept && grep -qx mine ~/.var/app/org.losos.Probe/home/kept")
+        # Apps look for a folder `data` where they start, and take it for theirs.
+        alice(f"flatpak run {asks} 'cd && test ! -e data && test ! -e config && test -d $XDG_DATA_HOME'")
+        # One that watches its home for changes goes round for ever if that contains itself.
+        alice(f"flatpak run {asks} 'test ! ~ -ef ~/.var/app/org.losos.Probe/home'")
+        # An app that keeps a folder itself still finds it.
+        alice("mkdir ~/.var/app/org.losos.Probe/.old && echo old > ~/.var/app/org.losos.Probe/.old/kept")
+        alice(f"flatpak run --persist=.old {asks} 'grep -qx old ~/.old/kept && grep -qx mine ~/kept'")
 
     with subtest("what the person gives one app holds"):
         alice("flatpak override --user --filesystem=home org.losos.Probe")
