@@ -31,6 +31,7 @@ class Machine:
         self.stream.readline()
         self.call("qmp_capabilities")
         self.size = (1, 1)
+        self.shown = None  # the last picture
 
     def call(self, name, **arguments):
         self.stream.write(json.dumps({"execute": name, "arguments": arguments}) + "\n")
@@ -84,14 +85,21 @@ class Machine:
                 self.key([letter])
 
     def settle(self, path):
-        """Take a picture once the screen stands still, or after SETTLE_SECONDS."""
-        before = None
-        time.sleep(1)  # until what was clicked has begun to answer
-        for _ in range(2 * SETTLE):
+        """Take a picture once the screen has changed and then stands still.
+
+        A PC that was just resumed can need a while before it answers a click,
+        and something may move on its screen meanwhile. So half of
+        SETTLE_SECONDS always goes by, and all of it if nothing changes.
+        """
+        before, still = None, 0
+        time.sleep(SETTLE / 2)
+        for _ in range(SETTLE):
             time.sleep(0.5)
             self.call("screendump", filename=str(path), format="png")
             now = path.read_bytes()
-            if now == before:
-                break
+            still = still + 1 if now == before else 0
             before = now
+            if still >= 2 and now != self.shown:
+                break
+        self.shown = now
         self.size = tuple(int.from_bytes(now[at : at + 4], "big") for at in (16, 20))
