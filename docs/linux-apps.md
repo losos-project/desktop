@@ -1,8 +1,8 @@
 # Ubuntu and Fedora app support
 
 App support runs Ubuntu's and Fedora's apps on this desktop, each in a window
-of its own. Ubuntu and Fedora are apps in the app grid, `org.derisk.ubuntu`
-and `org.derisk.fedora`, and each is a virtual machine that belongs to the
+of its own. Ubuntu and Fedora are pages of
+[Compatibility](android-apps.md#the-first-time), and each is a virtual machine that belongs to the
 person who sets it up. You can have one, both or neither.
 
 Use it for an app that comes as a `.deb` or an `.rpm`, or that only `apt` or
@@ -15,7 +15,7 @@ Use it for an app that comes as a `.deb` or an `.rpm`, or that only `apt` or
 
 ## The first time
 
-Opening Ubuntu for the first time sets it up. That starts the person's own unit,
+**Set up** on Ubuntu's page starts the person's own unit,
 `linux-system-setup@ubuntu`, through `ubuntu-app-support setup`. The unit goes
 on while no window is open, and keeps the PC awake:
 

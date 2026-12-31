@@ -6,7 +6,7 @@
 # the Pixel by Apps (java/org/losos/android/Apps.java) as its launcher
 # reads them. The app grid gets the apps the person installed, and Google
 # Play to install more; the apps the phone came with (Settings, Contacts,
-# Chrome) are in the Android app support app, so the grid has one Settings.
+# Chrome) are on Compatibility's Android page, so the grid has one Settings.
 #
 # One at a time: the setup, an install and the watcher below each list the
 # apps, and two at once wrote over each other's files, here and on the

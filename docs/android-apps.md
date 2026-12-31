@@ -31,12 +31,16 @@ emulator links, and the small program that lists the Pixel's apps.
 
 ## The first time
 
-The app grid's **Android** is a derisk core app, `org.derisk.android`. It has a **Home** page, the Pixel with Start and Stop beside it, and an
-**Apps** page, every app on the Pixel as an icon that opens it. It is
-listed only on a system that has `android-app-support`, through its desktop
-entry's `TryExec`.
+The app grid's **Compatibility** is a derisk core app,
+`org.derisk.compatibility`, for the apps of other systems. The systems that
+this computer has the support of are listed at its side: Android,
+[Windows](windows-apps.md), [macOS](macos-apps.md),
+[Apple's other systems](apple-systems.md), and [Ubuntu and Fedora](linux-apps.md).
+Android's page has the Pixel, with Start and Stop beside it, and every app on
+it as an icon that opens it. The other pages are laid out the same way.
+`derisk launch org.derisk.compatibility --action android` opens it on that page.
 
-For a person with no Pixel yet, the app starts their user unit
+For a person with no Pixel yet, **Set up** starts their user unit
 `android-app-support-setup`, which runs `android-app-support setup`:
 
 1. It checks for KVM and for room: about 9 GB while the download unpacks,
@@ -53,9 +57,9 @@ For a person with no Pixel yet, the app starts their user unit
    off [what it does not need](#a-slim-pixel), lists its apps, and sends a
    notification that Android is ready.
 
-The Home page shows each step, and a percentage and a bar while something
+The page shows each step, and a percentage and a bar while something
 downloads. The setup
-carries on while the app is closed.
+carries on while Compatibility is closed.
 
 ## A slim Pixel
 
@@ -88,11 +92,11 @@ Google's. D8, from the open-source R8 project, turns it into Android's dex.
 
 From that list:
 
-- The **Android** app shows every app.
+- Compatibility shows every app.
 - The app grid and the palette get the apps the person installed, and
   Google Play to install more. Each gets a desktop entry,
   `~/.local/share/applications/android-<package>.desktop`, with the
-  Pixel's icon. The apps the phone came with stay in the Android app, so
+  Pixel's icon. The apps the phone came with are only in Compatibility, so
   the grid has one Settings and one Files.
 - `android-app-support-apps`, a user unit that runs beside the Pixel, checks
   its packages every ten seconds and lists the apps again when they change.
@@ -133,7 +137,7 @@ FFmpeg. Typing, the pointer and the clipboard go back the other way.
 - No window forwards sound, since each would forward all of it. The
   emulator plays the Pixel's sound itself.
 
-**Show phone** on the Home page opens the Pixel's own screen, home screen
+**Show phone** on the page opens the Pixel's own screen, home screen
 and all.
 
 If the Pixel is slow to make an app's display, scrcpy gives up on starting
@@ -193,7 +197,7 @@ gfxstream asks for, so that run turns the emulator's Vulkan off with
 
 The `android-desktop` job runs the whole thing inside the image
 (`nixos/tests/android-apps.nix`). The image boots in a VM and a person
-signs in to its desktop. The Android app support window sets the Pixel
+signs in to its desktop. Android app support sets the Pixel
 up, and the Pixel boots inside that VM, on KVM that the runner passes on
 to it. F-Droid then installs and opens from its desktop entry as one of
 the desktop's windows. The setup downloads from Google, so the test runs

@@ -116,12 +116,12 @@ its own that the allocator finds gets an exception in
 
 derisk's repository publishes `org.derisk.Shell`, the whole desktop in a
 window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
-`settings`, `store`, `machines`, `android`, `windows`, `macos`, `macos-arm64`,
-`ios`, `ipados`, `watchos`, `tvos`, `homeview`, `ubuntu`, `fedora`, `terminal`
-and `agent`. LosOS installs all of them for the whole system
+`settings`, `store`, `machines`, `compatibility`, `terminal` and `agent`.
+LosOS installs all of them for the whole system
 (`flatpak-losos-install.service`, `nixos/modules/flatpak-losos-apps.nix`) and
 updates them at every start and once a day, [as the update channel has
-them](#channels).
+them](#channels). It also removes the apps that Android, Windows and the other
+systems had before Compatibility.
 
 The session opens an app from its Flatpak, so a fix to one arrives without a new
 image. The image's own copy opens it when that is newer, and when the Flatpak is

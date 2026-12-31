@@ -28,12 +28,12 @@ fetch() {
     # A download that cannot resume (the server sent something else)
     # starts again from nothing next time.
     rm -f "$file"
-    progress "Could not download $what. Check the network and open Android app support again."
+    progress "Could not download $what. Check the network, then set Android up again in Compatibility."
     return 1
   fi
   if ! echo "$sha256  $file" | sha256sum -c --status; then
     rm -f "$file"
-    progress "$what did not download as Google published it. Open Android app support to try again."
+    progress "$what did not download as Google published it. Set Android up again in Compatibility."
     return 1
   fi
 }
@@ -101,7 +101,7 @@ cmd_setup() {
   # more than the fifteen minutes this used to allow (CI's image on an AMD
   # runner, where the same boot on an Intel one took nine).
   wait_booted 1800 || {
-    progress "The Pixel did not start. Open Android app support to try again."
+    progress "The Pixel did not start. Set Android up again in Compatibility."
     return 1
   }
   if [ -e "$state/new" ]; then
@@ -110,6 +110,6 @@ cmd_setup() {
   fi
   cmd_sync
   notify-send --app-name="Android app support" --icon=phone \
-    "Android is ready" "Open Android app support to open your Android apps, or Google Play to get more." || true
+    "Android is ready" "Your Android apps are in Compatibility, and Google Play has more." || true
 }
 
