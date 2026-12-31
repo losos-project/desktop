@@ -84,6 +84,7 @@ jobs:
           mkswap /host/losos-swap
           swapon /host/losos-swap
           echo 190 > /proc/sys/vm/swappiness
+          echo 6 > /proc/sys/vm/page-cluster # back in large pieces, or a click takes 40 s
       - name: Fetch the runner's own model
         run: |
           mkdir model
@@ -91,7 +92,7 @@ jobs:
       - name: Let the agent use it
         env:
           MEMORY: 5G
-          SETTLE_SECONDS: 20
+          SETTLE_SECONDS: 24
         run: |
           set -euo pipefail
           disk=$(ls release/*_x86_64.raw)

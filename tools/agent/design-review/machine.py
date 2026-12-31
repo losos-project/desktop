@@ -87,18 +87,19 @@ class Machine:
     def settle(self, path):
         """Take a picture once the screen has changed and then stands still.
 
-        If it stays as it was, take it after half of SETTLE_SECONDS: a PC that
-        was just resumed can need a while before it answers a click.
+        A PC that was just resumed can need a while before it answers a click,
+        and something may move on its screen meanwhile. So half of
+        SETTLE_SECONDS always goes by, and all of it if nothing changes.
         """
         before, still = None, 0
-        time.sleep(1)
-        for half in range(2 * SETTLE):
+        time.sleep(SETTLE / 2)
+        for _ in range(SETTLE):
             time.sleep(0.5)
             self.call("screendump", filename=str(path), format="png")
             now = path.read_bytes()
             still = still + 1 if now == before else 0
             before = now
-            if still >= 2 and (now != self.shown or half >= SETTLE):
+            if still >= 2 and now != self.shown:
                 break
         self.shown = now
         self.size = tuple(int.from_bytes(now[at : at + 4], "big") for at in (16, 20))
