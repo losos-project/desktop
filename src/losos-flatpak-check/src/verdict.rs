@@ -33,6 +33,8 @@ pub enum Unprotected {
     Bits32,
     /// The app sets `LD_PRELOAD` itself.
     PreloadsItself,
+    /// LosOS leaves the allocator out, for a fault of the app's own.
+    Exception,
 }
 
 /// What the check says of one app.
@@ -53,6 +55,11 @@ impl Verdict {
             problems,
             unprotected,
         }
+    }
+
+    /// An app that LosOS opens without the allocator.
+    pub fn left_out(app: &App) -> Self {
+        Self::new(app, Vec::new(), vec![Unprotected::Exception])
     }
 
     /// `app/<ID>/x86_64/<branch>`.
@@ -94,6 +101,7 @@ impl Unprotected {
             Self::Static => "has a statically linked program",
             Self::Bits32 => "has a 32-bit program",
             Self::PreloadsItself => "sets LD_PRELOAD itself",
+            Self::Exception => "has an exception, for a fault of its own",
         }
     }
 }
