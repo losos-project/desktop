@@ -80,8 +80,10 @@
   #   /var/lib/confexts into /usr and /etc.
   # - udisks, where it writes fstab, opens or formats the system's own
   #   disks, turns on swap, builds RAID, LVM or btrfs volumes, or makes
-  #   someone the owner of all of a drive's files. The rest of what
-  #   removable drives need still works.
+  #   someone the owner of all of a drive's files.
+  # - udisks, where it mounts anything. A drive's filesystem is for the files
+  #   machine to read, not this kernel (docs/files-machine.md), and
+  #   losos-files opens drives there. All of the mount actions, by prefix.
   # - homed, where it takes a whole user record or a key that signs one: a
   #   record says where the home goes and which groups it is in.
   #   losos-account (accounts.nix) makes and changes accounts instead.
@@ -111,10 +113,11 @@
       return polkit.Result.NOT_HANDLED;
     });
     polkit.addRule(function (action, subject) {
-      var services = [
+      var prefixes = [
         "org.freedesktop.machine1.",
         "org.freedesktop.import1.",
         "org.freedesktop.portable1.",
+        "org.freedesktop.udisks2.filesystem-mount",
       ];
       var refused = [
         "org.freedesktop.policykit.exec",
@@ -125,6 +128,7 @@
         "org.freedesktop.udisks2.read-system-configuration-secrets",
         "org.freedesktop.udisks2.open-device-system",
         "org.freedesktop.udisks2.modify-device-system",
+        "org.freedesktop.udisks2.filesystem-fstab",
         "org.freedesktop.udisks2.filesystem-take-ownership",
         "org.freedesktop.udisks2.manage-swapspace",
         "org.freedesktop.udisks2.manage-md-raid",
@@ -136,7 +140,7 @@
       ];
       if (
         refused.indexOf(action.id) >= 0 ||
-        services.some(function (prefix) {
+        prefixes.some(function (prefix) {
           return action.id.indexOf(prefix) === 0;
         })
       ) {
