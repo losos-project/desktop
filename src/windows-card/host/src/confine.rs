@@ -6,6 +6,7 @@ use landlock::{
     RulesetCreatedAttr, Scope,
 };
 use miette::{IntoDiagnostic, Result};
+use tracing::warn;
 
 /// What this process and the renderer's processes can still open once
 /// Windows is connected: its programs' commands reach the card's driver, and
@@ -14,6 +15,8 @@ use miette::{IntoDiagnostic, Result};
 pub struct Confine {
     read: Vec<PathBuf>,
     write: Vec<PathBuf>,
+    /// The folder of derisk's settings, with the person's choice.
+    settings: Option<PathBuf>,
 }
 
 impl Confine {
@@ -25,10 +28,14 @@ impl Confine {
             .into();
         // One that was named by hand can be anywhere.
         read.extend(driver.map(PathBuf::from));
-        read.extend(Self::home("XDG_CONFIG_HOME", ".config").map(|config| config.join("derisk")));
         let mut write: Vec<PathBuf> = ["/dev/dri", "/dev/null"].map(Into::into).into();
         write.extend(std::env::var_os("CACHE_DIRECTORY").map(PathBuf::from));
-        Self { read, write }
+        let settings = Self::home("XDG_CONFIG_HOME", ".config").map(|home| home.join("derisk"));
+        Self {
+            read,
+            write,
+            settings,
+        }
     }
 
     fn home(name: &str, otherwise: &str) -> Option<PathBuf> {
@@ -46,6 +53,13 @@ impl Confine {
         // Not a unit's `ProtectHome=`: that makes a user namespace, from which
         // QEMU's memory cannot be opened.
         let abi = ABI::V6;
+        // A rule needs the folder to be there, and the person may choose for
+        // the first time while Windows runs.
+        if let Some(settings) = &self.settings
+            && let Err(error) = std::fs::create_dir_all(settings)
+        {
+            warn!(%error, "no folder for the settings, so a new choice is not seen");
+        }
         let mut rules = Ruleset::default()
             .set_compatibility(CompatLevel::BestEffort)
             .handle_access(AccessFs::from_all(abi))
@@ -57,6 +71,7 @@ impl Confine {
         let read = self
             .read
             .iter()
+            .chain(&self.settings)
             .map(|path| (path, AccessFs::from_read(abi)));
         let write = self
             .write
