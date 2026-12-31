@@ -1,6 +1,7 @@
 """A virtual machine's input and screen, over QEMU's own protocol (QMP)."""
 
 import json
+import os
 import socket
 import time
 
@@ -17,6 +18,9 @@ NAMES = {
     "control": "ctrl", "print": "print",
 }
 BUTTONS = ("left", "middle", "right", "wheel-up", "wheel-down", "wheel-left", "wheel-right")
+
+# A PC without KVM is slow, and needs more.
+SETTLE = int(os.environ.get("SETTLE_SECONDS", "4"))
 
 
 class Machine:
@@ -80,9 +84,9 @@ class Machine:
                 self.key([letter])
 
     def settle(self, path):
-        """Take a picture once the screen stands still, or after four seconds."""
+        """Take a picture once the screen stands still, or after SETTLE_SECONDS."""
         before = None
-        for _ in range(8):
+        for _ in range(2 * SETTLE):
             time.sleep(0.5)
             self.call("screendump", filename=str(path), format="png")
             now = path.read_bytes()

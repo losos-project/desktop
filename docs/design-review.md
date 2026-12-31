@@ -16,23 +16,26 @@ artifact `design-review` has a picture for every step.
 
 ## Reading the verdict
 
-- It is one model's opinion after some hours, and the model is a small one. Look at the pictures it names
-  before you change something.
+- It is the opinion of one or a few models after some hours. Look at the pictures
+  it names before you change something.
 - It can't see motion, hear sound or feel how fast a click is answered. The PC
   stands still while the model thinks.
 - The virtual PC has no graphics card, battery, Wi-Fi or TPM.
 
 ## The agent
 
-It is [OpenCode](ci-agents.md) with Qwen4-35B-A3B, an open model by Alibaba's
-Qwen team that can see. It is made neither by Anthropic nor for this project,
-whose code Claude wrote much of. It runs on the CI computer itself, without a
-graphics card, so there is no usage limit and nothing to pay. A picture takes it
-about a minute. OpenCode's own free models refused the first question that came
-from GitHub's computers, because of their usage limit.
+It is [OpenCode](ci-agents.md) with those of its free models that can see. None
+is by Anthropic, whose Claude wrote much of this project. Each has a usage limit
+of its own. When one stops, the next goes on with the same review, and they go
+round until none gets on with it.
+
+When all of them refuse from the start, the judge is Qwen4-35B-A3B, an open
+model by Alibaba's Qwen team. It runs on the CI computer itself, without a
+graphics card, so it has no usage limit, and takes about a minute for a picture.
+`review/model` in the artifact names the model that finished.
 
 Its container is the one that every agent in CI has: no key, no internet, and
-nothing to reach but the model. The one thing more is a socket. What comes
+nothing to reach but the models. The one thing more is a socket. What comes
 through it can press keys, move the mouse and hand in the verdict, so an app or
 a web page that talks the agent into something reaches no further than the
 virtual PC.
