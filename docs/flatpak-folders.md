@@ -80,8 +80,8 @@ folders.
   records without one.
 - **The screen, the graphics card and the network** have no question. They
   are permissions you can take from an app in Settings › Privacy.
-- **An app in [a machine of its own](app-machines.md)** does not have these
-  folders.
+- **An app in [a container](app-machines.md)**, as with a downloaded file, does
+  not have these folders.
 - **Handing a file from such a folder to a portal** does not work: the portal
   compares it with the file on your disk, and it is not the same one.
 

@@ -179,7 +179,8 @@ working part.
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
 - [Flatpak apps](flatpak-apps.md). The X server and waypipe of an app that
   uses X11 run outside of Flatpak's sandbox.
-- [App machines](app-machines.md). Apps in one find no devices on the local
+- [Containers for downloaded files](app-machines.md). derisk's own apps open
+  downloaded files without one. Apps in one find no devices on the local
   network by themselves ([Finding
   devices](flatpak-apps.md#finding-devices-on-the-network)). They draw on an
   AMD or Intel graphics card, which no test does with a real one, and on the
@@ -199,7 +200,7 @@ working part.
 - [Packages](packages.md). Nothing has been handed to a real macOS or iOS
   through the portal. An Android app in several files (`.xapk`, `.apks`,
   `.apkm`) is refused, though the Store installs such apps. PureDarwin takes no
-  packages. An app in [a machine of its own](app-machines.md) can't ask, because
+  packages. An app in [a container](app-machines.md) can't ask, because
   an open file cannot cross into a machine.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only

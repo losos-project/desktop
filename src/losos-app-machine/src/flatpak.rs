@@ -7,6 +7,7 @@ use miette::{IntoDiagnostic, Result, bail};
 
 use crate::direct::{Direct, Sibling};
 use crate::documents::Documents;
+use crate::downloaded::Downloaded;
 use crate::earlier::Earlier;
 use crate::machine::Machine;
 use crate::own::Own;
@@ -16,8 +17,8 @@ use crate::request::Request;
 use crate::tool::{Tool, Tools};
 
 /// What a person, the Store and every app's launcher call. `flatpak run`
-/// opens the app under Flatpak's sandbox and what [`Direct`] adds, or in a
-/// machine; everything else is Flatpak's own.
+/// opens the app under Flatpak's sandbox and what [`Direct`] adds, or a
+/// download in a [`Machine`]; everything else is Flatpak's own.
 #[derive(Debug)]
 pub struct Flatpak {
     tools: Tools,
@@ -66,7 +67,7 @@ impl Flatpak {
 
     fn run(&self, arguments: &[String]) -> Result<ExitCode> {
         let request = Request::parse(arguments)?;
-        if let Some(own) = Own::of(&self.tools, &request).filter(|_| !request.machine()) {
+        if let Some(own) = Own::of(&self.tools, &request) {
             if request.ready() {
                 bail!(
                     "{} is the system's own and is not kept waiting",
@@ -76,15 +77,17 @@ impl Flatpak {
             return Err(own.command(&self.tools).exec()).into_diagnostic();
         }
         let person = Person::from_environment()?;
+        let downloaded = Downloaded::of(&self.tools, &person, &request);
+        let downloaded = downloaded.filter(|_| Machine::possible());
         let earlier = Earlier::of(&person, &request.app);
         if request.ready() {
             earlier.refuse()?;
-        } else {
+        } else if downloaded != Some(Downloaded::File) {
             earlier.end_waiting();
         }
         let permissions = Permissions::of(&self.tools, &person, &request.app)?;
-        let status = if request.machine() || permissions.machine() {
-            self.in_machine(&person, &request, &permissions)?
+        let status = if let Some(downloaded) = downloaded {
+            self.in_machine(&person, &request, &permissions, downloaded)?
         } else {
             Direct::new(&self.tools, &person, &request, &permissions).run()?
         };
@@ -101,6 +104,7 @@ impl Flatpak {
         person: &Person,
         request: &Request,
         permissions: &Permissions,
+        downloaded: Downloaded,
     ) -> Result<ExitStatus> {
         let documents = Documents {
             tools: &self.tools,
@@ -112,7 +116,7 @@ impl Flatpak {
         } else {
             request.arguments.clone()
         };
-        let machine = Machine::new(&self.tools, person, &request.app, permissions);
+        let machine = Machine::new(&self.tools, person, &request.app, permissions, downloaded);
         let machine = machine.kept_waiting(request.ready());
         machine.run(&request.in_machine(arguments))
     }

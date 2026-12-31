@@ -9,13 +9,20 @@ use crate::session::Session;
 
 use super::{answer, asks, is};
 
-/// `None` when `message` stays here: the portal, a secret, or a file.
+/// `None` when `message` stays here: the app's names, the portal, a secret,
+/// or a file.
 pub fn route<D>(
     session: &Session<'_, D>,
     message: Message,
     files: Vec<OwnedFd>,
     keep: &impl Fn(Message, Vec<OwnedFd>),
 ) -> Option<Message> {
+    if message.header().is_ok_and(|h| session.stays(&h, &message)) {
+        if let Ok(header) = message.header() {
+            let _ = session.give(&header);
+        }
+        return None;
+    }
     let ours = || session.portal.get().is_some() || super::bus().is_some_and(|bus| bus.exists());
     if message.header().is_ok_and(|h| asks(&h, &message)) && ours() {
         if let Ok(header) = message.header() {

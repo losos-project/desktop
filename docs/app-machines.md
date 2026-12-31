@@ -1,33 +1,53 @@
-# App machines
+# Containers for downloaded files
 
-A Flatpak app opens [without a machine](flatpak-apps.md), under Flatpak's
-own sandbox. An app you trust less can have a machine of its own around that:
-a [libkrun](https://github.com/containers/libkrun) machine that starts when
-the app is opened and ends when the app does. It has no disk image, no
-firmware and no login, and does not appear among your
-[machines](hypervisor.md).
+An installed Flatpak app opens [without a container](flatpak-apps.md), under
+Flatpak's own sandbox. A file you downloaded opens with its app in a container
+made for it, which is thrown away once you close the app. It is a
+[libkrun](https://github.com/containers/libkrun) machine: a container with a
+kernel of its own. It has no disk image, no firmware and no login, and does
+not appear among your [machines](hypervisor.md).
 
-| To open | Run |
+| What you open | Where it opens |
 | --- | --- |
-| an app in a machine from now on | `flatpak override --user --env=LOSOS_APP_MACHINE=1 <app>` |
-| every app in a machine | the same without `<app>` |
-| an app in a machine this once | `flatpak run --machine <app>` |
-| it without one again | `flatpak override --user --env=LOSOS_APP_MACHINE=0 <app>` |
+| an installed app, or a file of yours with it | under Flatpak's sandbox, with the app's data |
+| a downloaded file | in a container. The app has that file and nothing else: not its own data, nor files you gave it before. You can save changes to the file. Whatever else the app leaves is thrown away |
+| an app that you installed from a file | in a container each time. It keeps its data |
 
-With a machine, an app that breaks out of Flatpak's sandbox finds a kernel
-that is not your computer's. Without one, it finds your computer's own. A
-machine costs time at each start and memory, and
+A file that breaks out of the app and of Flatpak's sandbox then finds a kernel
+that is not your computer's, and an app without your things in it. This takes
+time at each start and memory, and
 [some features](#what-differs-from-flatpak-on-the-host).
+
+## What counts as downloaded
+
+- **A file in your Downloads folder**, or in a folder in there. It is the
+  folder that `~/.config/user-dirs.dirs` names.
+- **A file in another app's data**, such as what a mail app opens from a mail.
+- **A file with a note of the address it came from**
+  (`user.xdg.origin.url`), wherever it is. Some programs that download files
+  write one. Danube does not.
+- **An app from a `.flatpak` file**, or from a `.flatpakref` of a store that
+  this computer does not have. Flatpak makes a remote for such an app alone,
+  marked with `xa.noenumerate`.
+
+To have a file open like your others, copy it out of Downloads: a copy that
+derisk's Files makes has no such note. A folder never counts, so a project in
+Downloads that you open whole with an editor opens without a container.
+
+derisk's own apps, such as its Files, Image Viewer and Editor, don't open
+files in a container. Neither does an app that is open already when you pick a
+file in its own dialog. A [package](packages.md) for another system goes to
+that system.
 
 `losos-app-machine` (`src/losos-app-machine`) makes these machines, and
 `nixos/modules/flatpak-apps.nix` puts it in the image.
 
 ## How an app opens
 
-Flatpak and its apps are installed on the host, but no code of an app with a
-machine runs there. The image's `flatpak` command is `losos-app-machine`'s. Flatpak writes that command
-into every launcher it makes, so the app grid, the terminal, D-Bus and other
-programs all open an app the same way:
+Flatpak and its apps are installed on the host, but no code of an app in a
+container runs there. The image's `flatpak` command is `losos-app-machine`'s.
+Flatpak writes that command into every launcher it makes, so the app grid, the
+terminal, D-Bus and other programs all open an app the same way:
 
 1. `flatpak run <app>` asks Flatpak what the app may do, with your changes
    to its permissions applied.
@@ -53,11 +73,12 @@ Each socket is a vsock port, which libkrun connects to one Unix socket.
 | | How |
 | --- | --- |
 | Programs and installed apps | the Nix store and Flatpak's folders, read-only |
-| Its own data | `~/.var/app/<app>`, and nothing else of your home |
-| Files you open with it or pick in a dialog | the document portal's folder for the app |
+| Its own data | an empty folder. An app that came as a file has `~/.var/app/<app>`, and nothing else of your home |
+| Files you open with it or pick in a dialog | the document portal's folder for the app. Beside a downloaded file, the files the app was given before are covered |
 | Windows and the clipboard | waypipe, on port 7350. The compositor knows the windows as a sandboxed app's. An app that only knows X11 gets xwayland-satellite, in its own machine |
-| Portals, notifications and its own D-Bus names | `xdg-dbus-proxy` on the host, on port 7351 |
-| Its secret, to lock the passwords it stores | the host asks the secret portal for the app, and hands it over on port 7353 |
+| Portals and notifications | `xdg-dbus-proxy` on the host, on port 7351 |
+| Its own D-Bus names | with a downloaded file they stay in the machine (`src/losos-app-machine/src/taken.rs`). On the host's bus the app would find the one that is open already, which has your things, and hand it the file |
+| Its secret, to lock the passwords it stores | none with a downloaded file. For an app that came as a file, the host asks the secret portal for the app, and hands it over on port 7353 |
 | Sound | a sound server for apps' machines, on port 7352, if the app has the permission |
 | The network | a network card through passt, if the app has the permission |
 | The graphics card | the commands to draw with it, unless you took it away. See [below](#the-graphics-card) |
@@ -156,9 +177,12 @@ reaches the same two. So this is what the card adds, and no more:
 ## What differs from Flatpak on the host
 
 - **Your home.** An app that Flatpak lets into your home folder finds an
-  empty one there, kept in `~/.local/share/losos-app-machine/<app>`. The app has another when it runs
-  without a machine. Your own
-  files reach it through a file dialog or by opening them with it.
+  empty one there. With a downloaded file it is thrown away. That of an app
+  that came as a file is kept in `~/.local/share/losos-app-machine/<app>`.
+  Your own files reach it through a file dialog or by opening them with it.
+- **Files the app had before.** Beside a downloaded file, a dialog cannot
+  give the app a file that it was given another time.
+- **Media keys.** They do not reach a player that has a downloaded file.
 - **The session bus.** Of the services an app's permissions name, it gets
   notifications, the tray, and keeping the screen on. The others stay out of
   reach, because some of them start programs on the host for whoever asks.
@@ -224,8 +248,8 @@ keeps a list of all it could have: a calculator that waits takes 356 MiB with
 ## KVM
 
 libkrun has no emulation. Without `/dev/kvm`, because the processor has no
-virtualisation or the firmware has it off, an app that is to have a machine
-does not open.
+virtualisation or the firmware has it off, downloaded files open without a
+container, as your other files do.
 
 ## From the Flatpak machine
 
