@@ -10,12 +10,12 @@ input is pinned.
   closures instead of rebuilding them.
 - Upstream sources that nixpkgs fetches, each pinned by hash in nixpkgs, for
   packages built locally.
-- Fixed-output inputs in the build closure. CI preloads these from
-  cache.nixos.org where it can, with `tools/nix-fetch-sources`, so a cold build
-  doesn't depend on every upstream being up. They include source archives and
-  can include pinned bootstrap tools or prebuilt upstream compilers. Each
-  copied flat or NAR output is checked against its derivation's hash, and
-  outputs using other hash methods are rejected.
+- Fixed-output inputs in the build closure. Nix takes the ones it needs from
+  cache.nixos.org where that has them, checked against that cache's key, so a
+  cold build doesn't depend on every upstream being up. They include source
+  archives and can include pinned bootstrap tools or prebuilt upstream
+  compilers. What the cache lacks comes from upstream and is checked against
+  its derivation's hash.
 - derisk: the `derisk` flake input from `github.com/losos-project/derisk`,
   pinned by revision in `flake.lock`, built by `nixos/pkgs/derisk.nix`, with
   its crates (mcsapi among them) pinned by its `Cargo.lock` and `cargoHash`.
