@@ -28,6 +28,8 @@ data=${XDG_DATA_HOME:-$HOME/.local/share}/android-app-support
 state=${XDG_STATE_HOME:-$HOME/.local/state}/android-app-support
 sdk=$data/sdk
 avd=$data/avd
+# There from the setup until the Pixel has let this computer in once.
+new=$avd/pixel.avd/new
 system_image=system-images/@imageDir@
 # A Pixel keeps the image it was made with when that is the earlier one: its
 # storage was written with 16 KB pages, which the new one has not.
@@ -131,8 +133,10 @@ cmd_start() {
   systemctl --user start android-app-support.service
   wait_booted 300 || { say "android-app-support: the Pixel did not start"; exit 1; }
   # Its screen stays on: a phone whose screen goes off stops drawing the
-  # apps on its other displays too.
-  adb -s "$serial" shell 'svc power stayon true; settings put system screen_off_timeout 2147483647' > /dev/null 2>&1 || true
+  # apps on its other displays too. And it keeps this computer's key, which
+  # Android would forget after a week in which no app was opened.
+  adb -s "$serial" shell 'svc power stayon true; settings put system screen_off_timeout 2147483647
+    settings put global adb_allowed_connection_time 0' > /dev/null 2>&1 || true
 }
 
 cmd_stop() {
