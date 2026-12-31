@@ -112,7 +112,7 @@ jobs:
       group: ci-build-changes-${{ github.head_ref || github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.cadence || 'head' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
-    container: &image ghcr.io/losos-project/common:latest@sha256:06752cc2a583e9e3d655f8a1eac3f52ebb6cc62e8cfe33ff914c08ff5663f5b4
+    container: &image ghcr.io/losos-project/common:latest@sha256:e14fc548cb267f4c654705a327ed79e5823307e0d5c8436d5db9298dd9cd0084
     timeout-minutes: 10
     outputs:
       image: ${{ steps.changes.outputs.image }}
