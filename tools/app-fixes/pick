@@ -3,14 +3,14 @@
 # main (.github/workflows/app-fixes.yml): the fault that breaks the most apps,
 # has no pull request open and was not tried with the same apps before.
 #
-#   tools/app-fixes/pick linux|android|systems
+#   tools/app-fixes/pick linux|android|systems|windows|macos
 #
 # Leaves the agent's task in task/ and what the other jobs need in
 # $GITHUB_OUTPUT, or nothing and says why. Needs gh, with GH_TOKEN and
 # GH_REPO, jq, cargo, rustc and gcc.
 set -euo pipefail
 
-platform=${1:?usage: app-fixes/pick linux|android|systems}
+platform=${1:?usage: app-fixes/pick linux|android|systems|windows|macos}
 skip() { echo "::notice::$1"; exit 0; }
 cd "$(dirname "$0")/../.."
 
@@ -34,6 +34,16 @@ case $platform in
     # Which image is downloaded, and what a machine is given of this PC.
     only="src/linux-systems/src/ src/app-windows/machine/src/ nixos/pkgs/linux-systems/prepare.sh"
     for file in image.rs engine/ engine.rs helper.rs; do only+=" !src/linux-systems/src/$file"; done
+    ;;
+  windows)
+    trial=windows-app-trial briefs=tools/guest-app-trial/agent scope=windows-apps
+    branch=app-fix/windows-
+    only="src/app-windows/windows-server/src/ !src/app-windows/windows-server/src/selftest/"
+    ;;
+  macos)
+    trial=macos-app-trial briefs=tools/guest-app-trial/agent scope=macos-apps
+    branch=app-fix/macos-
+    only="src/app-windows/server/src/ !src/app-windows/server/src/input/permissions.rs"
     ;;
   *) echo "there is no platform $platform" >&2; exit 2 ;;
 esac
@@ -84,13 +94,21 @@ case $platform in
     title="open apps that work only without LosOS"
     what="open in Ubuntu or Fedora itself, and not as LosOS opens them"
     ;;
+  windows | macos)
+    system=Windows
+    [ "$platform" = windows ] || system=macOS
+    title="open apps that work only without LosOS"
+    what="open in $system itself, and not through LosOS's server there"
+    ;;
 esac
 # What every cause has in common, and what is known of this one alone.
 brief=brief.txt
-[ "$platform" != systems ] || brief=systems.txt
+case $platform in
+  systems | windows | macos) brief=$platform.txt ;;
+esac
 {
   cat "$briefs/$brief"
-  if [ "$platform" != systems ] && [ -e "$briefs/$cause.txt" ]; then echo; cat "$briefs/$cause.txt"; fi
+  if [ "$brief" = brief.txt ] && [ -e "$briefs/$cause.txt" ]; then echo; cat "$briefs/$cause.txt"; fi
 } > task/brief.txt
 
 end=$(< /proc/sys/kernel/random/uuid)
