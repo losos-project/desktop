@@ -1,6 +1,7 @@
 # The one way out an agent has (tools/agent/run): questions to its model. The
 # key is added here, so the agent never holds it. The agent knows this server
-# by the gateway's own name.
+# by the gateway's own name. AGENT_KEY is where the key is, or passes on what an
+# agent without one says.
 #
 # The key can pay for models too, so only the free ones that `run` lists pass.
 # The model has to come first in the question, and be named there only: the
@@ -12,17 +13,17 @@
 
 :80 {
 	request_body {
-		max_size 16MB
+		max_size 48MB
 	}
 	@model {
 		method POST
-		path /inference/openai/v1/chat/completions
+		path {$AGENT_ASKS}
 		expression `{http.request.body}.matches("^\\{\"model\":\"(?:{$AGENT_FREE})\",") && !{http.request.body}.matches("^.(?s:.*)[^\\\\]\"(?i:m|\\\\u00[46]d)(?i:o|\\\\u00[46]f)(?i:d|\\\\u00[46]4)(?i:e|\\\\u00[46]5)(?i:l|\\\\u00[46]c)\"\\s*:\\s*\"")`
 	}
 	handle @model {
 		reverse_proxy {$AGENT_GATEWAY} {
 			header_up Host {upstream_hostport}
-			header_up Authorization "Bearer {file./key/token}"
+			header_up Authorization "{$AGENT_KEY}"
 			header_up Content-Type application/json
 			header_up -Content-Encoding
 			header_up -X-Api-Key

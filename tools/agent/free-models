@@ -1,0 +1,16 @@
+#!/bin/sh
+# Print which of OpenCode's models are free today, on one line.
+#
+#   tools/agent/free-models NAME ...    of these, in this order
+#   tools/agent/free-models --seeing    of all, those that look at pictures
+#
+# Each is free for a limited time, so today's price counts. AGENT_GATEWAY is
+# where OpenCode's models are.
+set -eu
+
+curl -fsS --retry 3 "$AGENT_GATEWAY/inference/v1/models" | jq -r --arg names "$*" '
+  [.data[] | select([.cost | .. | .price? // empty] | length > 0 and all(. == 0))] as $free
+  | if $names == "--seeing" then
+      $free | map(select(.capabilities.tools.supported and any(.modalities.input[]; startswith("image/"))) | .id)
+    else ($names | split(" ")) as $names | $names - ($names - ($free | map(.id))) end
+  | join(" ")'
