@@ -32,27 +32,17 @@ let
   apps = {
     Shell = folders "host;/var/lib/flatpak:ro;xdg-run/pipewire-0;${keeper}" // programs;
     agent = everything // programs;
-    android = machines;
     calculator = folders look;
+    compatibility = machines;
     editor = everything;
-    fedora = machines;
     # And which of the computer's own drives are open (files-drives.nix).
     files = folders "host;xdg-run/derisk;/run/losos-files-drives:ro;" // programs;
-    homeview = machines;
-    ios = machines;
-    ipados = machines;
     inherit machines;
-    macos = machines;
-    macos-arm64 = machines;
     monitor = folders look;
     settings = home // programs;
     store = folders "/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
     terminal = everything // programs;
-    tvos = machines;
-    ubuntu = machines;
     viewer = everything;
-    watchos = machines;
-    windows = machines;
   };
 in
 {

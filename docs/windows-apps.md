@@ -50,9 +50,8 @@ is not installed. The image itself is named by its digest
 
 ## The first time
 
-The app grid's **Windows** is a derisk core app, `org.derisk.windows`, laid
-out as [Android's](android-apps.md) is. For a person with no Windows yet, it
-starts their user unit `windows-app-support-setup` through
+Windows is a page of [Compatibility](android-apps.md#the-first-time). For a
+person with no Windows yet, **Set up** there starts their user unit `windows-app-support-setup` through
 `windows-app-support`, from `nixos/pkgs/windows-app-support.nix`. The unit
 supplies the answers dockur asks for:
 
@@ -76,8 +75,8 @@ dockur's own image, about 200 MB, comes first, from `ghcr.io`, through
 `losos-container-pull`. When the network goes away in the middle of it, the
 setup waits up to half an hour for the network and then goes on. If it has to give up, the
 notification says why ("There is no internet connection."), and the same
-sentence is in `~/.local/state/windows-app-support/problem`. Opening Windows
-app support again starts over.
+sentence is in `~/.local/state/windows-app-support/problem`. **Try
+again** on the page starts over.
 
 Windows itself, about 8.5 GB from Microsoft, is dockur's to download, inside
 the container. Left alone, dockur throws away what has arrived when the
@@ -158,7 +157,7 @@ Nothing here removes that disk, because it may hold the person's files.
 
 ## Its progress
 
-The app's Home page shows the setup's four steps, what the one under way is
+The page shows the setup's four steps, what the one under way is
 doing, and a percentage with a bar while something downloads. It asks
 `windows-app-support status`, which prints a line of JSON:
 
@@ -192,7 +191,7 @@ buttons. [macOS app support](macos-apps.md) has the same commands.
 **Show screen** opens Windows' own screen in a window, with remote-viewer. The
 same command, `losos-app-support windows screen`, works in a terminal. It
 waits until the virtual machine runs, so while Windows still downloads, the
-Home page is the place that shows how far it is.
+page in Compatibility is the place that shows how far it is.
 
 The screen has no password, so it is not published on any port of this PC,
 not even on 127.0.0.1, which every account here can reach. The viewer goes

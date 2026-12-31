@@ -2,7 +2,7 @@
 # image boots as firmware would boot it, a person signs in to the derisk
 # desktop, Android app support sets their Pixel up and boots it in a
 # virtual machine of the image's own, and an Android app opens as a window
-# of the desktop's, beside the Android app support window. Screenshots of
+# of the desktop's, beside Compatibility. Screenshots of
 # each go in the test's output.
 #
 # The setup downloads the emulator and Android from Google, which may not
@@ -111,9 +111,9 @@ in
 
         with subtest("Android app support sets up and boots the Pixel"):
             print(alice("android-app-support status"))
-            # The Android app support window, which starts the setup for a
-            # person with no Pixel yet.
-            alice("derisk launch org.derisk.android --action apps")
+            # Compatibility's Android page, where a person with no Pixel yet
+            # sets one up.
+            alice("derisk launch org.derisk.compatibility --action android")
             machine.sleep(10)
             machine.screenshot("android-app-support-new")
             if status()["state"] == "new":
