@@ -103,9 +103,14 @@ impl Stage {
     fn install(&self, package: &str) -> Result<(String, Entry), Failure> {
         let before = self.apps()?;
         let version = self.guest.install(package)?;
-        let entry = Entry::brought(package, &before, &self.apps()?);
-        let entry = entry.ok_or("LosOS's server lists no app of it")?;
-        Ok((version, entry))
+        // The Start menu shows some a while after they are installed.
+        for _ in 0..4 {
+            if let Some(entry) = Entry::brought(package, &before, &self.apps()?) {
+                return Ok((version, entry));
+            }
+            thread::sleep(Duration::from_secs(10));
+        }
+        Err("LosOS's server lists no app of it".into())
     }
 
     /// As LosOS does it. A server that breaks is the app's result as well.
