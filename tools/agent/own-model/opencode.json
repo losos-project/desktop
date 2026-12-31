@@ -5,6 +5,9 @@
   "snapshots": false,
   "compaction": { "auto": false },
   "providers": {
+    "opencode": {
+      "settings": { "baseURL": "http://opencode.ai/inference/openai/v1" }
+    },
     "own": {
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": { "baseURL": "http://model/v1", "apiKey": "none" },
