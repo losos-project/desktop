@@ -1,0 +1,53 @@
+# derisk
+
+[derisk](https://github.com/losos-project/derisk) is the desktop of LosOS
+Desktop: a Wayland compositor and shell built on
+[mcsapi](https://github.com/losos-project/mcsapi), with its own login screen,
+installer pages, portal backend and apps. It also runs on other distributions,
+in a window of another desktop or [as Flatpaks](flatpak-remote.md).
+
+| Page | What it covers |
+| --- | --- |
+| [The command palette](command-palette.md) | Super+Space: what it finds and its prefixes |
+| [Palette and overview plugins](derisk-plugins.md) | WebAssembly plugins, their limits, and the programs that feed them |
+| [Agents and derisk](agent-protocol.md) | The agent protocol, MCP, computer use, and the accessibility tree |
+| [Windows in derisk](derisk-windows.md) | Machines' windows, the clipboard, dialogs, attention, screen sharing |
+| [The derisk session](derisk-session.md) | systemd units, logind, notifications, the tray, command-line options |
+| [Locking and logging in](derisk-lock-and-login.md) | The lock screen, idle times, the polkit dialog, the display manager |
+| [Themes and wallpaper](themes.md) | Theme files, what the session publishes, wallpapers |
+| [App permissions](app-permissions.md) | The Privacy page of Settings |
+| [derisk's apps](derisk-apps.md) | Files, Settings, Store and the others, and how GPUI draws them |
+| [Working on derisk](derisk-development.md) | Building, crates, the browser demo, Flatpaks, releases |
+
+[The terminal](terminal.md), [the Agent](agent.md), [Skydive](skydive.md),
+[Ask derisk](assistant.md), [the Store](store.md), [screenshots](screenshots.md)
+and [how the desktop draws](rendering.md) have pages of their own.
+
+## Keyboard
+
+| Chord | Action |
+| --- | --- |
+| Super+Space | Command palette |
+| Super (tap), Super+A | Overview (typing opens the palette) |
+| Super+←/→/↑/↓ | Snap halves and quarters, maximize, restore, minimize |
+| Super+1…9 / Super+Shift+1…9 | Switch workspace / move the window there (one past the last opens a new workspace) |
+| Super+J / Super+K, Alt+Tab | Focus next / previous |
+| Super+Enter | Promote to the main pane |
+| Super+Q | Close |
+| Super+F / Super+T | Float / tile |
+| Super+M / Super+Shift+M | Monocle / tall |
+| Super+B | Focus the top bar (Tab moves on, Escape returns to the window) |
+| Print | Screenshot of the whole screen, secrets blacked out, to Pictures/Screenshots |
+| Escape | Leave the overview |
+
+Settings → Shortcuts rebinds the single-chord ones (palette, overview, focus,
+promote, close, float, tile, layouts) or turns them off; the families
+(Super+digits, Super+arrows, Alt+Tab) stay fixed.
+
+## What is missing
+
+- Popup grabs: a client's request for one is ignored.
+- A bridge from D-Bus menus (`com.canonical.AppMenu.Registrar`) to the menu in
+  the top bar. Apps register theirs
+  [over the agent protocol](agent-protocol.md#menus) instead.
+- Apps that insist on drawing their own header bar, such as GTK's, still do.

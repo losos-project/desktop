@@ -14,8 +14,8 @@ session, after homed and before the display manager. It saves your choices
 with `localectl set-locale`, `localectl set-x11-keymap`,
 `timedatectl set-timezone` and `homectl create --member-of=wheel`. The password
 goes in `NEWPASSWORD`, never on a command line. The keyboard layout switches as
-soon as you pick it, and the display manager passes localed's saved layout to
-the login screen and session as xkbcommon's defaults.
+soon as you pick it, with a field to try it, and the display manager passes
+localed's saved layout to the login screen and session as xkbcommon's defaults.
 
 Setup runs on every boot and exits at once if `userdbctl` lists a regular user,
 so a machine switched off halfway asks again. If derisk can't draw at all,
@@ -29,7 +29,7 @@ on-screen keyboard is a button in the corner.
 The pages, and the installer's, are open water with a salmon that swims on as
 you go. On 19 December, the day the first of the Epstein files came out in 2025,
 both are drawn as redacted paper instead. `DERISK_LOOK` picks one of derisk's
-six looks on any day.
+[six looks](installer.md#the-pages-derisk-draws) on any day.
 
 ## Password quality
 

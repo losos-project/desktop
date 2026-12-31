@@ -5,7 +5,8 @@ Print takes a screenshot of the whole screen and saves it in
 derisk's `screenshot` tool. Before any of these pictures is encoded, derisk
 blacks out the secrets in it, so they never reach a file, an app or a
 language model. This is on by default. Settings, Privacy, Screenshots turns
-it off.
+it off (`privacy.redact_screenshots`), and also for
+[the text an agent reads from the screen](agent-protocol.md#computer-use).
 
 ## Looking at one
 
@@ -75,8 +76,9 @@ ocrs reads with two models, `text-detection.onnx`, which finds the words,
 and `text-recognition.onnx`, which reads each line. Together they are about
 12 MB. `nixos/pkgs/derisk.nix` fetches them by hash and installs them in
 derisk's `share/derisk/ocr`, where derisk finds them beside its `bin`.
-`$DERISK_OCR_MODELS` names another directory. derisk loads them the first
-time a screenshot needs them and keeps them.
+`$DERISK_OCR_MODELS` names another directory, and `derisk/ocr` under
+`$XDG_DATA_DIRS` works too. derisk loads them the first time a screenshot needs
+them and keeps them.
 
 > [!WARNING]
 > Without the models, derisk can only black out what the accessibility tree

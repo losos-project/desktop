@@ -8,7 +8,7 @@
 # not hold against the person themselves, so their own Suspend works, as
 # does closing the lid, which passes over every such lock. derisk is what
 # reads it before it suspends an idle PC, and it dims and locks the screen
-# as ever (derisk's README, "Idle"). A lock against `idle` would have
+# as ever (docs/derisk-lock-and-login.md). A lock against `idle` would have
 # stopped the screen from locking too.
 { pkgs, ... }:
 

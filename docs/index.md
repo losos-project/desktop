@@ -90,6 +90,7 @@ its technical decisions.
 
 ## Where to start
 
+- [derisk](derisk.md), the desktop: its shortcuts, its apps and how it works.
 - [Building](building.md) the image, the installer ISO and a release.
 - [Everything systemd, and the exceptions](systemd.md).
 - [What this trusts from outside](trust.md).

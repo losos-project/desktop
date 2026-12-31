@@ -82,6 +82,48 @@ interface's own key, then `default`, and only then the next file.
 to derisk's own `derisk-portals.conf` has no effect on LosOS for any interface
 GTK also serves. Add it to `portal-machine.nix` as well.
 
+## derisk's backend
+
+`xdg-desktop-portal-derisk` (`crates/derisk-portal`, on
+[ashpd](https://github.com/bilelmoussaoui/ashpd)'s backend traits) is the
+xdg-desktop-portal backend for a derisk session. It serves what only the session
+knows, and `crates/derisk-portal/data/portal/derisk-portals.conf` leaves
+everything else (file chooser, access dialog, printing, ...) to the GTK backend:
+
+| Portal | What it does |
+| --- | --- |
+| Settings | `org.freedesktop.appearance` from the published `theme.json`, so GTK 4, Qt, Firefox and Electron apps follow dark mode and the accent, live |
+| Screenshot | The whole screen from the compositor, or an area the person frames, secrets [blacked out](screenshots.md), over the agent socket, saved to Pictures/Screenshots. The color of a pixel they point at |
+| Wallpaper | Sets a picture as the background through `settings.conf`, which the session reloads |
+| Background | Which apps have windows, over the agent socket; apps running without one are allowed for that run and nothing is stored |
+| Inhibit | An app that asks for the screen to stay on keeps it on, and one that asks the machine not to sleep holds logind's weak `sleep` lock, so the person can still suspend. Logging out and switching users are only ever the person's doing, so nothing is held for those |
+| ScreenCast | Not derisk's: `derisk-portals.conf` gives it to [xdg-desktop-portal-wlr](derisk-windows.md#screen-sharing) |
+
+xdg-desktop-portal asks before a non-interactive screenshot or a wallpaper
+without a preview. The interactive and preview cases are the backend's to
+confirm, and it asks with derisk's own consent dialog, `derisk-gpui ask` (an
+mcsapi `NativeDialog` on the desktop theme; `$DERISK_PORTAL_DIALOG` names
+another program). Where `derisk-gpui` is not installed it asks through the GTK
+backend's access dialog instead (`$DERISK_PORTAL_ACCESS` names another backend).
+
+An app outside a sandbox keeps the screen on through
+`org.freedesktop.ScreenSaver` on the session bus, which `derisk session` serves
+and the Inhibit portal uses. While an app asks, the session neither dims, locks
+nor suspends for want of use, and the top bar shows it. It ends when the app
+says so, leaves the bus, or the person locks the screen. Before the machine
+sleeps the session still locks.
+
+Install `crates/derisk-portal/data/portal/derisk.portal` to
+`share/xdg-desktop-portal/portals`, `derisk-portals.conf` to
+`share/xdg-desktop-portal`, the D-Bus service to `share/dbus-1/services` and the
+unit to `share/systemd/user`, with `Exec=` and `ExecStart=` made absolute;
+`nix build` does.
+
+On LosOS, [the portal machine](portal-machine.md) shows some of these dialogs
+instead, as the table under
+[Every backend interface](#every-backend-interface) says. Paths in this section
+are in derisk's repository.
+
 ## A portal of LosOS's own
 
 The frontend serves only the interfaces it was built with, so a new one can't

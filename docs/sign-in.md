@@ -97,7 +97,7 @@ typing a password, opening apps you chose, or notification pop-ups. While a
 second face is looking, the protected part of the screen is covered: the whole
 screen for a password or chosen app, only the pop-ups for a notification. The
 cover is opaque, says why it is there, and has a **Show anyway** button that
-holds until the trigger ends.
+holds until the trigger ends. Maximum protection also dims the screen.
 
 `derisk-faces`, built next to derisk in `nixos/pkgs/derisk.nix`, counts faces.
 It takes a few small frames a second from the first V4L2 camera and runs them
