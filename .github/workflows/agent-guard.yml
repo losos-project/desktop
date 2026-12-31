@@ -14,7 +14,7 @@ on:
     branches: [main]
     paths: *paths
   schedule:
-    # The published tinycode is checked against a hash, and moves.
+    # What it downloads can disappear.
     - cron: "17 5 * * 1"
   workflow_dispatch:
 
@@ -45,6 +45,6 @@ jobs:
       - name: Try an agent that obeys the log
         run: |
           set -euo pipefail
-          TINYCODE=$(tools/agent/tinycode "$RUNNER_TEMP")
-          export TINYCODE
+          OPENCODE=$(tools/agent/opencode "$RUNNER_TEMP")
+          export OPENCODE
           tools/agent/test
