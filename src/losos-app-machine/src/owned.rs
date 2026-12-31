@@ -62,6 +62,7 @@ impl Reserved {
 /// not be one of these, even if the app is called the same.
 #[derive(Clone, Copy)]
 enum Gnome {
+    Evolution,
     Keyring,
     Mutter,
     OnlineAccounts,
@@ -72,8 +73,9 @@ enum Gnome {
 }
 
 impl Gnome {
-    const fn all() -> [Self; 7] {
+    const fn all() -> [Self; 8] {
         [
+            Self::Evolution,
             Self::Keyring,
             Self::Mutter,
             Self::OnlineAccounts,
@@ -86,6 +88,8 @@ impl Gnome {
 
     const fn name(self) -> &'static str {
         match self {
+            // `org.gnome.evolution.dataserver` has calendars and contacts.
+            Self::Evolution => "evolution",
             Self::Keyring => "keyring",
             Self::Mutter => "Mutter",
             Self::OnlineAccounts => "OnlineAccounts",
@@ -157,12 +161,14 @@ impl Permissions {
             })
     }
 
-    /// Whether `name` is `org.gnome.` and what the app is called. gThumb is
-    /// `org.gnome.gthumb` on the bus, and `BleachBit` `org.gnome.Bleachbit`.
+    /// Whether `name` is `org.gnome.` and what the app is called, with or
+    /// without those under it. gThumb is `org.gnome.gthumb` on the bus, and
+    /// gImageReader asks for `org.gnome.gimagereader.*`.
     fn called(app: &AppId, name: &str) -> bool {
         let Some(own) = name.strip_prefix("org.gnome.") else {
             return false;
         };
+        let own = own.strip_suffix(".*").unwrap_or(own);
         let is = |word: &str| own.eq_ignore_ascii_case(word);
         let last = app.as_str().rsplit('.').next();
         last.is_some_and(is) && !Gnome::all().iter().any(|service| is(service.name()))
