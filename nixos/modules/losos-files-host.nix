@@ -52,7 +52,7 @@ pkgs.writeShellApplication {
         "${kind}-list"
         "/run/losos-${kind}"
         leave
-        unnamed
+        (lib.escapeShellArg unnamed)
       ]
       (builtins.readFile ./losos-files-host.sh);
 }
