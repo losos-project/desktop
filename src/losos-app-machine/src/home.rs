@@ -10,7 +10,7 @@ use crate::names::AppId;
 use crate::person::Person;
 
 /// In a machine, an app's home is a folder apart. Under Flatpak alone it is
-/// the folder of the app's data (nixos/modules/flatpak-sandbox.nix).
+/// `home` in the folder of the app's data (nixos/modules/flatpak-sandbox.nix).
 #[derive(Debug)]
 pub struct Home {
     old: PathBuf,
@@ -23,7 +23,7 @@ impl Home {
     pub fn of(person: &Person, app: &AppId) -> Self {
         let old = person.home_for(app);
         Self {
-            new: person.data(app),
+            new: person.data(app).join("home"),
             brought: old.with_file_name(format!("{app}.brought")),
             old,
         }
