@@ -89,6 +89,10 @@ Play, with `--together` for an app that comes in several files. It gets the
 Pixel's description from `android-app-support device`, and opens a page of
 Google Play's with `android-app-support open-url`.
 
+Some APKs have all their code for ARM and only a part of it for a PC's
+processor. Android would take the incomplete one, so `install` has it take the
+ARM code, which the Pixel translates.
+
 ## Each app's window
 
 `android-app-support run PACKAGE` opens one app. It starts the Pixel if it
