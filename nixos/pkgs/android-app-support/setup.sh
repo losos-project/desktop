@@ -91,6 +91,8 @@ cmd_setup() {
     rm "$downloads/system-image.zip"
   fi
 
+  # Only a new one is slimmed down: what an older one has may be used.
+  if [ ! -e "$avd/pixel.avd/userdata-qemu.img" ]; then touch "$state/new"; fi
   make_pixel
   progress "Starting the Pixel for the first time"
   systemctl --user start android-app-support.service
@@ -102,6 +104,10 @@ cmd_setup() {
     progress "The Pixel did not start. Open Android app support to try again."
     return 1
   }
+  if [ -e "$state/new" ]; then
+    slim_pixel
+    rm "$state/new"
+  fi
   cmd_sync
   notify-send --app-name="Android app support" --icon=phone \
     "Android is ready" "Open Android app support to open your Android apps, or Google Play to get more." || true
