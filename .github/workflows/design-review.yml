@@ -94,7 +94,7 @@ jobs:
           disk=$(ls release/*_x86_64.raw)
           find release -type f ! -name '*_x86_64.raw' -delete
           df -h /
-          free -m
+          grep -E "^(Mem|Swap)" /proc/meminfo
           FIRMWARE=$(nix build --no-link --print-out-paths "nixpkgs#OVMF.fd")/FV
           OPENCODE=$(tools/agent/opencode "$RUNNER_TEMP")
           AGENT_OWN_MODEL=$PWD/model
