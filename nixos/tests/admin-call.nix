@@ -159,7 +159,7 @@
         machine.send_chars("clear; systemctl start switch@on\n")
         machine.wait_until_tty_matches("1", "Access denied")
         machine.send_chars("losos-system start switch@on\n")
-        machine.wait_until_tty_matches("1", "Password:")
+        machine.wait_until_tty_matches("1", r"Authenticating as: alice\s+Password:")
         machine.send_chars("correct-horse\n")
         machine.wait_until_succeeds("grep -qx on /run/switch")
         machine.screenshot("losos-system")

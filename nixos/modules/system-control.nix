@@ -8,7 +8,7 @@
 # are gone and not replaced (accounts.nix). docs/system-control.md has the
 # commands. The module itself is common's `system-control`, imported by
 # flake.nix; this is the setting this OS gives it.
-{ lib, ... }:
+{ ... }:
 
 {
   losos.common.systemControl = {
@@ -56,8 +56,14 @@
 
   # Homed administrators are not in /etc/group. NixOS's unix-group:wheel
   # then names nobody, and polkit's dialog asks for root, who has no
-  # password. The rule below names the caller when they are in wheel.
-  security.polkit.adminIdentities = lib.mkForce [ ];
+  # password. This rule names the caller when they are in wheel. polkit takes
+  # the first rule that answers, an empty list too, so this one has a file
+  # that is read before NixOS's 10-nixos.rules.
+  environment.etc."polkit-1/rules.d/05-losos-administrators.rules".text = ''
+    polkit.addAdminRule(function (action, subject) {
+      return subject.isInGroup("wheel") ? ["unix-user:" + subject.user] : null;
+    });
+  '';
 
   # Other services would run an administrator's own code as root, or write
   # root's files, for the same password, so polkit refuses them too. Root is
@@ -82,12 +88,6 @@
   #   People still change their own name, password and security keys, and
   #   an administrator still removes an account.
   security.polkit.extraConfig = ''
-    polkit.addAdminRule(function (action, subject) {
-      if (subject.isInGroup("wheel")) {
-        return ["unix-user:" + subject.user];
-      }
-      return ["unix-group:wheel"];
-    });
     // Settings' Network switches, started through losos-system. The person
     // at the screen may change them without a password, as they change
     // Wi-Fi. Any other unit still asks an administrator.
