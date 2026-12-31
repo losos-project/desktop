@@ -15,9 +15,10 @@ use crate::{
     app::App,
     apps::Apps,
     hardened::Hardened,
+    kernel::Kernel,
     kit::Kit,
     result::{Trial, Verdict},
-    seen::{Opening, Seen},
+    seen::{Opening, Outcome, Seen},
     way::{Part, Way},
 };
 
@@ -160,6 +161,7 @@ impl Stage {
         account.own(&out)?;
         account.clear()?;
         let log = fs::File::create(out.join("session.log"))?;
+        let kernel = Kernel::now(&self.kit);
         let mut session = account
             .session(way, self.hardened.folder(), self.apps.folder(), &self.kit)?
             .arg("session")
@@ -178,6 +180,13 @@ impl Stage {
             .map_err(Failure::from)
             .and_then(|json| Ok(serde_json::from_slice(&json)?))
             .unwrap_or_else(|failure| Seen::broken(format!("no result: {failure}")));
+        let seen = if seen.outcome() == Outcome::Ended {
+            let crashes = kernel.crashes_since(&self.kit);
+            let said = [seen.said(), &crashes].concat();
+            seen.saying(said)
+        } else {
+            seen
+        };
         Ok(Opening::of(way, started.elapsed().as_secs(), seen))
     }
 }
