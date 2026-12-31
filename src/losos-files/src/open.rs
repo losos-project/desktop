@@ -1,19 +1,20 @@
 //! The person's half: asks for a drive, and waits for its folder.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 
-use crate::{Drive, Record, State};
+use crate::{Drive, FilesMachine, Folder, Listed, Password, Record, State};
 
 /// A drive someone asked for.
 #[derive(Debug)]
-pub struct Opening {
-    drive: Drive,
-    record: Record,
+pub enum Opening {
+    /// One of the PC's own.
+    Own(Drive, Record),
+    /// An encrypted stick, which the machine has already.
+    Stick(Listed),
 }
 
 impl Opening {
@@ -22,28 +23,66 @@ impl Opening {
     /// # Errors
     /// `lsblk` does not say what there is.
     pub fn offered() -> Result<Vec<Drive>> {
+        let all = Drive::all()?;
+        let state = |drive: &Drive| Record::of(drive.device()).ok()?.read();
+        let own: Vec<State> = all.iter().filter_map(state).collect();
+        let is_own = |stick: &Listed| own.iter().any(|one| one.plug().serial() == stick.serial());
+        let sticks = Self::locked().filter(|stick| !is_own(stick));
+        let sticks: Vec<Drive> = sticks.map(|stick| stick.drive()).collect();
         let closed = |drive: &Drive| Record::of(drive.device()).is_ok_and(|r| !r.is_open());
-        Ok(Drive::all()?.into_iter().filter(closed).collect())
+        Ok(all.into_iter().filter(closed).chain(sticks).collect())
     }
 
-    /// The drive on `device`.
+    fn locked() -> impl Iterator<Item = Listed> {
+        let listed = FilesMachine.listed().unwrap_or_default();
+        listed.into_iter().filter(Listed::is_locked)
+    }
+
+    /// The drive on `device`, as it is offered.
     ///
     /// # Errors
     /// It is no drive that can be opened.
     pub fn of(device: &str) -> Result<Self> {
-        Ok(Self {
-            record: Record::of(device)?,
-            drive: Drive::on(device)?,
-        })
+        if device.starts_with("stick-") {
+            return Self::locked()
+                .find(|stick| stick.drive().device() == device)
+                .map(Self::Stick)
+                .ok_or_else(|| miette!("{device} is no drive that can be opened"));
+        }
+        Ok(Self::Own(Drive::on(device)?, Record::of(device)?))
     }
 
-    /// Has its unit started, for which polkit asks an administrator's
-    /// password, and gives the folder the person finds the drive at.
+    /// Opens it, with its password if it is encrypted, and gives the folder
+    /// the person finds it at.
     ///
     /// # Errors
-    /// Nobody allowed it, or it could not be opened.
+    /// Nobody allowed it, the password is wrong, or it could not be opened.
     pub fn open(&self) -> Result<PathBuf> {
-        let unit = format!("losos-files-drive@{}.service", self.drive.device());
+        let name = match self {
+            Self::Stick(stick) => Self::unlock(stick, &stick.drive())?,
+            Self::Own(drive, record) => match Self::handed_over(drive, record)? {
+                State::Open(_, name) => name,
+                State::Opening(plug) | State::Locked(plug) => {
+                    let listed = FilesMachine.find(plug.serial()).flatten();
+                    let listed = listed.ok_or_else(|| miette!("{} is gone", drive.name()))?;
+                    Self::unlock(&listed, drive)?
+                }
+            },
+        };
+        Folder::of(&name)?.wait()
+    }
+
+    fn unlock(listed: &Listed, drive: &Drive) -> Result<String> {
+        FilesMachine.unlock(listed.device(), &Password::of(&drive.name())?)
+    }
+
+    /// Has the drive's unit started, for which polkit asks an administrator's
+    /// password, unless the machine has it and only its password was wrong.
+    fn handed_over(drive: &Drive, record: &Record) -> Result<State> {
+        if let Some(state @ State::Locked(_)) = record.read() {
+            return Ok(state);
+        }
+        let unit = format!("losos-files-drive@{}.service", drive.device());
         let now = SystemTime::now();
         let asked = Command::new("losos-system")
             .args(["start", &unit])
@@ -51,40 +90,11 @@ impl Opening {
             .output()
             .into_diagnostic()
             .wrap_err("cannot run losos-system")?;
-        if let Some(State::Open(_, name)) = self.record.read() {
-            return self.folder(&name);
+        if let Some(state @ (State::Open(..) | State::Locked(_))) = record.read() {
+            return Ok(state);
         }
         let refused = || String::from_utf8_lossy(&asked.stderr).trim().to_owned();
-        let why = self.record.failure(now).unwrap_or_else(refused);
+        let why = record.failure(now).unwrap_or_else(refused);
         Err(miette!("{why}"))
-    }
-
-    /// Where losos-files-host mounts it, once it has.
-    fn folder(&self, name: &str) -> Result<PathBuf> {
-        let user = std::env::var_os("USER").ok_or_else(|| miette!("nobody is signed in"))?;
-        let folder = Path::new("/run/media").join(user).join(name);
-        for _ in 0..120 {
-            if Self::is_mounted(&folder) {
-                return Ok(folder);
-            }
-            thread::sleep(Duration::from_millis(500));
-        }
-        Err(miette!(
-            "{} was opened, but not for this person",
-            self.drive.name()
-        ))
-    }
-
-    /// Whether something is mounted at `folder`, asked of the kernel's list
-    /// and not of the folder, which waits for the machine.
-    fn is_mounted(folder: &Path) -> bool {
-        let at = folder
-            .to_string_lossy()
-            .replace('\\', "\\134")
-            .replace(' ', "\\040");
-        std::fs::read_to_string("/proc/self/mounts")
-            .unwrap_or_default()
-            .lines()
-            .any(|line| line.split(' ').nth(1) == Some(&at))
     }
 }

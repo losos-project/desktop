@@ -3,8 +3,9 @@
 # makes it and one of Linux's, and an SD card in a reader that the PC keeps
 # because it has no IOMMU. The card opens by itself. The disk's partitions
 # are offered, opened for an administrator only, written to, ejected, opened
-# again, and closed once the person who opened them has left the screen. The
-# host's kernel mounts none of them.
+# again, and closed once the person who opened them has left the screen. Two
+# more are encrypted and open with their password, and a person opens the
+# image of a disc (files-drives/). The host's kernel mounts none of them.
 #
 # Only the host's modules, not the whole image, and the files machine runs
 # under emulation, as in service-machines.nix.
@@ -20,13 +21,22 @@
   nodes.machine =
     { lib, pkgs, ... }:
     let
-      card = pkgs.runCommand "card.img" { nativeBuildInputs = [ pkgs.dosfstools pkgs.mtools ]; } ''
-        truncate -s 64M card
-        mkfs.vfat -n CARD card
-        echo "from the camera" > photo
-        mcopy -i card photo ::photo
-        mv card $out
-      '';
+      card =
+        pkgs.runCommand "card.img"
+          {
+            nativeBuildInputs = [
+              pkgs.dosfstools
+              pkgs.mtools
+            ];
+          }
+          ''
+            truncate -s 64M card
+            mkfs.vfat -n CARD card
+            echo "from the camera" > photo
+            mcopy -i card photo ::photo
+            mv card $out
+          '';
+      samples = pkgs.callPackage ./files-drives/samples.nix { };
     in
     {
       imports = [
@@ -62,7 +72,7 @@
 
       virtualisation = {
         cores = 4;
-        memorySize = 3072;
+        memorySize = 4096;
         emptyDiskImages = [ 512 ];
         qemu.options = [
           "-device sdhci-pci"
@@ -88,7 +98,11 @@
         });
       '';
 
-      environment.systemPackages = [ pkgs.ntfs3g ];
+      environment.systemPackages = [
+        pkgs.cryptsetup
+        pkgs.ntfs3g
+      ];
+      environment.etc.samples.source = samples;
     };
 
   testScript = ''
@@ -114,7 +128,7 @@
 
     with subtest("the second disk's partitions are offered"):
         machine.succeed(
-            "printf 'label: gpt\\nsize=200M, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\\ntype=linux\\n' | sfdisk /dev/vdb",
+            "sfdisk /dev/vdb < /etc/samples/partitions",
             "udevadm settle",
             "mkntfs -Q -L Windows /dev/vdb1",
             "mkfs.ext4 -q -L Archive /dev/vdb2",
@@ -146,7 +160,7 @@
         for name, device in (("Windows", "vdb1"), ("Archive", "vdb2")):
             folder = machine.succeed(f"su alice -c 'losos-files open {device}'").strip()
             assert folder == f"/run/media/alice/{name}", folder
-        assert not [drive for drive in drives() if drive[0].startswith("vdb")]
+        assert not [drive for drive in drives() if drive[0] in ("vdb1", "vdb2")]
         machine.fail("grep '^/dev/vdb' /proc/self/mounts")
         machine.fail("mount /dev/vdb2 /mnt")
         machine.succeed(
@@ -163,9 +177,14 @@
         machine.succeed("su alice -c 'losos-files open vdb1'")
         machine.succeed("cmp /run/media/alice/Windows/f /tmp/f")
 
-    with subtest("both are closed when the person who opened them leaves"):
+    ${builtins.readFile ./files-drives/locked.py}
+    with subtest("all are closed when the person who opened them leaves"):
         machine.succeed("systemctl stop getty@tty1.service", "loginctl terminate-user alice || true")
-        closed("vdb1", "vdb2")
+        closed("vdb1", "vdb2", "vdb3")
         machine.succeed("fsck.ext4 -fn /dev/vdb2", "ntfscat /dev/vdb1 f | cmp - /tmp/f")
+        machine.succeed(
+            "echo -n secret | cryptsetup open --key-file - /dev/vdb3 inside",
+            "debugfs -R 'cat day' /dev/mapper/inside | grep -qx dear",
+        )
   '';
 }

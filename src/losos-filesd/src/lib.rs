@@ -10,11 +10,13 @@
 mod config;
 pub mod fstab;
 mod list;
+mod lock;
 mod share;
 mod volume;
 
 pub use config::Config;
 pub use list::VolumeList;
+pub use lock::Lock;
 pub use share::{parse_url, Share};
 pub use volume::{mount_name, mount_options, parse_blkid, valid_name, Volume};
 

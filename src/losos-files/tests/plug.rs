@@ -50,3 +50,18 @@ fn reads_the_machines_list() {
     assert_eq!(listed[0], Listed::read("STICK\tvfat\t8\tsda1\tA1")[0]);
     assert_ne!(listed[1], Listed::read("X\tntfs\t9\tsdb\tB2")[0]);
 }
+
+#[test]
+fn an_encrypted_stick_is_offered_until_it_is_unlocked() {
+    let list =
+        "\tcrypto_LUKS\t16000000000\tsda1\tA1\n\tntfs\t9\tsdb\tB2\nMine\text4\t8\tdm-0\tA1\n";
+    let listed = Listed::read(list);
+    let is_locked: Vec<bool> = listed.iter().map(Listed::is_locked).collect();
+    assert_eq!(is_locked, [true, false, false]);
+    let is_unlocked: Vec<bool> = listed.iter().map(Listed::is_unlocked).collect();
+    assert_eq!(is_unlocked, [false, false, true]);
+    assert_eq!(
+        listed[0].drive().to_string(),
+        "stick-sda1\t16 GB drive\tcrypto_LUKS\t16000000000"
+    );
+}

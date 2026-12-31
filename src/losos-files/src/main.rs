@@ -1,9 +1,10 @@
 //! The files machine's drives, for Files and a terminal, and root's half that
 //! hands it the PC's own (docs/files-machine.md).
 
+use std::path::Path;
 use std::process::ExitCode;
 
-use losos_files::{FilesMachine, Hold, Opening};
+use losos_files::{Disc, Drawer, FilesMachine, Hold, Opening};
 use losos_trace::Stderr;
 use miette::{miette, Result};
 
@@ -21,14 +22,27 @@ impl Main {
                     .for_each(|drive| println!("{drive}"));
                 Ok(ExitCode::SUCCESS)
             }
+            ["open", image] if image.contains('/') => {
+                println!("{}", Disc::of(Path::new(image))?.open()?.display());
+                Ok(ExitCode::SUCCESS)
+            }
             ["open", device] => {
                 println!("{}", Opening::of(device)?.open()?.display());
                 Ok(ExitCode::SUCCESS)
             }
             ["hold", device] => Hold::take(device)?.keep().map(|()| ExitCode::SUCCESS),
             ["release", device] => Hold::release(device).map(|()| ExitCode::SUCCESS),
+            ["hold-disc"] => Drawer::of_unit()?.serve().map(|()| ExitCode::SUCCESS),
+            ["release-disc"] => Drawer::of_unit().map(|drawer| {
+                drawer.empty();
+                ExitCode::SUCCESS
+            }),
+            ["lock"] => {
+                FilesMachine.lock();
+                Ok(ExitCode::SUCCESS)
+            }
             _ => Err(miette!(
-                "usage: losos-files list | eject <name> | drives | open <device>"
+                "usage: losos-files list | eject <name> | drives | open <device or disc image>"
             )),
         }
     }

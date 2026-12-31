@@ -17,8 +17,21 @@ use crate::Plug;
 pub enum State {
     /// Handed to the machine, as this.
     Opening(Plug),
+    /// The machine has it, as this, and it is encrypted: it waits there for
+    /// its password.
+    Locked(Plug),
     /// The machine has it, as this, and mounted it under this name.
     Open(Plug, String),
+}
+
+impl State {
+    /// What the machine was handed.
+    #[must_use]
+    pub fn plug(&self) -> &Plug {
+        match self {
+            Self::Opening(plug) | Self::Locked(plug) | Self::Open(plug, _) => plug,
+        }
+    }
 }
 
 /// Where one drive's state is kept.
@@ -51,7 +64,8 @@ impl Record {
         serde_json::from_slice(&fs::read(&self.0).ok()?).ok()
     }
 
-    /// Whether the machine has the drive, or is being given it.
+    /// Whether the machine has the drive, or is being given it, and nobody
+    /// is asked for its password.
     #[must_use]
     pub fn is_open(&self) -> bool {
         matches!(self.read(), Some(State::Opening(_) | State::Open(..)))
