@@ -41,7 +41,7 @@ jobs:
     with:
       system: windows
       count: ${{ inputs.count || (github.event_name == 'push' && '6' || '100') }}
-      apps: ${{ inputs.apps }}
+      apps: windows.GIMP.GIMP.3 windows.7zip.7zip windows.Notepad++.Notepad++ windows.OBSProject.OBSStudio windows.BlenderFoundation.Blender windows.Discord.Discord windows.Spotify.Spotify
 
   # On the branch of an agent's fix.
   tell:
