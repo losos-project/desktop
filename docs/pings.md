@@ -1,22 +1,25 @@
 # Pings
 
-A LosOS Desktop can send one ping a day, so that the project knows roughly how
-many are in use. It sends none until the person using it turns that on. A ping
-says "a LosOS Desktop is here" and nothing else.
+No LosOS Desktop sends pings, and nothing counts how many are in use. Counting
+is shelved with no date to resume.
 
-> [!TIP]
-> Turn it on with **Count this computer** on the **Privacy** page in Settings,
-> which writes `privacy.ping = true` to `~/.config/derisk/settings.conf`.
-> Turning it off deletes the tokens that are left.
+This page describes what is in the repository for it: `src/losos-ping`, which
+would send one ping a day saying "a LosOS Desktop is here" and nothing else, and
+the part of `proxy/` that would count them. Both are off:
 
-A build with neither `LOSOS_PING_URL` nor `LOSOS_PROXY_URL`, or without
-`losos.ping.publicKey`, has no timer at all.
+- **In the image**, `losos.ping.publicKey` is not set, so there is no timer. CI
+  names no `LOSOS_PING_URL` either. Settings has no switch.
+- **On the service**, `DATABASE_URL` and `REDIS_URL` are not set, so it has no
+  key to sign tokens with, takes no pings and keeps nothing.
+- **On the website**, the front page shows no count.
 
 ## What is sent
 
-`nixos/modules/ping.nix` has every signed-in user's systemd user manager run
-`losos-ping` (`src/losos-ping`) at irregular times, three to six hours apart. A
-run does one of these, or nothing:
+With `losos.ping.url` and `losos.ping.publicKey` set, `nixos/modules/ping.nix`
+has every signed-in user's systemd user manager run `losos-ping` at irregular
+times, three to six hours apart. It does nothing unless that user's
+`~/.config/derisk/settings.conf` says `privacy.ping = true`. With that, a run
+does one of these, or nothing:
 
 - **It gets tokens** when three or fewer are left: `POST /ping/tokens` with
   eight random numbers. The answer is their eight signatures, which become a
@@ -88,10 +91,13 @@ the start.
 
 The proxy runs on [Render](https://render.com), on the free plan, as the
 service `losos-desktop-proxy` that `render.yaml` describes, at
-`https://losos-desktop-proxy.onrender.com`. Images know where to ping, and the
-front page shows the count, when CI's Actions variable `LOSOS_PING_URL` is
-`https://losos-desktop-proxy.onrender.com/ping`. The service sleeps after 15
-minutes without a request, and the next answer takes about a minute.
+`https://losos-desktop-proxy.onrender.com`. The service sleeps after 15 minutes
+without a request, and the next answer takes about a minute.
+
+It is set up not to count. Counting again takes the two addresses below on the
+service, `nixos/keys/ping.pem` in the image, a switch in derisk's Settings, a
+privacy policy, and `LOSOS_PING_URL`, which `ci.yml` has to pass to the image
+and `docs.yml` to the front page: `https://losos-desktop-proxy.onrender.com/ping`.
 
 The tokens are signed with an RSA key of 2048 bits, which the proxy makes at
 the first token anyone asks for and keeps in the database. Nobody has to handle
@@ -109,8 +115,7 @@ anyone.
 The proxy holds the counts in memory and saves them in two places. Saving
 merges both ways, so a place that lost its data gets it back from the proxy.
 
-- **The cache** is a Render Key Value store, at the address `render.yaml` gives
-  the proxy as `REDIS_URL`. The proxy saves to it every minute and when Render
+- **The cache** is a Render Key Value store, at the address in `REDIS_URL`. The proxy saves to it every minute and when Render
   stops it, and reads the counts back from it when it starts. It is a free
   store, in memory only, that belongs to another project. The proxy puts
   `losos:` before the name of every key and touches no other. The counts take
@@ -131,15 +136,12 @@ each month:
 select name, people from counts where name like 'pings:%' order by name;
 ```
 
-The rows `actives:…` are the count from before, of people by month, day,
-architecture and EU membership. Nothing is added to them any more.
-
 The table `keys` has the key for the tokens. The proxy reads it at the first
 token or ping after a start, not at every start, so that the database can rest.
 
 The proxy signs in as `losos_proxy`, a role that can read, add and change counts
 but not delete them, and can read and add a key. `DATABASE_URL` holds its
-password, so it is set on the service in Render, and `render.yaml` has only its
-name. With the cache down, the proxy goes on with the database. With the
+password, so it belongs on the service in Render, and only its name in
+`render.yaml`. With the cache down, the proxy goes on with the database. With the
 database down, it counts with the key it has read, and signs and counts nothing
 if it has just started.
