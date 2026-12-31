@@ -27,6 +27,7 @@
   jq,
   libnotify,
   losos-draws-with-card,
+  losos-guest-sleep,
   socat,
   systemd,
   unzip,
@@ -106,6 +107,7 @@ let
       jq
       libnotify
       losos-draws-with-card
+      losos-guest-sleep
       socat
       systemd
       unzip

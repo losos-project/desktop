@@ -31,6 +31,7 @@ let
       # Stop ends the unit, and with it the wait for it, without an error.
       case "$*" in *" start "*) [ -e "$HOME/stopped" ] || windows-app-support-setup ;; esac
     '';
+    losos-guest-sleep = stub "losos-guest-sleep" "true";
     app-windows = stub "app-windows" "true";
     windows-app-server =
       pkgs.runCommand "server" { }

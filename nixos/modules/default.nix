@@ -45,6 +45,7 @@
     ./windows-card.nix
     ./apple-systems.nix
     ./linux-systems.nix
+    ./guest-sleep.nix
     ./macos-apps.nix
     ./android-apps.nix
     ./packages.nix

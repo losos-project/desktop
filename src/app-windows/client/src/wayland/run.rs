@@ -30,6 +30,7 @@ use crate::derisk;
 use crate::frames::Frames;
 use crate::link::Link;
 use crate::stream::Event;
+use crate::used::Used;
 
 /// How often the guest is asked for its apps again, for ones installed
 /// since: often enough that a new app shows up soon, rarely enough that
@@ -116,10 +117,12 @@ pub fn show(
             TimeoutAction::ToDuration(APPS_EVERY)
         })
         .map_err(|e| e.to_string())?;
+    let mut used = Used::of(&app.options.prefix);
     loop {
         event_loop
             .dispatch(None, &mut app)
             .map_err(|e| e.to_string())?;
+        used.while_open(!app.windows.is_empty());
         if let Some(why) = app.lost.take() {
             if app.options.exit_when_lost {
                 return Err(why);

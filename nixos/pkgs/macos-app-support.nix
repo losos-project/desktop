@@ -36,6 +36,7 @@
   jq,
   libnotify,
   losos-container-close,
+  losos-guest-sleep,
   losos-container-download,
   losos-container-pull,
   macos-app-support-card,
@@ -102,6 +103,7 @@ let
       choose
       puredarwin
       losos-container-close
+      losos-guest-sleep
       macos-app-support-card
       # Podman comes from the image's PATH, as above.
       podman-compose
@@ -135,6 +137,8 @@ let
         systemctl --user start --wait macos-app-support-setup.service
       fi
       [ $# -gt 0 ] || set -- show
+      # A file takes as long as it takes, with no window to keep it awake.
+      [ "$1" != send ] || exec losos-guest-sleep using macos app-windows --exec macos-app-support "$@"
       exec app-windows --exec macos-app-support "$@"
     '';
   };

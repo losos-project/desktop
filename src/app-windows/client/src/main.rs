@@ -36,6 +36,8 @@ mod record;
 mod show;
 mod stream;
 #[cfg(target_os = "linux")]
+mod used;
+#[cfg(target_os = "linux")]
 mod wayland;
 
 use std::path::{Path, PathBuf};

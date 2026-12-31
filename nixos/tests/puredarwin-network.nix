@@ -20,6 +20,7 @@ let
     '';
     puredarwin-predeploy = standIn "puredarwin-predeploy" ''echo "$1" >> "$HOME/predeployed"'';
     puredarwin-apps = standIn "puredarwin-apps" "";
+    losos-guest-sleep = standIn "losos-guest-sleep" "";
     # It listens until QEMU has gone.
     vhost-device-vsock = standIn "vhost-device-vsock" ''
       while [ "$1" != --socket ]; do shift; done

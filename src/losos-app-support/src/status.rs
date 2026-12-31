@@ -52,11 +52,21 @@ impl Status {
     /// What the PC shows of `guest`, or of what runs in its place.
     pub fn of(guest: Guest) -> Self {
         let choice = Choice::on(guest);
+        let look = choice.sleep(guest).look();
         let status = match choice {
+            _ if look.is_none() => Self::asleep(choice),
             Choice::PureDarwin => PureDarwin::observe().status(),
             _ => Observed::of(guest).status(guest),
         };
         status.choosing(choice)
+    }
+
+    /// A system that sleeps is off to the person, and Start wakes it.
+    fn asleep(choice: Choice) -> Self {
+        Self {
+            system: (choice == Choice::PureDarwin).then_some(Runs::PureDarwin),
+            ..Self::new(State::Off, "")
+        }
     }
 
     pub fn new(state: State, detail: impl Into<String>) -> Self {

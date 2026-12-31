@@ -14,6 +14,8 @@
   # What the app supports share: their state, and downloads (the container's
   # image, the guest's system) that outlast a network that goes away.
   losos-app-support = callWithMold ./losos-app-support.nix { };
+  # What puts a system to sleep that nobody uses (guest-sleep.nix).
+  losos-guest-sleep = callWithMold ./losos-guest-sleep.nix { };
   losos-container-pull = final.callPackage ./container-pull.nix { };
   losos-container-close = final.callPackage ./container-close.nix { };
   losos-draws-with-card = final.callPackage ./draws-with-card.nix { };

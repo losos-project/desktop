@@ -101,7 +101,7 @@ the person's own QEMU, with KVM where the PC has it, half of the PC's memory up
 to 8 GB, and half of its processors up to 8. Memory that the machine doesn't
 use goes back to the PC.
 
-The machine gets a CD, `nixos/pkgs/linux-systems/seed.nix`. The first time,
+The machine gets a CD as its second disk, `nixos/pkgs/linux-systems/seed.nix`. The first time,
 cloud-init, which both images have, reads from it that it is to make the user
 and a unit, `losos-apps`. At every start that unit runs two scripts from the
 CD: `prepare` installs what is missing, and `serve` starts `linux-app-server`.

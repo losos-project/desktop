@@ -49,6 +49,7 @@ members = [
     "src/losos-focus",
     "src/losos-folders",
     "src/losos-gaming",
+    "src/losos-guest-sleep",
     "src/losos-hardware",
     "src/losos-home-disks",
     "src/losos-installer",
