@@ -4,6 +4,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use serde::{Deserialize, Serialize};
@@ -18,8 +19,6 @@ pub enum State {
     Opening(Plug),
     /// The machine has it, as this, and mounted it under this name.
     Open(Plug, String),
-    /// It could not be opened, and why.
-    Failed(String),
 }
 
 /// Where one drive's state is kept.
@@ -71,12 +70,47 @@ impl Record {
             .wrap_err_with(|| format!("cannot write {}", self.0.display()))
     }
 
+    /// Says why the drive could not be opened. That is a file beside the
+    /// record: what the machine has of the drive must still be taken back.
+    ///
+    /// # Errors
+    /// It cannot be written.
+    pub fn fail(&self, why: &str) -> Result<()> {
+        fs::write(self.failed(), why)
+            .into_diagnostic()
+            .wrap_err("cannot write why a drive was not opened")
+    }
+
+    /// Why it could not be opened, if that was tried after `asked`.
+    #[must_use]
+    pub fn failure(&self, asked: SystemTime) -> Option<String> {
+        let file = self.failed();
+        let failed = fs::metadata(&file).ok()?.modified().ok()?;
+        (failed >= asked).then(|| fs::read_to_string(file).ok())?
+    }
+
+    /// Forgets why it could not be opened.
+    ///
+    /// # Errors
+    /// It is there and cannot be removed.
+    pub fn retry(&self) -> Result<()> {
+        Self::delete(&self.failed())
+    }
+
+    fn failed(&self) -> PathBuf {
+        self.0.with_extension("failed")
+    }
+
     /// Forgets the drive.
     ///
     /// # Errors
     /// The record is there and cannot be removed.
     pub fn remove(&self) -> Result<()> {
-        match fs::remove_file(&self.0) {
+        Self::delete(&self.0)
+    }
+
+    fn delete(file: &Path) -> Result<()> {
+        match fs::remove_file(file) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error)
                 .into_diagnostic()
                 .wrap_err("cannot forget a drive"),

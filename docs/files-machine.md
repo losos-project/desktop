@@ -66,6 +66,9 @@ What the PC's own system is on is never offered: its partitions, the EFI
 partition, swap, and anything the host has mounted. Neither is a filesystem
 that `losos-filesd` doesn't mount, such as an encrypted one.
 
+A drive that can't be opened, because it is damaged for one, is taken out of
+sys-files again. Files says why, and still lists it.
+
 A Windows partition that Windows did not shut down properly opens, but can
 only be read. This includes a PC that hibernated or that has Windows' fast
 startup turned on. Shut Windows down with `shutdown /s /t 0` to write to it.
