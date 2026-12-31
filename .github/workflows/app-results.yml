@@ -13,6 +13,11 @@ on:
   workflow_call:
     inputs:
       platform: { type: string, required: true, description: "Whose apps: `linux` or `android`" }
+    # They are in the environment `flatpak` of the job below. That gets an
+    # empty one, and no error, for each that the caller doesn't name.
+    secrets:
+      FLATPAK_GPG_PRIVATE_KEY: { required: true }
+      FLATPAK_GPG_FINGERPRINT: { required: true }
 
 permissions:
   contents: read
