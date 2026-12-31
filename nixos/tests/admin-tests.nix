@@ -4,14 +4,21 @@
 
 let
   run = import ./run.nix { inherit pkgs common; };
+  # For a test that has the mDNS options itself, or no use for them.
+  runPlain =
+    test:
+    pkgs.testers.runNixOSTest {
+      imports = [ test ];
+      defaults.imports = [ ./image-kernel.nix ];
+    };
 in
 {
   # losos-shares starts the shares machine and keeps a share's password.
-  shares-add = pkgs.testers.runNixOSTest (import ./shares-add.nix { inherit common; });
+  shares-add = runPlain (import ./shares-add.nix { inherit common; });
   # losos-adblock takes lists, exceptions and DNS servers of one's own.
-  adblock-own = pkgs.testers.runNixOSTest ./adblock-own.nix;
+  adblock-own = runPlain ./adblock-own.nix;
   # Schizo mode's reboot waits for root's shutdown locks, and no one else's.
-  schizo-reboot = pkgs.testers.runNixOSTest ./schizo-reboot.nix;
+  schizo-reboot = runPlain ./schizo-reboot.nix;
   # A failed download of the eID klient is not recorded as done.
   eid-fetch = import ./eid-fetch.nix { inherit pkgs; };
   # The VPN's units start every time (vpn.nix).
@@ -21,7 +28,7 @@ in
   # Nothing goes around the VPN or an edge (losos-netd's guard.rs).
   tunnel-guard = run ./tunnel-guard.nix;
   # losos-account adds and changes accounts, for an administrator alone.
-  accounts = pkgs.testers.runNixOSTest ./accounts.nix;
+  accounts = runPlain ./accounts.nix;
   # losos-system update waits for the update and fails when it does.
-  update = pkgs.testers.runNixOSTest (import ./update.nix { inherit common; });
+  update = runPlain (import ./update.nix { inherit common; });
 }
