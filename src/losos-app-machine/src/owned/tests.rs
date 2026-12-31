@@ -28,12 +28,17 @@ fn a_gnome_name_is_an_apps_if_it_is_called_that_and_no_service_is() {
     };
     assert!(owned("org.gnome.gThumb", "org.gnome.gthumb"));
     assert!(owned("org.bleachbit.BleachBit", "org.gnome.Bleachbit"));
+    let reader = "io.github.manisandro.gImageReader";
+    assert!(owned(reader, "org.gnome.gimagereader.*"));
     for (app, name) in [
         ("org.bleachbit.BleachBit", "org.gnome.gthumb"),
-        ("org.bleachbit.BleachBit", "org.gnome.Bleachbit.*"),
+        ("org.bleachbit.BleachBit", "org.gnome.*"),
+        ("org.bleachbit.BleachBit", "org.gnome.Bleachbit.Other.*"),
         ("org.bleachbit.BleachBit", "org.freedesktop.BleachBit"),
         ("com.example.Shell", "org.gnome.Shell"),
         ("com.example.shell", "org.gnome.Shell"),
+        ("com.example.Shell", "org.gnome.Shell.*"),
+        ("com.example.Evolution", "org.gnome.evolution.*"),
         ("com.example.Keyring", "org.gnome.keyring"),
         ("com.example.ScreenSaver", "org.gnome.ScreenSaver"),
     ] {
