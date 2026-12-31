@@ -39,6 +39,16 @@ impl Load {
         let worked = self.worked.saturating_sub(earlier.worked);
         worked < time / 2 && self.written.saturating_sub(earlier.written) < Self::housekeeping()
     }
+
+    /// What it did between `earlier` and now, in words.
+    pub fn since(&self, earlier: &Self) -> String {
+        format!(
+            "in {} s it kept a processor busy for {} s and wrote {} MB",
+            self.at.duration_since(earlier.at).as_secs(),
+            self.worked.saturating_sub(earlier.worked).as_secs(),
+            self.written.saturating_sub(earlier.written) / 1_000_000,
+        )
+    }
 }
 
 #[cfg(test)]

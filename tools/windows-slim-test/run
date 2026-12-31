@@ -104,12 +104,19 @@ echo "Windows took $before MB of memory, and $after MB once this PC ran short of
 echo "Waiting for Windows to sleep"
 before=$(memory)
 systemd-run --user --quiet --unit=slim-test-sleep --setenv=PATH="$PATH" losos-guest-sleep watch
-for _ in $(seq 40); do
+# An update that Windows found as it started may still be on its way.
+for _ in $(seq 60); do
   [ "$(cat "$cgroup/cgroup.freeze")" != 1 ] || break
   sleep 30
 done
 journalctl --user --no-pager -u slim-test-sleep > "$out/sleep.txt" 2>&1 || true
-[ "$(cat "$cgroup/cgroup.freeze")" = 1 ] || fail "Nobody used Windows for 20 minutes, and it did not sleep."
+cat "$out/sleep.txt"
+if [ "$(cat "$cgroup/cgroup.freeze")" != 1 ]; then
+  podman top Windows pcpu,time,args | cut -c1-100 || true
+  report 15
+  grep -E '^(started|worked)' "$out/report.txt" || true
+  fail "Nobody used Windows for 30 minutes, and it did not sleep."
+fi
 sleep 150
 after=$(memory)
 echo "Awake, Windows took $before MB of memory. Asleep, it takes $after MB." | tee -a "$out/sleep.txt" "${GITHUB_STEP_SUMMARY:-/dev/null}"

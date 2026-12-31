@@ -16,13 +16,21 @@ $all | Where-Object Name -eq 'msedgewebview2.exe' | ForEach-Object {
     $parent = $_.ParentProcessId
     ($all | Where-Object ProcessId -eq $parent).Name
 } | Where-Object { $_ -ne 'msedgewebview2.exe' } | ForEach-Object { "browser of $_" }
+# What kept its processors busy since it started.
+"started $([int]((Get-Date) - $system.LastBootUpTime).TotalSeconds) s ago"
+$services = Get-CimInstance Win32_Service -Filter "State = 'Running'"
+$all | Where-Object ProcessId -ne 0 | ForEach-Object {
+    $id = $_.ProcessId
+    $names = ($services | Where-Object ProcessId -eq $id).Name -join ' '
+    [pscustomobject]@{ Seconds = [int](($_.KernelModeTime + $_.UserModeTime) / 1e7); Name = "$($_.Name) $names" }
+} | Sort-Object Seconds -Descending | Select-Object -First 12 | ForEach-Object { "worked $($_.Seconds) s $($_.Name)" }
 # What slim.ps1 switched off for good, and how Windows is made.
 Get-ScheduledTask -TaskPath '\Microsoft\Windows\Application Experience\', '\Microsoft\Windows\Maps\',
     '\Microsoft\Windows\Customer Experience Improvement Program\',
     '\Microsoft\Windows\Windows Error Reporting\', '\Microsoft\Windows\Feedback\Siuf\' -ErrorAction SilentlyContinue |
     ForEach-Object { "task $($_.State) $($_.TaskPath)$($_.TaskName)" }
 "services in $(@(Get-Process svchost).Count) processes"
-Get-CimInstance Win32_Service -Filter "State = 'Running'" | Group-Object ProcessId | ForEach-Object {
+$services | Group-Object ProcessId | ForEach-Object {
     $process = Get-Process -Id $_.Name -ErrorAction SilentlyContinue
     [pscustomobject]@{ MB = [int]($process.PrivateMemorySize64 / 1MB); Names = $_.Group.Name -join ' ' }
 } | Sort-Object MB -Descending | Select-Object -First 12 | ForEach-Object { "services of $($_.MB) MB $($_.Names)" }
