@@ -10,6 +10,7 @@ use std::{
 };
 
 use app_server_core::files::Incoming;
+use app_windows_files::Server;
 use app_windows_protocol::{self as protocol, ErrorMessage, Launch, Message};
 use vsock::{VMADDR_CID_HOST, VsockAddr, VsockStream};
 
@@ -73,6 +74,11 @@ impl<G: Guest> Session<G> {
             Message::FileStart(_) | Message::FileData(_) | Message::FileEnd(_) => {
                 self.receive(&message).unwrap_or_else(Answer::Fail)
             }
+            // Only the end of the connection ends it.
+            Message::Files => match Server::serve(&self.stream, &self.stream) {
+                Ok(()) => Answer::HangUp,
+                Err(why) => Answer::Fail(format!("files: {why}")),
+            },
             other => {
                 eprintln!("ignoring {other:?}");
                 Answer::Nothing
@@ -123,11 +129,11 @@ impl<G: Guest> Session<G> {
 
     /// The app under waypipe, both in a process group of their own.
     fn start(launch: &Launch) -> Result<Child, String> {
-        let port = launch.windows.ok_or("no port to show windows at")?;
-        G::app(&launch.id, &Waypipe::to(port))?
+        let port = launch.windows().ok_or("no port to show windows at")?;
+        G::app(launch.id(), launch.file(), &Waypipe::to(port))?
             .stdin(Stdio::null())
             .process_group(0)
             .spawn()
-            .map_err(|why| format!("{} could not start {}: {why}", G::name(), launch.id))
+            .map_err(|why| format!("{} could not start {}: {why}", G::name(), launch.id()))
     }
 }

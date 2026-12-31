@@ -9,11 +9,12 @@ mod run;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::thread;
 
 use app_server_core::{Guest, Hub, Locked, Session};
 use app_windows_protocol::{self as protocol, AppInfo, Message, Welcome};
 
-use crate::apps::{Apps, Clipboard, System};
+use crate::apps::{Apps, Clipboard, Disc, System};
 use crate::input::{Input, Windows as Panes};
 
 /// The Windows guest.
@@ -44,7 +45,10 @@ impl Guest for Windows {
         self.apps.installed()
     }
 
-    fn launch(&self, id: &str) -> Result<(), String> {
+    fn launch(&self, id: &str, file: Option<&Path>) -> Result<(), String> {
+        if let Some(file) = file {
+            return self.apps.open_with(id, file);
+        }
         // A running app comes forward rather than starting a second copy.
         let running = self
             .hub
@@ -85,9 +89,27 @@ impl Guest for Windows {
             .join("Downloads")
     }
 
-    /// Opens a file as a double click in File Explorer would: an installer
-    /// starts, a document opens in its program.
+    /// Opens a file as a double click in File Explorer would: a document
+    /// opens in its program and an installer starts, also one on a disc.
     fn open_file(path: &Path) -> Result<(), String> {
+        let Some(disc) = Disc::of(path) else {
+            return Self::explore(path);
+        };
+        // Unpacking can take minutes, and this connection has more to say.
+        thread::Builder::new()
+            .name("disc".into())
+            .spawn(move || {
+                if let Err(why) = Self::explore(&disc.target()) {
+                    eprintln!("{why}");
+                }
+            })
+            .map(drop)
+            .map_err(|e| e.to_string())
+    }
+}
+
+impl Windows {
+    fn explore(path: &Path) -> Result<(), String> {
         // Not through cmd.exe, which reads `&`, `|`, `^` and `%` in a file's
         // name as its own: Explorer is given the path as one argument.
         let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());

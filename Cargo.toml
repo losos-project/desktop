@@ -13,6 +13,7 @@ members = [
     "src/app-windows/client",
     "src/app-windows/entries",
     "src/app-windows/ffmpeg",
+    "src/app-windows/files",
     "src/app-windows/machine",
     "src/app-windows/macos-calls",
     "src/app-windows/protocol",

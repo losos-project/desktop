@@ -24,11 +24,12 @@ pub trait Guest: 'static {
     #[must_use]
     fn apps() -> Vec<AppInfo>;
 
-    /// The app `id` as a program for `waypipe` to run.
+    /// The app `id` as a program for `waypipe` to run, to open `file` if
+    /// there is one.
     ///
     /// # Errors
     /// Why it cannot be, for the person.
-    fn app(id: &str, waypipe: &Waypipe) -> Result<Command, String>;
+    fn app(id: &str, file: Option<&str>, waypipe: &Waypipe) -> Result<Command, String>;
 
     /// Where a package from the PC is kept until it is installed, and what
     /// installs it. A system that installs none has nothing here.

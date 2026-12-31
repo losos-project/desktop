@@ -9,11 +9,14 @@
 
 #[cfg(test)]
 mod tests;
+mod types;
 
 use std::path::{Path, PathBuf};
 
 use app_windows_protocol::AppInfo;
 use base64::Engine;
+
+pub use types::Types;
 
 pub struct Places {
     pub applications: PathBuf,
@@ -72,12 +75,21 @@ fn quote(arg: &str) -> String {
     out.replace('%', "%%")
 }
 
+/// An app that opens files is started by Router (docs/router.md), which
+/// brings the file to the guest.
 #[must_use]
-pub fn entry(prefix: &str, guest: &str, exec: &[String], app: &AppInfo) -> String {
+pub fn entry(prefix: &str, guest: &str, exec: &[String], app: &AppInfo, types: &Types) -> String {
     let id = app_id(prefix, &app.id);
-    let mut command: Vec<String> = exec.iter().map(|a| quote(a)).collect();
-    command.push("open".into());
-    command.push(quote(&app.id));
+    let opens = types.of(&app.opens);
+    let command = if opens.is_empty() {
+        let mut command: Vec<String> = exec.iter().map(|a| quote(a)).collect();
+        command.push(format!("open {}", quote(&app.id)));
+        command.join(" ")
+    } else {
+        format!("losos-router in {prefix} {} %f", quote(&app.id))
+    };
+    let opens = opens.iter().map(|one| format!("{one};"));
+    let opens = opens.collect::<String>();
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
@@ -87,10 +99,11 @@ pub fn entry(prefix: &str, guest: &str, exec: &[String], app: &AppInfo) -> Strin
          Icon={id}\n\
          StartupWMClass={id}\n\
          Categories=Utility;\n\
-         X-App-Windows-Guest={guest}\n",
+         X-App-Windows-Guest={guest}\n\
+         MimeType={opens}\n",
         name = escape(&app.name),
         guest = escape(guest),
-        exec = command.join(" "),
+        exec = command,
     )
 }
 
@@ -108,6 +121,7 @@ pub fn sync(
 ) -> Result<usize, String> {
     std::fs::create_dir_all(&places.applications).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&places.icons).map_err(|e| e.to_string())?;
+    let types = Types::here();
     let mut keep = std::collections::HashSet::new();
     for app in apps {
         // Bundle identifiers are reverse DNS; anything that would leave the
@@ -123,7 +137,7 @@ pub fn sync(
         let id = app_id(prefix, &app.id);
         write_if_changed(
             &places.applications.join(format!("{id}.desktop")),
-            entry(prefix, guest, exec, app).as_bytes(),
+            entry(prefix, guest, exec, app, &types).as_bytes(),
         )?;
         if let Some(icon) = app
             .icon

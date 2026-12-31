@@ -113,9 +113,9 @@ let
         # Podman runs nothing in a container that sleeps.
         losos-guest-sleep wake windows || true
         # Before anything that may start its container, in this order.
-        windows-app-support-keep if-answered
-        losos-container-close windows-app-support Windows || true
-        windows-app-support-card || true
+        windows-app-support-keep if-answered >&2
+        losos-container-close windows-app-support Windows >&2 || true
+        windows-app-support-card >&2 || true
       fi
       case ''${1:-} in
         status | setup | start | stop | screen) exec losos-app-support windows "$1" ;;
@@ -126,14 +126,15 @@ let
       # The setup also runs for a new image, whose server Windows needs.
       from=''${XDG_STATE_HOME:-$HOME/.local/state}/windows-app-support/oem/from
       if [ "$(cat "$from" 2> /dev/null)" != ${files} ] ||
-        ! losos-app-support windows ready 2> /dev/null; then
-        losos-app-support windows setup
-        systemctl --user start --wait windows-app-support-setup.service
+        ! losos-app-support windows ready > /dev/null 2>&1; then
+        # On standard output `files` speaks SFTP, and nothing else may.
+        losos-app-support windows setup >&2
+        systemctl --user start --wait windows-app-support-setup.service >&2
         # Stop ends the setup too, and without an error.
-        losos-app-support windows ready
+        losos-app-support windows ready >&2
       fi
       # It answers, whether or not a setup was there to see it.
-      windows-app-support-keep || true
+      windows-app-support-keep >&2 || true
       [ $# -gt 0 ] || set -- show
       # A file takes as long as it takes, with no window to keep it awake.
       [ "$1" != send ] || exec losos-guest-sleep using windows ${client} "$@"

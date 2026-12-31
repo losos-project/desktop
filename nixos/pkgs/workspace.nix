@@ -89,6 +89,7 @@ let
     "app-support-common"
     "app-windows-entries"
     "app-windows-ffmpeg"
+    "app-windows-files"
     "app-windows-machine"
     "app-windows-protocol"
     "losos-asking"

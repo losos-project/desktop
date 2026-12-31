@@ -60,6 +60,9 @@ pub enum Message {
     /// Host: the last piece of the file has been sent.
     FileEnd(FileRef),
     FileSaved(FileSaved),
+    /// Host: from here on this connection is SFTP both ways, for the guest's
+    /// own files (docs/router.md#files).
+    Files,
 }
 
 /// The fixed part of a video message: window, width, height, flags, time.

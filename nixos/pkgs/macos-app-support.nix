@@ -111,8 +111,8 @@ let
     text = ''
       # Before anything that may start its container.
       if ! [[ ''${1:-} =~ ^(status|stop|screen)$ ]]; then
-        losos-container-close macos-app-support macOS || true
-        macos-app-support-card || true
+        losos-container-close macos-app-support macOS >&2 || true
+        macos-app-support-card >&2 || true
       fi
       case ''${1:-} in
         choose) macos-app-support-choose forget && exec losos-app-support macos setup ;;
@@ -120,7 +120,9 @@ let
       esac
       system=$(macos-app-support-choose)
       if [ "$system" != macos ]; then
-        [ "''${1:-}" != open ] || exec puredarwin open "$2"
+        case ''${1:-} in
+          open | files) exec puredarwin "$@" ;;
+        esac
         # Its apps are in the app grid once it answers.
         losos-app-support macos setup
         exec losos-app-support macos wait
@@ -132,9 +134,10 @@ let
       # The setup also runs for a new image, whose server macOS needs.
       from=''${XDG_STATE_HOME:-$HOME/.local/state}/macos-app-support/shared-from
       if [ "$(cat "$from" 2> /dev/null)" != ${app-windows.src} ] ||
-        ! losos-app-support macos ready 2> /dev/null; then
-        losos-app-support macos setup
-        systemctl --user start --wait macos-app-support-setup.service
+        ! losos-app-support macos ready > /dev/null 2>&1; then
+        # On standard output `files` speaks SFTP, and nothing else may.
+        losos-app-support macos setup >&2
+        systemctl --user start --wait macos-app-support-setup.service >&2
       fi
       [ $# -gt 0 ] || set -- show
       # A file takes as long as it takes, with no window to keep it awake.

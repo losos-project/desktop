@@ -21,6 +21,7 @@ impl Apps {
                     id: app.id,
                     name: app.name,
                     icon,
+                    opens: app.opens,
                 }
             })
             .collect()

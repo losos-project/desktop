@@ -37,7 +37,7 @@ impl Guest for Linux {
         Apps::installed().listed()
     }
 
-    fn app(id: &str, waypipe: &Waypipe) -> Result<Command, String> {
+    fn app(id: &str, file: Option<&str>, waypipe: &Waypipe) -> Result<Command, String> {
         let apps = Apps::installed();
         let app = apps
             .find(id)
@@ -50,7 +50,7 @@ impl Guest for Linux {
         command
             .arg(stay)
             .arg("stay")
-            .args(app.words())
+            .args(app.words(file))
             .env("PULSE_SERVER", sound)
             .env("XDG_SESSION_TYPE", "wayland")
             .envs(

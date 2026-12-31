@@ -26,7 +26,10 @@ pub enum Act {
     Stop,
     Screen,
     Install(PathBuf),
-    Open(String),
+    /// An app, with a file of the machine's if there is one.
+    Open(String, Option<String>),
+    /// The machine's files, for sshfs.
+    Files,
     /// The setup itself, in its unit.
     Prepare,
     /// The machine itself, in its unit.
@@ -43,7 +46,10 @@ impl Act {
             ["stop"] => Some(Self::Stop),
             ["screen"] => Some(Self::Screen),
             ["install", file] => Some(Self::Install(PathBuf::from(file))),
-            ["open", id] => Some(Self::Open(id.to_owned())),
+            ["open", id] => Some(Self::Open(id.to_owned(), None)),
+            ["open", id, file] => Some(Self::Open(id.to_owned(), Some(file.to_owned()))),
+            // sshfs adds what it would tell ssh.
+            ["files", ..] => Some(Self::Files),
             ["prepare"] => Some(Self::Prepare),
             ["run"] => Some(Self::Run),
             ["power-off"] => Some(Self::PowerOff),
@@ -68,8 +74,12 @@ impl Act {
             Self::Stop => Self::stop(system),
             // Neither has a screen of its own: its terminal is where the
             // rest of it is reached.
-            Self::Screen => Self::open(system, "foot"),
-            Self::Open(id) => Self::open(system, &id),
+            Self::Screen => Self::open(system, "foot", None),
+            Self::Open(id, file) => Self::open(system, &id, file.as_deref()),
+            Self::Files => {
+                Self::start(system)?;
+                Self::desktop(system).files().map_err(|why| why.to_string())
+            }
             Self::Install(file) => {
                 Self::start(system)?;
                 let installed = Self::desktop(system).install(&file);
@@ -132,9 +142,9 @@ impl Act {
     /// Opens an app, and stays as long as it does, so that the desktop knows
     /// that it is open. Nobody sees what this prints, so a failure is a
     /// notification.
-    fn open(system: System, id: &str) -> Result<(), String> {
+    fn open(system: System, id: &str, file: Option<&str>) -> Result<(), String> {
         let opened = Self::start(system).and_then(|()| {
-            let ended = Self::desktop(system).open(id);
+            let ended = Self::desktop(system).open(id, file);
             ended.map_err(|why| why.to_string())
         });
         if let Err(why) = &opened {

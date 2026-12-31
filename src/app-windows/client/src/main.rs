@@ -4,7 +4,12 @@
 //!
 //!     app-windows [OPTIONS] show             show the guest's windows, and keep its apps listed
 //!     app-windows [OPTIONS] apps             list the guest's apps here, and print them
-//!     app-windows [OPTIONS] open ID          start an app, and show its windows if nothing does
+//!     app-windows [OPTIONS] open ID [FILE]   start an app, with a file of the guest's if one
+//!                                            is named, and show its windows if nothing does
+//!     app-windows [OPTIONS] open-file FILE   open a file of the guest's as its own file
+//!                                            manager would, and show the windows
+//!     app-windows [OPTIONS] files            the guest's files, as SFTP on this program's
+//!                                            standard input and output (docs/router.md)
 //!     app-windows [OPTIONS] record SCRIPT OUT
 //!                                            run a test script with no screen (record.rs)
 //!     app-windows [OPTIONS] replay FILE [SPEED]
@@ -31,6 +36,7 @@ mod files;
 mod frames;
 mod link;
 mod options;
+mod own_files;
 mod record;
 #[cfg(target_os = "linux")]
 mod show;
@@ -42,14 +48,13 @@ mod wayland;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::thread;
-use std::time::{Duration, Instant};
 
 use app_windows_entries as entries;
-use app_windows_protocol as protocol;
 
 use apps::{apps, open};
-use options::{parse, usage, Options};
+#[cfg(not(target_os = "linux"))]
+use options::Options;
+use options::{parse, usage};
 #[cfg(target_os = "linux")]
 use show::{replay, show};
 
@@ -70,7 +75,11 @@ fn main() -> ExitCode {
     {
         ["show"] => show(&options),
         ["apps"] => apps(&options),
-        ["open", id] => open(&options, id),
+        ["open", id] => open(&options, id, None),
+        ["open", id, file] => open(&options, id, Some(file)),
+        ["open-file", file] => open(&options, "", Some(file)),
+        // sshfs adds what it would tell ssh.
+        ["files", ..] => own_files::OwnFiles::pass(&options),
         ["record", script, out] => match record::main(
             &options.target,
             Path::new(script),
@@ -85,7 +94,8 @@ fn main() -> ExitCode {
             let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
             // What "Open in macOS" runs, so it waits for a guest that is
             // still starting.
-            connect_waiting(&options)
+            options
+                .waiting(link::connect)
                 .and_then(|(_, link, mut reader)| files::send(&link, &mut reader, &paths, true))
                 .map(|saved| {
                     for there in saved {
@@ -119,23 +129,6 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("app-windows: {e}");
             ExitCode::FAILURE
-        }
-    }
-}
-
-/// Connects, trying again while the guest is still starting.
-fn connect_waiting(
-    options: &Options,
-) -> Result<(protocol::Welcome, link::Link, link::Reader), String> {
-    let started = Instant::now();
-    loop {
-        match link::connect(&options.target) {
-            Ok(connected) => return Ok(connected),
-            Err(e) if started.elapsed() < options.wait && !e.contains("refused:") => {
-                eprintln!("app-windows: {e}; trying again");
-                thread::sleep(Duration::from_secs(2));
-            }
-            Err(e) => return Err(e),
         }
     }
 }

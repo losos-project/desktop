@@ -8,6 +8,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+use app_windows_files::{Client, Server};
 use app_windows_machine::{Call, Machine};
 use app_windows_protocol::{self as protocol, AppInfo, ErrorMessage, FileSaved, Message};
 
@@ -92,6 +93,7 @@ fn a_package_arrives_whole_and_the_new_app_is_listed() {
             id: "tool".to_owned(),
             name: "Tool".to_owned(),
             icon: None,
+            opens: Vec::new(),
         };
         say(&mut stream, &Message::Apps(vec![tool]));
     });
@@ -121,8 +123,23 @@ fn a_machine_that_refuses_says_why_also_half_way() {
 
     let served = sockets.serve(refuse);
     let call = Call::to(&sockets.machine()).unwrap();
-    let why = call.run("missing", 1).unwrap_err();
+    let why = call.run("missing", None, 1).unwrap_err();
     assert_eq!(why.to_string(), "Its disk is full");
+    served.join().unwrap();
+}
+
+#[test]
+fn its_files_come_over_a_connection_of_their_own() {
+    let sockets = Sockets::new("files");
+    let served = sockets.serve(|mut stream| {
+        assert_eq!(protocol::read(&mut stream).unwrap(), Message::Files);
+        // What it has read ahead is the first of the questions.
+        let answers = stream.get_ref().try_clone().unwrap();
+        Server::serve(stream, answers).unwrap();
+    });
+    let files = Call::to(&sockets.machine()).unwrap().files().unwrap();
+    assert!(Client::new(&files, &files).home().is_ok());
+    drop(files);
     served.join().unwrap();
 }
 

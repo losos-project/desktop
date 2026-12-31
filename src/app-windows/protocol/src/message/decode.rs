@@ -4,7 +4,7 @@ use std::io;
 
 use serde::de::DeserializeOwned;
 
-use super::{kind, Message};
+use super::{kind::Kind, Message};
 use crate::{FileData, Video};
 
 impl Message {
@@ -16,46 +16,47 @@ impl Message {
         fn json<T: DeserializeOwned>(body: &[u8]) -> io::Result<T> {
             serde_json::from_slice(body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
         }
+        let kind = Kind::of(kind).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("unknown message type {kind:#04x}"),
+            )
+        })?;
         Ok(match kind {
-            kind::HELLO => Message::Hello(json(body)?),
-            kind::WELCOME => Message::Welcome(json(body)?),
-            kind::ERROR => Message::Error(json(body)?),
-            kind::LIST_APPS => Message::ListApps,
-            kind::APPS => Message::Apps(json(body)?),
-            kind::LAUNCH => Message::Launch(json(body)?),
-            kind::WATCH => Message::Watch,
-            kind::WINDOW_OPENED => Message::WindowOpened(json(body)?),
-            kind::WINDOW_CHANGED => Message::WindowChanged(json(body)?),
-            kind::WINDOW_CLOSED => Message::WindowClosed(json(body)?),
-            kind::VIDEO => Message::Video(video(body).ok_or_else(|| {
+            Kind::Hello => Message::Hello(json(body)?),
+            Kind::Welcome => Message::Welcome(json(body)?),
+            Kind::Error => Message::Error(json(body)?),
+            Kind::ListApps => Message::ListApps,
+            Kind::Apps => Message::Apps(json(body)?),
+            Kind::Launch => Message::Launch(json(body)?),
+            Kind::Watch => Message::Watch,
+            Kind::WindowOpened => Message::WindowOpened(json(body)?),
+            Kind::WindowChanged => Message::WindowChanged(json(body)?),
+            Kind::WindowClosed => Message::WindowClosed(json(body)?),
+            Kind::Video => Message::Video(video(body).ok_or_else(|| {
                 io::Error::new(io::ErrorKind::InvalidData, "short video message")
             })?),
-            kind::POINTER => Message::Pointer(json(body)?),
-            kind::BUTTON => Message::Button(json(body)?),
-            kind::SCROLL => Message::Scroll(json(body)?),
-            kind::KEY => Message::Key(json(body)?),
-            kind::TEXT => Message::Text(json(body)?),
-            kind::RESIZE => Message::Resize(json(body)?),
-            kind::CLOSE => Message::Close(json(body)?),
-            kind::FOCUS => Message::Focus(json(body)?),
-            kind::KEYFRAME => Message::Keyframe(json(body)?),
-            kind::MENUS => Message::Menus(json(body)?),
-            kind::ACTIVATE_MENU => Message::ActivateMenu(json(body)?),
-            kind::CLIPBOARD => Message::Clipboard(json(body)?),
-            kind::FILE_START => Message::FileStart(json(body)?),
-            kind::FILE_DATA => {
+            Kind::Pointer => Message::Pointer(json(body)?),
+            Kind::Button => Message::Button(json(body)?),
+            Kind::Scroll => Message::Scroll(json(body)?),
+            Kind::Key => Message::Key(json(body)?),
+            Kind::Text => Message::Text(json(body)?),
+            Kind::Resize => Message::Resize(json(body)?),
+            Kind::Close => Message::Close(json(body)?),
+            Kind::Focus => Message::Focus(json(body)?),
+            Kind::Keyframe => Message::Keyframe(json(body)?),
+            Kind::Menus => Message::Menus(json(body)?),
+            Kind::ActivateMenu => Message::ActivateMenu(json(body)?),
+            Kind::Clipboard => Message::Clipboard(json(body)?),
+            Kind::FileStart => Message::FileStart(json(body)?),
+            Kind::FileData => {
                 Message::FileData(file_data(body).ok_or_else(|| {
                     io::Error::new(io::ErrorKind::InvalidData, "short file message")
                 })?)
             }
-            kind::FILE_END => Message::FileEnd(json(body)?),
-            kind::FILE_SAVED => Message::FileSaved(json(body)?),
-            other => {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("unknown message type {other:#04x}"),
-                ))
-            }
+            Kind::FileEnd => Message::FileEnd(json(body)?),
+            Kind::FileSaved => Message::FileSaved(json(body)?),
+            Kind::Files => Message::Files,
         })
     }
 }

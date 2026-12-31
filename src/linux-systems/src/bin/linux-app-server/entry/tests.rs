@@ -4,11 +4,13 @@ use super::*;
 fn an_app_is_what_its_entry_says_before_its_actions() {
     let text = "# A comment\n[Desktop Entry]\nType=Application\nName=Text Editor\n\
                 Name[sk]=Textový editor\nExec=gnome-text-editor %U\nIcon=org.gnome.TextEditor\n\
+                MimeType=text/plain;text/markdown;\n\
                 [Desktop Action new-window]\nName=New Window\nExec=other\n";
     let entry = Entry::parse(text, |_| true).unwrap();
     assert_eq!(entry.name(), "Text Editor");
-    assert_eq!(entry.words(), ["gnome-text-editor"]);
+    assert_eq!(entry.words(None), ["gnome-text-editor"]);
     assert_eq!(entry.icon(), Some("org.gnome.TextEditor"));
+    assert_eq!(entry.opens(), ["text/plain", "text/markdown"]);
     assert_eq!(entry.folder(), None);
 }
 

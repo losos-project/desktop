@@ -6,14 +6,14 @@ use std::thread;
 
 use crate::apps::{lock_path, sync};
 use crate::options::Options;
-use crate::{connect_waiting, link, stream, wayland};
+use crate::{link, stream, wayland};
 
 pub fn show(options: &Options) -> Result<(), String> {
     let lock = std::fs::File::create(lock_path(options)).map_err(|e| e.to_string())?;
     if lock.try_lock().is_err() {
         return Err(format!("{}'s windows are already shown here", options.name));
     }
-    let (welcome, link, reader) = connect_waiting(options)?;
+    let (welcome, link, reader) = options.waiting(link::connect)?;
     eprintln!(
         "app-windows: showing {}'s windows ({}), video encoded in {}",
         welcome.name, welcome.system, welcome.encoder
