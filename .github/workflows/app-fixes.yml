@@ -1,10 +1,11 @@
 # A coding agent's pull requests for apps that LosOS breaks, from what the
 # workflows that open apps found on main (docs/app-trial.md,
-# docs/android-app-trial.md, docs/linux-app-trial.md, docs/ci-agents.md).
+# docs/android-app-trial.md, docs/linux-app-trial.md, docs/guest-app-trial.md,
+# docs/ci-agents.md).
 #
 # Needs the actions secret OPENCODE_CID, and the repository variable APP_FIXES
 # set to `off` stops it. Once a day for each platform it takes the fault that
-# breaks the most apps (tools/app-fixes/pick). So there are three agents a day
+# breaks the most apps (tools/app-fixes/pick). So there are five agents a day
 # at most, and one pull request for each fault.
 #
 # The agent can't open an app. The platform's workflow then does, on the pull
@@ -15,20 +16,22 @@
 # or sandbox of it. A person merges.
 name: app-fixes
 # tools/app-fixes/pick tells a platform's runs by this.
-run-name: app-fixes ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || 'linux' }}
+run-name: app-fixes ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || github.event.schedule == '51 6 * * *' && 'windows' || github.event.schedule == '21 7 * * *' && 'macos' || 'linux' }}
 
 on:
   schedule:
-    # Flathub's apps, Android's, and Ubuntu's and Fedora's.
+    # Flathub's apps, Android's, Ubuntu's and Fedora's, Windows' and macOS's.
     - cron: "21 5 * * *"
     - cron: "51 5 * * *"
     - cron: "21 6 * * *"
+    - cron: "51 6 * * *"
+    - cron: "21 7 * * *"
   workflow_dispatch:
     inputs:
       platform:
         description: Whose apps to repair
         type: choice
-        options: [linux, android, systems]
+        options: [linux, android, systems, windows, macos]
         default: linux
 
 # Each job asks for what it needs itself.
@@ -76,7 +79,7 @@ jobs:
         id: pick
         env:
           OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
-          PLATFORM: ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || 'linux' }}
+          PLATFORM: ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || github.event.schedule == '51 6 * * *' && 'windows' || github.event.schedule == '21 7 * * *' && 'macos' || 'linux' }}
         run: |
           if [ -z "$OPENCODE_CID" ]; then
             echo "::notice::OPENCODE_CID is not set in the repository's actions secrets"

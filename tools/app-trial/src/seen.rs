@@ -20,6 +20,7 @@ pub enum Outcome {
 }
 
 impl Outcome {
+    #[must_use]
     pub const fn words(self) -> &'static str {
         match self {
             Self::Opened => "opens",
@@ -46,6 +47,7 @@ pub struct Seen {
 }
 
 impl Seen {
+    #[must_use]
     pub fn new(outcome: Outcome, said: Vec<String>) -> Self {
         Self {
             outcome,
@@ -57,11 +59,13 @@ impl Seen {
         }
     }
 
+    #[must_use]
     pub fn broken(why: String) -> Self {
         Self::new(Outcome::Broken, vec![why])
     }
 
     /// With the windows it had, and when the first came and was drawn in.
+    #[must_use]
     pub fn with(self, windows: Vec<String>, window_ms: Option<u64>, drawn_ms: Option<u64>) -> Self {
         Self {
             window_ms,
@@ -71,23 +75,28 @@ impl Seen {
         }
     }
 
+    #[must_use]
     pub fn ended(self, exit: Option<i32>) -> Self {
         Self { exit, ..self }
     }
 
     /// With what it printed kept elsewhere than in the session's log.
+    #[must_use]
     pub fn saying(self, said: Vec<String>) -> Self {
         Self { said, ..self }
     }
 
+    #[must_use]
     pub fn outcome(&self) -> Outcome {
         self.outcome
     }
 
+    #[must_use]
     pub fn said(&self) -> &[String] {
         &self.said
     }
 
+    #[must_use]
     pub fn opened(&self) -> bool {
         self.outcome == Outcome::Opened
     }
@@ -103,23 +112,28 @@ pub struct Opening {
 }
 
 impl Opening {
+    #[must_use]
     pub fn of(way: Way, seconds: u64, seen: Seen) -> Self {
         Self { way, seconds, seen }
     }
 
+    #[must_use]
     pub fn saying(self, said: Vec<String>) -> Self {
         let seen = self.seen.saying(said);
         Self { seen, ..self }
     }
 
+    #[must_use]
     pub fn way(&self) -> Way {
         self.way
     }
 
+    #[must_use]
     pub fn seconds(&self) -> u64 {
         self.seconds
     }
 
+    #[must_use]
     pub fn seen(&self) -> &Seen {
         &self.seen
     }
