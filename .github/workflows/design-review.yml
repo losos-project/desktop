@@ -4,9 +4,10 @@
 #
 # It judges the image that ci.yml built last on main, the same bytes as the
 # next nightly's. The agent is OpenCode, held as the others are
-# (docs/ci-agents.md), with an open model that runs on this runner. OpenCode's
-# free models refused the first question from a runner, for their usage limit.
-# So this signs in nowhere, has no secret, and can be tried on a branch.
+# (docs/ci-agents.md). It goes through all of OpenCode's free models that can
+# see, as each has a usage limit of its own. When all of them refuse, an open
+# model that runs on this runner is the judge. This signs in nowhere and has no
+# secret, so it can be tried on a branch.
 name: design-review
 
 on:
@@ -47,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Set up the container
-        run: tools/ci-setup --nix curl docker-client git imagemagick jq python3 qemu_kvm
+        run: tools/ci-setup --nix curl docker-client git imagemagick jq python3 qemu_kvm util-linux
       - name: Find the image
         id: image
         env:
@@ -74,14 +75,14 @@ jobs:
           path: release
           run-id: ${{ steps.image.outputs.run }}
           github-token: ${{ github.token }}
-      # The model takes 10 GB of the runner's 16, and the PC 5.
+      # The own model takes 10 GB of the runner's 16, and the PC 5.
       - name: Turn swap on
         run: |
           fallocate -l 12G /host/losos-swap
           chmod 0600 /host/losos-swap
           mkswap /host/losos-swap
           swapon /host/losos-swap
-      - name: Fetch the model
+      - name: Fetch the runner's own model
         run: |
           mkdir model
           tools/agent/own-model/fetch model
@@ -106,7 +107,7 @@ jobs:
         run: |
           [ -s review/steps/verdict.md ] || exit 0
           {
-            echo "LosOS Desktop at $SHA, judged by OpenCode with Qwen4-35B-A3B$([ -s review/model ] || echo ', which did not finish'). The pictures are in the artifact \`design-review\`."
+            echo "LosOS Desktop at $SHA, judged by OpenCode with $(cat review/model || echo 'a model that did not finish'). The pictures are in the artifact \`design-review\`."
             echo
             head -c 900000 review/steps/verdict.md
           } >> "$GITHUB_STEP_SUMMARY"

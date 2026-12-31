@@ -8,11 +8,11 @@
 # every step it took, and what tools/agent/run keeps. The agent runs in that
 # script's container. From there it reaches a socket, and through it the
 # keyboard, the mouse and the screen of a virtual machine, and nothing else.
-# AGENT_OWN_MODEL is the folder with its model, and MEMORY what the PC gets.
+# AGENT_OWN_MODEL is the folder with the model that is asked last (own-model/),
+# and MEMORY what the PC gets.
 set -euo pipefail
 
 here=$(dirname "$(realpath "$0")")
-: "${AGENT_OWN_MODEL:?the folder that tools/agent/own-model/fetch filled}"
 disk=$(realpath "$1")
 mkdir -p "$2"
 out=$(realpath "$2")
@@ -37,10 +37,13 @@ printf 'screen/\n' > "$work/empty/.gitignore"
 git -C "$work/empty" add .gitignore
 git -C "$work/empty" -c user.name=ci -c user.email=ci@localhost commit --quiet --message "Nothing yet"
 
-# The model runs on this computer (own-model/), so it has no usage limit, and
-# takes its time. An agent that ran out of it has handed in a first verdict.
+# All of OpenCode's free models that can see, one after another. Each has a usage
+# limit of its own, so when one stops, the next goes on with the same review.
+# When all refuse, the model that runs on this computer does it, and takes its
+# time. A review that ran out of it still has the verdict handed in last.
 code=0
-AGENT_MINUTES=${AGENT_MINUTES:-300} AGENT_DESK=$work/desk \
+AGENT_KEYLESS=yes AGENT_MODELS=${AGENT_MODELS:---seeing} AGENT_DONE=$out/steps/verdict.md \
+  AGENT_BUDGET=${AGENT_BUDGET:-310} AGENT_DESK=$work/desk \
   "$here/../run" "$work/empty" "$here/brief.md" "$out" || code=$?
 [ -s "$out/steps/verdict.md" ] || { echo "The agent handed in no verdict" >&2; exit 1; }
 [ "$code" = 0 ] || echo "The agent stopped early. This is the last verdict it handed in."
