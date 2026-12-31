@@ -2,6 +2,8 @@
 
 use std::fs;
 
+use app_support_common::sleep::Sleep;
+
 use crate::{guest::Guest, places::Places};
 
 /// The person's answer to the question a PC that is not a Mac gets.
@@ -33,6 +35,14 @@ impl Choice {
     /// Whether the person answered, and so can change their mind.
     pub fn is_answer(self) -> bool {
         matches!(self, Self::MacOs | Self::PureDarwin)
+    }
+
+    /// The sleep of `guest`, or of what runs in its place.
+    pub fn sleep(self, guest: Guest) -> Sleep {
+        Sleep::of(match self {
+            Self::PureDarwin => "puredarwin",
+            _ => guest.prefix(),
+        })
     }
 
     fn is_a_mac() -> bool {

@@ -5,9 +5,10 @@
 # runner with KVM, in the rootless Podman of a person tools/ci-session signs in.
 #
 # Then programs that use Direct3D and OpenGL draw with the card in it, for
-# which Mesa's lavapipe stands in here (tools/windows-card-test).
+# which Mesa's lavapipe stands in here (tools/windows-card-test). And Windows
+# slims itself down, sleeps and wakes (tools/windows-slim-test).
 #
-# It takes one to two hours and depends on Microsoft, so no pull request waits
+# It takes two to three hours and depends on Microsoft, so no pull request waits
 # for it, and it is never a required check. A run that could not test the
 # setup (Microsoft refused the runner's address, the disk filled up) is red
 # too, since it proves nothing, but it ends in a step that says so.
@@ -53,7 +54,7 @@ jobs:
       volumes: ["/:/host"]
     # More than the parts of tools/ci-windows-install add up to, so that it
     # ends by itself and says why.
-    timeout-minutes: 270
+    timeout-minutes: 350
     env:
       # The project's cache, as ci.yml reads it.
       NIX_CACHE_URL: http://127.0.0.1:8484
@@ -64,7 +65,7 @@ jobs:
       # Podman takes any image, as on a LosOS PC, and newuidmap is there for it.
       - name: Set up the container
         run: |
-          tools/ci-setup --nix nodejs-slim cargo rustc lld shadow
+          tools/ci-setup --nix nodejs-slim cargo rustc lld shadow util-linux
           mkdir -p /etc/containers
           echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
       - name: Serve the project's Nix cache to this job
@@ -75,6 +76,16 @@ jobs:
         run: |
           sed -i 's/VERSION = "11";/VERSION = "11e";/' nixos/pkgs/windows-container.nix
           grep 'VERSION = "11e";' nixos/pkgs/windows-container.nix
+      # What a sleeping Windows goes to (docs/guest-sleep.md). A LosOS PC has
+      # swap, and the runner's disk calls itself one that turns.
+      - name: Turn swap on
+        run: |
+          fallocate -l 12G /host/losos-swap
+          chmod 0600 /host/losos-swap
+          mkswap /host/losos-swap
+          swapon /host/losos-swap
+          for disk in /sys/block/*/queue/rotational; do echo 0 > "$disk" || true; done
+          cat /proc/swaps
       - name: Give the container a card to draw Windows' apps with
         run: |
           tools/ci-card
@@ -97,6 +108,11 @@ jobs:
             > "$RUNNER_TEMP/windows-install/card.txt" 2>&1 || true
           tail -n 40 "$RUNNER_TEMP/windows-install/card.txt"
           exit "$status"
+      # A step apart too, and also when the card's failed.
+      - name: See Windows slim, asleep and awake again
+        if: ${{ !cancelled() && steps.setup.outputs.status == '0' }}
+        timeout-minutes: 120
+        run: tools/ci-session tools/windows-slim-test/run "$RUNNER_TEMP/windows-install/slim"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -105,6 +121,7 @@ jobs:
             ${{ env.CI_TEMP }}/windows-install/*.png
             ${{ env.CI_TEMP }}/windows-install/*.txt
             ${{ env.CI_TEMP }}/windows-install/card/
+            ${{ env.CI_TEMP }}/windows-install/slim/
           if-no-files-found: ignore
           retention-days: 14
       - name: Could not test the setup (Microsoft, the network or the runner)

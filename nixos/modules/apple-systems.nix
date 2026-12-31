@@ -25,8 +25,8 @@ in
       };
     };
 
-    # The system itself, on until it is stopped, whether or not its window
-    # is open.
+    # The system itself, whether or not its window is open; with none it
+    # falls asleep (guest-sleep.nix).
     "apple-system@" = {
       description = "%i";
       serviceConfig = {

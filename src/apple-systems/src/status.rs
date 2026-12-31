@@ -32,10 +32,15 @@ impl Seen {
     /// What there is to see of a system now.
     pub fn of(system: System) -> Self {
         let places = Places::of(system);
+        let look = system.sleep().look();
         let unpacked = || fs::read_to_string(places.progress()).ok()?.parse().ok();
         Self {
             setup: Unit::Setup.state(system),
-            running: Unit::System.state(system),
+            // One that sleeps is off to the person, and Start wakes it.
+            running: match look {
+                Some(_) => Unit::System.state(system),
+                None => UnitState::Idle,
+            },
             is_set_up: places.is_set_up(),
             is_asked: !Licence::is_settled(&places),
             has_screen: UnixStream::connect(places.screen()).is_ok(),

@@ -11,6 +11,7 @@ let
     app-windows = stub "app-windows" "true" // {
       src = pkgs.runCommand "source" { } "mkdir -p $out/src; echo server > $out/src/main.rs";
     };
+    losos-guest-sleep = stub "losos-guest-sleep" "true";
     puredarwin = stub "puredarwin" "exit 1";
     libnotify = stub "notify-send" ''echo "$@" >> "$HOME/notified"'';
     podman-compose = stub "podman-compose" "exit 1";

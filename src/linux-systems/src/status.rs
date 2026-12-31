@@ -31,12 +31,17 @@ impl Seen {
     /// What there is to see of a system now.
     pub fn of(system: System) -> Self {
         let places = Places::of(system);
+        let look = system.sleep().look();
         Self {
             setup: Unit::Setup.state(system),
-            running: Unit::System.state(system),
+            // One that sleeps is off to the person, and Start wakes it.
+            running: match look {
+                Some(_) => Unit::System.state(system),
+                None => UnitState::Idle,
+            },
             is_set_up: places.is_set_up(),
             has_disk: places.disk().exists(),
-            answers: Act::machine(system).answers(),
+            answers: look.is_some() && Act::machine(system).answers(),
             downloaded: places.downloaded(),
             problem: places.problem(),
         }

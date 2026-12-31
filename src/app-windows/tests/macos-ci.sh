@@ -18,6 +18,15 @@ sw_vers
 sysctl -n machdep.cpu.brand_string
 csrutil status || true
 
+# As `install` does (nixos/pkgs/macos-guest-install.nix), so that what runs
+# below runs on a slim macOS.
+sh server/slim.sh 2>&1 | tee "$out/slim.txt"
+launchctl print-disabled "gui/$(id -u)" >>"$out/slim.txt"
+grep -q '"com.apple.photoanalysisd" => disabled' "$out/slim.txt" || {
+	echo "::error::slim.sh switched nothing off"
+	exit 1
+}
+
 . tests/macos-server.sh
 
 "$bin/macos-app-server" apps >"$out/apps.json"

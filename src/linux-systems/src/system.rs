@@ -1,5 +1,7 @@
 //! The systems, and what each is called.
 
+use app_support_common::sleep::Sleep;
+
 /// A Linux system that app support runs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum System {
@@ -39,6 +41,10 @@ impl System {
             Self::Ubuntu => "ubuntu-app-support",
             Self::Fedora => "fedora-app-support",
         }
+    }
+
+    pub fn sleep(self) -> Sleep {
+        Sleep::of(self.key())
     }
 
     /// The desktop's app for it (derisk's derisk-guests).

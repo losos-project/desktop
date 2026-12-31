@@ -31,36 +31,14 @@ windows() {
     --prefix windows --name Windows --software "$@"
 }
 
-# Types into Windows through its keyboard, as QEMU's monitor has it.
-press() {
-  local key
-  for key in "$@"; do echo "sendkey $key"; done |
-    timeout 60 podman exec -i Windows sh -c 'while read -r line; do echo "$line"; sleep 0.1; done | nc -q 1 -w 2 -U /run/shm/monitor.sock' > /dev/null
-}
-type_keys() {
-  local text=$1 keys=() i c
-  for ((i = 0; i < ${#text}; i++)); do
-    c=${text:i:1}
-    case $c in
-      ' ') keys+=(spc) ;;
-      '.') keys+=(dot) ;;
-      '-') keys+=(minus) ;;
-      '/') keys+=(slash) ;;
-      "\\") keys+=(backslash) ;;
-      *) keys+=("$c") ;;
-    esac
-  done
-  press "${keys[@]}"
-}
+# shellcheck source=tools/windows-keys
+. tools/windows-keys
 
 echo "Putting the programs into Windows' Start menu"
 kind=card
 [ -z "${VK_DRIVER_FILES:-}" ] || kind=software
 for try in 1 2 3; do
-  press esc meta_l-r
-  sleep 5
-  type_keys 'cmd /c \\host.lan\data\.local\state\windows-app-support\card-test\install.cmd '$kind
-  press ret
+  windows_runs 'card-test\install.cmd '$kind
   # windows-app-server reads the Start menu once a minute.
   for _ in $(seq 10); do
     sleep 15

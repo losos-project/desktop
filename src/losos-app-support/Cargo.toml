@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+# Whether the system sleeps, and waking it.
+app-support-common = { path = "../app-support-common" }
 # The handshake that says a guest's app server is up, not just its port.
 app-windows-protocol = { path = "../app-windows/protocol" }
 # Whether PureDarwin's app server answers, as the program that opens its
