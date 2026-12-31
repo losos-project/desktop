@@ -124,6 +124,13 @@ person's own programs have the other end of. It speaks
 - It installs a package it is handed, with `apt-get` or `dnf`, and says why if
   that fails.
 
+An app has a display of its own, from waypipe, and the machine has none. The
+desktop portal that GNOME's apps bring is a program of the whole machine, so its
+helpers for dialogs can't start. `prepare` tells it to do without them, in
+`/etc/xdg-desktop-portal/portals.conf`, and apps open their own dialogs. Without
+that, each of GNOME's apps waited over a minute before its window came. The file
+is written once, and a change to it stays.
+
 PureDarwin's apps come the same way ([macOS](macos-apps.md#its-apps-windows)),
 and both use `src/app-windows/machine`.
 
