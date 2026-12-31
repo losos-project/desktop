@@ -24,6 +24,9 @@ install_loader() {
 if [ "$mode" = --esp ]; then
   esp=$(cat "$work/esp-mount")
   install_wallpaper "$esp"
+  # Now, and not half a minute later: a power cut until then would leave a
+  # menu that names a UKI by the name it had before (limine-tries.nix).
+  sync --file-system "$esp"
 else
   offset=$(cat "$work/esp-offset")
   for dir in ::/limine ::/EFI ::/EFI/BOOT ::/EFI/losos; do

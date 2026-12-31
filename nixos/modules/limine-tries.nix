@@ -46,7 +46,8 @@ let
   # dies before this runs is started again with the same count: Limine
   # cannot rename a file or write the count itself. A crash after the
   # rename but before the rewrite would leave the menu pointing at a file
-  # that is gone, so both happen here.
+  # that is gone, so both happen here, and reach the disk together: the
+  # rename is not synced before the menu is written.
   trial = pkgs.writeShellApplication {
     name = "losos-limine-trial";
     runtimeInputs = [
@@ -77,8 +78,8 @@ let
       [ "$tries" -gt 0 ] || exit 0
       dir=$(dirname "$file")
       mv "$file" "$dir/$base+$((tries - 1))-$((made + 1)).efi"
-      sync --file-system "$dir"
       losos-limine-menu --esp "$esp"
+      sync --file-system "$dir"
     '';
   };
 
@@ -107,9 +108,9 @@ let
       esac
       dir=$(dirname "$file")
       mv "$file" "$dir/${id}_${cfg.version}.efi"
+      losos-limine-menu --esp "$esp"
       sync --file-system "$dir"
       echo "Marked ${id}_${cfg.version}.efi as good."
-      losos-limine-menu --esp "$esp"
     '';
   };
 in

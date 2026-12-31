@@ -85,6 +85,12 @@
       )
       machine.shutdown()
       machine.start()
+      # The power goes as soon as this start has spent its try, and the menu
+      # already names the file as the try left it.
+      machine.wait_for_unit("losos-limine-trial.service")
+      print(machine.succeed(f"ls {esp}/EFI/Linux/"))
+      machine.crash()
+      machine.start()
       machine.wait_for_unit("multi-user.target")
       machine.wait_for_unit("losos-limine-bless.service")
       machine.succeed(f"test -f {esp}/EFI/Linux/losos-desktop_1.efi")

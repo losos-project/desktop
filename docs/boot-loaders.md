@@ -239,9 +239,9 @@ file or keep a count, so userspace keeps it in the file name:
 
 - `losos-limine-trial.service` spends one try as soon as the ESP can be
   seen. It renames this version's UKI, `+3-0` to `+2-1` and so on, and
-  rewrites the menu in the same run, so a crash afterwards still starts
-  the renamed file. A kernel that dies before the service runs is started
-  again with the same count.
+  rewrites the menu in the same run. Both are on the disk when it ends, so a
+  power cut afterwards still starts the renamed file. A kernel that dies
+  before the service runs is started again with the same count.
 - `losos-limine-bless.service` is the other half. Like
   `systemd-bless-boot.service`, it is ordered after `boot-complete.target`.
   It renames the version that started to `losos-desktop_<v>.efi`, which
@@ -296,7 +296,8 @@ is UEFI's and does not apply to a BIOS boot.
 `nix flake check` boots the image under UEFI in `checks.x86_64-linux.boot`
 and checks that `LoaderInfo` names Limine. The test then renames the UKI to
 the name sysupdate gives a new one, reboots, and checks that the file was
-blessed. It also checks that the UEFI menu names `losos-desktop_1.efi` and
+blessed. In between it cuts the power right after a try is spent, and the next
+start has to work. It also checks that the UEFI menu names `losos-desktop_1.efi` and
 does not set `serial: yes`, that `losos-limine-update` replaces an older
 boot loader, and that `losos-boot-order` puts LosOS's firmware entry first
 again.
