@@ -40,7 +40,7 @@ impl Watch {
             return;
         };
         let used = running.is_set_up_now(system) || Self::is_used(system);
-        let unused_since = self.0.get(&system).filter(|_| !used);
+        let unused_since = self.0.get(&system).copied().filter(|_| !used);
         let Some(earlier) = unused_since else {
             self.0.insert(system, Load::of(cgroup));
             return;
@@ -50,9 +50,11 @@ impl Watch {
             return;
         }
         let now = Load::of(cgroup);
-        let is_idle = now.is_idle_since(earlier);
         self.0.insert(system, now);
-        if is_idle && let Err(why) = Rest::of(system, cgroup.clone()).begin() {
+        if !now.is_idle_since(&earlier) {
+            let key = system.key();
+            eprintln!("{key} is not used, but works: {}", now.since(&earlier));
+        } else if let Err(why) = Rest::of(system, cgroup.clone()).begin() {
             eprintln!("{why}");
         }
     }

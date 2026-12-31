@@ -23,6 +23,10 @@ fn a_download_or_a_calculation_is_work() {
     assert!(!calculates.is_idle_since(&before));
     let downloads = before.after(330, 20, 400_000_000);
     assert!(!downloads.is_idle_since(&before));
+    assert_eq!(
+        downloads.since(&before),
+        "in 330 s it kept a processor busy for 20 s and wrote 400 MB"
+    );
 }
 
 #[test]
