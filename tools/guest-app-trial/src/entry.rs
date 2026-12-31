@@ -34,9 +34,9 @@ impl Entry {
     /// runner has some apps from the start, which then have to match.
     pub fn brought(package: &str, before: &[AppInfo], after: &[AppInfo]) -> Option<Self> {
         let is_new = |app: &&AppInfo| !before.iter().any(|old| old.id == app.id);
-        let new = after.iter().filter(is_new);
-        let new = new.filter(|app| !Self::is_beside(&app.name));
-        let known = after.iter().filter(|app| Self::shared(package, app) > 0);
+        let apps = after.iter().filter(|app| !Self::is_beside(&app.name));
+        let new = apps.clone().filter(is_new);
+        let known = apps.filter(|app| Self::shared(package, app) > 0);
         Self::best(package, new)
             .or_else(|| Self::best(package, known))
             .map(Self::of)

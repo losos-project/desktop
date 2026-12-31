@@ -4,7 +4,8 @@
 # macos-app-trial.yml call it.
 #
 # It runs on GitHub's own Windows and Macs. Those are Apple's computers, the
-# only ones that macOS may run on. The apps are other people's programs, so the
+# only ones that macOS may run on, and have Intel's processors, as the macOS that
+# LosOS sets up expects. The apps are other people's programs, so the
 # jobs that run them have no secret and a token that can only read.
 name: guest-app-trial
 
@@ -20,7 +21,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15' }}
+    runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15-intel' }}
     timeout-minutes: 60
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -58,7 +59,7 @@ jobs:
   apps:
     name: ${{ inputs.system }} ${{ matrix.number }}
     needs: build
-    runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15' }}
+    runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15-intel' }}
     timeout-minutes: 180
     strategy:
       fail-fast: false

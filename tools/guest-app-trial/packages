@@ -23,11 +23,13 @@ popular() {
   lists=$(mktemp -d)
   curl -sSfL --retry 3 -o "$lists/casks" https://formulae.brew.sh/api/cask.json
   curl -sSfL --retry 3 -o "$lists/installs" https://formulae.brew.sh/api/analytics/cask-install/homebrew-cask/90d.json
-  # Casks that bring an app, and no beta or older version (`@`).
+  # Casks that bring an app for the Intel macOS that LosOS sets up, and no beta
+  # or older version (`@`).
   jq --raw-output --slurpfile installs "$lists/installs" '
     ($installs[0].formulae | map_values(.[0].count | gsub(",";"") | tonumber)) as $count
     | map(select((.disabled or .deprecated | not) and (.token | contains("@") | not)
-        and any(.artifacts[]; has("app"))) | .token)
+        and any(.artifacts[]; has("app"))
+        and ((.depends_on.arch // [{type: "intel"}]) | any(.type == "intel"))) | .token)
     | sort_by(-($count[.] // 0))[]' "$lists/casks"
 }
 

@@ -47,10 +47,18 @@ fn the_app_itself_is_opened() {
 
 #[test]
 fn an_app_that_was_there_has_to_match() {
-    let apps = Menu::of(&["Microsoft Edge", "Visual Studio Code", "Google Chrome"]);
+    let apps = Menu::of(&[
+        "Microsoft Edge",
+        "Visual Studio Code",
+        "Google Chrome",
+        "7-Zip Help",
+        "7-Zip File Manager",
+    ]);
     let there = |package: &str| Entry::brought(package, &apps, &apps).map(|entry| entry.name);
     let code = there("Microsoft.VisualStudioCode");
     assert_eq!(code.as_deref(), Some("Visual Studio Code"));
     assert_eq!(there("google-chrome").as_deref(), Some("Google Chrome"));
+    let zip = there("7zip.7zip");
+    assert_eq!(zip.as_deref(), Some("7-Zip File Manager"));
     assert_eq!(there("VideoLAN.VLC"), None);
 }
