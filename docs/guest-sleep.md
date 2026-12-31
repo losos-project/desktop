@@ -15,6 +15,7 @@ A system stays awake while one of these is true:
 - a document that was saved in it is on its way back ([Router](router.md)),
 - it is at work: in the last five minutes it used more than half a processor,
   or wrote more than 100 MB. A download in Windows, or an update, is that.
+  `journalctl --user -u losos-guest-sleep` says so, with how much it did.
 
 A folder of the system that is open in Files does not count. The folder stays, and
 looking into it wakes the system ([Router](router.md)).
