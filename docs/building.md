@@ -6,7 +6,7 @@ from. With none set, it updates from the channel's newest GitHub release
 ([Updating from GitHub Releases](releases.md#updating-from-github-releases)).
 Set `LOSOS_PROXY_URL` to a deployment of `proxy/` ([Binary cache](binary-cache.md))
 and the image updates from, and pings, that deployment instead.
-`LOSOS_PING_URL` names an address for the [ping](choice-screens.md) alone.
+`LOSOS_PING_URL` names an address for the [pings](pings.md) alone.
 
 ```sh
 nix build --impure              # the disk image: dd it to a disk and boot

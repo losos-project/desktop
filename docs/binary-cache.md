@@ -3,7 +3,7 @@
 `proxy/` is a small web server. A WebAssembly module compiled from Rust,
 `proxy/src/lib.rs`, makes every decision, and the TypeScript around it, run by
 node, only fetches. `proxy/wasm/` holds the functions the TypeScript calls. It
-answers the daily [ping](choice-screens.md) and serves three things from this
+answers the [pings](pings.md) and serves three things from this
 project's GHCR namespace:
 
 - **A Nix binary cache.** `tools/nix-cache-push` pushes each store path as
@@ -101,7 +101,7 @@ Six things are set up once, outside the repository:
    ping and build cache routes. All free services of a Render workspace share
    750 hours a month, and a sleeping one uses none. When the hours are used
    up, Render stops all of them until the next month.
-   [Setting up the count](choice-screens.md#setting-up-the-count) has the
+   [Setting up the service](pings.md#setting-up-the-service) has the key, the
    cache and the database for the pings. The three Neon addresses of
    `losos-desktop-ghcr-cache` go in its settings in Render, under the names in
    the table above: the databases as `postgresql://…?sslmode=require`, each

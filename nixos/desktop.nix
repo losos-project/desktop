@@ -23,8 +23,8 @@ let
   # (nixos/modules/update-source.nix).
   proxyUrl = builtins.getEnv "LOSOS_PROXY_URL";
 
-  # Where the images send the daily ping (nixos/modules/ping.nix): this
-  # address, or else that proxy's. With neither they send none.
+  # Where the pings go of people who turned them on (nixos/modules/ping.nix):
+  # this address, or else that proxy's. With neither they are sent nowhere.
   pingUrl =
     let
       named = builtins.getEnv "LOSOS_PING_URL";

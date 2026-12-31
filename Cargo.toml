@@ -64,6 +64,7 @@ members = [
     "src/losos-package-kinds",
     "src/losos-packages",
     "src/losos-peripherals",
+    "src/losos-ping",
     "src/losos-portal",
     "src/losos-power",
     "src/losos-report",

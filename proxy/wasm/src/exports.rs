@@ -68,7 +68,7 @@ impl Exports {
     #[unsafe(no_mangle)]
     unsafe extern "C" fn ping(ptr: *mut u8, len: usize) -> u64 {
         // SAFETY: as for `plan`.
-        unsafe { Self::call(ptr, len, losos_proxy::ping) }
+        unsafe { Self::call(ptr, len, losos_proxy::Token::check) }
     }
 
     /// # Safety
@@ -77,13 +77,5 @@ impl Exports {
     unsafe extern "C" fn counts(ptr: *mut u8, len: usize) -> u64 {
         // SAFETY: as for `plan`.
         unsafe { Self::call(ptr, len, losos_proxy::Dates::counts) }
-    }
-
-    /// # Safety
-    /// As for [`Self::call`].
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn policy(ptr: *mut u8, len: usize) -> u64 {
-        // SAFETY: as for `plan`.
-        unsafe { Self::call(ptr, len, losos_proxy::policy) }
     }
 }

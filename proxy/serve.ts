@@ -15,6 +15,7 @@ import { bind, handler } from "./lib/handler.ts";
 import { listener } from "./lib/listener.ts";
 import { neon } from "./lib/neon.ts";
 import { kept } from "./lib/ping.ts";
+import { Signer } from "./lib/signer.ts";
 import { redis } from "./lib/store.ts";
 
 const [host, port] = (process.argv[2] || "127.0.0.1:8484").split(":");
@@ -23,12 +24,10 @@ const { instance } = await WebAssembly.instantiate(
 );
 const env = settings();
 const core = bind(instance);
-const counts = new Counts(
-  env.REDIS_URL ? redis(env.REDIS_URL) : undefined,
-  env.DATABASE_URL ? neon(env.DATABASE_URL) : undefined,
-);
+const database = env.DATABASE_URL ? neon(env.DATABASE_URL) : undefined;
+const counts = new Counts(env.REDIS_URL ? redis(env.REDIS_URL) : undefined, database);
 const save = (stopping = false) => counts.save(kept(core), stopping);
-const server = listener(handler(core, env, fetch, counts));
+const server = listener(handler(core, env, fetch, counts, database && Signer.from(database)));
 
 // Read back what the service had counted before it was stopped, then save
 // every minute, so that a crash loses a minute at most.

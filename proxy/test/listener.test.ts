@@ -5,7 +5,8 @@ import type { AddressInfo } from "node:net";
 import { Counts } from "../lib/counts.ts";
 import { handler, type Handler } from "../lib/handler.ts";
 import { listener } from "../lib/listener.ts";
-import { BLOBS, D3, ID, core, env, registry } from "./fakes.ts";
+import { BLOBS, D3, core, env, registry } from "./fakes.ts";
+import { signer, wanted } from "./tokens.ts";
 
 async function serve(t: TestContext, handle: Handler): Promise<string> {
   const server = listener(handle);
@@ -14,22 +15,22 @@ async function serve(t: TestContext, handle: Handler): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-test("a ping's body reaches the count", async (t) => {
+test("a ping's token and body reach the count, and an older ping ends well", async (t) => {
   const counts = new Counts();
-  const at = await serve(t, handler(core, env, registry(), counts));
-  const response = await fetch(`${at}/ping`, {
-    method: "POST",
-    body: `id=${ID}\narch=x86_64\n`,
-    headers: { "cf-ipcountry": "SK" },
-  });
-  assert.equal(response.status, 200);
-  assert.equal(((await response.json()) as { region: string }).region, "eu");
-  assert.equal(counts.size(`actives:${new Date().toISOString().slice(0, 7)}:eu`), 1);
+  const at = await serve(t, handler(core, env, registry(), counts, signer));
+  const today = new Date().toISOString().slice(0, 10);
+  const { blinded, token } = wanted(today);
+  const signed = await fetch(`${at}/ping/tokens`, { method: "POST", body: new Uint8Array(2048).map((_, index) => blinded[index % 256]) });
+  const authorization = `Bearer ${token(new Uint8Array(await signed.arrayBuffer()).subarray(0, 256))}`;
+  const response = await fetch(`${at}/ping`, { method: "POST", body: "PING", headers: { authorization } });
+  assert.deepEqual([response.status, await response.text()], [200, "PONG"]);
+  assert.equal((await fetch(`${at}/ping`, { method: "POST", body: "id=a\narch=x86_64\n".repeat(5000) })).status, 200);
+  assert.equal(counts.size(`pings:${today}`), 1);
 });
 
 test("a body that is too long is refused", async (t) => {
-  const at = await serve(t, handler(core, env, registry()));
-  assert.equal((await fetch(`${at}/ping`, { method: "POST", body: "x".repeat(600) })).status, 413);
+  const at = await serve(t, handler(core, env, registry(), new Counts(), signer));
+  assert.equal((await fetch(`${at}/ping/tokens`, { method: "POST", body: "x".repeat(5000) })).status, 400);
 });
 
 test("a file and a redirect go out as the handler answers them", async (t) => {
