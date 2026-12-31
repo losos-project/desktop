@@ -6,6 +6,8 @@
 //!     losos-filesd list                the volumes: name, type, size, device
 //!     losos-filesd sftp <name>         serves a volume over SFTP on stdio
 //!     losos-filesd eject <name>        unmounts it and lets the device go
+//!     losos-filesd unlock <device>     opens an encrypted volume with the
+//!                                      password on stdin, and says its name
 //!     losos-filesd add <name> <url>    keeps a network share, its user and
 //!                                      password on stdin, one per line
 //!     losos-filesd remove <name>       forgets a network share
@@ -17,6 +19,7 @@ mod init;
 mod network_shares;
 mod programs;
 mod setup;
+mod unlocked;
 
 use std::process::{Command, ExitCode, Stdio};
 
@@ -29,6 +32,7 @@ use daemon::daemon;
 use host_calls::{eject, list, sftp};
 use init::init;
 use network_shares::{add_share, remove_share};
+use unlocked::Unlocked;
 
 /// Where the configuration is in the initrd.
 const CONFIG: &str = "/etc/losos-filesd.conf";
@@ -53,12 +57,24 @@ fn main() -> ExitCode {
         }
         (Some("sftp"), 2) => sftp(&args[1]),
         (Some("eject"), 2) => eject(&args[1]),
+        (Some("unlock"), 2) => match Unlocked::unlock(&args[1]) {
+            Ok(name) => {
+                println!("{name}");
+                Ok(())
+            }
+            // In one line, which the host's half shows to the person.
+            Err(why) => {
+                eprintln!("{why}");
+                return ExitCode::FAILURE;
+            }
+        },
         (Some("add"), 3) => add_share(&args[1], &args[2]),
         (Some("remove"), 2) => remove_share(&args[1]),
         _ => Err(miette!(
             "usage: losos-filesd init|daemon [<config>]\n       \
              losos-filesd list\n       \
              losos-filesd sftp|eject|remove <name>\n       \
+             losos-filesd unlock <device>\n       \
              losos-filesd add <name> <url>"
         )),
     };

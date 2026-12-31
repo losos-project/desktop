@@ -80,6 +80,18 @@ fn a_drive_that_failed_is_still_the_machines_to_give_back() {
 }
 
 #[test]
+fn a_drive_that_waits_for_its_password_is_offered() {
+    let folder = Folder::new("locked");
+    let (record, locked) = (
+        folder.record(),
+        State::Locked(Folder::opening().plug().clone()),
+    );
+    record.write(&locked).unwrap();
+    assert!(!record.is_open());
+    assert_eq!(record.read(), Some(locked));
+}
+
+#[test]
 fn a_record_is_only_ever_in_its_folder() {
     for device in ["", "..", "../sda1", "a/b", "sda 1"] {
         assert!(

@@ -41,6 +41,16 @@ impl VolumeList {
             .filter(|name| !name.is_empty())
     }
 
+    /// The type of the one on `device`, and its name if it is mounted.
+    #[must_use]
+    pub fn on(&self, device: &str) -> Option<(&str, Option<&str>)> {
+        self.text.lines().find_map(|line| {
+            let mut fields = line.split('\t');
+            let (name, fstype) = (fields.next()?, fields.next()?);
+            (fields.nth(1)? == device).then_some((fstype, Some(name).filter(|n| !n.is_empty())))
+        })
+    }
+
     /// The device that the one mounted as `name` is on.
     #[must_use]
     pub fn device_of(&self, name: &str) -> Option<&str> {

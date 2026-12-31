@@ -17,12 +17,17 @@ path = "src/main.rs"
 [dependencies]
 # Which filesystems the machine mounts, so nothing else is offered.
 losos-filesd = { path = "../losos-filesd" }
+# Whether a file is the image of a disc, before the machine is started for it.
+losos-package-kinds = { path = "../losos-package-kinds" }
 losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
 # Plugging a drive into the running machine.
 losos-vm = { path = "../losos-vm" }
+# Who is at the screen, as the calls to the machine have it.
+losos-vm-call = { path = "../losos-vm-call" }
 miette = { version = "7.6.0", features = ["fancy"] }
-# Opening a block device for itself alone, which std has no flag for.
-rustix = { version = "1.1", features = ["fs"] }
+# Opening a block device for itself alone, and handing an open file over a
+# socket, which std has no calls for.
+rustix = { version = "1.1", features = ["fs", "net"] }
 # What lsblk prints, and what a drive's unit leaves for the person's half.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

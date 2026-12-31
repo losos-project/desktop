@@ -9,12 +9,14 @@
 
 mod disk;
 mod error;
+mod image;
 mod monitor;
 mod plug;
 mod reach;
 
 pub use disk::Disk;
 pub use error::{Error, Result};
+pub use image::Image;
 pub use monitor::Monitor;
 pub use plug::{Card, UsbDevice};
 

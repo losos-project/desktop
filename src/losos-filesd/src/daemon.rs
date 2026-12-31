@@ -18,6 +18,7 @@ use crate::init::power_off;
 use crate::network_shares::load_shares;
 use crate::programs::Programs;
 use crate::setup::{link_up, mount_state};
+use crate::unlocked::Unlocked;
 use crate::{read_config, run};
 
 /// How often the devices are looked at.
@@ -115,6 +116,9 @@ impl Daemon {
                 let path = Path::new(MEDIA).join(&m.name);
                 run("umount", &["-l", &path.to_string_lossy()]);
                 let _ = std::fs::remove_dir(&path);
+                if let Some(unlocked) = Unlocked::of(device) {
+                    unlocked.lock();
+                }
                 info!(device, name = m.name, "gone");
             }
         }

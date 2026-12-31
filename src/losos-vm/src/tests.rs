@@ -2,7 +2,10 @@
 
 use std::{
     io::{BufRead, BufReader, Write},
-    os::unix::net::{UnixListener, UnixStream},
+    os::{
+        fd::AsFd,
+        unix::net::{UnixListener, UnixStream},
+    },
     path::{Path, PathBuf},
     thread::{self, JoinHandle},
     time::Duration,
@@ -10,7 +13,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::{Card, Disk, Error, Monitor};
+use crate::{Card, Disk, Error, Image, Monitor};
 
 /// A stand-in for QEMU: what it answers each command with, in order, and the
 /// commands it was given once it is done.
@@ -160,4 +163,26 @@ fn a_disk_is_closed_once_its_device_is_out() {
     drop(monitor);
     let expected = ["device_del", "blockdev-del", "blockdev-del"];
     assert_eq!(qemu.commands(), expected);
+}
+
+#[test]
+fn an_image_that_cannot_be_plugged_in_is_let_go_of() {
+    let set = vec![json!({ "return": { "fdset-id": 3, "fd": 9 } })];
+    let full = refused("GenericError", "no free USB port");
+    let qemu = Qemu::that_says("image", vec![set, done(), full, done(), done()]);
+    let mut monitor = Monitor::at(&qemu.socket).expect("a monitor");
+    let file = std::fs::File::open("Cargo.toml").expect("a file");
+    let plugged = monitor.insert_image(&Image::new("S1"), file.as_fd());
+    assert!(matches!(plugged, Err(Error::Refused { .. })), "{plugged:?}");
+    drop(monitor);
+    assert_eq!(
+        qemu.commands(),
+        [
+            "add-fd",
+            "blockdev-add",
+            "device_add",
+            "blockdev-del",
+            "remove-fd"
+        ]
+    );
 }
