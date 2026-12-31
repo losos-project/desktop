@@ -18,9 +18,9 @@ the session also locks when logind asks it to (`loginctl lock-session`,
 `lock-sessions`, `busctl wait` on the session's `Lock` signal) and sets logind's
 `LockedHint`. While locked every agent request, `tree`, `screenshot` and `input`
 included, gets `"the session is locked"`, and the AT-SPI tree is empty and
-ignores actions, since window titles would show through the lock. Skydive ends
-when the screen locks, and its microphone with it, and its shortcut opens
-nothing until it is unlocked.
+ignores actions, since window titles would show through the lock. Enhanced
+Assistance ends when the screen locks, and its microphone with it, and its
+shortcut opens nothing until it is unlocked.
 
 ## When nobody uses the computer
 

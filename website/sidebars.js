@@ -54,7 +54,7 @@ module.exports = {
         'terminal',
         'terminal-container',
         'assistant',
-        'skydive',
+        'enhanced-assistance',
         'store',
         'flatpak-remote',
         'flatpak-apps',

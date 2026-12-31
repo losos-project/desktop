@@ -1,5 +1,6 @@
-# Skydive (modules/skydive.nix) in a real session of derisk's, with a server
-# (stand-in-model.py) that runs as Ollama does (assistant.nix).
+# Enhanced Assistance (modules/enhanced-assistance.nix) in a real session of
+# derisk's, with a server (stand-in-model.py) that runs as Ollama does
+# (assistant.nix).
 #
 # A request typed into the pill has to reach that server and its steps the
 # desktop, Stop has to end the agent in the middle of a request, guide mode
@@ -11,7 +12,7 @@
 { lib, ... }:
 
 {
-  name = "losos-desktop-skydive";
+  name = "losos-desktop-enhanced-assistance";
   node.pkgsReadOnly = false;
 
   nodes.machine =
@@ -32,7 +33,7 @@
     {
       imports = [
         ../modules/assistant.nix
-        ../modules/skydive.nix
+        ../modules/enhanced-assistance.nix
       ];
       nixpkgs.overlays = [ (import ../pkgs) ];
 
@@ -86,7 +87,7 @@
         machine.succeed(arrived)
 
 
-    AGENT = "pgrep -u alice -f 'derisk-agent skydive'"
+    AGENT = "pgrep -u alice -f 'derisk-agent enhanced-assistance'"
 
     # Without KVM everything takes minutes, and cage can start before udev has
     # given the display to the seat, so it is started again after that. The
@@ -98,7 +99,7 @@
         "runuser -u alice -- ask-derisk '{\"method\": \"tree\"}' | grep -q 'Top bar'", timeout=900
     )
 
-    with subtest("the shortcut opens Skydive, and derisk starts its agent"):
+    with subtest("the shortcut opens Enhanced Assistance, and derisk starts its agent"):
         machine.fail(AGENT)
         machine.send_key("meta_l-shift-spc")
         machine.wait_until_succeeds(AGENT, timeout=300)
@@ -106,7 +107,7 @@
     with subtest("a request typed into the pill reaches the model with a picture"):
         ask("draw a circle")
         machine.succeed("grep -q 'data:image/png;base64' /var/lib/ollama/asked")
-        machine.screenshot("skydive")
+        machine.screenshot("enhanced-assistance")
 
     with subtest("an account may ask the model, and change no model"):
         def status(request, port=11434):
@@ -135,7 +136,7 @@
         machine.wait_until_fails(AGENT, timeout=120)
 
     with subtest("guide mode draws, and refuses input"):
-        assert derisk("skydive_start", mode="guide")["ok"]
+        assert derisk("enhanced_assistance_start", mode="guide")["ok"]
         circle = {"kind": "circle", "x": 120.0, "y": 80.0, "radius": 20.0}
         assert derisk("overlay_set", primitives=[circle])["ok"]
         click = {"type": "click", "x": 120, "y": 80}
@@ -143,10 +144,10 @@
         assert not refused["ok"], f"guide mode must refuse input: {refused}"
         picture = derisk("screenshot", inline=True, exclude_overlay=True)
         assert picture["result"]["png_base64"]
-        assert derisk("skydive_stop")["ok"]
+        assert derisk("enhanced_assistance_stop")["ok"]
 
     with subtest("Whisper starts when spoken to and writes down what was said"):
-        machine.fail("systemctl is-active skydive-whisper-server.service")
+        machine.fail("systemctl is-active enhanced-assistance-whisper-server.service")
         machine.succeed("command -v pw-record")
         said = machine.succeed(
             "curl -sf --max-time 800 -F response_format=json"
@@ -154,7 +155,7 @@
             " http://127.0.0.1:8178/inference"
         )
         assert "what you can do for your country" in said, said
-        machine.succeed("systemctl is-active skydive-whisper-server.service")
+        machine.succeed("systemctl is-active enhanced-assistance-whisper-server.service")
         assert status("/load -F model=/etc/passwd", port=8178) == "404"
   '';
 }

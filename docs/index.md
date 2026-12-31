@@ -50,8 +50,8 @@ date. Turning the index off on that page deletes it. The palette also takes
 plain-language requests, and [Ask derisk](assistant.md) answers the ones its
 rules don't cover with a small local model through Ollama.
 
-[Skydive](skydive.md), on Super+Shift+Space, looks at the screen and does what
-you ask in the open apps, or shows you where to click.
+[Enhanced Assistance](enhanced-assistance.md), on Super+Shift+Space, looks at
+the screen and does what you ask in the open apps, or shows you where to click.
 
 The system font is Inter, the font of the LosOS web interface. Apps that never
 read derisk's theme use it too. A theme can pick any installed font. Noto draws

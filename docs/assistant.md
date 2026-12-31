@@ -39,7 +39,7 @@ on three requests to it:
 | Request | What it does |
 | --- | --- |
 | `GET /v1/models` | lists the models |
-| `POST /v1/chat/completions` | asks one, from Ask derisk or [Skydive](skydive.md) |
+| `POST /v1/chat/completions` | asks one, from Ask derisk or [Enhanced Assistance](enhanced-assistance.md) |
 | `POST /api/pull` | downloads one, from Ollama's library or Hugging Face |
 
 It refuses every other request, so no account can replace, rename or delete a

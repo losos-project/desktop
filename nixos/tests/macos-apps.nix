@@ -7,8 +7,8 @@
 # puredarwin are stand-ins that write down what they were asked, so the test
 # ends where a download would start.
 #
-# cage stands in for a seat and a login, as in skydive.nix. Only a session
-# with --execute shows notifications, which the card is.
+# cage stands in for a seat and a login, as in enhanced-assistance.nix.
+# Only a session with --execute shows notifications, which the card is.
 { lib, ... }:
 
 {
