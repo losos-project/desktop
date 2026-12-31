@@ -4894,8 +4894,10 @@ name = "losos-files"
 version = "0.1.0"
 dependencies = [
  "losos-filesd",
+ "losos-package-kinds",
  "losos-trace",
  "losos-vm",
+ "losos-vm-call",
  "miette",
  "rustix",
  "serde",

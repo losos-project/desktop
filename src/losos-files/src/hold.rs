@@ -3,12 +3,11 @@
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
-use std::thread;
 use std::time::{Duration, Instant};
 
-use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
+use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use rustix::fs::{Mode, OFlags};
-use tracing::{info, warn};
+use tracing::info;
 
 use crate::{Drive, FilesMachine, Listed, Plug, Record, State};
 
@@ -52,8 +51,8 @@ impl Hold {
         Path::new("/dev").join(device)
     }
 
-    /// Hands it over, says so to systemd once it is mounted, and returns when
-    /// it was ejected or pulled out.
+    /// Hands it over, says so to systemd once it is mounted or waits for its
+    /// password, and returns when it was ejected or pulled out.
     ///
     /// # Errors
     /// The machine does not take it, or cannot mount it.
@@ -62,8 +61,7 @@ impl Hold {
         if let Err(why) = &opened {
             self.record.fail(&why.to_string())?;
         }
-        let name = opened?;
-        info!(device = self.drive.device(), name, "opened");
+        opened?;
         if let Some(socket) = std::env::var_os("NOTIFY_SOCKET") {
             UnixDatagram::unbound()
                 .and_then(|to| to.send_to(b"READY=1", socket))
@@ -71,41 +69,43 @@ impl Hold {
                 .wrap_err("cannot tell systemd")?;
         }
         let there = Path::new("/sys/class/block").join(self.drive.device());
-        while there.exists() && self.machine.find(self.plug.serial()) != Some(None) {
-            thread::sleep(Duration::from_secs(2));
-        }
+        let since = Instant::now();
+        self.machine.watch(self.plug.serial(), |listed| {
+            let is_forgotten = listed.is_locked() && since.elapsed() > Self::patience();
+            there.exists() && !is_forgotten && self.unlocked(listed).is_ok()
+        });
         Ok(())
     }
 
-    fn open(&self) -> Result<String> {
-        self.record.write(&State::Opening(self.plug.clone()))?;
-        self.machine.plug(&self.plug)?;
-        let name = self.mounted()?;
-        self.record
-            .write(&State::Open(self.plug.clone(), name.clone()))?;
-        Ok(name)
+    /// How long an encrypted drive waits in the machine for its password.
+    const fn patience() -> Duration {
+        Duration::from_mins(10)
     }
 
-    /// Waits for the machine to mount it, and says under which name. The
-    /// machine may only just have been started for it.
-    fn mounted(&self) -> Result<String> {
-        let (start, mut answered) = (Instant::now(), None);
-        loop {
-            if let Some(found) = self.machine.find(self.plug.serial()) {
-                if let Some(listed) = found {
-                    return listed
-                        .name()
-                        .map(str::to_owned)
-                        .ok_or_else(|| miette!("{} cannot be read", self.drive.name()));
-                }
-                let since: &mut Instant = answered.get_or_insert_with(Instant::now);
-                if since.elapsed() > Duration::from_mins(2) {
-                    bail!("the files machine does not find {}", self.drive.name());
-                }
-            } else if start.elapsed() > Duration::from_mins(10) {
-                bail!("the files machine does not answer");
-            }
-            thread::sleep(Duration::from_millis(500));
+    fn open(&self) -> Result<()> {
+        self.record.write(&State::Opening(self.plug.clone()))?;
+        self.machine.plug(&self.plug)?;
+        let drive = self.drive.name();
+        let listed = self.machine.wait_for(self.plug.serial(), &drive)?;
+        if listed.is_locked() {
+            info!(device = self.drive.device(), "waits for its password");
+            return self.record.write(&State::Locked(self.plug.clone()));
+        }
+        let name = listed.name();
+        self.opened(name.ok_or_else(|| miette!("{drive} cannot be read"))?)
+    }
+
+    fn opened(&self, name: &str) -> Result<()> {
+        info!(device = self.drive.device(), name, "opened");
+        let state = State::Open(self.plug.clone(), name.to_owned());
+        self.record.write(&state)
+    }
+
+    /// Says that it is open once somebody has given its password.
+    fn unlocked(&self, listed: &Listed) -> Result<()> {
+        match (self.record.read(), listed.name()) {
+            (Some(State::Locked(_)), Some(name)) => self.opened(name),
+            _ => Ok(()),
         }
     }
 
@@ -116,21 +116,12 @@ impl Hold {
     /// `device` is no device's name, or its record cannot be removed.
     pub fn release(device: &str) -> Result<()> {
         let record = Record::of(device)?;
-        let (Some(State::Opening(plug) | State::Open(plug, _)), machine) =
-            (record.read(), FilesMachine)
-        else {
+        let (Some(state), machine) = (record.read(), FilesMachine) else {
             return Ok(());
         };
-        for _ in 0..5 {
-            let listed = machine.find(plug.serial()).flatten();
-            let Some(name) = listed.as_ref().and_then(Listed::name) else {
-                break;
-            };
-            if let Err(error) = machine.eject(name) {
-                warn!(device, %error, "trying again");
-            }
-        }
-        if let Err(error) = machine.unplug(&plug) {
+        let plug = state.plug();
+        machine.empty(plug.serial());
+        if let Err(error) = machine.unplug(plug) {
             // The machine has stopped, for one.
             info!(device, %error, "not unplugged");
         }

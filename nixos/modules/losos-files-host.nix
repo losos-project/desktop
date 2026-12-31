@@ -9,6 +9,8 @@
   kind,
   # What else to let go of when another person comes to the screen.
   leave ? ":",
+  # Where Files sees that a volume without a name came or went, if it does.
+  unnamed ? "",
   extraInputs ? [ ],
 }:
 
@@ -29,13 +31,28 @@ pkgs.writeShellApplication {
     pkgs.sshfs
     pkgs.fuse3
     pkgs.gnugrep
+    pkgs.gnused
     pkgs.coreutils
     pkgs.systemd
     pkgs.util-linux
   ];
   text =
     builtins.replaceStrings
-      [ "@machine@" "@sftp@" "@list@" "@state@" "@leave@" ]
-      [ machine "${sftp}" "${kind}-list" "/run/losos-${kind}" leave ]
+      [
+        "@machine@"
+        "@sftp@"
+        "@list@"
+        "@state@"
+        "@leave@"
+        "@unnamed@"
+      ]
+      [
+        machine
+        "${sftp}"
+        "${kind}-list"
+        "/run/losos-${kind}"
+        leave
+        unnamed
+      ]
       (builtins.readFile ./losos-files-host.sh);
 }

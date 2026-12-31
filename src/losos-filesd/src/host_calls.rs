@@ -10,6 +10,7 @@ use losos_filesd::{valid_name, VolumeList, EJECTED, MEDIA, VOLUMES};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 use rustix::process::{kill_process, Pid, Signal};
 
+use crate::unlocked::Unlocked;
 use crate::{read_config, run, CONFIG};
 
 fn volumes() -> VolumeList {
@@ -88,6 +89,13 @@ pub fn eject(name: &str) -> Result<()> {
     // A share is let go of until the machine next starts.
     if device.starts_with("share:") {
         return Ok(());
+    }
+    // What the drive has is the encrypted volume that this is the inside of.
+    let unlocked = Unlocked::of(device);
+    let device = unlocked.as_ref().map_or(device, Unlocked::encrypted);
+    if let Some(unlocked) = &unlocked {
+        std::fs::write(Path::new(EJECTED).join(device), "").into_diagnostic()?;
+        unlocked.lock();
     }
     // The whole disk a partition is on: its parent in sysfs.
     let sys = std::fs::canonicalize(format!("/sys/class/block/{device}")).into_diagnostic()?;

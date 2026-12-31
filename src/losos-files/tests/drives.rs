@@ -27,6 +27,7 @@ fn offers_what_holds_files_and_is_not_the_systems() {
         [
             "vda7\tGames\tntfs\t107374182400",
             "nvme0n1p3\tWindows\tntfs\t499298337280",
+            "nvme0n1p5\t686 MB drive\tBitLocker\t685768704",
             "sda1\tdata\tbtrfs\t2000397795328",
             "sdb\t32 GB drive\texfat\t31914983424",
             "sdc1\t1.5 TB drive\text4\t1500301910016",
@@ -45,7 +46,7 @@ fn leaves_the_other_disks_of_a_mounted_btrfs() {
         lines.iter().all(|line| !line.starts_with("sda1")),
         "{lines:?}"
     );
-    assert_eq!(lines.len(), 5);
+    assert_eq!(lines.len(), 6);
 }
 
 #[test]

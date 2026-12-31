@@ -90,7 +90,9 @@ impl Kind {
             Self::Snap => "application/vnd.snap",
             Self::Disc(Holds::For(_)) => "application/vnd.losos.package-disc",
             Self::Archive(_) => "application/vnd.losos.package-archive",
-            Self::Disc(_) | Self::Jar | Self::LinuxProgram | Self::Unknown => return None,
+            // What `.iso` is called: it opens as a folder.
+            Self::Disc(_) => "application/vnd.efi.iso",
+            Self::Jar | Self::LinuxProgram | Self::Unknown => return None,
         })
     }
 }
