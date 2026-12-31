@@ -32,7 +32,18 @@ class Desk:
         machine.settle(folder / "000.png")  # says how large the screen is
 
     def do(self, line):
-        """Do one command, and return the picture of what came of it."""
+        """Do one command, and return the picture of what came of it.
+
+        The PC stands still between two commands. Its screen doesn't lock while
+        a slow model thinks, and the model has the processor to itself.
+        """
+        self.machine.call("cont")
+        try:
+            return self.act(line)
+        finally:
+            self.machine.call("stop")
+
+    def act(self, line):
         name, _, rest = line.strip().partition(" ")
         words = rest.split()
         crop = None
@@ -40,8 +51,8 @@ class Desk:
             pass
         elif name == "zoom":
             crop = [int(word) for word in words[:4]]
-            if len(crop) != 4 or min(crop) < 0 or min(crop[2:]) < 20:
-                raise ValueError("zoom X Y WIDTH HEIGHT")
+            if len(crop) != 4 or min(crop) < 0 or min(crop[2:]) < 20 or max(crop[:2]) > 980:
+                raise ValueError("zoom X Y WIDTH HEIGHT, in thousandths of the screen")
         elif name in ("click", "double", "move"):
             x, y = int(words[0]), int(words[1])
             button = words[2] if len(words) > 2 else "left"
@@ -76,8 +87,11 @@ class Desk:
         # Small enough that a hundred of them fit into one conversation.
         convert = ["magick", str(kept)]
         if crop:
-            x, y, width, height = crop
-            convert += ["-crop", f"{width}x{height}+{x}+{y}", "+repage", "-resize", "1200x900"]
+            across, down = self.machine.size
+            x, width = (part * across // 1000 for part in crop[::2])
+            y, height = (part * down // 1000 for part in crop[1::2])
+            convert += ["-crop", f"{width}x{height}+{x}+{y}", "+repage"]
+        convert += ["-resize", "1280x800"]
         return subprocess.run([*convert, "-quality", "85", "jpeg:-"], check=True, capture_output=True).stdout
 
 

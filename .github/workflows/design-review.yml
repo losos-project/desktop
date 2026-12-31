@@ -3,8 +3,10 @@
 # summary, and its pictures are an artifact.
 #
 # It judges the image that ci.yml built last on main, the same bytes as the
-# next nightly's. The agent is OpenCode with its free models, held as the
-# others are (docs/ci-agents.md). It can only sign in on `main`.
+# next nightly's. The agent is OpenCode, held as the others are
+# (docs/ci-agents.md), with an open model that runs on this runner. OpenCode's
+# free models refused the first question from a runner, for their usage limit.
+# So this signs in nowhere, has no secret, and can be tried on a branch.
 name: design-review
 
 on:
@@ -29,7 +31,6 @@ defaults:
 
 jobs:
   judge:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     # Privileged for KVM, with the runner's own disk for tools/ci-setup to make
     # room on. The agent is in a container of its own beside this one.
@@ -37,13 +38,11 @@ jobs:
       image: ghcr.io/losos-project/common:latest
       options: --privileged --shm-size=8g
       volumes: ["/:/host"]
-    timeout-minutes: 180
+    timeout-minutes: 355
     permissions:
       # For the image, which is another run's.
       actions: read
       contents: read
-      # To sign in to OpenCode.
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -75,23 +74,31 @@ jobs:
           path: release
           run-id: ${{ steps.image.outputs.run }}
           github-token: ${{ github.token }}
+      # The model takes 10 GB of the runner's 16, and the PC 5.
+      - name: Turn swap on
+        run: |
+          fallocate -l 12G /host/losos-swap
+          chmod 0600 /host/losos-swap
+          mkswap /host/losos-swap
+          swapon /host/losos-swap
+      - name: Fetch the model
+        run: |
+          mkdir model
+          tools/agent/own-model/fetch model
       - name: Let the agent use it
         env:
-          OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+          MEMORY: 5G
         run: |
           set -euo pipefail
           disk=$(ls release/*_x86_64.raw)
           find release -type f ! -name '*_x86_64.raw' -delete
           df -h /
+          free -m
           FIRMWARE=$(nix build --no-link --print-out-paths "nixpkgs#OVMF.fd")/FV
           OPENCODE=$(tools/agent/opencode "$RUNNER_TEMP")
-          export FIRMWARE OPENCODE
-          code=0
-          tools/agent/design-review/run "$disk" review || code=$?
-          if [ "$code" = 4 ]; then
-            echo "::error::OpenCode's free models are at their usage limits. Start this again when they have reset."
-          fi
-          exit "$code"
+          AGENT_OWN_MODEL=$PWD/model
+          export FIRMWARE OPENCODE AGENT_OWN_MODEL
+          tools/agent/design-review/run "$disk" review
       - name: Show the verdict
         if: ${{ !cancelled() }}
         env:
@@ -99,7 +106,7 @@ jobs:
         run: |
           [ -s review/steps/verdict.md ] || exit 0
           {
-            echo "LosOS Desktop at $SHA, judged by $(cat review/model || echo 'a model that did not finish'). The pictures are in the artifact \`design-review\`."
+            echo "LosOS Desktop at $SHA, judged by OpenCode with Qwen4-35B-A3B$([ -s review/model ] || echo ', which did not finish'). The pictures are in the artifact \`design-review\`."
             echo
             head -c 900000 review/steps/verdict.md
           } >> "$GITHUB_STEP_SUMMARY"
