@@ -21,8 +21,8 @@ pub struct Session;
 impl Session {
     /// Becomes Sway, on no real screen, which starts [`Watch`] so that it
     /// and the app know the displays.
-    pub fn start(app: &str, out: &str) -> Failure {
-        let config = match Self::config(app, out) {
+    pub fn start(out: &str, program: &[&str]) -> Failure {
+        let config = match Self::config(out, program) {
             Ok(config) => config,
             Err(failure) => return failure,
         };
@@ -36,10 +36,12 @@ impl Session {
         sway.into()
     }
 
-    fn config(app: &str, out: &str) -> Result<PathBuf, Failure> {
+    fn config(out: &str, program: &[&str]) -> Result<PathBuf, Failure> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").ok_or("no runtime folder")?;
         let config = Path::new(&runtime).join("sway.conf");
-        let program = std::env::current_exe()?;
+        let watch = std::env::current_exe()?;
+        let words = program.iter().map(|word| format!("\"{word}\""));
+        let words: Vec<String> = words.collect();
         // Windows as large as they want to be, and no frames around them.
         let settings = format!(
             "output HEADLESS-1 resolution 1280x800\n\
@@ -47,8 +49,9 @@ impl Session {
              default_floating_border none\n\
              for_window [app_id=\".*\"] floating enable\n\
              for_window [class=\".*\"] floating enable\n\
-             exec \"{}\" watch \"{app}\" \"{out}\"\n",
-            program.display()
+             exec \"{}\" watch \"{out}\" {}\n",
+            watch.display(),
+            words.join(" ")
         );
         fs::write(&config, settings)?;
         Ok(config)
@@ -88,7 +91,7 @@ impl Watch {
     }
 
     /// Opens the app, writes down what came of it, and ends Sway.
-    pub fn over(app: &str, out: &str) -> Result<(), Failure> {
+    pub fn over(out: &str, program: &[&str]) -> Result<(), Failure> {
         let mut watch = Self {
             out: out.into(),
             started: Instant::now(),
@@ -98,7 +101,7 @@ impl Watch {
             last: None,
             windows: Vec::new(),
         };
-        let seen = watch.open(app);
+        let seen = watch.open(program);
         let seen = seen.unwrap_or_else(|failure| Seen::broken(failure.to_string()));
         fs::write(watch.out.join("seen.json"), serde_json::to_vec(&seen)?)?;
         // This program is one of what Sway takes with it.
@@ -106,13 +109,14 @@ impl Watch {
         Ok(())
     }
 
-    fn open(&mut self, app: &str) -> Result<Seen, Failure> {
+    fn open(&mut self, program: &[&str]) -> Result<Seen, Failure> {
+        let (name, words) = program.split_first().ok_or("there is no program")?;
         let known = ["WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP"];
         Program::output(Command::new("dbus-update-activation-environment").args(known))?;
         let log = File::create(self.out.join("said.log"))?;
         self.started = Instant::now();
-        let mut program = Command::new("flatpak")
-            .args(["run", app])
+        let mut program = Command::new(name)
+            .args(words)
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)
@@ -139,6 +143,11 @@ impl Watch {
         Program::output(Command::new("grim").arg(self.out.join("screen.png")))?;
         let said = Self::end_of(&fs::read(self.out.join("said.log"))?);
         let titles = self.windows.iter().map(|window| window.title().to_owned());
+        // Its windows would be gone in a moment, and it with them. The app
+        // support of a Linux system ends the app in the machine then.
+        if exit.is_none() {
+            program.kill()?;
+        }
         Ok(Seen::new(outcome, said)
             .with(titles.collect(), self.window_ms, self.drawn_ms)
             .ended(exit.and_then(|status| status.code())))
@@ -174,7 +183,7 @@ impl Watch {
     }
 
     /// Its last lines, each cut short.
-    fn end_of(log: &[u8]) -> Vec<String> {
+    pub fn end_of(log: &[u8]) -> Vec<String> {
         let text = String::from_utf8_lossy(&log[log.len().saturating_sub(20_000)..]);
         let lines: Vec<&str> = text
             .lines()

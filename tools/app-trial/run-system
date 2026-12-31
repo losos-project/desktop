@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Set Ubuntu or Fedora up as a person does, and open apps in it, on a CI
+# runner with KVM (docs/linux-app-trial.md).
+#
+#   tools/app-trial/run-system ubuntu|fedora KIT OUT PACKAGE...
+#
+# KIT is what systems.nix makes, with `app-trial` beside this on the PATH.
+# OUT gets a result for each package, a picture of each opening and the
+# machine's log. Run it by tools/ci-session.
+set -euo pipefail
+
+usage="usage: app-trial/run-system ubuntu|fedora KIT OUT PACKAGE..."
+system=${1:?$usage} kit=$(realpath "${2:?$usage}") out=${3:?$usage}
+shift 3
+mkdir -p "$out"
+export PATH="$kit/systems/bin:$kit/openssh/bin:$PATH:$kit/bin"
+
+units=$HOME/.config/systemd/user
+mkdir -p "$units"
+cp -L "$kit/units/"* "$units/"
+systemctl --user daemon-reload
+
+journal() {
+  journalctl --user --no-pager --output short-monotonic --unit "linux-system*@$system" > "$out/journal.txt" 2>&1 || true
+}
+trap journal EXIT
+
+echo "== Setting $system up"
+[ -w /dev/kvm ] || echo "::warning::This runner has no KVM, so everything takes ten times as long."
+"$system-app-support" setup
+start=$SECONDS last=
+while :; do
+  status=$("$system-app-support" status)
+  if [ "$status" != "$last" ]; then
+    echo "[$((SECONDS - start)) s] $status"
+    last=$status
+  fi
+  [ ! -e "$HOME/.local/share/$system-app-support/ready" ] || break
+  if ! systemctl --user is-active --quiet "linux-system-setup@$system"; then
+    journal
+    tail -n 100 "$out/journal.txt"
+    echo "::error::$system could not be set up."
+    exit 1
+  fi
+  [ $((SECONDS - start)) -lt "${SETUP_SECONDS:-2700}" ] || { echo "::error::$system took too long to set up."; exit 1; }
+  sleep 5
+done
+echo "== Set up in $((SECONDS - start)) s"
+
+# What is told to the machine has to have a screen, though it shows nothing.
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+sway --config /dev/null > "$out/sway.log" 2>&1 &
+sway=$!
+trap 'kill "$sway"; journal' EXIT
+for _ in $(seq 100); do
+  screen=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' -quit)
+  [ -z "$screen" ] || break
+  sleep 0.1
+done
+export WAYLAND_DISPLAY=$screen
+
+app-trial system "$system" "$kit" "$out" "$@"
+"$system-app-support" stop

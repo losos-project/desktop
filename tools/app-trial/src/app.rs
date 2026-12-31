@@ -30,6 +30,15 @@ impl App {
         }
     }
 
+    /// One of a Linux system's own packages.
+    pub fn of_system(id: &str, version: &str, system: &str) -> Self {
+        Self {
+            version: version.to_owned(),
+            runtime: system.to_owned(),
+            ..Self::named(id)
+        }
+    }
+
     pub fn id(&self) -> &str {
         &self.id
     }
@@ -42,9 +51,9 @@ impl App {
         &self.runtime
     }
 
-    /// Whether its ID is one that Flatpak would have.
+    /// Whether its ID is one that Flatpak or a system's packages would have.
     pub fn is_named(&self) -> bool {
-        let letter = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
+        let letter = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+');
         self.id.len() < 256 && self.id.contains('.') && self.id.chars().all(letter)
     }
 }

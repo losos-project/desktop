@@ -53,7 +53,7 @@ impl Report {
         let install: u64 = self.trials.iter().map(Trial::install_seconds).sum();
         writeln!(
             page,
-            "{works} of {count} apps open as LosOS opens them. {ours} open on stock Flatpak alone.\n\n\
+            "{works} of {count} apps open as LosOS opens them. {ours} open without LosOS alone.\n\n\
              An app took {} s to install and {} s to open, on average.\n",
             install / count as u64,
             seconds / count as u64,
@@ -91,7 +91,9 @@ impl Report {
                     let names: Vec<_> = parts.iter().map(|part| part.name()).collect();
                     format!("Problem with: {}", names.join(", "))
                 }
-                Verdict::Untested => "Not tested, stock Flatpak doesn't open them".to_owned(),
+                Verdict::Untested => {
+                    "Not tested, as they don't open without LosOS either".to_owned()
+                }
                 Verdict::NotInstalled(_) => "Not installed".to_owned(),
             };
             causes.entry(cause).or_default().push(trial);
