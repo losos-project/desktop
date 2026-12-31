@@ -28,7 +28,9 @@ LosOS's [Store](store.md) has the apps of both lists.
 1. winget or Homebrew installs the package. LosOS's server then has to list the
    app. A package that asks for an agreement is not installed, as nobody is
    there to give one. On a Mac, the mark that makes macOS ask before a
-   downloaded app's first start is removed.
+   downloaded app's first start is removed. The macOS server leaves out apps
+   that say they have no place in the Dock, such as Docker, so these count as
+   not installed.
 2. The app is opened through the server, as LosOS's app grid does it. It works
    if the server sends a window with something drawn in it, within a minute, and
    that window stays for twenty seconds. The trial decodes the video as LosOS
