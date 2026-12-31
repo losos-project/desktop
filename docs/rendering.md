@@ -48,7 +48,7 @@ from its next start. How that is done depends on the app:
 | App | Switched off, it |
 | --- | --- |
 | derisk's own and installed programs | starts with the variables that have OpenGL and Vulkan take Mesa's software drivers |
-| Flatpak apps | loses `devices=dri` in Flatpak's own overrides, as with **GPU acceleration** in Settings > Privacy |
+| Flatpak apps | loses `devices=dri` in Flatpak's own overrides, as with **GPU acceleration** in Settings > Privacy. derisk's own Flatpaks get the variables of the first row too |
 | Android | has its whole Pixel [drawn by SwiftShader](android-apps.md#the-gpu) |
 | Windows' apps | start without [the driver](windows-graphics.md) from then on |
 | macOS | is no different: it [doesn't draw with the card yet](macos-apps.md#graphics); [PureDarwin](macos-apps.md#its-graphics) starts without it |

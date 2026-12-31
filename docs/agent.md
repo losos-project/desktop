@@ -25,6 +25,16 @@ write new skills, and delete unused online accounts. The Agent passes them to
 Claude Code as a plugin with `--plugin-dir` on every turn, so they never land
 in `~/.claude`, and your own skills work alongside them.
 
+A new project asks what to build, such as a WebAssembly app, a palette or
+overview plugin or a Flatpak. The Agent writes the starter files and starts the
+chat with a prompt made of the answers. An app starts from
+`crates/derisk-agent-core/templates/app`.
+
+Projects, chats, routines and artifacts are JSON files under
+`$XDG_DATA_HOME/derisk-agent`. A routine's timer runs
+`derisk-agent routine run <id>`. The built-in skills are `create-skill`,
+`customize-desktop` and `reduce-online-fingerprint`, listed as `derisk:<name>`.
+
 The command palette can send it requests. A typed request that matches nothing
 offers "Ask the agent: …", which opens the Agent on a new chat with the request
 filled in, or hands it to the open window. Nothing is sent until you press
@@ -133,6 +143,13 @@ the desktop ([What is not done](not-done.md)).
 from the same derisk source and `cargoHash`. Its previews link wasmtime with
 WASI. derisk's own wasmtime, which runs palette plugins, is built without WASI
 on purpose, and cargo would unify both into one feature set in a single build.
+
+To run it from derisk's repository:
+
+```console
+$ cargo run -p derisk-agent
+$ cargo run -p derisk-agent -- --ask "make the bar transparent"
+```
 
 ## Sonne, and why it left
 
