@@ -41,10 +41,24 @@ foreach ($name in $services) {
     Set-Service $name -StartupType Disabled
 }
 
-$tasks = '\Microsoft\Windows\Application Experience\', '\Microsoft\Windows\Maps\',
+# Windows lets an administrator see all of these, and only itself change some,
+# so a task of Windows' own account switches them off.
+$tasks = "'\Microsoft\Windows\Application Experience\', '\Microsoft\Windows\Maps\',
     '\Microsoft\Windows\Customer Experience Improvement Program\',
-    '\Microsoft\Windows\Windows Error Reporting\', '\Microsoft\Windows\Feedback\Siuf\'
-Get-ScheduledTask -TaskPath $tasks -ErrorAction SilentlyContinue | Disable-ScheduledTask | Out-Null
+    '\Microsoft\Windows\Windows Error Reporting\', '\Microsoft\Windows\Feedback\Siuf\'"
+$command = "Get-ScheduledTask -TaskPath $tasks -ErrorAction SilentlyContinue | Disable-ScheduledTask"
+$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+$helper = 'LosOS Slim Tasks'
+Register-ScheduledTask -TaskName $helper -Force -User 'SYSTEM' -RunLevel Highest `
+    -Action (New-ScheduledTaskAction -Execute 'powershell.exe' `
+        -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded") | Out-Null
+Start-ScheduledTask -TaskName $helper
+# Not run yet, running, or in the queue.
+for ($i = 0; $i -lt 120; $i++) {
+    if ((Get-ScheduledTaskInfo -TaskName $helper).LastTaskResult -notin 267011, 267009, 267045) { break }
+    Start-Sleep -Seconds 1
+}
+Unregister-ScheduledTask -TaskName $helper -Confirm:$false
 
 $policies = 'HKLM:\SOFTWARE\Policies\Microsoft'
 Set-Values "$policies\Windows\DataCollection" @{ AllowTelemetry = 0 }
@@ -81,6 +95,11 @@ Set-Values "$current\Themes\Personalize" @{ EnableTransparency = 0 }
 Set-Values 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' @{ DisableSearchBoxSuggestions = 1 }
 Stop-Process -Name SearchHost -Force -ErrorAction SilentlyContinue
 
+# Services share processes from the next start on, as they do on a PC with
+# little memory. With more, Windows starts one for nearly every service.
+$kilobytes = [int]((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1KB)
+Set-Values 'HKLM:\SYSTEM\CurrentControlSet\Control' @{ SvcHostSplitThresholdInKB = $kilobytes + 1MB }
+
 # LosOS puts this PC to sleep from outside, so a file for that is no use.
 powercfg.exe /hibernate off
 
@@ -105,10 +124,6 @@ Get-WindowsCapability -Online | Where-Object State -eq 'Installed' | ForEach-Obj
     Write-Host "Removing $name"
     Remove-WindowsCapability -Online -Name $name | Out-Null
 }
-
-# Windows' own files, compressed.
-compact.exe /CompactOS:always
-Optimize-Volume -DriveLetter $env:SystemDrive[0] -ReTrim
 
 Show-Size 'after'
 # 3010 asks for a restart, which the next start is. When it could not clean

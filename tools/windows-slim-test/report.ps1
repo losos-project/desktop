@@ -16,6 +16,21 @@ $all | Where-Object Name -eq 'msedgewebview2.exe' | ForEach-Object {
     $parent = $_.ParentProcessId
     ($all | Where-Object ProcessId -eq $parent).Name
 } | Where-Object { $_ -ne 'msedgewebview2.exe' } | ForEach-Object { "browser of $_" }
+# What slim.ps1 switched off for good, and how Windows is made.
+Get-ScheduledTask -TaskPath '\Microsoft\Windows\Application Experience\', '\Microsoft\Windows\Maps\',
+    '\Microsoft\Windows\Customer Experience Improvement Program\',
+    '\Microsoft\Windows\Windows Error Reporting\', '\Microsoft\Windows\Feedback\Siuf\' -ErrorAction SilentlyContinue |
+    ForEach-Object { "task $($_.State) $($_.TaskPath)$($_.TaskName)" }
+"services in $(@(Get-Process svchost).Count) processes"
+Get-CimInstance Win32_Service -Filter "State = 'Running'" | Group-Object ProcessId | ForEach-Object {
+    $process = Get-Process -Id $_.Name -ErrorAction SilentlyContinue
+    [pscustomobject]@{ MB = [int]($process.PrivateMemorySize64 / 1MB); Names = $_.Group.Name -join ' ' }
+} | Sort-Object MB -Descending | Select-Object -First 12 | ForEach-Object { "services of $($_.MB) MB $($_.Names)" }
+(compact.exe /CompactOS:query) -join ' '
+(fsutil.exe behavior query DisableDeleteNotify) -join ' '
+"page file MB $((Get-CimInstance Win32_PageFileUsage | Measure-Object CurrentUsage -Sum).Sum)"
+"core isolation $((Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard Win32_DeviceGuard).VirtualizationBasedSecurityStatus)"
+"service BalloonService $((Get-Service BalloonService -ErrorAction SilentlyContinue).Status)"
 # What has to stay: updates, Defender, the Store and winget.
 foreach ($name in 'wuauserv', 'UsoSvc', 'WinDefend', 'mpssvc', 'SysMain', 'WSearch', 'DiagTrack') {
     "service $name $((Get-Service $name).StartType)"
