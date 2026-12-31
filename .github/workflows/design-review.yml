@@ -91,7 +91,7 @@ jobs:
       - name: Let the agent use it
         env:
           MEMORY: 5G
-          SETTLE_SECONDS: 10
+          SETTLE_SECONDS: 20
         run: |
           set -euo pipefail
           disk=$(ls release/*_x86_64.raw)
