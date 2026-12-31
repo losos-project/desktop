@@ -22,7 +22,9 @@ let
   otherStores = "/var/lib/losos-catalogues:ro;xdg-cache/losos-catalogues:ro;xdg-data/android-app-support:ro;";
   # Drives and memory cards are not in the home folder. In xdg-run/derisk the
   # session answers.
-  everything = folders "host;xdg-run/derisk;";
+  everything = folders "host;xdg-run/derisk;${systems}";
+  # The files of other systems, which Router opens (router.nix).
+  systems = "xdg-run/losos-router;";
   home = folders "home;xdg-run/derisk;";
   # Which machines there are and run, and their screens.
   keeper = "/var/lib/losos-machine-definitions:ro;/run/losos-machines:ro;/run/losos-machine-screens;";
@@ -36,11 +38,12 @@ let
     compatibility = machines;
     editor = everything;
     # And which of the computer's own drives are open (files-drives.nix).
-    files = folders "host;xdg-run/derisk;/run/losos-files-drives:ro;" // programs;
+    files = folders "host;xdg-run/derisk;${systems}/run/losos-files-drives:ro;" // programs;
     inherit machines;
     monitor = folders look;
     settings = home // programs;
-    store = folders "/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
+    # A package that it opens can be anywhere.
+    store = folders "host:ro;/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
     terminal = everything // programs;
     viewer = everything;
   };

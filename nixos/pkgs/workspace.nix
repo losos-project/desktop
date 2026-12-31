@@ -95,6 +95,7 @@ let
     "losos-asking"
     "losos-device-calls"
     "losos-machine-leases"
+    "losos-package-kinds"
     "losos-windows-calls"
     "losos-windows-installer"
     "macos-app-server"

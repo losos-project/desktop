@@ -48,7 +48,8 @@ sudo apt install gimp      # Ubuntu
 sudo dnf install gimp      # Fedora
 ```
 
-It is in the app grid within half a minute. An app that only runs in a
+It is in the app grid within half a minute, and can open your files
+([Router](router.md)). An app that only runs in a
 terminal is not in the grid. Both systems install their own security updates
 while they are on. A new version of Ubuntu or Fedora is yours to move to, as
 on any PC.

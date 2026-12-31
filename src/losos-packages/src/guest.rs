@@ -8,11 +8,11 @@ use std::{
     time::Duration,
 };
 
+use losos_package_kinds::{Kind, System};
+
 use crate::{
-    kind::Kind,
     problem::Problem,
     status::{State, Status},
-    system::System,
 };
 
 /// A person's own copy of a system.
@@ -112,7 +112,7 @@ impl Guest {
         // There `setup` is the setup itself, which its unit runs.
         let unit = "android-app-support-setup.service";
         let start = ["--user", "--no-block", "start", unit].map(OsStr::new);
-        self.run("systemctl", &start)
+        self.run("systemctl", &start).map(drop)
     }
 
     /// Hands it the package, and shows the windows of what opens there.
@@ -142,6 +142,20 @@ impl Guest {
         self.show()
     }
 
+    /// Copies a folder into it, and gives the path there.
+    pub fn put(self, folder: &Path) -> Result<String, Problem> {
+        let key = self.0.command().trim_end_matches("-app-support");
+        let words = ["put".as_ref(), key.as_ref(), folder.as_os_str()];
+        let said = self.run("losos-router", &words)?;
+        Ok(said.trim_end_matches('\n').to_owned())
+    }
+
+    /// Starts a program that it has or sees, and shows its windows.
+    pub fn start(self, program: &str) -> Result<(), Problem> {
+        self.tell(&["open-file".as_ref(), program.as_ref()])?;
+        self.show()
+    }
+
     /// Has its windows shown here for as long as there are any. One that is
     /// shown already says so and ends.
     fn show(self) -> Result<(), Problem> {
@@ -151,14 +165,16 @@ impl Guest {
         };
         let apart = ["--user", "--quiet", "--collect", "--slice=app.slice", "--"];
         let words = apart.into_iter().chain([self.0.command(), verb]);
-        self.run("systemd-run", &words.map(OsStr::new).collect::<Vec<_>>())
+        let words = words.map(OsStr::new).collect::<Vec<_>>();
+        self.run("systemd-run", &words).map(drop)
     }
 
     fn tell(self, words: &[&OsStr]) -> Result<(), Problem> {
-        self.run(self.0.command(), words)
+        self.run(self.0.command(), words).map(drop)
     }
 
-    fn run(self, program: &str, words: &[&OsStr]) -> Result<(), Problem> {
+    /// Runs it to its end, and gives what it said.
+    fn run(self, program: &str, words: &[&OsStr]) -> Result<String, Problem> {
         let guest = |why: String| Problem::Guest {
             system: self.0,
             why,
@@ -169,7 +185,7 @@ impl Guest {
             .output()
             .map_err(|e| guest(format!("{program}: {e}")))?;
         if ran.status.success() {
-            return Ok(());
+            return Ok(String::from_utf8_lossy(&ran.stdout).into_owned());
         }
         // adb and the others end with the line that says why.
         let errors = String::from_utf8_lossy(&ran.stderr);

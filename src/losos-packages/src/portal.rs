@@ -20,12 +20,13 @@ use zbus::{
     zvariant::{self, OwnedObjectPath, OwnedValue, Value},
 };
 
+use losos_package_kinds::System;
+
 use crate::{
     desk::{Desk, Wish},
     origin::Origin,
     problem::Problem,
     request::Request,
-    system::System,
 };
 
 /// The object that takes requests.

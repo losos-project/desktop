@@ -22,7 +22,12 @@ in
 
   xdg.mime = {
     enable = true;
-    defaultApplications = lib.genAttrs package.mimeTypes (_: "losos-packages-open.desktop");
+    # The Store shows what a package is and which system it is for, and hands
+    # it over there when the person says so.
+    defaultApplications = lib.genAttrs package.mimeTypes (_: [
+      "org.derisk.store.desktop"
+      "losos-packages-open.desktop"
+    ]);
   };
 
   systemd.user.services.losos-packages = {

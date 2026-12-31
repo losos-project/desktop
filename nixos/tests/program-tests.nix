@@ -35,6 +35,7 @@ in
   "losos-catalogues"
   "losos-machine-labels"
   "losos-packages"
+  "losos-router"
   "losos-terminal"
   "losos-login-bridge"
   "losos-tokens"

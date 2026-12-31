@@ -53,6 +53,15 @@ alone. They can update one that is there for everyone, but not remove it. Each
 app opens under [Flatpak's sandbox](flatpak-apps.md), which keeps your files
 and the rest of the computer from it.
 
+## Opening a package
+
+The Store is the default app for every kind of [package](packages.md): `.exe`,
+`.msi`, `.msix`, `.apk`, `.ipa`, `.dmg`, `.pkg`, `.deb`, `.rpm`, `.flatpak`, an
+installer's `.iso`, and an archive with one of them in it. It shows what the
+file is, which system it is for, what it can reach there, and what it takes if
+that system isn't set up. The button hands it over. The Store learns all this
+from `losos-packages about` and doesn't read the file itself.
+
 ## Opening a .flatpakref or .flatpakrepo
 
 The Store is the default app for both file types, so opening one from Files or

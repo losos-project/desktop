@@ -59,10 +59,10 @@ impl Act {
 
     pub fn obey(self, system: System) -> Result<(), String> {
         // It is in use for as long as an app of it is open. What its units
-        // run is no use of it.
+        // run is no use of it, nor is a folder that is open in Files.
         let _held = match self {
             Self::Prepare | Self::Run | Self::PowerOff => None,
-            Self::Stop => {
+            Self::Stop | Self::Files => {
                 system.sleep().wake().map_err(|why| why.to_string())?;
                 None
             }
