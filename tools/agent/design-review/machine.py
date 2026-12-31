@@ -1,0 +1,92 @@
+"""A virtual machine's input and screen, over QEMU's own protocol (QMP)."""
+
+import json
+import socket
+import time
+
+PLAIN = {
+    " ": "spc", "-": "minus", "=": "equal", "[": "bracket_left", "]": "bracket_right",
+    "\\": "backslash", ";": "semicolon", "'": "apostrophe", ",": "comma", ".": "dot",
+    "/": "slash", "`": "grave_accent", "\n": "ret", "\t": "tab",
+}
+SHIFTED = dict(zip('~!@#$%^&*()_+{}|:"<>?', "`1234567890-=[]\\;',./"))
+# What people call keys, where QEMU has another name.
+NAMES = {
+    "super": "meta_l", "win": "meta_l", "meta": "meta_l", "enter": "ret", "return": "ret",
+    "escape": "esc", "space": "spc", "del": "delete", "pageup": "pgup", "pagedown": "pgdn",
+    "control": "ctrl", "print": "print",
+}
+BUTTONS = ("left", "middle", "right", "wheel-up", "wheel-down", "wheel-left", "wheel-right")
+
+
+class Machine:
+    def __init__(self, qmp):
+        connection = socket.socket(socket.AF_UNIX)
+        connection.connect(qmp)
+        self.stream = connection.makefile("rw", encoding="utf-8")
+        self.stream.readline()
+        self.call("qmp_capabilities")
+        self.size = (1, 1)
+
+    def call(self, name, **arguments):
+        self.stream.write(json.dumps({"execute": name, "arguments": arguments}) + "\n")
+        self.stream.flush()
+        while True:
+            answer = json.loads(self.stream.readline())
+            if "error" in answer:
+                raise ValueError(answer["error"]["desc"])
+            if "return" in answer:
+                return answer["return"]
+
+    def send(self, *events):
+        self.call("input-send-event", events=[{"type": kind, "data": data} for kind, data in events])
+
+    def point(self, x, y):
+        width, height = self.size
+        if not (0 <= x < width and 0 <= y < height):
+            raise ValueError(f"{x} {y} is not on the screen, which is {width} by {height}")
+        self.send(
+            ("abs", {"axis": "x", "value": x * 32767 // width}),
+            ("abs", {"axis": "y", "value": y * 32767 // height}),
+        )
+        time.sleep(0.15)
+
+    def press(self, button):
+        if button not in BUTTONS:
+            raise ValueError(f"no such button: {button}")
+        for down in (True, False):
+            self.send(("btn", {"down": down, "button": button}))
+            time.sleep(0.05)
+
+    def drag(self, x, y, to_x, to_y):
+        self.point(x, y)
+        self.send(("btn", {"down": True, "button": "left"}))
+        try:
+            for step in range(1, 11):
+                self.point(x + (to_x - x) * step // 10, y + (to_y - y) * step // 10)
+        finally:
+            self.send(("btn", {"down": False, "button": "left"}))
+
+    def key(self, keys):
+        codes = [NAMES.get(key) or PLAIN.get(key) or key for key in keys]
+        self.call("send-key", keys=[{"type": "qcode", "data": code} for code in codes])
+        time.sleep(0.15)
+
+    def write(self, text):
+        for letter in text:
+            if letter in SHIFTED or letter.isupper():
+                self.key(["shift", SHIFTED.get(letter, letter.lower())])
+            else:
+                self.key([letter])
+
+    def settle(self, path):
+        """Take a picture once the screen stands still, or after four seconds."""
+        before = None
+        for _ in range(8):
+            time.sleep(0.5)
+            self.call("screendump", filename=str(path), format="png")
+            now = path.read_bytes()
+            if now == before:
+                break
+            before = now
+        self.size = tuple(int.from_bytes(now[at : at + 4], "big") for at in (16, 20))

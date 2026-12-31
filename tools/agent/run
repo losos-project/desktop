@@ -21,6 +21,9 @@
 # that the job shares with the runner.
 #
 # The key is a token that `sign-in` gets.
+#
+# AGENT_DESK is a folder to show the agent as /desk, for tools/agent/design-review:
+# a socket, and the program `desk` that asks there.
 set -euo pipefail
 
 here=$(dirname "$(realpath "$0")")
@@ -92,6 +95,11 @@ outside() {
   echo "$found${path#"$best"}"
 }
 caddyfile=$(outside "$here/Caddyfile") config=$(outside "$here/opencode.json") opencode=$(outside "$OPENCODE") shared=$(outside "$copy") keys=$(outside "$key")
+desk=()
+if [ -n "${AGENT_DESK:-}" ]; then
+  at=$(outside "$AGENT_DESK")
+  desk=(--volume "$at:/desk:ro" --volume "$at/desk:/usr/local/bin/desk:ro")
+fi
 
 # Off the network that it shares with the agent, relay reaches the internet.
 docker network create --internal "$name" > /dev/null
@@ -116,7 +124,7 @@ agent() {
     --pids-limit 512 --memory 4g --env HOME=/home/agent --workdir /work \
     --env OPENCODE_API_KEY=none \
     --volume "$shared/home:/home/agent" --volume "$shared/work:/work" \
-    --volume "$config:/etc/opencode/opencode.json:ro" --volume "$opencode:/usr/local/bin/opencode:ro" "$agent_image" \
+    --volume "$config:/etc/opencode/opencode.json:ro" --volume "$opencode:/usr/local/bin/opencode:ro" "${desk[@]}" "$agent_image" \
     opencode run --standalone --auto --format json --title task --session ses_task --model "opencode/$1" -- "$2" < /dev/null
 }
 
