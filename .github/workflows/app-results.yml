@@ -45,6 +45,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Build the commands
         run: |
+          losos-ci-cache ghcr.io/losos-project/desktop/nix-cache flake.nix
           nix build --impure --out-link results .#losos-flatpak-app-results
           nix build --impure --out-link publish .#losos-flatpak-publish
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
