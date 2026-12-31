@@ -106,8 +106,7 @@ rest. They work in that image only.
 
 | Script | What it does |
 | --- | --- |
-| `tools/ci-setup` | adds the programs you name, and with `--nix` turns on Nix's sandbox and KVM |
-| `tools/ci-serve-cache` | serves the project's [Nix cache](binary-cache.md) to the job |
+| `tools/ci-setup` | adds the programs you name, and with `--nix` turns on Nix's sandbox, KVM and the project's [Nix cache](binary-cache.md) |
 | `tools/ci-session` | runs a command as a person signed in to a PC, with a systemd user manager |
 | `tools/ci-card` | gives the container a stand-in for a graphics card |
 
