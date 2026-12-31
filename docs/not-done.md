@@ -59,8 +59,7 @@ working part.
   ([Hibernation](hibernation.md)).
 - sysext. Extensions merge into `/usr`, which holds little but the Nix store,
   so an extension can add a program but not replace one.
-- Turning the [pings](pings.md) on. No image has the service's public key yet,
-  and Settings has no switch for them, so nobody is counted.
+- Counting how many LosOS Desktops are in use, which is [shelved](pings.md).
 - Turning the [choice screens](choice-screens.md) on. derisk has them, but the
   [pings](pings.md) can't tell how many users the EU has, and nothing else does.
 - Hiding the IP address of a [ping](pings.md#what-the-network-still-sees) from

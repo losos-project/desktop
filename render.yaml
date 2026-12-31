@@ -34,7 +34,8 @@ services:
       - key: LOSOS_GHCR_CACHE_BUCKET_URL
         sync: false
       # The totals and the last hour, for a restart. The store is another
-      # project's (see REDIS_URL below); the proxy's keys there begin with
+      # project's (only referred to, never declared, which would change its
+      # settings); the proxy's keys there begin with
       # "losos-ghcr-cache:" and the package's name.
       - key: LOSOS_GHCR_CACHE_STORE_URL
         fromService:
@@ -45,9 +46,10 @@ services:
       - key: LOSOS_GHCR_CACHE_REDIRECT
         value: "1"
 
-  # proxy/, for the pings. It serves updates too, for systems whose image
-  # was built to ask a proxy. No repo or branch: it is built from this
-  # Blueprint's own.
+  # proxy/. It answers the pings of older systems without reading them, and
+  # serves updates for systems whose image was built to ask a proxy. Counting
+  # is shelved (docs/pings.md), so it is given nowhere to keep a count. No repo
+  # or branch: it is built from this Blueprint's own.
   - type: web
     name: losos-desktop-proxy
     runtime: docker
@@ -64,16 +66,3 @@ services:
     envVars:
       - key: GHCR_REPOSITORY
         value: losos-project/desktop
-      # The Neon database the counts stay in. The address holds a password, so
-      # it is set in Render, and only its name is here.
-      - key: DATABASE_URL
-        sync: false
-      # The cache in front of it, for a restart: another project's store, so
-      # it is only referred to and never declared here, which would change its
-      # settings.
-      # The proxy puts "losos:" before every key (docs/pings.md).
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: karticky-cache-imbv
-          property: connectionString
