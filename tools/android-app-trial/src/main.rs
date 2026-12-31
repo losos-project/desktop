@@ -14,6 +14,7 @@ mod result;
 mod store;
 mod trial;
 mod window;
+mod windows;
 
 use std::{error::Error, path::Path, process::ExitCode};
 
