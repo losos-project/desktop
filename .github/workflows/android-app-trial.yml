@@ -185,3 +185,6 @@ jobs:
       packages: write
     uses: ./.github/workflows/app-results.yml
     with: { platform: android }
+    secrets:
+      FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+      FLATPAK_GPG_FINGERPRINT: ${{ secrets.FLATPAK_GPG_FINGERPRINT }}
