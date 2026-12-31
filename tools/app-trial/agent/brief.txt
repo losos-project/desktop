@@ -15,6 +15,10 @@ are not sure of the reason, change nothing and say in your answer what you
 would look at next. A wrong exception takes protection from an app for
 nothing.
 
-You have no network and no Nix, so you cannot open an app. Say in your answer
-what you could not check. You may not change the sandbox, tests, workflows,
+LosOS refuses some things on purpose, such as running a program outside the
+sandbox. docs/flatpak-apps.md lists them. An app that ends for one of those is
+no fault: leave it and say so.
+
+You have no network and no Nix, so you cannot open an app. CI opens these apps
+again with your change. Say in your answer what you could not check. You may not change the sandbox, tests, workflows,
 keys or lock files. A patch that does is refused as a whole.
