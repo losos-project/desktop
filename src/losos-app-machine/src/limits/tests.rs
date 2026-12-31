@@ -1,7 +1,11 @@
 use super::*;
 
+fn app() -> AppId {
+    AppId::parse("com.example.App").unwrap()
+}
+
 fn limits(text: &str) -> Vec<String> {
-    Permissions::new(text, vec![]).limits()
+    Permissions::new(text, vec![]).limits(&app())
 }
 
 #[test]
@@ -27,7 +31,7 @@ fn an_app_gets_the_card_and_no_other_device() {
     let given = all.iter().position(|limit| limit == "--device=dri");
     assert!(taken.unwrap() < given.unwrap());
     let after = |change: &str| {
-        let limits = Permissions::new("[Context]\n", changes(change)).limits();
+        let limits = Permissions::new("[Context]\n", changes(change)).limits(&app());
         limits.contains(&"--device=dri".into())
     };
     assert!(after("devices=!kvm;"));
@@ -35,10 +39,20 @@ fn an_app_gets_the_card_and_no_other_device() {
 }
 
 #[test]
+fn an_app_that_looks_for_game_pads_finds_the_folder_for_them() {
+    let folder = |devices| limits(devices).contains(&"--device=input".into());
+    assert!(folder("[Context]\ndevices=input;\n") && folder("[Context]\ndevices=all;\n"));
+    assert!(!folder("[Context]\ndevices=dri;\n"));
+    // `Inside` leaves the pads in it for the person's own choice alone.
+    let pads = |change| Permissions::new("[Context]\ndevices=all;\n", changes(change)).pads();
+    assert!(!pads("devices=!kvm;") && pads("devices=input;") && pads("devices=all;"));
+}
+
+#[test]
 fn an_app_has_what_the_person_gives_it() {
-    let app = "[Context]\ndevices=input;\nfeatures=devel;\n\n[System Bus Policy]\norg.freedesktop.login1=talk\norg.freedesktop.UDisks2=talk\n";
+    let asked = "[Context]\ndevices=input;\nfeatures=devel;\n\n[System Bus Policy]\norg.freedesktop.login1=talk\norg.freedesktop.UDisks2=talk\n";
     let has = |change, limit: &str| {
-        let limits = Permissions::new(app, changes(change)).limits();
+        let limits = Permissions::new(asked, changes(change)).limits(&app());
         !limits.contains(&limit.into())
     };
     let (devel, login) = (

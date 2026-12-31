@@ -90,6 +90,13 @@ impl<'a> Direct<'a> {
         status
     }
 
+    /// Whether the person gave the app this computer's game pads, for good or
+    /// for this run.
+    fn pads(&self) -> bool {
+        let typed = |option| self.request.has(option);
+        self.permissions.pads() || typed("--device=all") || typed("--device=input")
+    }
+
     /// `flatpak run` in new namespaces, where it waits until the door is
     /// open. The person has every right over those namespaces and no other.
     fn start(&self, instance: &Instance, ready: bool, x11: bool) -> Result<Child> {
@@ -106,8 +113,9 @@ impl<'a> Direct<'a> {
             .arg(instance.folder())
             .arg(if ready { "waits" } else { "opens" })
             .arg(if x11 { "x11" } else { "wayland" })
+            .arg(if self.pads() { "pads" } else { "none" })
             .arg("run")
-            .args(self.permissions.limits())
+            .args(self.permissions.limits(&self.request.app))
             .args(self.request.for_flatpak());
         let card = self.permissions.graphics() && Drawing::has_card();
         if !card && std::env::var_os(Drawing::variable()).is_none() {
