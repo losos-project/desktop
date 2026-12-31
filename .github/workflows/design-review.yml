@@ -75,13 +75,15 @@ jobs:
           path: release
           run-id: ${{ steps.image.outputs.run }}
           github-token: ${{ github.token }}
-      # The own model takes 10 GB of the runner's 16, and the PC 5.
+      # The runner's own model needs nearly all of its 16 GB. The PC stands still
+      # while the model thinks, so it is the one to go to the disk meanwhile.
       - name: Turn swap on
         run: |
           fallocate -l 12G /host/losos-swap
           chmod 0600 /host/losos-swap
           mkswap /host/losos-swap
           swapon /host/losos-swap
+          echo 190 > /proc/sys/vm/swappiness
       - name: Fetch the runner's own model
         run: |
           mkdir model
@@ -89,6 +91,7 @@ jobs:
       - name: Let the agent use it
         env:
           MEMORY: 5G
+          SETTLE_SECONDS: 10
         run: |
           set -euo pipefail
           disk=$(ls release/*_x86_64.raw)
