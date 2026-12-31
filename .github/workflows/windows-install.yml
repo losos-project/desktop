@@ -55,23 +55,15 @@ jobs:
     # More than the parts of tools/ci-windows-install add up to, so that it
     # ends by itself and says why.
     timeout-minutes: 350
-    env:
-      # The project's cache, as ci.yml reads it.
-      NIX_CACHE_URL: http://127.0.0.1:8484
-      NIX_CACHE_PUBLIC_KEY: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       # Podman takes any image, as on a LosOS PC, and newuidmap is there for it.
       - name: Set up the container
         run: |
-          tools/ci-setup --nix nodejs-slim cargo rustc lld shadow util-linux
+          tools/ci-setup --nix shadow util-linux
           mkdir -p /etc/containers
           echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
-      - name: Serve the project's Nix cache to this job
-        env:
-          GHCR_REPOSITORY: ${{ github.repository }}
-        run: tools/ci-serve-cache
       - name: Take the evaluation edition
         run: |
           sed -i 's/VERSION = "11";/VERSION = "11e";/' nixos/pkgs/windows-container.nix
