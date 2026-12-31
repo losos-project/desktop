@@ -94,6 +94,7 @@ but the workspace at the root:
 | `derisk-web` | The derisk core apps in a browser, on derisk-sys's demo system, for showing them off. |
 | `derisk-guests` | The Compatibility app: the other systems whose apps run here, their setup and state, and their apps, each opened as a window of its own. |
 | `derisk-plugin` | The interfaces of [palette and overview plugins](derisk-plugins.md), and what loads and runs them. |
+| `derisk-app-menus` | The menus Qt and GTK apps publish on the session bus, for the top bar, and telling the app what was picked. |
 | `derisk-bar` | What the top bar shows, as the session sends it to the GPUI bar. |
 | `derisk-installer`, `derisk-setup` | The installer's and first-boot setup's pages, choices and commands, with nothing drawn. |
 | `derisk-report` | A problem report's state and the reporter's protocol. |

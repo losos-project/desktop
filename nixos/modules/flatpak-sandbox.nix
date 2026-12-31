@@ -25,6 +25,10 @@ let
       "org.freedesktop.impl.portal.PermissionStore" = "none";
       "org.freedesktop.secrets" = "none";
       "org.freedesktop.systemd1" = "none";
+
+      # Where Qt apps and LibreOffice say which menus the top bar shows. derisk
+      # answers it, and takes from an app only what is about its own windows.
+      "com.canonical.AppMenu.Registrar" = "talk";
     };
   };
 
