@@ -84,6 +84,31 @@ updates the card in place, which is how Danube shows a download's progress.
 themselves. A sandboxed app can replace or close only its own. Notifications
 play no sound yet.
 
+## Menus
+
+The top bar shows the menus of the window with the keyboard, and the command
+palette searches them. They come from three places:
+
+- **Apps on mcsapi**, which are all of derisk's, send them over Wayland
+  (`mcsapi_global_menu_v1`). A sandboxed app needs no permission for it, and
+  reaches only its own menus.
+- **Qt, KDE and GTK apps** publish theirs on the session bus
+  (`com.canonical.dbusmenu` and `org.gtk.Menus`) and then draw none in the
+  window. The session reads them with `--execute`. A menu counts only if the
+  process or the Flatpak that owns the window owns it.
+- **Windows of other systems** send theirs through the [agent
+  socket](agent-protocol.md), see [app windows](app-windows.md).
+
+An app that publishes no menus keeps its own in its window. These are GTK apps
+with a menu button in their header bar, Java apps, Chromium and Electron on
+Wayland, and apps that run in a Linux microVM. A few apps need help:
+
+- Firefox publishes its menus once `widget.gtk.global-menu.enabled` and
+  `widget.gtk.global-menu.wayland.enabled` are on in `about:config`.
+- A Flatpak of a Qt app or of LibreOffice needs
+  `--talk-name=com.canonical.AppMenu.Registrar`. LosOS Desktop gives it to every
+  Flatpak.
+
 ## Tray icons
 
 With `--execute` the session owns `org.kde.StatusNotifierWatcher` on the session
