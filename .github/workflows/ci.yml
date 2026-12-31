@@ -422,13 +422,17 @@ jobs:
       # substituter, so a plan that still compiles one means this job
       # evaluated different derivations, or the handover lost them. That is
       # a bug, and is reported here instead of costing hours below.
+      # nixpkgs marks its small text files (`allowSubstitutes = false`) to be
+      # written rather than fetched. Where prebuild got one from the cache,
+      # with the unit that refers to it, it is not in the handover, and the
+      # dry run would list it as left to build although the cache has it.
       - name: Check nothing prebuilt is left to compile
         run: |
           if [ ! -f prebuilt/complete ]; then
             echo "::warning::prebuild did not finish, so this build compiles what it left."
             exit 0
           fi
-          nix build --dry-run --stdin < prebuilt/plan.txt 2> dry-run.txt
+          nix build --dry-run --option always-allow-substitutes true --stdin < prebuilt/plan.txt 2> dry-run.txt
           if grep -q 'will be built' dry-run.txt; then
             sed -n '/will be built/,/will be fetched/p' dry-run.txt | head -60
             echo "::error::prebuild built its whole plan, but this job would compile the derivations above again."
