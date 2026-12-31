@@ -2,7 +2,8 @@
 # Assistant is done (macos-app-support.nix): the Xcode command line tools and
 # Rust if they are missing, then macos-app-server built from the source beside
 # it and started at every login, with the token beside it. macOS asks for
-# Screen Recording and Accessibility as the server first starts.
+# Screen Recording and Accessibility as the server first starts. Before all
+# that, a new macOS is slimmed down (src/app-windows/server/slim.sh).
 { writeText }:
 
 writeText "install" ''
@@ -12,6 +13,9 @@ writeText "install" ''
   here=$(cd "$(dirname "$0")" && pwd)
   dir="$HOME/Library/Application Support/LosOS App Server"
   mkdir -p "$dir"
+  if ! [ -e "$dir/token" ]; then
+    sh "$here/app-windows/src/app-windows/server/slim.sh" || true
+  fi
   until xcode-select -p > /dev/null 2>&1; do
     echo "Installing the command line developer tools; finish macOS's dialog."
     xcode-select --install 2> /dev/null || true
@@ -45,5 +49,7 @@ writeText "install" ''
   launchctl bootout "gui/$(id -u)/os.losos.app-server" 2> /dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$agent"
   "$dir/macos-app-server" permissions || true
+  # What it was built from comes with every new server.
+  rm -rf "$dir/src"
   echo "Done. Allow Screen Recording and Accessibility for macos-app-server if macOS asks."
 ''
