@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "share": "disabled",
+  "update": "disable",
+  "snapshots": false,
+  "providers": {
+    "opencode": {
+      "settings": { "baseURL": "http://opencode.ai/inference/openai/v1" }
+    }
+  },
+  "permissions": [
+    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "websearch", "resource": "*", "effect": "deny" },
+    { "action": "question", "resource": "*", "effect": "deny" }
+  ]
+}

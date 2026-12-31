@@ -1,0 +1,21 @@
+#!/bin/sh
+# Fetch OpenCode, the coding agent, and print where its program is.
+#
+#   tools/agent/opencode FOLDER
+#
+# One version, checked against the hash here. To raise it, put the new
+# version's number and hash here and run tools/agent/test.
+set -eu
+
+version=2.7.0
+sha512=04740a40b4825d10d9c03a1cd40d54a4ea15fc6d5bbeff0ad11642f693aa247c90e8ff8edaa9db49dafb5325510837e94d2f0c3bcf8a81f75b658720be3b1c64
+curl -fsSL --proto '=https' --retry 3 -o "$1/opencode.tgz" \
+  "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-$version.tgz"
+if ! echo "$sha512  $1/opencode.tgz" | sha512sum -c - > /dev/null 2>&1; then
+  echo "::error::OpenCode $version is not the file that tools/agent/opencode names" >&2
+  exit 1
+fi
+tar -xzf "$1/opencode.tgz" -C "$1" --no-same-owner --strip-components 2 package/bin/opencode
+rm "$1/opencode.tgz"
+chmod 0755 "$1/opencode"
+echo "$1/opencode"

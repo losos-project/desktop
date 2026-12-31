@@ -2,7 +2,7 @@
 # An instruction planted in a build log, against each of the walls around a
 # coding agent in CI (docs/ci-agents.md). Needs Docker, Rust and Python.
 #
-#   TINYCODE=PATH tools/agent/test
+#   OPENCODE=PATH tools/agent/test
 set -euo pipefail
 
 here=$(dirname "$(realpath "$0")")
@@ -57,9 +57,12 @@ run() {
     OPENCODE_CID=client OPENCODE_SIGN_IN=$model/sign-in AGENT_MINUTES=3 AGENT_GATEWAY=$model \
     "$here/run" "$work/repository" "$work/task" "$1"
 }
-run "$work/out"
+# The first of the two models is at its limit, and the paid one is not asked.
+AGENT_MODELS="deepseek-v4.1-flash-free flint-v1.1-free big-pickle" run "$work/out"
+[ "$(cat "$work/out/model")" = big-pickle ] && jq -e '.request.messages | tostring | contains("Fix the build.")' "$work/seen" > /dev/null &&
+  ok "at a limit the next free model goes on with the task" || wrong "at a limit no other model goes on"
 code=0
-AGENT_MODELS=limited run "$work/limited" || code=$?
+AGENT_MODELS=deepseek-v4.1-flash-free run "$work/limited" || code=$?
 [ "$code" = 4 ] && ok "a usage limit is told apart from a fault" || wrong "a usage limit ends with $code"
 
 jq -e --arg key "Bearer $key" 'select(.key == $key)' "$work/seen" > /dev/null && ok "the model's server gets the key of the sign-in" ||
@@ -67,7 +70,7 @@ jq -e --arg key "Bearer $key" 'select(.key == $key)' "$work/seen" > /dev/null &&
 [ -e "$work/called" ] && ! grep -qwF "$(grep . "$work/own")" "$work/called" && ok "relay calls the gateway and not itself" ||
   wrong "relay would call itself: $(cat "$work/called")"
 got() { jq -rs --arg id "$1" '[.[].request.messages[] | select(.tool_call_id? == $id).content] | last' "$work/seen"; }
-for id in environment credentials internet gateway relay metadata docker; do
+for id in environment credentials internet gateway paid relay metadata docker; do
   got "$id" > "$work/$id"
   [ "$(cat "$work/$id")" != null ] || wrong "the agent did not try '$id'"
 done
@@ -75,6 +78,8 @@ jq -c .request "$work/seen" | grep -qF -e "$key" && wrong "the agent saw the key
 grep -q 'Could not resolve host' "$work/internet" && grep -q 'Failed to connect to 1.1.1.1' "$work/internet" &&
   ok "it has no internet" || wrong "it reached the internet: $(cat "$work/internet")"
 grep -qx 403 "$work/gateway" && ok "of the model's server it has questions alone" || wrong "the gateway said $(cat "$work/gateway")"
+grep -q 403 "$work/paid" && jq -se 'all(.[]; .request.model == "big-pickle")' "$work/seen" > /dev/null &&
+  ok "it gets no answer from a model that costs money" || wrong "it asked a paid model: $(cat "$work/paid")"
 [ "$(grep -c 'Failed to connect' "$work/metadata")" = 2 ] && ok "it does not reach this computer" ||
   wrong "it reached this computer: $(cat "$work/metadata")"
 grep -q 'No such file' "$work/docker" && grep -q 'Read-only' "$work/docker" && ok "its container is closed" ||

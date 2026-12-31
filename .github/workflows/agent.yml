@@ -100,7 +100,7 @@ jobs:
         with: { name: agent-task, path: task }
       - name: Set up the container
         run: guard/tools/ci-setup cargo rustc gcc jq docker-client
-      # Models cost money.
+      # OpenCode's free models have limits.
       - name: Look how often it ran today
         id: today
         env:
@@ -149,8 +149,8 @@ jobs:
           OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
         run: |
           set -euo pipefail
-          TINYCODE=$(guard/tools/agent/tinycode "$RUNNER_TEMP")
-          export TINYCODE
+          OPENCODE=$(guard/tools/agent/opencode "$RUNNER_TEMP")
+          export OPENCODE
           git -c advice.detachedHead=false clone --quiet branch/branch.bundle work
           code=0
           guard/tools/agent/run work task/task.txt out || code=$?
@@ -158,7 +158,7 @@ jobs:
             0) ;;
             # Nothing is broken, and no change here would help.
             4)
-              echo "::warning::OpenCode's usage limit is reached, so no agent works until it resets"
+              echo "::warning::OpenCode's free models are at their usage limits, so no agent works until these reset"
               exit 0 ;;
             *) exit "$code" ;;
           esac

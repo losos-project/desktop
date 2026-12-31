@@ -1,20 +1,14 @@
-name: tinycode autofix
+name: ci autofix
 
 # ── What this is ────────────────────────────────────────────────────────────
 #
-# A tinycode agent (github.com/dasmatus/tinycode — one small Rust binary,
-# a few MB of RSS, far cheaper on the runner than a Node agent runtime)
-# talking to OpenCode Zen's OpenAI-compatible inference endpoint, doing a
-# job this repository otherwise needs a human for: a `ci` run goes red, the
+# An OpenCode agent on OpenCode's free models, doing a job this repository
+# otherwise needs a human for: a `ci` run goes red, the
 # agent gets the failed-step log and fixes the branch. A failing head on an
 # open pull request is fixed on the pull request's own branch; a failing
 # default branch gets a fix branch and a pull request of its own.
 #
-# This is also dogfooding: tinycode is the coding agent Derisk's Ask pane
-# can drive on a LosOS Desktop system (docs/assistant.md), exercised here
-# against the losos-desktop codebase itself.
-#
-# Key: a token for OpenCode Zen's Go gateway that the job signs in for
+# Key: a token for OpenCode's gateway that the job signs in for
 # (tools/agent/sign-in); tools/agent/run names the models. Without the
 # OPENCODE_CID actions secret the triage skips with a notice.
 #
@@ -47,7 +41,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: tinycode-autofix-${{ github.event.workflow_run.head_branch }}
+  group: ci-autofix-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
@@ -106,7 +100,7 @@ jobs:
             # Red main: fix on a branch of its own, pull request back to main.
             mode="main"
             branch="$default_branch"
-            fix_branch="tinycode-ci-fix-${HEAD_SHA:0:12}"
+            fix_branch="agent-ci-fix-${HEAD_SHA:0:12}"
           else
             skip "the failed run is on '$HEAD_BRANCH' with no open pull request (merge queue or deleted branch)"
           fi
@@ -175,7 +169,7 @@ jobs:
   # A pull request's fix goes to its own branch. A fix of the default branch
   # gets a branch and a pull request: main is never pushed to directly.
   ci-fix:
-    name: "ci-fix: tinycode against the failed run"
+    name: "ci-fix: OpenCode against the failed run"
     needs: triage
     if: needs.triage.outputs.run == 'true'
     permissions:
@@ -191,10 +185,10 @@ jobs:
       sha: ${{ github.event.workflow_run.head_sha }}
       pr: ${{ needs.triage.outputs.pr }}
       text-name: the failed run's log
-      message: "fix: tinycode CI autofix"
+      message: "fix: OpenCode CI autofix"
       new-branch: ${{ needs.triage.outputs.fix-branch }}
       new-body: >-
-        tinycode's fix for [this failed run](${{ github.event.workflow_run.html_url }})
+        OpenCode's fix for [this failed run](${{ github.event.workflow_run.html_url }})
         of ${{ github.event.workflow_run.head_sha }} on the default branch.
         Nobody has read it yet.
 
@@ -220,7 +214,7 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           gh api "repos/$GH_REPO/commits/$HEAD_SHA/comments" \
-            -f body="tc-autofix: $HEAD_SHA — attempted by the tinycode autofix workflow."
+            -f body="tc-autofix: $HEAD_SHA — attempted by the ci autofix workflow."
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: agent-result, path: out }
       - name: report on the pull request
@@ -235,7 +229,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            printf '### tinycode CI fix\n\n%s read the failed [run](%s)' "$MODEL" "$RUN_URL"
+            printf '### OpenCode CI fix\n\n%s read the failed [run](%s)' "$MODEL" "$RUN_URL"
             if [ "$CHANGED" = true ]; then
               printf ' and pushed a fix to these files:\n\n'
               while IFS= read -r file; do printf -- '- `%s`\n' "$file"; done <<< "$FILES"
