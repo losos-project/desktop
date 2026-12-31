@@ -7,7 +7,7 @@
 { pkgs, ... }:
 
 let
-  # A remote with a runtime and two apps, signed by a key made here.
+  # A remote with a runtime and three apps, signed by a key made here.
   other =
     pkgs.runCommand "flatpak-other"
       {
@@ -29,7 +29,7 @@ let
         }
         export_one runtime 26.08 "[Runtime]
         name=org.freedesktop.Platform" --runtime
-        for id in org.derisk.calculator org.example.hello; do
+        for id in org.derisk.calculator org.derisk.windows org.example.hello; do
           export_one $id stable "[Application]
         name=$id
         runtime=org.freedesktop.Platform/x86_64/26.08"
@@ -161,6 +161,15 @@ in
         assert flatpak("install --reinstall other org.derisk.calculator") != 0
         assert flatpak("uninstall org.freedesktop.Platform//26.08") != 0
         assert installed(calculator)
+
+    with subtest("an app that is a page of Compatibility now goes away"):
+        windows = "app/org.derisk.windows/x86_64/stable"
+        machine.succeed("flatpak install --system --noninteractive other org.derisk.windows")
+        assert installed(windows)
+        machine.succeed("systemctl start flatpak-losos-install")
+        machine.wait_until_succeeds("! flatpak info --system org.derisk.windows")
+        assert installed(calculator)
+        machine.succeed("systemctl stop flatpak-losos-install")
 
     with subtest("the system clears away a runtime no app uses, not one in use"):
         machine.succeed("touch -d '2 hours ago' /var/lib/flatpak/.changed")

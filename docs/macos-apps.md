@@ -16,13 +16,13 @@ a window of its own here, beside the desktop's own. It does for macOS what
 
 ## What happens the first time
 
-The app grid's **macOS** is a derisk core app, `org.derisk.macos`, laid out
-as [Android's](android-apps.md) is. **Set up** there starts the person's own
+macOS is a page of [Compatibility](android-apps.md#the-first-time). **Set
+up** there starts the person's own
 `macos-app-support-setup` unit through `macos-app-support`. On a computer
 that is not a Mac, a card says what Apple's licence allows and waits for
 **Use PureDarwin**, **Set up macOS anyway** or **Cancel**. Closing the card
 cancels. The answer is kept in `~/.local/state/macos-app-support`, so it asks
-once. **Choose another system**, on the app's Home page while nothing runs,
+once. **Choose another system**, on the page while nothing runs,
 asks again. Without KVM the card offers PureDarwin only.
 
 For macOS, the unit then goes on:
@@ -52,7 +52,7 @@ A setup that a restart or signing out cuts off goes on at the next sign-in,
 again. If the recovery was still downloading, that starts over. macOS's disk
 is kept as it was.
 
-The app's Home page shows how far this is, with a percentage while something
+The page shows how far this is, with a percentage while something
 downloads, and **Show screen** opens macOS's screen again
 ([how it knows](windows-apps.md#its-progress)).
 
@@ -191,7 +191,7 @@ do. The person's own `puredarwin.service` runs the machine:
 4. Its apps come into the app grid once it is up. Opening one starts the
    machine if it is off.
 
-The macOS app's Home page shows how much of the download is there and
+Compatibility's macOS page shows how much of the download is there and
 whether PureDarwin is starting, running or off, with Start, Stop and Show
 screen for it.
 

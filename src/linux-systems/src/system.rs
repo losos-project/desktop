@@ -47,7 +47,7 @@ impl System {
         Sleep::of(self.key())
     }
 
-    /// The desktop's app for it (derisk's derisk-guests).
+    /// Its ID in the desktop's settings (derisk's derisk-guests).
     pub fn app(self) -> String {
         format!("org.derisk.{}", self.key())
     }

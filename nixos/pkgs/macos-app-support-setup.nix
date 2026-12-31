@@ -136,7 +136,7 @@ writeShellApplication {
     # macOS is ready when its app server answers. Podman opens the
     # server's port with the container, long before that.
     if ! losos-app-support macos wait; then
-      notify "macOS stopped" "Open macOS from the app grid to start it again."
+      notify "macOS stopped" "Open macOS in Compatibility to start it again."
       exit 1
     fi
     # Its apps in the app grid, before anyone opens one.
