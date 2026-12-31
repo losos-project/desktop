@@ -22,7 +22,8 @@ function Show-Size($when) {
 }
 
 function Set-Values($key, $values) {
-    New-Item -Path $key -Force -ErrorAction SilentlyContinue | Out-Null
+    # On a key that is there, New-Item -Force would drop all it holds.
+    if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
     foreach ($name in $values.Keys) {
         Set-ItemProperty -Path $key -Name $name -Value $values[$name] -Type DWord
     }
@@ -55,7 +56,6 @@ Set-Values "$policies\Dsh" @{ AllowNewsAndInterests = 0 }
 Set-Values "$policies\Windows\WindowsCopilot" @{ TurnOffWindowsCopilot = 1 }
 Set-Values "$policies\Windows\WindowsAI" @{ DisableAIDataAnalysis = 1; AllowRecallEnablement = 0 }
 Set-Values "$policies\Windows\Windows Chat" @{ ChatIcon = 3 }
-Set-Values "$policies\Windows\OneDrive" @{ DisableFileSyncNGSC = 1 }
 Set-Values "$policies\Windows\GameDVR" @{ AllowGameDVR = 0 }
 Set-Values "$policies\Windows\DeliveryOptimization" @{ DODownloadMode = 0 }
 Set-Values "$policies\Teams" @{ DisableInstallation = 1 }
@@ -75,6 +75,11 @@ Set-Values "$current\ContentDeliveryManager" @{
 }
 Set-Values "$current\AdvertisingInfo" @{ Enabled = 0 }
 Set-Values "$current\Themes\Personalize" @{ EnableTransparency = 0 }
+
+# Search finds what is in this Windows. Its page of the web kept a browser
+# running, and goes when search starts again.
+Set-Values 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' @{ DisableSearchBoxSuggestions = 1 }
+Stop-Process -Name SearchHost -Force -ErrorAction SilentlyContinue
 
 # LosOS puts this PC to sleep from outside, so a file for that is no use.
 powercfg.exe /hibernate off
