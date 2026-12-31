@@ -8,6 +8,9 @@ use crate::instance::Instance;
 use crate::machine::Machine;
 use crate::port::Port;
 
+/// A folder of the host's, where the machine has it, and how.
+pub type Folder = (PathBuf, PathBuf, &'static str);
+
 /// Where the machine has what is not at the host's path.
 #[derive(Clone, Copy, Debug)]
 pub enum Place {
@@ -48,13 +51,17 @@ impl Machine<'_> {
     pub(crate) fn folders(
         &self,
         instance: &Instance,
-        sound: &Path,
         ports: &[Port],
-    ) -> Result<Vec<(PathBuf, PathBuf, &'static str)>> {
+        arguments: &[String],
+    ) -> Result<Vec<Folder>> {
         let person = self.person();
         let data = person.data(self.app());
-        let home = person.home_for(self.app());
-        for folder in [&data, &home] {
+        let (kept, home) = if self.downloaded().keeps_data() {
+            (data.clone(), person.home_for(self.app()))
+        } else {
+            (instance.thrown_away("data"), instance.thrown_away("home"))
+        };
+        for folder in [&kept, &home] {
             std::fs::create_dir_all(folder)
                 .into_diagnostic()
                 .wrap_err_with(|| format!("making {}", folder.display()))?;
@@ -63,7 +70,7 @@ impl Machine<'_> {
         let mut folders = vec![
             same("/nix/store".into(), "ro"),
             (home, person.home.clone(), "rw"),
-            same(data, "rw"),
+            (kept, data, "rw"),
             (instance.sockets(), Place::Sockets.path().into(), "ro"),
         ];
         for installation in ["/var/lib/flatpak".into(), person.installation()] {
@@ -73,11 +80,39 @@ impl Machine<'_> {
         }
         let documents = person.runtime.join("doc/by-app").join(self.app().as_str());
         if documents.exists() {
+            let others = self.others(instance, &documents, arguments)?;
             folders.push((documents, Place::Documents.path().into(), "rw"));
+            folders.extend(others);
         }
         if ports.contains(&Port::Sound) {
-            folders.push((sound.into(), Place::Sound.path().into(), "ro"));
+            folders.push((person.sound(), Place::Sound.path().into(), "ro"));
         }
         Ok(folders)
+    }
+
+    /// An empty folder over every file the app was given before, for one
+    /// that is to find none but those among `arguments`.
+    fn others(
+        &self,
+        instance: &Instance,
+        documents: &Path,
+        arguments: &[String],
+    ) -> Result<Vec<Folder>> {
+        if self.downloaded().keeps_data() {
+            return Ok(Vec::new());
+        }
+        let empty = instance.thrown_away("empty");
+        std::fs::create_dir_all(&empty).into_diagnostic()?;
+        let given = |id: &str| arguments.iter().any(|a| a.contains(&format!("/doc/{id}/")));
+        let ids = std::fs::read_dir(documents).into_diagnostic()?;
+        let ids = ids.filter_map(|id| id.ok()?.file_name().into_string().ok());
+        let over = |id| {
+            (
+                empty.clone(),
+                Path::new(Place::Documents.path()).join(id),
+                "ro",
+            )
+        };
+        Ok(ids.filter(|id| !given(id)).map(over).collect())
     }
 }

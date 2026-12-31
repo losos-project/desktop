@@ -5,8 +5,10 @@ use std::process::{Child, Stdio};
 
 use miette::{Context, IntoDiagnostic, Result};
 
+use crate::downloaded::Downloaded;
 use crate::instance::Instance;
 use crate::names::AppId;
+use crate::owned::Owned;
 use crate::permissions::Permissions;
 use crate::person::Person;
 use crate::port::Port;
@@ -25,6 +27,7 @@ impl Bus {
         instance: &Instance,
         app: &AppId,
         permissions: &Permissions,
+        downloaded: Downloaded,
     ) -> Result<Child> {
         let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
             .unwrap_or_else(|_| format!("unix:path={}/bus", person.runtime.display()));
@@ -45,7 +48,7 @@ impl Bus {
             .arg(tools.path(Tool::BusProxy))
             .arg(address)
             .arg(instance.socket(Port::Bus))
-            .args(Self::filter(app, permissions))
+            .args(Self::filter(app, permissions, downloaded))
             .stdin(Stdio::from(info))
             .stdout(Stdio::from(sandbox))
             .spawn()
@@ -67,12 +70,8 @@ impl Bus {
             .collect()
     }
 
-    fn filter(app: &AppId, permissions: &Permissions) -> Vec<String> {
-        let mut filter = vec![
-            "--filter".to_owned(),
-            format!("--own={app}.*"),
-            format!("--own=org.mpris.MediaPlayer2.{app}.*"),
-        ];
+    fn filter(app: &AppId, permissions: &Permissions, downloaded: Downloaded) -> Vec<String> {
+        let mut filter = vec!["--filter".to_owned()];
         // By name, not `org.freedesktop.portal.*`: Flatpak's own portal is
         // under that too, and runs the app's programs on the host.
         for portal in ["Desktop", "Documents", "Fcitx", "IBus"] {
@@ -80,7 +79,13 @@ impl Bus {
             filter.push(format!("--call={name}=*"));
             filter.push(format!("--broadcast={name}=@/org/freedesktop/portal/*"));
         }
-        filter.extend(permissions.owned().map(|name| format!("--own={name}")));
+        // Most apps have the one that is open already show a file. That one
+        // has the person's things, so a downloaded file's is not to reach
+        // it: the names it takes stay in its machine ([`crate::taken`]).
+        if downloaded.keeps_data() {
+            let owned = Owned::of(app, permissions);
+            filter.extend(owned.iter().map(|name| format!("--own={name}")));
+        }
         filter.extend(permissions.services().map(|name| format!("--talk={name}")));
         filter
     }
@@ -101,9 +106,12 @@ mod tests {
     fn an_app_owns_only_its_own_names() {
         let app = AppId::parse("org.gimp.GIMP").unwrap();
         let text = "[Session Bus Policy]\norg.freedesktop.Flatpak=talk\norg.freedesktop.Notifications=talk\n";
-        let filter = Bus::filter(&app, &Permissions::new(text, vec![]));
+        let permissions = Permissions::new(text, vec![]);
+        let filter = Bus::filter(&app, &permissions, Downloaded::App);
         assert_eq!(filter[0], "--filter");
-        assert_eq!(filter[1], "--own=org.gimp.GIMP.*");
+        assert!(filter.contains(&"--own=org.gimp.GIMP.*".to_owned()));
+        let once = Bus::filter(&app, &permissions, Downloaded::File);
+        assert!(!once.iter().any(|f| f.starts_with("--own=")));
         assert_eq!(
             filter.last().unwrap(),
             "--talk=org.freedesktop.Notifications"

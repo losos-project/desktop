@@ -98,13 +98,6 @@ impl Permissions {
         sockets("x11") || (sockets("fallback-x11") && !sockets("wayland"))
     }
 
-    /// Whether the person wants it in a machine of its own:
-    /// `flatpak override --user --env=LOSOS_APP_MACHINE=1 <app>`.
-    pub fn machine(&self) -> bool {
-        self.values("Environment")
-            .any(|(name, value)| name == "LOSOS_APP_MACHINE" && value == "1")
-    }
-
     /// The desktop's services it may talk to.
     pub fn services(&self) -> impl Iterator<Item = &'static str> {
         let allowed = |service: &Service| {

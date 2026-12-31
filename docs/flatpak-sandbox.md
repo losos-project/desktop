@@ -5,7 +5,8 @@ Flatpak runs each app in a sandbox made with
 kernel, so what the app may ask of that kernel matters, and so do the
 permissions the app was published with. This image tightens both, for every
 app, without a setting to turn on. An app gets the sandbox wherever Flatpak
-runs it: on the host, or in [a machine of its own](app-machines.md).
+runs it: on the host, or [in a container](app-machines.md) with a downloaded
+file.
 
 `nixos/pkgs/flatpak-hardened.nix` builds Flatpak with
 `nixos/patches/flatpak-sandbox.patch`, and
@@ -102,7 +103,7 @@ computer runs out.
 ## What it does not do
 
 - The app and the host share a kernel. A hole in a system call that apps need
-  is still a way out, which [a machine](app-machines.md) is not.
+  is still a way out, which [a downloaded file's container](app-machines.md) is not.
 - An app with Flatpak's `multiarch` permission, such as Steam or Wine, runs
   32-bit code, and Flatpak cannot apply the rules on sockets to it. The rules
   on the other system calls hold.
