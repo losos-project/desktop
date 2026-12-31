@@ -3,8 +3,14 @@
 Each app has its logic in a crate without a user interface, with its own tests,
 and an ID under `org.derisk.*`. `derisk-gpui` draws them all in one frame
 (`derisk_gpui_kit::frame`): pages in a sidebar (tabs in a narrow window), a
-header, cards, and an action bar, all coloured from the theme's tokens, so a
-theme restyles them together.
+header and cards, all coloured from the theme's tokens, so a theme restyles them
+together.
+
+What an app can do is in its menus, which [the top bar
+shows](derisk-session.md#menus) while the app has the keyboard. On a desktop that
+shows no menus they are a bar in the app's window, except in the Terminal, which
+then has only its keys. A page keeps the button for its main step, such as
+Install in the Store.
 
 `derisk-apps` lists them with their names, icons and `.desktop` files, which is
 what the palette and `derisk launch` read.
@@ -13,7 +19,9 @@ what the palette and `derisk launch` read.
 
 `derisk-files`. Places, back/forward/up, sort, filter, hidden files, new
 folder/file, rename (never overwrites), copy/cut/paste with `name (copy).ext` on
-clashes, the freedesktop.org trash, and `xdg-open`. The drives, memory cards and
+clashes, the freedesktop.org trash, and `xdg-open`. The same actions are in the
+menus and in a right click, on an entry or beside them. Each file has the icon
+that the icon theme gives its type, which the system's MIME database knows. The drives, memory cards and
 network shares under `/run/media/<user>` are places too, and on LosOS each has
 an Eject button (`losos-files eject`, `losos-shares eject`). The computer's own
 drives that are not open, such as a second disk or another system's partition,
@@ -37,7 +45,7 @@ find and replace, line/column, unsaved-change prompts.
 
 `derisk-viewer`. Screenshots, photos and other pictures (PNG, JPEG, WebP, GIF,
 SVG, BMP, TIFF, ICO, Netpbm, QOI), and the rest of their folder with Previous,
-Next or the arrow keys. Zoom with the buttons, `+` and `-` or Ctrl and the
+Next or the arrow keys. Zoom from the View menu, with `+` and `-` or Ctrl and the
 wheel, `1` for the actual size and `0` to fit; drag to move around. Without a
 file it opens the newest screenshot, and so does the button on a screenshot's
 notification.
