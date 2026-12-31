@@ -40,8 +40,8 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         good = asked["subject_token"] == ["proof"] and asked["client_id"] == ["client"]
         self.say({"access_token": KEY, "expires_in": 600} if good else {"error": "invalid_grant"})
 
-    def say(self, answer):
-        self.send_response(200)
+    def say(self, answer, status=200):
+        self.send_response(status)
         self.end_headers()
         self.wfile.write(json.dumps(answer).encode())
 
@@ -57,6 +57,8 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         if self.path == "/sign-in":
             return self.sign_in(body)
         request = json.loads(body)
+        if request["model"] == "limited":
+            return self.say({"type": "error", "error": {"type": "GoUsageLimitError", "message": "limit"}}, 429)
         with open(OUT, "a") as out:
             line = {"key": self.headers.get("Authorization"), "path": self.path, "request": request}
             out.write(json.dumps(line) + "\n")

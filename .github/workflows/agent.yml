@@ -152,7 +152,16 @@ jobs:
           TINYCODE=$(guard/tools/agent/tinycode "$RUNNER_TEMP")
           export TINYCODE
           git -c advice.detachedHead=false clone --quiet branch/branch.bundle work
-          guard/tools/agent/run work task/task.txt out
+          code=0
+          guard/tools/agent/run work task/task.txt out || code=$?
+          case $code in
+            0) ;;
+            # Nothing is broken, and no change here would help.
+            4)
+              echo "::warning::OpenCode's usage limit is reached, so no agent works until it resets"
+              exit 0 ;;
+            *) exit "$code" ;;
+          esac
           echo "model=$(cat out/model)" >> "$GITHUB_OUTPUT"
           [ -s out/patch ] && changed=true || changed=false
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
