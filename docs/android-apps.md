@@ -244,7 +244,12 @@ every `android-app-support` command starts it before using adb. Left to
 itself, adb starts a server from whichever command needs one first, and
 that server dies with the command's unit. The key adb signs in with is
 made before anything starts the Pixel, because Google Play's Android only
-accepts the key the emulator handed it as Android booted.
+accepts the key the emulator handed it as Android booted. It stores that
+key at its first start only, and a start that ends early leaves the file
+empty. So a new Pixel starts with an empty disk each time until it has let
+this computer in, and starts again when it refuses the key for a minute.
+Android also forgets a key that was not used for a week, which
+`android-app-support` turns off in the Pixel.
 
 ## What was here before
 

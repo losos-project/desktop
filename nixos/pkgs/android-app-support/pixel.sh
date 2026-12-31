@@ -22,6 +22,7 @@ make_pixel() {
   if [ "$fit" -lt "$data_partition" ]; then data_partition=$fit; fi
   if [ "$data_partition" -lt 8 ]; then data_partition=8; fi
   mkdir -p "$avd/pixel.avd"
+  [ -e "$avd/pixel.avd/userdata-qemu.img" ] || touch "$new"
   cat > "$avd/pixel.ini" << EOF
 avd.ini.encoding=UTF-8
 path=$avd/pixel.avd
@@ -97,6 +98,12 @@ EOF
 # GLX, logs "error null ctx" on every call and then crashes reading the
 # missing renderer's name (CI's runners on llvmpipe, 10-22). The file goes
 # with the start that read it, so the next one tries the GPU again.
+#
+# A new Pixel starts with an empty disk each time until it has let this
+# computer in. Android writes this computer's key to its disk at its first
+# start, and never again once the file is there. When that start ended early,
+# the file stayed empty, and the Pixel refused this computer for good (CI,
+# 12-31: 2 of 15 setups). There is nothing of the person's in it yet.
 cmd_emulator() {
   set_up || { say "android-app-support: not set up yet; run android-app-support setup"; exit 1; }
   local gpu=${ANDROID_APP_SUPPORT_GPU:-}
@@ -111,6 +118,7 @@ cmd_emulator() {
   local -a flags
   read -ra flags <<< "${ANDROID_APP_SUPPORT_EMULATOR_FLAGS:-}"
   if [ -e "$state/frozen" ]; then flags+=(-no-snapshot-load); fi # restart_frozen
+  if [ -e "$new" ]; then flags+=(-wipe-data); fi
   rm -f "$state/frozen" "$state/booted"
   echo "android-app-support: drawing with -gpu $gpu"
   echo "$gpu" > "$state/gpu"
