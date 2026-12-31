@@ -10,7 +10,7 @@ Use it for an app that comes as a `.deb` or an `.rpm`, or that only `apt` or
 
 | App | System | Download | Space it needs to set up |
 | --- | ------ | -------- | ------------------------ |
-| Ubuntu | Ubuntu 26.04 LTS | 846 MB, then about 100 MB of packages | 8 GB |
+| Ubuntu | Ubuntu 26.04 LTS | 404 MB, then about 100 MB of packages | 8 GB |
 | Fedora | Fedora 45 | 607 MB, then about 100 MB of packages | 8 GB |
 
 ## The first time
@@ -27,13 +27,15 @@ on while no window is open, and keeps the PC awake:
    The disk can grow to 64 GB, and takes up what is used.
 4. It starts the machine, which installs what an image for servers doesn't
    have: a terminal, fonts, icons, OpenGL and Vulkan. They come from Ubuntu's
-   or Fedora's own servers.
+   or Fedora's own servers. Then it removes [what nobody uses
+   here](#a-slim-system).
 
 It is over when the machine says which apps it has.
 
 ## Every time after
 
 An app opens from the app grid, and the machine starts by itself if it is off.
+With no app open for five minutes it [falls asleep](guest-sleep.md).
 **Stop** shuts it down properly, and so does logging out. **Open terminal**
 opens a terminal in the machine, where you are the user `user` and `sudo` asks
 for no password.
@@ -53,6 +55,24 @@ on any PC.
 
 To start over, press **Stop** and remove `~/.local/share/ubuntu-app-support`.
 That removes every app and file in the machine.
+
+## A slim system
+
+Ubuntu is Canonical's own [Ubuntu
+Minimal](https://documentation.ubuntu.com/public-cloud/en/latest/all-clouds-explanation/ubuntu-base-and-minimal-images/), the
+smallest image it makes: half the packages of its image for servers. Fedora's
+makers have no smaller one that starts as a machine of its own, so it is Fedora
+Cloud. From a new machine, `prepare` removes what a desktop's app never needs:
+
+- in Ubuntu snapd, LXD's installer, crash reports, Ubuntu Pro's client, the SSH
+  server and processors' microcode,
+- in Fedora Podman with its emulators for other processors, the SSH server, the
+  sign-in service for companies (SSSD) and QEMU's guest agent.
+
+`apt` and `dnf` bring any of them back. An app that Ubuntu only has as a snap,
+as Firefox is, brings snapd with it when `apt` installs it. Security updates
+stay on. Ubuntu Minimal would leave out every app's translations; here apps keep
+them. A machine that was set up before this keeps all it has.
 
 ## What an app can reach
 

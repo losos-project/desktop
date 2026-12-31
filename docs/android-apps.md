@@ -49,12 +49,29 @@ For a person with no Pixel yet, the app starts their user unit
    PC's processors, between 2 and 8, and an 8 GiB data partition for its
    apps. The emulator will not make the partition unless a fifth more than
    its size is free, so it is smaller than a phone's.
-4. It starts the Pixel, waits for Android to finish its first boot, lists
-   its apps, and sends a notification that Android is ready.
+4. It starts the Pixel, waits for Android to finish its first boot, switches
+   off [what it does not need](#a-slim-pixel), lists its apps, and sends a
+   notification that Android is ready.
 
 The Home page shows each step, and a percentage and a bar while something
 downloads. The setup
 carries on while the app is closed.
+
+## A slim Pixel
+
+Google has no smaller Android with Google Play in it, and one without Play
+could not install most apps. So a new Pixel starts with those of Google's apps
+switched off that work in the background and that no other app needs: Google and
+its Assistant, Gemini, Suggestions, Gmail, Messages, Maps, Photos, Drive,
+Calendar, YouTube, YouTube Music, Google TV, Meet, Digital Wellbeing, Tips and
+Android Auto (`nixos/pkgs/android-app-support/slim.sh`).
+
+Google Play, its services, Chrome and Android's own apps stay. To use one that
+is off, look it up in Google Play and press **Enable**. It is then listed with
+the Pixel's other apps. A Pixel that was set up before this keeps all of them.
+
+With no app open for five minutes, the Pixel is saved and
+[stopped](guest-sleep.md).
 
 ## The apps
 

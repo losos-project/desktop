@@ -111,8 +111,8 @@ The system runs in a sandbox made by bubblewrap. It sees its own folder and
 `/nix/store`, and none of the person's files. tvOS, HomeView and macOS also
 see the graphics card. Its network is its own, made by
 [pasta](https://passt.top/): it reaches the internet, but not the services on
-this computer's 127.0.0.1. Closing the window leaves the system running, and
-**Stop** ends it.
+this computer's 127.0.0.1. Closing the window leaves the system running until
+it [falls asleep](guest-sleep.md), and **Stop** ends it.
 
 ## Region, developer mode and apps
 
