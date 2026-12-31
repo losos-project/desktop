@@ -228,6 +228,41 @@ again and a notification asks for one thing in Windows. On
 
 It stops the old server, installs the new one and starts it.
 
+## A slim Windows
+
+Windows slims itself down the first time, with its own tools: the scripts
+`slim-apps.ps1` and `slim.ps1` in `src/app-windows/windows-server/oem`. Everything
+comes from Microsoft's own image, [as before](#where-windows-comes-from). Nobody
+else's modified Windows is downloaded, which nobody could check.
+
+They follow [tiny11](https://github.com/ntdevlabs/tiny11builder), except where it
+goes further than a Windows for daily use can. tiny11 Core also takes out
+Windows Update, Defender and the store of components, so it can never get a
+security update or a new feature. LosOS keeps all three.
+
+- **Removed:** the apps that come with Windows, such as Copilot, Outlook, Teams,
+  Clipchamp, Xbox, News, Weather, Solitaire, To Do and Phone Link; OneDrive;
+  Internet Explorer's parts, WordPad, handwriting, speech and fax; the copy of
+  the installer for repairs; and what updates have replaced.
+- **Switched off:** reading ahead (SysMain), the index for search, reports to
+  Microsoft, advertising, widgets, Copilot, Recall, game recording,
+  hibernation, and Edge while it is closed.
+- **Kept:** Windows Update, Defender, the Store and winget, Edge with WebView2,
+  which many apps sign in with, Notepad, Paint, Calculator, Photos and Terminal.
+
+Removing apps comes before the app server's first start, so they are never in the
+app grid. The rest is a task, `LosOS Slim`, that goes on for some minutes while
+Windows can be used. It runs at every sign-in until it is through. Its log,
+`slim.log` in `%ProgramData%\LosOS App Server`, says what Windows took before and
+after.
+
+An update that is installed can't be uninstalled after this. The Store has the
+apps again, and `sfc` and `dism` work as in any Windows. A Windows that was set up
+before this keeps its apps, as someone may use them. Running `install.bat` in it
+again ([A new server](#a-new-server)) does the rest.
+
+With no app open for five minutes, Windows [falls asleep](guest-sleep.md).
+
 ## The classic games
 
 Windows 11 comes without the games of Windows 7, so Windows app support
@@ -298,6 +333,10 @@ and user unit. `.github/workflows/windows-install.yml` runs it on a GitHub
 runner every week, with Microsoft's 90-day evaluation of Windows 11 Enterprise
 in place of Pro. It keeps the logs and pictures of Windows' screen, and nothing
 of Windows itself.
+
+Then `tools/windows-slim-test/run` checks that this Windows is slim and still
+has its updates and Defender, waits for it to fall asleep, measures the memory
+that frees, and wakes it.
 
 A run ends in one of three ways: Windows is set up, the setup is broken, or it
 could not be tested. The last means that Microsoft refused the runner's

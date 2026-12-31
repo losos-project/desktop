@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Looks at the Windows that app support has set up here: that it slims itself
+# down and keeps its updates and Defender (docs/windows-apps.md#a-slim-windows),
+# that it sleeps once nobody uses it, and that it wakes (docs/guest-sleep.md).
+#
+#   tools/windows-slim-test/run OUT
+#
+# OUT gets the report and Windows' own log. tools/ci-windows-install sets such
+# a Windows up. The swap that sleep needs has to be on.
+set -euo pipefail
+
+out=$(realpath -m "${1:?usage: run OUT}")
+here=$(dirname "$(realpath "$0")")
+cd "$here/../.."
+mkdir -p "$out"
+share=$HOME/.local/state/windows-app-support/slim-test
+
+pkgs=.#legacyPackages.x86_64-linux
+PATH=$(nix build --no-link --print-out-paths "$pkgs.losos-app-support^out" "$pkgs.losos-guest-sleep^out" "$pkgs.podman^out" | sed 's|$|/bin|' | paste -sd:):$PATH
+# shellcheck source=tools/windows-keys
+. tools/windows-keys
+
+fail() { echo "::error title=Slim Windows::$1"; exit 1; }
+has() { grep -qi "^$1" "$out/report.txt" || fail "$2"; }
+
+# report MINUTES: has Windows say what it is made of, once more.
+report() {
+  local tries
+  rm -rf "$share"
+  mkdir -p "$share"
+  install -m 0644 "$here"/report.* "$share"
+  for ((tries = 0; tries < $1; tries++)); do
+    [ $((tries % 5)) != 0 ] || windows_runs 'slim-test\report.cmd'
+    sleep 60
+    if [ -e "$share/report.txt" ]; then
+      tr -d '\r' < "$share/report.txt" > "$out/report.txt"
+      cp "$share/slim.txt" "$out/slim.txt" 2> /dev/null || true
+      return
+    fi
+  done
+  fail "Windows did not report."
+}
+
+echo "Waiting for Windows to be slim"
+for _ in $(seq 12); do
+  report 15
+  ! grep -q '^slimming is over' "$out/report.txt" || break
+  sleep 240
+done
+cat "$out/report.txt"
+grep -a '^SIZE' "$out/slim.txt" || true
+has 'slimming is over' "Windows was not done slimming down after an hour."
+for service in wuauserv UsoSvc WinDefend mpssvc; do
+  ! grep -q "^service $service Disabled" "$out/report.txt" || fail "$service, which has to stay, is off."
+done
+has 'defender True' "Defender does not protect this Windows."
+has 'updates found' "Windows Update does not work."
+has 'service SysMain Disabled' "SysMain is on."
+has 'service DiagTrack Disabled' "DiagTrack is on."
+has 'app Microsoft.WindowsStore' "The Store is gone."
+! grep -qE '^app (Clipchamp|Microsoft\.(Bing|Copilot|GamingApp|OutlookForWindows|Todos))' "$out/report.txt" ||
+  fail "Apps that nobody asked for are still there."
+
+echo "Waiting for Windows to sleep"
+cgroup=/sys/fs/cgroup$(podman inspect --format '{{.State.CgroupPath}}' Windows)
+memory() { awk '$1 == "anon" || $1 == "shmem" { sum += $2 } END { print int(sum / 1000000) }' "$cgroup/memory.stat"; }
+before=$(memory)
+systemd-run --user --quiet --unit=slim-test-sleep --setenv=PATH="$PATH" losos-guest-sleep watch
+for _ in $(seq 40); do
+  [ "$(cat "$cgroup/cgroup.freeze")" != 1 ] || break
+  sleep 30
+done
+journalctl --user --no-pager -u slim-test-sleep > "$out/sleep.txt" 2>&1 || true
+[ "$(cat "$cgroup/cgroup.freeze")" = 1 ] || fail "Nobody used Windows for 20 minutes, and it did not sleep."
+sleep 150
+after=$(memory)
+echo "Awake, Windows took $before MB of memory. Asleep, it takes $after MB." | tee -a "$out/sleep.txt" "${GITHUB_STEP_SUMMARY:-/dev/null}"
+[ "$after" -lt $((before / 4)) ] || fail "Asleep, Windows still takes $after MB of memory."
+
+echo "Waking Windows"
+began=$SECONDS
+losos-guest-sleep wake windows
+until losos-app-support windows ready; do
+  [ $((SECONDS - began)) -lt 120 ] || fail "Windows did not answer within two minutes of waking."
+  sleep 1
+done
+echo "It answered after $((SECONDS - began)) seconds." | tee -a "$out/sleep.txt" "${GITHUB_STEP_SUMMARY:-/dev/null}"
+systemctl --user stop slim-test-sleep
+report 15
+late=$(($(stat -c %Y "$share/report.txt") - $(sed -n 's/^time //p' "$out/report.txt")))
+echo "Its clock is within $late seconds of this PC's." | tee -a "$out/sleep.txt"
+[ "${late#-}" -lt 300 ] || fail "Windows' clock is $late seconds off after it slept."

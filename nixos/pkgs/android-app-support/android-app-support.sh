@@ -139,6 +139,15 @@ cmd_stop() {
   systemctl --user stop android-app-support.service
 }
 
+# The Pixel is in use for as long as one of these runs, and otherwise stops
+# after five minutes (docs/guest-sleep.md).
+case ${1:-} in
+  run | phone | install | open-url | gpu)
+    [ -n "${ANDROID_APP_SUPPORT_HELD:-}" ] ||
+      ANDROID_APP_SUPPORT_HELD=1 exec losos-guest-sleep using android "$0" "$@"
+    ;;
+esac
+
 command=${1:-status}
 shift || true
 case $command in

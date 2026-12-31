@@ -22,7 +22,7 @@ fn a_setup_downloads_and_gets_ready() {
     setup.downloaded = Image::of(System::Ubuntu).bytes().div_ceil(2);
     let status = setup.setting_up(System::Ubuntu);
     assert_eq!((status.step(), status.percent()), (Some(0), Some(50.0)));
-    assert_eq!(status.detail(), "Downloading Ubuntu: 423 MB of 846 MB");
+    assert_eq!(status.detail(), "Downloading Ubuntu: 201 MB of 403 MB");
 
     setup.has_disk = true;
     setup.running = UnitState::Active;

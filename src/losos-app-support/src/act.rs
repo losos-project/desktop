@@ -44,7 +44,19 @@ impl Act {
 
     /// Has `guest` do it, or what runs in its place.
     pub fn obey(self, guest: Guest) -> Result<(), String> {
-        match Choice::on(guest) {
+        let choice = Choice::on(guest);
+        let sleep = choice.sleep(guest);
+        // Its screen is in use while this shows it.
+        let _held = match self {
+            Self::Screen => sleep.hold().ok(),
+            Self::Ready if sleep.is_asleep() => return Err(format!("{} sleeps", guest.name())),
+            Self::Ready | Self::Room => None,
+            _ => {
+                sleep.wake().map_err(|why| why.to_string())?;
+                None
+            }
+        };
+        match choice {
             Choice::PureDarwin => PureDarwin::act(self),
             // Only the person opens the question, never their signing in.
             Choice::Open if self == Self::Resume => Ok(()),

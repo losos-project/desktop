@@ -57,6 +57,16 @@ impl Act {
 
     pub fn obey(self, system: System) -> Result<(), String> {
         let places = Places::of(system);
+        // It is in use for as long as its screen is shown. What its units run
+        // is no use of it.
+        let _held = match self {
+            Self::Prepare | Self::Run | Self::Kernel | Self::Draw => None,
+            Self::Stop => {
+                system.sleep().wake().map_err(|why| why.to_string())?;
+                None
+            }
+            _ => system.sleep().hold().ok(),
+        };
         match self {
             Self::SetUp => Unit::Setup.start(system),
             Self::Start => Self::start(system, &places),

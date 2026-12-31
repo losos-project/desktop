@@ -66,6 +66,7 @@ builtins.replaceStrings
   ]
   (
     builtins.readFile ./connection.sh
+    + builtins.readFile ./slim.sh
     + builtins.readFile ./setup.sh
     + builtins.readFile ./pixel.sh
     + builtins.readFile ./apps.sh

@@ -1,0 +1,16 @@
+[package]
+name = "losos-guest-sleep"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# How a system sleeps and is woken, which its app support knows too.
+app-support-common = { path = "../app-support-common" }
+# Hands the lock that keeps a system awake to the program that uses it.
+rustix = { version = "1.1", features = ["fs"] }
+
+[package.metadata.losos]
+std = "It starts programs and reads files."
+
+[lints]
+workspace = true

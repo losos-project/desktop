@@ -92,8 +92,28 @@ allow Screen Recording and Accessibility for it.
 Once the server answers on port 7180, the setup says macOS is ready, and
 `app-windows` lists macOS's apps (see [App windows](app-windows.md)).
 
+## A slim macOS
+
+The first thing `install` does in a new macOS is to run
+`src/app-windows/server/slim.sh`. macOS starts only from a system volume that
+is as Apple signed it, so nothing can be taken out of macOS, and the versions
+that others have cut down need that protection switched off. LosOS keeps
+Apple's own, and switches off what works in the background for nobody:
+
+- Spotlight's index, Time Machine and the file that hibernation would write,
+- Siri, suggestions and Apple Intelligence, and the search for faces and
+  objects in photos,
+- widgets, Tips, Screen Time, Find My, Apple's advertising and its reports.
+
+Spotlight then finds no files, and Siri does not answer. Apple's updates,
+XProtect, the App Store, iCloud and the apps stay. `launchctl enable`, with
+the names in the script, and `sudo mdutil -a -i on` turn things on again.
+
+A macOS that was set up before this keeps everything it has.
+
 ## Every time after
 
+macOS [stops](guest-sleep.md) when nobody has used it for five minutes.
 `macos-app-support` starts the container if it has stopped, waits for the
 server, and runs `app-windows show`. Each macOS app's entry runs
 `macos-app-support open ID`, which does the same and then starts the app.
@@ -177,8 +197,8 @@ screen for it.
 
 **Show screen**, or `puredarwin show`, opens PureDarwin's own desktop in a
 window, where it asks the first time to choose a password for its account,
-`user`. Nobody needs it to use the apps. Closing it leaves PureDarwin running. Shut it down with
-**Stop**, with `puredarwin stop`, or by logging out. It reaches the network
+`user`. Nobody needs it to use the apps. Closing it leaves PureDarwin running, until it
+[falls asleep](guest-sleep.md). Shut it down with **Stop**, with `puredarwin stop`, or by logging out. It reaches the network
 through [passt](https://passt.top/), and nothing reaches it. It does not reach
 the services this PC keeps to itself on 127.0.0.1, such as the assistant's
 model; only its DNS questions go to the PC's own resolver. A service that

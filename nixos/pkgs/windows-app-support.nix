@@ -24,6 +24,7 @@
   app-windows,
   losos-app-support,
   losos-container-close,
+  losos-guest-sleep,
   windows-app-server,
   windows-card-guest,
   writeShellApplication,
@@ -103,11 +104,14 @@ let
       keep
       losos-app-support
       losos-container-close
+      losos-guest-sleep
       podman
       podman-compose
     ];
     text = ''
       if ! [[ ''${1:-} =~ ^(status|stop|screen)$ ]]; then
+        # Podman runs nothing in a container that sleeps.
+        losos-guest-sleep wake windows || true
         # Before anything that may start its container, in this order.
         windows-app-support-keep if-answered
         losos-container-close windows-app-support Windows || true
@@ -131,6 +135,8 @@ let
       # It answers, whether or not a setup was there to see it.
       windows-app-support-keep || true
       [ $# -gt 0 ] || set -- show
+      # A file takes as long as it takes, with no window to keep it awake.
+      [ "$1" != send ] || exec losos-guest-sleep using windows ${client} "$@"
       exec ${client} "$@"
     '';
   };

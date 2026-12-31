@@ -16,6 +16,7 @@
   gawk,
   libnotify,
   losos-draws-with-card,
+  losos-guest-sleep,
   passt,
   puredarwin-apps,
   puredarwin-predeploy,
@@ -42,6 +43,7 @@ writeShellApplication {
     gawk
     libnotify
     losos-draws-with-card
+    losos-guest-sleep
     # Its network, which QEMU starts by name.
     passt
     puredarwin-apps
