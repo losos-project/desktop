@@ -19,9 +19,12 @@ pub enum Part {
     Overrides,
     /// The network, X server, devices and names of `losos-app-machine`.
     Launcher,
+    /// For Ubuntu's and Fedora's apps, all that LosOS has around them.
+    Systems,
 }
 
 impl Part {
+    /// Those of a Flatpak.
     pub const fn all() -> [Self; 4] {
         [
             Self::Allocator,
@@ -37,6 +40,7 @@ impl Part {
             Self::SystemCalls => "system calls",
             Self::Overrides => "overrides",
             Self::Launcher => "launcher",
+            Self::Systems => "linux systems",
         }
     }
 

@@ -1,7 +1,8 @@
 //! Opens apps from Flathub on stock Flatpak and on LosOS's, in CI
 //! (docs/app-trial.md). `plan` divides the most popular apps over jobs, `try`
-//! opens one job's, and `report` puts the results together. `session` and
-//! `watch` are what `try` starts as a test account.
+//! opens one job's, and `report` puts the results together. `packages` and
+//! `system` do the same for Ubuntu's and Fedora's apps
+//! (docs/linux-app-trial.md). `session` and `watch` are what both start.
 
 mod account;
 mod app;
@@ -17,6 +18,7 @@ mod screen;
 mod seen;
 mod session;
 mod store;
+mod system;
 mod trial;
 mod way;
 
@@ -39,8 +41,16 @@ impl Task {
                 let stage = trial::Stage::set(Path::new(kit), Path::new(work), Path::new(out))?;
                 stage.open_all(apps, accounts.parse()?)
             }
-            ["session", app, out] => Err(session::Session::start(app, out)),
-            ["watch", app, out] => session::Watch::over(app, out),
+            ["session", out, app @ ..] => Err(session::Session::start(out, app)),
+            ["watch", out, app @ ..] => session::Watch::over(out, app),
+            ["packages", lists, makers, count, each, named @ ..] => {
+                let choice = system::Choice::read(Path::new(lists), Path::new(makers))?;
+                choice.divide(count.parse()?, each.parse()?, named)
+            }
+            ["system", name, kit, out, packages @ ..] if !packages.is_empty() => {
+                let machine = system::Machine::of(system::System::named(name)?, Path::new(kit))?;
+                system::Stage::set(machine, Path::new(out))?.open_all(packages)
+            }
             ["cause", results, out, tried @ ..] => cause::Cause::pick(Path::new(results), tried)?
                 .map_or(Ok(()), |cause| cause.write(Path::new(out))),
             ["report", results, out] => {
@@ -48,6 +58,8 @@ impl Task {
             }
             _ => Err("usage: app-trial plan POPULAR COUNT JOBS\n\
                  \x20      app-trial try KIT WORK ACCOUNTS OUT APP...\n\
+                 \x20      app-trial packages LISTS MAKERS COUNT EACH [NAMED...]\n\
+                 \x20      app-trial system ubuntu|fedora KIT OUT PACKAGE...\n\
                  \x20      app-trial report RESULTS OUT\n\
                  \x20      app-trial cause RESULTS.JSON OUT TRIED..."
                 .into()),

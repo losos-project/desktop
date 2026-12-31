@@ -1,0 +1,19 @@
+# Packages that people download from an app's maker, by name and address.
+# Each address is the maker's own for the newest version.
+ubuntu google-chrome-stable https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+ubuntu code https://update.code.visualstudio.com/latest/linux-deb-x64/stable
+ubuntu discord https://discord.com/api/download?platform=linux&format=deb
+ubuntu steam https://cdn.fastly.steamstatic.com/client/installer/steam.deb
+ubuntu zoom https://zoom.us/client/latest/zoom_amd64.deb
+ubuntu onlyoffice-desktopeditors https://download.onlyoffice.com/install/desktop/editors/linux/onlyoffice-desktopeditors_amd64.deb
+ubuntu 1password https://downloads.1password.com/linux/debian/amd64/stable/1password-latest.deb
+ubuntu teamviewer https://download.teamviewer.com/download/linux/teamviewer_amd64.deb
+ubuntu proton-mail https://proton.me/download/mail/linux/ProtonMail-desktop-beta.deb
+fedora google-chrome-stable https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm
+fedora code https://update.code.visualstudio.com/latest/linux-rpm-x64/stable
+fedora discord https://discord.com/api/download?platform=linux&format=rpm
+fedora zoom https://zoom.us/client/latest/zoom_x86_64.rpm
+fedora onlyoffice-desktopeditors https://download.onlyoffice.com/install/desktop/editors/linux/onlyoffice-desktopeditors.x86_64.rpm
+fedora 1password https://downloads.1password.com/linux/rpm/stable/x86_64/1password-latest.rpm
+fedora teamviewer https://download.teamviewer.com/download/linux/teamviewer.x86_64.rpm
+fedora proton-mail https://proton.me/download/mail/linux/ProtonMail-desktop-beta.rpm

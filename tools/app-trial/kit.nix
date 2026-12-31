@@ -25,33 +25,14 @@ let
     makeWrapper $program $out/libexec/flatpak-for-portal --set LOSOS_APP_MACHINE_TOOLS ${stockTools}/bin --add-flags portal
   '';
 
-  desktop = pkgs.buildEnv {
-    name = "app-trial-desktop";
-    # util-linux for setpriv: an account can't reach what root has installed.
-    paths = with pkgs; [
-      dbus
-      gnome-keyring
-      grim
-      sway-unwrapped
-      xdg-desktop-portal
-      xdg-desktop-portal-gtk
-      xwayland
-      util-linux
-    ];
-    pathsToLink = [
-      "/bin"
-      "/share"
-    ];
-  };
+  desktop = import ./desktop.nix pkgs;
 in
 pkgs.linkFarm "app-trial-kit" {
   inherit stock;
+  inherit (desktop) bin share "dbus-1/session.conf";
   patched = pkgs.flatpak;
   launcher = launcher.flatpak;
   launcher-stock = launcherOverStock;
-  bin = "${desktop}/bin";
-  share = "${desktop}/share";
-  "dbus-1/session.conf" = "${pkgs.dbus}/share/dbus-1/session.conf";
   "config/overrides/global" = sandbox.environment.etc."flatpak/overrides/global".source;
   "config/overrides/flathub" =
     "${import ../../nixos/pkgs/flatpak/exceptions.nix { inherit pkgs; }}/flathub";

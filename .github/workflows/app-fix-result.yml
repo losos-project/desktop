@@ -1,0 +1,53 @@
+# Writes on the pull request of a coding agent's fix (app-fixes.yml) which of
+# the apps open with it. The workflows that open apps call this on such a
+# branch, with what they found as `opened.json` in the artifact `report`.
+#
+# This job can write to pull requests. It runs nothing of the branch's, and
+# reads from the results only whether each app opened.
+name: app-fix-result
+
+on:
+  workflow_call:
+    inputs:
+      apps: { type: string, required: true, description: "The IDs of the apps, with spaces between them" }
+
+permissions: {}
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  tell:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Set up the container
+        run: tools/ci-setup gh jq
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: report, path: report }
+      - name: Write it on the pull request
+        env:
+          APPS: ${{ inputs.apps }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          read -ra apps <<< "$APPS"
+          jq --raw-output --arg run "$RUN_URL" '.apps as $now
+            | [$ARGS.positional[] | {id: ., works: $now[.].works}]
+            | "### \([.[] | select(.works)] | length) of \(length) apps open with this change",
+              "", "[This run](\($run)) opened them on this branch.", "",
+              (.[] | "- `\(.id)`: \(if .works then "opens" elif .works == false then "still doesn\u0027t open" else "opened nowhere this time, without LosOS neither" end)")' \
+            --args "${apps[@]}" < report/opened.json | tee comment.md
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body-file comment.md; fi
