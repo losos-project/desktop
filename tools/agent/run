@@ -22,12 +22,13 @@
 #
 # The key is a token that `sign-in` gets.
 #
-# For tools/agent/design-review, whose agent has nothing to keep secret:
-# - AGENT_KEYLESS asks the free models as anybody can, so nobody signs in. They
-#   go round until none of them gets on with the task.
-# - AGENT_OWN_MODEL is a folder with a model that runs here (own-model/fetch).
-#   It is asked when the others left the file AGENT_DONE missing.
+# - AGENT_OWN_MODEL is a folder for a model that runs here. It is asked when the
+#   others gave no answer, or left the file AGENT_DONE missing, and fetched for
+#   that if the folder is empty (own-model/fetch).
 # - AGENT_BUDGET is how many minutes all of them have together.
+# - AGENT_KEYLESS asks the free models as anybody can, so nobody signs in. They
+#   go round until none of them gets on with the task. For
+#   tools/agent/design-review, whose agent has nothing to keep secret.
 #
 # AGENT_DESK is a folder to show the agent as /desk, for tools/agent/design-review:
 # a socket, and the program `desk` that asks there.
@@ -176,6 +177,7 @@ while [ -n "$went_on" ]; do
   [ -n "${AGENT_KEYLESS:-}" ] || break
 done
 if [ -z "$answered" ] && [ -n "$own" ] && [ ! -e "${AGENT_DONE:-}" ]; then
+  [ -n "$(ls -A "$own")" ] || "$here/own-model/fetch" "$own"
   "$here/own-model/start" "$name-model" "$name" "$(outside "$own")"
   hosts+=(--add-host "model:$(address "$name-model")")
   try own/qwen4 || true

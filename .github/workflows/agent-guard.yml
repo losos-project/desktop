@@ -9,6 +9,7 @@ on:
       - tools/agent/**
       - tools/agent-guard/**
       - .github/workflows/agent-guard.yml
+      - .github/workflows/merge-conflicts.yml
       - .github/workflows/agent.yml
   push:
     branches: [main]
@@ -48,3 +49,5 @@ jobs:
           OPENCODE=$(tools/agent/opencode "$RUNNER_TEMP")
           export OPENCODE
           tools/agent/test
+      - name: Merge a branch with conflicts
+        run: tools/agent/merge/test

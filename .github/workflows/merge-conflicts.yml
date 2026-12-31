@@ -1,0 +1,164 @@
+# Resolves merge conflicts of pull requests, here and in the project's other
+# repositories (docs/ci-agents.md, "Merge conflicts").
+#
+# Once an hour it takes the oldest pull request that is in conflict with its
+# main branch (tools/agent/merge/pick). A program merges the lock files, and
+# OpenCode resolves the rest in agent.yml, as every agent here works. When its
+# free models are at their limits, a model on the runner itself does it.
+#
+# Desktop's main takes no merge commits. There the pull request comes again as
+# a new one, with the same commits on top of main, and once that is merged the
+# old one is closed here. Elsewhere the pull request's branch gets a merge
+# commit. A person reads either before it is merged.
+#
+# Needs the actions secret OPENCODE_CID. The repository variable
+# MERGE_CONFLICTS set to `off` stops it.
+#
+# MERGE_TOKEN is a fine-grained token with Contents, Pull requests and
+# Workflows write on the project's repositories. Without it only desktop's own
+# pull requests are taken, and CI does not start on the results: GitHub starts
+# nothing for what a job pushes with its own token.
+name: merge-conflicts
+
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+
+# Each job asks for what it needs itself.
+permissions: {}
+
+concurrency:
+  group: merge-conflicts
+  cancel-in-progress: false
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  pick:
+    if: vars.MERGE_CONFLICTS != 'off' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      # To close what was replaced.
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.pick.outputs.pr }}
+      repository: ${{ steps.pick.outputs.repository }}
+      branch: ${{ steps.pick.outputs.branch }}
+      sha: ${{ steps.pick.outputs.sha }}
+      main: ${{ steps.pick.outputs.main }}
+      new-branch: ${{ steps.pick.outputs.new-branch }}
+      mark: ${{ steps.pick.outputs.mark }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup gh jq
+      - name: Close what was replaced
+        run: tools/agent/merge/close-replaced
+      - name: Pick a pull request
+        id: pick
+        env:
+          OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+          HAS_TOKEN: ${{ secrets.MERGE_TOKEN != '' }}
+          OTHERS: derisk mcsapi flatkvm common
+        run: |
+          set -euo pipefail
+          if [ -z "$OPENCODE_CID" ]; then
+            echo "::notice::OPENCODE_CID is not set in the repository's actions secrets"
+            exit 0
+          fi
+          repositories=("$GH_REPO")
+          if [ "$HAS_TOKEN" = true ]; then
+            for other in $OTHERS; do repositories+=("$GITHUB_REPOSITORY_OWNER/$other"); done
+          else
+            echo "::notice::MERGE_TOKEN is not set, so only this repository's pull requests are looked at"
+          fi
+          env -u OPENCODE_CID tools/agent/merge/pick "${repositories[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pick.outputs.pr != ''
+        with: { name: agent-task, path: task, retention-days: 14 }
+
+  merge:
+    needs: pick
+    if: needs.pick.outputs.pr != ''
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      pull-requests: write
+    uses: ./.github/workflows/agent.yml
+    with:
+      repository: ${{ needs.pick.outputs.repository }}
+      branch: ${{ needs.pick.outputs.branch }}
+      sha: ${{ needs.pick.outputs.sha }}
+      main: ${{ needs.pick.outputs.main }}
+      pr: ${{ needs.pick.outputs.pr }}
+      own-model: true
+      text-name: the pull request's title and description
+      message: Merge the main branch
+      new-branch: ${{ needs.pick.outputs.new-branch }}
+      new-body: >-
+        This is #${{ needs.pick.outputs.pr }} again, on top of the newest main.
+        Its conflicts were resolved in
+        [this run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}),
+        and nobody has read that yet. #${{ needs.pick.outputs.pr }} is closed once this is merged.
+    secrets:
+      OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+      PUSH_TOKEN: ${{ secrets.MERGE_TOKEN }}
+
+  # Not when every model was at its limit: then the next run tries again.
+  report:
+    needs: [pick, merge]
+    if: ${{ !cancelled() && (needs.merge.outputs.model != '' || needs.merge.outputs.refused != '' || needs.merge.outputs.conflicts == 'done') }}
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.MERGE_TOKEN || github.token }}
+      GH_REPO: ${{ needs.pick.outputs.repository }}
+      PR: ${{ needs.pick.outputs.pr }}
+      MODEL: ${{ needs.merge.outputs.model }}
+      FILES: ${{ needs.merge.outputs.files }}
+      LOST: ${{ needs.merge.outputs.lost }}
+      SHA: ${{ needs.merge.outputs.sha }}
+      NEW_PR: ${{ needs.merge.outputs.new-pr }}
+      HELD: ${{ needs.merge.outputs.held }}
+      REFUSED: ${{ needs.merge.outputs.refused }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # So that the same commit isn't tried twice.
+      - name: Mark the attempt
+        run: echo "$PR" > tried
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.pick.outputs.mark }}
+          path: tried
+          retention-days: 90
+          overwrite: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # agent.yml says itself what it refused.
+      - name: Say on the pull request what happened
+        if: needs.merge.outputs.refused == ''
+        run: |
+          nix profile add nixpkgs#gh
+          tools/agent/merge/report > report.md
+          gh pr comment "${NEW_PR:-$PR}" --body-file report.md
+          if [ -n "$NEW_PR" ]; then
+            gh pr comment "$PR" --body "This was in conflict with the main branch. #$NEW_PR has the same commits on top of it. This one is closed once that is merged."
+          fi

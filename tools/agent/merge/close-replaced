@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Close the pull requests whose replacement is merged. `pick` calls a
+# replacement's branch `conflict/NUMBER-COMMIT`. Needs gh, with GH_TOKEN and
+# GH_REPO, and jq.
+set -euo pipefail
+
+gh api "repos/$GH_REPO/pulls?state=closed&sort=updated&direction=desc&per_page=100" |
+  jq -r '.[] | select(.merged_at and .head.repo.full_name == env.GH_REPO)
+    | (.head.ref | capture("^conflict/(?<old>[0-9]+)-(?<sha>[0-9a-f]{12})$")) as $of | "\($of.old) \($of.sha) \(.number)"' |
+  while read -r old sha new; do
+    now=$(gh api "repos/$GH_REPO/pulls/$old" --jq '"\(.state) \(.head.sha[:12])"')
+    # Not if someone has worked on it since.
+    [ "$now" = "open $sha" ] || continue
+    gh pr comment "$old" --body "#$new has the same commits, and is merged."
+    gh api -X PATCH "repos/$GH_REPO/pulls/$old" -f state=closed > /dev/null
+    echo "#$old is closed, as #$new is merged"
+  done
