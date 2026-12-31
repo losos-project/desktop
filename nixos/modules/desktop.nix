@@ -48,7 +48,7 @@
 
   # Locking on idle and before sleep is derisk's: it runs swayidle, which
   # holds logind's sleep delay inhibitor until derisk says its lock screen
-  # is up (derisk's README, "Idle"). A system oneshot running `loginctl
+  # is up (docs/derisk-lock-and-login.md). A system oneshot running `loginctl
   # lock-sessions` Before=sleep.target could not do that, since logind's
   # Lock signal returns before anything is drawn.
 

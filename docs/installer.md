@@ -150,6 +150,36 @@ with the `losos.install` condition it needed in `disk.nix`. When nixpkgs
 reaches v261, the installer should be compared against `systemd-sysinstall`
 again.
 
+## The pages derisk draws
+
+`derisk installer` and [`derisk setup`](first-boot.md) run on the bare seat like
+the login screen, as root:
+
+```console
+$ derisk setup [--force] [--dry-run] [--size WxH]
+$ derisk installer [--size WxH] -- <backend command...>
+```
+
+`derisk setup --dry-run --force` walks through its pages without saving.
+
+derisk draws the installer's pages and joins networks. The disk work is done by
+the command after `--`, which speaks JSON lines
+(`crates/derisk-install/src/install.rs` in derisk). It says hello with the
+system's name and source, lists disks, installs one with its steps and output,
+and reboots. Where the backend says it can, the Disk page takes several disks
+for one system.
+
+Both share the Network page: wired ports and Wi-Fi through NetworkManager, with
+`nmcli` (`crates/derisk-install/src/network.rs`). Setup saves a network it joins.
+The live installer keeps it only until it reboots.
+
+A page's words are beside a picture that changes from page to page, and during
+the installation it follows the work. The pictures come in six looks
+(`crates/derisk-scene`), and `DERISK_LOOK` chooses one by its name on any day:
+`open-water` (the default), `upriver`, `taken-apart`, `one-day`, `redacted` and
+`fish-ladder`. The controls are mcsapi's (`mcsapi-components-gpui`), in colours
+that fit each page's ground.
+
 ## The Store's catalogue
 
 [The Store](store.md) shows what Flathub's catalogue says, and used to be
