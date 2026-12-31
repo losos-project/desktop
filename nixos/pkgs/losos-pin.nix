@@ -3,7 +3,7 @@
 # value here in a pull request when it tags a release; the hashes are the
 # client's sparse fetch, its vendored crates and the box's sparse fetch.
 {
-  rev = "328d24a80597a7ee3e1940143ea0a9fca3599e57";
+  rev = "cd766a7b857217bc08c4c65ebcd6a1d48fad06db";
   # The release, or the release this commit follows and the commit's date.
   version = "0.9.1";
   # What `losos --version` says: the tag, or the newest tag before it.
