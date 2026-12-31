@@ -20,7 +20,7 @@
     ./desktop.nix
     ./kms.nix
     ./assistant.nix
-    ./skydive.nix
+    ./enhanced-assistance.nix
     ./danube.nix
     ./adblock.nix
     # flatpak.nix is not here: its apps take KVM, which only a PC's image

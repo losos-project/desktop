@@ -4,7 +4,7 @@
 # do the picker may not either, and it draws on the CPU here as it does in the
 # portal machine (guest/portal.nix).
 #
-# cage stands in for a seat and a login, as in skydive.nix.
+# cage stands in for a seat and a login, as in enhanced-assistance.nix.
 { lib, ... }:
 
 {
@@ -71,9 +71,9 @@
   testScript = ''
     DERISK = "XDG_RUNTIME_DIR=/run/user/1000 runuser -u alice -- derisk send"
 
-    # As in skydive.nix: cage can start before udev has given the display to
-    # the seat, so it is started again after that, and the tree names the top
-    # bar once derisk has drawn it.
+    # As in enhanced-assistance.nix: cage can start before udev has given
+    # the display to the seat, so it is started again after that, and the tree
+    # names the top bar once derisk has drawn it.
     machine.wait_for_unit("multi-user.target")
     machine.succeed("udevadm settle")
     machine.succeed("systemctl restart cage-tty1.service")

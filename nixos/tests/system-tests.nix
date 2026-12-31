@@ -1,5 +1,5 @@
 # The VM tests of the desktop's own parts (administration, sound, power, the terminal,
-# Skydive and the network's privacy), for ./default.nix.
+# Enhanced Assistance and the network's privacy), for ./default.nix.
 { pkgs, common }:
 
 let
@@ -39,7 +39,7 @@ in
   stay-awake = run ./stay-awake.nix;
   # derisk's picker of an area opens without a graphics card.
   portal-picker = run ./portal-picker.nix;
-  # Skydive in a derisk session: typed and spoken requests, Stop in
-  # the middle of one, and guide mode refusing input (skydive.nix).
-  skydive = run ./skydive.nix;
+  # Enhanced Assistance in a derisk session: typed and spoken requests, Stop in
+  # the middle of one, and guide mode refusing input (enhanced-assistance.nix).
+  enhanced-assistance = run ./enhanced-assistance.nix;
 }

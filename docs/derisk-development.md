@@ -85,7 +85,7 @@ but the workspace at the root:
 | `derisk-terminal-clipboard` | smithay-clipboard, which the Terminal copies and pastes with, kept safe to use after the event loop ends. |
 | `derisk-terminal-gl` | OpenGL for the Terminal: its window's context, and drawing the rectangles and glyphs it is handed. |
 | `derisk-agent`, `derisk-agent-core`, `derisk-agent-preview` | [The Agent](agent.md): the `derisk-agent` binary and its window, what it does without one, and the previews of the apps it builds. |
-| `derisk-agent-skydive` | Skydive's side of the Agent: a local model that sees the desktop, hears the person and acts for them. |
+| `derisk-agent-enhanced-assistance` | Enhanced Assistance's side of the Agent: a local model that sees the desktop, hears the person and acts for them. |
 | `derisk-index` | The file index the palette searches files' text in: the `derisk-index` user service and the session's client. |
 | `derisk-redact` | Finds passwords, keys, card numbers and other secrets in a screenshot and blacks them out: OCR, patterns and the desktop's own hints. |
 | `derisk-faces` | Counts the faces in front of the camera for the privacy display: libfacedetection over low-resolution V4L2 frames, kept in memory. The `derisk-faces` binary is the camera side. |
@@ -98,7 +98,7 @@ but the workspace at the root:
 | `derisk-bar` | What the top bar shows, as the session sends it to the GPUI bar. |
 | `derisk-installer`, `derisk-setup` | The installer's and first-boot setup's pages, choices and commands, with nothing drawn. |
 | `derisk-report` | A problem report's state and the reporter's protocol. |
-| `derisk-skydive` | What [Skydive](skydive.md) draws over the screen. |
+| `derisk-enhanced-assistance` | What [Enhanced Assistance](enhanced-assistance.md) draws over the screen. |
 | `derisk-motion` | Easing curves, and the timelines of the startup animation and the login screen. |
 | `derisk-flatpak` | How flatpak is set up on the computer: its remotes, folders and architecture. |
 | `derisk-time`, `derisk-nearest` | A clock with time zones, and conversion between kinds of number. |

@@ -93,8 +93,8 @@ code as root or write root's files. Root itself is never asked.
 
 These services need root, or a capability only root starts with. The image's
 other services run as accounts of their own, such as the ad blocker, the lender
-of security keys, the update source, Skydive's speech recognition and
-`losos-system` itself.
+of security keys, the update source, Enhanced Assistance's speech recognition
+and `losos-system` itself.
 
 | Services | Why |
 | --- | --- |
