@@ -30,7 +30,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  # A run of all apps takes days, and the weekly one waits for it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
 # another nixpkgs built, as this flake's programs are.
@@ -80,7 +81,8 @@ jobs:
         with:
           name: kit
           path: kit/
-          retention-days: 3
+          # As long as the last job of a run of all apps may have to wait.
+          retention-days: 14
 
   apps:
     name: apps ${{ matrix.number }}
