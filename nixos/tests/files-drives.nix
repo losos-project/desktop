@@ -129,6 +129,19 @@
         machine.fail("su alice -c 'losos-files open ../vdb1'")
         machine.fail("mountpoint -q /run/media/alice/Archive")
 
+    with subtest("one that cannot be read leaves the machine and is offered again"):
+        # Its table of block groups, without which nothing mounts it.
+        table = "dd bs=1k count=4 conv=notrunc,fsync"
+        machine.succeed(
+            f"{table} if=/dev/vdb2 skip=2 of=/tmp/table",
+            f"{table} if=/dev/zero of=/dev/vdb2 seek=2",
+        )
+        said = machine.fail("su alice -c 'losos-files open vdb2' 2>&1")
+        assert "Archive cannot be read" in said, said
+        machine.fail("test -e /run/losos-files-drives/vdb2")
+        assert "vdb2" in [drive[0] for drive in drives()]
+        machine.succeed(f"{table} if=/tmp/table of=/dev/vdb2 seek=2")
+
     with subtest("both open in the files machine, and not on the host"):
         for name, device in (("Windows", "vdb1"), ("Archive", "vdb2")):
             folder = machine.succeed(f"su alice -c 'losos-files open {device}'").strip()
