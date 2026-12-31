@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Push a merge whose conflicts are resolved in the index (.github/workflows/agent.yml).
+#
+#   tools/agent/merge/push REPOSITORY
+#
+# With NEW_BRANCH the pull request PR comes again as a new one from there, with
+# its commits on top of main, and stays as it is. Its description gets
+# NEW_BODY at the end. Without, BRANCH gets a merge commit. Needs gh, with
+# GH_TOKEN and GH_REPO. Nothing of the branch is written to the disk.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+end=$(< /proc/sys/kernel/random/uuid)
+merge=$(git -C "$1" rev-parse HEAD)
+{ echo "lost<<$end"; "$here/lost" "$1" "$merge"; echo "$end"; } >> "$GITHUB_OUTPUT"
+
+gh auth setup-git
+git -C "$1" remote set-url origin "$GITHUB_SERVER_URL/$GH_REPO"
+if [ -n "$NEW_BRANCH" ]; then
+  commit=$("$here/land" "$1" replay)
+else
+  commit=$("$here/land" "$1" merge "Merge the main branch into $BRANCH")
+fi
+# Without force: a branch that has moved keeps its commits.
+git -C "$1" push origin "$commit:refs/heads/${NEW_BRANCH:-$BRANCH}" || {
+  echo "::error::The branch could not be pushed. It has moved, or the merge changes a workflow, which takes the actions secret MERGE_TOKEN."
+  exit 1
+}
+echo "sha=$commit" >> "$GITHUB_OUTPUT"
+[ -n "$NEW_BRANCH" ] || exit 0
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+gh pr view "$PR" --json title,body,baseRefName > "$work/pull.json"
+{ jq -r .body "$work/pull.json"; printf '\n\n%s\n' "$NEW_BODY"; } > "$work/body.md"
+new=$(gh pr create --head "$NEW_BRANCH" --base "$(jq -r .baseRefName "$work/pull.json")" \
+  --title "$(jq -r .title "$work/pull.json")" --body-file "$work/body.md") || {
+  echo "::error::The result is on the branch $NEW_BRANCH, but no pull request could be opened. If GitHub Actions may not open one, turn that on under Settings > Actions > General > Workflow permissions."
+  exit 1
+}
+echo "new-pr=${new##*/}" >> "$GITHUB_OUTPUT"

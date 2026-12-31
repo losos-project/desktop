@@ -11,6 +11,7 @@ pub struct Patch {
     changes: Vec<Change>,
     text: String,
     only: Vec<String>,
+    merging: Option<Vec<String>>,
 }
 
 /// More than a person reads with care.
@@ -30,6 +31,7 @@ impl Patch {
             changes: staged.changes()?,
             text: staged.text()?,
             only: Vec::new(),
+            merging: None,
         })
     }
 
@@ -40,6 +42,14 @@ impl Patch {
     pub fn within(self, only: &[&str]) -> Self {
         let only = only.iter().map(|&folder| folder.to_owned()).collect();
         Self { only, ..self }
+    }
+
+    /// The same, for the end of a merge, where `Merge` looked at these files
+    /// itself.
+    #[must_use]
+    pub fn merging(self, looked_at: Vec<String>) -> Self {
+        let merging = Some(looked_at);
+        Self { merging, ..self }
     }
 
     /// The paths it touches, one per line, or why a person has to do this.
@@ -80,7 +90,9 @@ impl Patch {
         if folder.is_none() && !self.only.is_empty() {
             return Some(format!("`{path}` is not what the task is about"));
         }
+        let looked_at = self.merging.iter().flatten().any(|file| file == path);
         if let Some(place) = Place::of(path)
+            && !looked_at
             && folder.is_none_or(|folder| Place::of(folder).is_none())
         {
             return Some(format!("`{path}` is {}", place.name()));

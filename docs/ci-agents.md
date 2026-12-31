@@ -1,6 +1,6 @@
 # Coding agents in CI
 
-Three workflows let [OpenCode](https://opencode.ai) work on this repository:
+Four workflows let [OpenCode](https://opencode.ai) work on this repository:
 
 - `opencode-autofix.yml` makes a pull request's branch match its description.
 - `ci-autofix.yml` fixes a branch whose `ci` run failed.
@@ -9,20 +9,26 @@ Three workflows let [OpenCode](https://opencode.ai) work on this repository:
   [Android's](android-app-trial.md), [Ubuntu's and
   Fedora's](linux-app-trial.md), and [Windows' and
   macOS's](guest-app-trial.md) apps.
+- `merge-conflicts.yml` resolves the conflicts of a pull request with the main
+  branch, [here and in the project's other repositories](#merge-conflicts).
 
-A fourth, `design-review.yml`, lets it [use the desktop and rate
+A fifth, `design-review.yml`, lets it [use the desktop and rate
 it](design-review.md). That agent changes nothing, so it doesn't go through
 `agent.yml`, but it runs in the same container.
 
-The first two run ten times a day at most, and `app-fixes.yml` once for
-each of Flathub, Android, Ubuntu with Fedora, Windows and macOS. None of the
-four does anything without the `OPENCODE_CID` actions secret. The repository
-variable `APP_FIXES` set to `off` stops `app-fixes.yml`.
+The first two and `merge-conflicts.yml` run ten times a day at most, and
+`app-fixes.yml` once for each of Flathub, Android, Ubuntu with Fedora, Windows
+and macOS. Only `design-review.yml` does anything without the `OPENCODE_CID`
+actions secret. The repository variable `APP_FIXES` set to `off` stops
+`app-fixes.yml`, and `MERGE_CONFLICTS` set to `off` stops
+`merge-conflicts.yml`.
 
 The agents use OpenCode's free models only. `tools/agent/run` lists them. When
 one refuses or reaches its limit, the next one goes on with the same task. When
 all have, no agent works until the limits reset. The run says so in a warning
-and does not fail.
+and does not fail. `merge-conflicts.yml` then asks a model that runs on the
+runner itself (`tools/agent/own-model`). It has no limit and needs no key, but
+takes up to an hour and a half.
 
 OpenCode offers its free models to its own program only, so another agent can't
 take its place here. The first two models on the list keep nothing. The makers
@@ -107,6 +113,44 @@ Before an accepted patch is pushed, auto-merge is turned off for that pull
 request. Turn it on again after reading the commit. GitHub starts no CI for a
 push by a workflow, so close and reopen the pull request, or push to it, to
 have the commit tested.
+
+## Merge conflicts
+
+Once an hour `merge-conflicts.yml` takes the oldest pull request that is in
+conflict with its main branch. `tools/agent/merge/pick` leaves out drafts,
+forks, pull requests of people who can't push here, and commits that were tried
+before.
+
+1. `merge/start` merges the main branch in. It merges `Cargo.lock` and
+   `flake.lock` itself, package by package and input by input. When both sides
+   moved a git dependency, the later revision stays.
+2. If anything else is in conflict, the agent gets the files with git's marks
+   in them.
+3. `agent-guard merge` checks what the agent made. No mark may be left. In what
+   only people change, such as CI, tests and sandbox rules, the agent may
+   choose between the lines of the two sides and write nothing of its own.
+   Everything outside the conflicts is checked as in any other patch.
+4. `merge/land` makes the commits.
+
+Desktop's main branch takes no merge commits, so a pull request here comes
+again as a new one. It has the same commits, authors and messages on top of
+main, and its branch is called `conflict/NUMBER-COMMIT`. The old pull request
+stays open until the new one is merged, and is closed by the next run. In the
+other repositories the pull request's own branch gets a merge commit. No branch
+is ever pushed with force.
+
+A comment names the model, the files that changed, and the lines that one side
+had added and that are gone. Read those first: a line that got lost in a merge
+is easy to miss.
+
+The other repositories need the actions secret `MERGE_TOKEN`: a fine-grained
+token of someone who can push there, with Contents, Pull requests and Workflows
+set to read and write. Only the job that pushes gets it, after the check, and
+the one that writes the comment. With it CI also starts on the result. Without
+it, close and reopen the pull request to start CI, and a pull request that
+changes a workflow can't be pushed.
+
+`tools/agent/merge/test` tries all of this but the agent.
 
 ## Trying it
 
