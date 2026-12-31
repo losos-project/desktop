@@ -56,6 +56,8 @@ jobs:
       CARGO_BUILD_JOBS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: losos-ci-cache ghcr.io/losos-project/desktop/nix-cache ../../flake.nix
+        shell: env -u LD_LIBRARY_PATH bash -e {0}
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - run: cargo fmt $PACKAGES --check
       - run: ../../tools/losos-rules --clippy $PACKAGES --all-targets --locked

@@ -73,6 +73,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Build the commands
         run: |
+          losos-ci-cache ghcr.io/losos-project/desktop/nix-cache flake.nix
           nix build --impure --out-link mirror .#losos-flatpak-mirror
           nix build --impure --out-link publish .#losos-flatpak-publish
       - name: Mirror, and on main sign and upload
