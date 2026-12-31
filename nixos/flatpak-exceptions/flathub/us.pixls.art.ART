@@ -1,0 +1,5 @@
+# Version 1.26.11 has mimalloc as a library and some C++ operators in its
+# program. Memory comes from the C library's `malloc` and goes back to
+# mimalloc, which crashes as the app starts.
+[Context]
+unset-environment=LD_PRELOAD;
