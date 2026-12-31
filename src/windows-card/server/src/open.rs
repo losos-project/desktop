@@ -54,14 +54,15 @@ impl Open {
     }
 
     /// An app that waits for a card that does not answer never opens, so
-    /// that is asked aside, and not for long. It is a process of its own, as
-    /// a driver that fails can end the one that it is in.
+    /// that is asked aside, and not for long: the first time after Windows is
+    /// set up takes ten seconds and more. It is a process of its own, as a
+    /// driver that fails can end the one that it is in.
     fn draws() -> io::Result<bool> {
         let mut draws = Command::new(std::env::current_exe()?)
             .arg("draws")
             .spawn()?;
         let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(10) {
+        while start.elapsed() < Duration::from_secs(40) {
             if let Some(status) = draws.try_wait()? {
                 return Ok(status.success());
             }

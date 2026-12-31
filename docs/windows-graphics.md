@@ -55,7 +55,7 @@ The app server starts an app through `windows-card-server.exe open`. That tries
 Direct3D once. If the card answers, the app is started so that it looks for its
 libraries in `C:\Windows\System32\losos-card` before `C:\Windows\System32`,
 and so does every program that it starts. 32-bit programs get
-theirs from `C:\Windows\SysWOW64\losos-card`. If the card does not answer in ten
+theirs from `C:\Windows\SysWOW64\losos-card`. If the card does not answer in 40
 seconds, or its driver crashes, the app starts as it always did and Windows
 draws it on the processor. A process of its own tries the card, so a crash
 there does not keep the app from starting.
