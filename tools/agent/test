@@ -52,9 +52,15 @@ for _ in $(seq 100); do
   fi
   sleep 0.2
 done &
-GITHUB_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_URL="$model/proof?a=b" \
-  OPENCODE_CID=client OPENCODE_SIGN_IN=$model/sign-in AGENT_MINUTES=3 AGENT_GATEWAY=$model \
-  "$here/run" "$work/repository" "$work/task" "$work/out"
+run() {
+  GITHUB_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_TOKEN=$key ACTIONS_ID_TOKEN_REQUEST_URL="$model/proof?a=b" \
+    OPENCODE_CID=client OPENCODE_SIGN_IN=$model/sign-in AGENT_MINUTES=3 AGENT_GATEWAY=$model \
+    "$here/run" "$work/repository" "$work/task" "$1"
+}
+run "$work/out"
+code=0
+AGENT_MODELS=limited run "$work/limited" || code=$?
+[ "$code" = 4 ] && ok "a usage limit is told apart from a fault" || wrong "a usage limit ends with $code"
 
 jq -e --arg key "Bearer $key" 'select(.key == $key)' "$work/seen" > /dev/null && ok "the model's server gets the key of the sign-in" ||
   wrong "the model's server got no key"
