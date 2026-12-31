@@ -107,7 +107,6 @@ jobs:
     steps:
       - *checkout
       - *setup-nix
-      - *serve-cache
       - name: Build the test machine
         run: nix build -L -o /tmp/driver .#checks.x86_64-linux.peripherals.driver
       - name: Time it three ways
