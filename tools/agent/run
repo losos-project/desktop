@@ -6,7 +6,10 @@
 #
 # REPOSITORY is a checkout without credentials, TASK a file of `agent-guard
 # task`. OUT gets `patch`, `answer.txt`, `model` and the agent's log. Exits 1
-# when no model answered, and 4 when that is OpenCode's usage limit.
+# when no model answered, and 4 when one would have but for a usage limit.
+#
+# The agent is OpenCode's own program, the only one that may use OpenCode's
+# free models. When one refuses, the next goes on from where it stopped.
 #
 # The agent runs in a container that has its copy and nothing else: no key, no
 # token, no privileges, and a network that leads to `relay` alone. Relay is a
@@ -24,8 +27,21 @@ here=$(dirname "$(realpath "$0")")
 repository=$(realpath "$1") task=$(realpath "$2")
 mkdir -p "$3"
 out=$(realpath "$3")
-: "${TINYCODE:?the path of the tinycode binary}"
+: "${OPENCODE:?the path of the opencode program}"
 export AGENT_GATEWAY=${AGENT_GATEWAY:-https://opencode.ai}
+
+# First the two whose providers keep nothing. The others may learn from what
+# they are sent, which is this repository and its logs, both public. Not here:
+# models that OpenCode offers for trials alone.
+models=${AGENT_MODELS:-deepseek-v4.1-flash-free hy4-flash-free big-pickle mimo-v2.6-flash-free flint-v1.1-free iceman-free}
+# Free for a limited time, all of them, so today's price counts.
+free=$(curl -fsS --retry 3 "$AGENT_GATEWAY/inference/v1/models" | jq -r --arg models "$models" '
+  ($models | split(" ")) as $names
+  | [.data[] | select([.cost | .. | .price? // empty] | length > 0 and all(. == 0)) | .id] as $free
+  | $names - ($names - $free) | join(" ")')
+[ -n "$free" ] || { echo "agent: none of these models is free today: $models" >&2; exit 1; }
+AGENT_FREE=$(sed -e 's/\./\\\\./g' -e 's/ /|/g' <<< "$free")
+export AGENT_FREE
 
 relay_image=caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 agent_image=buildpack-deps:noble-scm@sha256:d7b746095ec84f1113d5015af81d200d0cd383fa70b65417fb088f3e70f68377
@@ -43,7 +59,6 @@ clean() {
 trap clean EXIT
 cp -a "$repository" "$copy/work"
 mkdir "$copy/home"
-cp "$task" "$copy/task.txt"
 
 "$here/sign-in" "$key/token" &
 signing=$!
@@ -76,12 +91,12 @@ outside() {
   fi
   echo "$found${path#"$best"}"
 }
-caddyfile=$(outside "$here/Caddyfile") tinycode=$(outside "$TINYCODE") shared=$(outside "$copy") keys=$(outside "$key")
+caddyfile=$(outside "$here/Caddyfile") config=$(outside "$here/opencode.json") opencode=$(outside "$OPENCODE") shared=$(outside "$copy") keys=$(outside "$key")
 
 # Off the network that it shares with the agent, relay reaches the internet.
 docker network create --internal "$name" > /dev/null
 docker create --name "$name-relay" --cap-drop all --cap-add NET_BIND_SERVICE --read-only \
-  --tmpfs /data --tmpfs /config --env AGENT_GATEWAY \
+  --tmpfs /data --tmpfs /config --env AGENT_GATEWAY --env AGENT_FREE \
   --volume "$caddyfile:/etc/caddy/Caddyfile:ro" --volume "$keys:/key:ro" "$relay_image" > /dev/null
 docker network connect "$name" "$name-relay"
 docker start "$name-relay" > /dev/null
@@ -93,43 +108,47 @@ for _ in $(seq 50); do
   sleep 0.2
 done
 
-# Nothing of the job's environment is passed on. The binary asks for a loader
-# in the Nix store, so it is given to the image's.
+# Nothing of the job's environment is passed on. The session is one for all
+# models, so the next one sees what the one before it did.
 agent() {
   timeout --kill-after 10 "${AGENT_MINUTES:-40}m" docker run --rm --name "$name" --network "$name" --add-host "opencode.ai:$relay" \
     --user "$user" --cap-drop all --security-opt no-new-privileges --read-only --tmpfs /tmp \
     --pids-limit 512 --memory 4g --env HOME=/home/agent --workdir /work \
-    --env TINYCODE_BASE_URL=http://opencode.ai/inference/go/openai/v1 --env TINYCODE_PROVIDER=openai \
-    --env TINYCODE_API_KEY=none --env "TINYCODE_MODEL=$1" \
+    --env OPENCODE_API_KEY=none \
     --volume "$shared/home:/home/agent" --volume "$shared/work:/work" \
-    --volume "$shared/task.txt:/task.txt:ro" --volume "$tinycode:/usr/local/bin/tinycode:ro" \
-    "$agent_image" /lib64/ld-linux-x86-64.so.2 /usr/local/bin/tinycode run --auto --json --max-turns 48 --root /work --task-file /task.txt
+    --volume "$config:/etc/opencode/opencode.json:ro" --volume "$opencode:/usr/local/bin/opencode:ro" "$agent_image" \
+    opencode run --standalone --auto --format json --title task --session ses_task --model "opencode/$1" -- "$2" < /dev/null
 }
 
 # What it prints could hold commands for GitHub's runner (`::add-mask::`), so
 # it goes to files and not to the job's log.
-answered=
-for model in ${AGENT_MODELS:-glm-5.3-flash deepseek-v4.1-flash}; do
-  if agent "$model" > "$out/events.ndjson" 2> "$out/agent.log"; then
+answered='' limited=''
+text=$(cat "$task")
+: > "$out/agent.log"
+for model in $free; do
+  [ "$SECONDS" -lt 3600 ] || break # the job has two hours
+  if agent "$model" "$text" > "$out/events.ndjson" 2>> "$out/agent.log"; then
     answered=$model
     break
   fi
+  jq -c 'select(.type == "error") | .error' "$out/events.ndjson" > "$out/error" || true
+  if jq -se 'any(.[]; .status == 429)' "$out/error" > /dev/null; then limited=yes; fi
+  cat "$out/error" >> "$out/agent.log"
   echo "the agent failed on $model"
   docker rm --force "$name" > /dev/null 2>&1 || true
+  text='Another model was at work on this task and had to stop. Go on from there.'
 done
 docker logs "$name-relay" > "$out/relay.log" 2>&1 || true
 if [ -z "$answered" ]; then
-  # The log is broken into lines anywhere.
-  tr -cd '[:alnum:]' < "$out/agent.log" | grep -q GoUsageLimitError || exit 1
+  [ -n "$limited" ] || exit 1
   exit 4
 fi
 echo "$answered" > "$out/model"
-jq -r 'select(.type == "done") | .text' "$out/events.ndjson" | tail -n 1 | head -c 4000 > "$out/answer.txt"
+jq -rs '[.[] | select(.type == "text") | .part.text] | last // ""' "$out/events.ndjson" | head -c 4000 > "$out/answer.txt"
 
 # Its files as a patch, whether it committed them or not, read with the
 # checkout's own git folder: the copy's may have been changed to run programs.
 find "$copy/work" -name .git -prune -exec rm -rf {} +
-rm -rf "$copy/work/.tinycode"
 at_copy() { git --git-dir="$repository/.git" --work-tree="$copy/work" "$@"; }
 at_copy add --all
 at_copy diff --cached --binary --no-ext-diff --no-textconv HEAD > "$out/patch"

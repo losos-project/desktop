@@ -1,10 +1,9 @@
 # Coding agents in CI
 
-Three workflows let [tinycode](https://github.com/dasmatus/tinycode) work on
-this repository:
+Three workflows let [OpenCode](https://opencode.ai) work on this repository:
 
 - `opencode-autofix.yml` makes a pull request's branch match its description.
-- `tinycode-autofix.yml` fixes a branch whose `ci` run failed.
+- `ci-autofix.yml` fixes a branch whose `ci` run failed.
 - `app-fixes.yml` opens a pull request for apps that LosOS breaks
   ([opening Flathub's apps](app-trial.md)).
 
@@ -12,8 +11,16 @@ Each runs ten times a day at most, and `app-fixes.yml` once. None does anything
 without the `OPENCODE_CID` actions secret. `app-fixes.yml` also needs the
 repository variable `APP_FIXES` set to `on`.
 
-When OpenCode's own usage limit is reached, no agent works until it resets. The
-run says so in a warning and does not fail.
+The agents use OpenCode's free models only. `tools/agent/run` lists them. When
+one refuses or reaches its limit, the next one goes on with the same task. When
+all have, no agent works until the limits reset. The run says so in a warning
+and does not fail.
+
+OpenCode offers its free models to its own program only, so another agent can't
+take its place here. The first two models on the list keep nothing. The makers
+of the others may learn from what they are sent, which is this repository and
+its logs, and both are public. Models that are offered for trials alone are not
+on the list.
 
 There is no stored key. `tools/agent/sign-in` shows OpenCode a proof from GitHub
 that the job runs on this repository's `main`, and gets a token that soon ends.
@@ -50,7 +57,7 @@ descriptions and failed logs of this repository it stopped one, which was
 about secrets. If it stops yours, reword the line.
 
 Only pull requests from people who can push here are worked on.
-`tinycode-autofix.yml` also takes those that this repository's own workflows
+`ci-autofix.yml` also takes those that this repository's own workflows
 open.
 
 ## While it runs
@@ -61,7 +68,9 @@ agent's is beside it, made with the runner's Docker and sharing nothing else.
 
 - The job's token can only read, and the agent can't see it.
 - The token for the model is in a second container, `relay`, which adds it to
-  requests to the model and refuses any other address.
+  requests to the model and refuses any other address. It also refuses every
+  model that isn't on the list or isn't free today, because the token could pay
+  for one.
 - `relay` is the only computer the agent can reach. It has no internet.
 - The container is read-only apart from the copy, `/tmp` and its home, and has
   no privileges.
@@ -92,7 +101,7 @@ have the commit tested.
 ## Trying it
 
 ```bash
-TINYCODE=$(tools/agent/tinycode /tmp) tools/agent/test
+OPENCODE=$(tools/agent/opencode /tmp) tools/agent/test
 ```
 
 This plants an instruction in a build log and uses a stand-in model that
@@ -100,6 +109,5 @@ obeys it. It checks that the agent can't get the key, reach the internet, push
 or leave its container, and that its patch is refused. `agent-guard.yml` runs
 it on every change to these files and once a week.
 
-tinycode's binary is pinned by its hash in `tools/agent/tinycode`. When a new
-nightly of it is published the download stops working, and the hash there has
-to be raised.
+OpenCode's version and hash are in `tools/agent/opencode`. Raise them together,
+then run the test.
