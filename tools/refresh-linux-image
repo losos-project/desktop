@@ -8,7 +8,7 @@
 #
 #   tools/refresh-linux-image
 #
-# Ubuntu's series (26.04) stays as the pin has it, and only the dated directory
+# Ubuntu's series (26.04, resolute) stays as the pin has it, and only the dated directory
 # moves. Fedora moves to its newest version. Pins only move forward, and the
 # hash is the one in the release's own list, so nothing is downloaded but
 # small text files. CLOUD_IMAGES_URL and FEDORA_URL replace the hosts, for a
@@ -46,15 +46,16 @@ repin() {
 
 # Dated release directories are named release-YYYYMMDD, with a .N suffix when
 # Canonical respins a day; `release` and `release-<series>` links are skipped.
-pattern='/releases/([0-9.]+)/release-([0-9.]+)/([^/]+\.img)$'
+# Ubuntu Minimal's are in a folder of their own, by the series' name.
+pattern='/((minimal/)?releases/[a-z0-9.]+)/release-([0-9.]+)/([^/]+\.img)$'
 refresh_ubuntu() { # FILE URL
   [[ $2 =~ $pattern ]] || fail "$1: not a dated release image: $2"
-  local series=${BASH_REMATCH[1]} pinned=${BASH_REMATCH[2]} image=${BASH_REMATCH[3]} newest sum bytes
-  newest=$(get "$ubuntu/releases/$series/" | grep -oE 'release-[0-9]{8}(\.[0-9]+)?' |
+  local series=${BASH_REMATCH[1]} pinned=${BASH_REMATCH[3]} image=${BASH_REMATCH[4]} newest sum bytes
+  newest=$(get "$ubuntu/$series/" | grep -oE 'release-[0-9]{8}(\.[0-9]+)?' |
     sed 's/^release-//' | sort -uV | tail -n 1)
   [ -n "$newest" ] || fail "No dated release of $series at $ubuntu"
   newer "$pinned" "$newest" || { echo "$1: Ubuntu $series is at release-$pinned, the newest."; return; }
-  local folder=$ubuntu/releases/$series/release-$newest
+  local folder=$ubuntu/$series/release-$newest
   sum=$(get "$folder/SHA256SUMS" | awk -v name="$image" '$2 == name || $2 == "*" name { print $1 }')
   sha256 "$sum" || fail "release-$newest lists no SHA-256 for $image"
   if [ "$1" = "$systems" ]; then
