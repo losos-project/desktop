@@ -41,6 +41,8 @@ let
     RestrictSUIDSGID = true;
     SystemCallArchitectures = "native";
     SystemCallFilter = [ "@system-service" ];
+    # A crash dump would hold what the machine had in memory or on its screen.
+    LimitCORE = 0;
   };
 in
 {
