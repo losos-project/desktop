@@ -10,10 +10,10 @@ A PC with the system just installed is running beside you, and you use it with
 Each command saves a picture of the screen and prints its name. Open every
 picture with your read tool before the next command, because it is the only
 way you see anything. A command waits until the screen stands still for half a
-second, and four seconds at most. An app can take longer to open: look again
-before you call it broken. You can't judge how an animation moves. The mouse
-pointer is in the pictures, so you see where a click went. The size of the
-screen is in `desk click 99999 0`'s answer.
+second, and four seconds at most. Between two commands the PC stands still, so
+an app that is slow to open needs `desk wait 10` before you call it broken. You
+can't judge how an animation moves, or how fast anything is. The mouse pointer
+is in the pictures, so you see where a click went.
 
 This folder is empty apart from the pictures, and there is no internet for
 you. The PC may have it.
@@ -21,7 +21,7 @@ you. The PC may have it.
 ## What to do
 
 1. Go through the first setup as a new owner would. Write down the name and
-   the password you choose. The screen locks when you are idle.
+   the password you choose.
 2. Look at the desktop before you click anything. What does it tell you to do?
 3. Use it for ordinary things: find and open an app, write a text and save it,
    find the file again, arrange two or three windows, switch between them,
@@ -34,13 +34,13 @@ you. The PC may have it.
 5. Use `desk zoom` for alignment, spacing, cut-off text, contrast and icons.
 
 Decide yourself what else is worth a look. Use at least 60 commands and at
-most 150. Write notes to `notes.md` as you go, with the pictures' names: the
+most 110. Write notes to `notes.md` as you go, with the pictures' names: the
 start of a long conversation can be dropped.
 
 ## The verdict
 
 Write `verdict.md` and hand it in with `desk verdict verdict.md`. Hand in a
-first version after about 60 commands and a better one at the end. It has:
+first version after about 40 commands and a better one at the end. It has:
 
 - **The rating**: a table with a mark from 1 (bad) to 10 (as good as the best
   desktop you know), one line of reason each: first setup, first impression,

@@ -42,12 +42,12 @@ class Machine:
         self.call("input-send-event", events=[{"type": kind, "data": data} for kind, data in events])
 
     def point(self, x, y):
-        width, height = self.size
-        if not (0 <= x < width and 0 <= y < height):
-            raise ValueError(f"{x} {y} is not on the screen, which is {width} by {height}")
+        """Move the mouse, to thousandths of the screen's width and height."""
+        if not (0 <= x <= 1000 and 0 <= y <= 1000):
+            raise ValueError(f"{x} {y} is not on the screen, which goes from 0 0 to 1000 1000")
         self.send(
-            ("abs", {"axis": "x", "value": x * 32767 // width}),
-            ("abs", {"axis": "y", "value": y * 32767 // height}),
+            ("abs", {"axis": "x", "value": x * 32767 // 1000}),
+            ("abs", {"axis": "y", "value": y * 32767 // 1000}),
         )
         time.sleep(0.15)
 
