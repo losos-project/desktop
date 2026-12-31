@@ -12,6 +12,14 @@ fi
 mkdir -p /usr/local/share/applications /var/lib/losos
 cp /run/losos/applications/* /usr/local/share/applications/
 
+# GNOME's apps bring the desktop portal, whose helpers draw on a display of the
+# whole session. Only apps have one here, so the portal would wait 25 seconds
+# for a helper that ended at once, several times over, and the app with it.
+if [ ! -e /etc/xdg-desktop-portal/portals.conf ]; then
+  mkdir -p /etc/xdg-desktop-portal
+  printf '[preferred]\ndefault=none\n' > /etc/xdg-desktop-portal/portals.conf
+fi
+
 # What apps need that an image for servers does not have: a terminal, fonts,
 # OpenGL and Vulkan, and icons. Nothing that those only recommend, which would
 # bring video codecs from one more server.
