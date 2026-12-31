@@ -1,7 +1,7 @@
 # Packages this repository builds itself. They are the programs under
 # github.com/losos-project (this tree, plus the derisk and mcsapi
-# inputs). GTK, Qt, Limine, QEMU and WebKit stay nixpkgs' builds, so
-# they substitute from cache.nixos.org. A patch of one of those used to
+# inputs). GTK, Qt, Limine and WebKit stay nixpkgs' builds, so they
+# substitute from cache.nixos.org. A patch of one of those used to
 # rebuild it and everything callPackage'd against it.
 final: prev:
 let
@@ -141,9 +141,11 @@ in
   # Danube replaced Uranium, which was Chromium under the OS's name
   # (docs/danube.md, "What it replaced"); Chromium could not be drawn inside
   # an mcsapi window, so it is not coming back.
-  # QEMU is nixpkgs' build. remote-viewer draws a machine's screen, and the
-  # VM tests run headless, so nothing here needs a second QEMU.
+  # Only the machines' QEMU is patched. The VM tests run nixpkgs' own.
   qemu = prev.qemu;
+  qemu_kvm = prev.qemu_kvm.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../patches/qemu-egl-cleanup.patch ];
+  });
   # Without libvirt, which only its `virt-viewer` needs: `remote-viewer` is
   # what is used, on a machine's own socket.
   virt-viewer = prev.virt-viewer.overrideAttrs (old: {

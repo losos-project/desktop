@@ -20,6 +20,8 @@ def runs_by_itself(host, name, cid=None):
     # systemd's filter and QEMU's own.
     assert status["Seccomp"].strip() == "2"
     assert int(status["Seccomp_filters"]) >= 2, status["Seccomp_filters"]
+    # A crash writes nothing of the machine to disk.
+    host.succeed(f"test \"$(systemctl show -P LimitCORE {unit})\" = 0")
     # Only root can give it orders.
     host.succeed(f"test \"$(stat -c '%U %a' {folder})\" = 'losos-vm-{name} 700'")
     # Only root says who it is, and it says so to everyone.
