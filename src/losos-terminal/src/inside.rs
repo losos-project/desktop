@@ -3,7 +3,7 @@
 use std::io::{Read, Write};
 use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode};
 
 use miette::{Context, IntoDiagnostic, Result, bail};
@@ -23,6 +23,9 @@ use crate::tool::Tool;
 pub struct Inside {
     config: Config,
     person: Person,
+    /// This program. Linux has no whole path for it once the computer's
+    /// mounts are gone, so it is asked for before.
+    program: PathBuf,
 }
 
 impl Inside {
@@ -35,6 +38,7 @@ impl Inside {
         Ok(Self {
             config,
             person: Person::told(uid, gid)?,
+            program: std::env::current_exe().into_diagnostic()?,
         })
     }
 
@@ -53,7 +57,7 @@ impl Inside {
         mounts.kernel()?;
         mounts.person(&self.person, &home, &folder)?;
         mounts.enter()?;
-        Self::link(&commands)?;
+        self.link(&commands)?;
         // The network is there.
         start.read_exact(&mut [0]).into_diagnostic()?;
         let holder = self.hold()?;
@@ -68,10 +72,10 @@ impl Inside {
         there.map(|(name, _)| name.as_str()).collect()
     }
 
-    fn link(commands: &[&str]) -> Result<()> {
-        let program = std::env::current_exe().into_diagnostic()?;
+    fn link(&self, commands: &[&str]) -> Result<()> {
         for name in commands {
-            symlink(&program, Path::new(Place::Commands.path()).join(name)).into_diagnostic()?;
+            symlink(&self.program, Path::new(Place::Commands.path()).join(name))
+                .into_diagnostic()?;
         }
         Ok(())
     }
@@ -91,7 +95,7 @@ impl Inside {
                 .args(["--display", Self::display(), "server", "--"]);
         }
         holder
-            .arg(std::env::current_exe().into_diagnostic()?)
+            .arg(&self.program)
             .arg("hold")
             .spawn()
             .into_diagnostic()
