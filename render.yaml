@@ -23,6 +23,24 @@ services:
     envVars:
       - key: LOSOS_GHCR_CACHE
         value: ghcr.io/losos-project/desktop/nix-cache
+      # The rest is as in LosOS's cache, with stores of this project's own
+      # (docs/binary-cache.md). The three Neon addresses hold passwords, so
+      # they are set in Render, and only their names are here. First the
+      # paths, then the totals, then the files asked for most.
+      - key: LOSOS_GHCR_CACHE_LIST_URL
+        sync: false
+      - key: LOSOS_GHCR_CACHE_POSTGRES_URL
+        sync: false
+      - key: LOSOS_GHCR_CACHE_BUCKET_URL
+        sync: false
+      # The totals and the last hour, for a restart. The store is another
+      # project's (see REDIS_URL below); the proxy's keys there begin with
+      # "losos-ghcr-cache:" and the package's name.
+      - key: LOSOS_GHCR_CACHE_STORE_URL
+        fromService:
+          type: keyvalue
+          name: karticky-cache-imbv
+          property: connectionString
       # A download comes from GHCR's storage, not through the free plan's CPU.
       - key: LOSOS_GHCR_CACHE_REDIRECT
         value: "1"
