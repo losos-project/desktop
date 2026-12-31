@@ -81,7 +81,7 @@ else
       # what they cover themselves (docs.yml, app-windows.yml,
       # agent-guard.yml, app-trial.yml).
       .github/* | render.yaml | README.md | AGENTS.md | CLAUDE.md | CONTRIBUTING.md | LICENSES/* | REUSE.toml | .editorconfig | .envrc | .gitignore | \
-        Justfile | quickemu/* | fix-ci-runner.patch | tools/ci-card | tools/ci-windows-install | tools/update-lockfiles | tools/nix-refresh-hashes | tools/refresh-linux-image | tools/agent/* | tools/agent-guard/* | \
+        Justfile | quickemu/* | fix-ci-runner.patch | tools/ci-card | tools/ci-windows-install | tools/windows-keys | tools/windows-slim-test/* | tools/update-lockfiles | tools/nix-refresh-hashes | tools/refresh-linux-image | tools/agent/* | tools/agent-guard/* | \
         tools/app-trial/*) ;;
       *)
         image=true

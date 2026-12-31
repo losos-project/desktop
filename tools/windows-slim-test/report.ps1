@@ -1,0 +1,16 @@
+# One line for each thing that tools/windows-slim-test/run looks for.
+$ProgressPreference = 'SilentlyContinue'
+"time $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
+if (Get-ScheduledTask 'LosOS Slim' -ErrorAction SilentlyContinue) { 'slimming goes on' } else { 'slimming is over' }
+$system = Get-CimInstance Win32_OperatingSystem
+"used memory MB $([int](($system.TotalVisibleMemorySize - $system.FreePhysicalMemory) / 1KB))"
+"used disk MB $([int]((Get-PSDrive C).Used / 1MB))"
+"processes $((Get-Process).Count)"
+# What has to stay: updates, Defender, the Store and winget.
+foreach ($name in 'wuauserv', 'UsoSvc', 'WinDefend', 'mpssvc', 'SysMain', 'WSearch', 'DiagTrack') {
+    "service $name $((Get-Service $name).StartType)"
+}
+"defender $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
+$update = New-Object -ComObject Microsoft.Update.Session
+try { "updates found $($update.CreateUpdateSearcher().Search('IsInstalled=0').Updates.Count)" } catch { "updates failed $_" }
+Get-AppxPackage | Where-Object { -not $_.IsFramework } | ForEach-Object { "app $($_.Name)" }
