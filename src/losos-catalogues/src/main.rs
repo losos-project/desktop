@@ -16,6 +16,7 @@ mod homebrew;
 mod http;
 mod icon;
 mod install;
+mod jar;
 mod lead;
 mod locale;
 mod part;

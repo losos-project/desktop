@@ -138,7 +138,7 @@ impl Phone {
         let log = self.shell(&["logcat", "-d", "-v", "brief"]);
         let mut said = Log::new(log.unwrap_or_default()).about(package);
         if self.windows().hide(package) {
-            said.push("Its window is marked secure, so Android draws it black here.".to_owned());
+            said.push(Windows::hidden().to_owned());
         }
         said
     }

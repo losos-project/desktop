@@ -47,6 +47,19 @@ display.
 Google Play and AppGallery are not asked for apps in bulk. Only the apps named
 in the workflow come from them.
 
+## What a coding agent gets
+
+`android-app-trial cause RESULTS.JSON OUT TRIED...` picks the way in which the
+most apps fail, without the ones in `TRIED`, for
+[the agent](ci-agents.md) that proposes repairs. The ways are `crash`,
+`exception`, `ended`, `empty-window`, `no-window` and `not-installed`, from the
+result and what the phone logged. `OUT` then has the way's name, up to twenty
+of its apps, and their logs.
+
+It leaves out what LosOS cannot repair: windows that the app hides, apps from
+Google Play and AppGallery, which check where they run, and apps so old that
+Android refuses them.
+
 ## Running it
 
 It runs every week with 100 apps, on a pull request that changes it with four,

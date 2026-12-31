@@ -1,9 +1,9 @@
 //! Opens Android apps in the virtual Pixel as LosOS opens them, in CI
-//! (docs/android-app-trial.md).
-//!
-//! `plan` picks the most downloaded apps and divides them over jobs, `try`
-//! opens one job's and `report` puts the jobs' results together.
+//! (docs/android-app-trial.md). `plan` picks the most downloaded apps and
+//! divides them over jobs, `try` opens one job's, `report` puts the jobs'
+//! results together and `cause` picks what a coding agent looks at next.
 
+mod cause;
 mod log;
 mod phone;
 mod plan;
@@ -39,10 +39,13 @@ impl CommandLine {
             ["report", results, out] => {
                 report::Report::read(Path::new(results))?.write(Path::new(out))
             }
+            ["cause", results, out, tried @ ..] => cause::Cause::pick(Path::new(results), tried)?
+                .map_or(Ok(()), |cause| cause.write(Path::new(out))),
             _ => Err(
                 "usage: android-app-trial plan COUNTS LISTS COUNT JOBS [SOURCE/ID...]\n\
              \x20      android-app-trial try LISTS OUT SOURCE/ID...\n\
-             \x20      android-app-trial report RESULTS OUT"
+             \x20      android-app-trial report RESULTS OUT\n\
+             \x20      android-app-trial cause RESULTS.JSON OUT TRIED..."
                     .into(),
             ),
         }

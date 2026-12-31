@@ -4,6 +4,7 @@ use crate::{
     android::{choose::Version, entry::Entry},
     error::Error,
     scratch::Scratch,
+    signer::Signer,
     tool::Tool,
 };
 
@@ -81,4 +82,21 @@ fn an_entry_changed_after_signing_is_refused() {
     let (jar, key) = Made::jar(&scratch, r#"{"index":{"name":"/x.json","sha256":""}}"#);
     let refused = Entry::verified(&jar, &key, "A");
     assert!(matches!(refused, Err(Error::Signature("A"))));
+}
+
+#[test]
+fn an_app_signed_as_a_jar_alone_has_a_signer() {
+    let scratch = Scratch::new("test-oldest").unwrap();
+    let (_, key) = Made::jar(&scratch, "");
+    let apk = scratch.path("entry.jar");
+    assert_eq!(Signer::of(apk.as_ref()).unwrap().to_string(), key);
+    // Another signature's file in it, which the block does not sign.
+    let other = r#"cd "$1"; echo a >> META-INF/A.SF; zip -q entry.jar META-INF/A.SF"#;
+    let folder = scratch.path("");
+    Tool::named("sh")
+        .output(&["-c", other, "sh", &folder])
+        .unwrap();
+    assert!(matches!(Signer::of(apk.as_ref()), Err(Error::NotSigned)));
+    let empty = scratch.write("empty.apk", b"PK").unwrap();
+    assert!(matches!(Signer::of(empty.as_ref()), Err(Error::NotSigned)));
 }

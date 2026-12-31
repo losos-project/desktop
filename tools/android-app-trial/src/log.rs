@@ -6,7 +6,7 @@ use std::collections::HashSet;
 pub struct Log(String);
 
 enum Kept {
-    Lines = 12,
+    Lines = 40,
 }
 
 impl Log {
