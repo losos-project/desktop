@@ -19,46 +19,11 @@ permissions:
   contents: read
 
 jobs:
-  plan:
-    runs-on: ubuntu-24.04
-    container: ghcr.io/losos-project/common:latest
-    timeout-minutes: 20
-    # The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
-    # another nixpkgs built.
-    defaults:
-      run:
-        shell: env -u LD_LIBRARY_PATH bash -e {0}
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - name: Set up the container
-        run: tools/ci-setup nodejs-slim cargo rustc gcc lld jq
-      - id: plan
-        name: Pick the apps and divide them
-        env:
-          APPS: ${{ inputs.apps }}
-          COUNT: ${{ inputs.count }}
-          SYSTEM: ${{ inputs.system }}
-        run: |
-          read -ra named <<< "$APPS"
-          matrix=$(tools/guest-app-trial/packages "$SYSTEM" "$COUNT" "${named[@]}")
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-      - name: Build what makes the report
-        run: |
-          program=$(tools/app-trial/build)
-          mkdir reporter
-          cp "$program" reporter/
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reporter
-          path: reporter/
-          retention-days: 7
-
   build:
     runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15' }}
     timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     defaults:
       run:
         shell: bash
@@ -67,6 +32,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - id: plan
+        name: Pick the apps and divide them
+        env:
+          APPS: ${{ inputs.apps }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          read -ra named <<< "$APPS"
+          matrix=$(tools/guest-app-trial/packages "$SYSTEM" "$COUNT" "${named[@]}")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - run: cargo test --locked -p guest-app-trial
       - name: Build LosOS's server and what opens the apps
         run: |
@@ -83,14 +57,14 @@ jobs:
 
   apps:
     name: ${{ inputs.system }} ${{ matrix.number }}
-    needs: [plan, build]
+    needs: build
     runs-on: ${{ inputs.system == 'windows' && 'windows-2025' || 'macos-15' }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
       # The organisation's other workflows need runners too, above all Macs.
       max-parallel: ${{ inputs.system == 'windows' && 4 || 2 }}
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
     defaults:
       run:
         shell: bash
@@ -129,17 +103,21 @@ jobs:
           retention-days: 14
 
   report:
-    needs: [plan, apps]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.apps.result != 'skipped' }}
+    needs: [build, apps]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
     defaults:
       run:
+        # The image's own LD_LIBRARY_PATH is for the runner's node and breaks
+        # what another nixpkgs built.
         shell: env -u LD_LIBRARY_PATH bash -e {0}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: reporter, path: reporter }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup nodejs-slim cargo rustc gcc lld
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: apps-*
@@ -147,8 +125,7 @@ jobs:
           merge-multiple: true
       - name: Put the results together
         run: |
-          chmod +x reporter/app-trial
-          reporter/app-trial report results report
+          "$(tools/app-trial/build)" report results report
           cat report/report.md >> "$GITHUB_STEP_SUMMARY"
           # The Store shows none of these.
           mv report/apps.json report/opened.json
