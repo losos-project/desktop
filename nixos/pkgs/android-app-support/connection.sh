@@ -24,7 +24,8 @@ register() {
 # (cmd_emulator); one that was stopped, or died on SwiftShader, is not.
 # $state/booted says that Android has started since the emulator did, and
 # its time is when Android was last heard of. One that then answers nothing
-# for four minutes is frozen, and is started again twice at most.
+# for four minutes is frozen, and is started again twice at most. So is a new
+# one that refuses this computer's key for a minute (cmd_emulator).
 wait_booted() {
   local seconds=$1 start=$SECONDS retried='' last_seen=unset since=$SECONDS restarts=0
   while [ $((SECONDS - start)) -lt "$seconds" ]; do
@@ -44,9 +45,10 @@ wait_booted() {
     register
     if booted; then
       touch "$state/booted"
+      rm -f "$new"
       return 0
     fi
-    if [ "$restarts" -lt 2 ] && [ $((SECONDS - start)) -ge 240 ] && silent 240; then
+    if [ "$restarts" -lt 2 ] && { refused || { [ $((SECONDS - start)) -ge 240 ] && silent 240; }; }; then
       restarts=$((restarts + 1))
       restart_frozen || return 1
       # Android starts from nothing again, which takes as long as it did.
@@ -75,6 +77,11 @@ silent() {
   local heard
   heard=$(stat -c %Y "$state/booted" 2> /dev/null) || return 1
   [ $(($(date +%s) - heard)) -ge "$1" ]
+}
+
+# Whether a new Pixel has started and does not take this computer's key.
+refused() {
+  [ -e "$new" ] && [ "${last_seen-}" = unauthorized ] && silent 60
 }
 
 # Starts the Pixel again after it froze, which leaves new connections
