@@ -39,7 +39,8 @@ let
     files = folders "host;xdg-run/derisk;/run/losos-files-drives:ro;" // programs;
     inherit machines;
     monitor = folders look;
-    settings = home // programs;
+    # And the keys of the remotes, to give a person one for themselves.
+    settings = folders "home;xdg-run/derisk;/var/lib/flatpak:ro;" // programs;
     store = folders "/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
     terminal = everything // programs;
     viewer = everything;
