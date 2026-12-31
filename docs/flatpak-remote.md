@@ -96,14 +96,18 @@ The first one is not theory: the allocator's own C++ operators made Firefox
 stop at its start, so `hardened-malloc.nix` builds without them.
 `hardened-malloc.c` has what else apps needed: GLib's `free_sized` reaches the
 allocator the program uses, glibc's internal names such as `__libc_free`, which
-Chromium's code calls, reach the hardened one, and a limit on a program's address space, which
-the allocator reserves terabytes of, becomes one on the memory it can write.
+Chromium's code calls, reach the hardened one, and a limit on a program's
+address space, which the allocator reserves terabytes of, becomes one on the
+memory it can write. Programs that ask the C library for its `free` or
+`malloc_usable_size` with `dlsym` get the hardened one, as they would pass it
+the hardened one's memory. A library opened with `RTLD_DEEPBIND` is opened
+without it, for the same reason. The `flatpak-allocator` check tries both.
 
 The report also counts the apps that are not protected, and why. What only
 happens while an app runs is not found this way, but `app-trial` opens the
 most popular ones ([Opening apps in CI](app-trial.md)). An app with a fault of
 its own that the allocator finds gets an exception in
-`nixos/flatpak-exceptions`.
+`nixos/flatpak-exceptions`, and the report counts it as not protected.
 
 ## derisk
 

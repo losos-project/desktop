@@ -71,37 +71,49 @@ impl Function {
         }
     }
 
-    /// The function that takes back what this one gives out; none for one
-    /// that gives out nothing.
-    pub fn counterpart(&self) -> Option<Self> {
-        let name = match self.name() {
+    /// The functions that take back what this one gives out; none for one
+    /// that gives out nothing. The compiler calls the sized `delete` or the
+    /// plain one, so both have to fit.
+    pub fn counterparts(&self) -> Vec<Self> {
+        let names: &[&str] = match self.name() {
             "malloc" | "calloc" | "realloc" | "memalign" | "aligned_alloc" | "posix_memalign"
-            | "valloc" | "pvalloc" => "free".to_owned(),
-            // The size and std::nothrow_t parameters choose no other heap;
-            // std::align_val_t does have a `delete` of its own.
-            name if name.starts_with("_Znw") || name.starts_with("_Zna") => {
-                let delete = if name.starts_with("_Znw") {
-                    "_ZdlPv"
-                } else {
-                    "_ZdaPv"
-                };
-                let aligned = name.contains("St11align_val_t");
-                format!("{delete}{}", if aligned { "St11align_val_t" } else { "" })
+            | "valloc" | "pvalloc" => &["free"],
+            // std::nothrow_t chooses no other heap; std::align_val_t does
+            // have a `delete` of its own.
+            name if name.starts_with("_Zn") => {
+                match (name.starts_with("_Znw"), name.contains("St11align_val_t")) {
+                    (true, false) => &["_ZdlPv", "_ZdlPvm"],
+                    (true, true) => &["_ZdlPvSt11align_val_t", "_ZdlPvmSt11align_val_t"],
+                    (false, false) => &["_ZdaPv", "_ZdaPvm"],
+                    (false, true) => &["_ZdaPvSt11align_val_t", "_ZdaPvmSt11align_val_t"],
+                }
             }
-            _ => return None,
+            _ => &[],
         };
-        Some(Self(name))
+        names.iter().map(|&name| Self(name.to_owned())).collect()
     }
 
-    /// The C function libstdc++'s version of an operator calls.
+    /// What libstdc++'s version of an operator calls: the one with fewer
+    /// parameters, the array's calls the single one's, and that the C library.
     pub fn underlying(&self) -> Self {
-        let name = if self.0.starts_with("_Zd") {
-            "free"
-        } else if self.0.contains("St11align_val_t") {
-            "aligned_alloc"
-        } else {
-            "malloc"
-        };
-        Self(name.to_owned())
+        let name = &self.0;
+        let plain = name.replace("RKSt9nothrow_t", "");
+        let without_size = plain.replacen("Pvm", "Pv", 1);
+        let single = without_size
+            .replacen("_Zna", "_Znw", 1)
+            .replacen("_Zda", "_Zdl", 1);
+        let next = [plain, without_size, single]
+            .into_iter()
+            .find(|next| next != name);
+        Self(next.unwrap_or_else(|| {
+            let function = if name.starts_with("_Zd") {
+                "free"
+            } else if name.contains("St11align_val_t") {
+                "aligned_alloc"
+            } else {
+                "malloc"
+            };
+            function.to_owned()
+        }))
     }
 }

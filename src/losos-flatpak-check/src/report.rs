@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::{
     app::App,
+    exceptions::Exceptions,
     judge::Preload,
     plan::Plan,
     scan::Scan,
@@ -22,13 +23,22 @@ pub struct Report {
 }
 
 impl Report {
-    /// Judges the facts of every app in the plan.
-    pub fn judge(plan: &Plan, preload: &Path, facts: &Path) -> Result<Self> {
+    /// Judges the facts of every app in the plan, except where LosOS leaves
+    /// the allocator out.
+    pub fn judge(
+        plan: &Plan,
+        preload: &Path,
+        facts: &Path,
+        exceptions: &Exceptions,
+    ) -> Result<Self> {
         let preload = Preload::read(preload)?;
         let facts = Scan::new(facts)?;
         let mut report = Self::default();
         for app in plan.apps() {
             match facts.known(app) {
+                Some(found) if exceptions.leave_out(app.remote(), app.name()) => {
+                    report.verdicts.push(Verdict::left_out(&found));
+                }
                 Some(found) => report.verdicts.push(preload.judge(&found)),
                 None => report
                     .unread

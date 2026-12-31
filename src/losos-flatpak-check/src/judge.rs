@@ -92,14 +92,15 @@ impl Preload {
         let mut problems = Vec::new();
         for library in linked.iter().filter(|elf| Self::allocates(elf)) {
             for function in library.provides() {
-                let Some(back) = function.counterpart() else {
-                    continue;
+                let backs = function.counterparts();
+                let parted = |back| {
+                    let same = |preloaded| {
+                        self.owner(function, program, &linked, preloaded)
+                            == self.owner(back, program, &linked, preloaded)
+                    };
+                    same(false) && !same(true)
                 };
-                let same = |preloaded| {
-                    self.owner(function, program, &linked, preloaded)
-                        == self.owner(&back, program, &linked, preloaded)
-                };
-                if same(false) && !same(true) {
+                if backs.iter().any(parted) {
                     problems.push(Problem::Mixes {
                         library: library.path().to_owned(),
                         function: function.name().to_owned(),
@@ -111,6 +112,7 @@ impl Preload {
     }
 
     /// The file whose heap a function works on; none for the C library's.
+    /// A program's own operators have no heap where it has no `malloc`.
     fn owner<'a>(
         &self,
         function: &Function,
@@ -119,7 +121,11 @@ impl Preload {
         preloaded: bool,
     ) -> Option<&'a str> {
         if program.provides().contains(function) {
-            return Some(program.path());
+            return if function.origin() == Origin::Cxx && !Self::allocates(program) {
+                self.owner(&function.underlying(), program, linked, preloaded)
+            } else {
+                Some(program.path())
+            };
         }
         if preloaded && self.provides.contains(function) {
             return Some("preload");

@@ -7,6 +7,7 @@
 mod app;
 mod catalogue;
 mod elf;
+mod exceptions;
 mod function;
 mod judge;
 mod plan;
@@ -18,7 +19,7 @@ use std::path::Path;
 
 use miette::{Result, miette};
 
-use crate::{plan::Plan, report::Report, scan::Scan};
+use crate::{exceptions::Exceptions, plan::Plan, report::Report, scan::Scan};
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -30,17 +31,18 @@ fn main() -> Result<()> {
         ["scan", plan, part, facts] => {
             Scan::new(Path::new(facts))?.run(Plan::read(Path::new(plan))?.part(part)?)
         }
-        ["report", plan, preload, facts, out] => Report::judge(
+        ["report", plan, preload, facts, exceptions, out] => Report::judge(
             &Plan::read(Path::new(plan))?,
             Path::new(preload),
             Path::new(facts),
+            &Exceptions::new(Path::new(exceptions))?,
         )?
         .publish(Path::new(out)),
         ["look", preload, apps @ ..] if !apps.is_empty() => Report::look(Path::new(preload), apps),
         _ => Err(miette!(
             "usage: losos-flatpak-check plan PLAN REMOTE...\n\
              \x20      losos-flatpak-check scan PLAN PART FACTS\n\
-             \x20      losos-flatpak-check report PLAN PRELOAD FACTS OUT\n\
+             \x20      losos-flatpak-check report PLAN PRELOAD FACTS EXCEPTIONS OUT\n\
              \x20      losos-flatpak-check look PRELOAD APP_FOLDER..."
         )),
     }

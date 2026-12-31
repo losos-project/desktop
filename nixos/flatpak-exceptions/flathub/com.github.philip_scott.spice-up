@@ -1,0 +1,4 @@
+# Version 1.9.1 gives GTK a list of key combinations without its end as it
+# starts. GTK reads on, finds the allocator's mark there and crashes.
+[Context]
+unset-environment=LD_PRELOAD;
