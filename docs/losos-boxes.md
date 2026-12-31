@@ -2,12 +2,13 @@
 
 A [LosOS](https://losos.dasmat.us) box is the project's home server: a mini-PC
 running LosOS Cloud and LosOS Repos, with no SSH and no shell, managed from its admin
-pages in a browser or from `losos`, its terminal client. LosOS Desktop finds
-boxes on the local network and offers each one on the desktop.
+pages in a browser, from the LosOS app or from `losos`, its terminal client.
+LosOS Desktop has both of these, finds boxes on the local network and offers
+each one on the desktop.
 
-This all happens in one [machine](hypervisor.md), the LosOS boxes
-machine, not on the host. It finds the boxes, holds `losos` with its keys and
-tokens, opens the admin pages, and carries the other machines' connections to
+All but [the app](#the-losos-app) is in one [machine](hypervisor.md), the LosOS
+boxes machine, not on the host. It finds the boxes, holds `losos` with its keys
+and tokens, opens the admin pages, and carries the other machines' connections to
 boxes. The host only lends it its resolver.
 
 ## The LosOS boxes machine
@@ -150,6 +151,27 @@ password window, so while the keyring is locked the search finds nothing. It
 also finds nothing on a box that doesn't answer, has search off, or runs no
 LosOS Repos. derisk searches once you have typed three characters, one search at
 a time.
+
+## The LosOS app
+
+**LosOS** in the app grid opens a box in a window: its files, photos, calendar,
+chat and settings. It lists the boxes on your network, and signs in through
+LosOS Login. The handbook's [page on the
+app](https://losos.dasmat.us/manual/offline-and-installing) is the full guide.
+
+It is the Flatpak that the LosOS project builds for each release, from that
+project's own remote, `losos-app` (`nixos/modules/losos-app.nix`). The computer
+installs it the first time it has a network and updates it at every start and
+once a day, so a new release arrives without a new image. It is part of the
+system: [nobody can remove it](flatpak-remote.md#nobody-can-remove-them).
+
+It runs on the host in [Flatpak's sandbox](flatpak-sandbox.md), not in the
+LosOS boxes machine, and has sign-ins of its own. Of your files it has the
+folder `LosOS boxes` in your home, where it keeps the files of the boxes you
+sync, and it [asks you](flatpak-folders.md) before it opens Downloads.
+
+`nixos/tests/losos-app.nix` installs a stand-in for it from a remote like the
+real one, and checks all of that.
 
 ## The terminal client
 

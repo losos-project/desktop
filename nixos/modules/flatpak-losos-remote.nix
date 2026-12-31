@@ -65,7 +65,7 @@ in
       serviceConfig.Type = "oneshot";
       # In one call, so that the second starts after the first.
       script = "systemctl restart flatpak-losos.service ${
-        lib.optionalString (cfg.apps != [ ]) "flatpak-losos-install.service"
+        lib.optionalString (cfg.apps.losos != [ ]) "flatpak-losos-install.service"
       }";
     };
   };
