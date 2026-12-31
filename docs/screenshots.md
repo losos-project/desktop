@@ -52,9 +52,12 @@ sources.
 1. **The screen's text.** [ocrs](https://github.com/robertknight/ocrs), a
    pure-Rust OCR engine, reads every line of the screenshot. Patterns find
    the secrets in each line, and each secret's own characters give the box
-   to black out. Some patterns tolerate OCR errors, such as an underscore
-   read as a space after a token prefix or `?` characters in a long key-like
-   string. A misread `@` can prevent an email address from being blacked out.
+   to black out. ocrs looks for words in a picture of 600x800 pixels, so
+   derisk searches the screen in pieces of that size: a whole screen made
+   that small has no readable small text. Every line is read twice, as it is
+   and with light and dark exchanged, because OCR seldom makes the same
+   mistake in both. The patterns allow for the usual ones, such as a lost `=`
+   or `@`, a space after a dot, or `1` read as `l`.
 2. **The accessibility tree's password fields.** derisk asks the
    compositor for the tree in the same frame as the screenshot. Password
    fields are blacked out whatever they show, and so are the windows of the
@@ -65,8 +68,9 @@ sources.
    document, goes black only where OCR found the secret, unless OCR found
    nothing there.
 
-Reading a 1080p screen takes a second or two. derisk does it on the thread
-that encodes the picture, so the desktop never waits. The notification for
+Reading a 1080p screen takes about two seconds, and up to four when it is
+full of small text. derisk does it on the thread that encodes the picture, so
+the desktop never waits. The notification for
 a Print screenshot says what was blacked out, such as "Blacked out 2 emails
 and 1 key". An agent's result says it in `redacted`.
 
@@ -90,8 +94,10 @@ them and keeps them.
 
 Redaction finds secrets by their look, so it cannot know everything that is
 private. A name, a street address, a face or a password typed into a text
-editor with no label beside it stays visible. Text drawn too small, rotated
-or over a busy picture may not be read. The boxes cover what was found and
+editor with no label beside it stays visible. Text that is very large (60
+pixels), rotated or over a busy picture may not be read, and OCR now and then
+misreads a line of ordinary text. On 29 test screens with 398 made-up secrets,
+12 stayed readable. The boxes cover what was found and
 nothing more, so look over a screenshot before you post it anywhere public.
 
 Screen sharing and recording go through xdg-desktop-portal-wlr, not
