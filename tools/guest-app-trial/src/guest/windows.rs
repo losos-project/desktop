@@ -54,12 +54,16 @@ impl Guest for Windows {
             "--disable-interactivity",
         ];
         let installed = Self::winget(&quiet, package, 10);
+        // The other source, Microsoft's Store, asks for an agreement as well.
+        let list = ["list", "--source", "winget", "--disable-interactivity"];
+        let listed = Self::winget(&list, package, 2);
         // One that the runner has already is no failure.
-        let Ok(table) = Self::winget(&["list", "--disable-interactivity"], package, 2) else {
-            installed?;
-            return Err("winget doesn't list it after installing it".into());
-        };
-        Ok(Self::version(&table, package).unwrap_or_else(|| "unknown".to_owned()))
+        if let (Err(failure), Err(_)) = (installed, &listed) {
+            return Err(failure);
+        }
+        let version = listed.ok();
+        let version = version.and_then(|table| Self::version(&table, package));
+        Ok(version.unwrap_or_else(|| "unknown".to_owned()))
     }
 
     fn open(&self, _id: &str, name: &str) -> Result<(), Failure> {
