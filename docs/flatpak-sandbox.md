@@ -10,8 +10,10 @@ file.
 
 `nixos/pkgs/flatpak-hardened.nix` builds Flatpak with
 `nixos/patches/flatpak-sandbox.patch`, and
-`nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with the patches next
-to it. `nixos/modules/flatpak-sandbox.nix` has the permissions and the limits.
+`nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with
+[Petronell-Carnuntum](#petronell-carnuntum), the patches in
+`nixos/patches/petronell-carnuntum`. `nixos/modules/flatpak-sandbox.nix` has
+the permissions and the limits.
 
 ## The version
 
@@ -63,11 +65,13 @@ X11 has an abstract socket too, and an X11 app that is refused there does not
 try the other one. So Xwayland does not make it in this image
 (`nixos/pkgs/default.nix`).
 
-## Bubblewrap
+## Petronell-Carnuntum
 
-Bubblewrap mounts the files an app has and then starts it. Three patches add
-an option each, and Flatpak uses all of them. Other programs' bubblewrap stays
-as it was.
+Petronell-Carnuntum is the name of the image's patches to bubblewrap, the
+program that mounts the files an app has and then starts it. The name is that
+of the town in Austria, near Bratislava, where the Roman city of Carnuntum
+stood. The three patches add an option each, and Flatpak uses all of them.
+Other programs' bubblewrap stays as it was.
 
 - **`--close-dirs`.** An app inherits what the program that started Flatpak
   had open. From an open folder it can go to any other file of yours, past

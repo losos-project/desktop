@@ -32,7 +32,7 @@ Most apps open and are done. For one that doesn't, `tools/app-trial` goes on:
 | Part | Where it is |
 | --- | --- |
 | allocator | `nixos/pkgs/flatpak/runtime.nix` |
-| system calls | `nixos/patches/flatpak-sandbox.patch`, and bubblewrap's next to it |
+| system calls | `nixos/patches/flatpak-sandbox.patch`, `nixos/patches/petronell-carnuntum` |
 | overrides | `nixos/modules/flatpak-sandbox.nix` |
 | launcher | `src/losos-app-machine` |
 

@@ -15,6 +15,7 @@ on:
       - .github/workflows/app-trial.yml
       - nixos/modules/flatpak-sandbox.nix
       - nixos/patches/flatpak-sandbox.patch
+      - nixos/patches/petronell-carnuntum/**
       - nixos/pkgs/flatpak/runtime.nix
       - src/losos-app-machine/**
       - tools/app-trial/**
