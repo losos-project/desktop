@@ -263,7 +263,10 @@ jobs:
           git push origin "$commit:refs/heads/${NEW_BRANCH:-$BRANCH}"
           echo "sha=$commit" >> "$GITHUB_OUTPUT"
           if [ -n "$NEW_BRANCH" ]; then
-            gh pr create --base "$BRANCH" --head "$NEW_BRANCH" --title "$MESSAGE" --body "$NEW_BODY"
+            gh pr create --base "$BRANCH" --head "$NEW_BRANCH" --title "$MESSAGE" --body "$NEW_BODY" || {
+              echo "::error::The agent's work is on the branch $NEW_BRANCH, but no pull request could be opened. If GitHub Actions may not open one, turn that on under Settings > Actions > General > Workflow permissions."
+              exit 1
+            }
           fi
 
   # A refusal is for a person to see: on the pull request, and as a red run.

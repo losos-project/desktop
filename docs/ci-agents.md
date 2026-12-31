@@ -8,8 +8,8 @@ Three workflows let [OpenCode](https://opencode.ai) work on this repository:
   ([opening Flathub's apps](app-trial.md)).
 
 Each runs ten times a day at most, and `app-fixes.yml` once. None does anything
-without the `OPENCODE_CID` actions secret. `app-fixes.yml` also needs the
-repository variable `APP_FIXES` set to `on`.
+without the `OPENCODE_CID` actions secret. The repository variable `APP_FIXES`
+set to `off` stops `app-fixes.yml`.
 
 The agents use OpenCode's free models only. `tools/agent/run` lists them. When
 one refuses or reaches its limit, the next one goes on with the same task. When
