@@ -92,6 +92,7 @@
     machine.succeed("udevadm settle")
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_for_file("/run/user/1000/derisk/agent.sock", timeout=900)
+    machine.wait_for_file("/run/user/1000/wayland-1", timeout=900)
 
     with subtest("Cancel leaves everything as it was"):
         assert state() == "new", state()
