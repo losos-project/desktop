@@ -5,8 +5,9 @@
 {
   # What GNOME's module used to switch on, kept where something in the session
   # still uses it. Audio for every app. udisks2 and upower are bus-activated
-  # and back removable drives and the overview's battery widget. The keyring
-  # is the Secret Service every app that stores a password asks for.
+  # and back disks apps and the overview's battery widget; udisks2 mounts
+  # nothing (system-control.nix). The keyring is the Secret Service every app
+  # that stores a password asks for.
   #
   # Portals are derisk's and GTK's. derisk's backend answers what only the
   # session knows: the appearance from its theme, screenshots, the wallpaper

@@ -5,8 +5,8 @@
 # `losos-vpn`, which hands over a WireGuard file, changes the VPN through
 # losos-admin-call once polkit allows it. bob, whom polkit does not allow,
 # changes nothing. Neither pkexec nor systemd's and udisks' own services do
-# root's work for alice, pkexec still runs GameMode's helpers (focus.nix), and
-# removable drives still mount.
+# root's work for alice, udisks mounts no drive for her, and pkexec still runs
+# GameMode's helpers (focus.nix).
 { common }:
 
 { ... }:
@@ -105,40 +105,9 @@
 
     shell = machine.succeed("pgrep -u alice -t tty1 bash").split()[0]
 
-    # 0 is allowed, 1 refused, and 2 would ask for a password and then allow it.
-    def polkit(action):
-        return machine.execute(f"pkcheck --action-id {action} --process {shell}")[0]
-
-    with subtest("nothing that would be root's work for a password is even asked about"):
-        actions = machine.succeed("pkaction").split()
-        refused = [
-            "org.freedesktop.policykit.exec",
-            "org.freedesktop.systemd1.reply-password",
-            "io.systemd.sysext.manage",
-            "io.systemd.confext.manage",
-            "org.freedesktop.udisks2.modify-system-configuration",
-            "org.freedesktop.udisks2.read-system-configuration-secrets",
-            "org.freedesktop.udisks2.open-device-system",
-            "org.freedesktop.udisks2.modify-device-system",
-            "org.freedesktop.udisks2.filesystem-take-ownership",
-            "org.freedesktop.udisks2.manage-swapspace",
-            "org.freedesktop.udisks2.manage-md-raid",
-            "org.freedesktop.udisks2.lvm2.manage-lvm",
-            "org.freedesktop.udisks2.btrfs.manage-btrfs",
-        ]
-        refused += [f"org.freedesktop.home1.{a}" for a in ["create-home", "update-home", "manage-signing-keys"]]
-        for service in ["machine1", "import1", "portable1"]:
-            own = [a for a in actions if a.startswith(f"org.freedesktop.{service}.")]
-            assert own, (service, actions)
-            refused += own
-        answers = {action: polkit(action) for action in refused}
-        assert set(answers.values()) == {1}, answers
-        for command, refusal in [("pkexec id", "Not authorized"), ("machinectl shell root@.host", "Access denied")]:
-            output = machine.fail(f"runuser -u alice -- {command} 2>&1")
-            assert refusal in output, output
-
-    with subtest("a removable drive still mounts, and people change their own account, without asking"):
-        assert polkit("org.freedesktop.udisks2.filesystem-mount") == 0
+    ${builtins.readFile ./admin-call/refused.py}
+    with subtest("people eject a drive and change their own account without asking"):
+        assert polkit("org.freedesktop.udisks2.eject-media") == 0
         assert polkit("org.freedesktop.home1.update-home-by-owner") == 0
 
     with subtest("networkmanager's members change networks, not the computer's name or DNS"):
