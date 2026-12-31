@@ -12,6 +12,9 @@ Each runs ten times a day at most, and `app-fixes.yml` once. None does anything
 without the `OPENCODE_CID` actions secret. `app-fixes.yml` also needs the
 repository variable `APP_FIXES` set to `on`.
 
+When OpenCode's own usage limit is reached, no agent works until it resets. The
+run says so in a warning and does not fail.
+
 There is no stored key. `tools/agent/sign-in` shows OpenCode a proof from GitHub
 that the job runs on this repository's `main`, and gets a token that soon ends.
 `OPENCODE_CID` is the name of that sign-in, from OpenCode's console under API >
