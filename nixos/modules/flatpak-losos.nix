@@ -22,47 +22,7 @@
 
 let
   cfg = config.losos.flatpak;
-  flatpak = config.services.flatpak.package;
-
-  # An OCI remote's client asks a service of the session bus how to sign in to
-  # the registry, and root has no session.
-  script =
-    name: text:
-    pkgs.writeShellApplication {
-      inherit name;
-      runtimeInputs = [
-        flatpak
-        pkgs.coreutils
-        pkgs.dbus
-        pkgs.findutils
-        pkgs.gnugrep
-        pkgs.gnused
-      ];
-      text = ''
-        [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session "$0"
-        install() {
-          timeout 1h flatpak install --system --noninteractive --no-auto-pin "$@"
-        }
-        ${text}
-      '';
-    };
-
-  # Until the ones that the remote has are there, so a computer first started
-  # offline gets them once it has a network. A slow update channel can lack an
-  # app, and Flatpak installs none of them when one is missing.
-  wanted = pkgs.writeText "losos-flatpak-apps" (lib.concatLines cfg.apps);
-  apps = script "losos-flatpak-apps" ''
-    wait=30
-    while flatpak remotes --system --columns=name | grep -qx losos; do
-      if offered=$(flatpak remote-ls --system --app --columns=application losos); then
-        mapfile -t offered < <(grep -xFf ${wanted} <<< "$offered")
-        [ "''${#offered[@]}" != 0 ] || exit 0
-        ! install --or-update losos "''${offered[@]}" || exit 0
-      fi
-      sleep "$wait"
-      wait=$((wait < 480 ? wait * 2 : 900))
-    done
-  '';
+  inherit (import ./flatpak-losos-service.nix { inherit config lib pkgs; }) script service;
 
   runtimes = script "losos-flatpak-runtimes" ''
     from() {
@@ -99,37 +59,14 @@ let
     [ -z "$(find /var/lib/flatpak/.changed -mmin -60)" ] || exit 0
     flatpak uninstall --system --unused --noninteractive
   '';
-
-  service = description: program: {
-    inherit description;
-    wantedBy = [ "multi-user.target" ];
-    wants = [ "network-online.target" ];
-    after = [
-      "flatpak-losos.service"
-      "network-online.target"
-    ];
-    serviceConfig = {
-      # Started once it runs, so nothing waits for the download, and the dash
-      # keeps it from being a failed unit, which
-      # systemd-boot-check-no-failures counts (boot.nix).
-      Type = "exec";
-      ExecStart = "-${lib.getExe program}";
-      # NVIDIA's driver is unpacked in a sandbox while it installs, which
-      # leaves room for no stricter settings.
-      ProtectSystem = "strict";
-      ReadWritePaths = "/var/lib/flatpak";
-      ProtectHome = true;
-      PrivateTmp = true;
-      NoNewPrivileges = true;
-    };
-  };
 in
 {
   imports = [
-    ./flatpak-losos-daily.nix
+    ./flatpak-losos-apps.nix
     ./flatpak-losos-permissions.nix
     ./flatpak-losos-remote.nix
     ./flatpak-losos-rules.nix
+    ./losos-app.nix
     ./system-first.nix
   ];
 
@@ -140,40 +77,8 @@ in
     example = "https://example.org/flatpak";
     description = ''
       Where the LosOS Flatpak remote's lists of images, one for each update
-      channel, and their signatures are. The system has no such remote when
-      this is null.
-    '';
-  };
-
-  options.losos.flatpak.apps = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
-    default = map (name: "org.derisk.${name}") [
-      "Shell"
-      "agent"
-      "android"
-      "calculator"
-      "editor"
-      "fedora"
-      "files"
-      "homeview"
-      "ios"
-      "ipados"
-      "machines"
-      "macos"
-      "macos-arm64"
-      "monitor"
-      "settings"
-      "store"
-      "terminal"
-      "tvos"
-      "ubuntu"
-      "viewer"
-      "watchos"
-      "windows"
-    ];
-    description = ''
-      The apps of the LosOS remote installed for the whole system. Nobody can
-      remove them (flatpak-losos-rules.nix).
+      channel, and their signatures are. When this is null, the system has no
+      such remote, and none of the apps in `losos.flatpak.apps`.
     '';
   };
 
@@ -187,8 +92,14 @@ in
     systemd.services.flatpak-losos-clean = service "Remove Flatpak runtimes no app uses" clean // {
       wantedBy = [ ];
     };
-    systemd.services.flatpak-losos-install = lib.mkIf (cfg.apps != [ ]) (
-      service "Install derisk's apps from the LosOS Flatpak remote" apps
-    );
+    # And once a day, for a computer that stays on.
+    systemd.timers.flatpak-losos-clean = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "daily";
+        RandomizedDelaySec = "6h";
+        Persistent = true;
+      };
+    };
   };
 }
