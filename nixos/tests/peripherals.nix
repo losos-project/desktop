@@ -73,6 +73,7 @@
 
       # The emulated IOMMU passthrough needs, and the controller on its own
       # in its group.
+      boot.kernelModules = [ "cpuidle_haltpoll" ];
       boot.kernelParams = [
         "intel_iommu=on"
         "iommu=pt"
@@ -148,7 +149,7 @@
 
 
       machine.wait_for_unit("losos-peripherals.service")
-      print(machine.succeed("cat /proc/cmdline; grep -m1 'model name' /proc/cpuinfo; cat /sys/devices/system/cpu/cpuidle/current_driver || true"))
+      print(machine.succeed("cat /proc/cmdline; grep -m1 'model name' /proc/cpuinfo; cat /sys/devices/system/cpu/cpuidle/current_driver /sys/devices/system/cpu/cpuidle/current_governor || true"))
       counts("start")
       with subtest("TRIAL sys-usb up"):
           s = plug("usb-storage")
