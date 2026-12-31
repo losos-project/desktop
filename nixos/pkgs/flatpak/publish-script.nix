@@ -30,6 +30,18 @@ pkgs.writeShellApplication {
     export HOME="$work" XDG_CONFIG_HOME="$work/config"
     export XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 
+    # GitHub's registry refuses an upload now and then ("denied") that it takes
+    # a moment later. skopeo's own retries take that answer for the last one.
+    again() {
+      local wait
+      for wait in 15 60 180; do
+        ! "$@" || return 0
+        echo "::warning::$ref was not uploaded, trying again in $wait seconds"
+        sleep "$wait"
+      done
+      "$@"
+    }
+
     IFS=/ read -r kind id _ branch <<< "$ref"
     options=(--oci)
     [ "$kind" = app ] || options+=(--runtime)
@@ -68,10 +80,10 @@ pkgs.writeShellApplication {
     # The signature first, under the digest it signs: an image without one
     # is not listed.
     digest=$(sha256sum "$work/manifest.json" | cut -d" " -f1)
-    (cd "$work" && oras push --registry-config "$REGISTRY_AUTH_FILE" \
+    (cd "$work" && again oras push --registry-config "$REGISTRY_AUTH_FILE" \
       --artifact-type application/vnd.losos.flatpak.signature "$image:sha256-$digest.sig" \
       signature-1:application/octet-stream)
-    skopeo copy --preserve-digests "oci:$work/image" "docker://$image:$tag"
+    again skopeo copy --preserve-digests "oci:$work/image" "docker://$image:$tag"
     echo "$ref is at $image:$tag"
   '';
 }
