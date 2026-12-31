@@ -53,9 +53,11 @@ jobs:
     runs-on: ubuntu-24.04
     # Privileged for the namespaces Nix's sandbox and Podman are made of and
     # for KVM, with the runner's own disk and shared memory as a PC has it.
+    # `--init`, because the runner's own first program is `tail`, under which
+    # every program that has ended stays in the list of what runs.
     container: &container
       image: ghcr.io/losos-project/common:latest
-      options: --privileged --shm-size=8g
+      options: --privileged --init --shm-size=8g
       volumes: ["/:/host"]
     timeout-minutes: 90
     # Both jobs read the project's cache as ci.yml's do, and write nothing to
