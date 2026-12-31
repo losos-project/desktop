@@ -66,8 +66,6 @@ fn conflict(ours: &str, theirs: &str) -> String {
     format!("{start} the-pull-request\n{ours}=======\n{theirs}{end} the-main-branch\n")
 }
 
-const CI: &str = ".github/workflows/ci.yml";
-
 #[test]
 fn ordinary_code_may_be_written_anew() {
     let text = format!("fn a() {{\n{}}}\n", conflict("one();\n", "two();\n"));
@@ -92,21 +90,22 @@ fn a_conflict_that_is_left_is_refused() {
 
 #[test]
 fn of_ci_the_agent_may_only_choose_lines() {
+    let ci = ".github/workflows/ci.yml";
     let first = conflict("- one\n", "- two\n");
     let text = format!(
         "on: push\n{first}jobs:\n{first}{}end\n",
         conflict("", "- check\n")
     );
-    let repository = Repository::new("choose", "a", &[(CI, &text)]);
+    let repository = Repository::new("choose", "a", &[(ci, &text)]);
     let nothing: [String; 0] = [];
     for chosen in [
         "on: push\n- one\n- two\njobs:\n- two\n- check\nend\n",
         "on: push\n- two\n- one\njobs:\nend\n",
     ] {
-        assert_eq!(repository.after(CI, chosen), nothing, "{chosen}");
+        assert_eq!(repository.after(ci, chosen), nothing, "{chosen}");
     }
     let refused = [format!(
-        "`{CI}` is part of CI, and this is more than a choice between the two sides' lines"
+        "`{ci}` is part of CI, and this is more than a choice between the two sides' lines"
     )];
     for more in [
         // A line of its own, one outside the conflicts, one twice, and one
@@ -117,29 +116,31 @@ fn of_ci_the_agent_may_only_choose_lines() {
         "- one\njobs:\n- two\nend\n",
         "on: push\n- one\njobs:\n- two\nend\n- two\n",
     ] {
-        assert_eq!(repository.after(CI, more), refused, "{more}");
+        assert_eq!(repository.after(ci, more), refused, "{more}");
     }
 }
 
 #[test]
 fn what_is_not_in_conflict_is_as_in_any_patch() {
+    let ci = ".github/workflows/ci.yml";
     let text = conflict("one\n", "two\n");
-    let repository = Repository::new("other", "a", &[("src/a.rs", &text), (CI, "on: push\n")]);
+    let repository = Repository::new("other", "a", &[("src/a.rs", &text), (ci, "on: push\n")]);
     repository.write("src/a.rs", "two\n");
-    let refused = [format!("`{CI}` is part of CI")];
-    assert_eq!(repository.after(CI, "on: pull_request\n"), refused);
+    let refused = [format!("`{ci}` is part of CI")];
+    assert_eq!(repository.after(ci, "on: pull_request\n"), refused);
 }
 
 #[test]
 fn a_removed_file_that_only_people_change_is_for_a_person() {
-    let message = format!("a\n\nWithout marks:\n{CI}\nsrc/a.rs");
+    let ci = ".github/workflows/ci.yml";
+    let message = format!("a\n\nWithout marks:\n{ci}\nsrc/a.rs");
     let repository = Repository::new(
         "removed",
         &message,
-        &[("src/a.rs", "a\n"), (CI, "on: push\n")],
+        &[("src/a.rs", "a\n"), (ci, "on: push\n")],
     );
     let refused = [format!(
-        "`{CI}` is part of CI, changed on one side, and moved or removed on the other"
+        "`{ci}` is part of CI, changed on one side, and moved or removed on the other"
     )];
     assert_eq!(repository.after("src/a.rs", "b\n"), refused);
 }

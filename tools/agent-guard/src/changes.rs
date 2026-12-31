@@ -2,7 +2,7 @@
 
 use std::process::Command;
 
-use crate::marks::Marked;
+use crate::marks::Mark;
 
 /// One path the patch touches.
 #[derive(Debug, PartialEq, Eq)]
@@ -77,7 +77,7 @@ impl<'a> Staged<'a> {
 
     /// The files that have a conflict's marks in HEAD.
     pub fn marked(&self) -> Result<Vec<String>, String> {
-        let mark = format!("^{}(:|$)", Marked::START);
+        let mark = format!("^{}(:|$)", Mark::Start.text());
         let grep = [
             "grep",
             "--name-only",

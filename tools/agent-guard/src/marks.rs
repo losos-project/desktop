@@ -1,5 +1,30 @@
 //! The marks that git leaves around a conflict.
 
+/// The three lines around the two sides of a conflict.
+#[derive(Clone, Copy)]
+pub enum Mark {
+    Start,
+    Middle,
+    End,
+}
+
+impl Mark {
+    /// With what `merge/start` calls the two sides. A renamed file's old name
+    /// follows after a colon.
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::Start => "<<<<<<< the-pull-request",
+            Self::Middle => "=======",
+            Self::End => ">>>>>>> the-main-branch",
+        }
+    }
+
+    fn is(self, line: &str) -> bool {
+        let rest = line.strip_prefix(self.text());
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
+    }
+}
+
 /// A file that had marks.
 #[derive(Debug)]
 pub struct Marked {
@@ -18,12 +43,6 @@ enum Part<'a> {
 }
 
 impl Marked {
-    /// What `merge/start` calls the two sides. A renamed file's old name
-    /// follows after a colon.
-    pub const START: &str = "<<<<<<< the-pull-request";
-    const MIDDLE: &str = "=======";
-    const END: &str = ">>>>>>> the-main-branch";
-
     pub const fn new(path: String, before: String, after: Option<String>) -> Self {
         Self {
             path,
@@ -36,22 +55,17 @@ impl Marked {
         &self.path
     }
 
-    fn is_mark(line: &str, mark: &str) -> bool {
-        let rest = line.strip_prefix(mark);
-        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
-    }
-
     /// Whether a mark is still there. The middle one can also be a line of
     /// the file itself.
     pub fn is_open(&self) -> bool {
         let after = self.after.as_deref().unwrap_or_default();
-        let count = |text: &str, mark| {
+        let count = |text: &str, mark: Mark| {
             let lines = text.lines();
-            lines.filter(|line| Self::is_mark(line, mark)).count()
+            lines.filter(|line| mark.is(line)).count()
         };
-        let conflicts = count(&self.before, Self::START);
-        count(after, Self::START) + count(after, Self::END) > 0
-            || count(after, Self::MIDDLE) + conflicts > count(&self.before, Self::MIDDLE)
+        let conflicts = count(&self.before, Mark::Start);
+        count(after, Mark::Start) + count(after, Mark::End) > 0
+            || count(after, Mark::Middle) + conflicts > count(&self.before, Mark::Middle)
     }
 
     /// Whether all it did was to choose lines inside the conflicts, in any
@@ -107,7 +121,7 @@ impl Marked {
         let mut lines = Vec::new();
         let mut inside = false;
         for line in self.before.lines() {
-            if !inside && Self::is_mark(line, Self::START) {
+            if !inside && Mark::Start.is(line) {
                 // Two conflicts with nothing between them are as one.
                 match parts.pop() {
                     Some(Part::Conflict(before)) if lines.is_empty() => lines = before,
@@ -117,10 +131,10 @@ impl Marked {
                     }
                 }
                 inside = true;
-            } else if inside && Self::is_mark(line, Self::END) {
+            } else if inside && Mark::End.is(line) {
                 parts.push(Part::Conflict(std::mem::take(&mut lines)));
                 inside = false;
-            } else if !(inside && Self::is_mark(line, Self::MIDDLE)) {
+            } else if !(inside && Mark::Middle.is(line)) {
                 lines.push(line);
             }
         }
