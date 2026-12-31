@@ -21,7 +21,9 @@ cp -L "$kit/units/"* "$units/"
 systemctl --user daemon-reload
 
 journal() {
-  journalctl --user --no-pager --output short-monotonic --unit "linux-system*@$system" > "$out/journal.txt" 2>&1 || true
+  # The account has no journal file of its own in CI.
+  journalctl --no-pager --output short-monotonic "_SYSTEMD_USER_UNIT=linux-system@$system.service" \
+    + "_SYSTEMD_USER_UNIT=linux-system-setup@$system.service" > "$out/journal.txt" 2>&1 || true
 }
 trap journal EXIT
 
