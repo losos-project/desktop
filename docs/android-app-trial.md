@@ -22,7 +22,8 @@ work.
    [`app-results.yml`](app-trial.md#what-the-store-shows) then publishes it.
 
 An app works if it shows a window with something in it for five seconds, within
-a minute of being opened. Something means that at least one pixel in a thousand
+a minute of being opened. The start screen, on which Android shows the app's
+icon, doesn't count. Something means that at least one pixel in a thousand
 differs from the most common colour, not counting the window's edges. Otherwise
 it has problems:
 
@@ -53,7 +54,10 @@ and by hand with as many as you ask for:
 
 ```bash
 gh workflow run android-app-trial.yml -f count=100
+gh workflow run android-app-trial.yml -f apps='fdroid/org.videolan.vlc izzy/app.comaps'
 ```
+
+The results of the apps that a run doesn't open stay as they were.
 
 The apps are other people's programs. They run inside the Pixel, and the jobs
 that run them have no secret.

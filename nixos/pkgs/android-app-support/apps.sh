@@ -100,6 +100,17 @@ packages() {
   adb -s "$serial" shell pm list packages -f | tr -d '\r' | LC_ALL=C sort
 }
 
+# Android takes an APK's code for the PC's processor where there is any, but
+# some have only a part of it for that and all of it for ARM. Such an app
+# would not find the rest, so it is installed as one for ARM, which the Pixel
+# translates. Prints adb's options for it.
+abi_of() {
+  { unzip -Z1 "$1" 'lib/*' 2> /dev/null || true; } | awk -F / '
+    $2 == "x86_64" { pc[$3] = has = 1 }
+    $2 == "arm64-v8a" { arm[$3] = 1 }
+    END { for (code in arm) if (has && !(code in pc)) { print "--abi arm64-v8a"; exit } }'
+}
+
 # With --together the files are one app, in the parts Google Play hands out.
 # With --open the apps open once they are installed, each in a unit of its
 # own: the caller does not wait for their windows to close.
@@ -119,9 +130,10 @@ cmd_install() {
   if [ -n "$together" ]; then
     adb -s "$serial" install-multiple -r "$@" || { say "android-app-support: the app did not install"; exit 1; }
   else
-    local apk
+    local apk abi
     for apk in "$@"; do
-      adb -s "$serial" install -r "$apk" || { say "android-app-support: $apk did not install"; exit 1; }
+      read -ra abi <<< "$(abi_of "$apk")"
+      adb -s "$serial" install -r "${abi[@]}" "$apk" || { say "android-app-support: $apk did not install"; exit 1; }
     done
   fi
   cmd_sync
