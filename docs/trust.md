@@ -114,6 +114,14 @@ input is pinned.
   and never fetched. The remote comes before Flathub, so whoever has that key
   can replace the runtime of every app. The runtimes are Flathub's builds, with
   Flathub's signature checked in CI, and the additions named there.
+- [The LosOS app](losos-boxes.md#the-losos-app), from the LosOS project's own
+  Flatpak remote at `losos.dasmat.us`. Its repo file, with the signing key
+  every install is checked against (fingerprint
+  `8057C302FB7CF467BFF1FD25C60873022BA6D513`), is
+  `nixos/modules/losos-app.flatpakrepo` in this tree and never fetched. The
+  app is installed by itself, so whoever has that key can put a program in
+  every user's app grid, in Flatpak's sandbox. The remote cannot replace a
+  runtime or any other app of the system.
 - The project's [binary cache](binary-cache.md) in GHCR, through `proxy/`. It
   holds optional paths that CI stores and signs. Clients check every narinfo
   against the public key they trust, so the proxy and GHCR carry bytes but

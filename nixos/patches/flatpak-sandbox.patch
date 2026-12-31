@@ -481,3 +481,16 @@ index 0bceca7..8051802 100644
          {
            g_set_error_literal (error, G_IO_ERROR, g_io_error_from_errno (errno),
                                 _("Unable to start app"));
+diff --git a/system-helper/flatpak-system-helper.c b/system-helper/flatpak-system-helper.c
+--- a/system-helper/flatpak-system-helper.c
++++ b/system-helper/flatpak-system-helper.c
+@@ -2072,6 +2072,9 @@
+         }
+       else
+         polkit_details_insert (details, "ref", flatpak_decomposed_get_ref (ref));
++
++      /* LosOS: a rule must not depend on the name an app gives itself. */
++      polkit_details_insert (details, "losos-ref", flatpak_decomposed_get_ref (ref));
+     }
+   else if (g_strcmp0 (method_name, "ConfigureRemote") == 0)
+     {

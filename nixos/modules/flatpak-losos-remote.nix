@@ -41,7 +41,13 @@ in
     systemd.services.flatpak-losos = {
       description = "Add the LosOS Flatpak remote";
       wantedBy = [ "multi-user.target" ];
-      after = [ "systemd-tmpfiles-setup.service" ];
+      # One remote at a time: each writes all of Flatpak's settings anew, and
+      # two at once lose one of them.
+      after = [
+        "systemd-tmpfiles-setup.service"
+        "flatpak-flathub.service"
+        "flatpak-flatpark.service"
+      ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -59,7 +65,7 @@ in
       serviceConfig.Type = "oneshot";
       # In one call, so that the second starts after the first.
       script = "systemctl restart flatpak-losos.service ${
-        lib.optionalString (cfg.apps != [ ]) "flatpak-losos-install.service"
+        lib.optionalString (cfg.apps.losos != [ ]) "flatpak-losos-install.service"
       }";
     };
   };
