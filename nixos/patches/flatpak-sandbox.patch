@@ -1,3 +1,18 @@
+diff --git a/app/flatpak-main.c b/app/flatpak-main.c
+index d3fbe3b..d2bfcb1 100644
+--- a/app/flatpak-main.c
++++ b/app/flatpak-main.c
+@@ -719,7 +719,9 @@ flatpak_run (int      argc,
+             {
+               if (opt_version)
+                 {
+-                  g_print ("%s\n", PACKAGE_STRING);
++                  /* LosOS: only here, as PACKAGE_STRING is also what Flatpak
++                   * calls itself to each server it downloads from. */
++                  g_print ("%s with Petronell-Carnuntum patches\n", PACKAGE_STRING);
+                   return EXIT_SUCCESS;
+                 }
+ 
 diff --git a/common/flatpak-context.c b/common/flatpak-context.c
 index 829ab01..405870b 100644
 --- a/common/flatpak-context.c

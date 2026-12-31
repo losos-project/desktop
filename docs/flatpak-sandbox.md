@@ -71,7 +71,8 @@ Petronell-Carnuntum is the name of the image's patches to bubblewrap, the
 program that mounts the files an app has and then starts it. The name is that
 of the town in Austria, near Bratislava, where the Roman city of Carnuntum
 stood. The three patches add an option each, and Flatpak uses all of them.
-Other programs' bubblewrap stays as it was.
+Other programs' bubblewrap stays as it was. `flatpak --version` names the
+patches too, but Flatpak does not tell the servers it downloads from.
 
 - **`--close-dirs`.** An app inherits what the program that started Flatpak
   had open. From an open folder it can go to any other file of yours, past

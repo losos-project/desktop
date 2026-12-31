@@ -88,6 +88,7 @@
         alice(f"flatpak run --persist=.old {asks} 'grep -qx old ~/.old/kept && grep -qx mine ~/kept'")
 
     with subtest("bubblewrap lets nothing in that it did not mount"):
+        assert "with Petronell-Carnuntum patches" in alice("flatpak --version")
         # A folder that the caller left open leads to every file on the computer.
         alice(f"flatpak run {asks} 'test ! -e /proc/self/fd/9' 9< /")
         # What the app may read, it may not open again to write.
