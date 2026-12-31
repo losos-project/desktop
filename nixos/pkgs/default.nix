@@ -42,6 +42,9 @@ in
   losos-folders = callWithMold ./losos-folders.nix { };
   # Any package, opened in the system it is for (docs/packages.md).
   losos-packages = callWithMold ./losos-packages { };
+  # Opens a file in the right app, in whichever system has it
+  # (docs/router.md).
+  losos-router = callWithMold ./losos-router.nix { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };

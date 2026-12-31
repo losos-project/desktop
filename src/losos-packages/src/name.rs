@@ -1,8 +1,12 @@
 //! A package's name, which anyone may have chosen.
 
-use std::{fs, os::fd::AsRawFd as _, path::Path};
+use std::{
+    fs,
+    os::{fd::AsRawFd as _, unix::fs::MetadataExt as _},
+    path::{Path, PathBuf},
+};
 
-use crate::kind::Kind;
+use losos_package_kinds::Kind;
 
 /// A file's name that is fit to show, and to give a file in a guest.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -12,6 +16,20 @@ impl Name {
     /// How many characters of a name are shown.
     const fn most() -> usize {
         60
+    }
+
+    /// Where an open file is, unless it is nowhere any more.
+    pub fn path(file: &fs::File) -> Option<PathBuf> {
+        let path = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).ok()?;
+        // Only then is it the file that the path names now.
+        let same = |now: fs::Metadata| Some((now.dev(), now.ino()) == Self::number(file)?);
+        let is_there = fs::metadata(&path).ok().and_then(same);
+        (is_there == Some(true)).then_some(path)
+    }
+
+    fn number(file: &fs::File) -> Option<(u64, u64)> {
+        let about = file.metadata().ok()?;
+        Some((about.dev(), about.ino()))
     }
 
     /// The name of an open file.

@@ -19,12 +19,12 @@ pub trait Guest: Send + Sync + 'static {
     /// Its answer to a host that is let in, with what is still missing.
     fn welcome(&self) -> Welcome;
     fn apps(&self) -> Vec<AppInfo>;
-    /// Starts an app.
+    /// Starts an app, to open `file` if there is one.
     ///
     /// # Errors
     ///
     /// Says why it could not.
-    fn launch(&self, id: &str) -> Result<(), String>;
+    fn launch(&self, id: &str, file: Option<&Path>) -> Result<(), String>;
     fn connect(&self) -> Self::Connection;
     /// A host went away; what it held down is let go.
     fn disconnect(&self, connection: &mut Self::Connection);

@@ -12,8 +12,12 @@ A system stays awake while one of these is true:
 - an app of it has a window open here, or its own screen is open,
 - it is being set up,
 - an app is being installed in it, or a file handed to it,
+- a document that was saved in it is on its way back ([Router](router.md)),
 - it is at work: in the last five minutes it used more than half a processor,
   or wrote more than 100 MB. A download in Windows, or an update, is that.
+
+A folder of the system that is open in Files does not count. The folder stays, and
+looking into it wakes the system ([Router](router.md)).
 
 So an app that goes on without a window and does little, such as a chat program in
 Windows' notification area, sleeps with its system and gets no messages until

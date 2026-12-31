@@ -75,6 +75,7 @@ impl Bundle {
             id: self.id.clone(),
             name: self.name.clone(),
             icon: self.icon().map(|png| STANDARD.encode(png)),
+            opens: Vec::new(),
         }
     }
 

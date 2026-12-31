@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 app-server-core = { path = "../server-core" }
+app-windows-files = { path = "../files" }
 app-windows-entries = { path = "../entries" }
 app-windows-protocol = { path = "../protocol" }
 # The guest's listening end; it knows Darwin's sockets as well as Linux's.

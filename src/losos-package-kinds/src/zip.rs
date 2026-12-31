@@ -66,6 +66,10 @@ impl Names {
         Self(names)
     }
 
+    pub fn all(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(Entry::name)
+    }
+
     pub fn has(&self, name: &str) -> bool {
         self.0.iter().any(|one| one.name() == name)
     }

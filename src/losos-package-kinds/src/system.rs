@@ -16,6 +16,7 @@ pub enum System {
 }
 
 impl System {
+    #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Windows => "Windows",
@@ -31,6 +32,7 @@ impl System {
     }
 
     /// The program that runs it.
+    #[must_use]
     pub const fn command(self) -> &'static str {
         match self {
             Self::Windows => "windows-app-support",
@@ -47,17 +49,20 @@ impl System {
 
     /// Whether a package is installed there and not only opened, as a double
     /// click would.
+    #[must_use]
     pub const fn installs(self) -> bool {
         !matches!(self, Self::Windows | Self::Macos)
     }
 
     /// Whether what is installed there stays closed: its apps are in the app
     /// grid, as this desktop's own are.
+    #[must_use]
     pub const fn lists_apps(self) -> bool {
         matches!(self, Self::Ubuntu | Self::Fedora | Self::Flatpak)
     }
 
     /// The question about a package called `name`.
+    #[must_use]
     pub fn question(self, name: &str) -> String {
         match self {
             Self::Flatpak => format!("Install “{name}”?"),
@@ -67,6 +72,7 @@ impl System {
     }
 
     /// What the package can do once it is open.
+    #[must_use]
     pub const fn reach(self) -> &'static str {
         match self {
             // The person's home is a network drive there.
@@ -86,6 +92,7 @@ impl System {
     }
 
     /// What it takes to have the system, for a person who does not.
+    #[must_use]
     pub const fn setup(self) -> &'static str {
         match self {
             Self::Windows => {

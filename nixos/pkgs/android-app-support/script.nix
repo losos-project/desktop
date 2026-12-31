@@ -9,6 +9,7 @@
   window,
   emulatorEnv,
   appsDex,
+  serve-files,
 }:
 
 builtins.replaceStrings
@@ -37,6 +38,7 @@ builtins.replaceStrings
     "@windowDensity@"
     "@emulatorEnv@"
     "@appsDex@"
+    "@serveFiles@"
   ]
   [
     emulator.url
@@ -63,6 +65,7 @@ builtins.replaceStrings
     (toString window.density)
     (lib.getExe emulatorEnv)
     "${appsDex}"
+    (lib.getExe serve-files)
   ]
   (
     builtins.readFile ./connection.sh
@@ -73,5 +76,6 @@ builtins.replaceStrings
     + builtins.readFile ./windows.sh
     + builtins.readFile ./links.sh
     + builtins.readFile ./device.sh
+    + builtins.readFile ./files.sh
     + builtins.readFile ./android-app-support.sh
   )

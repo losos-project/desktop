@@ -59,10 +59,8 @@ impl Run {
     }
 
     fn launch(&self, rest: &str) {
-        self.link.send(Message::Launch(Launch {
-            id: rest.trim().to_owned(),
-            windows: None,
-        }));
+        self.link
+            .send(Message::Launch(Launch::new(rest.trim(), None)));
     }
 
     fn set_clipboard(&self, rest: &str) {

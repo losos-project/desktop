@@ -7,6 +7,7 @@ fn app(id: &str, name: &str) -> AppInfo {
         id: id.into(),
         name: name.into(),
         icon: Some(base64::engine::general_purpose::STANDARD.encode(b"png")),
+        opens: Vec::new(),
     }
 }
 
@@ -48,4 +49,20 @@ fn quoting() {
     assert_eq!(quote("plain"), "plain");
     assert_eq!(quote("two words"), "\"two words\"");
     assert_eq!(quote("100%$"), "\"100%%\\$\"");
+}
+
+#[test]
+fn an_app_that_opens_files_goes_through_router() {
+    let mut types = Types::default();
+    types.add("60:application/msword:*.doc\n50:text/x-other:*.doc\n50:text/rtf:*.rtf\n");
+    let mut word = app("Word", "Word");
+    word.opens = [".DOC", ".rtf", ".xyz", "text/plain", "text/rtf", "a\nb/c;"]
+        .map(str::to_owned)
+        .to_vec();
+    let text = entry("windows", "Windows", &["x".to_owned()], &word, &types);
+    assert!(text.contains("Exec=losos-router in windows Word %f\n"));
+    assert!(text.ends_with("MimeType=application/msword;text/rtf;text/plain;\n"));
+    word.opens.clear();
+    let text = entry("windows", "Windows", &["x".to_owned()], &word, &types);
+    assert!(text.contains("Exec=x open Word\n"));
 }

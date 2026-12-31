@@ -20,6 +20,7 @@
   jdk21_headless,
   android-tools,
   scrcpy,
+  serve-files,
   coreutils,
   curl,
   gawk,
@@ -122,6 +123,7 @@ let
         window
         emulatorEnv
         appsDex
+        serve-files
         ;
     };
   };

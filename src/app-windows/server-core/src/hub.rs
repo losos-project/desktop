@@ -1,6 +1,7 @@
 //! The connections and the windows every thread of a server shares.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -62,6 +63,13 @@ impl Session {
         move |message| {
             let _ = tx.send_timeout(message.encode(), Limit::Stall.wait());
         }
+    }
+
+    /// Sends bytes that are no message, waiting for room as long as it takes.
+    pub(crate) fn bytes(&self, bytes: Vec<u8>) -> io::Result<()> {
+        self.tx
+            .send(bytes)
+            .map_err(|_| io::ErrorKind::BrokenPipe.into())
     }
 
     pub fn error(&self, message: String) {

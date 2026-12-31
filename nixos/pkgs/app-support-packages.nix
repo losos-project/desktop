@@ -30,6 +30,9 @@
   # A guest's apps and windows on the desktop, from macOS's app server or
   # any other that speaks its protocol (docs/app-windows.md).
   app-windows = callWithMold ./app-windows.nix { };
+  # A guest's files for this PC, as a program that needs nothing of the guest
+  # (docs/router.md#files).
+  serve-files = callWithMold ./serve-files.nix { };
   # macOS app support (macos-apps.nix): macOS in dockur/macos, and
   # its windows through app-windows, or PureDarwin in QEMU.
   puredarwin = final.callPackage ./puredarwin.nix { };
