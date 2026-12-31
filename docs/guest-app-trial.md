@@ -8,14 +8,16 @@ start the workflow by hand and name them under `apps`, such as
 `windows.VideoLAN.VLC` or `macos.firefox`.
 
 They run on GitHub's own Windows and Mac runners and not in LosOS's machines.
-macOS may only run on Apple's computers, which those Macs are. So they test the
+macOS may only run on Apple's computers, which those Macs are. They have Intel's
+processors, as the macOS that LosOS sets up expects. So the workflows test the
 servers and not the machines. `windows-install.yml` sets up
 [the Windows machine](windows-apps.md).
 
 ## Which apps
 
 - For macOS, the 100 casks that people installed the most in 90 days, by
-  Homebrew's own count. Betas and packages without an app are left out.
+  Homebrew's own count. Betas, packages without an app and apps for Apple
+  silicon alone are left out.
 - For Windows, `tools/guest-app-trial/windows.txt`, since winget has no such
   count. A line more is all that another app takes.
 
