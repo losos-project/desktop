@@ -55,6 +55,23 @@ own, `losos-derisk-1`, so they come from this address too. Its `/stats` page
 counts what was found and what was missing. The plan is Render's free one:
 after 15 minutes without a request the first answer takes about a minute.
 
+Beside GHCR, which has every file, the service uses four stores, as LosOS's
+own does. It works without any of them, only slower:
+
+| Store | What it has | Setting |
+| ----- | ----------- | ------- |
+| Neon project `losos-desktop-cache-paths` | each path somebody asked for, with its narinfo and where its file lies, so that GHCR is asked only once | `LOSOS_GHCR_CACHE_LIST_URL` |
+| Neon project `losos-desktop-cache-stats` | the totals of the `/stats` page, written once an hour | `LOSOS_GHCR_CACHE_POSTGRES_URL` |
+| Neon project `losos-desktop-cache-nars`, bucket `nars` | copies of the small files asked for most, and every minute a copy of the service's keys in the next store | `LOSOS_GHCR_CACHE_BUCKET_URL` |
+| Render's Key Value store that the pings use | the totals and the last hour, for a restart | `LOSOS_GHCR_CACHE_STORE_URL` |
+
+Each has its own project because Neon's free hours and traffic count per
+project. The service's keys in the Key Value store begin with
+`losos-ghcr-cache:` and the package's name; the store belongs to another
+project, and nothing else in it is read or copied. LosOS's service also keeps
+itself awake for part of the day. This one does not, because the free hours
+are shared.
+
 CI reads the cache there too. `tools/ci-setup --nix` gives Nix the address and
 the keys from `flake.nix`. While the service wakes up, Nix waits and asks
 again. When it does not answer at all, Nix warns and compiles what
@@ -85,7 +102,11 @@ Six things are set up once, outside the repository:
    750 hours a month, and a sleeping one uses none. When the hours are used
    up, Render stops all of them until the next month.
    [Setting up the count](choice-screens.md#setting-up-the-count) has the
-   cache and the database for the pings.
+   cache and the database for the pings. The three Neon addresses of
+   `losos-desktop-ghcr-cache` go in its settings in Render, under the names in
+   the table above: the databases as `postgresql://…?sslmode=require`, each
+   with a login for that database alone, and the bucket as
+   `https://key-id:secret@host/nars?region=eu-central-1`.
 2. **GHCR.** Make the `desktop/nix-cache`, `desktop/images` and
    `desktop/losos-ccache` packages public once CI has created them.
    Or give the proxy a read-only token as `GHCR_TOKEN`, with its owner's
