@@ -87,6 +87,15 @@
         alice("mkdir ~/.var/app/org.losos.Probe/.old && echo old > ~/.var/app/org.losos.Probe/.old/kept")
         alice(f"flatpak run --persist=.old {asks} 'grep -qx old ~/.old/kept && grep -qx mine ~/kept'")
 
+    with subtest("an app reads derisk's themes, and cannot change them"):
+        themes = {"~/.themes/derisk": "~/.themes", "~/.config/gtk-4.0": "$XDG_CONFIG_HOME/gtk-4.0",
+                  "~/.config/Kvantum": "$XDG_CONFIG_HOME/Kvantum"}
+        for folder, inside in themes.items():
+            alice(f"mkdir -p {folder} && echo look > {folder}/theme")
+            alice(f"flatpak run {asks} 'grep -rqx look {inside} && ! touch {inside}/app'")
+        alice("echo private > ~/.config/letter")
+        alice(f"flatpak run {asks} 'test ! -e ~/.config/letter && test ! -e $XDG_CONFIG_HOME/letter'")
+
     with subtest("bubblewrap lets nothing in that it did not mount"):
         assert "with Petronell-Carnuntum patches" in alice("flatpak --version")
         # A folder that the caller left open leads to every file on the computer.

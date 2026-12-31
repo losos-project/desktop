@@ -161,6 +161,8 @@ in
   losos-catalogues = callWithMold ./losos-catalogues.nix { };
   # Backups to a LosOS box (docs/backup.md).
   losos-backup = callWithMold ./losos-backup.nix { };
+  # What draws Qt apps in derisk's theme (docs/themes.md).
+  losos-kvantum = final.callPackage ./losos-kvantum.nix { };
   x2mcsapi = callWithMold ./x2mcsapi.nix { source = sources.mcsapi; };
   # sonne.nix is gone: Sonne, the project's fork of Zed, took about half a
   # gigabyte of /usr for an editor, and its agent, the part the OS wanted,

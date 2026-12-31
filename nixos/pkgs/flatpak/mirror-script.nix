@@ -34,8 +34,10 @@ pkgs.writeShellApplication {
     # containers do not allow.
     export FLATPAK_USER_DIR="$work/flathub"
     flatpak remote-add --user flathub ${../../modules/flathub.flatpakrepo} >&2
-    flatpak install --user --noninteractive --no-related --no-deploy \
-      flathub "$id//$branch" >&2
+    download() {
+      flatpak install --user --noninteractive --no-related --no-deploy flathub "$1//$2" >&2
+    }
+    download "$id" "$branch"
     ref="runtime/$id/x86_64/$branch"
     commit=$(ostree rev-parse --repo="$FLATPAK_USER_DIR/repo" "flathub:$ref")
     # As old as Flathub's, so the same input gives the same image, and nobody
@@ -66,6 +68,17 @@ pkgs.writeShellApplication {
       rsync -a --keep-dirlinks "$part" "$work/runtime/usr/"
       chmod -R u+w "$work/runtime/usr"
     done
+    if [ "$id" = org.kde.Platform ]; then
+      style=org.kde.KStyle.Kvantum
+      case $branch in
+        5.*) from=$branch ;;
+        *) from=${runtime.kvantum} ;;
+      esac
+      download "$style" "$from"
+      ostree checkout --repo="$FLATPAK_USER_DIR/repo" --user-mode --subpath=/files/styles \
+        "flathub:runtime/$style/x86_64/$from" "$work/styles"
+      install -Dm755 -t "$work/runtime/usr/lib/plugins/styles" "$work/styles/libkvantum.so"
+    fi
     if diff -rq --no-dereference "$source/files" "$work/runtime/usr" |
       grep -v "^Only in $work/runtime/usr"; then
       echo "LosOS's part replaces files of Flathub's" >&2
