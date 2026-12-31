@@ -25,6 +25,11 @@ impl<'a> Card<'a> {
     pub fn new(port: &'a str, mac: &'a str) -> Card<'a> {
         Card { port, mac }
     }
+
+    /// What QEMU calls the host's end of the card on `port`.
+    fn net(port: &str) -> String {
+        format!("net-{port}")
+    }
 }
 
 /// A device on one of the host's USB ports.
@@ -66,7 +71,9 @@ impl Monitor {
         if self.has(card.port)? {
             return Ok(());
         }
-        let net = format!("net-{}", card.port);
+        // The host's end, if an earlier call was ended before the card was in.
+        self.let_go(card.port)?;
+        let net = Card::net(card.port);
         self.run(
             "netdev_add",
             &json!({
@@ -101,7 +108,12 @@ impl Monitor {
     /// QEMU refuses for another reason, or the machine does not let it go.
     pub fn unplug_card(&mut self, port: &str) -> Result<()> {
         self.unplug(port)?;
-        match self.run("netdev_del", &json!({ "id": format!("net-{port}") })) {
+        self.let_go(port)
+    }
+
+    /// Lets go of the host's end of the card on `port`, if there is one.
+    fn let_go(&mut self, port: &str) -> Result<()> {
+        match self.run("netdev_del", &json!({ "id": Card::net(port) })) {
             Err(error) if !error.is_missing_device() => Err(error),
             _ => Ok(()),
         }
