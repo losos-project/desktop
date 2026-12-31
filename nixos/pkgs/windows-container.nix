@@ -25,6 +25,10 @@ builtins.toFile "windows-compose.json" (
         VERSION = "11";
         VERIFY = "Y"; # Or dockur takes whatever a mirror gives it.
         DISK_SIZE = "64G";
+        # Once the PC runs short of memory, Windows gives back what it does
+        # not use, and always keeps as much as it needs with no app open.
+        BALLOONING = "Y";
+        BALLOONING_MIN_MEM = "3G";
         NETWORK = "user";
         USER_PORTS = guestPort;
         DNS = guestDns.guest;

@@ -56,8 +56,21 @@ for _ in $(seq 12); do
 done
 cat "$out/report.txt"
 grep -a '^SIZE' "$out/slim.txt" || true
-echo "Its disk takes $(podman exec Windows du -sm /storage | cut -f1) MB of this PC's."
 has 'slimming is over' "Windows was not done slimming down after an hour."
+! grep -aqE '^[A-Za-z]+-[A-Za-z]+ : |FullyQualifiedErrorId' "$out/slim.txt" ||
+  fail "PowerShell reported an error while Windows slimmed itself down."
+! grep -qE '^task (Ready|Running)' "$out/report.txt" || fail "A task that slim.ps1 switches off is on."
+
+echo "Starting Windows again, as services share processes from then on"
+windows_runs 'slim-test\restart.cmd'
+sleep 420
+report 20
+cat "$out/report.txt"
+# What Windows deletes is given back to this PC as it goes.
+takes=$(podman exec Windows du -sm /storage | cut -f1)
+uses=$(sed -n 's/^used disk MB //p' "$out/report.txt")
+echo "Its disk takes $takes MB of this PC's, of which Windows uses $uses MB."
+[ "$takes" -lt $((uses + 2000)) ] || fail "Windows does not give back the room it frees."
 for service in wuauserv UsoSvc WinDefend mpssvc; do
   ! grep -q "^service $service Disabled" "$out/report.txt" || fail "$service, which has to stay, is off."
 done
@@ -70,9 +83,25 @@ has 'app Microsoft.WindowsStore' "The Store is gone."
   fail "Apps that nobody asked for are still there."
 ! grep -q '^runs OneDrive' "$out/report.txt" || fail "OneDrive still runs."
 
-echo "Waiting for Windows to sleep"
 cgroup=/sys/fs/cgroup$(podman inspect --format '{{.State.CgroupPath}}' Windows)
 memory() { awk '$1 == "anon" || $1 == "shmem" { sum += $2 } END { print int(sum / 1000000) }' "$cgroup/memory.stat"; }
+
+echo "Running this PC short of memory"
+before=$(memory)
+filler=/dev/shm/slim-test
+awk '/^MemTotal/ { total = $2 } /^MemAvailable/ { print int($2 / 1024 - total / 1024 * 0.13) }' /proc/meminfo |
+  xargs -I MB dd if=/dev/zero of="$filler" bs=1M count=MB status=none
+trap 'rm -f "$filler"' EXIT
+for _ in $(seq 20); do
+  sleep 15
+  [ "$(memory)" -gt $((before - 1500)) ] || break
+done
+after=$(memory)
+rm -f "$filler"
+echo "Windows took $before MB of memory, and $after MB once this PC ran short of it." | tee "$out/memory.txt" "${GITHUB_STEP_SUMMARY:-/dev/null}"
+[ "$after" -le $((before - 1500)) ] || fail "Windows gave no memory back."
+
+echo "Waiting for Windows to sleep"
 before=$(memory)
 systemd-run --user --quiet --unit=slim-test-sleep --setenv=PATH="$PATH" losos-guest-sleep watch
 for _ in $(seq 40); do
