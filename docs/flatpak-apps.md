@@ -150,6 +150,20 @@ memory runs short, in low power mode, and when Settings › Desktop › Quick
 apps is off. It also has none if Settings › Privacy does not remember what
 you use, for it goes by the list in `~/.local/state/derisk/used-apps`.
 
+## Tray icons
+
+An app that goes on without a window can put an icon in derisk's top bar, beside
+the clock. A click does what the app has for it, and the other button opens its
+menu; an app with only a menu opens that. For 5 seconds after a click the app may
+bring a window forward.
+
+derisk draws every icon in the bar's text colour, whatever its own colours are,
+with a contrast of at least 4.5 to 1 with the bar.
+
+The app has to say in its permissions that it talks to
+`org.kde.StatusNotifierWatcher`. An icon of the older kind, which an X11 program
+draws itself, is not shown.
+
 ## What this does not stop
 
 The app runs on this computer's kernel, so a hole in the kernel that the app

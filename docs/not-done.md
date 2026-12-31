@@ -261,8 +261,7 @@ working part.
   home only `losos`, palette search and LosOS Cloud's link reach a box, through
   its edge. Backups and other machines' connections need the box's own network.
 - [The LosOS app](losos-boxes.md#the-losos-app) 0.9.1 ends with its window. The
-  release after it goes on syncing without one, behind an icon in the tray, which
-  the desktop's bar does not show yet. Without a place for the icon it still ends.
+  release after it goes on syncing without one, behind an icon in the top bar.
 - [Backups to a LosOS box](backup.md) keep one copy of repositories. LosOS
   cloud keeps old versions and the trash, but LosOS Repos keeps only each
   branch's latest state, and only the configs repository has history. A
