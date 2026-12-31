@@ -193,6 +193,9 @@ working part.
   with the GTK portal backend itself, and a VM test sends one through the
   portal machine, but nobody has seen it on a real PC. An app cannot hand a file from such a folder to a portal. The
   screen, the graphics card, the network and PulseAudio have no question.
+- [The terminal's container](terminal-container.md). Programs in it draw their
+  windows on the processor and have no sound. It has no drives or memory cards,
+  and a folder made after it started is missing until it starts again.
 - [Packages](packages.md). Nothing has been handed to a real macOS or iOS
   through the portal. An Android app in several files (`.xapk`, `.apks`,
   `.apkm`) is refused, though the Store installs such apps. PureDarwin takes no
