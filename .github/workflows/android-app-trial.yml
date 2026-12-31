@@ -71,6 +71,8 @@ jobs:
           curl -sSf --retry 3 --parallel --parallel-max 4 --config counts/weeks
           curl -sSf --retry 3 "$izzy/$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m).json" -o counts/izzy.json
           jobs=$(( (COUNT + 19) / 20 ))
+          # GitHub takes 256 jobs in a matrix.
+          [ "$jobs" -le 250 ] || jobs=250
           read -ra named <<< "$NAMED"
           matrix=$(kit/android-app-trial plan counts kit/lists "$COUNT" "$jobs" "${named[@]}")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
