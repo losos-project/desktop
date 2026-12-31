@@ -1,10 +1,6 @@
 //! The ways an app is opened.
 
-use std::{ffi::OsString, path::PathBuf};
-
 use serde::{Deserialize, Serialize};
-
-use crate::kit::Kit;
 
 /// What LosOS puts around an app, in the parts that can be left out one at a
 /// time. An app that opens without one of them has its problem there.
@@ -21,10 +17,13 @@ pub enum Part {
     Launcher,
     /// For Ubuntu's and Fedora's apps, all that LosOS has around them.
     Systems,
+    /// For Windows' and macOS's apps, LosOS's server inside the system.
+    Server,
 }
 
 impl Part {
     /// Those of a Flatpak.
+    #[must_use]
     pub const fn all() -> [Self; 4] {
         [
             Self::Allocator,
@@ -34,6 +33,7 @@ impl Part {
         ]
     }
 
+    #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Allocator => "allocator",
@@ -41,10 +41,12 @@ impl Part {
             Self::Overrides => "overrides",
             Self::Launcher => "launcher",
             Self::Systems => "linux systems",
+            Self::Server => "app server",
         }
     }
 
     /// Its name for files and branches.
+    #[must_use]
     pub fn slug(self) -> String {
         self.name().replace(' ', "-")
     }
@@ -61,6 +63,7 @@ pub enum Way {
 }
 
 impl Way {
+    #[must_use]
     pub fn has(self, part: Part) -> bool {
         match self {
             Self::Stock => false,
@@ -69,57 +72,12 @@ impl Way {
         }
     }
 
+    #[must_use]
     pub fn name(self) -> String {
         match self {
             Self::Stock => "stock".to_owned(),
             Self::Ours => "ours".to_owned(),
             Self::Without(part) => format!("without-{}", part.slug()),
         }
-    }
-
-    /// The `flatpak` that opens the app.
-    fn flatpak(self, kit: &Kit) -> PathBuf {
-        kit.path(
-            match (self.has(Part::Launcher), self.has(Part::SystemCalls)) {
-                (true, true) => "launcher",
-                (true, false) => "launcher-stock",
-                (false, true) => "patched",
-                (false, false) => "stock",
-            },
-        )
-    }
-
-    /// What a session has set for this way.
-    pub fn environment(self, kit: &Kit) -> Vec<(&'static str, OsString)> {
-        let flatpak = self.flatpak(kit);
-        // The one without the launcher's, which has the portal.
-        let base = kit.path(if self.has(Part::SystemCalls) {
-            "patched"
-        } else {
-            "stock"
-        });
-        // Stock Flatpak doesn't know the file, so the account has it then.
-        let config = if self.has(Part::Overrides) && self.has(Part::SystemCalls) {
-            "config"
-        } else {
-            "no-config"
-        };
-        let mut path = flatpak.join("bin").into_os_string();
-        path.push(":");
-        path.push(kit.path("bin"));
-        path.push(":/usr/bin:/bin");
-        let mut data = kit.path("share").into_os_string();
-        data.push(":");
-        data.push(base.join("share"));
-        let mut all = vec![
-            ("PATH", path),
-            ("XDG_DATA_DIRS", data),
-            ("FLATPAK_CONFIG_DIR", kit.path(config).into()),
-        ];
-        if self.has(Part::Launcher) {
-            let portal = flatpak.join("libexec/flatpak-for-portal");
-            all.push(("FLATPAK", portal.into()));
-        }
-        all
     }
 }

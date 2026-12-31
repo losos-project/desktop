@@ -121,7 +121,7 @@ impl Account {
             .arg(std::env::current_exe()?)
             .current_dir(&self.home)
             .env_clear()
-            .envs(way.environment(kit))
+            .envs(kit.environment(way))
             .envs([("USER", &self.name), ("LOGNAME", &self.name)])
             .envs([("HOME", &self.home), ("XDG_RUNTIME_DIR", &self.runtime)])
             .env("FLATPAK_SYSTEM_DIR", apps)
