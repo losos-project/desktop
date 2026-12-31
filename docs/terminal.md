@@ -25,22 +25,39 @@ cells, as Nerd Font icons are designed to. Box drawing and block characters are
 drawn to fit the cell rather than taken from the font, so lines meet in any
 font.
 
+## Keys
+
+| Keys | What they do |
+| --- | --- |
+| Ctrl+Shift+C, Ctrl+Shift+V | Copy, paste. A selection is the primary selection, so a middle click pastes it. |
+| Shift+PageUp, Shift+PageDown | Scroll back and forward |
+| Ctrl+plus, Ctrl+minus, Ctrl+0 | Change the font size, and set it back |
+
 ## Rendering
 
 The terminal draws each frame on the GPU through OpenGL ES 3 or OpenGL 3.3, in
 one draw call, from an atlas of glyphs it has already drawn. Without a GPU, or
 when OpenGL itself is llvmpipe, it draws the same frame on the CPU into shared
 memory, which is faster than llvmpipe. `--renderer gpu` or
-`--renderer software` forces one.
+`--renderer software` forces one, and so does `DERISK_TERMINAL_RENDERER`.
+[alacritty_terminal](https://crates.io/crates/alacritty_terminal) does the
+emulation.
 
 Output only changes the grid. A frame is built when the compositor asks for
 one, so a command that prints a lot draws once per frame, not once per line.
+Synchronised updates (mode 2026) are honoured.
 Colours and font follow derisk's theme, and a change in Settings reaches a
 running terminal the next time it gets focus.
 
 It accepts foot's command line: a bare command or `-e`, `-a`/`--app-id`,
 `-T`/`--title` and `-D`. A desktop entry written for foot works with only the
-program name changed.
+program name changed. `--app-id` sets the window's app ID, for a launcher that
+wants its own name and icon on the window. From derisk's repository:
+
+```console
+$ cargo run -p derisk-terminal -- htop
+$ cargo run -p derisk-terminal -- --app-id=org.example.Top --title=top htop
+```
 
 `checks.x86_64-linux.terminal` (`nixos/tests/terminal.nix`) starts it under
 cage in a VM with no GPU, where it must pick software, then again with

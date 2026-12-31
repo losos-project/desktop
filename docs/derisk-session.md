@@ -1,0 +1,143 @@
+# The derisk session
+
+`derisk session` runs the desktop. On the bare seat it drives the display
+itself, and inside another X11 or Wayland session it opens as a window. This
+page says how it works with systemd and D-Bus.
+[Locking and logging in](derisk-lock-and-login.md) covers the lock screen, idle
+times and the display manager.
+
+## Apps run as units
+
+Each launch is a transient user service `app-derisk-<app>@<n>.service` in
+`app-graphical.slice` (`systemd-run --user`, `Type=exec`, `ExitType=cgroup`),
+following the systemd desktop-environment conventions, so every app gets its own
+cgroup, resource accounting and journal stream.
+
+## Focus boost
+
+The focused app's unit gets more CPU and IO weight (`systemd::FocusBoost`, with
+the unit found from the client's cgroup via `systemd::unit_of_pid`; called by
+the compositor host on focus changes).
+
+## Flatpak apps open ahead of time
+
+A Flatpak app needs from half a second to some seconds to its first window. So
+on LosOS the session opens up to 16 ahead of time (`flatpak run --ready`), the
+ones used last first, keeps their windows to itself, and freezes each app's unit
+once it has drawn. Opening one lets it go on and shows its window at once. The
+first eight keep their memory as it is, and zswap compresses that of the others.
+Without zswap or swap only eight wait. The least wanted end when memory runs
+short, and all do in low power mode. Settings › Desktop turns it off, and the
+list is `$XDG_STATE_HOME/derisk/used-apps`.
+
+## Focus mode
+
+A window whose app's desktop entry is in the category `Game`, `3DGraphics`,
+`Engineering`, `AudioVideoEditing`, `Sequencer` or `Midi` asks
+[GameMode](https://github.com/FeralInteractive/gamemode) for focus on behalf of
+its process (`RegisterGameByPID`), and gives it up when that process's last
+window closes. On LosOS, GameMode's start and end scripts freeze the session's
+and the system's background work and thaw it afterwards. Without GameMode on the
+session bus nothing happens. [Focus mode](focus-mode.md) says what waits.
+
+## Session target
+
+`derisk-session.target` binds `graphical-session.target` and pulls in XDG
+autostart; the compositor exports `WAYLAND_DISPLAY` and friends to the user
+manager and D-Bus activation environment first (`systemd::session_start_argv`).
+
+## Socket-activated agent
+
+Without a desktop, `derisk-agent.socket` listens on
+`$XDG_RUNTIME_DIR/derisk/agent.sock` (mode 0600) and starts
+`derisk-agent.service` (`Type=notify`, watchdog, hardening) on demand. A
+`derisk session` serves that socket itself against the live desktop, so it stops
+the headless agent first and the socket unit conflicts with
+`derisk-session.target`.
+
+## Readiness, watchdog and logs
+
+Readiness, status, watchdog keep-alives and stopping are reported to the service
+manager; logs are `tracing` events, which go to the journal with structured
+fields through tracing-journald (stderr where no journal is running). `RUST_LOG`
+filters them, `info` and up by default.
+
+## logind
+
+Lock, suspend, hibernate, log out, reboot and power off from the command
+palette, assistant or agents, acting on this session (`XDG_SESSION_ID`): Log out
+ends the logind session, not just the target. If logind refuses, as it does
+while firmware is being written, a notification says so.
+
+## Notifications
+
+With `--execute` the session owns `org.freedesktop.Notifications` on the session
+bus (spec 1.2, unless another server such as mako already does) and draws
+notifications as cards in the top-right corner under the top bar, newest first,
+five at most: the app, the summary, a few lines of body, a progress bar for the
+`value` hint, the action buttons and a ×. Clicking the card invokes the
+`default` action. A notification expires after its timeout, 5 seconds when the
+app leaves it to the server; one sent with a timeout of 0, or critical urgency,
+stays until the app closes it or the person dismisses it, and replacing it
+updates the card in place, which is how Danube shows a download's progress.
+"Hide banners" (do not disturb) hides only the ones that would expire by
+themselves. A sandboxed app can replace or close only its own. Notifications
+play no sound yet.
+
+## Tray icons
+
+With `--execute` the session owns `org.kde.StatusNotifierWatcher` on the session
+bus (unless another watcher already does) and shows the icons apps register
+there in the top bar: Qt's, Electron's, and those of `libayatana-appindicator`,
+which GTK and Tauri apps use. A click activates the app, or opens its menu if it
+has only that; a right click opens the menu, which comes over
+`com.canonical.dbusmenu`. For 5 seconds after a click the app may bring a window
+forward, which otherwise only the app with the keyboard may. Every icon is
+reduced to its shape and drawn in the bar's text colour, which is moved towards
+black or white until it has a contrast of 4.5 to 1 with the bar, and with the
+wallpaper where that shows through. A sandboxed app's icon file is read in the
+app's own file system. A Flatpak needs
+`--talk-name=org.kde.StatusNotifierWatcher`.
+
+## Failed units
+
+Failed user units show in the top bar and overview with restart and reset
+actions.
+
+## Options and commands
+
+```console
+$ derisk do open files and snap it right   # natural language, from any terminal
+$ derisk send '{"method":"state"}'           # raw agent protocol
+```
+
+Session options: `--launch <app>` (repeatable), `--size WxH`, `--socket PATH`,
+`--reduced-motion`, and `--execute` to launch apps as systemd units and run
+logind session operations.
+
+```console
+$ derisk demo          # headless walkthrough: tiling, drag-to-snap, snap assist, assistant, startup animation, UI render
+$ derisk ask <text>    # how the assistant interprets a request
+$ derisk agent [--socket PATH | --socket-activated] [--execute]
+```
+
+Without `--execute` the agent only simulates: launched apps appear as windows in
+the headless shell. With `--execute`, effects run through systemd (launches,
+session operations, unit restarts) and are logged to the journal.
+
+## Installing the units by hand
+
+`nix build` puts these files in place. After `cargo install`:
+
+```console
+$ cargo install --path crates/derisk
+$ cp crates/derisk/data/systemd/user/* crates/derisk-portal/data/systemd/user/* ~/.config/systemd/user/
+$ systemctl --user daemon-reload
+$ systemctl --user start derisk-agent.socket   # headless only; a session serves the socket itself
+$ sudo install -m644 crates/derisk/data/pam.d/derisk /etc/pam.d/derisk   # for the lock screen
+$ sudo install -m644 crates/derisk/data/pam.d/derisk-fingerprint /etc/pam.d/   # the lock screen's fingerprint reader (fprintd)
+$ sudo install -m644 crates/derisk/data/pam.d/derisk-login crates/derisk/data/pam.d/derisk-greeter /etc/pam.d/   # for the display manager
+```
+
+Paths on this page are in
+[derisk's repository](https://github.com/losos-project/derisk).
