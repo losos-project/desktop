@@ -150,7 +150,11 @@ fn code_that_is_not_what_it_looks_like_is_refused() {
 #[test]
 fn a_task_can_be_about_some_folders_alone() {
     let repository = Repository::new("only");
-    let only = ["src/losos-app-machine/src/", "nixos/flatpak-exceptions/"];
+    let only = [
+        "src/losos-app-machine/src/",
+        "nixos/flatpak-exceptions/",
+        "!src/losos-app-machine/src/tools.rs",
+    ];
     let outcome = |path: &str| {
         repository.write(path, "changed\n");
         repository.git(&["add", "--all"]);
@@ -164,8 +168,10 @@ fn a_task_can_be_about_some_folders_alone() {
     ] {
         assert_eq!(outcome(path), Outcome::Passed(format!("{path}\n")));
     }
-    // Its sandbox is still for people, and so is the rest of the tree.
+    // Its sandbox is still for people, and so are what is kept out and the
+    // rest of the tree.
     for path in [
+        "src/losos-app-machine/src/tools.rs",
         "src/losos-app-machine/src/walls.rs",
         "src/losos-portal/src/main.rs",
         "nixos/modules/flatpak-sandbox.nix",

@@ -78,6 +78,7 @@ module.exports = {
         'macos-apps',
         'apple-systems',
         'linux-apps',
+        'linux-app-trial',
         'guest-sleep',
         'macos-arm64',
         'app-windows',

@@ -157,6 +157,7 @@ jobs:
           chmod +x kit/android-app-trial
           kit/android-app-trial report results report
           cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+          cp report/apps.json report/opened.json
       - name: Keep the results of the other apps
         env:
           GH_TOKEN: ${{ github.token }}
@@ -176,6 +177,16 @@ jobs:
           name: android-results
           path: report/apps.json
           retention-days: 90
+
+  # On the branch of an agent's fix (app-fixes.yml).
+  tell:
+    needs: report
+    if: ${{ !cancelled() && needs.report.result == 'success' && startsWith(github.ref, 'refs/heads/app-fix/') && inputs.apps != '' }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/app-fix-result.yml
+    with: { apps: "${{ inputs.apps }}" }
 
   publish:
     needs: report

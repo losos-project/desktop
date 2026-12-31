@@ -161,8 +161,9 @@ impl Stage {
         let log = fs::File::create(out.join("session.log"))?;
         let mut session = account
             .session(way, self.hardened.folder(), self.apps.folder(), &self.kit)?
-            .args(["session", id])
+            .arg("session")
             .arg(&out)
+            .args(["flatpak", "run", id])
             .stdout(Stdio::from(log.try_clone()?))
             .stderr(log)
             .spawn()?;
