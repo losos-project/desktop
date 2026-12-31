@@ -6,11 +6,12 @@ Three workflows let [OpenCode](https://opencode.ai) work on this repository:
 - `ci-autofix.yml` fixes a branch whose `ci` run failed.
 - `app-fixes.yml` opens a pull request for apps that LosOS breaks, from what CI
   found when it opened [Flathub's](app-trial.md),
-  [Android's](android-app-trial.md) and [Ubuntu's and
-  Fedora's](linux-app-trial.md) apps.
+  [Android's](android-app-trial.md), [Ubuntu's and
+  Fedora's](linux-app-trial.md), and [Windows' and
+  macOS's](guest-app-trial.md) apps.
 
-Each runs ten times a day at most, and `app-fixes.yml` once for each of these
-three. None does anything
+Each runs ten times a day at most. `app-fixes.yml` runs once a day for each of
+Flathub, Android, Ubuntu with Fedora, Windows and macOS. None does anything
 without the `OPENCODE_CID` actions secret. The repository variable `APP_FIXES`
 set to `off` stops `app-fixes.yml`.
 

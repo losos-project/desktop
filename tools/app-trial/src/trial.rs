@@ -12,7 +12,8 @@ use std::{
 use crate::{
     Failure,
     account::Account,
-    app::{App, Apps},
+    app::App,
+    apps::Apps,
     hardened::Hardened,
     kit::Kit,
     result::{Trial, Verdict},

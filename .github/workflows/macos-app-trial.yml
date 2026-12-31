@@ -1,0 +1,53 @@
+# Opens macOS's most used apps through LosOS's server inside macOS, to find
+# the ones that LosOS breaks (docs/guest-app-trial.md). guest-app-trial.yml has
+# the jobs.
+name: macos-app-trial
+
+on:
+  schedule:
+    - cron: "11 4 * * 3"
+  pull_request:
+    paths:
+      - .github/workflows/guest-app-trial.yml
+      - .github/workflows/macos-app-trial.yml
+      - src/app-windows/macos-calls/**
+      - src/app-windows/protocol/**
+      - src/app-windows/server-core/**
+      - src/app-windows/server/**
+      - tools/app-trial/src/**
+      - tools/guest-app-trial/**
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many of the most used apps to open
+        default: "100"
+        type: string
+      apps:
+        description: Open these instead, as macos.vlc macos.gimp
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  trial:
+    uses: ./.github/workflows/guest-app-trial.yml
+    with:
+      system: macos
+      count: ${{ inputs.count || (github.event_name == 'pull_request' && '4' || '100') }}
+      apps: ${{ inputs.apps }}
+
+  # On the branch of an agent's fix.
+  tell:
+    needs: trial
+    if: ${{ !cancelled() && needs.trial.result == 'success' && startsWith(github.ref, 'refs/heads/app-fix/') && inputs.apps != '' }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/app-fix-result.yml
+    with: { apps: "${{ inputs.apps }}" }
