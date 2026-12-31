@@ -227,14 +227,16 @@ jobs:
           GHCR_REPOSITORY: ${{ github.repository }}
         run: tools/ci-serve-cache
 
-      # Fixed-output inputs come from cache.nixos.org where it has them, with
-      # copied outputs checked against their hashes. This includes pinned
-      # bootstrap and compiler inputs as well as upstream source archives.
-      - name: Fetch fixed-output inputs
-        run: tools/nix-fetch-sources .#release
+      # Evaluation adds the release's derivations and the flake's own sources
+      # to the store. What a build needs from upstream, Nix takes from
+      # cache.nixos.org by itself when it builds: all of the closure's sources
+      # together are more than 50 GB, which the runner has no room for.
+      - &evaluate
+        name: Evaluate the release
+        run: nix path-info --derivation --impure .#release
 
-      # Record the store after preloading so the cache push excludes both the
-      # image's own paths and every path added by the fetch, even if it failed.
+      # Record the store after evaluating so the cache push excludes both the
+      # image's own paths and what evaluation added, even if it failed.
       - &note-prebuilt
         name: Note what came prebuilt
         if: always()
@@ -377,17 +379,12 @@ jobs:
       - *setup-nix
       - *serve-cache
 
-      # Fixed-output inputs come from cache.nixos.org where it has them, with
-      # copied outputs checked against their hashes. This includes pinned
-      # bootstrap and compiler inputs as well as upstream source archives.
-      # It runs before the import because it evaluates `.#release`, and
-      # evaluation is what adds the flake's own sources (a crate's Cargo.lock,
-      # an eval-time fetch) to the store. prebuild's references include them,
-      # and no substituter has them, so realising them before this evaluation
-      # failed with "there is no substituter that can build it".
-      - &fetch-sources
-        name: Fetch fixed-output inputs
-        run: tools/nix-fetch-sources .#release
+      # This runs before the import, because evaluation is what adds the
+      # flake's own sources (a crate's Cargo.lock, an eval-time fetch) to the
+      # store. prebuild's references include them, and no substituter has
+      # them, so realising them before this evaluation failed with "there is
+      # no substituter that can build it".
+      - *evaluate
 
       # What `prebuild` compiled. The paths it refers to and did not build are stock ones, and come from the substituters
       # first, because an import refuses a path whose references are not in
@@ -425,13 +422,17 @@ jobs:
       # substituter, so a plan that still compiles one means this job
       # evaluated different derivations, or the handover lost them. That is
       # a bug, and is reported here instead of costing hours below.
+      # nixpkgs marks its small text files (`allowSubstitutes = false`) to be
+      # written rather than fetched. Where prebuild got one from the cache,
+      # with the unit that refers to it, it is not in the handover, and the
+      # dry run would list it as left to build although the cache has it.
       - name: Check nothing prebuilt is left to compile
         run: |
           if [ ! -f prebuilt/complete ]; then
             echo "::warning::prebuild did not finish, so this build compiles what it left."
             exit 0
           fi
-          nix build --dry-run --stdin < prebuilt/plan.txt 2> dry-run.txt
+          nix build --dry-run --option always-allow-substitutes true --stdin < prebuilt/plan.txt 2> dry-run.txt
           if grep -q 'will be built' dry-run.txt; then
             sed -n '/will be built/,/will be fetched/p' dry-run.txt | head -60
             echo "::error::prebuild built its whole plan, but this job would compile the derivations above again."
@@ -650,7 +651,7 @@ jobs:
       - *checkout
       - *setup-nix
       - *serve-cache
-      - *fetch-sources
+      - *evaluate
       - *download-prebuilt
       - *import-prebuilt
       - *note-prebuilt
@@ -749,7 +750,7 @@ jobs:
       - *checkout
       - *setup-nix
       - *serve-cache
-      - *fetch-sources
+      - *evaluate
       - *download-prebuilt
       - *import-prebuilt
       - name: Start the image under UEFI
