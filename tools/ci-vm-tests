@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boot one slice of the VM tests (vm-tests.txt.<n>, made by the "Pick this
-# runner's half" step), one at a time, in the time the job has left. A test that
+# runner's part" step), one at a time, in the time the job has left. A test that
 # fails is a warning and a line in the job summary; ci.yml says why it is no
 # more.
 #
