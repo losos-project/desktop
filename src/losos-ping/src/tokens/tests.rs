@@ -77,9 +77,9 @@ impl Computer {
 fn a_day_has_one_ping_and_a_run_asks_one_thing() {
     let computer = Computer::new();
     assert_eq!(computer.step(0).expect("tokens"), ["sign"]);
-    assert!(computer.step(0).expect("nothing").is_empty());
+    assert_eq!(computer.step(0).expect("nothing"), [""; 0]);
     assert_eq!(computer.step(1).expect("a ping"), ["2026-12-02"]);
-    assert!(computer.step(1).expect("nothing").is_empty());
+    assert_eq!(computer.step(1).expect("nothing"), [""; 0]);
     // On the sixth day the first run pings and the second gets tokens.
     assert_eq!(computer.step(5).expect("a ping"), ["2026-12-06"]);
     assert_eq!(computer.step(5).expect("tokens"), ["sign"]);
