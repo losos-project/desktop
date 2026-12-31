@@ -5,7 +5,7 @@
 #   tools/guest-app-trial/packages windows|macos COUNT [NAMED...]
 #
 # NAMED are opened instead, as windows.VideoLAN.VLC or macos.firefox. Needs
-# curl and jq.
+# curl and jq. It runs on Windows too, where lines may end with a return.
 set -euo pipefail
 
 system=${1:?usage: guest-app-trial/packages windows|macos COUNT [NAMED...]}
@@ -35,8 +35,8 @@ for app in "$@"; do
   [[ $app =~ ^$system\.[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || { echo "$app is no app of $system's" >&2; exit 1; }
 done
 if [ $# -gt 0 ]; then printf '%s\n' "${@#"$system".}"; else popular; fi |
-  jq --raw-input --null-input --compact-output --argjson count "$count" --argjson each "$each" '
+  tr -d '\r' | jq --raw-input --null-input --compact-output --argjson count "$count" --argjson each "$each" '
     [inputs][:$count] as $apps | (($apps | length) / $each | ceil) as $jobs
     # Each job takes every so-manieth app, so that none has all the large ones.
     | {include: [range($jobs) as $first | {number: ($first + 1),
-        packages: ([$apps[range($first; $apps | length; $jobs)]] | join(" "))}]}'
+        packages: ([$apps[range($first; $apps | length; $jobs)]] | join(" "))}]}' | tr -d '\r'
