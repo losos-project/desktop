@@ -116,7 +116,7 @@ impl Guest {
     /// says it, in which adb has the file's path before Android's answer.
     pub fn reason(errors: &str) -> &str {
         let last = errors.lines().last().unwrap_or("it did not say why");
-        last.split_once(": Failure [")
+        last.split_once("Failure [")
             .and_then(|(_, answer)| answer.strip_suffix(']'))
             .unwrap_or(last)
     }

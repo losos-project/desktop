@@ -105,8 +105,12 @@ impl Trial {
 
     /// The first thing said of the last opening.
     pub fn said(&self) -> &str {
-        let line = self.openings.last().and_then(|last| last.said.first());
-        line.map_or("", String::as_str)
+        self.logged().first().map_or("", String::as_str)
+    }
+
+    /// Everything said of the last opening.
+    pub fn logged(&self) -> &[String] {
+        self.openings.last().map_or(&[], |last| &last.said)
     }
 
     /// One that nothing is known of, and why.
