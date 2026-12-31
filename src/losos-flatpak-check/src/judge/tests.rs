@@ -89,6 +89,27 @@ fn a_linked_allocator_must_take_back_what_it_gives_out() {
     );
 }
 
+/// ART: its own `new` calls `malloc`, and the sized `delete` it lacks is the
+/// linked allocator's.
+#[test]
+fn a_program_with_some_operators_mixes_two_heaps() {
+    let art = |own: &[&str]| {
+        let all = ["malloc", "free", "_Znwm", "_ZdlPv", "_ZdlPvm"];
+        vec![
+            file("art", Kind::Program, &["libmimalloc.so"], own),
+            file("libmimalloc.so", Kind::Library, &[], &all),
+        ]
+    };
+    assert_eq!(problems(&["malloc", "free"], &art(&[])), []);
+    assert_eq!(
+        problems(&["malloc", "free"], &art(&["_Znwm", "_ZdlPv"])),
+        [Problem::Mixes {
+            library: "libmimalloc.so".to_owned(),
+            function: "_Znwm".to_owned(),
+        }]
+    );
+}
+
 #[test]
 fn a_c_library_of_the_apps_own_must_be_new_enough() {
     let libc = |versions: &[&str]| {
