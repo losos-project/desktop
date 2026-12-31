@@ -6,6 +6,9 @@ $system = Get-CimInstance Win32_OperatingSystem
 "used memory MB $([int](($system.TotalVisibleMemorySize - $system.FreePhysicalMemory) / 1KB))"
 "used disk MB $([int]((Get-PSDrive C).Used / 1MB))"
 "processes $((Get-Process).Count)"
+Get-Process | Group-Object Name | ForEach-Object {
+    [pscustomobject]@{ Name = $_.Name; MB = [int](($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB) }
+} | Sort-Object MB -Descending | Select-Object -First 12 | ForEach-Object { "takes $($_.MB) MB $($_.Name)" }
 # What has to stay: updates, Defender, the Store and winget.
 foreach ($name in 'wuauserv', 'UsoSvc', 'WinDefend', 'mpssvc', 'SysMain', 'WSearch', 'DiagTrack') {
     "service $name $((Get-Service $name).StartType)"
