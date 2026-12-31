@@ -72,10 +72,10 @@ project, and nothing else in it is read or copied. LosOS's service also keeps
 itself awake for part of the day. This one does not, because the free hours
 are shared.
 
-CI reads the cache there too. `tools/ci-setup --nix` gives Nix the address and
-the keys from `flake.nix`. While the service wakes up, Nix waits and asks
-again. When it does not answer at all, Nix warns and compiles what
-cache.nixos.org lacks, so a job takes longer and does not fail.
+CI does not ask Render, whose free hours a busy day of jobs would use up. The
+CI image has the same program, and `losos-ci-cache` starts it inside the job:
+`tools/ci-setup --nix` does so, and the jobs without it do so before they
+build. It reads GHCR directly and takes the public keys from `flake.nix`.
 
 `flake.nix` here and in derisk names this address and both public keys in
 `nixConfig`. Nix asks whether to use them, and `--accept-flake-config` says
@@ -119,7 +119,7 @@ Six things are set up once, outside the repository:
 4. **`LOSOS_PROXY_URL` (optional).** Set the deployment URL without a
    trailing slash when images should fetch updates from the hosted proxy.
    It is not required to publish or consume Nix cache artifacts: CI reads them
-   from the address above, and appliances can
+   from GHCR, and appliances can
    pull store-path artifacts directly with `oras`. Flake evaluation reads
    this variable for the optional update URL, so CI passes `--impure` when
    it builds, checks and collects the release. CI uploads signed cache paths
