@@ -26,9 +26,9 @@ actions secret. The repository variable `APP_FIXES` set to `off` stops
 The agents use OpenCode's free models only. `tools/agent/run` lists them. When
 one refuses or reaches its limit, the next one goes on with the same task. When
 all have, no agent works until the limits reset. The run says so in a warning
-and does not fail. `merge-conflicts.yml` then asks a model that runs on the
-runner itself (`tools/agent/own-model`). It has no limit and needs no key, but
-takes up to an hour and a half.
+and does not fail. `merge-conflicts.yml` and `app-fixes.yml` then ask a model
+that runs on the runner itself (`tools/agent/own-model`). It has no limit and
+needs no key, but takes up to an hour and a half.
 
 OpenCode offers its free models to its own program only, so another agent can't
 take its place here. The first two models on the list keep nothing. The makers
