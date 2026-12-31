@@ -5,7 +5,7 @@
 //! (docs/linux-app-trial.md). `session` and `watch` are what both start.
 
 mod account;
-mod app;
+mod apps;
 mod cause;
 mod computer;
 mod hardened;
@@ -13,19 +13,15 @@ mod kit;
 mod plan;
 mod program;
 mod report;
-mod result;
 mod screen;
-mod seen;
 mod session;
 mod store;
 mod system;
 mod trial;
-mod way;
 
-use std::{error::Error, path::Path, process::ExitCode};
+use std::{path::Path, process::ExitCode};
 
-/// Every failure here ends the job, and only has to be read.
-type Failure = Box<dyn Error + Send + Sync>;
+use app_trial::{Failure, app, result, seen, way};
 
 /// What this program is told to do.
 struct Task;

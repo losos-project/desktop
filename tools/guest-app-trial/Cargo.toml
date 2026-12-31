@@ -1,0 +1,19 @@
+[package]
+name = "guest-app-trial"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+description = "Opens apps in Windows and macOS through LosOS's server there, and says which show something"
+
+[package.metadata.losos]
+std = "it runs installers and the server, and reads and writes files"
+
+[dependencies]
+app-trial = { path = "../app-trial" }
+app-windows-protocol = { path = "../../src/app-windows/protocol" }
+openh264 = "0.9"
+serde_json = "1"
+
+[lints]
+workspace = true
