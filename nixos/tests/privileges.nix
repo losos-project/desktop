@@ -125,7 +125,9 @@
 
   with subtest("polkit knows an administrator while nscd is away"):
       # Machines are an administrator's to manage unasked (machine-keeper-bus.nix).
-      manages = f"pkcheck --action-id org.losos.machines.manage --process {alice}"
+      # Her process is looked up first: pgrep finds no alice without nscd.
+      session = machine.succeed(f"echo {alice}").strip()
+      manages = f"pkcheck --action-id org.losos.machines.manage --process {session}"
       machine.succeed(manages)
       machine.succeed("systemctl stop nscd.service")
       machine.succeed(manages)
