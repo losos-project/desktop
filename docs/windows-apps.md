@@ -245,7 +245,7 @@ security update or a new feature. LosOS keeps all three.
   the installer for repairs; and what updates have replaced.
 - **Switched off:** reading ahead (SysMain), the index for search, reports to
   Microsoft, advertising, widgets, Copilot, Recall, game recording,
-  hibernation, and Edge while it is closed.
+  hibernation, results from the web in search, and Edge while it is closed.
 - **Kept:** Windows Update, Defender, the Store and winget, Edge with WebView2,
   which many apps sign in with, Notepad, Paint, Calculator, Photos and Terminal.
 
