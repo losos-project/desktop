@@ -1,0 +1,91 @@
+Xwayland-satellite: odd size hints of a window no longer end every X11 window.
+
+A compositor ends the connection for a maximum size below the minimum, or for a
+negative one, and NBTExplorer and EDMarketConnector have such windows.
+
+diff --git a/src/server/event.rs b/src/server/event.rs
+index acf51d9..25da0a2 100644
+--- a/src/server/event.rs
++++ b/src/server/event.rs
+@@ -524,10 +524,13 @@ pub(super) fn update_size_hints(data: &ToplevelData, hints: &WmNormalHints, scal
+         data.toplevel.set_min_size(0, 0);
+     }
+     if let Some(max_size) = &hints.max_size {
+-        data.toplevel.set_max_size(
+-            (max_size.width as f64 / scale) as i32,
+-            ((max_size.height as f64 / scale) as i32).saturating_add(decorations_height),
+-        );
++        let height = match (max_size.height as f64 / scale) as i32 {
++            // No limit, which the title bar does not make one.
++            0 => 0,
++            height => height.saturating_add(decorations_height),
++        };
++        data.toplevel
++            .set_max_size((max_size.width as f64 / scale) as i32, height);
+     } else {
+         data.toplevel.set_max_size(0, 0);
+     }
+diff --git a/src/xstate/mod.rs b/src/xstate/mod.rs
+index 6f08eb9..c1d2b30 100644
+--- a/src/xstate/mod.rs
++++ b/src/xstate/mod.rs
+@@ -1006,7 +1006,32 @@ impl From<&[u32]> for WmNormalHints {
+             });
+         }
+ 
+-        ret
++        ret.valid()
++    }
++}
++
++impl WmNormalHints {
++    /// Xdg-shell ends the whole connection for a negative size, or for a maximum below the
++    /// minimum. X11 clients do set such hints. As other window managers do, a negative size is no
++    /// limit, and the minimum counts more than the maximum.
++    fn valid(mut self) -> Self {
++        for size in [&mut self.min_size, &mut self.max_size]
++            .into_iter()
++            .flatten()
++        {
++            size.width = size.width.max(0);
++            size.height = size.height.max(0);
++        }
++        if let (Some(min), Some(max)) = (self.min_size, &mut self.max_size) {
++            // A maximum of 0 is none.
++            if max.width > 0 {
++                max.width = max.width.max(min.width);
++            }
++            if max.height > 0 {
++                max.height = max.height.max(min.height);
++            }
++        }
++        self
+     }
+ }
+ 
+@@ -1514,3 +1539,25 @@ fn get_atom_name(connection: &xcb::Connection, atom: x::Atom) -> String {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod size_hint_tests {
++    use super::*;
++
++    #[test]
++    fn invalid_sizes_are_made_valid() {
++        let both = WmSizeHintsFlags::ProgramMinSize | WmSizeHintsFlags::ProgramMaxSize;
++        let hints = |min: (i32, i32), max: (i32, i32)| {
++            let mut value = [0; 18];
++            value[0] = both.bits();
++            value[5..9].copy_from_slice(&[min.0, min.1, max.0, max.1].map(|size| size as u32));
++            let hints = WmNormalHints::from(value.as_slice());
++            let (min, max) = (hints.min_size.unwrap(), hints.max_size.unwrap());
++            ((min.width, min.height), (max.width, max.height))
++        };
++        assert_eq!(hints((10, 20), (30, 40)), ((10, 20), (30, 40)));
++        assert_eq!(hints((50, 20), (30, 40)), ((50, 20), (50, 40)));
++        assert_eq!(hints((50, 50), (0, 0)), ((50, 50), (0, 0)));
++        assert_eq!(hints((-1, 5), (-1, 1)), ((0, 5), (0, 5)));
++    }
++}
