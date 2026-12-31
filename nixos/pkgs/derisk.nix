@@ -53,7 +53,7 @@
 }@args:
 
 let
-  version = "0.1.0-unstable-2026-12-30";
+  version = "0.1.0-unstable-2026-12-31";
 
   # cleanSourceWith gives the source its name, for the build tree's layout.
   # The fetched source is already clean — a fetchGit tree has no .git and no
@@ -85,7 +85,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-sKxxu1u0FegMjcrKDHLph8++z4NkIU7luLhsAwPe02A=";
+  cargoHash = "sha256-SQ4ug3pw/C8ReM/j6b9cU4JGhFpWzOxbZbTJg2b+M6w=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
