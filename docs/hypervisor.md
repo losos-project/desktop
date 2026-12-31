@@ -116,7 +116,8 @@ and runs QEMU for each: yours, the [Agent's](agent.md), the
 - When the PC shuts down, machines are asked to shut down too and get two
   minutes. They start again with the PC. Their memory is never written to disk:
   it holds sign-ins and the keys of open disks, and root is only encrypted with a
-  [PIN](installer.md#asking-for-a-pin-at-startup).
+  [PIN](installer.md#asking-for-a-pin-at-startup). QEMU leaves no crash dump for
+  the same reason.
 - A file inside your home can be given to a machine, with the password. Disks
   and CDs that `losos-machine` makes are copied among the machines' own.
 

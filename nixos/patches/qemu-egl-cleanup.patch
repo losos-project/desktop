@@ -1,0 +1,35 @@
+Keep QEMU from crashing when a machine that draws on the graphics card is
+turned off. QEMU 11.1 frees the card's screen first and then lets go of what
+was drawing on it, so its unit fails and a crash dump is written. QEMU's main
+branch has this order; the patch can go with the first release that has it.
+--- a/ui/egl-helpers.c
++++ b/ui/egl-helpers.c
+@@ -736,19 +736,22 @@
+ 
+ void egl_cleanup(void)
+ {
++    if (qemu_egl_display) {
++        eglReleaseThread();
++    }
++
+     if (qemu_egl_rn_ctx) {
+         eglDestroyContext(qemu_egl_display, qemu_egl_rn_ctx);
+         qemu_egl_rn_ctx = NULL;
+     }
+ 
+-#ifdef CONFIG_GBM
+-    g_clear_pointer(&qemu_egl_rn_gbm_dev, gbm_device_destroy);
+-    g_clear_fd(&qemu_egl_rn_fd, NULL);
+-#endif
+-
+     if (qemu_egl_display) {
+-        eglReleaseThread();
+         eglTerminate(qemu_egl_display);
+         qemu_egl_display = NULL;
+     }
++
++#ifdef CONFIG_GBM
++    g_clear_pointer(&qemu_egl_rn_gbm_dev, gbm_device_destroy);
++    g_clear_fd(&qemu_egl_rn_fd, NULL);
++#endif
+ }
