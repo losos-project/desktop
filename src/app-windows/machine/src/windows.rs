@@ -24,10 +24,15 @@ pub struct Windows {
 impl Windows {
     /// Added to this process's ID, which no other has while it runs, for a
     /// port of its own above the ones machines use for anything else.
-    const PORTS: u32 = 0x1_0000;
+    const fn ports() -> u32 {
+        0x1_0000
+    }
+
     /// How long waypipe may take to listen on a very busy PC. One that ended
     /// is noticed at once.
-    const PATIENCE: Duration = Duration::from_secs(60);
+    const fn patience() -> Duration {
+        Duration::from_secs(60)
+    }
 
     /// Shows what the machine sends as the windows of `app`, one app for
     /// each process that calls this.
@@ -35,12 +40,12 @@ impl Windows {
     /// # Errors
     /// If waypipe does not start.
     pub fn show(machine: &Machine, app: &str) -> io::Result<Self> {
-        let port = Self::PORTS + std::process::id();
-        let socket = machine.window(port);
+        let port = Self::ports() + std::process::id();
+        let socket = machine.port(port);
         // One that a crash left would make waypipe refuse to listen.
         let _ = fs::remove_file(&socket);
-        // The machine's waypipe compresses nothing (nixos/pkgs/darwin-waypipe.nix):
-        // the bytes never leave this PC's memory.
+        // Nothing is compressed, which the machine's waypipe has to be told
+        // too: the bytes never leave this PC's memory.
         let waypipe = Command::new("waypipe")
             .args(["--no-gpu", "--compress", "none", "--secctx", app])
             .arg("--socket")
@@ -66,7 +71,7 @@ impl Windows {
     fn listen(&mut self) -> io::Result<()> {
         let began = Instant::now();
         while !self.socket.exists() {
-            if self.waypipe.try_wait()?.is_some() || began.elapsed() > Self::PATIENCE {
+            if self.waypipe.try_wait()?.is_some() || began.elapsed() > Self::patience() {
                 return Err(io::Error::other("waypipe did not start"));
             }
             thread::sleep(Duration::from_millis(10));

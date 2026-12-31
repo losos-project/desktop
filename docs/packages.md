@@ -11,6 +11,8 @@ that one file goes there. It is never opened on this desktop itself.
 | `.ipa` | [iOS, or iPadOS](apple-systems.md) if you have only that | it is installed, and the screen opens |
 | `.ipa` for Apple TV | [tvOS](apple-systems.md) | it is installed, and the screen opens |
 | `.dmg`, `.pkg`, `.mpkg`, and an `.app` in a `.zip` | [macOS](macos-apps.md) | it opens, as with a double click |
+| `.deb` | [Ubuntu](linux-apps.md) | it is installed, and is in the app grid |
+| `.rpm` | [Fedora](linux-apps.md) | it is installed, and is in the app grid |
 | `.flatpak`, and `.flatpakref` from an app | [Flatpak](flatpak-apps.md) | it is installed, and is in the app grid |
 
 A system that is not set up yet is set up first, and one that is off starts.
@@ -27,8 +29,7 @@ question says so.
 
 A notification says what the file is and why it doesn't open:
 
-- packages for other Linux systems: `.deb`, `.rpm`, AppImage and Snap. The
-  Store may have the app,
+- an AppImage or a Snap. The Store may have the app,
 - a part of a Windows program (`.dll`), a driver, and a program for DOS or for
   ARM processors,
 - an Android app in several files (`.xapk`, `.apks`, `.apkm`),
@@ -41,7 +42,8 @@ It can do what any app in that system can.
 
 - **Windows** has your home folder as a network drive, so a program there can
   read and change your files. The question says so.
-- **Android, iOS, iPadOS, tvOS and macOS** don't have your files.
+- **Android, iOS, iPadOS, tvOS, macOS, Ubuntu and Fedora** don't have your
+  files.
 - **Flatpak** apps run in [a sandbox](flatpak-sandbox.md) that
   [asks you](flatpak-folders.md) before it opens your folders.
 
@@ -107,5 +109,5 @@ app package nor a Mac app from another zip. `losos-packages` brings a
 ## Testing
 
 `nixos/tests/packages.nix` opens each kind of package as Files does, and one
-from an app in Flatpak's sandbox. Windows, Android and macOS are stand-ins
-there, and iOS runs a program of our own in place of Apple's.
+from an app in Flatpak's sandbox. Windows, Android, macOS, Ubuntu and Fedora
+are stand-ins there, and iOS runs a program of our own in place of Apple's.

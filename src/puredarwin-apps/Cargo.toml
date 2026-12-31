@@ -5,15 +5,12 @@ edition = "2024"
 default-run = "puredarwin-apps"
 
 [dependencies]
-# The guest's apps as desktop entries here, and the messages that list and
-# start them, both as for macOS and Windows.
-app-windows-entries = { path = "../app-windows/entries" }
+# The way between the two halves, as for Ubuntu and Fedora.
+app-windows-machine = { path = "../app-windows/machine" }
 app-windows-protocol = { path = "../app-windows/protocol" }
 # What a Mac app says of itself, written as XML or in Apple's binary form.
 plist = { version = "1", default-features = false }
 base64 = "0.23"
-# The guest's listening end; it knows Darwin's sockets as well as Linux's.
-vsock = "0.5.4"
 
 [lints]
 workspace = true

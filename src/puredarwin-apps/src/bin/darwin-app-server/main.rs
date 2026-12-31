@@ -6,31 +6,21 @@
 
 mod apps;
 mod bundle;
+mod guest;
 mod icon;
-mod session;
 
-use std::{process::ExitCode, thread};
+use std::process::ExitCode;
 
-use puredarwin_apps::Port;
-use vsock::{VMADDR_CID_ANY, VsockListener};
+use app_windows_machine::Server;
 
-use crate::session::Session;
+use crate::guest::PureDarwin;
 
 fn main() -> ExitCode {
-    let port = Port::Apps as u32;
-    let listener = match VsockListener::bind_with_cid_port(VMADDR_CID_ANY, port) {
-        Ok(listener) => listener,
+    match Server::<PureDarwin>::run() {
+        Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
-            eprintln!("darwin-app-server: listening on vsock port {port}: {why}");
-            return ExitCode::FAILURE;
-        }
-    };
-    loop {
-        match listener.accept() {
-            Ok((stream, peer)) => {
-                thread::spawn(move || Session::new(stream, peer).serve());
-            }
-            Err(why) => eprintln!("darwin-app-server: {why}"),
+            eprintln!("darwin-app-server: {why}");
+            ExitCode::FAILURE
         }
     }
 }

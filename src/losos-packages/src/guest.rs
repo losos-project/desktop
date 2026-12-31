@@ -131,6 +131,9 @@ impl Guest {
                 let words = install.into_iter().chain([from.as_ref(), package]);
                 return self.tell(&words.collect::<Vec<_>>());
             }
+            System::Ubuntu | System::Fedora => {
+                return self.tell(&["install".as_ref(), package]);
+            }
             System::Windows | System::Macos => self.tell(&["send".as_ref(), package])?,
             System::Ios | System::Ipados | System::Tvos => {
                 self.tell(&["install".as_ref(), package])?;

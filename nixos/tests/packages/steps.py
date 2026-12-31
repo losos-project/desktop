@@ -85,6 +85,21 @@ with subtest("Android is set up first, and says so"):
     assert lines("said")[0].startswith("Android is starting|"), lines("said")
     given("notes.apk")
 
+with subtest("Ubuntu and Fedora install what is for them, and say so"):
+    for name, system, shown in [
+        ("tool.deb", "ubuntu", "Ubuntu"),
+        ("tool.rpm", "fedora", "Fedora"),
+    ]:
+        begin(0, **{system: '{"state":"new"}'})
+        open_file(name)
+        asks = machine.succeed(f"cat {desk}/asked")
+        assert f"Install “{name}” in {shown}?" in asks and "not set up yet" in asks, asks
+        told = lines("told")
+        assert told[0] == f"{system} setup" and told[1].startswith(f"{system} install "), told
+        assert len(told) == 2 and told[1].endswith(f"/{name}"), told
+        assert f"“{name}” is installed|" in lines("said")[1], lines("said")
+        given(name)
+
 with subtest("a no and a closed dialog leave every system alone"):
     for answer in (1, 2):
         begin(answer)
@@ -102,8 +117,6 @@ with subtest("what no system here opens is said, and nobody is asked"):
         "part.dll": "does not open by itself",
         "arm.exe": "another kind of processor",
         "parts.xapk": "several parts",
-        "tool.deb": "Debian",
-        "tool.rpm": "Fedora",
         "tool.AppImage": "an AppImage",
         "tool.snap": "a Snap package",
         "letters.zip": "not a package that LosOS knows",

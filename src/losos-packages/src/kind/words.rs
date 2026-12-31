@@ -49,6 +49,8 @@ impl Kind {
             Self::Pkg => &["pkg", "mpkg"],
             Self::Flatpak => &["flatpak"],
             Self::FlatpakRef => &["flatpakref"],
+            Self::Deb => &["deb"],
+            Self::Rpm => &["rpm"],
             _ => &[],
         }
     }
