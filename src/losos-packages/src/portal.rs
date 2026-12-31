@@ -57,9 +57,7 @@ impl Portal {
         "/org/freedesktop/portal/losos/Packages"
     }
 
-    /// Serves it for as long as the connection it gives is there. The builder
-    /// takes the name once it hears calls: the bus hands over the call that
-    /// started this program at once, and one nobody hears gets no answer.
+    /// Serves it for as long as the connection it gives is there.
     ///
     /// # Errors
     /// If the bus does not give it its name.
@@ -69,6 +67,8 @@ impl Portal {
             taken: AtomicU64::new(0),
             version: 1,
         };
+        // The builder takes the name once it hears calls. The bus hands over the
+        // call that started this program at once, and unheard it has no answer.
         Builder::session()?
             .serve_at(Self::path(), portal)?
             .name(Self::name())?
