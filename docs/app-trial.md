@@ -7,6 +7,10 @@ finds apps that LosOS breaks. `flatpak-catalogue.yml` checks the
 whole catalogue against the allocator without running anything
 ([the LosOS remote](flatpak-remote.md)).
 
+To open certain apps again, for example after a fix, start the workflow on
+`main` by hand and put their IDs under `apps`. Their new results replace the
+old ones in the Store.
+
 ## What counts as opening
 
 An app works if it has a window with something drawn in it for twenty seconds
