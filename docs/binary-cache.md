@@ -35,11 +35,8 @@ project's GHCR namespace:
 
 ![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
 
-CI does not read the cache through the public deployment. Each build job
-runs the same handler with node on its own runner, `proxy/serve.ts` at
-`http://127.0.0.1:8484`, and gives Nix that as its substituter. A run then
-gets what earlier runs pushed whether or not the deployment is up. The
-packages are public, so it needs no token. Any machine can do the same:
+The packages are public, so any machine can run the proxy for itself, without
+a token:
 
 ```
 cd proxy && sh build.sh
@@ -57,6 +54,11 @@ the crates and dependencies they are compiled from, signed with a key of its
 own, `losos-derisk-1`, so they come from this address too. Its `/stats` page
 counts what was found and what was missing. The plan is Render's free one:
 after 15 minutes without a request the first answer takes about a minute.
+
+CI reads the cache there too. `tools/ci-setup --nix` gives Nix the address and
+the keys from `flake.nix`. While the service wakes up, Nix waits and asks
+again. When it does not answer at all, Nix warns and compiles what
+cache.nixos.org lacks, so a job takes longer and does not fail.
 
 `flake.nix` here and in derisk names this address and both public keys in
 `nixConfig`. Nix asks whether to use them, and `--accept-flake-config` says
@@ -80,7 +82,8 @@ Six things are set up once, outside the repository:
    file on `main`. The second is `proxy/`, built with `proxy/Dockerfile`, at
    `https://losos-desktop-proxy.onrender.com`. It hosts the proxy's update,
    ping and build cache routes. All free services of a Render workspace share
-   750 hours a month, and a sleeping one uses none.
+   750 hours a month, and a sleeping one uses none. When the hours are used
+   up, Render stops all of them until the next month.
    [Setting up the count](choice-screens.md#setting-up-the-count) has the
    cache and the database for the pings.
 2. **GHCR.** Make the `desktop/nix-cache`, `desktop/images` and
@@ -90,11 +93,12 @@ Six things are set up once, outside the repository:
 3. **A signing key.** Run `nix key generate-secret --key-name
    losos-desktop-1` and store the result as the secret
    `NIX_CACHE_SIGNING_KEY`. Store its public half, from `nix key
-   convert-secret-to-public`, as the variable `NIX_CACHE_PUBLIC_KEY`.
+   convert-secret-to-public`, in `nixConfig` in both repositories'
+   `flake.nix`.
 4. **`LOSOS_PROXY_URL` (optional).** Set the deployment URL without a
    trailing slash when images should fetch updates from the hosted proxy.
-   It is not required to publish or consume Nix cache artifacts: CI reads the
-   GHCR cache through `proxy/serve.ts` on its own runner, and appliances can
+   It is not required to publish or consume Nix cache artifacts: CI reads them
+   from the address above, and appliances can
    pull store-path artifacts directly with `oras`. Flake evaluation reads
    this variable for the optional update URL, so CI passes `--impure` when
    it builds, checks and collects the release. CI uploads signed cache paths

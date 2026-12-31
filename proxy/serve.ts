@@ -1,7 +1,6 @@
 // The proxy, served by node: at its public address on Render (Dockerfile,
-// ../render.yaml), and in CI, which starts one per job (tools/ci-serve-cache)
-// and gives Nix its address as a substituter, so a build reads the project's
-// cache in GHCR whether or not the public one is up. It needs nothing but
+// ../render.yaml), or on any machine, whose Nix can then read the project's
+// cache in GHCR whether or not a public address is up. It needs nothing but
 // GHCR_REPOSITORY, since the packages are public and their pull tokens
 // anonymous; lib/env.ts has the rest.
 //
