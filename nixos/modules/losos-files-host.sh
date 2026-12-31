@@ -75,8 +75,28 @@ cleanup() {
   for file in "$state"/mounts/*; do
     if [ -e "$file" ]; then unmount_one "$(basename "$file")"; fi
   done
+  show_unnamed ""
 }
 trap cleanup EXIT
+
+# Files looks at the drives again when a file here comes or goes: one for each
+# volume in the list $1 that has no name, such as an encrypted stick. The
+# machine is untrusted, so only a plain word is ever a file's name.
+show_unnamed() {
+  local dir=@unnamed@ device file
+  [ -n "$dir" ] || return 0
+  local -A there=()
+  while IFS= read -r device; do
+    if [[ $device =~ ^[a-z0-9]{1,16}$ ]]; then there[$device]=1; fi
+  done < <(printf '%s\n' "$1" | sed -n 's/^\t[^\t]*\t[^\t]*\t\([^\t]*\)\t.*/\1/p')
+  for file in "$dir"/stick-*; do
+    [ -e "$file" ] || continue
+    [ -n "${there[${file##*/stick-}]:-}" ] || rm -f "$file"
+  done
+  for device in "${!there[@]}"; do
+    [ -e "$dir/stick-$device" ] || : > "$dir/stick-$device"
+  done
+}
 trap 'exit 0' TERM INT
 
 user=
@@ -90,6 +110,7 @@ while :; do
     user=$now
   fi
   if [ -n "$user" ] && list=$(losos-vm-call call @list@ 2>/dev/null); then
+    show_unnamed "$list"
     names=$(printf '%s\n' "$list" | cut -f1 | while IFS= read -r candidate; do
       if valid_name "$candidate"; then printf '%s\n' "$candidate"; fi
     done)

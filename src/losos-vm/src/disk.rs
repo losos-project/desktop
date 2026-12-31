@@ -3,13 +3,16 @@
 use std::{
     fs::OpenOptions,
     io,
-    os::{fd::AsFd, unix::fs::OpenOptionsExt},
+    os::{
+        fd::{AsFd, BorrowedFd},
+        unix::fs::OpenOptionsExt,
+    },
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{Error, Monitor, Result};
 
@@ -74,19 +77,9 @@ impl Monitor {
             .write(!disk.read_only)
             .custom_flags(direct)
             .open(&disk.device)?;
-        let handed = self.run_with("add-fd", &json!({}), file.as_fd())?;
-        let set = handed["fdset-id"]
-            .as_u64()
-            .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
-        let plugged = self.attach(disk, &id, set);
-        // QEMU has its own copy by now, or has no use for this one.
-        self.run("remove-fd", &json!({ "fdset-id": set }))?;
-        plugged
-    }
-
-    fn attach(&mut self, disk: &Disk, id: &str, set: u64) -> Result<()> {
-        self.run(
-            "blockdev-add",
+        let set = self.hand(file.as_fd())?;
+        let (logical, physical) = disk.sectors;
+        let plugged = self.attach(
             &json!({
                 "driver": "raw", "node-name": id, "read-only": disk.read_only,
                 "discard": "unmap", "cache": { "direct": true },
@@ -96,17 +89,29 @@ impl Monitor {
                     "cache": { "direct": true },
                 },
             }),
-        )?;
-        let (logical, physical) = disk.sectors;
-        let plugged = self.run(
-            "device_add",
             &json!({
                 "driver": "usb-storage", "id": id, "bus": "usb.0", "drive": id,
                 "serial": disk.serial,
                 "logical_block_size": logical, "physical_block_size": physical,
             }),
         );
-        if plugged.is_err() {
+        // QEMU has its own copy by now, or has no use for this one.
+        self.run("remove-fd", &json!({ "fdset-id": set }))?;
+        plugged
+    }
+
+    /// Hands QEMU `file`, and gives the number of the set it is in there.
+    pub(crate) fn hand(&mut self, file: BorrowedFd) -> Result<u64> {
+        let handed = self.run_with("add-fd", &json!({}), file)?;
+        let set = handed["fdset-id"].as_u64();
+        Ok(set.ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?)
+    }
+
+    /// Plugs in `device`, which has what `node` describes.
+    pub(crate) fn attach(&mut self, node: &Value, device: &Value) -> Result<()> {
+        self.run("blockdev-add", node)?;
+        let plugged = self.run("device_add", device);
+        if let (Err(_), Some(id)) = (&plugged, node["node-name"].as_str()) {
             self.forget(id)?;
         }
         plugged.map(drop)
@@ -119,8 +124,13 @@ impl Monitor {
     /// QEMU refuses for another reason, or the machine does not let it go.
     pub fn unplug_disk(&mut self, disk: &Disk) -> Result<()> {
         let id = disk.id()?;
-        self.unplug(&id)?;
-        self.forget(&id)
+        self.pull(&id)
+    }
+
+    /// Unplugs the device `id` and has QEMU close what it had.
+    pub(crate) fn pull(&mut self, id: &str) -> Result<()> {
+        self.unplug(id)?;
+        self.forget(id)
     }
 
     /// Has QEMU close what a disk was, once its device has let go of it.

@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::process::Command;
 
+use losos_filesd::{mount_options, Lock};
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use serde::Deserialize;
 
@@ -117,7 +118,7 @@ impl Block {
         let files = self
             .fstype
             .as_deref()
-            .is_some_and(|fstype| losos_filesd::mount_options(fstype).is_some());
+            .is_some_and(|fstype| mount_options(fstype).is_some() || Lock::of(fstype).is_some());
         let used = !self.children.is_empty() || self.mountpoints.iter().any(Option::is_some);
         whole && files && !used && !self.of_a_system()
     }

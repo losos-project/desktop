@@ -23,7 +23,8 @@ type is told by the file's name, by what is in it if it is
 
 Packages, installers' discs and archives with a package in them open in
 [the Store](store.md#opening-a-package), which hands them to the system they
-are for.
+are for. The image of any other disc opens as
+[a folder in Files](files-machine.md#discs).
 
 Your choices are in `~/.config/mimeapps.list`, where every desktop program
 looks for them.

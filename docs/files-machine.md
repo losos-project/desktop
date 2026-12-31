@@ -24,7 +24,7 @@ Machines app.
 `losos-filesd` mounts each filesystem it recognises: FAT, exFAT, NTFS,
 ext2 to ext4, Btrfs, XFS, F2FS, and CD and DVD formats. Nothing on a drive
 can run, and nothing on it can be a device. It leaves other things alone,
-such as swap or an encrypted volume.
+such as swap. An encrypted volume waits for [its password](#encrypted-drives).
 
 ## In Files
 
@@ -68,7 +68,7 @@ too.
 
 What the PC's own system is on is never offered: its partitions, the EFI
 partition, swap, and anything the host has mounted. Neither is a filesystem
-that `losos-filesd` doesn't mount, such as an encrypted one.
+that `losos-filesd` doesn't mount.
 
 A drive that can't be opened, because it is damaged for one, is taken out of
 sys-files again. Files says why, and still lists it.
@@ -76,6 +76,50 @@ sys-files again. Files says why, and still lists it.
 A Windows partition that Windows did not shut down properly opens, but can
 only be read. This includes a PC that hibernated or that has Windows' fast
 startup turned on. Shut Windows down with `shutdown /s /t 0` to write to it.
+
+## Encrypted drives
+
+Drives encrypted with LUKS or BitLocker open with their password, or with
+BitLocker's recovery key. Files lists them with the closed drives, an encrypted
+USB stick too. In a terminal:
+
+```sh
+losos-files open sdb2         # asks for the password
+losos-files open stick-sda1   # an encrypted stick, by the name `drives` has for it
+printf '%s\n' "$password" | losos-files open sdb2
+```
+
+`cryptsetup` runs in sys-files, never on the host, so the host's kernel doesn't
+read the encrypted volume or what is in it. The password goes there through
+`losos-vm-call` and is kept nowhere. If it is wrong, the drive stays in sys-files
+for ten minutes, and the next try needs no administrator. Ejecting the drive
+locks it again, and so does somebody else coming to the screen: a stick has to
+be plugged in again after that.
+
+sys-files may use up to 1.5 GB of memory for this: a drive that a current Linux
+encrypted takes 1 GB to unlock, which makes guessing its password slow.
+
+BitLocker opens with a password or a recovery key only, not with a PC's TPM, a
+smart card or a key on a stick. A Windows drive that the TPM unlocks has a
+recovery key in the owner's Microsoft account. An encrypted volume that holds
+other volumes (LVM) and not files says so and stays closed.
+
+## Discs
+
+The image of a disc, such as an `.iso`, opens as a folder in Files when you open
+it. One with an installer opens in the [Store](packages.md#discs-and-archives)
+instead. In a terminal:
+
+```sh
+losos-files open ./holiday.iso   # prints the folder it is at
+losos-files eject HOLIDAY
+```
+
+The host never mounts it. `losos-files` opens the file as the person who asked
+and hands it, open, to `losos-files-disc.socket`. A unit of root's plugs it into
+sys-files as a drive that can only be read. It needs no password, because the
+person can read the file already, and it takes discs only from the person at the
+screen.
 
 ## Lazy
 
@@ -119,5 +163,5 @@ certificate on every connection.
 | --- | --- |
 | The files machine and its host half | `nixos/modules/files-machine.nix`, `losos-files-host.nix`, `losos-files-host.sh` |
 | The network shares machine | `nixos/modules/shares-machine.nix`, `losos-shares.sh` |
-| The PC's own drives | `nixos/modules/files-drives.nix`, `src/losos-files` |
+| The PC's own drives, and discs | `nixos/modules/files-drives.nix`, `src/losos-files` |
 | The machines' program | `src/losos-filesd` |

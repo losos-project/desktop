@@ -34,6 +34,7 @@ let
     list = 5100;
     sftp = 5101;
     eject = 5102;
+    unlock = 5103;
   };
   devices = "/run/losos-service-machines/${name}/devices";
 
@@ -43,6 +44,7 @@ let
     run losos-vm-call serve ${toString ports.list} losos-filesd list
     run losos-vm-call serve ${toString ports.sftp} losos-filesd sftp
     run losos-vm-call serve ${toString ports.eject} losos-filesd eject
+    run losos-vm-call serve ${toString ports.unlock} losos-filesd unlock
     run losos-peripherals receiver
   '';
 
@@ -50,7 +52,9 @@ let
     inherit lib pkgs;
     machine = name;
     kind = "files";
-    leave = "systemctl stop 'losos-files-drive@*.service'";
+    leave = "systemctl stop 'losos-files-drive@*.service' 'losos-files-disc@*.service'; losos-files lock";
+    unnamed = "/run/losos-files-drives";
+    extraInputs = [ pkgs.losos-files ];
   };
 in
 {
@@ -79,6 +83,8 @@ in
         pkgs.losos-filesd
         pkgs.losos-vm-call
         pkgs.losos-peripherals
+        # Unlocks encrypted drives: LUKS and BitLocker.
+        pkgs.cryptsetup
       ];
       modules = [
         "virtio_balloon"
@@ -87,6 +93,8 @@ in
         "uas"
         "sd_mod"
         "mmc_block"
+        "dm_mod"
+        "dm_crypt"
       ];
       files."/etc/losos-filesd.conf" = filesdConfig;
       # Kicksecure keeps rare file systems and optical drives out of a
@@ -106,7 +114,9 @@ in
     losos.serviceMachines.${name} = {
       busybox = name;
       title = "The files machine";
-      memory = 256;
+      # A drive encrypted by today's Linux takes up to 1 GiB to unlock, on
+      # purpose, against guessing. The host gives what is used.
+      memory = 1536;
       cpus = 2;
       inherit cid;
       # No network card: nothing it reads can reach anything but the host.
@@ -161,6 +171,11 @@ in
       files-eject = {
         inherit cid;
         port = ports.eject;
+        allow = [ "active-session" ];
+      };
+      files-unlock = {
+        inherit cid;
+        port = ports.unlock;
         allow = [ "active-session" ];
       };
     };

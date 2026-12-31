@@ -24,6 +24,8 @@ fn keeps_the_volume_list() {
     assert_eq!(list.names().collect::<Vec<_>>(), ["STICK", "Photos"]);
     assert_eq!(list.device_of("Photos"), Some("sda2"));
     assert_eq!(list.device_of("nope"), None);
+    assert_eq!(list.on("sda2"), Some(("vfat", Some("Photos"))));
+    assert_eq!(list.on("sdb"), None);
     assert_eq!(VolumeList::read(list.text().to_owned()), list);
 }
 
@@ -33,6 +35,7 @@ fn one_that_could_not_be_mounted_has_no_name() {
     list.add("", &Stick::volume("sdb"), 1, "B2");
     assert_eq!(list.text(), "\tvfat\t1\tsdb\tB2\n");
     assert_eq!(list.names().count(), 0);
+    assert_eq!(list.on("sdb"), Some(("vfat", None)));
 }
 
 #[test]
