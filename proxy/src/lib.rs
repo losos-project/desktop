@@ -19,13 +19,11 @@
 //!   patched GTK and Qt. `/build-cache/<name>/<arch>/<part>` serves one
 //!   part, so CI rounds and any other builder fetch them here without a
 //!   GHCR login, and with the same names CI pushes them under.
-//! * **The active-user count.** `POST /ping` is what each signed-in user's
-//!   `losos-ping` timer sends once a day (`nixos/modules/ping.nix`): a
-//!   per-user id already hashed with the month, and the architecture. The
-//!   proxy adds the id to that month's `HyperLogLog` and answers with the policy
-//!   that turns the browser and search engine choice screens on once the
-//!   count is large enough. `GET /ping` answers with the totals, which the
-//!   website shows. [`ping()`], [`Dates::counts`] and [`policy()`] are that half.
+//! * **The ping count.** `POST /ping` says `PING` and carries a token, and is
+//!   answered `PONG`. `POST /ping/tokens` signs tokens without seeing them, so
+//!   the one that comes back says that a LosOS Desktop has it and not which.
+//!   `GET /ping` answers with the totals, which the website shows. [`Token`]
+//!   and [`Dates::counts`] are that half (`docs/pings.md`).
 //!
 //! What lives here is every decision the proxy makes: which request is which,
 //! what is a valid name, which layer of a manifest answers it, and how a
@@ -41,13 +39,9 @@ mod dates;
 mod names;
 mod narinfo;
 mod ping;
-mod policy;
-mod region;
 mod route;
 
 pub use dates::Dates;
 pub use narinfo::{narinfo, pick};
-pub use ping::{KEEP_DAY_DAYS, KEEP_MONTH_DAYS, ping};
-pub use policy::{DEFAULT_THRESHOLD, policy};
-pub use region::Region;
+pub use ping::Token;
 pub use route::{Kind, Route, plan, route};

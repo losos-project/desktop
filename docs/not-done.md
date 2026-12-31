@@ -59,13 +59,15 @@ working part.
   ([Hibernation](hibernation.md)).
 - sysext. Extensions merge into `/usr`, which holds little but the Nix store,
   so an extension can add a program but not replace one.
-- Counting active users. [`proxy/`](binary-cache.md) answers the daily `/ping`
-  on Render and [counts](choice-screens.md#setting-up-the-count) it, but images
-  ping it, and the front page shows the count, only once CI's variable
-  `LOSOS_PING_URL` is set.
+- Turning the [pings](pings.md) on. No image has the service's public key yet,
+  and Settings has no switch for them, so nobody is counted.
+- Turning the [choice screens](choice-screens.md) on. derisk has them, but the
+  [pings](pings.md) can't tell how many users the EU has, and nothing else does.
+- Hiding the IP address of a [ping](pings.md#what-the-network-still-sees) from
+  the host of the service.
 - Systems installed from an image built with a proxy URL, which are the
   releases up to 23 October 2026. They ask that proxy for updates and send it
-  their pings, not the one on Render. The nightly of 10 October asks
+  the [pings of that time](pings.md#older-systems), not the one on Render. The nightly of 10 October asks
   `proxy.losos-desktop.dasmat.us`, which has no DNS record any more. The later
   ones ask a deployment on Vercel that still answers with the nightly of 17
   October. They get newer versions when they are reinstalled, or when what
