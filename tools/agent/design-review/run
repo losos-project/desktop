@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Let a coding agent use LosOS Desktop and judge its design
+# (docs/design-review.md).
+#
+#   tools/agent/design-review/run DISK OUT
+#
+# DISK is a release's disk image. OUT gets the agent's verdict, a picture for
+# every step it took, and what tools/agent/run keeps. The agent runs in that
+# script's container. From there it reaches a socket, and through it the
+# keyboard, the mouse and the screen of a virtual machine, and nothing else.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+disk=$(realpath "$1")
+mkdir -p "$2"
+out=$(realpath "$2")
+work=$(mktemp -d -p "${RUNNER_TEMP:-/tmp}")
+trap 'kill $(jobs -p) 2> /dev/null || true; rm -rf "$work"' EXIT
+
+"$here/computer" "$disk" "$work/computer" > "$out/computer.log" 2>&1 &
+mkdir "$work/desk"
+cp "$here/desk" "$work/desk/"
+until [ -S "$work/computer/qmp" ]; do
+  kill -0 $! 2> /dev/null || { cat "$out/computer.log" >&2; exit 1; }
+  sleep 0.5
+done
+PYTHONDONTWRITEBYTECODE=1 python3 "$here/desk.py" "$work/computer/qmp" "$work/desk/socket" "$out/steps" 2> "$out/desk.log" &
+# The first start divides the disk. The agent sees the end of it.
+sleep "${START_SECONDS:-90}"
+
+# The agent gets no copy of this repository, whose documentation says what
+# the desktop is meant to be and what is known to be wrong with it.
+git init --quiet "$work/empty"
+printf 'screen/\n' > "$work/empty/.gitignore"
+git -C "$work/empty" add .gitignore
+git -C "$work/empty" -c user.name=ci -c user.email=ci@localhost commit --quiet --message "Nothing yet"
+
+# Those of tools/agent/run's models that can look at a picture. None is by the
+# makers of the agents that wrote much of the desktop.
+AGENT_MODELS=${AGENT_MODELS:-deepseek-v4.1-flash-free hy4-flash-free mimo-v2.6-flash-free} \
+  AGENT_MINUTES=${AGENT_MINUTES:-100} AGENT_DESK=$work/desk \
+  "$here/../run" "$work/empty" "$here/brief.md" "$out"
+[ -s "$out/steps/verdict.md" ] || { echo "The agent handed in no verdict" >&2; exit 1; }

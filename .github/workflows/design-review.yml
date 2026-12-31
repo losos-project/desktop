@@ -1,0 +1,112 @@
+# A coding agent uses LosOS Desktop with a mouse and a keyboard, and rates its
+# design (docs/design-review.md). It changes nothing: the verdict is this run's
+# summary, and its pictures are an artifact.
+#
+# It judges the image that ci.yml built last on main, the same bytes as the
+# next nightly's. The agent is OpenCode with its free models, held as the
+# others are (docs/ci-agents.md). It can only sign in on `main`.
+name: design-review
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "The run of ci on main whose image to judge. Empty takes the newest."
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: design-review
+  cancel-in-progress: false
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  judge:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # Privileged for KVM, with the runner's own disk for tools/ci-setup to make
+    # room on. The agent is in a container of its own beside this one.
+    container:
+      image: ghcr.io/losos-project/common:latest
+      options: --privileged --shm-size=8g
+      volumes: ["/:/host"]
+    timeout-minutes: 180
+    permissions:
+      # For the image, which is another run's.
+      actions: read
+      contents: read
+      # To sign in to OpenCode.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup --nix curl docker-client git imagemagick jq python3 qemu_kvm
+      - name: Find the image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          set -euo pipefail
+          # A pull request's run could name an artifact so too.
+          found=$(curl -sSf --retry 3 --oauth2-bearer "$GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts?name=release&per_page=100" |
+            jq -r --arg run "$RUN" '[.artifacts[] | select(.expired | not) | .workflow_run as $of
+              | select($of.head_branch == "main" and $of.head_repository_id == $of.repository_id)
+              | select($run == "" or ($of.id | tostring) == $run)] | max_by(.created_at) // empty
+              | "\(.workflow_run.id) \(.workflow_run.head_sha)"')
+          if [ -z "$found" ]; then
+            echo "::error::No run of ci on main has an image. They are kept for three days."
+            exit 1
+          fi
+          echo "run=${found% *}" >> "$GITHUB_OUTPUT"
+          echo "sha=${found#* }" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+          run-id: ${{ steps.image.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Let the agent use it
+        env:
+          OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+        run: |
+          set -euo pipefail
+          disk=$(ls release/*_x86_64.raw)
+          find release -type f ! -name '*_x86_64.raw' -delete
+          df -h /
+          FIRMWARE=$(nix build --no-link --print-out-paths "nixpkgs#OVMF.fd")/FV
+          OPENCODE=$(tools/agent/opencode "$RUNNER_TEMP")
+          export FIRMWARE OPENCODE
+          code=0
+          tools/agent/design-review/run "$disk" review || code=$?
+          if [ "$code" = 4 ]; then
+            echo "::error::OpenCode's free models are at their usage limits. Start this again when they have reset."
+          fi
+          exit "$code"
+      - name: Show the verdict
+        if: ${{ !cancelled() }}
+        env:
+          SHA: ${{ steps.image.outputs.sha }}
+        run: |
+          [ -s review/steps/verdict.md ] || exit 0
+          {
+            echo "LosOS Desktop at $SHA, judged by $(cat review/model || echo 'a model that did not finish'). The pictures are in the artifact \`design-review\`."
+            echo
+            head -c 900000 review/steps/verdict.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: design-review
+          path: review/
+          if-no-files-found: ignore
+          retention-days: 90

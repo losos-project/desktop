@@ -9,10 +9,14 @@ Three workflows let [OpenCode](https://opencode.ai) work on this repository:
   [Android's](android-app-trial.md) and [Ubuntu's and
   Fedora's](linux-app-trial.md) apps.
 
-Each runs ten times a day at most, and `app-fixes.yml` once for each of these
-three. None does anything
-without the `OPENCODE_CID` actions secret. The repository variable `APP_FIXES`
-set to `off` stops `app-fixes.yml`.
+A fourth, `design-review.yml`, lets it [use the desktop and rate
+it](design-review.md). That agent changes nothing, so it doesn't go through
+`agent.yml`, but it runs in the same container.
+
+The first two run ten times a day at most, and `app-fixes.yml` once for each of
+its three kinds of apps. None of the four does anything without the
+`OPENCODE_CID` actions secret. The repository variable `APP_FIXES` set to `off`
+stops `app-fixes.yml`.
 
 The agents use OpenCode's free models only. `tools/agent/run` lists them. When
 one refuses or reaches its limit, the next one goes on with the same task. When

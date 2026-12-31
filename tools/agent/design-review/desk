@@ -1,0 +1,34 @@
+#!/bin/sh
+# Use the desktop on the other side of /desk/socket (desk.py). Prints the name
+# of a picture of the screen after the command.
+#
+#   desk look                      the whole screen
+#   desk zoom X Y WIDTH HEIGHT     a part of it, enlarged
+#   desk click X Y [right|middle]  also: desk double X Y, desk move X Y
+#   desk drag X Y TO_X TO_Y
+#   desk scroll X Y up|down [NOTCHES]
+#   desk key super+space ...       one or more keys, pressed one after another
+#   desk type TEXT                 as on a US keyboard, without Enter
+#   desk wait SECONDS
+#   desk verdict FILE              hand in what you wrote; the last one counts
+#
+# Positions are pixels of the screen, from its top left corner.
+set -eu
+
+ask() { curl --silent --show-error --unix-socket /desk/socket --max-time 180 "$@"; }
+
+if [ "${1:-}" = verdict ]; then
+  ask --data-binary "@$2" http://desk/verdict
+  exit
+fi
+[ $# -gt 0 ] || { sed -n 's/^#   //p' "$0"; exit 2; }
+mkdir -p screen
+number=$(($(find screen -name '*.jpg' | wc -l) + 1))
+picture=$(printf 'screen/%03d.jpg' "$number")
+status=$(printf %s "$*" | ask --output "$picture" --write-out '%{http_code}' --data-binary @- http://desk/)
+if [ "$status" != 200 ]; then
+  cat "$picture" >&2
+  rm "$picture"
+  exit 1
+fi
+echo "$picture"
