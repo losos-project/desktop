@@ -41,11 +41,17 @@ page and `nmcli` in a terminal work as usual.
 
 ## Settings and nmcli
 
-`nmcli` on the host is a wrapper. While sys-net holds the cards, it runs
-`losos-netd nmcli` in the machine through `losos-vm-call`. That covers the
-parts of nmcli that derisk and Danube use: general state, devices, Wi-Fi scans,
-saved connections, connecting with a password, disconnecting, forgetting, and
-the Wi-Fi radio. Anything else gets the error nmcli itself would give.
+`nmcli` on the host is a wrapper that asks whoever has the cards. For sys-net's,
+it runs `losos-netd nmcli` in the machine through `losos-vm-call`. That covers
+the parts of nmcli that derisk and Danube use: general state, devices, Wi-Fi
+scans, saved connections, connecting with a password, disconnecting, forgetting,
+and the Wi-Fi radio. Anything else gets the error nmcli itself would give.
+
+A PC can have cards in both places. USB cards are always sys-net's. A card
+plugged into PCI Express while the PC runs stays on the host until the next
+start, and so does one the IOMMU can't isolate. The wrapper then lists the
+devices and connections of both, and passes a command that names a card or a
+connection to the side that has it.
 
 `losos-vm-call` is how the host runs anything in a service machine. A machine
 takes calls only from the host's root, which it recognises because only root
@@ -132,14 +138,16 @@ host through the balloon device's free page reporting.
 The `service-machines` VM test (`nix flake check`) stresses it with hundreds of
 parallel web requests, downloads checked byte for byte, 2000 simultaneous DNS
 queries, 200 nmcli calls, schizo mode toggled with no reachable gateway (which
-must cut the host off), and its QEMU killed mid-download.
+must cut the host off), and its QEMU killed mid-download. The `network-cards`
+test gives a PC with an IOMMU two of QEMU's cards, one at the start and one while
+it runs, and looks for both in `nmcli`.
 
 ## The pieces
 
 | Piece | Where |
 | --- | --- |
 | The machine, and what losos-netd reads there | `nixos/modules/network-machine.nix`, `network-machine-netd.nix` |
-| The host's links and DNS, nmcli, schizo mode | `nixos/modules/network-machine-links.nix`, `network-machine-dns.nix`, `network-machine-calls.nix`, `network-machine-schizo.nix`, `schizo-hold.nix` |
+| The host's links and DNS, nmcli, schizo mode | `nixos/modules/network-machine-links.nix`, `network-machine-dns.nix`, `network-machine-calls.nix`, `losos-nmcli.sh`, `network-machine-schizo.nix`, `schizo-hold.nix` |
 | Handing PCI devices to a machine | `nixos/modules/passthrough.nix`, `losos-passthrough.sh` |
 | BusyBox machines and the host's modules in them | `nixos/modules/busybox-guests.nix`, `busybox-host-kernel.nix` |
 | Booting service machines, and their QEMU | `nixos/modules/service-machines.nix`, `service-machine-unit.nix`, `src/losos-vm` |

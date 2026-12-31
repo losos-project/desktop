@@ -26,6 +26,9 @@ in
   # off, the machine destroyed and started again; drives copied to
   # and ejected from the files machine (service-machines.nix).
   service-machines = run ./service-machines.nix;
+  # A network card the IOMMU gives to the network machine, and one plugged in
+  # later that the host keeps, both in what Settings asks (network-cards.nix).
+  network-cards = run ./network-cards.nix;
   # The PC's second disk and an SD card in Files, opened in the files machine
   # and never mounted by the host (files-drives.nix).
   files-drives = run (import ./files-drives.nix { inherit common; });
