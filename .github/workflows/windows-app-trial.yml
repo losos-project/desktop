@@ -6,6 +6,8 @@ name: windows-app-trial
 on:
   schedule:
     - cron: "11 4 * * 2"
+  push:
+    branches: [claude/guest-app-trial-try]
   pull_request:
     paths:
       - .github/workflows/guest-app-trial.yml
@@ -38,7 +40,7 @@ jobs:
     uses: ./.github/workflows/guest-app-trial.yml
     with:
       system: windows
-      count: ${{ inputs.count || (github.event_name == 'pull_request' && '4' || '100') }}
+      count: ${{ inputs.count || (github.event_name == 'push' && '6' || '100') }}
       apps: ${{ inputs.apps }}
 
   # On the branch of an agent's fix.
