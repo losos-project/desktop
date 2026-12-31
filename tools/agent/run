@@ -22,6 +22,10 @@
 #
 # The key is a token that `sign-in` gets.
 #
+# AGENT_OWN_MODEL is a folder with a model that runs here (own-model/fetch).
+# Then nothing signs in, OpenCode's models are not asked, and the model is in
+# relay's place, with no way to the internet.
+#
 # AGENT_DESK is a folder to show the agent as /desk, for tools/agent/design-review:
 # a socket, and the program `desk` that asks there.
 set -euo pipefail
@@ -37,11 +41,16 @@ export AGENT_GATEWAY=${AGENT_GATEWAY:-https://opencode.ai}
 # they are sent, which is this repository and its logs, both public. Not here:
 # models that OpenCode offers for trials alone.
 models=${AGENT_MODELS:-deepseek-v4.1-flash-free hy4-flash-free big-pickle mimo-v2.6-flash-free flint-v1.1-free iceman-free}
-# Free for a limited time, all of them, so today's price counts.
-free=$(curl -fsS --retry 3 "$AGENT_GATEWAY/inference/v1/models" | jq -r --arg models "$models" '
-  ($models | split(" ")) as $names
-  | [.data[] | select([.cost | .. | .price? // empty] | length > 0 and all(. == 0)) | .id] as $free
-  | $names - ($names - $free) | join(" ")')
+provider=opencode gateway=opencode.ai config=$here/opencode.json
+if [ -n "${AGENT_OWN_MODEL:-}" ]; then
+  provider=own gateway=model config=$here/own-model/opencode.json free=qwen4
+else
+  # Free for a limited time, all of them, so today's price counts.
+  free=$(curl -fsS --retry 3 "$AGENT_GATEWAY/inference/v1/models" | jq -r --arg models "$models" '
+    ($models | split(" ")) as $names
+    | [.data[] | select([.cost | .. | .price? // empty] | length > 0 and all(. == 0)) | .id] as $free
+    | $names - ($names - $free) | join(" ")')
+fi
 [ -n "$free" ] || { echo "agent: none of these models is free today: $models" >&2; exit 1; }
 AGENT_FREE=$(sed -e 's/\./\\\\./g' -e 's/ /|/g' <<< "$free")
 export AGENT_FREE
@@ -63,12 +72,14 @@ trap clean EXIT
 cp -a "$repository" "$copy/work"
 mkdir "$copy/home"
 
-"$here/sign-in" "$key/token" &
-signing=$!
-until [ -e "$key/token" ]; do
-  kill -0 "$signing" 2> /dev/null || exit 1 # it said why
-  sleep 0.2
-done
+if [ -z "${AGENT_OWN_MODEL:-}" ]; then
+  "$here/sign-in" "$key/token" &
+  signing=$!
+  until [ -e "$key/token" ]; do
+    kill -0 "$signing" 2> /dev/null || exit 1 # it said why
+    sleep 0.2
+  done
+fi
 
 # Never as root, which the job's container has as its only account.
 user=$(id -u):$(id -g)
@@ -94,38 +105,42 @@ outside() {
   fi
   echo "$found${path#"$best"}"
 }
-caddyfile=$(outside "$here/Caddyfile") config=$(outside "$here/opencode.json") opencode=$(outside "$OPENCODE") shared=$(outside "$copy") keys=$(outside "$key")
+caddyfile=$(outside "$here/Caddyfile") config=$(outside "$config") opencode=$(outside "$OPENCODE") shared=$(outside "$copy") keys=$(outside "$key")
 desk=()
 if [ -n "${AGENT_DESK:-}" ]; then
   at=$(outside "$AGENT_DESK")
   desk=(--volume "$at:/desk:ro" --volume "$at/desk:/usr/local/bin/desk:ro")
 fi
 
-# Off the network that it shares with the agent, relay reaches the internet.
 docker network create --internal "$name" > /dev/null
-docker create --name "$name-relay" --cap-drop all --cap-add NET_BIND_SERVICE --read-only \
-  --tmpfs /data --tmpfs /config --env AGENT_GATEWAY --env AGENT_FREE \
-  --volume "$caddyfile:/etc/caddy/Caddyfile:ro" --volume "$keys:/key:ro" "$relay_image" > /dev/null
-docker network connect "$name" "$name-relay"
-docker start "$name-relay" > /dev/null
+if [ -n "${AGENT_OWN_MODEL:-}" ]; then
+  "$here/own-model/start" "$name-relay" "$name" "$(outside "$AGENT_OWN_MODEL")"
+else
+  # Off the network that it shares with the agent, relay reaches the internet.
+  docker create --name "$name-relay" --cap-drop all --cap-add NET_BIND_SERVICE --read-only \
+    --tmpfs /data --tmpfs /config --env AGENT_GATEWAY --env AGENT_FREE \
+    --volume "$caddyfile:/etc/caddy/Caddyfile:ro" --volume "$keys:/key:ro" "$relay_image" > /dev/null
+  docker network connect "$name" "$name-relay"
+  docker start "$name-relay" > /dev/null
+  for _ in $(seq 50); do
+    docker exec "$name-relay" nc -z 127.0.0.1 80 2> /dev/null && break
+    sleep 0.2
+  done
+fi
 # Only the agent has relay under the gateway's name. As the network's name for
 # it, relay would find itself there.
 relay=$(docker inspect --format "{{(index .NetworkSettings.Networks \"$name\").IPAddress}}" "$name-relay")
-for _ in $(seq 50); do
-  docker exec "$name-relay" nc -z 127.0.0.1 80 2> /dev/null && break
-  sleep 0.2
-done
 
 # Nothing of the job's environment is passed on. The session is one for all
 # models, so the next one sees what the one before it did.
 agent() {
-  timeout --kill-after 10 "${AGENT_MINUTES:-40}m" docker run --rm --name "$name" --network "$name" --add-host "opencode.ai:$relay" \
+  timeout --kill-after 10 "${AGENT_MINUTES:-40}m" docker run --rm --name "$name" --network "$name" --add-host "$gateway:$relay" \
     --user "$user" --cap-drop all --security-opt no-new-privileges --read-only --tmpfs /tmp \
     --pids-limit 512 --memory 4g --env HOME=/home/agent --workdir /work \
     --env OPENCODE_API_KEY=none \
     --volume "$shared/home:/home/agent" --volume "$shared/work:/work" \
     --volume "$config:/etc/opencode/opencode.json:ro" --volume "$opencode:/usr/local/bin/opencode:ro" "${desk[@]}" "$agent_image" \
-    opencode run --standalone --auto --format json --title task --session ses_task --model "opencode/$1" -- "$2" < /dev/null
+    opencode run --standalone --auto --format json --title task --session ses_task --model "$provider/$1" -- "$2" < /dev/null
 }
 
 # What it prints could hold commands for GitHub's runner (`::add-mask::`), so

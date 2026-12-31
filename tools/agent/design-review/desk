@@ -12,7 +12,9 @@
 #   desk wait SECONDS
 #   desk verdict FILE              hand in what you wrote; the last one counts
 #
-# Positions are pixels of the screen, from its top left corner.
+# Positions and sizes are thousandths of the screen: 0 0 is its top left
+# corner, 500 500 its middle and 1000 1000 its bottom right corner. In an
+# enlarged part they count from the screen's corner too, not the part's.
 set -eu
 
 ask() { curl --silent --show-error --unix-socket /desk/socket --max-time 180 "$@"; }
