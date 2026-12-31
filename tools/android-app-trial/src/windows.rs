@@ -5,6 +5,11 @@
 pub struct Windows(String);
 
 impl Windows {
+    /// What a result says of a window that the app hides.
+    pub const fn hidden() -> &'static str {
+        "Its window is marked secure, so Android draws it black here."
+    }
+
     pub fn new(said: String) -> Self {
         Self(said)
     }

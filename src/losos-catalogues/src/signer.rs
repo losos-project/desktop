@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-use crate::{digest::Digest, error::Error};
+use crate::{digest::Digest, error::Error, jar::Jar, scratch::Scratch};
 
 pub struct Signer;
 
@@ -30,7 +30,17 @@ impl Signer {
     /// The digest of its certificate.
     pub fn of(apk: &Path) -> Result<Digest, Error> {
         let mut file = File::open(apk).map_err(|e| Error::File(apk.to_owned(), e))?;
-        Self::certificate(&mut file).ok_or(Error::NotSigned)
+        Self::certificate(&mut file).map_or_else(|| Self::oldest(apk), Ok)
+    }
+
+    /// The same of an APK that is signed as a JAR alone, which Android still
+    /// takes from apps made for Android 10 and older.
+    fn oldest(apk: &Path) -> Result<Digest, Error> {
+        let scratch = Scratch::new("signer")?;
+        let signed = Jar::new(&apk.to_string_lossy(), &scratch).signed();
+        // Without a signature there is no such file to read either.
+        let signed = signed.map_err(|_| Error::NotSigned)?;
+        signed.map(|(_, signer)| signer).ok_or(Error::NotSigned)
     }
 
     /// The signatures stand before the ZIP file's table of contents, whose
