@@ -5,6 +5,9 @@ derisk, and the image ships no other. It replaced foot, which the image carried
 only because derisk had no terminal. The [virtual machine](hypervisor.md) guest
 template ships it too.
 
+Its shells are in [a container](terminal-container.md) with your folders and
+without your hidden files, and LosOS's own commands work from in there.
+
 Press Super+Enter to open one, as in i3 and sway. "Move to main pane", which
 used that key, is now Super+Shift+Enter, and older settings files that still
 hold the old keys move over automatically.

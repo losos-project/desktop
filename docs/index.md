@@ -36,7 +36,8 @@ that system, once you say yes.
 - [Schizo mode](schizo-mode.md) sends every connection through a Tor gateway
   machine, like Whonix, and blocks traffic while the gateway is down.
 - [`derisk-terminal`](terminal.md) renders on the GPU, or in software without
-  one, and uses the Nerd Font build of the theme's monospace font.
+  one, and uses the Nerd Font build of the theme's monospace font. Its shells
+  are in [a container](terminal-container.md), away from your passwords and keys.
 - [The Agent](agent.md) runs Claude Code in its own window, with live previews
   of the apps it builds.
 

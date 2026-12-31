@@ -62,6 +62,7 @@ members = [
     "src/losos-power",
     "src/losos-report",
     "src/losos-security",
+    "src/losos-terminal",
     "src/losos-tokens",
     "src/losos-vm",
     "src/losos-vm-call",

@@ -52,6 +52,7 @@ module.exports = {
         'danube',
         'adblock',
         'terminal',
+        'terminal-container',
         'assistant',
         'skydive',
         'store',

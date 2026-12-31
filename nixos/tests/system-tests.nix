@@ -25,6 +25,8 @@ in
   # derisk-terminal draws in software with no GPU and through GL when
   # asked, and both show its text and Nerd Font icons (terminal.nix).
   terminal = run ./terminal.nix;
+  # Its shells are in a container, and the listed commands come out of it.
+  terminal-container = run ./terminal-container.nix;
   # Focus mode as a game turns it on: gamemoderun in a session freezes
   # the background slices and stops what focus stops, and the game
   # exiting or its player logging out undoes it (focus.nix).
