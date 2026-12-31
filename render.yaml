@@ -1,5 +1,5 @@
 # Render Blueprint for what this project hosts, all on the free plan
-# (docs/binary-cache.md, docs/choice-screens.md).
+# (docs/binary-cache.md, docs/pings.md).
 services:
   # The public Nix cache address: LosOS's tools/ghcr-cache, unchanged, from
   # LosOS's repository, on the package this project's CI pushes store paths to.
@@ -45,7 +45,7 @@ services:
       - key: LOSOS_GHCR_CACHE_REDIRECT
         value: "1"
 
-  # proxy/, for the daily ping. It serves updates too, for systems whose image
+  # proxy/, for the pings. It serves updates too, for systems whose image
   # was built to ask a proxy. No repo or branch: it is built from this
   # Blueprint's own.
   - type: web
@@ -64,9 +64,6 @@ services:
     envVars:
       - key: GHCR_REPOSITORY
         value: losos-project/desktop
-      # What ids are counted under. Render makes it once and keeps it.
-      - key: PING_KEY
-        generateValue: true
       # The Neon database the counts stay in. The address holds a password, so
       # it is set in Render, and only its name is here.
       - key: DATABASE_URL
@@ -74,7 +71,7 @@ services:
       # The cache in front of it, for a restart: another project's store, so
       # it is only referred to and never declared here, which would change its
       # settings.
-      # The proxy puts "losos:" before every key (docs/choice-screens.md).
+      # The proxy puts "losos:" before every key (docs/pings.md).
       - key: REDIS_URL
         fromService:
           type: keyvalue

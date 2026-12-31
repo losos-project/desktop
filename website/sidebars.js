@@ -64,6 +64,7 @@ module.exports = {
         'router',
         'packages',
         'agent',
+        'pings',
         'choice-screens',
         'losos-boxes',
         'windows-apps',

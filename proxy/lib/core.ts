@@ -13,7 +13,6 @@ interface Exports {
   narinfo(ptr: number, length: number): bigint;
   ping(ptr: number, length: number): bigint;
   counts(ptr: number, length: number): bigint;
-  policy(ptr: number, length: number): bigint;
 }
 
 export interface Core {
@@ -22,10 +21,9 @@ export interface Core {
   narinfo(input: string): string;
   ping(input: string): string;
   counts(date: string): string;
-  policy(input: string): string;
 }
 
-type Call = "plan" | "pick" | "narinfo" | "ping" | "counts" | "policy";
+type Call = "plan" | "pick" | "narinfo" | "ping" | "counts";
 
 // Wrap an instantiated losos_proxy.wasm in the calls it exports.
 export function bind(instance: WebAssembly.Instance): Core {
@@ -49,6 +47,5 @@ export function bind(instance: WebAssembly.Instance): Core {
     narinfo: (input: string) => call("narinfo", input),
     ping: (input: string) => call("ping", input),
     counts: (date: string) => call("counts", date),
-    policy: (input: string) => call("policy", input),
   };
 }

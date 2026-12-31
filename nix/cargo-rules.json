@@ -21,19 +21,6 @@
       "free-function": 2,
       "long-doc-comment": 2
     },
-    "proxy/src/ping.rs": {
-      "constant": 3,
-      "free-function": 1,
-      "long-doc-comment": 1
-    },
-    "proxy/src/policy.rs": {
-      "constant": 1,
-      "free-function": 2,
-      "long-doc-comment": 1
-    },
-    "proxy/src/region.rs": {
-      "constant": 2
-    },
     "proxy/src/route.rs": {
       "constant": 2,
       "free-function": 2

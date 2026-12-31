@@ -45,6 +45,8 @@ in
   # Opens a file in the right app, in whichever system has it
   # (docs/router.md).
   losos-router = callWithMold ./losos-router.nix { };
+  # Counts a computer whose person asked for it (docs/pings.md).
+  losos-ping = callWithMold ./losos-ping.nix { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };

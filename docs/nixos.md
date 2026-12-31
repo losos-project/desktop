@@ -20,7 +20,7 @@ This file used to hold all the build documentation on one page. Comments in
 | The installer | [The installer](installer.md) |
 | Releases and GHCR | [Releases and GHCR](releases.md) |
 | Uranium | [Danube](danube.md), which replaced it |
-| Active users and the choice screens | [Active users and the choice screens](choice-screens.md) |
+| Active users and the choice screens | [Pings](pings.md), [The choice screens](choice-screens.md) |
 | One icon theme | [One icon theme](icon-theme.md) |
 | The cursor theme | [The cursor theme](cursor-theme.md) |
 | What is not done | [What is not done](not-done.md) |
