@@ -112,6 +112,8 @@ jobs:
       text-name: what the apps printed
       message: ${{ needs.pick.outputs.message }}
       only: ${{ needs.pick.outputs.only }}
+      # Nobody waits for this one, so the runner's own slow model will do.
+      own-model: true
       new-branch: ${{ needs.pick.outputs.branch }}
       new-body: |
         ## Description
