@@ -138,54 +138,25 @@
     ''
       ${builtins.readFile ./peripherals/port.py}
       ${builtins.readFile ./peripherals/sockets.py}
+
+
+      def counts(when):
+          print("COUNTS", when, machine.succeed(
+              "cut -d' ' -f1 /proc/uptime; head -1 /proc/stat; grep ^ctxt /proc/stat;"
+              " grep -E '(LOC|RES|CAL|TLB):' /proc/interrupts; cat /sys/devices/system/clocksource/clocksource0/current_clocksource"
+          ))
+
+
       machine.wait_for_unit("losos-peripherals.service")
-
-      with subtest("pt is sys-usb's, held by the router, and nothing runs yet"):
-          kept = machine.succeed("cat /run/losos-passthrough/keep")
-          assert pt not in kept, kept
-          assert controller_driver() == "xhci_hcd"
-          machine.fail("systemctl is-active losos-service-machine-sys-usb.service")
-          machine.fail("ls /run/losos-machines | grep .")
-
-      with subtest("the kernel leaves new devices to the router, while there is one"):
-          default = "/sys/bus/usb/devices/usb1/authorized_default"
-          machine.wait_until_succeeds(f"grep -qx 0 {default}", timeout=60)
-          machine.succeed("systemctl stop losos-peripherals.service", f"grep -qx 1 {default}")
-          machine.succeed("systemctl start losos-peripherals.service")
-          machine.wait_until_succeeds(f"grep -qx 0 {default}", timeout=60)
-
-      with subtest("the machines are hidden from the Machines app"):
-          machine.succeed("systemctl start losos-service-machine-sys-bluetooth.service")
-          machine.succeed("grep -q '<pm:service>true</pm:service>' /run/losos-machines/sys-bluetooth.xml")
-          machine.succeed("systemctl stop losos-service-machine-sys-bluetooth.service")
-    ''
-    (import ./peripherals/sticks.nix)
-    (import ./peripherals/disposables.nix)
-    ''
-      with subtest("a keyboard in sys-usb comes back to the host"):
-          kbd = plug("usb-kbd")
-          retry(lambda _: machine.execute("grep -q 'QEMU USB Keyboard' /proc/bus/input/devices")[0] == 0, 600)
-          unplug(kbd)
-          retry(lambda _: machine.execute("grep -q 'QEMU USB Keyboard' /proc/bus/input/devices")[0] != 0, 300)
-
-      with subtest("sys-usb killed with a stick in it comes back, and so does the stick"):
-          machine.succeed("systemctl kill -s KILL losos-service-machine-sys-usb.service")
-          machine.succeed("systemctl restart losos-service-machine-sys-usb.service")
-          wait(routed("sys-files"), "the stick after sys-usb came back")
-
-      with subtest("Bluetooth's page gets BlueZ's answer and starts nothing"):
-          # The test VM has no radio, so it answers as BlueZ does when
-          # there is none, rather than starting sys-bluetooth to find out.
-          status, out = machine.execute("su - alice -c 'bluetoothctl show'")
-          assert status == 1 and "No default controller available" in out, out
-          machine.fail("systemctl is-active losos-service-machine-sys-bluetooth.service")
-
-      unplug(s)
-      wait(nothing_plugged, "the last stick to go")
-      sys_usb_stopped()
-      with subtest("a port a keyboard left waits for the router, however busy that is"):
-          a_port_waits_for_a_busy_router()
-      print(machine.succeed("journalctl -u losos-peripherals.service --no-pager | tail -200"))
+      print(machine.succeed("cat /proc/cmdline; grep -m1 'model name' /proc/cpuinfo; cat /sys/devices/system/cpu/cpuidle/current_driver || true"))
+      counts("start")
+      with subtest("TRIAL sys-usb up"):
+          s = plug("usb-storage")
+          wait(routed("sys-files"), "sys-usb up for the rest")
+      counts("sys-usb")
+      with subtest("TRIAL sound"):
+          a_sound_card_gets_a_machine()
+      counts("sound")
     ''
   ];
 }

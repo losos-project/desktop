@@ -50,6 +50,7 @@ defaults:
 
 jobs:
   app-machines:
+    if: false
     runs-on: ubuntu-24.04
     # Privileged for the namespaces Nix's sandbox and Podman are made of and
     # for KVM, with the runner's own disk and shared memory as a PC has it.
@@ -94,15 +95,41 @@ jobs:
   # flatpak-apps starts two and leaves the rest to the job above. 90 minutes
   # hold both at that test's own limit of 20 minutes each, after a build of
   # everything for a change of Cargo.lock, which the cache does not have yet.
-  vm-tests:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
     container: *container
-    timeout-minutes: 90
+    timeout-minutes: 300
+    env: *env
     steps:
       - *checkout
       - *setup-nix
-      - name: Move out of the machine Flatpak had
-        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-leave-machine
-      - name: Boot the image's Flatpak
+      - *serve-cache
+      - name: Build the test machine
+        run: nix build -L -o /tmp/driver .#checks.x86_64-linux.peripherals.driver
+      - name: Time it three ways
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          grep . /host/sys/module/kvm*/parameters/{nested,halt_poll_ns,enlightened_vmcs} /sys/devices/system/clocksource/clocksource0/current_clocksource || true
+          mount -t debugfs none /sys/kernel/debug || true
+          kvm() { for f in exits halt_exits halt_wakeup irq_exits request_irq_exits nested_run mmio_exits io_exits tlb_flush; do echo -n "$f=$(cat /sys/kernel/debug/kvm/$f 2>/dev/null) "; done; echo; }
+          run() {
+            name=$1; export QEMU_KERNEL_PARAMS=$2
+            echo "TRIAL $name ($QEMU_KERNEL_PARAMS)"; kvm
+            mkdir -p "/tmp/o-$name" "/tmp/x-$name"
+            XDG_RUNTIME_DIR=/tmp/x-$name TMPDIR=/tmp/x-$name timeout 50m /tmp/driver/bin/nixos-test-driver -o "/tmp/o-$name" > "/tmp/$name.log" 2>&1 && echo "$name passed" || echo "$name failed"
+            kvm
+            grep -A9 "COUNTS\|finished: subtest: TRIAL\|sys-usb up for the rest, in\|sound card, in\|Command line\|Test .*failed" "/tmp/$name.log" | grep -v "devices.json" | cut -c1-300 | tail -90
+          }
+          run base ""
+          run poll "idle=poll"
+          run pollfree "idle=poll mitigations=off"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
-        run: nix build -L --no-link .#checks.x86_64-linux.flatpak-apps
+        with:
+          name: logs-${{ matrix.n }}
+          path: /tmp/*.log
+          retention-days: 3
