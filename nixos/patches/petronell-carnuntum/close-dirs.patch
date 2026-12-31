@@ -1,0 +1,136 @@
+diff --git a/bubblewrap.c b/bubblewrap.c
+index a36adcc..5f16671 100644
+--- a/bubblewrap.c
++++ b/bubblewrap.c
+@@ -77,6 +77,7 @@ static bool opt_unshare_cgroup_try = false;
+ static bool opt_needs_devpts = false;
+ static bool opt_new_session = false;
+ static bool opt_die_with_parent = false;
++static bool opt_close_dirs = false;
+ static uid_t opt_sandbox_uid = -1;
+ static gid_t opt_sandbox_gid = -1;
+ static int *opt_sync_fd = NULL;
+@@ -353,6 +354,7 @@ usage (int ecode, FILE *out)
+            "    --json-status-fd FD          Write container status to FD as multiple JSON documents\n"
+            "    --new-session                Create a new terminal session\n"
+            "    --die-with-parent            Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.\n"
++           "    --close-dirs                 Do not pass on open directories from outside the sandbox\n"
+            "    --as-pid-1                   Do not install a reaper process with PID=1\n"
+            "    --cap-add CAP                Add cap CAP when running as privileged user\n"
+            "    --cap-drop CAP               Drop cap CAP when running as privileged user\n"
+@@ -2574,6 +2576,10 @@ parse_args_recurse (int          *argcp,
+         {
+           opt_die_with_parent = true;
+         }
++      else if (strcmp (arg, "--close-dirs") == 0)
++        {
++          opt_close_dirs = true;
++        }
+       else if (strcmp (arg, "--as-pid-1") == 0)
+         {
+           opt_as_pid_1 = true;
+@@ -2875,6 +2881,41 @@ namespace_ids_write (int    fd,
+     }
+ }
+ 
++/* A directory from outside leads to all files next to it and above it. */
++static int
++close_outside_dir (void *data, int fd)
++{
++  bool *walked = data;
++  struct stat st;
++  int flags = fcntl (fd, F_GETFL);
++
++  *walked = true;
++
++  if (fd == proc_fd || flags < 0)
++    return 0;
++
++  if ((flags & O_PATH) == 0 && fstat (fd, &st) == 0 && !S_ISDIR (st.st_mode))
++    return 0;
++
++  close (fd);
++
++  /* Whatever is opened next must not become stdin, stdout or stderr. */
++  if (fd <= STDERR_FILENO)
++    {
++      int null_fd = open ("/dev/null", O_RDWR | O_CLOEXEC);
++
++      if (null_fd >= 0 && null_fd != fd)
++        {
++          dup2 (null_fd, fd);
++          close (null_fd);
++        }
++      else if (null_fd == fd)
++        fcntl (fd, F_SETFD, 0);
++    }
++
++  return 0;
++}
++
+ int
+ main (int    argc,
+       char **argv)
+@@ -3516,6 +3557,16 @@ main (int    argc,
+ 
+   debug ("launch executable %s", argv[0]);
+ 
++  if (opt_close_dirs)
++    {
++      bool walked = false;
++
++      /* At least proc_fd is open, unless the list could not be read. */
++      fdwalk (close_outside_dir, &walked);
++      if (!walked)
++        die ("Can't list the open files");
++    }
++
+   if (proc_fd != -1)
+     close (proc_fd);
+ 
+diff --git a/bwrap.xml b/bwrap.xml
+index b48cf5b..3c4c8ae 100644
+--- a/bwrap.xml
++++ b/bwrap.xml
+@@ -592,6 +592,17 @@
+         See prctl, PR_SET_PDEATHSIG.
+       </para></listitem>
+     </varlistentry>
++    <varlistentry>
++      <term><option>--close-dirs</option></term>
++      <listitem><para>
++        Close every directory and every <constant>O_PATH</constant> file
++        descriptor before COMMAND starts. A directory that the caller left open
++        is one outside the sandbox, and COMMAND could open any file below or
++        above it. If standard input, output or error is one of them, it becomes
++        <filename>/dev/null</filename>. Other open files, sockets and pipes
++        are passed on as usual.
++      </para></listitem>
++    </varlistentry>
+     <varlistentry>
+       <term><option>--as-pid-1</option></term>
+       <listitem><para>
+diff --git a/completions/bash/bwrap b/completions/bash/bwrap
+index e7a523c..999bbf3 100644
+--- a/completions/bash/bwrap
++++ b/completions/bash/bwrap
+@@ -42,6 +42,7 @@ _bwrap() {
+ 		--chmod
+ 		--dev
+ 		--dev-bind
++		--close-dirs
+ 		--die-with-parent
+ 		--dir
+ 		--exec-label
+diff --git a/completions/zsh/_bwrap b/completions/zsh/_bwrap
+index fbddda4..daf974d 100644
+--- a/completions/zsh/_bwrap
++++ b/completions/zsh/_bwrap
+@@ -42,6 +42,7 @@ _bwrap_args=(
+     '--dev-bind-try[Equal to --dev-bind but ignores non-existent SRC]:source:_files:destination:_files'
+     '--dev-bind[Bind mount the host path SRC on DEST, allowing device access]:source:_files:destination:_files'
+     '--dev[Mount new dev on DEST]:mount point for /dev:_files -/'
++    "--close-dirs[Do not pass on open directories from outside the sandbox]"
+     "--die-with-parent[Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.]"
+     '--disable-userns[Disable further use of user namespaces inside sandbox]'
+     '--exec-label[Exec label for the sandbox]:SELinux label:_selinux_contexts'

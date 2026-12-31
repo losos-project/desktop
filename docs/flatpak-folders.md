@@ -56,7 +56,7 @@ program the kernel asks for each file.
    `$XDG_RUNTIME_DIR/losos-folders`. In it are the folders the app's
    permissions name, without the ones you gave it already.
 2. The patched Flatpak (`nixos/patches/flatpak-sandbox.patch`) puts them in
-   the app's home when it starts. Bubblewrap itself is not changed.
+   the app's home when it starts.
 3. When the app opens one, the kernel's request waits in `losos-folders`,
    which looks for your answer in the desktop's permission store. If there is
    none, it calls the portal backend's `AccessDialog`. On a PC that dialog is

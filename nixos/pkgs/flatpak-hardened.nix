@@ -6,6 +6,7 @@
 # here, and the assertion below says when.
 {
   lib,
+  callPackage,
   flatpak,
   fetchurl,
 }:
@@ -15,7 +16,7 @@ assert lib.assertMsg (lib.versionOlder flatpak.version "1.18.6") ''
   nixos/pkgs/flatpak-hardened.nix, and leave the patch.
 '';
 
-flatpak.overrideAttrs (
+(flatpak.override { bubblewrap = callPackage ./bubblewrap-hardened.nix { }; }).overrideAttrs (
   finalAttrs: old: {
     version = "1.18.6";
     src = fetchurl {
