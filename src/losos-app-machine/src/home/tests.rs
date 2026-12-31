@@ -10,7 +10,7 @@ fn what_the_app_kept_comes_along_once_and_changes_nothing() {
         runtime: folder.path().join("run"),
     };
     let app = AppId::parse("org.gimp.GIMP").unwrap();
-    let (old, new) = (person.home_for(&app), person.data(&app));
+    let (old, new) = (person.home_for(&app), person.data(&app).join("home"));
     fs::create_dir_all(old.join(".var/app")).unwrap();
     fs::create_dir_all(old.join(".gimp")).unwrap();
     fs::create_dir_all(new.join(".gimp")).unwrap();

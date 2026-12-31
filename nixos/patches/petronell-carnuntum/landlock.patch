@@ -1,0 +1,215 @@
+diff --git a/bubblewrap.c b/bubblewrap.c
+index 5f16671..0b5b195 100644
+--- a/bubblewrap.c
++++ b/bubblewrap.c
+@@ -27,6 +27,7 @@
+ #include <ctype.h>
+ #include <sys/mount.h>
+ #include <sys/socket.h>
++#include <sys/syscall.h>
+ #include <sys/wait.h>
+ #include <sys/eventfd.h>
+ #include <sys/fsuid.h>
+@@ -34,6 +35,7 @@
+ #include <sys/capability.h>
+ #include <sys/prctl.h>
+ #include <linux/sched.h>
++#include <linux/landlock.h>
+ #include <linux/seccomp.h>
+ #include <linux/filter.h>
+ 
+@@ -77,6 +79,7 @@ static bool opt_unshare_cgroup_try = false;
+ static bool opt_needs_devpts = false;
+ static bool opt_new_session = false;
+ static bool opt_die_with_parent = false;
++static bool opt_landlock = false;
+ static bool opt_close_dirs = false;
+ static uid_t opt_sandbox_uid = -1;
+ static gid_t opt_sandbox_gid = -1;
+@@ -355,6 +358,7 @@ usage (int ecode, FILE *out)
+            "    --new-session                Create a new terminal session\n"
+            "    --die-with-parent            Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.\n"
+            "    --close-dirs                 Do not pass on open directories from outside the sandbox\n"
++           "    --landlock                   Let COMMAND open only files that are in the sandbox\n"
+            "    --as-pid-1                   Do not install a reaper process with PID=1\n"
+            "    --cap-add CAP                Add cap CAP when running as privileged user\n"
+            "    --cap-drop CAP               Drop cap CAP when running as privileged user\n"
+@@ -2580,6 +2584,10 @@ parse_args_recurse (int          *argcp,
+         {
+           opt_close_dirs = true;
+         }
++      else if (strcmp (arg, "--landlock") == 0)
++        {
++          opt_landlock = true;
++        }
+       else if (strcmp (arg, "--as-pid-1") == 0)
+         {
+           opt_as_pid_1 = true;
+@@ -2916,6 +2924,110 @@ close_outside_dir (void *data, int fd)
+   return 0;
+ }
+ 
++#ifndef LANDLOCK_ACCESS_FS_IOCTL_DEV
++#define LANDLOCK_ACCESS_FS_IOCTL_DEV (1ULL << 15)
++#endif
++#ifndef LANDLOCK_ACCESS_FS_RESOLVE_UNIX
++#define LANDLOCK_ACCESS_FS_RESOLVE_UNIX (1ULL << 16)
++#endif
++
++typedef struct {
++  int     ruleset_fd;
++  __u64   handled;
++} Landlock;
++
++static int
++landlock_allow (const Landlock *landlock, int fd, __u64 access)
++{
++  struct landlock_path_beneath_attr rule = {
++    .allowed_access = access & landlock->handled,
++    .parent_fd = fd,
++  };
++
++  return syscall (__NR_landlock_add_rule, landlock->ruleset_fd,
++                  LANDLOCK_RULE_PATH_BENEATH, &rule, 0);
++}
++
++/* A shell opens a redirected file again for "> /dev/stderr". It may, but only
++ * for what the caller opened it for. */
++static int
++landlock_allow_inherited (void *data, int fd)
++{
++  const Landlock *landlock = data;
++  struct stat st;
++  int flags = fcntl (fd, F_GETFL);
++  __u64 access = 0;
++
++  if (flags < 0 || (flags & O_PATH) != 0 || fstat (fd, &st) != 0 ||
++      !(S_ISREG (st.st_mode) || S_ISCHR (st.st_mode) || S_ISFIFO (st.st_mode)))
++    return 0;
++
++  if ((flags & O_ACCMODE) != O_WRONLY)
++    access |= LANDLOCK_ACCESS_FS_READ_FILE;
++  if ((flags & O_ACCMODE) != O_RDONLY)
++    access |= LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_TRUNCATE;
++  if (S_ISCHR (st.st_mode))
++    access |= LANDLOCK_ACCESS_FS_IOCTL_DEV;
++
++  /* The kernel leaves files that no path leads to, such as a memfd, out of
++   * the rules, and says EBADFD. */
++  if (landlock_allow (landlock, fd, access) != 0 && errno != EBADFD)
++    die_with_error ("Can't let the sandbox open fd %d again", fd);
++
++  return 0;
++}
++
++/* All files below the root are the sandbox's, so one rule for the root is
++ * enough. What is not below it was not mounted there. */
++static void
++landlock_root (void)
++{
++  struct landlock_ruleset_attr attr = { 0 };
++  Landlock landlock;
++  cleanup_fd int ruleset_fd = -1;
++  cleanup_fd int root_fd = -1;
++  long abi = syscall (__NR_landlock_create_ruleset, NULL, 0,
++                      LANDLOCK_CREATE_RULESET_VERSION);
++
++  if (abi < 1)
++    {
++      if (errno == ENOSYS || errno == EOPNOTSUPP)
++        return;
++      die_with_error ("Can't ask for the version of Landlock");
++    }
++
++  /* The rights are one bit each, and a newer kernel knows more of them. */
++  attr.handled_access_fs = (LANDLOCK_ACCESS_FS_MAKE_SYM << 1) - 1;
++  if (abi >= 2)
++    attr.handled_access_fs |= LANDLOCK_ACCESS_FS_REFER;
++  if (abi >= 3)
++    attr.handled_access_fs |= LANDLOCK_ACCESS_FS_TRUNCATE;
++  if (abi >= 5)
++    attr.handled_access_fs |= LANDLOCK_ACCESS_FS_IOCTL_DEV;
++  if (abi >= 9)
++    attr.handled_access_fs |= LANDLOCK_ACCESS_FS_RESOLVE_UNIX;
++
++  ruleset_fd = syscall (__NR_landlock_create_ruleset, &attr,
++                        sizeof (attr.handled_access_fs), 0);
++  if (ruleset_fd < 0)
++    die_with_error ("Can't make a Landlock ruleset");
++
++  root_fd = TEMP_FAILURE_RETRY (open ("/", O_PATH | O_DIRECTORY | O_CLOEXEC));
++  if (root_fd < 0)
++    die_with_error ("Can't open the sandbox's root");
++
++  landlock.ruleset_fd = ruleset_fd;
++  landlock.handled = attr.handled_access_fs;
++
++  if (landlock_allow (&landlock, root_fd, attr.handled_access_fs) != 0)
++    die_with_error ("Can't let the sandbox open its own files");
++
++  fdwalk (landlock_allow_inherited, &landlock);
++
++  if (syscall (__NR_landlock_restrict_self, ruleset_fd, 0) != 0)
++    die_with_error ("Can't turn on Landlock");
++}
++
+ int
+ main (int    argc,
+       char **argv)
+@@ -3567,6 +3679,9 @@ main (int    argc,
+         die ("Can't list the open files");
+     }
+ 
++  if (opt_landlock)
++    landlock_root ();
++
+   if (proc_fd != -1)
+     close (proc_fd);
+ 
+diff --git a/bwrap.xml b/bwrap.xml
+index 3c4c8ae..284c4da 100644
+--- a/bwrap.xml
++++ b/bwrap.xml
+@@ -603,6 +603,18 @@
+         are passed on as usual.
+       </para></listitem>
+     </varlistentry>
++    <varlistentry>
++      <term><option>--landlock</option></term>
++      <listitem><para>
++        Once everything is mounted, use Landlock to let COMMAND open only files
++        that are below the sandbox's root, whichever way it reaches them, and
++        to refuse every further change to the mounts. A file, device or pipe
++        that COMMAND inherits may be opened again through
++        <filename>/proc/self/fd</filename>, for what it was opened for only.
++        COMMAND can also no longer inspect the process with PID 1. Does nothing
++        if the kernel has no Landlock.
++      </para></listitem>
++    </varlistentry>
+     <varlistentry>
+       <term><option>--as-pid-1</option></term>
+       <listitem><para>
+diff --git a/completions/bash/bwrap b/completions/bash/bwrap
+index 999bbf3..1b21a3a 100644
+--- a/completions/bash/bwrap
++++ b/completions/bash/bwrap
+@@ -43,6 +43,7 @@ _bwrap() {
+ 		--dev
+ 		--dev-bind
+ 		--close-dirs
++		--landlock
+ 		--die-with-parent
+ 		--dir
+ 		--exec-label
+diff --git a/completions/zsh/_bwrap b/completions/zsh/_bwrap
+index daf974d..44854a1 100644
+--- a/completions/zsh/_bwrap
++++ b/completions/zsh/_bwrap
+@@ -43,6 +43,7 @@ _bwrap_args=(
+     '--dev-bind[Bind mount the host path SRC on DEST, allowing device access]:source:_files:destination:_files'
+     '--dev[Mount new dev on DEST]:mount point for /dev:_files -/'
+     "--close-dirs[Do not pass on open directories from outside the sandbox]"
++    "--landlock[Let COMMAND open only files that are in the sandbox]"
+     "--die-with-parent[Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.]"
+     '--disable-userns[Disable further use of user namespaces inside sandbox]'
+     '--exec-label[Exec label for the sandbox]:SELinux label:_selinux_contexts'

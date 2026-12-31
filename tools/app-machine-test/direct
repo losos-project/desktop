@@ -27,7 +27,7 @@ closes() { swaymsg "[sandbox_app_id=\"$app\"] kill" > /dev/null && wait "$1" || 
 old=$HOME/.local/share/losos-app-machine/$app
 mkdir -p "$old/.config-of-old" && echo kept > "$old/.config-of-old/a"
 [ "$(in_app 'cat ~/.config-of-old/a')" = kept ] && ok "it has what it kept in its machine's home" || wrong "its home is empty"
-rm -r "$old" "$old.brought" "$data/.config-of-old"
+rm -r "$old" "$old.brought" "$data/home/.config-of-old"
 
 [ "$(in_app 'uname -r')" = "$(uname -r)" ] && ok "there is no machine around it" || wrong "it runs in a machine"
 for run in 1 2 3; do
@@ -64,7 +64,8 @@ grep -q '^org.freedesktop.portal.Desktop$' <<< "$names" && ! grep -qE 'impl|\.se
 takes() { in_app "gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.RequestName $1 0"; }
 [[ $(takes com.example.Second) == *uint32\ 1* && $(takes org.gnome.Shell) != *uint32* ]] && ok "it takes a second name of its own, and none of the desktop's" ||
   wrong "it has other names than it should"
-[ "$(in_app 'ls /dev/kvm /dev/net /dev/input /dev/mapper 2> /dev/null; ls -A /dev/snd 2> /dev/null')" = "" ] && ok "of the devices it has none" ||
+# `/dev/input` is there and empty: some apps end without it.
+[ "$(in_app 'ls -d /dev/kvm /dev/net /dev/mapper 2> /dev/null; for has in input snd; do ls -A /dev/$has 2> /dev/null; done')" = "" ] && ok "of the devices it has none" ||
   wrong "it has devices: $(in_app 'ls /dev')"
 cp "$OUT/metadata" "$asks"
 flatpak --user override --talk-name=org.freedesktop.secrets --device=all "$app"

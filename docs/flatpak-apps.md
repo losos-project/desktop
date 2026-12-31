@@ -114,8 +114,8 @@ never reaches more than its app does.
 
 ## An app's home folder
 
-An app that asks for your home folder finds one of its own, the folder of its
-data in `~/.var/app/<app>`. If the app ran in a machine before, its home was
+An app that asks for your home folder finds one of its own,
+`~/.var/app/<app>/home`. If the app ran in a machine before, its home was
 `~/.local/share/losos-app-machine/<app>`. The first time it opens without
 one, what is there is copied over. Nothing that is in the new home already is
 changed, and the old folder stays.
