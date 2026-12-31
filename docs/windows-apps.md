@@ -246,6 +246,8 @@ security update or a new feature. LosOS keeps all three.
 - **Switched off:** reading ahead (SysMain), the index for search, reports to
   Microsoft, advertising, widgets, Copilot, Recall, game recording,
   hibernation, results from the web in search, and Edge while it is closed.
+- **Shared:** the processes that Windows' services run in, as on a PC with
+  little memory. With more, Windows starts one for nearly every service.
 - **Kept:** Windows Update, Defender, the Store and winget, Edge with WebView2,
   which many apps sign in with, Notepad, Paint, Calculator, Photos and Terminal.
 
@@ -261,7 +263,11 @@ apps again, and `sfc` and `dism` work as in any Windows. A Windows that was set 
 before this keeps its apps, as someone may use them. Running `install.bat` in it
 again ([A new server](#a-new-server)) does the rest.
 
-With no app open for five minutes, Windows [falls asleep](guest-sleep.md).
+Once the PC uses more than 80% of its memory, Windows gives back what it does not
+use itself, down to 3 GiB, and takes it again when there is room. A Windows
+that was set up before this keeps all it was given while it is awake. With no
+app open for five minutes, Windows [falls asleep](guest-sleep.md) and frees all of
+it.
 
 ## The classic games
 
@@ -340,8 +346,8 @@ in place of Pro. It keeps the logs and pictures of Windows' screen, and nothing
 of Windows itself.
 
 Then `tools/windows-slim-test/run` checks that this Windows is slim and still
-has its updates and Defender, waits for it to fall asleep, measures the memory
-that frees, and wakes it.
+has its updates and Defender, fills the PC's memory to see Windows give some
+back, waits for it to fall asleep, measures the memory that frees, and wakes it.
 
 A run ends in one of three ways: Windows is set up, the setup is broken, or it
 could not be tested. The last means that Microsoft refused the runner's
