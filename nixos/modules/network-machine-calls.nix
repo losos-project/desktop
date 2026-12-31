@@ -11,23 +11,21 @@ let
   addresses = import ./network-addresses.nix;
   inherit (addresses) name;
   nm = config.networking.networkmanager.package;
-  devices = "/run/losos-service-machines/${name}/devices";
 
-  # The host's `nmcli`: the network machine's while it holds the cards,
-  # the host's own while the host does, so it always reaches the
-  # NetworkManager that has them.
+  # The host's `nmcli`: the network machine's, the host's own, or both's,
+  # by who has the cards.
   nmcliShim = pkgs.writeShellApplication {
     name = "nmcli";
     runtimeInputs = [
       pkgs.losos-vm-call
       pkgs.coreutils
+      pkgs.gnugrep
     ];
-    text = ''
-      if [ -n "$(ls ${devices}/pci-*.xml 2>/dev/null)" ]; then
-        exec losos-vm-call call nmcli "$@"
-      fi
-      exec ${nm}/bin/nmcli "$@"
-    '';
+    runtimeEnv = {
+      HOST_NMCLI = "${nm}/bin/nmcli";
+      MACHINE_CARDS = "/run/losos-service-machines/${name}/devices";
+    };
+    text = builtins.readFile ./losos-nmcli.sh;
   };
 in
 {

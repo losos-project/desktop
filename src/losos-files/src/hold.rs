@@ -31,6 +31,7 @@ impl Hold {
     /// It is no drive that can be opened, or something on the host has it.
     pub fn take(device: &str) -> Result<Self> {
         let record = Record::of(device)?;
+        record.retry()?;
         let drive = Drive::on(device)?;
         let path = Self::node(device);
         let flags = OFlags::RDONLY | OFlags::EXCL | OFlags::CLOEXEC;
@@ -59,7 +60,7 @@ impl Hold {
     pub fn keep(&self) -> Result<()> {
         let opened = self.open();
         if let Err(why) = &opened {
-            self.record.write(&State::Failed(why.to_string()))?;
+            self.record.fail(&why.to_string())?;
         }
         let name = opened?;
         info!(device = self.drive.device(), name, "opened");

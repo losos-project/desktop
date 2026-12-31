@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 
@@ -44,17 +44,19 @@ impl Opening {
     /// Nobody allowed it, or it could not be opened.
     pub fn open(&self) -> Result<PathBuf> {
         let unit = format!("losos-files-drive@{}.service", self.drive.device());
+        let now = SystemTime::now();
         let asked = Command::new("losos-system")
             .args(["start", &unit])
             .stderr(Stdio::piped())
             .output()
             .into_diagnostic()
             .wrap_err("cannot run losos-system")?;
-        match self.record.read() {
-            Some(State::Open(_, name)) => self.folder(&name),
-            Some(State::Failed(why)) if !asked.status.success() => Err(miette!("{why}")),
-            _ => Err(miette!("{}", String::from_utf8_lossy(&asked.stderr).trim())),
+        if let Some(State::Open(_, name)) = self.record.read() {
+            return self.folder(&name);
         }
+        let refused = || String::from_utf8_lossy(&asked.stderr).trim().to_owned();
+        let why = self.record.failure(now).unwrap_or_else(refused);
+        Err(miette!("{why}"))
     }
 
     /// Where losos-files-host mounts it, once it has.
