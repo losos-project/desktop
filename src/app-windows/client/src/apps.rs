@@ -6,7 +6,7 @@ use std::time::Duration;
 use app_windows_protocol::{self as protocol, AppInfo, Launch, Message};
 
 use crate::options::Options;
-use crate::{connect_waiting, entries, link, show};
+use crate::{entries, link, show};
 
 /// Writes the guest's apps as entries here.
 pub fn sync(options: &Options, apps: &[AppInfo]) {
@@ -45,12 +45,10 @@ pub fn lock_path(options: &Options) -> PathBuf {
     dir.join(format!("app-windows-{}.lock", options.prefix))
 }
 
-pub fn open(options: &Options, id: &str) -> Result<(), String> {
-    let (_, link, mut reader) = connect_waiting(options)?;
-    link.send(Message::Launch(Launch {
-        id: id.to_owned(),
-        windows: None,
-    }));
+/// Starts the app `id`. With none, the guest opens the file as it would.
+pub fn open(options: &Options, id: &str, file: Option<&str>) -> Result<(), String> {
+    let (_, link, mut reader) = options.waiting(link::connect)?;
+    link.send(Message::Launch(Launch::new(id, file)));
     // The guest says nothing when the app starts, and an error at once
     // when it cannot; a moment is enough to tell.
     let socket = reader.get_ref().get_ref();

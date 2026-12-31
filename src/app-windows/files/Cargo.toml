@@ -1,0 +1,10 @@
+[package]
+name = "app-windows-files"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.losos]
+std = "It reads and writes a system's files."
+
+[lints]
+workspace = true

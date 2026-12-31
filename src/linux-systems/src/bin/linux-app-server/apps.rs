@@ -68,6 +68,7 @@ impl Apps {
                 .icon()
                 .and_then(|name| icons.png(name))
                 .map(|png| STANDARD.encode(png)),
+            opens: entry.opens().to_vec(),
         };
         self.0.iter().map(listed).collect()
     }

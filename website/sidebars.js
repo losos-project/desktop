@@ -61,6 +61,7 @@ module.exports = {
         'app-machines',
         'flatpak-sandbox',
         'flatpak-folders',
+        'router',
         'packages',
         'agent',
         'choice-screens',

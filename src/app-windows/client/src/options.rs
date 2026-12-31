@@ -2,7 +2,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use app_windows_protocol as protocol;
 
@@ -18,13 +19,30 @@ pub struct Options {
     pub hardware: bool,
 }
 
+impl Options {
+    /// What `connect` gives, trying again while the guest is still starting.
+    pub fn waiting<T>(&self, connect: fn(&Target) -> Result<T, String>) -> Result<T, String> {
+        let started = Instant::now();
+        loop {
+            match connect(&self.target) {
+                Ok(connected) => return Ok(connected),
+                Err(e) if started.elapsed() < self.wait && !e.contains("refused:") => {
+                    eprintln!("app-windows: {e}; trying again");
+                    thread::sleep(Duration::from_secs(2));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+}
+
 pub fn usage() -> ExitCode {
     eprintln!(
         "usage: app-windows [--server HOST:PORT] [--token-file PATH] [--prefix NAME] [--name NAME]"
     );
     eprintln!("                   [--exec COMMAND] [--wait SECONDS] [--software]");
-    eprintln!("                   show | apps | open ID | record SCRIPT OUT | replay FILE [SPEED]");
-    eprintln!("                   | send FILE... | watch DIR [EXTENSION...]");
+    eprintln!("                   show | apps | files | open ID [FILE] | open-file FILE");
+    eprintln!("                   | record SCRIPT OUT | replay FILE [SPEED] | send FILE... | watch DIR [EXTENSION...]");
     ExitCode::from(2)
 }
 

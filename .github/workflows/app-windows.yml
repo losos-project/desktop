@@ -39,7 +39,7 @@ defaults:
 # tests/ look for it.
 env:
   CARGO_TARGET_DIR: target
-  PACKAGES: -p app-windows -p app-windows-entries -p app-windows-ffmpeg -p app-windows-protocol -p app-server-core -p macos-app-server -p macos-calls -p windows-app-server -p windows-console
+  PACKAGES: -p app-windows -p app-windows-entries -p app-windows-ffmpeg -p app-windows-files -p app-windows-protocol -p app-server-core -p macos-app-server -p macos-calls -p windows-app-server -p windows-console
 
 jobs:
   linux:

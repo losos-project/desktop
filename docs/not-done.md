@@ -327,10 +327,14 @@ working part.
   OCR) or old binary `.doc`, `.xls` and `.ppt`. Those are found by name only.
   It indexes the first MiB of each file's text, and skips hidden files and
   anything `.gitignore` excludes unless Settings names their folder.
-- A default for text files. Since Sonne left, nothing claims text and source
-  files for `xdg-open`, so Files opens them in whatever app lists the type, if
-  any. derisk's Text Editor can't be handed a file, because its desktop entry
-  lives inside the derisk binary with no file argument and no types.
+- [Router](router.md) hasn't opened a document in a real Word. Android's apps
+  and those of iOS and Apple's other systems can't be handed a file yet. What
+  you save in Windows outside your home, in macOS or in PureDarwin is watched
+  until you sign out, because those systems don't tell when an app ends.
+- [Discs and archives](packages.md#discs-and-archives) with an installer have
+  only been handed to a stand-in for Windows, so no Office disc has been
+  installed yet. A disc file
+  without an installer, such as one with pictures, opens in nothing.
 - [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
   The setup and rootless Podman ran, but dockur's Windows needs
   KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
@@ -357,8 +361,8 @@ working part.
   dockur/macos releases an image with Reims vGPU.
 - [PureDarwin](macos-apps.md#puredarwin) has only run emulated, with a
   software driver in place of a graphics card. Nobody has tried it here on a
-  real card or with KVM. Its apps' pictures come through shared memory. Files
-  and sound don't cross between them and this desktop: sound plays only while
+  real card or with KVM. Its apps' pictures come through shared memory. Sound
+  doesn't cross between them and this desktop: it plays only while
   PureDarwin's own screen is open. An app that a Mac keeps running after its
   last window has closed does so here too, unseen. A new release needs a new version and
   checksum in `nixos/pkgs/puredarwin.nix`, and its kernel extension checked
@@ -374,8 +378,7 @@ working part.
   desktop, and its apps don't open in windows of their own. A new release of
   Apple's needs new addresses and sizes in `src/apple-systems/src/firmware.rs`.
 - [App support for Ubuntu and Fedora](linux-apps.md) has only run emulated,
-  without KVM and without a graphics card. Files don't cross between a machine
-  and this desktop, except the package you open. An app's notifications, its
+  without KVM and without a graphics card. An app's notifications, its
   tray icon and links it opens stay in the machine, and so does the language:
   apps are in English until you install yours there. The camera doesn't
   reach it. AppImages and Snap packages don't open from Files.

@@ -11,6 +11,8 @@ pub struct Entry {
     icon: Option<String>,
     exec: Exec,
     folder: Option<String>,
+    /// The media types it opens.
+    opens: Vec<String>,
 }
 
 impl Entry {
@@ -31,6 +33,11 @@ impl Entry {
             icon: of("Icon").filter(|icon| !icon.is_empty()),
             exec: Exec::parse(&of("Exec")?)?,
             folder: of("Path").filter(|folder| !folder.is_empty()),
+            opens: of("MimeType").map_or_else(Vec::new, |types| {
+                let types = types.split(';').map(str::trim);
+                let types = types.filter(|one| !one.is_empty());
+                types.map(str::to_owned).collect()
+            }),
         })
     }
 
@@ -81,8 +88,13 @@ impl Entry {
         self.icon.as_deref()
     }
 
-    pub fn words(&self) -> &[String] {
-        self.exec.words()
+    pub fn opens(&self) -> &[String] {
+        &self.opens
+    }
+
+    /// What starts it, to open `file` if there is one.
+    pub fn words(&self, file: Option<&str>) -> Vec<String> {
+        self.exec.words(file)
     }
 
     /// The folder it wants to start in.

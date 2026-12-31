@@ -29,7 +29,7 @@ fn main() -> ExitCode {
     let usage = || {
         eprintln!(
             "usage: linux-systems ubuntu|fedora \
-             status|setup|start|stop|screen|install FILE|open ID"
+             status|setup|start|stop|screen|files|install FILE|open ID [FILE]"
         );
         ExitCode::from(2)
     };

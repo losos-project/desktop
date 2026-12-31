@@ -6,16 +6,20 @@
 //! file name cannot hold turned into `_`.
 
 mod clipboard;
+mod disc;
 mod icon;
 mod identify;
 mod list;
+mod opens;
 mod system;
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
 
 pub use clipboard::Clipboard;
+pub use disc::Disc;
 pub use system::System;
 
 /// What Windows knows of an app besides its icon.
@@ -25,10 +29,18 @@ pub struct App {
     pub name: String,
     /// What `shell:AppsFolder\` takes to start it.
     pub target: String,
-    /// The program's file name, lower case, for a desktop app.
-    pub exe: Option<String>,
     /// The program's whole path, for a desktop app.
     pub path: Option<String>,
+    /// The endings of the files it opens, such as `.docx`.
+    pub opens: Vec<String>,
+}
+
+impl App {
+    /// The program's file name, lower case, for a desktop app.
+    pub fn exe(&self) -> Option<String> {
+        let name = Path::new(self.path.as_ref()?).file_name()?;
+        Some(name.to_string_lossy().to_lowercase())
+    }
 }
 
 /// The apps, read from Windows at most once a minute, and their icons.

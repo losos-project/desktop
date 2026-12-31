@@ -8,8 +8,8 @@ std = "it reads files, talks to the session bus and runs the guests' own program
 
 [dependencies]
 losos-asking = { path = "../losos-asking" }
+losos-package-kinds = { path = "../losos-package-kinds" }
 losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
-miniz_oxide = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

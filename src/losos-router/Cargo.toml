@@ -1,0 +1,18 @@
+[package]
+name = "losos-router"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.losos]
+std = "it reads files and runs the systems' own programs"
+
+[dependencies]
+# Where a system's home is, asked of its file server.
+app-windows-files = { path = "../app-windows/files" }
+# What a package is, told from what is in it.
+losos-package-kinds = { path = "../losos-package-kinds" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true

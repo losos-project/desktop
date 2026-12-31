@@ -7,8 +7,8 @@ pub struct Exec(Vec<String>);
 impl Exec {
     /// Splits it as the specification asks: at spaces, with double quotes
     /// around words that have some and a backslash before what would mean
-    /// something in them. No file is opened, so `%f` and the like are
-    /// nothing. An app with a broken line cannot be started.
+    /// something in them. The place of a file is kept as a null character,
+    /// which no line has. An app with a broken line cannot be started.
     pub fn parse(line: &str) -> Option<Self> {
         let mut words = Vec::new();
         let mut word = None::<String>;
@@ -22,11 +22,12 @@ impl Exec {
                 }
                 '\\' if is_quoted => word.get_or_insert_default().push(letters.next()?),
                 ' ' | '\t' if !is_quoted => words.extend(word.take()),
-                '%' => {
-                    if letters.next()? == '%' {
-                        word.get_or_insert_default().push('%');
-                    }
-                }
+                '%' => match letters.next()? {
+                    '%' => word.get_or_insert_default().push('%'),
+                    'f' | 'F' | 'u' | 'U' => word.get_or_insert_default().push('\0'),
+                    _ => {}
+                },
+                '\0' => {}
                 other => word.get_or_insert_default().push(other),
             }
         }
@@ -34,8 +35,17 @@ impl Exec {
         (!is_quoted && !words.is_empty()).then_some(Self(words))
     }
 
-    pub fn words(&self) -> &[String] {
-        &self.0
+    /// The words that start it with `file`, or without one. An app that has
+    /// no place for a file gets it last.
+    pub fn words(&self, file: Option<&str>) -> Vec<String> {
+        let has_place = self.0.iter().any(|word| word.contains('\0'));
+        let with = |word: &String| match file {
+            None if word == "\0" => None,
+            file => Some(word.replace('\0', file.unwrap_or_default())),
+        };
+        let mut words: Vec<_> = self.0.iter().filter_map(with).collect();
+        words.extend(file.filter(|_| !has_place).map(str::to_owned));
+        words
     }
 }
 

@@ -5,7 +5,7 @@ use std::{io, path::Path, thread, time::Duration};
 use app_windows_entries::{self as entries, Places};
 use app_windows_protocol::AppInfo;
 
-use crate::{Machine, Windows};
+use crate::{Files, Machine, Windows};
 
 /// What this desktop shows of a machine.
 #[derive(Clone, Debug)]
@@ -52,15 +52,23 @@ impl Desktop {
         }
     }
 
-    /// Opens an app, and shows its windows until it ends.
+    /// Opens an app, with a file of the machine's if there is one, and shows its windows until it ends.
     ///
     /// # Errors
     /// If the machine is not on, or cannot start the app.
-    pub fn open(&self, id: &str) -> io::Result<()> {
+    pub fn open(&self, id: &str, file: Option<&str>) -> io::Result<()> {
         let call = self.machine.wait(Self::patience())?;
         let app = entries::app_id(&self.prefix, id);
         let windows = Windows::show(&self.machine, &app)?;
-        call.run(id, windows.port())
+        call.run(id, file, windows.port())
+    }
+
+    /// Passes the machine's files on to whatever started this program.
+    ///
+    /// # Errors
+    /// If the machine is not on, or the connection breaks.
+    pub fn files(&self) -> io::Result<()> {
+        Files::pass(&self.machine.wait(Self::patience())?.files()?)
     }
 
     /// Installs a package there. Its apps are in the app grid after that.

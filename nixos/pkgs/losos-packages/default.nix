@@ -10,7 +10,11 @@
   copyDesktopItems,
   makeDesktopItem,
   makeWrapper,
+  bubblewrap,
+  cdrkit,
   file,
+  libarchive,
+  systemd,
 }:
 
 let
@@ -36,6 +40,8 @@ let
     "application/x-rpm"
     "application/vnd.appimage"
     "application/vnd.snap"
+    "application/vnd.losos.package-disc"
+    "application/vnd.losos.package-archive"
   ];
 in
 losos-workspace.member {
@@ -44,13 +50,16 @@ losos-workspace.member {
 
   # What each kind of package is told by, from made-up ones, and the names.
   doCheck = true;
+  cargoTestExtraArgs = "-p losos-package-kinds";
+  # Makes the discs that the tests look into.
+  nativeCheckInputs = [ cdrkit ];
 
   nativeBuildInputs = [
     copyDesktopItems
     makeWrapper
   ];
 
-  # "Open" on a package in Files asks the portal. Not an app of its own, so
+  # What opens a package where there is no Store. Not an app of its own, so
   # not in the app grid.
   desktopItems = [
     (makeDesktopItem {
@@ -68,6 +77,14 @@ losos-workspace.member {
     { echo "#!$SHELL"; cat ${./mimetype.sh}; } > $out/bin/mimetype
     chmod +x $out/bin/mimetype
     wrapProgram $out/bin/mimetype --prefix PATH : $out/bin:${lib.makeBinPath [ file ]}
+    # bsdtar looks into archives, with nothing else to see (src/archive.rs).
+    wrapProgram $out/bin/losos-packages --prefix PATH : ${
+      lib.makeBinPath [
+        bubblewrap
+        libarchive
+        systemd
+      ]
+    }
   '';
 
   passthru = { inherit mimeTypes; };

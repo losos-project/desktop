@@ -71,7 +71,7 @@
       "free-function": 1
     },
     "src/app-windows/client/src/main.rs": {
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "src/app-windows/client/src/options.rs": {
@@ -159,9 +159,6 @@
     },
     "src/app-windows/protocol/src/message/encode.rs": {
       "free-function": 2
-    },
-    "src/app-windows/protocol/src/message/kind.rs": {
-      "constant": 27
     },
     "src/app-windows/protocol/src/secure.rs": {
       "constant": 4,

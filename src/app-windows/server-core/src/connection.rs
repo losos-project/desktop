@@ -13,6 +13,7 @@ use crossbeam_channel::Receiver;
 use crate::deadline::Within;
 use crate::dispatch::Dispatch;
 use crate::files::Incoming;
+use crate::own_files::OwnFiles;
 use crate::{Guest, Hub, Session};
 
 /// What one connection keeps between its messages.
@@ -70,6 +71,10 @@ pub fn serve<G: Guest>(guest: &Arc<G>, hub: &Arc<Hub>, stream: &TcpStream) {
     let dispatch = Dispatch::new(guest, hub, &session);
     loop {
         match protocol::read(&mut reader) {
+            Ok(Message::Files) => {
+                OwnFiles::serve(&session, &mut reader);
+                break;
+            }
             Ok(message) => dispatch.handle(&mut state, message),
             Err(e) => {
                 eprintln!("{peer}: {e}");

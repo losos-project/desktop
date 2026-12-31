@@ -4,7 +4,7 @@ use std::{fs::File, io};
 
 mod words;
 
-use crate::{bytes::Bytes, program::Program, system::System, zip::Names};
+use crate::{bytes::Bytes, disc::Disc, holds::Holds, program::Program, system::System, zip::Names};
 
 /// A package, or something that people take for one.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -33,6 +33,10 @@ pub enum Kind {
     Jar,
     /// A program for Linux, by itself.
     LinuxProgram,
+    /// The image of a disc, such as an `.iso`.
+    Disc(Holds),
+    /// Any other archive with packages in it.
+    Archive(Holds),
     Unknown,
 }
 
@@ -71,7 +75,10 @@ impl Kind {
             () if start.has(0, b"hsqs") => Self::Snap,
             () if start.has(0, b"\x7fELF") && start.has(8, b"AI") => Self::AppImage,
             () if start.has(0, b"\x7fELF") => Self::LinuxProgram,
-            () => Self::text(&head),
+            () => match Disc::of(file) {
+                Some(disc) => Self::Disc(disc.holds()),
+                None => Self::text(&head),
+            },
         })
     }
 
@@ -105,7 +112,16 @@ impl Kind {
             () if names.fits("*.apk") || names.fits("splits/*.apk") => Self::ApkParts,
             () if app("") || app("*/") => Self::MacZip,
             () if names.has("META-INF/MANIFEST.MF") => Self::Jar,
-            () => Self::Unknown,
+            () => Self::archive(names.all()),
+        }
+    }
+
+    /// An archive with these names in it, where a folder's ends in `/`.
+    #[must_use]
+    pub fn archive<'a>(names: impl IntoIterator<Item = &'a str>) -> Self {
+        match Holds::archive(names) {
+            Holds::Nothing => Self::Unknown,
+            holds => Self::Archive(holds),
         }
     }
 
@@ -123,6 +139,7 @@ impl Kind {
     }
 
     /// Where it opens, if anywhere.
+    #[must_use]
     pub const fn system(self) -> Option<System> {
         match self {
             Self::Exe | Self::Msi | Self::Msix | Self::MsixBundle => Some(System::Windows),
@@ -133,6 +150,7 @@ impl Kind {
             Self::Deb => Some(System::Ubuntu),
             Self::Rpm => Some(System::Fedora),
             Self::Flatpak | Self::FlatpakRef => Some(System::Flatpak),
+            Self::Disc(Holds::For(system)) | Self::Archive(Holds::For(system)) => Some(system),
             _ => None,
         }
     }

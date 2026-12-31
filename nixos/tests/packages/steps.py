@@ -46,7 +46,8 @@ with subtest("every package has the portal for its type, and other files do not"
         kind = machine.succeed(as_alice(f"xdg-mime query filetype {samples}/{name}")).strip()
         program = machine.succeed(as_alice(f"xdg-mime query default {kind}")).strip()
         print(name, kind, program)
-        assert (program == "losos-packages-open.desktop") == (name != "letters.zip"), name
+        is_package = name not in ("letters.zip", "system.iso", "trip.iso")
+        assert (program == "losos-packages-open.desktop") == is_package, name
     assert "inode/directory" in machine.succeed(as_alice("xdg-mime query filetype /etc"))
     for name, kind in {
         "chess.ipa": "application/x-ios-app",
@@ -60,6 +61,7 @@ with subtest("Windows and macOS open what is for them"):
         ("setup.exe", "windows", "a Windows program"),
         ("office.msi", "windows", "a Windows installer"),
         ("store.msix", "windows", "a Windows installer"),
+        ("office.iso", "windows", "a disc with"),
         ("tidy.dmg", "macos", "a Mac disk image"),
         ("tidy.pkg", "macos", "a Mac installer"),
         ("tidy.zip", "macos", "a Mac app"),

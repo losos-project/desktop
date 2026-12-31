@@ -314,6 +314,11 @@ Opening an `.exe`, `.msi` or `.msix` in Files, or from any app, asks you and
 then opens it in Windows, as a double click there would
 ([Packages](packages.md)).
 
+## Documents
+
+A document opens in a Windows program when that is the app you chose for it
+([Router](router.md)), and Windows' files are a folder in Files.
+
 ## Windows' apps
 
 The server lists the Start menu's apps, so desktop programs and the Store's

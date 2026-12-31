@@ -1,9 +1,10 @@
 //! What each kind of package is called, by people and by programs.
 
-use super::{Kind, Program};
+use super::{Holds, Kind, Program, System};
 
 impl Kind {
     /// What it is, to people.
+    #[must_use]
     pub const fn words(self) -> &'static str {
         match self {
             Self::Exe => "a Windows program",
@@ -30,12 +31,22 @@ impl Kind {
             Self::Snap => "a Snap package",
             Self::Jar => "a Java program",
             Self::LinuxProgram => "a program for Linux by itself",
+            Self::Disc(Holds::WholeSystem) => {
+                "a disc that installs a whole system, which needs a machine of its own"
+            }
+            Self::Disc(Holds::Nothing) => "a disc without a program for any system here",
+            Self::Disc(Holds::For(System::Windows)) => "a disc with a Windows installer",
+            Self::Disc(_) => "a disc with an installer",
+            Self::Archive(Holds::For(System::Windows)) => "an archive with a Windows program",
+            Self::Archive(Holds::For(System::Macos)) => "an archive with a Mac app",
+            Self::Archive(_) => "an archive with a package",
             Self::Unknown => "not a package that LosOS knows",
         }
     }
 
     /// The endings that a guest opens such a file by. The first is added to
     /// a name that has none of them.
+    #[must_use]
     pub const fn endings(self) -> &'static [&'static str] {
         match self {
             Self::Exe => &["exe"],
@@ -51,12 +62,14 @@ impl Kind {
             Self::FlatpakRef => &["flatpakref"],
             Self::Deb => &["deb"],
             Self::Rpm => &["rpm"],
+            Self::Disc(_) => &["iso", "img"],
             _ => &[],
         }
     }
 
     /// The media type that `losos-packages type` says. A Mac app in a zip and
     /// an Android app in parts have none of their own but these.
+    #[must_use]
     pub const fn media_type(self) -> Option<&'static str> {
         Some(match self {
             Self::Exe | Self::NotRun(_) => "application/vnd.microsoft.portable-executable",
@@ -75,7 +88,9 @@ impl Kind {
             Self::Rpm => "application/x-rpm",
             Self::AppImage => "application/vnd.appimage",
             Self::Snap => "application/vnd.snap",
-            Self::Jar | Self::LinuxProgram | Self::Unknown => return None,
+            Self::Disc(Holds::For(_)) => "application/vnd.losos.package-disc",
+            Self::Archive(_) => "application/vnd.losos.package-archive",
+            Self::Disc(_) | Self::Jar | Self::LinuxProgram | Self::Unknown => return None,
         })
     }
 }

@@ -1,5 +1,6 @@
 //! What each message from a host asks the core to do.
 
+use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -30,7 +31,11 @@ impl<'a, G: Guest> Dispatch<'a, G> {
         match message {
             Message::ListApps => session.reply(&Message::Apps(guest.apps())),
             Message::Launch(launch) => {
-                if let Err(e) = guest.launch(&launch.id) {
+                let started = match (launch.id(), launch.file().map(Path::new)) {
+                    ("", Some(file)) => G::open_file(file),
+                    (id, file) => guest.launch(id, file),
+                };
+                if let Err(e) = started {
                     session.error(e);
                 }
             }

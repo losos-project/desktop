@@ -11,6 +11,7 @@ Its Rust crates are in `src/app-windows`:
 | | |
 | --- | --- |
 | `protocol` | the messages both ends send, shared by every server and the client |
+| `files` | the SFTP server that every guest's half has, for [Router](router.md#files), and its client |
 | `server-core` | what every server does the same: connections, the token, clipboard and files |
 | `machine` | both halves for a guest whose windows are Wayland's, which come through waypipe and not as pictures: [PureDarwin](macos-apps.md#its-apps-windows), [Ubuntu and Fedora](linux-apps.md#how-it-works) |
 | `server` | `macos-app-server`, which runs inside macOS |

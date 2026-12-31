@@ -49,6 +49,7 @@
     ./macos-apps.nix
     ./android-apps.nix
     ./packages.nix
+    ./router.nix
     ./terminal-container.nix
     ./catalogues.nix
     ./flatpak-apps.nix
