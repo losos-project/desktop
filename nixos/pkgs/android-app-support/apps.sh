@@ -113,7 +113,8 @@ abi_of() {
 
 # With --together the files are one app, in the parts Google Play hands out.
 # With --open the apps open once they are installed, each in a unit of its
-# own: the caller does not wait for their windows to close.
+# own: the caller does not wait for their windows to close. What adb says last
+# is why Android refused one, and the Store shows it.
 cmd_install() {
   local together='' open='' before=''
   while :; do
@@ -128,12 +129,12 @@ cmd_install() {
   cmd_start
   [ -z "$open" ] || before=$(packages)
   if [ -n "$together" ]; then
-    adb -s "$serial" install-multiple -r "$@" || { say "android-app-support: the app did not install"; exit 1; }
+    adb -s "$serial" install-multiple -r "$@" || exit 1
   else
     local apk abi
     for apk in "$@"; do
       read -ra abi <<< "$(abi_of "$apk")"
-      adb -s "$serial" install -r "${abi[@]}" "$apk" || { say "android-app-support: $apk did not install"; exit 1; }
+      adb -s "$serial" install -r "${abi[@]}" "$apk" || exit 1
     done
   fi
   cmd_sync

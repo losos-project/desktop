@@ -109,8 +109,15 @@ impl Guest {
         if ran.ok() {
             return Ok(());
         }
-        // adb and the others end with the line that says why.
-        let why = ran.errors().lines().last().unwrap_or("it did not say why");
-        Err(Error::Guest(self.0, why.to_owned()))
+        Err(Error::Guest(self.0, Self::reason(ran.errors()).to_owned()))
+    }
+
+    /// Why, out of what adb or another printed. They end with the line that
+    /// says it, in which adb has the file's path before Android's answer.
+    pub fn reason(errors: &str) -> &str {
+        let last = errors.lines().last().unwrap_or("it did not say why");
+        last.split_once("Failure [")
+            .and_then(|(_, answer)| answer.strip_suffix(']'))
+            .unwrap_or(last)
     }
 }

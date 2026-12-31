@@ -87,3 +87,13 @@ fn a_location_is_a_property_list() {
     let file = Guest::location("macappstore://apps.apple.com/app/id1");
     assert!(file.contains("<string>macappstore://apps.apple.com/app/id1</string>"));
 }
+
+#[test]
+fn a_refusal_is_told_in_androids_words() {
+    let errors = "Performing Streamed Install\n\
+        adb: failed to install /a/b.apk: Failure [INSTALL_FAILED_X: it is too old]";
+    assert_eq!(Guest::reason(errors), "INSTALL_FAILED_X: it is too old");
+    let several = "adb: failed to finalize session\nFailure [INSTALL_FAILED_Y]";
+    assert_eq!(Guest::reason(several), "INSTALL_FAILED_Y");
+    assert_eq!(Guest::reason("one\nno space"), "no space");
+}
