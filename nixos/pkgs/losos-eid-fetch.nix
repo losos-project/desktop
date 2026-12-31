@@ -7,7 +7,6 @@
   gnutar,
   gzip,
   squashfsTools,
-  binutils,
   gawk,
   findutils,
   coreutils,
@@ -20,8 +19,6 @@ writeShellApplication {
     gnutar
     gzip
     squashfsTools
-    # readelf, for where the AppImage's squashfs starts.
-    binutils
     gawk
     findutils
     coreutils

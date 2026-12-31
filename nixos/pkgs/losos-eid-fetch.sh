@@ -45,11 +45,11 @@ if [ ! -x app/AppRun ] || [ eID_klient.tar.gz -nt app ]; then
   # An AppImage is a small ELF program with a squashfs after it, which
   # starts where the ELF's section headers end. Unpacking it here runs
   # nothing from the download; its own runner would need FUSE as well.
-  offset=$(readelf -h "$appimage" | awk -F: '
-    /Start of section headers/ { start = $2 + 0 }
-    /Size of section headers/ { size = $2 + 0 }
-    /Number of section headers/ { count = $2 + 0 }
-    END { print start + size * count }')
+  # The header has where they start at byte 40, their size and their number
+  # at 58.
+  start=$(od -An -v -t u8 -j 40 -N 8 "$appimage")
+  read -r size count <<<"$(od -An -v -t u2 -j 58 -N 4 "$appimage")"
+  offset=$((start + size * count))
   unsquashfs -quiet -no-progress -offset "$offset" -dest "$work/app" "$appimage" >/dev/null
   # The machine reads it through QEMU, which is neither root nor its owner.
   chmod -R a+rX "$work/app"

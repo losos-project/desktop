@@ -9,16 +9,21 @@
 # its licence lets nobody pass it on, so the image carries only
 # `losos-epic`, which downloads Epic's own AppImage on its first start, and
 # the system around it (the way eid.nix does the Slovak eID klient).
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 let
+  buildFHSEnv = import ../pkgs/machine-fhs-env.nix {
+    inherit pkgs;
+    inherit (config.i18n) glibcLocales;
+  };
+
   # What the launcher links from the system. It carries GTK 3, WebKitGTK,
   # GStreamer and most of what they link, but not the C library, X11, the
   # GL and DRM libraries, fontconfig and a few more, and the Proton it
   # downloads to run Windows games needs a Vulkan loader and 32-bit
   # libraries beside them. An FHS environment, since it is built for
   # Debian's file layout.
-  env = pkgs.buildFHSEnv {
+  env = buildFHSEnv {
     name = "losos-epic-env";
     # The 32-bit half, for Proton.
     multiArch = true;
@@ -116,6 +121,6 @@ in
     })
     # Its own desktop entry, and the Wine and Proton environment it runs
     # games in.
-    pkgs.heroic
+    (import ../pkgs/machine-heroic.nix { inherit pkgs buildFHSEnv; })
   ];
 }

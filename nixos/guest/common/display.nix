@@ -2,6 +2,15 @@
 # windows on the host's desktop.
 { lib, pkgs, ... }:
 
+let
+  # Without the video it could send windows as, which nothing here asks for
+  # and which would bring all of FFmpeg.
+  waypipe = pkgs.waypipe.overrideAttrs (old: {
+    mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwith_video=disabled" ];
+    buildInputs = lib.remove pkgs.ffmpeg_8 old.buildInputs;
+    runtimeDependencies = lib.remove pkgs.ffmpeg_8.lib old.runtimeDependencies;
+  });
+in
 {
   # The guest's display: a waypipe server whose socket, wayland-0 in the
   # user's runtime directory, every app connects to as if it were a
@@ -14,7 +23,7 @@
     wantedBy = [ "default.target" ];
     serviceConfig = {
       ExecStart = lib.escapeShellArgs [
-        (lib.getExe pkgs.waypipe)
+        (lib.getExe waypipe)
         "--vsock"
         "--socket"
         "2:7350"
@@ -50,5 +59,8 @@
 
   # Mesa's software renderers, OpenGL and Vulkan: the guest has no GPU, and
   # derisk's GPUI apps need Vulkan.
-  hardware.graphics.enable = true;
+  hardware.graphics = {
+    enable = true;
+    package = pkgs.callPackage ../../pkgs/machine-mesa.nix { };
+  };
 }
