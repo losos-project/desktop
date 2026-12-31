@@ -72,8 +72,10 @@ Cloud. From a new machine, `prepare` removes what a desktop's app never needs:
 
 `apt` and `dnf` bring any of them back. An app that Ubuntu only has as a snap,
 as Firefox is, brings snapd with it when `apt` installs it. Security updates
-stay on. Ubuntu Minimal would leave out every app's translations; here apps keep
-them. A machine that was set up before this keeps all it has.
+stay on. What looks after a PC's own hardware in Ubuntu, and Fedora's sign-in
+screen and `systemd-homed`, are switched off as well. Ubuntu Minimal would leave
+out every app's translations; here apps keep them. A machine that was set up
+before this keeps all it has.
 
 ## What an app can reach
 

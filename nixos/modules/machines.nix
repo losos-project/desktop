@@ -40,6 +40,10 @@ let
 
   tools = import ./machines-tools.nix { inherit lib pkgs; };
 
+  # In pieces of 256 KiB, zstd takes a tenth less than qcow2's own zlib does in
+  # its 64, and QEMU unpacks it faster.
+  packed = "compression_type=zstd,cluster_size=256k";
+
   # qcow2, compressed: the raw image is as large as a machine's whole disk,
   # and all but the store in it is empty. QEMU reads a compressed qcow2
   # as a backing file like any other, and losos-machine has it copied among
@@ -70,7 +74,7 @@ let
             inherit (system.config.losos.guest) name;
           in
           ''
-            qemu-img convert -f raw -O qcow2 -c \
+            qemu-img convert -f raw -O qcow2 -c -o ${packed} \
               ${system.config.system.build.image}/${system.config.image.fileName} \
               $out/share/losos/machines/${name}.qcow2
             LOSOS_GUEST_APPLICATIONS=${system.config.system.path}/share/applications \
@@ -86,7 +90,7 @@ let
                 apps,
               }:
               ''
-                qemu-img convert -f qcow2 -O qcow2 -c ${file} \
+                qemu-img convert -f qcow2 -O qcow2 -c -o ${packed} ${file} \
                   $out/share/losos/machines/${name}.qcow2
                 ${lib.optionalString (apps != null) ''
                   printf '%s\n' ${lib.escapeShellArg apps} > $out/share/losos/machines/${name}.apps

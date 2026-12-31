@@ -48,6 +48,12 @@ if command -v apt-get > /dev/null; then
   apt-get install --yes --no-install-recommends --option DPkg::Lock::Timeout=600 $packages
   # shellcheck disable=SC2086
   [ -z "$unused" ] || apt-get purge --yes --auto-remove --option DPkg::Lock::Timeout=600 $unused
+  # For a PC's own hardware, and news from Ubuntu. unattended-upgrades stays:
+  # it is what lets an update finish before the system stops.
+  [ -z "$unused" ] || for unit in gpu-manager.service ubuntu-drivers.service \
+    secureboot-db.service motd-news.timer; do
+    systemctl disable --now "$unit" 2> /dev/null || true
+  done
   apt-get clean
 else
   # shellcheck disable=SC2086
@@ -58,6 +64,10 @@ else
   # Ubuntu's image installs security updates by itself. So does this one now.
   printf '[commands]\napply_updates = yes\nupgrade_type = security\n' > /etc/dnf/automatic.conf
   systemctl enable --now dnf5-automatic.timer
+  # Nobody signs in on a screen here, or has a home folder that
+  # systemd-homed looks after.
+  [ -z "$unused" ] || systemctl disable --now kmsconvt@tty1.service kmsconvt@.service \
+    systemd-homed.service systemd-homed-activate.service 2> /dev/null || true
 fi
 echo "$packages" > /var/lib/losos/packages
 
