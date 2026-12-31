@@ -7,8 +7,8 @@ finds apps that LosOS breaks. `flatpak-catalogue.yml` checks the
 whole catalogue against the allocator without running anything
 ([the LosOS remote](flatpak-remote.md)).
 
-To open certain apps again, for example after a fix, start the workflow on
-`main` by hand and put their IDs under `apps`. Their new results replace the
+To open certain apps yourself, start the workflow on `main` by hand and put
+their IDs under `apps`. Their new results replace the
 old ones in the Store.
 
 ## What counts as opening
@@ -71,9 +71,14 @@ an app your files, the whole of a bus or other system calls.
 
 `app-fixes.yml` has a coding agent propose fixes. Once a day it takes the part
 that breaks the most apps and opens one pull request for it, unless one is open
-or the same results were tried before. A person merges it.
-[Coding agents in CI](ci-agents.md) says what holds the agent. The workflow is
-off until the repository variable `APP_FIXES` is `on`.
+or the same apps were tried before. `app-trial.yml` then opens those apps on the
+pull request's branch, and a comment says which ones open now. A person merges
+it. [Coding agents in CI](ci-agents.md) says what holds the agent. To stop it,
+set the repository variable `APP_FIXES` to `off`.
+
+When something that apps run under changes on main, `app-trial.yml` opens the
+broken apps again. The weekly run opens them too, besides the 100 most popular
+ones. So nobody has to try an app by hand after a fix.
 
 ## What the Store shows
 
