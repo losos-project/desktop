@@ -25,10 +25,32 @@ foreach ($app in Get-AppxProvisionedPackage -Online) {
     Get-AppxPackage -AllUsers -Name $name | Remove-AppxPackage -AllUsers
 }
 
+# Windows installs OneDrive at the first sign-in, which may be going on now.
 Write-Host 'Removing OneDrive'
-Stop-Process -Name OneDrive -Force -ErrorAction SilentlyContinue
-foreach ($folder in 'System32', 'SysWOW64') {
-    $setup = Join-Path $env:SystemRoot "$folder\OneDriveSetup.exe"
-    if (Test-Path $setup) { Start-Process $setup -ArgumentList '/uninstall' -Wait; break }
+$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive'
+if (-not (Test-Path $policy)) { New-Item -Path $policy -Force | Out-Null }
+Set-ItemProperty -Path $policy -Name DisableFileSyncNGSC -Value 1 -Type DWord
+foreach ($name in 'OneDriveSetup', 'OneDrive') {
+    Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' $name -ErrorAction SilentlyContinue
 }
+Stop-Process -Name 'OneDrive*' -Force -ErrorAction SilentlyContinue
+
+# How the one that is installed wants to be removed, for this account or for
+# all, else Windows' own copy of its installer.
+$commands = @('HKCU:\Software', 'HKLM:\SOFTWARE', 'HKLM:\SOFTWARE\WOW6432Node' | ForEach-Object {
+    $key = "$_\Microsoft\Windows\CurrentVersion\Uninstall\OneDriveSetup.exe"
+    (Get-ItemProperty $key -ErrorAction SilentlyContinue).UninstallString
+} | Where-Object { $_ })
+if (-not $commands) {
+    $commands = @('System32', 'SysWOW64' | ForEach-Object { "$env:SystemRoot\$_\OneDriveSetup.exe" } |
+        Where-Object { Test-Path $_ } | Select-Object -First 1 | ForEach-Object { "$_ /uninstall" })
+}
+foreach ($command in $commands) {
+    if ($command -notmatch '^"?(.+?\.exe)"?\s+(.+)$') { continue }
+    Write-Host $command
+    $setup = Start-Process $Matches[1] -ArgumentList $Matches[2] -PassThru
+    if ($setup -and -not $setup.WaitForExit(180000)) { Write-Host 'It takes long, so the rest goes on.' }
+}
+Get-Process 'OneDrive*' -ErrorAction SilentlyContinue | Where-Object Name -ne 'OneDriveSetup' |
+    Stop-Process -Force -ErrorAction SilentlyContinue
 exit 0

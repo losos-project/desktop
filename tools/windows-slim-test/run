@@ -68,6 +68,7 @@ has 'service DiagTrack Disabled' "DiagTrack is on."
 has 'app Microsoft.WindowsStore' "The Store is gone."
 ! grep -qE '^app (Clipchamp|Microsoft\.(Bing|Copilot|GamingApp|OutlookForWindows|Todos))' "$out/report.txt" ||
   fail "Apps that nobody asked for are still there."
+! grep -q '^runs OneDrive' "$out/report.txt" || fail "OneDrive still runs."
 
 echo "Waiting for Windows to sleep"
 cgroup=/sys/fs/cgroup$(podman inspect --format '{{.State.CgroupPath}}' Windows)
