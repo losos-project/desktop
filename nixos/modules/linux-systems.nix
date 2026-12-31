@@ -32,7 +32,10 @@ in
       serviceConfig = {
         Type = "exec";
         ExecStart = run "run";
-        ExecStop = run "power-off";
+        ExecStop = [
+          "-${lib.getExe pkgs.losos-guest-sleep} wake %i"
+          (run "power-off")
+        ];
         TimeoutStopSec = 90;
       };
     };

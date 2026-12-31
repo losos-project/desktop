@@ -58,6 +58,11 @@ COMMAND`, which wakes the system and holds the lock until the command ends. Only
 with the lock to itself does the watcher put a system to sleep, so nothing can
 open an app halfway through that.
 
+A system that is a user unit runs in a control group of its own inside that of the
+unit (`DelegateSubgroup=guest`), and only that is frozen. systemd starts the
+commands that stop a unit inside the unit's group, and waits for them to start: in a
+frozen group that would hold up the whole user manager.
+
 Memory is pushed out 256 MB at a time and for a third of the time at most, as
 systemd-oomd ends programs in a session that waits for memory for long.
 

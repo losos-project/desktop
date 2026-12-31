@@ -22,7 +22,7 @@
       '';
       system = pkgs.writeShellScript "system" ''
         mkdir -p "$XDG_RUNTIME_DIR/$1"
-        trap 'exit 0' TERM
+        trap 'echo "$1 ended" >> "$HOME/shut-down"; exit 0' TERM
         ${hold "$XDG_RUNTIME_DIR/$1"}
       '';
     in
@@ -49,7 +49,10 @@
 
       systemd.user.services."linux-system@".serviceConfig = {
         ExecStart = lib.mkForce "${system} %i";
-        ExecStop = lib.mkForce "${pkgs.runtimeShell} -c 'echo %i >> $HOME/shut-down'";
+        ExecStop = lib.mkForce [
+          "-${lib.getExe pkgs.losos-guest-sleep} wake %i"
+          "${pkgs.runtimeShell} -c 'echo %i stops >> $HOME/shut-down'"
+        ];
       };
       environment.etc."guest.tar.gz".source = pkgs.dockerTools.buildImage {
         name = "registry.test/guest";
@@ -108,9 +111,16 @@
         # systemd names slices with backslashes, which a shell would take away.
         return shlex.quote("/sys/fs/cgroup" + path.strip())
 
+    def freezer(system):
+        return group(system) + ("/" if system == "windows" else "/guest/") + "cgroup.freeze"
+
     def megabytes(system):
         shared = machine.succeed(f"grep ^shmem\\  {group(system)}/memory.stat").split()[1]
         return int(shared) // 1000000
+
+    # Told to stop, and then over by itself, which a frozen one cannot be.
+    def ends(*systems):
+        return [f"{system} {what}" for system in systems for what in ["stops", "ended"]]
 
     def turns(yes):
         for disk in machine.succeed("ls /sys/block").split():
@@ -143,7 +153,7 @@
 
     with subtest("systems that nobody uses sleep, and their memory is in swap"):
         for system in ("windows", "ubuntu"):
-            machine.wait_until_succeeds(f"grep -x 1 {group(system)}/cgroup.freeze", timeout=240)
+            machine.wait_until_succeeds(f"grep -x 1 {freezer(system)}", timeout=240)
             machine.wait_until_succeeds(f"[ $(grep ^shmem\\  {group(system)}/memory.stat | cut -d ' ' -f 2) -lt 70000000 ]", timeout=240)
             swapped = int(machine.succeed(f"cat {group(system)}/memory.swap.current"))
             zipped = int(machine.succeed(f"cat {group(system)}/memory.zswap.current"))
@@ -166,13 +176,13 @@
         assert state("ubuntu") == "off"
 
     with subtest("one that sleeps shuts down properly when it is told to stop"):
-        alice("ubuntu-app-support stop")
-        assert machine.succeed("cat /home/alice/shut-down").split() == ["ubuntu"]
+        alice("timeout 60 systemctl --user stop linux-system@ubuntu")
+        assert machine.succeed("cat /home/alice/shut-down").splitlines() == ends("ubuntu")
 
     with subtest("with swap on a disk that turns, it stops instead"):
         turns(1)
         alice("systemctl --user stop app")
-        machine.wait_until_succeeds("grep fedora /home/alice/shut-down", timeout=480)
+        machine.wait_until_succeeds("grep 'fedora ended' /home/alice/shut-down", timeout=480)
         assert state("fedora") == "off", state("fedora")
         # So does Windows, which nobody used after it woke.
         machine.wait_until_succeeds(RUN.format("podman inspect --format {{.State.Status}} Windows | grep exited"), timeout=240)
@@ -180,10 +190,10 @@
     with subtest("signing out wakes one that sleeps, for it to shut down"):
         turns(0)
         alice("systemctl --user start linux-system@ubuntu")
-        machine.wait_until_succeeds(f"grep -x 1 {group('ubuntu')}/cgroup.freeze", timeout=480)
+        machine.wait_until_succeeds(f"grep -x 1 {freezer('ubuntu')}", timeout=480)
         machine.succeed("loginctl disable-linger alice")
         machine.wait_until_succeeds("systemctl show -P ActiveState user@60001 | grep -E '^(inactive|failed)'", timeout=60)
-        shut_down = machine.succeed("cat /home/alice/shut-down || cat /home/alice.homedir/shut-down").split()
-        assert shut_down == ["ubuntu", "fedora", "ubuntu"], shut_down
+        shut_down = machine.succeed("cat /home/alice/shut-down || cat /home/alice.homedir/shut-down").splitlines()
+        assert shut_down == ends("ubuntu", "fedora", "ubuntu"), shut_down
   '';
 }
