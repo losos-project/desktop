@@ -38,7 +38,8 @@ Most apps open and are done. For one that doesn't, `tools/app-trial` goes on:
 
 The report on the run's page lists the apps under those causes. The artifacts
 have a picture of the screen and the end of the app's output for every
-opening.
+opening. After a crash, they also have the kernel's line about it, with the
+address and the library.
 
 ## How it runs
 

@@ -9,6 +9,7 @@ mod apps;
 mod cause;
 mod computer;
 mod hardened;
+mod kernel;
 mod kit;
 mod plan;
 mod program;
