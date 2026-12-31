@@ -63,10 +63,18 @@ in
     systemd.services.flatpak-losos-channel = {
       description = "Give the LosOS Flatpak remote the update channel's list";
       serviceConfig.Type = "oneshot";
-      # In one call, so that the second starts after the first.
-      script = "systemctl restart flatpak-losos.service ${
-        lib.optionalString (cfg.apps.losos != [ ]) "flatpak-losos-install.service"
-      }";
+      # systemd does not see the file change while this runs, so it looks again
+      # before it ends. Both in one call, so that the second starts after the
+      # first.
+      script = ''
+        given=
+        while channel=$(cat ${source.stateFile}) && [ "$channel" != "$given" ]; do
+          given=$channel
+          systemctl restart flatpak-losos.service ${
+            lib.optionalString (cfg.apps.losos != [ ]) "flatpak-losos-install.service"
+          }
+        done
+      '';
     };
   };
 }
