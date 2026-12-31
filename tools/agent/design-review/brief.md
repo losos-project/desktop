@@ -15,6 +15,10 @@ an app that is slow to open needs `desk wait 10` before you call it broken. You
 can't judge how an animation moves, or how fast anything is. The mouse pointer
 is in the pictures, so you see where a click went.
 
+Positions are thousandths of the screen's width and height. Point straight at
+the middle of a thing. Never work out a position from pixels or from a picture's
+size: that is how clicks miss.
+
 This folder is empty apart from the pictures, and there is no internet for
 you. The PC may have it.
 

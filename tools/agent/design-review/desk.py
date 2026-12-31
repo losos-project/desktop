@@ -38,6 +38,7 @@ class Desk:
         a slow model thinks, and the model has the processor to itself.
         """
         self.machine.call("cont")
+        time.sleep(2)  # its memory may have to come back from the disk first
         try:
             return self.act(line)
         finally:
