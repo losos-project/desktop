@@ -52,6 +52,8 @@ cat "$data/apps.tsv"
 grep -q $'^com.android.vending\t' "$data/apps.tsv" || fail "Google Play is not listed"
 grep -q $'^com.android.chrome\t' "$data/apps.tsv" || fail "Chrome is not listed"
 [ -s "$data/icons/com.android.chrome.png" ] || fail "Chrome has no icon"
+adb -s "$serial" shell pm list packages -d | tee "$out/switched-off.txt"
+grep -q '^package:com.google.android.googlequicksearchbox' "$out/switched-off.txt" || fail "the Pixel is not slimmed down"
 applications=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 [ -e "$applications/android-com.android.vending.desktop" ] || fail "Google Play has no app grid entry"
 [ ! -e "$applications/android-com.android.settings.desktop" ] || fail "the Pixel's own Settings is in the app grid"

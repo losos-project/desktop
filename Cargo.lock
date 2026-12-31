@@ -4793,6 +4793,7 @@ dependencies = [
 name = "losos-app-support"
 version = "0.1.0"
 dependencies = [
+ "app-support-common",
  "app-windows-machine",
  "app-windows-protocol",
  "serde",
@@ -4950,6 +4951,14 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "losos-guest-sleep"
+version = "0.1.0"
+dependencies = [
+ "app-support-common",
+ "rustix",
 ]
 
 [[package]]

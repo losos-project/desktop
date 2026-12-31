@@ -16,6 +16,9 @@
 # It also has win7games.ps1 (docs/windows-apps.md#the-classic-games) run at
 # every sign-in until the classic Windows 7 games are in. That is a task of
 # its own, so a download that fails never stops the server from starting.
+#
+# And it slims Windows down (docs/windows-apps.md#a-slim-windows): slim-apps.ps1
+# before the server lists the apps, and slim.ps1 as such a task.
 { writeText, guestPort }:
 
 let
@@ -44,6 +47,9 @@ in
     exit /b
 
     :install
+    rem Only a Windows that never had the server is new. What came with an older
+    rem one stays, and the server lists what is left.
+    if not exist "%DIR%\token" powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0slim-apps.ps1"
     copy /y "%~dp0token" "%DIR%\token"
     icacls "%DIR%\token" /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:R"
     netsh advfirewall firewall delete rule name="LosOS App Server"
@@ -56,6 +62,9 @@ in
     copy /y "%~dp0win7games.ps1" "%DIR%\win7games.ps1"
     schtasks /create /f /tn "LosOS Windows 7 Games" /sc onlogon /rl highest /tr "\"%DIR%\windows-app-server.exe\" quiet powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%DIR%\win7games.ps1\""
     schtasks /run /tn "LosOS Windows 7 Games"
+    copy /y "%~dp0slim.ps1" "%DIR%\slim.ps1"
+    schtasks /create /f /tn "LosOS Slim" /sc onlogon /rl highest /tr "\"%DIR%\windows-app-server.exe\" quiet powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%DIR%\slim.ps1\""
+    schtasks /run /tn "LosOS Slim"
     exit /b
 
     :card

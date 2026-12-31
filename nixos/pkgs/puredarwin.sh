@@ -12,6 +12,11 @@
 # disk the first time and is QEMU until the machine is off, and `power-off`
 # presses the machine's power button.
 
+# In use, and so awake, while an app or its screen is open (docs/guest-sleep.md).
+case "${PUREDARWIN_HELD:-}${1:-show}" in
+  show | open) PUREDARWIN_HELD=1 exec losos-guest-sleep using puredarwin "$0" "$@" ;;
+  stop) losos-guest-sleep wake puredarwin || true ;;
+esac
 data=${XDG_DATA_HOME:-$HOME/.local/share}/puredarwin
 sockets=${XDG_RUNTIME_DIR:?}/puredarwin
 disk=$data/disk.img

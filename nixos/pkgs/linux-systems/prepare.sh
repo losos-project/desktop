@@ -17,23 +17,44 @@ cp /run/losos/applications/* /usr/local/share/applications/
 # bring video codecs from one more server.
 if command -v apt-get > /dev/null; then
   packages="dbus-user-session fontconfig fonts-dejavu-core fonts-noto-color-emoji fonts-ubuntu foot
-    adwaita-icon-theme hicolor-icon-theme libegl1 libgl1 libgl1-mesa-dri mesa-vulkan-drivers xdg-utils"
+    adwaita-icon-theme hicolor-icon-theme libegl1 libgl1 libgl1-mesa-dri mesa-vulkan-drivers
+    openssh-client polkitd xdg-utils"
 else
   packages="adwaita-icon-theme default-fonts-core dnf5-plugin-automatic foot google-noto-color-emoji-fonts
     hicolor-icon-theme mesa-dri-drivers mesa-libEGL mesa-libGL mesa-vulkan-drivers xdg-utils"
 fi
 [ "$(cat /var/lib/losos/packages 2> /dev/null)" != "$packages" ] || exit 0
 
+# What nobody uses here (docs/linux-apps.md#a-slim-system). Only a new machine
+# loses it: in an older one the person may have come to need it.
+unused=
+if [ ! -e /var/lib/losos/packages ]; then
+  if command -v apt-get > /dev/null; then
+    unused="amd64-microcode apport intel-microcode lxd-agent-loader lxd-installer openssh-server
+      python3-apport snapd ssh-import-id ubuntu-pro-client"
+  else
+    unused="console-login-helper-messages openssh-server podman qemu-guest-agent sssd-client"
+  fi
+fi
+
 if command -v apt-get > /dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   # A machine that was switched off half way has some to finish.
   dpkg --configure -a
+  # The small image leaves out every app's languages but English.
+  sed -i '\|/usr/share/locale/|d' /etc/dpkg/dpkg.cfg.d/excludes 2> /dev/null || true
   apt-get update
   # shellcheck disable=SC2086
   apt-get install --yes --no-install-recommends --option DPkg::Lock::Timeout=600 $packages
+  # shellcheck disable=SC2086
+  [ -z "$unused" ] || apt-get purge --yes --auto-remove --option DPkg::Lock::Timeout=600 $unused
+  apt-get clean
 else
   # shellcheck disable=SC2086
   dnf install --assumeyes --setopt=install_weak_deps=False $packages
+  # shellcheck disable=SC2086
+  [ -z "$unused" ] || dnf remove --assumeyes $unused
+  dnf clean packages
   # Ubuntu's image installs security updates by itself. So does this one now.
   printf '[commands]\napply_updates = yes\nupgrade_type = security\n' > /etc/dnf/automatic.conf
   systemctl enable --now dnf5-automatic.timer

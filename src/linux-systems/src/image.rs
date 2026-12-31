@@ -15,9 +15,9 @@ impl Image {
     pub const fn of(system: System) -> Self {
         match system {
             System::Ubuntu => Self {
-                url: "https://cloud-images.ubuntu.com/releases/26.04/release-20261212/ubuntu-26.04-server-cloudimg-amd64.img",
-                bytes: 846_237_696,
-                sha256: "3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0",
+                url: "https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261215/ubuntu-26.04-minimal-cloudimg-amd64.img",
+                bytes: 403_728_896,
+                sha256: "6276f470cea9c21de7398fddc0bc4fece670cded8b054792a797e5f80586fd2b",
             },
             System::Fedora => Self {
                 url: "https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2",

@@ -1,0 +1,34 @@
+# Sourced by the tests that type into the Windows app support has set up here
+# (tools/windows-card-test, tools/windows-slim-test), through its keyboard as
+# QEMU's monitor has it. Needs podman in the PATH.
+
+press() {
+  local key
+  for key in "$@"; do echo "sendkey $key"; done |
+    timeout 60 podman exec -i Windows sh -c 'while read -r line; do echo "$line"; sleep 0.1; done | nc -q 1 -w 2 -U /run/shm/monitor.sock' > /dev/null
+}
+
+type_keys() {
+  local text=$1 keys=() i c
+  for ((i = 0; i < ${#text}; i++)); do
+    c=${text:i:1}
+    case $c in
+      ' ') keys+=(spc) ;;
+      '.') keys+=(dot) ;;
+      '-') keys+=(minus) ;;
+      '/') keys+=(slash) ;;
+      "\\") keys+=(backslash) ;;
+      *) keys+=("$c") ;;
+    esac
+  done
+  press "${keys[@]}"
+}
+
+# windows_runs COMMAND: a command in the shared folder for app support's
+# state, from the Run dialog.
+windows_runs() {
+  press esc meta_l-r
+  sleep 5
+  type_keys 'cmd /c \\host.lan\data\.local\state\windows-app-support\'"$1"
+  press ret
+}

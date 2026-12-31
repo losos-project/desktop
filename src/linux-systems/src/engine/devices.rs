@@ -60,8 +60,10 @@ impl<'a> Devices<'a> {
         arguments
     }
 
-    /// Whatever has a path in it, which may have a space or a comma.
-    fn files(&self) -> [String; 16] {
+    /// Whatever has a path in it, which may have a space or a comma. The seed
+    /// is a disk like the machine's own: Ubuntu Minimal looks for it before it
+    /// has a driver for CD drives.
+    fn files(&self) -> [String; 18] {
         let path = |path: PathBuf| path.to_string_lossy().replace(',', ",,");
         let seeds = PathBuf::from(std::env::var_os("LINUX_SYSTEMS_SEEDS").unwrap_or_default());
         let seed = seeds.join(format!("{}.iso", self.system.key()));
@@ -74,7 +76,9 @@ impl<'a> Devices<'a> {
             "-device".to_owned(),
             "virtio-blk-pci,drive=disk,bootindex=1,addr=0x4".to_owned(),
             "-drive".to_owned(),
-            format!("media=cdrom,format=raw,readonly=on,file={}", path(seed)),
+            format!("if=none,id=seed,format=raw,readonly=on,file={}", path(seed)),
+            "-device".to_owned(),
+            "virtio-blk-pci,drive=seed,addr=0x7".to_owned(),
             "-chardev".to_owned(),
             format!("socket,id=vsock,path={}", path(self.vsock())),
             "-device".to_owned(),

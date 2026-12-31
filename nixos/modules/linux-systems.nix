@@ -25,8 +25,8 @@ in
       };
     };
 
-    # The machine, on until it is shut down, whether or not an app of its is
-    # open. Stopping the unit, as logging out does, shuts it down properly.
+    # The machine, whether or not an app of its is open; with none it falls
+    # asleep (guest-sleep.nix). Stopping the unit, as logging out does, shuts it down properly.
     "linux-system@" = {
       description = "%i";
       serviceConfig = {

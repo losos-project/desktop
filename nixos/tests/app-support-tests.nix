@@ -11,6 +11,7 @@ in
   macos-apps = run ./macos-apps.nix;
   apple-systems = run ./apple-systems.nix;
   container-download = run ./container-download.nix;
+  guest-sleep = run ./guest-sleep.nix;
   app-support-lifetime = run ./app-support-lifetime.nix;
   android-frozen = run ./android-frozen.nix;
   app-support-screen = run ./app-support-screen.nix;

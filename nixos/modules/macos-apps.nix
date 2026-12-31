@@ -56,8 +56,8 @@
   };
 
   # PureDarwin, which a PC that is not a Mac can have instead: the person's
-  # own QEMU, on until it is shut down, whether or not its window is open.
-  # Stopping the unit, as logging out does, shuts it down properly.
+  # own QEMU, whether or not its window is open; when nobody uses it, it
+  # falls asleep (guest-sleep.nix). Stopping the unit, as logging out does, shuts it down properly.
   systemd.user.services.puredarwin = {
     description = "PureDarwin";
     serviceConfig = {

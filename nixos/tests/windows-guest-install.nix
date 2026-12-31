@@ -23,6 +23,8 @@ pkgs.runCommand "losos-windows-guest-install"
     # Each task starts a server, never cmd.exe or powershell.exe itself.
     test "$(grep -c '/create' "$installQuiet")" = \
       "$(grep -cE '/tr "\\"%(DIR|CARD)%\\windows-(app|card)-server.exe\\"' "$installQuiet")"
+    # Only a Windows that never had the server loses its apps.
+    grep -F 'if not exist "%DIR%\token" powershell.exe' "$installQuiet"
     # Every line ends as Windows' do.
     ! grep -v $'\r$' "$install" "$installQuiet"
     touch $out

@@ -1,5 +1,7 @@
 //! The systems, and what each is called.
 
+use app_support_common::sleep::Sleep;
+
 /// One of Apple's systems that app support runs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum System {
@@ -62,6 +64,10 @@ impl System {
             Self::Homeview => "homeview-app-support",
             Self::MacosArm64 => "macos-arm64-app-support",
         }
+    }
+
+    pub fn sleep(self) -> Sleep {
+        Sleep::of(self.key())
     }
 
     /// The desktop's app for it (derisk's core-app-support).
