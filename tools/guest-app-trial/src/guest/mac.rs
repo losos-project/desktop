@@ -35,11 +35,13 @@ impl Guest for Mac {
         Self::brew(&["install", "--cask", "--force"], package, 10)?;
         // macOS asks before the first start of a downloaded app, and nobody is
         // here to click "Open". Homebrew has checked the download's hash.
-        let mut trust = Command::new("xattr");
-        let _ = Run::within(
-            trust.args(["-dr", "com.apple.quarantine", "/Applications"]),
-            5,
-        );
+        // Only what has the mark: to go through a runner's copies of Xcode
+        // takes many minutes.
+        let mut trust = Command::new("/usr/bin/find");
+        trust.args(["/Applications", "-maxdepth", "2", "-xattrname"]);
+        trust.args(["com.apple.quarantine", "-exec", "/usr/bin/xattr", "-dr"]);
+        trust.args(["com.apple.quarantine", "{}", "+"]);
+        let _ = Run::within(&mut trust, 5);
         let listed = Self::brew(&["list", "--cask", "--versions"], package, 2)?;
         let version = listed.split_whitespace().nth(1);
         Ok(version.unwrap_or("unknown").to_owned())
