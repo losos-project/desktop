@@ -287,6 +287,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-support-common"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "app-trial"
 version = "0.1.0"
 dependencies = [
@@ -328,6 +336,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-windows-machine"
+version = "0.1.0"
+dependencies = [
+ "app-server-core",
+ "app-windows-entries",
+ "app-windows-protocol",
+ "vsock",
+]
+
+[[package]]
 name = "app-windows-protocol"
 version = "0.1.0"
 dependencies = [
@@ -341,6 +359,7 @@ dependencies = [
 name = "apple-systems"
 version = "0.1.0"
 dependencies = [
+ "app-support-common",
  "crc32fast",
  "flate2",
  "num-traits",
@@ -4641,6 +4660,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
+name = "linux-systems"
+version = "0.1.0"
+dependencies = [
+ "app-server-core",
+ "app-support-common",
+ "app-windows-machine",
+ "app-windows-protocol",
+ "base64 0.23.1",
+ "rustix",
+ "vsock",
+]
+
+[[package]]
 name = "listenfd"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4761,8 +4793,8 @@ dependencies = [
 name = "losos-app-support"
 version = "0.1.0"
 dependencies = [
+ "app-windows-machine",
  "app-windows-protocol",
- "puredarwin-apps",
  "serde",
  "serde_json",
 ]
@@ -5173,6 +5205,21 @@ dependencies = [
 name = "losos-security-checks"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=7b0ac763317e916132d7558c63897acddb2cef54#7b0ac763317e916132d7558c63897acddb2cef54"
+
+[[package]]
+name = "losos-terminal"
+version = "0.1.0"
+dependencies = [
+ "losos-asking",
+ "miette",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus 5.19.0",
+]
 
 [[package]]
 name = "losos-tokens"
@@ -7311,11 +7358,10 @@ checksum = "33cb294fe86a74cbcf50d4445b37da762029549ebeea341421c7c70370f86cac"
 name = "puredarwin-apps"
 version = "0.1.0"
 dependencies = [
- "app-windows-entries",
+ "app-windows-machine",
  "app-windows-protocol",
  "base64 0.23.1",
  "plist",
- "vsock",
 ]
 
 [[package]]

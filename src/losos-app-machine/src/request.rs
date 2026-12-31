@@ -68,11 +68,6 @@ impl Request {
         self.options.iter().any(|o| o == option)
     }
 
-    /// Whether the app is to have a machine of its own this time.
-    pub fn machine(&self) -> bool {
-        self.has("--machine")
-    }
-
     /// Whether the arguments name files between `@@` marks, which the app
     /// is to be given through the document portal.
     pub fn forwards_files(&self) -> bool {
@@ -104,8 +99,7 @@ impl Request {
 
     /// The options that are Flatpak's and not this program's.
     fn theirs(&self) -> Vec<String> {
-        let ours = |option: &&String| matches!(option.as_str(), "--ready" | "--machine");
-        let theirs = self.options.iter().filter(|option| !ours(option));
+        let theirs = self.options.iter().filter(|option| *option != "--ready");
         theirs.cloned().collect()
     }
 }
@@ -154,8 +148,8 @@ mod tests {
 
     #[test]
     fn readying_an_app_is_this_programs_and_not_flatpaks() {
-        let request = request("--ready --machine --command=gimp org.gimp.GIMP").unwrap();
-        assert!(request.ready() && request.machine());
+        let request = request("--ready --command=gimp org.gimp.GIMP").unwrap();
+        assert!(request.ready());
         assert_eq!(
             request.in_machine(Vec::new()),
             ["--command=gimp", "org.gimp.GIMP"]

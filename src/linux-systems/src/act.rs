@@ -1,0 +1,144 @@
+//! What a person can have a system do, and what its units run.
+
+use std::{
+    path::PathBuf,
+    thread,
+    time::{Duration, Instant},
+};
+
+use app_support_common::tool::Tool;
+use app_windows_machine::{Desktop, Machine};
+
+use crate::{
+    engine::Engine,
+    places::Places,
+    power::Power,
+    setup::Setup,
+    system::System,
+    unit::{State, Unit},
+};
+
+/// An order to a system.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Act {
+    SetUp,
+    Start,
+    Stop,
+    Screen,
+    Install(PathBuf),
+    Open(String),
+    /// The setup itself, in its unit.
+    Prepare,
+    /// The machine itself, in its unit.
+    Run,
+    /// How its unit shuts the machine down.
+    PowerOff,
+}
+
+impl Act {
+    pub fn named(words: &[&str]) -> Option<Self> {
+        match *words {
+            ["setup"] => Some(Self::SetUp),
+            ["start"] => Some(Self::Start),
+            ["stop"] => Some(Self::Stop),
+            ["screen"] => Some(Self::Screen),
+            ["install", file] => Some(Self::Install(PathBuf::from(file))),
+            ["open", id] => Some(Self::Open(id.to_owned())),
+            ["prepare"] => Some(Self::Prepare),
+            ["run"] => Some(Self::Run),
+            ["power-off"] => Some(Self::PowerOff),
+            _ => None,
+        }
+    }
+
+    pub fn obey(self, system: System) -> Result<(), String> {
+        match self {
+            Self::SetUp => Unit::Setup.start(system),
+            Self::Start => Self::start(system),
+            Self::Stop => Self::stop(system),
+            // Neither has a screen of its own: its terminal is where the
+            // rest of it is reached.
+            Self::Screen => Self::open(system, "foot"),
+            Self::Open(id) => Self::open(system, &id),
+            Self::Install(file) => {
+                Self::start(system)?;
+                let installed = Self::desktop(system).install(&file);
+                installed.map_err(|why| why.to_string())
+            }
+            Self::Prepare => Setup::of(system).run(),
+            Self::Run => Engine::of(system).run(),
+            Self::PowerOff => Power::of(&Places::of(system)).off(),
+        }
+    }
+
+    pub fn machine(system: System) -> Machine {
+        let unit = Unit::System.name(system);
+        Machine::new(system.name(), &unit, Places::of(system).runtime())
+    }
+
+    pub fn desktop(system: System) -> Desktop {
+        Desktop::new(Self::machine(system), system.key(), system.command())
+    }
+
+    /// Starts the machine if it is off, and waits until its apps can be
+    /// opened.
+    fn start(system: System) -> Result<(), String> {
+        if !Places::of(system).is_set_up() {
+            return Err(format!("{} is not set up", system.name()));
+        }
+        Self::switch_on(system, Duration::from_mins(10))
+    }
+
+    /// The same for one that is still being set up.
+    pub fn switch_on(system: System, patience: Duration) -> Result<(), String> {
+        let (name, machine) = (system.name(), Self::machine(system));
+        if machine.answers() {
+            return Ok(());
+        }
+        Unit::System.start(system)?;
+        let started = Instant::now();
+        loop {
+            thread::sleep(Duration::from_millis(500));
+            if machine.answers() {
+                return Ok(());
+            }
+            if Unit::System.state(system) != State::Active {
+                return Err(format!("{name} stopped while starting"));
+            }
+            if started.elapsed() > patience {
+                let minutes = patience.as_secs() / 60;
+                return Err(format!("{name} was not ready after {minutes} minutes"));
+            }
+        }
+    }
+
+    /// Stops the setup too: the person changed their mind, and what was
+    /// downloaded stays for the next time.
+    fn stop(system: System) -> Result<(), String> {
+        Unit::Setup.stop(system)?;
+        Unit::System.stop(system)
+    }
+
+    /// Opens an app, and stays as long as it does, so that the desktop knows
+    /// that it is open. Nobody sees what this prints, so a failure is a
+    /// notification.
+    fn open(system: System, id: &str) -> Result<(), String> {
+        let opened = Self::start(system).and_then(|()| {
+            let ended = Self::desktop(system).open(id);
+            ended.map_err(|why| why.to_string())
+        });
+        if let Err(why) = &opened {
+            Self::tell("The app could not be opened", why);
+        }
+        opened
+    }
+
+    pub fn tell(title: &str, text: &str) {
+        // The desktop's app for the system tells the same.
+        let _ = Tool::new(
+            "notify-send",
+            ["--app-name=LosOS", "--icon=computer", title, text],
+        )
+        .run();
+    }
+}

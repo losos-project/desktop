@@ -20,19 +20,6 @@ fn x11_is_for_apps_that_use_it() {
 }
 
 #[test]
-fn a_machine_is_what_the_person_asks_for() {
-    let of = |value| {
-        Permissions::new(
-            format!("[Context]\n\n[Environment]\nLOSOS_APP_MACHINE={value}\n"),
-            vec![],
-        )
-    };
-    assert!(of("1").machine());
-    assert!(!of("0").machine());
-    assert!(!of("1").x11());
-}
-
-#[test]
 fn nothing_is_given_that_is_not_listed() {
     let permissions = Permissions::new(
         "[Context]\nshared=ipc;\n[Other]\nsockets=pulseaudio;\n",

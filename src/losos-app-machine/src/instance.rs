@@ -20,7 +20,15 @@ pub struct Instance {
 }
 
 impl Instance {
+    /// For `app`, which later starts of it then find ([`Self::running`]).
     pub fn create(person: &Person, app: &AppId) -> Result<Self> {
+        let instance = Self::unlisted(person)?;
+        std::fs::write(instance.machine.join("app"), app.as_str()).into_diagnostic()?;
+        Ok(instance)
+    }
+
+    /// The same, of which no later start knows.
+    pub fn unlisted(person: &Person) -> Result<Self> {
         // The launcher's process number: no two run with the same one, and a
         // folder left by one that was killed is an earlier one's.
         let id = std::process::id().to_string();
@@ -34,7 +42,6 @@ impl Instance {
             Self::forget(person, left);
         }
         Self::make(&instance.sockets())?;
-        std::fs::write(instance.machine.join("app"), app.as_str()).into_diagnostic()?;
         Ok(instance)
     }
 
@@ -65,6 +72,11 @@ impl Instance {
     /// What the machine's container has for `/sys`, with a graphics card.
     pub fn card(&self) -> PathBuf {
         self.machine.join("card")
+    }
+
+    /// What an app has for `folder` when none of it is to stay.
+    pub fn thrown_away(&self, folder: &str) -> PathBuf {
+        self.machine.join("thrown-away").join(folder)
     }
 
     /// The folder of the sockets the machine's ports lead to.

@@ -179,7 +179,8 @@ working part.
   ([Labels on the network](hypervisor.md#labels-on-the-network)).
 - [Flatpak apps](flatpak-apps.md). The X server and waypipe of an app that
   uses X11 run outside of Flatpak's sandbox.
-- [App machines](app-machines.md). Apps in one find no devices on the local
+- [Containers for downloaded files](app-machines.md). derisk's own apps open
+  downloaded files without one. Apps in one find no devices on the local
   network by themselves ([Finding
   devices](flatpak-apps.md#finding-devices-on-the-network)). They draw on an
   AMD or Intel graphics card, which no test does with a real one, and on the
@@ -193,10 +194,13 @@ working part.
   with the GTK portal backend itself, and a VM test sends one through the
   portal machine, but nobody has seen it on a real PC. An app cannot hand a file from such a folder to a portal. The
   screen, the graphics card, the network and PulseAudio have no question.
+- [The terminal's container](terminal-container.md). Programs in it draw their
+  windows on the processor and have no sound. It has no drives or memory cards,
+  and a folder made after it started is missing until it starts again.
 - [Packages](packages.md). Nothing has been handed to a real macOS or iOS
   through the portal. An Android app in several files (`.xapk`, `.apks`,
   `.apkm`) is refused, though the Store installs such apps. PureDarwin takes no
-  packages. An app in [a machine of its own](app-machines.md) can't ask, because
+  packages. An app in [a container](app-machines.md) can't ask, because
   an open file cannot cross into a machine.
 - Windows and other distributions. No Windows has been installed from the
   Windows tools CD, so its answer file, drivers and first sign-in have only
@@ -366,6 +370,13 @@ working part.
   reach the system. Files and the clipboard don't cross between it and this
   desktop, and its apps don't open in windows of their own. A new release of
   Apple's needs new addresses and sizes in `src/apple-systems/src/firmware.rs`.
+- [App support for Ubuntu and Fedora](linux-apps.md) has only run emulated,
+  without KVM and without a graphics card. Files don't cross between a machine
+  and this desktop, except the package you open. An app's notifications, its
+  tray icon and links it opens stay in the machine, and so does the language:
+  apps are in English until you install yours there. The camera doesn't
+  reach it. AppImages and Snap packages don't open from Files.
+  The Store doesn't list Ubuntu's or Fedora's apps.
 - arm64 macOS. The image doesn't build `qemu-vmapple` or Reims, and stock QEMU
   has no `vmapple` machine. Nobody has booted macOS on the old port, and
   nothing in derisk starts it ([arm64 macOS machines](macos-arm64.md)).

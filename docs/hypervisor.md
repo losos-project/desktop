@@ -419,8 +419,8 @@ described below, more with all apps. The guest has:
   [losos-tokens](tokens.md).
 - Apps: `derisk-terminal` (drawing in software), Danube, and derisk's
   Calculator, the one derisk core app that is its own window (`derisk-gpui`).
-  [Flatpak apps](flatpak-apps.md) are the host's, and one that you trust less
-  can have [a machine of its own](app-machines.md).
+  [Flatpak apps](flatpak-apps.md) are the host's, and open what you
+  downloaded [in a container](app-machines.md).
 - NetworkManager with NixOS's defaults, taking an address from `default`.
   resolved answers DNS and asks the host for `.local` names
   ([Names on the network](#names-on-the-network)).

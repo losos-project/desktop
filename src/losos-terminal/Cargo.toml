@@ -1,0 +1,25 @@
+[package]
+name = "losos-terminal"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.losos]
+std = "it mounts folders, starts programs and talks to the session bus"
+
+[dependencies]
+losos-asking = { path = "../losos-asking" }
+miette = { version = "7.6.0", features = ["fancy"] }
+# The container's mounts, its processes, and the open files a program inside
+# hands to the one that runs outside for it.
+rustix = { version = "1.1.6", features = ["fs", "mount", "net", "process", "thread"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "async-io"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

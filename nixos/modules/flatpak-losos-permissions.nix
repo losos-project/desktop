@@ -35,6 +35,7 @@ let
     android = machines;
     calculator = folders look;
     editor = everything;
+    fedora = machines;
     # And which of the computer's own drives are open (files-drives.nix).
     files = folders "host;xdg-run/derisk;/run/losos-files-drives:ro;" // programs;
     homeview = machines;
@@ -48,6 +49,7 @@ let
     store = folders "/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
     terminal = everything // programs;
     tvos = machines;
+    ubuntu = machines;
     viewer = everything;
     watchos = machines;
     windows = machines;

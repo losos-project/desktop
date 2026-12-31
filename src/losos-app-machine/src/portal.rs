@@ -67,13 +67,7 @@ pub fn bus() -> Option<PathBuf> {
 }
 
 fn names_us(message: &Message) -> bool {
-    if let Ok((name, _)) = message.body().deserialize::<String>() {
-        return name == NAME;
-    }
-    message
-        .body()
-        .deserialize::<(String, u32)>()
-        .is_ok_and(|((name, _), _)| name == NAME)
+    message.name().is_some_and(|name| name == NAME)
 }
 
 fn missing() -> zbus::Error {

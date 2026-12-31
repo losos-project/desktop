@@ -16,8 +16,8 @@
 # - tools/update-packages: the custom packages whose upstreams move on
 #   their own schedule, each pin bumped forward only with the hash its
 #   upstream source lists.
-# - tools/refresh-linux-image: the Ubuntu cloud image losos-gaming pins, to
-#   Canonical's newest dated release and its SHA256SUMS hash.
+# - tools/refresh-linux-image: the Ubuntu and Fedora images that LosOS
+#   downloads, to their newest release and the hash that it lists.
 # - Then tools/nix-refresh-hashes, for losos-docs' packages and anything
 #   else whose fetch the above changed.
 #
@@ -139,10 +139,10 @@ bun install --lockfile-only --ignore-scripts < /dev/null >&2
 
 # The custom packages' upstreams move without waiting for nixpkgs.
 tools/update-packages > "$work/packages"
-# The Ubuntu image the games machine downloads: Canonical drops old dated
-# releases, so this pin goes stale without any lockfile moving.
+# The Linux images that LosOS downloads: their makers drop old
+# releases, so these pins go stale without any lockfile moving.
 tools/refresh-linux-image 2>&1 | tee "$work/image" >&2 ||
-  echo "warning: Canonical's image list could not be read; the Ubuntu pin stays" >&2
+  echo "warning: a list of Linux images could not be read; its pin stays" >&2
 grep -q ' -> ' "$work/image" && sed 's/^[^ ]*: /- /' "$work/image" >> "$work/packages"
 
 tools/nix-refresh-hashes "$work/before" | tee "$work/hashes" >&2

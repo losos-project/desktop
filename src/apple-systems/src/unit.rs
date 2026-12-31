@@ -1,14 +1,10 @@
 //! The person's own systemd units.
 
-use crate::{system::System, tool::Tool};
+use app_support_common::unit as common;
 
-/// What one of a system's units is doing.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum State {
-    Idle,
-    Active,
-    Failed,
-}
+pub use app_support_common::unit::State;
+
+use crate::system::System;
 
 /// One of a system's units (apple-systems.nix).
 #[derive(Clone, Copy, Debug)]
@@ -20,38 +16,25 @@ pub enum Unit {
 }
 
 impl Unit {
-    fn name(self, system: System) -> String {
+    fn of(self, system: System) -> common::Unit {
         let key = system.key();
-        match self {
+        common::Unit::named(match self {
             Self::Setup => format!("apple-system-setup@{key}.service"),
             Self::System => format!("apple-system@{key}.service"),
-        }
+        })
     }
 
     pub fn state(self, system: System) -> State {
-        let name = self.name(system);
-        let show = ["--user", "show", "--value", "--property=ActiveState", &name];
-        match Tool::new("systemctl", show)
-            .read()
-            .as_deref()
-            .map(str::trim)
-        {
-            Some("active" | "activating" | "deactivating" | "reloading") => State::Active,
-            Some("failed") => State::Failed,
-            _ => State::Idle,
-        }
+        self.of(system).state()
     }
 
     /// Starts it, also when it failed before, without waiting for it.
     pub fn start(self, system: System) -> Result<(), String> {
-        let name = self.name(system);
-        // Only a unit that failed has something to reset.
-        let _ = Tool::new("systemctl", ["--user", "reset-failed", &name]).run();
-        Tool::new("systemctl", ["--user", "--no-block", "start", &name]).run()
+        self.of(system).start()
     }
 
     /// Stops it, and waits until it is over.
     pub fn stop(self, system: System) -> Result<(), String> {
-        Tool::new("systemctl", ["--user", "stop", &self.name(system)]).run()
+        self.of(system).stop()
     }
 }

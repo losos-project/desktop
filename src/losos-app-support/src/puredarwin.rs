@@ -1,9 +1,9 @@
 //! `PureDarwin`, which a PC that is not a Mac can run in macOS's place
 //! (docs/macos-apps.md#puredarwin): puredarwin.sh's files and unit.
 
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
-use puredarwin_apps::Machine;
+use app_windows_machine::Machine;
 
 use crate::{
     act::Act,
@@ -34,6 +34,15 @@ impl PureDarwin {
     /// progress bar uses it.
     const BYTES: u64 = 658_213_154;
 
+    fn machine() -> Machine {
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_default();
+        Machine::new(
+            "PureDarwin",
+            Self::UNIT,
+            &Path::new(&runtime).join("puredarwin"),
+        )
+    }
+
     pub fn observe() -> Self {
         let data = Places::named("puredarwin").data();
         Self {
@@ -44,7 +53,7 @@ impl PureDarwin {
                 .join("download.img.zst")
                 .metadata()
                 .map_or(0, |file| file.len()),
-            answers: Machine::mine().answers(),
+            answers: Self::machine().answers(),
         }
     }
 
@@ -100,7 +109,7 @@ impl PureDarwin {
             Act::Screen => Tool::new("puredarwin", ["show"]).run(),
             // Its own unit goes on with a download when the person opens it.
             Act::Resume | Act::Room => Ok(()),
-            Act::Ready if Machine::mine().answers() => Ok(()),
+            Act::Ready if Self::machine().answers() => Ok(()),
             Act::Ready => Err("PureDarwin is not ready".to_owned()),
             Act::Wait => Self::wait(Duration::MAX),
         }
@@ -116,7 +125,7 @@ impl PureDarwin {
 
     /// Waits until its apps can be opened.
     fn wait(patience: Duration) -> Result<(), String> {
-        let there = Machine::mine().wait(patience);
+        let there = Self::machine().wait(patience);
         there.map(drop).map_err(|why| why.to_string())
     }
 }

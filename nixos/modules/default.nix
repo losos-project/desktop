@@ -44,9 +44,11 @@
     ./windows-apps.nix
     ./windows-card.nix
     ./apple-systems.nix
+    ./linux-systems.nix
     ./macos-apps.nix
     ./android-apps.nix
     ./packages.nix
+    ./terminal-container.nix
     ./catalogues.nix
     ./flatpak-apps.nix
     ./flatpak-losos.nix

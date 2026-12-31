@@ -9,7 +9,12 @@
 # derisk drives the display itself: with no Wayland or X11 session to nest in,
 # its compositor takes the seat's GPU and input devices from logind and
 # scans out through DRM/KMS, for the login screen and the session alike.
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   imports = [
@@ -58,7 +63,8 @@
   # set; without any of them derisk falls back to glyphs.
   environment.systemPackages = [
     pkgs.derisk
-    pkgs.derisk.terminal
+    # Its shells are in a container (terminal-container.nix).
+    config.losos.terminal.package
     # `derisk-index search ...` asks the index from a terminal.
     pkgs.derisk.index
     pkgs.papirus-icon-theme

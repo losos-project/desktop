@@ -5,7 +5,7 @@ use std::{
     process::{Child, Command, Stdio},
 };
 
-use crate::{Failure, log::Log, program::Program};
+use crate::{Failure, log::Log, program::Program, windows::Windows};
 
 pub struct Phone {
     serial: String,
@@ -137,40 +137,15 @@ impl Phone {
     pub fn said(&self, package: &str) -> Vec<String> {
         let log = self.shell(&["logcat", "-d", "-v", "brief"]);
         let mut said = Log::new(log.unwrap_or_default()).about(package);
-        if self.hides(package) {
+        if self.windows().hide(package) {
             said.push("Its window is marked secure, so Android draws it black here.".to_owned());
         }
         said
     }
 
-    /// Whether the app forbids pictures of its window. Such a window is
-    /// black on a display that isn't the phone's own.
-    pub fn hides(&self, package: &str) -> bool {
-        Self::is_secure(&self.windows(), package)
-    }
-
-    /// Whether Android says in a window of its own that the app stopped,
-    /// which looks like a window of the app's from outside.
-    pub fn has_stopped(&self, package: &str) -> bool {
-        Self::tells_a_stop(&self.windows(), package)
-    }
-
-    fn windows(&self) -> String {
+    pub fn windows(&self) -> Windows {
         let windows = self.shell(&["dumpsys", "window", "windows"]);
-        windows.unwrap_or_default()
-    }
-
-    fn is_secure(windows: &str, package: &str) -> bool {
-        windows.split("Window #").any(|window| {
-            let mut words = window.split([' ', '=', '\n', '\r']);
-            window.contains(package) && words.any(|word| word == "SECURE")
-        })
-    }
-
-    fn tells_a_stop(windows: &str, package: &str) -> bool {
-        ["Application Error: ", "Application Not Responding: "]
-            .iter()
-            .any(|title| windows.contains(&format!("{title}{package}")))
+        Windows::new(windows.unwrap_or_default())
     }
 
     /// Leaves the phone as it was before `package` came.
