@@ -41,7 +41,13 @@ in
     systemd.services.flatpak-losos = {
       description = "Add the LosOS Flatpak remote";
       wantedBy = [ "multi-user.target" ];
-      after = [ "systemd-tmpfiles-setup.service" ];
+      # One remote at a time: each writes all of Flatpak's settings anew, and
+      # two at once lose one of them.
+      after = [
+        "systemd-tmpfiles-setup.service"
+        "flatpak-flathub.service"
+        "flatpak-flatpark.service"
+      ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
