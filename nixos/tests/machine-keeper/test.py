@@ -85,6 +85,7 @@ with subtest("it runs, confined"):
         assert int(status[caps], 16) == 0, caps
     assert status["NoNewPrivs"].strip() == "1"
     assert int(status["Seccomp_filters"]) >= 2
+    host.succeed(f"systemctl show -P LimitCORE {small} | grep -qx 0")
     host.succeed(f"readlink /proc/{pid}/exe | grep -q qemu")
     # By number: the paths that QEMU's files have are another namespace's.
     number = host.succeed(f"stat -L -c %t:%T {disk}").strip()

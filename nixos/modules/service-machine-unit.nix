@@ -140,6 +140,7 @@ in
     ProtectKernelModules = true;
     ProtectKernelTunables = true;
     LockPersonality = true;
+    LimitCORE = 0;
     RestrictNamespaces = true;
     RestrictRealtime = true;
     RestrictSUIDSGID = true;
