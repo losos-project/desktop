@@ -62,6 +62,10 @@ open for itself alone until the drive is out of the machine again, with
 everything on it that was written. The drive is closed when it is ejected,
 when somebody else comes to the screen and when the PC shuts down.
 
+udisks can't mount a drive on the host either. `udisksctl mount` and the mount
+button of a disks app are refused with "Not authorized", for administrators
+too.
+
 What the PC's own system is on is never offered: its partitions, the EFI
 partition, swap, and anything the host has mounted. Neither is a filesystem
 that `losos-filesd` doesn't mount, such as an encrypted one.
