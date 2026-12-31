@@ -15,6 +15,9 @@
 # take it from there as data, and the programs they run are the default
 # branch's.
 #
+# With `main` the task is a merge with conflicts (tools/agent/merge). `branch`
+# then begins it, and `push` ends it with what the agent made of the files.
+#
 # The caller uploads an artifact `agent-task` with `brief.txt`, which it wrote
 # itself, and `text.txt`, which came from outside.
 name: agent
@@ -30,15 +33,26 @@ on:
       new-branch: { type: string, default: "", description: "Push here and open a pull request, not to `branch`" }
       only: { type: string, default: "", description: "The folders it may change, if the task is about some alone" }
       new-body: { type: string, default: "", description: "What that pull request says" }
+      main: { type: string, default: "", description: "Merge this commit into the branch, and let the agent resolve the conflicts" }
+      repository: { type: string, default: "", description: "Where the branch is, if not here. Takes PUSH_TOKEN" }
+      own-model: { type: boolean, default: false, description: "Ask a model on the runner itself when no other answers" }
     secrets:
       # The name of the sign-in at OpenCode, no key by itself.
       OPENCODE_CID: { required: true }
+      # For `push` alone. What it pushes starts CI, unlike with the job's own
+      # token, and it can reach the project's other repositories.
+      PUSH_TOKEN: { required: false }
     outputs:
       model: { value: "${{ jobs.agent.outputs.model }}" }
       changed: { value: "${{ jobs.agent.outputs.changed }}" }
       files: { value: "${{ jobs.push.outputs.files }}" }
       sha: { value: "${{ jobs.push.outputs.sha }}" }
       held: { value: "${{ jobs.push.outputs.held }}" }
+      new-pr: { value: "${{ jobs.push.outputs.new-pr }}" }
+      lost: { value: "${{ jobs.push.outputs.lost }}" }
+      # Of a merge: `left` if there was something for the agent.
+      conflicts: { value: "${{ jobs.branch.outputs.conflicts }}" }
+      refused: { value: "${{ jobs.agent.outputs.refused || jobs.push.outputs.refused }}" }
 
 permissions: {}
 
@@ -55,14 +69,34 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      conflicts: ${{ steps.merge.outputs.conflicts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ inputs.repository || github.repository }}
           ref: ${{ inputs.sha }}
+          path: work
           fetch-depth: 0
           persist-credentials: false
+      - &guard
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: guard
+          persist-credentials: false
+      - name: Begin the merge
+        id: merge
+        if: inputs.main != ''
+        env:
+          MAIN: ${{ inputs.main }}
+        run: |
+          set -euo pipefail
+          guard/tools/ci-setup jq
+          conflicts=$(guard/tools/agent/merge/start work "$MAIN")
+          echo "conflicts=$conflicts" >> "$GITHUB_OUTPUT"
       - name: Put it into one file
-        run: git bundle create branch.bundle HEAD
+        run: git -C work bundle create ../branch.bundle HEAD
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agent-branch
@@ -73,6 +107,8 @@ jobs:
   # the runner's Docker (tools/agent/run).
   agent:
     needs: branch
+    # Of a merge there may be nothing left to do.
+    if: inputs.main == '' || needs.branch.outputs.conflicts == 'left'
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 120
@@ -87,12 +123,7 @@ jobs:
       model: ${{ steps.work.outputs.model }}
       changed: ${{ steps.work.outputs.changed }}
     steps:
-      - &guard
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          path: guard
-          persist-credentials: false
+      - *guard
       - &branch
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: agent-branch, path: branch }
@@ -147,8 +178,14 @@ jobs:
         if: steps.today.outputs.go == 'true' && steps.task.outputs.refused == ''
         env:
           OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+          OWN_MODEL: ${{ inputs.own-model }}
         run: |
           set -euo pipefail
+          if [ "$OWN_MODEL" = true ]; then
+            mkdir model
+            # It reads and writes slowly, and the job has two hours.
+            export AGENT_OWN_MODEL=$PWD/model AGENT_BUDGET=105
+          fi
           OPENCODE=$(guard/tools/agent/opencode "$RUNNER_TEMP")
           export OPENCODE
           git -c advice.detachedHead=false clone --quiet branch/branch.bundle work
@@ -174,8 +211,8 @@ jobs:
           retention-days: 14
 
   push:
-    needs: agent
-    if: needs.agent.outputs.changed == 'true'
+    needs: [branch, agent]
+    if: ${{ !cancelled() && (needs.agent.outputs.changed == 'true' || needs.branch.outputs.conflicts == 'done') }}
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 15
@@ -185,23 +222,27 @@ jobs:
     outputs:
       refused: ${{ steps.check.outputs.refused }}
       files: ${{ steps.check.outputs.files }}
-      sha: ${{ steps.push.outputs.sha }}
+      sha: ${{ steps.push.outputs.sha || steps.push-merge.outputs.sha }}
       held: ${{ steps.hold.outputs.held }}
+      new-pr: ${{ steps.push-merge.outputs.new-pr }}
+      lost: ${{ steps.push-merge.outputs.lost }}
     env:
-      GH_REPO: ${{ github.repository }}
+      GH_REPO: ${{ inputs.repository || github.repository }}
       PR: ${{ inputs.pr }}
       MESSAGE: ${{ inputs.message }}
     steps:
       - *guard
       - *branch
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.agent.outputs.changed == 'true'
         with: { name: agent-result, path: out }
       - name: Set up the container
-        run: guard/tools/ci-setup cargo rustc gcc gh
+        run: guard/tools/ci-setup cargo rustc gcc gh jq
       - name: Check the patch
         id: check
         env:
           ONLY: ${{ inputs.only }}
+          MAIN: ${{ inputs.main }}
         run: |
           set -euo pipefail
           guard=$(guard/tools/agent-guard/build)
@@ -209,10 +250,14 @@ jobs:
           # written to this runner's disk.
           git clone --quiet --no-checkout branch/branch.bundle work
           git -C work read-tree HEAD
-          git -C work apply --cached "$PWD/out/patch"
+          if [ -e out/patch ]; then git -C work apply --cached "$PWD/out/patch"; fi
           code=0
-          read -ra only <<< "$ONLY"
-          "$guard" patch work "${only[@]}" > said || code=$?
+          if [ -n "$MAIN" ]; then
+            "$guard" merge work > said || code=$?
+          else
+            read -ra only <<< "$ONLY"
+            "$guard" patch work "${only[@]}" > said || code=$?
+          fi
           case $code in
             0) name=files ;;
             3) name=refused ;;
@@ -225,9 +270,9 @@ jobs:
       # the agent's work to main before a person has read it.
       - name: Take the pull request off auto-merge
         id: hold
-        if: steps.check.outputs.refused == '' && inputs.pr != '' && inputs.new-branch == ''
+        if: steps.check.outputs.refused == '' && inputs.pr != '' && inputs.new-branch == '' && needs.agent.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PUSH_TOKEN || github.token }}
         run: |
           set -euo pipefail
           on=$(gh pr view "$PR" --json autoMergeRequest --jq '.autoMergeRequest != null')
@@ -235,7 +280,7 @@ jobs:
           echo "held=$on" >> "$GITHUB_OUTPUT"
       - name: Push it
         id: push
-        if: steps.check.outputs.refused == ''
+        if: steps.check.outputs.refused == '' && inputs.main == ''
         working-directory: work
         env:
           GH_TOKEN: ${{ github.token }}
@@ -268,6 +313,15 @@ jobs:
               exit 1
             }
           fi
+      - name: Push the merge
+        id: push-merge
+        if: steps.check.outputs.refused == '' && inputs.main != ''
+        env:
+          GH_TOKEN: ${{ secrets.PUSH_TOKEN || github.token }}
+          BRANCH: ${{ inputs.branch }}
+          NEW_BRANCH: ${{ inputs.new-branch }}
+          NEW_BODY: ${{ inputs.new-body }}
+        run: guard/tools/agent/merge/push work
 
   # A refusal is for a person to see: on the pull request, and as a red run.
   refused:
@@ -279,8 +333,8 @@ jobs:
     permissions:
       pull-requests: write
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ secrets.PUSH_TOKEN || github.token }}
+      GH_REPO: ${{ inputs.repository || github.repository }}
       PR: ${{ inputs.pr }}
       TEXT: ${{ needs.agent.outputs.refused }}
       PATCH: ${{ needs.push.outputs.refused }}

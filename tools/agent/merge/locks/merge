@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Merge the three versions of a lock file, which a program can do better than
+# a person or a model.
+#
+#   tools/agent/merge/locks/merge cargo|flake BASE OURS THEIRS
+#
+# Prints the merged file. Fails, and says why, when it takes a person.
+#
+# When both sides moved a git dependency, the later revision stays. For a
+# Cargo.lock that takes the dependency's history, which is fetched for it.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+kind=$1 base=$2 ours=$3 theirs=$4
+
+if [ "$kind" = flake ]; then
+  jq -n --slurpfile base "$base" --slurpfile ours "$ours" --slurpfile theirs "$theirs" --sort-keys --indent 2 -f "$here/flake.jq"
+  exit
+fi
+
+cargo() {
+  jq -n --rawfile base "$base" --rawfile ours "$ours" --rawfile theirs "$theirs" --argjson newer "$1" -r -f "$here/cargo.jq"
+}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+newer='{}'
+cargo null > "$work/questions"
+while read -r source mine other; do
+  url=${source#git+} url=${url%%\?*}
+  [[ $url == https://* && $mine$other =~ ^[0-9a-f]{80}$ ]] || { echo "$source is not a repository to ask" >&2; exit 1; }
+  # Commits alone, no files.
+  git init --quiet --bare "$work/history"
+  git -C "$work/history" -c credential.helper= fetch --quiet --filter=tree:0 "$url" "$mine" "$other"
+  if git -C "$work/history" merge-base --is-ancestor "$mine" "$other"; then
+    later=$other
+  elif git -C "$work/history" merge-base --is-ancestor "$other" "$mine"; then
+    later=$mine
+  else
+    echo "both sides moved $url, to commits of which neither has the other" >&2
+    exit 1
+  fi
+  rm -rf "$work/history"
+  newer=$(jq -c --arg source "$source" --arg later "$later" '.[$source] = $later' <<< "$newer")
+done < "$work/questions"
+cargo "$newer"

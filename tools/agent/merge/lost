@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# What a person looks at first in a merge that an agent made: the lines that
+# one side had added to a file in conflict, and that are not in it any more.
+#
+#   tools/agent/merge/lost REPOSITORY COMMIT
+#
+# COMMIT is what `start` made, and the index has the result. Prints one line
+# for each: `FILE: + LINE`, 40 at most.
+set -euo pipefail
+
+export GIT_DIR=$1/.git
+commit=$2
+base=$(git merge-base "$commit^1" "$commit^2")
+file() { git show "$1:$2" 2> /dev/null || true; }
+git diff --cached --name-only -z --no-renames "$commit" | while IFS= read -r -d '' path; do
+  file "$commit" "$path" | grep -aqE '^<<<<<<< the-pull-request(:|$)' || continue
+  for side in "$commit^1" "$commit^2"; do
+    comm -23 <(comm -13 <(file "$base" "$path" | sort -u) <(file "$side" "$path" | sort -u)) <(file "" "$path" | sort -u)
+  done | grep -a '[[:alnum:]]' | sort -u | sed "s|^|: + |" | while IFS= read -r line; do printf '%s%s\n' "$path" "$line"; done || true
+done | awk 'NR <= 40 { print substr($0, 1, 200) } NR == 41 { print "and more" }'

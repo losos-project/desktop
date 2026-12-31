@@ -3,9 +3,9 @@
 
 use std::process::ExitCode;
 
-use agent_guard::{Outcome, Patch, Task};
+use agent_guard::{Merge, Outcome, Patch, Task};
 
-/// The two checks, by the name of their command.
+/// The checks, by the name of their command.
 struct Program;
 
 impl Program {
@@ -15,9 +15,11 @@ impl Program {
             ["patch", repository, only @ ..] => {
                 Ok(Patch::staged(repository)?.within(only).outcome())
             }
+            ["merge", repository] => Ok(Merge::staged(repository)?.outcome()),
             _ => Err(
                 "usage: agent-guard task <brief> <name> <text> <limit>\n       \
-                      agent-guard patch <repository> [<folder>...]"
+                      agent-guard patch <repository> [<folder>...]\n       \
+                      agent-guard merge <repository>"
                     .into(),
             ),
         }

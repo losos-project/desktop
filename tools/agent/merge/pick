@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Pick the next pull request in conflict with its main branch for a coding
+# agent (.github/workflows/merge-conflicts.yml).
+#
+#   tools/agent/merge/pick OWNER/REPOSITORY...
+#
+# Leaves the agent's task in task/ and what the other jobs need in
+# $GITHUB_OUTPUT, or nothing and says why. Needs gh, with GH_TOKEN and
+# GH_REPO, which is the repository that this runs in, and jq.
+#
+# A pull request is tried once for each commit it has. The mark of that is an
+# artifact, which the workflow leaves when a model has answered.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+
+# Whether someone who can push here opened it, or a workflow of this
+# repository. What others bring in nobody here wrote.
+ours() {
+  case $1 in
+    "github-actions[bot]") return ;;
+    *"[bot]") return 1 ;;
+  esac
+  case $(gh api "repos/$GH_REPO/collaborators/$1/permission" --jq .permission 2> /dev/null || true) in
+    admin | write) ;;
+    *) return 1 ;;
+  esac
+}
+
+# GitHub works out whether there is a conflict only once it is asked.
+pull() {
+  local tries
+  for tries in 1 2 3 4 5; do
+    gh api "repos/$1/pulls/$2" > pull.json
+    [ "$(jq .mergeable pull.json)" = null ] || return 0
+    sleep $((tries * 2))
+  done
+}
+of() { jq -r "$1" pull.json; }
+
+for repository in "$@"; do
+  gh api "repos/$repository/pulls?state=open&sort=created&direction=asc&per_page=100" > open.json
+  while read -r number; do
+    pull "$repository" "$number"
+    [ "$(of .mergeable)" = false ] && [ "$(of .state)" = open ] || continue
+    say() { echo "::notice::$repository#$number is in conflict, but $1"; }
+    opener=$(of .user.login) sha=$(of .head.sha)
+    [ "$(of .draft)" = false ] || { say "it is a draft"; continue; }
+    [ "$(of '.head.repo.full_name // ""')" = "$repository" ] || { say "it is from a fork"; continue; }
+    [ "$(of .base.ref)" = "$(of .base.repo.default_branch)" ] || { say "it does not go to the main branch"; continue; }
+    ours "$opener" || { say "$opener cannot push here"; continue; }
+    again=conflict/$number-${sha:0:12}
+    if jq -e --arg start "conflict/$number-" 'any(.[]; .head.ref | startswith($start))' open.json > /dev/null; then
+      say "another one replaces it"
+      continue
+    fi
+    mark=tried-merge-${repository##*/}-$number-${sha:0:12}
+    [ "$(gh api "repos/$GH_REPO/actions/artifacts?name=$mark" --jq .total_count)" = 0 ] || { say "this commit was tried before"; continue; }
+
+    # With a linear history, main takes no merge commit, not even inside a
+    # pull request.
+    linear=$(gh api "repos/$repository/rules/branches/$(of .base.ref)" --jq 'any(.[]; .type == "required_linear_history")')
+    [ "$linear" = true ] || again=
+    mkdir task
+    cp "$here/brief.txt" task/brief.txt
+    jq -r '"\(.title)\n\n\(.body // "")"' pull.json > task/text.txt
+    {
+      echo "pr=$number"
+      echo "repository=$repository"
+      echo "branch=$(of .head.ref)"
+      echo "sha=$sha"
+      echo "main=$(gh api "repos/$repository/commits/$(of .base.ref)" --jq .sha)"
+      echo "new-branch=$again"
+      echo "mark=$mark"
+    } >> "${GITHUB_OUTPUT:-/dev/stdout}"
+    echo "$repository#$number is next"
+    exit
+  done < <(jq '.[].number' open.json)
+done
+echo "::notice::No pull request is waiting for this"

@@ -2,6 +2,8 @@
 
 use std::process::Command;
 
+use crate::marks::Marked;
+
 /// One path the patch touches.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Change {
@@ -31,23 +33,15 @@ impl<'a> Staged<'a> {
     }
 
     fn git(&self, arguments: &[&str]) -> Result<Vec<u8>, String> {
+        let diff = ["diff", "--cached", "--no-renames", "--no-ext-diff"];
+        let plain = ["--no-textconv", "--no-color"];
+        self.run(&[&diff[..], &plain, arguments, &["HEAD"]].concat())
+    }
+
+    fn run(&self, arguments: &[&str]) -> Result<Vec<u8>, String> {
         let output = Command::new("git")
-            .args([
-                "-C",
-                self.0,
-                "-c",
-                "core.quotePath=false",
-                "diff",
-                "--cached",
-            ])
-            .args([
-                "--no-renames",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--no-color",
-            ])
+            .args(["-C", self.0, "-c", "core.quotePath=false"])
             .args(arguments)
-            .arg("HEAD")
             .output()
             .map_err(|error| format!("git: {error}"))?;
         if output.status.success() {
@@ -79,5 +73,62 @@ impl<'a> Staged<'a> {
     pub fn text(&self) -> Result<String, String> {
         let text = self.git(&["--unified=0"])?;
         Ok(String::from_utf8_lossy(&text).into_owned())
+    }
+
+    /// The files that have a conflict's marks in HEAD.
+    pub fn marked(&self) -> Result<Vec<String>, String> {
+        let mark = format!("^{}(:|$)", Marked::START);
+        let grep = [
+            "grep",
+            "--name-only",
+            "--null",
+            "--text",
+            "--extended-regexp",
+        ];
+        // It fails when it finds nothing.
+        let found = self.run(&[&grep[..], &["-e", &mark, "HEAD"]].concat());
+        let found = found.or_else(|error| {
+            if error.is_empty() {
+                Ok(Vec::new())
+            } else {
+                Err(error)
+            }
+        })?;
+        let found = String::from_utf8_lossy(&found).into_owned();
+        let paths = found.split_terminator('\0');
+        Ok(paths
+            .filter_map(|path| path.strip_prefix("HEAD:"))
+            .map(str::to_owned)
+            .collect())
+    }
+
+    /// The files in conflict without marks, which HEAD's message lists.
+    pub fn unmarked(&self) -> Result<Vec<String>, String> {
+        let message = self.run(&["show", "--no-patch", "--format=%B", "HEAD"])?;
+        let message = String::from_utf8_lossy(&message).into_owned();
+        let list = message
+            .split_once("Without marks:\n")
+            .map_or("", |(_, list)| list);
+        Ok(list
+            .lines()
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
+            .collect())
+    }
+
+    /// A file as it is in HEAD.
+    pub fn before(&self, path: &str) -> Result<String, String> {
+        let file = self.run(&["cat-file", "blob", &format!("HEAD:{path}")])?;
+        Ok(String::from_utf8_lossy(&file).into_owned())
+    }
+
+    /// A file as it is staged, if it is still there.
+    pub fn after(&self, path: &str) -> Result<Option<String>, String> {
+        let there = self.run(&["ls-files", "--", &format!(":(literal){path}")])?;
+        if there.is_empty() {
+            return Ok(None);
+        }
+        let file = self.run(&["cat-file", "blob", &format!(":{path}")])?;
+        Ok(Some(String::from_utf8_lossy(&file).into_owned()))
     }
 }
