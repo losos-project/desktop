@@ -39,13 +39,16 @@ impl Inside {
         })
     }
 
-    /// `inside <folder> waits|opens x11|wayland <flatpak's arguments>`.
+    /// `inside <folder> waits|opens x11|wayland pads|none <flatpak's
+    /// arguments>`.
     ///
     /// # Errors
     /// When something cannot be hidden, or Flatpak does not start.
     pub fn main(&self, arguments: &[String]) -> Result<ExitCode> {
-        let [folder, start, windows, flatpak @ ..] = arguments else {
-            bail!("usage: losos-app-machine inside <folder> <start> <windows> <arguments>");
+        let [folder, start, windows, devices, flatpak @ ..] = arguments else {
+            bail!(
+                "usage: losos-app-machine inside <folder> <start> <windows> <devices> <arguments>"
+            );
         };
         let folder = Path::new(folder);
         let mut keeper = Keeper::new()?;
@@ -53,6 +56,9 @@ impl Inside {
         // Ctrl-C is for the app and the launcher. This ends what they leave.
         setpgid(None, None).into_diagnostic()?;
         self.hide(folder)?;
+        if devices != "pads" {
+            Self::empty(Path::new("/dev/input"), c"mode=0755")?;
+        }
         std::fs::write(folder.join("inside"), std::process::id().to_string()).into_diagnostic()?;
         let Some(launcher) = Self::knock(&folder.join("door"))? else {
             return Ok(ExitCode::FAILURE);

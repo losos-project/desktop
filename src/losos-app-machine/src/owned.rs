@@ -58,6 +58,45 @@ impl Reserved {
     }
 }
 
+/// What GNOME's own services are called in `org.gnome`. An app's name may
+/// not be one of these, even if the app is called the same.
+#[derive(Clone, Copy)]
+enum Gnome {
+    Keyring,
+    Mutter,
+    OnlineAccounts,
+    ScreenSaver,
+    SessionManager,
+    SettingsDaemon,
+    Shell,
+}
+
+impl Gnome {
+    const fn all() -> [Self; 7] {
+        [
+            Self::Keyring,
+            Self::Mutter,
+            Self::OnlineAccounts,
+            Self::ScreenSaver,
+            Self::SessionManager,
+            Self::SettingsDaemon,
+            Self::Shell,
+        ]
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Keyring => "keyring",
+            Self::Mutter => "Mutter",
+            Self::OnlineAccounts => "OnlineAccounts",
+            Self::ScreenSaver => "ScreenSaver",
+            Self::SessionManager => "SessionManager",
+            Self::SettingsDaemon => "SettingsDaemon",
+            Self::Shell => "Shell",
+        }
+    }
+}
+
 /// An app's names, each its own or, with `.*`, any under it as well.
 #[derive(Debug, Default)]
 pub struct Owned(Vec<String>);
@@ -73,7 +112,7 @@ impl Owned {
             format!("{app}.*"),
             format!("org.mpris.MediaPlayer2.{app}.*"),
         ];
-        names.extend(permissions.owned().map(str::to_owned));
+        names.extend(permissions.owned(app).map(str::to_owned));
         Self(names)
     }
 
@@ -109,11 +148,24 @@ impl Permissions {
     /// The names that are the app's to take besides its ID, which Flatpak
     /// gives it anyway. Some apps do not open without: Proton VPN's is
     /// `proton.vpn.app.gtk`. The keyboard's keys find a player by its name.
-    pub fn owned(&self) -> impl Iterator<Item = &str> {
+    pub fn owned(&self, app: &AppId) -> impl Iterator<Item = &str> {
         self.values("Session Bus Policy")
             .filter(|(_, policy)| *policy == "own")
             .map(|(name, _)| name)
-            .filter(|name| !Reserved::all().iter().any(|part| part.has(name)))
+            .filter(|name| {
+                Self::called(app, name) || !Reserved::all().iter().any(|part| part.has(name))
+            })
+    }
+
+    /// Whether `name` is `org.gnome.` and what the app is called. gThumb is
+    /// `org.gnome.gthumb` on the bus, and `BleachBit` `org.gnome.Bleachbit`.
+    fn called(app: &AppId, name: &str) -> bool {
+        let Some(own) = name.strip_prefix("org.gnome.") else {
+            return false;
+        };
+        let is = |word: &str| own.eq_ignore_ascii_case(word);
+        let last = app.as_str().rsplit('.').next();
+        last.is_some_and(is) && !Gnome::all().iter().any(|service| is(service.name()))
     }
 }
 
