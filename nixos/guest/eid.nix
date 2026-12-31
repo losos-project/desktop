@@ -9,17 +9,22 @@
 # X11 (common.nix), and the host forwards the port a sign-in page hands it
 # the card's work on (BSI TR-03124's 24727) while it listens there.
 {
-  lib,
+  config,
   pkgs,
   ...
 }:
 
 let
+  buildFHSEnv = import ../pkgs/machine-fhs-env.nix {
+    inherit pkgs;
+    inherit (config.i18n) glibcLocales;
+  };
+
   # What the eID klient links from the system, beside the Qt, OpenSSL and
   # ICU it carries: X11's client libraries, fonts, the C++ runtime and
   # libpcsclite, which finds the host's readers at /run/pcscd/pcscd.comm.
   # An FHS environment, since it is built for Debian's file layout.
-  env = pkgs.buildFHSEnv {
+  env = buildFHSEnv {
     name = "losos-eid-env";
     targetPkgs =
       p: with p; [

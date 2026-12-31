@@ -5,7 +5,6 @@
   writeShellApplication,
   curl,
   squashfsTools,
-  binutils,
   gawk,
   coreutils,
 }:
@@ -15,8 +14,6 @@ writeShellApplication {
   runtimeInputs = [
     curl
     squashfsTools
-    # readelf, for where the AppImage's squashfs starts.
-    binutils
     gawk
     coreutils
   ];

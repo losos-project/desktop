@@ -47,6 +47,10 @@ let
     # which wants Vulkan (lavapipe, with no GPU here), fontconfig and
     # FreeType, and the windowing libraries it loads at run time. The rest
     # is the guest machinery and the toolchain the browser builds with.
+    #
+    # Arch's keys come first: the image has those of its day, and a package
+    # signed with one made since fails the whole installation.
+    pacman -Sy --noconfirm --needed archlinux-keyring
     pacman -Syu --noconfirm --needed \
       wpewebkit waypipe qemu-guest-agent \
       mesa vulkan-icd-loader vulkan-swrast fontconfig freetype2 \
@@ -99,6 +103,16 @@ let
     loginctl enable-linger "$user"
     systemctl unmask qemu-guest-agent.service
     systemctl enable --now qemu-guest-agent.service
+
+    # What the browser was built from and with, which nothing here needs
+    # again: gigabytes, and the machine's disk hands them back to the host.
+    # One by one, as one that something else needs has to stay.
+    rm -rf "$build"
+    for tool in rust clang gcc pkgconf; do
+      pacman -Rns --noconfirm "$tool" || true
+    done
+    find /var/cache/pacman/pkg -mindepth 1 -delete
+    fstrim / || true
   '';
 
   metaData = pkgs.writeText "meta-data" ''
