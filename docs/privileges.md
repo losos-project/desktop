@@ -77,7 +77,10 @@ code as root or write root's files. Root itself is never asked.
 - udisks changing the system's own disks. A disks app can't format or partition
   an internal disk, turn on swap, build RAID, LVM or btrfs volumes, change
   `fstab`, or take ownership of a drive's files.
-  Removable drives still mount, unlock, format and eject as before.
+  Removable drives still unlock, format and eject as before.
+- udisks mounting a drive or a disc image, also with `udisksctl` or a disks app.
+  Files and `losos-files` open drives in the
+  [files machine](files-machine.md#the-pcs-own-drives) instead.
 - homed taking a whole user record: `homectl create`, `homectl adopt` and
   `homectl register`, `homectl update` on anything but your own name, picture,
   shell, language and ways to sign in, and changes to the keys that sign

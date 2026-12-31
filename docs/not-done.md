@@ -230,6 +230,8 @@ working part.
     Files. WebDAV has not been tried against a server.
   - An encrypted drive (LUKS or BitLocker) is not listed in Files and cannot be
     opened: nothing asks for its password.
+  - A disc image (`.iso`) opens only if it holds an installer, in the Store.
+    Files cannot show what is in any other one.
   - `sftp-server` in sys-files is not chrooted to the volume it serves. Only
     the host can ask for a volume.
 - [Schizo mode](schizo-mode.md) doesn't follow a company's box. The code that
