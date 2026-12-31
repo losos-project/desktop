@@ -18,11 +18,13 @@ current month. The other is `arch`. The id changes every month, so the proxy
 can count a person once a month but can't link one month to the next. Nothing
 else is sent: no account, no hardware id, no version.
 
-> [!TIP]
-> Turn it off with **Count me as an active user** on the **Privacy** page in
-> Settings, which writes `privacy.usage_ping = false`. A build with neither
-> `LOSOS_PING_URL` nor `LOSOS_PROXY_URL`, or with `losos.ping.url = null`, has
-> no timer at all.
+> [!IMPORTANT]
+> Counting is off until LosOS asks people first. `losos-ping` sends something
+> only when `privacy.count_me = true` is in
+> `~/.config/derisk/settings.conf`, and nothing writes that yet. The proxy
+> answers what older images still send, but doesn't count it, and it saves
+> nothing about it. The front page shows no count in the meantime. The rest of
+> this page describes how the count worked.
 
 ## What is counted
 

@@ -59,10 +59,8 @@ working part.
   ([Hibernation](hibernation.md)).
 - sysext. Extensions merge into `/usr`, which holds little but the Nix store,
   so an extension can add a program but not replace one.
-- Counting active users. [`proxy/`](binary-cache.md) answers the daily `/ping`
-  on Render and [counts](choice-screens.md#setting-up-the-count) it, but images
-  ping it, and the front page shows the count, only once CI's variable
-  `LOSOS_PING_URL` is set.
+- Counting active users. Nobody is [counted](choice-screens.md) until LosOS
+  asks them first, and first-boot setup has no such question yet.
 - Systems installed from an image built with a proxy URL, which are the
   releases up to 23 October 2026. They ask that proxy for updates and send it
   their pings, not the one on Render. The nightly of 10 October asks
