@@ -60,6 +60,8 @@ in
   flatpak-remotes = run ./flatpak-remotes.nix;
   # The LosOS remote at higher priority than Flathub, derisk system-wide.
   flatpak-losos = run ./flatpak-losos.nix;
+  # The LosOS app installs itself, stays, and syncs into the person's home.
+  losos-app = run ./losos-app.nix;
   # What an exception for one app can say (flatpak/exceptions.nix).
   flatpak-exceptions = import ./flatpak-exceptions.nix { inherit pkgs; };
   # What the preloaded allocator changes in lookups (flatpak/hardened-malloc.c).

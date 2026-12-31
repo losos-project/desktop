@@ -59,17 +59,20 @@ driver from Flathub.
 ### Nobody can remove them
 
 An administrator installs and removes apps without a password, and so does any
-program they run. derisk's apps and the runtimes in the table are part of the
-system, so other rules hold for them (`nixos/modules/flatpak-losos-rules.nix`):
+program they run. derisk's apps, [the LosOS app](losos-boxes.md#the-losos-app)
+and the runtimes in the table are part of the system, so other rules hold for
+them (`nixos/modules/flatpak-losos-rules.nix`):
 
-| | derisk's apps | The runtimes |
+| | The apps | The runtimes |
 | --- | --- | --- |
 | Remove | Refused | Refused |
 | Take from another remote | Refused | An administrator's password |
-| Install or update from the LosOS remote | Nobody is asked | Nobody is asked |
+| Install or update from their own remote | Nobody is asked | Nobody is asked |
 
 Flatpak's helper runs as root and takes only the version the remote lists now,
 with a valid signature, so nobody can go back to an older one with known holes.
+When an app is removed, Flatpak tells the rules only the name the app gives
+itself, so LosOS's patch adds the real one.
 Once a day, `flatpak-losos-clean.service` removes the runtimes that no app uses.
 
 While the LosOS remote does not answer, an app whose runtime is not installed
@@ -116,8 +119,9 @@ window, and `org.derisk.calculator`, `editor`, `viewer`, `monitor`, `files`,
 `settings`, `store`, `machines`, `android`, `windows`, `macos`, `macos-arm64`,
 `ios`, `ipados`, `watchos`, `tvos`, `homeview`, `ubuntu`, `fedora`, `terminal`
 and `agent`. LosOS installs all of them for the whole system
-(`flatpak-losos-install.service`, `losos.flatpak.apps`) and updates them at
-every start and once a day, [as the update channel has them](#channels).
+(`flatpak-losos-install.service`, `nixos/modules/flatpak-losos-apps.nix`) and
+updates them at every start and once a day, [as the update channel has
+them](#channels).
 
 The session opens an app from its Flatpak, so a fix to one arrives without a new
 image. The image's own copy opens it when that is newer, and when the Flatpak is

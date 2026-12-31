@@ -73,7 +73,7 @@ in
     with subtest("the remote is there, before Flathub, with its key and signatures"):
         remotes = machine.succeed("flatpak remotes --system --columns=name,priority,url")
         print(remotes)
-        assert remotes.split() == ["losos", "2", "oci+https://site.invalid/flatpak/nightly/"], remotes
+        assert remotes.split()[:3] == ["losos", "2", "oci+https://site.invalid/flatpak/nightly/"], remotes
         config = machine.succeed("cat /var/lib/flatpak/repo/config")
         assert "xa.signature-lookaside=https://site.invalid/flatpak/signatures" in config, config
         machine.succeed("test -s /var/lib/flatpak/repo/losos.trustedkeys.gpg")
