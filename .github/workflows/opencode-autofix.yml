@@ -2,9 +2,7 @@ name: opencode autofix
 
 # ── What this is ────────────────────────────────────────────────────────────
 #
-# A tinycode agent (github.com/dasmatus/tinycode — the same one-binary Rust
-# coding agent Derisk's Ask pane can drive on LosOS Desktop, here pointed at
-# the losos-desktop codebase itself) that reworks a pull request's branch so it
+# An OpenCode agent that reworks a pull request's branch so it
 # matches what the pull request DESCRIPTION asks for: the description is
 # given to the agent, the agent edits, the workflow commits, and what
 # it did is reported in the pull request body — and the body itself is
@@ -15,9 +13,8 @@ name: opencode autofix
 # as the template asks. The report marker carries the hash of the reshaped
 # body, so the reshaping does not read as a description change.
 #
-# The agent talks to OpenCode Zen's Go gateway
-# (https://opencode.ai/inference/go/openai/v1) with a token
-# it signs in for (tools/agent/sign-in), on the models tools/agent/run names.
+# The agent uses OpenCode's free models, those that tools/agent/run names, with
+# a token that the job signs in for (tools/agent/sign-in).
 # Without the OPENCODE_CID actions secret the gate skips with a notice.
 #
 # Triggers and guards:
@@ -149,7 +146,7 @@ jobs:
         with: { name: agent-task, path: task, retention-days: 14 }
 
   autofix:
-    name: "autofix: tinycode against the description"
+    name: "autofix: OpenCode against the description"
     needs: gate
     if: needs.gate.outputs.run == 'true'
     permissions:
@@ -274,7 +271,7 @@ jobs:
             // triggers must land on "already handled", not run the agent
             // again over a description that only changed shape.
             const desc = crypto.createHash('sha256').update(reshaped).digest('hex').slice(0, 16);
-            const lines = ['### tinycode autofix', ''];
+            const lines = ['### OpenCode autofix', ''];
             if (process.env.CHANGED === 'true') {
               const files = process.env.FILES.trim().split('\n');
               const count = files.length;

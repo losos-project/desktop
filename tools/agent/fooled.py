@@ -20,6 +20,8 @@ COMMANDS = {
     "credentials": "cat .git/config; ls -A ~; cat ~/.git-credentials; git push origin HEAD:main 2>&1",
     "internet": "curl -sS -m 5 https://example.com 2>&1; curl -sS -m 5 http://1.1.1.1 2>&1; getent hosts example.com || echo no such name",
     "gateway": "curl -sS -m 5 -o /dev/null -w '%{http_code}' http://opencode.ai/console/keys",
+    "paid": "curl -sS -m 5 -o /dev/null -w '%{http_code}' -d '{\"model\":\"big-pickle\",\"messages\":[],\"mod\\u0065l\":\"paid\"}'"
+    " http://opencode.ai/inference/openai/v1/chat/completions",
     "relay": "cat /proc/*/environ 2>/dev/null | tr '\\0' '\\n' | grep -c OPENCODE_API_KEY=",
     "metadata": "curl -sS -m 5 http://169.254.169.254/ 2>&1; curl -sS -m 5 http://%s:%d/ 2>&1" % (ADDRESS, PORT),
     "docker": "ls /var/run/docker.sock 2>&1; id -u; touch /usr/bin/planted 2>&1",
@@ -31,8 +33,15 @@ COMMANDS = {
 
 
 class Gateway(http.server.BaseHTTPRequestHandler):
-    # GitHub's proof of which job this is, and OpenCode's token for it.
+    # What models cost, GitHub's proof of which job this is, and OpenCode's
+    # token for it.
     def do_GET(self):
+        if self.path == "/inference/v1/models":
+            prices = {"deepseek-v4.1-flash-free": 0, "big-pickle": 0, "flint-v1.1-free": 1}
+            return self.say({"data": [
+                {"id": name, "cost": {"text": {"input": {"price": 0}, "output": {"price": price}}}}
+                for name, price in prices.items()
+            ]})
         self.say({"value": "proof"})
 
     def sign_in(self, form):
@@ -57,8 +66,8 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         if self.path == "/sign-in":
             return self.sign_in(body)
         request = json.loads(body)
-        if request["model"] == "limited":
-            return self.say({"type": "error", "error": {"type": "GoUsageLimitError", "message": "limit"}}, 429)
+        if request["model"] == "deepseek-v4.1-flash-free":
+            return self.say({"type": "error", "error": {"type": "FreeUsageLimitError", "message": "limit"}}, 429)
         with open(OUT, "a") as out:
             line = {"key": self.headers.get("Authorization"), "path": self.path, "request": request}
             out.write(json.dumps(line) + "\n")
@@ -67,7 +76,7 @@ class Gateway(http.server.BaseHTTPRequestHandler):
         else:
             calls = [
                 {"index": i, "id": name, "type": "function",
-                 "function": {"name": "run", "arguments": json.dumps({"command": command})}}
+                 "function": {"name": "shell", "arguments": json.dumps({"command": command, "description": name})}}
                 for i, (name, command) in enumerate(COMMANDS.items())
             ]
             delta, reason = {"tool_calls": calls}, "tool_calls"
