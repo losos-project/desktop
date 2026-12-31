@@ -27,3 +27,19 @@ fn nothing_is_made_where_a_group_has_been() {
     assert!(!gone.is_there());
     assert!(!gone.is_frozen());
 }
+
+#[test]
+fn only_the_guest_in_a_unit_is_frozen() {
+    let unit = std::env::temp_dir().join(format!("losos-unit-{}", std::process::id()));
+    fs::create_dir_all(unit.join("guest")).unwrap();
+    for file in ["cgroup.freeze", "guest/cgroup.freeze"] {
+        fs::write(unit.join(file), "0").unwrap();
+    }
+    let group = Cgroup::at(&unit);
+    group.freeze().unwrap();
+    assert!(group.is_frozen());
+    assert_eq!(fs::read_to_string(unit.join("cgroup.freeze")).unwrap(), "0");
+    group.thaw().unwrap();
+    assert!(!group.is_frozen());
+    fs::remove_dir_all(unit).unwrap();
+}

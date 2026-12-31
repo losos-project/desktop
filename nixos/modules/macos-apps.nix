@@ -63,7 +63,10 @@
     serviceConfig = {
       Type = "exec";
       ExecStart = "${lib.getExe pkgs.puredarwin} run";
-      ExecStop = "${lib.getExe pkgs.puredarwin} power-off";
+      ExecStop = [
+        "-${lib.getExe pkgs.losos-guest-sleep} wake puredarwin"
+        "${lib.getExe pkgs.puredarwin} power-off"
+      ];
       TimeoutStopSec = 90;
     };
   };
