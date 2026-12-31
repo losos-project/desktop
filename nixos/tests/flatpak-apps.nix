@@ -1,17 +1,17 @@
 # Flatpak as the image has it (flatpak-apps.nix, docs/app-machines.md): an
 # app is installed for the whole system, and its launcher opens it as the
-# person, a homed one: under Flatpak's own sandbox, and then in a libkrun
-# machine with the image's rootless Podman. Nothing of either is left once it
-# ends. Flathub's catalogue is fetched
-# once there is a network (flathub-catalogue.nix). FlatPark is the
-# alternative remote, with its catalogue fetched on its own.
+# person, a homed one: under Flatpak's own sandbox, and then, as an app that
+# came as a file, in a libkrun machine with the image's rootless Podman.
+# Nothing of either is left once it ends. Flathub's catalogue is fetched once
+# there is a network (flathub-catalogue.nix). FlatPark is the alternative
+# remote, with its catalogue fetched on its own.
 #
 # An app's machine takes KVM and has no emulation, so opening one needs
 # nested KVM, which GitHub's runners give; without it the test stops at the
 # launcher. A nested machine takes 18 s to start on an Intel runner and up to
 # eleven minutes on an AMD one, so the test starts only two. What does not
 # depend on the image is tools/app-machine-test's, where one takes seconds:
-# windows, the portals, what an app does with sound, and an app in a script or
+# windows, the portals, a downloaded file, what an app does with sound, and an app in a script or
 # a terminal. The sound server for apps is tried here.
 { ... }:
 
@@ -157,9 +157,10 @@
 
     address = "${nodes.box.networking.primaryIPAddress}"
     ${builtins.readFile ./flatpak/nearby.py}
-    alice("flatpak override --user --env=LOSOS_APP_MACHINE=1")
+    # What Flatpak marks the remote of an app with that was installed from a file.
+    machine.succeed("flatpak remote-modify --system --no-enumerate probe")
     if machine.execute("test -e /dev/kvm")[0] == 0:
-        with subtest("the app runs in a machine of its own"):
+        with subtest("an app that came as a file runs in a machine of its own"):
             said = opened()
             assert said["kernel"] != kernel, said
             # libkrun's kernel has a dummy0, which leads nowhere.

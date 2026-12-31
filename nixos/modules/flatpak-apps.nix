@@ -1,6 +1,6 @@
 # Flatpak on a PC: its apps are installed on the host, and each runs under
-# Flatpak's own sandbox with less than it asks for, or in a libkrun machine
-# where the person wants one (docs/app-machines.md). `flatpak` here is
+# Flatpak's own sandbox with less than it asks for. What was downloaded opens
+# in a libkrun machine (docs/app-machines.md). `flatpak` here is
 # losos-app-machine's, which opens an app so and hands every other command
 # to Flatpak. Flatpak writes a plain `flatpak` into the launchers it makes,
 # and /run/current-system/sw/bin/flatpak into D-Bus services, so this one

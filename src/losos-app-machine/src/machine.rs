@@ -1,13 +1,13 @@
 //! One app's machine, from the host's side.
 
-use std::io::IsTerminal;
-use std::process::{Command, ExitStatus};
+use std::process::ExitStatus;
 
 use miette::{Context, IntoDiagnostic, Result};
 
 use crate::background::Background;
 use crate::bus::Bus;
 use crate::card::Card;
+use crate::downloaded::Downloaded;
 use crate::hold::Hold;
 use crate::instance::Instance;
 use crate::names::AppId;
@@ -16,12 +16,11 @@ use crate::person::Person;
 use crate::port::Port;
 use crate::root::Root;
 use crate::secrets::Secrets;
-use crate::size::Size;
-use crate::tool::{Tool, Tools};
+use crate::tool::Tools;
 use crate::walls::Walls;
 use crate::windows::Windows;
 
-/// A libkrun machine for one run of one app: a container of rootless
+/// A libkrun machine for one run of one app, for what was downloaded: a container of rootless
 /// Podman's whose runtime, crun, starts the container's first program as
 /// the first program of a machine. It has no disk image and no daemon. Its
 /// files are the host's, each folder passed through at the host's path.
@@ -31,6 +30,7 @@ pub struct Machine<'a> {
     person: &'a Person,
     app: &'a AppId,
     permissions: &'a Permissions,
+    downloaded: Downloaded,
     /// Whether nobody has asked for the app yet ([`Hold`]).
     ready: bool,
 }
@@ -41,22 +41,42 @@ impl<'a> Machine<'a> {
         person: &'a Person,
         app: &'a AppId,
         permissions: &'a Permissions,
+        downloaded: Downloaded,
     ) -> Self {
         Self {
             tools,
             person,
             app,
             permissions,
+            downloaded,
             ready: false,
         }
+    }
+
+    /// Whether this computer can have one: libkrun has no emulation.
+    pub fn possible() -> bool {
+        let mut kvm = std::fs::OpenOptions::new();
+        kvm.read(true).write(true).open("/dev/kvm").is_ok()
     }
 
     pub fn kept_waiting(self, ready: bool) -> Self {
         Self { ready, ..self }
     }
 
+    pub(crate) fn tools(&self) -> &'a Tools {
+        self.tools
+    }
+
+    pub(crate) fn permissions(&self) -> &'a Permissions {
+        self.permissions
+    }
+
     pub(crate) fn person(&self) -> &'a Person {
         self.person
+    }
+
+    pub(crate) fn downloaded(&self) -> Downloaded {
+        self.downloaded
     }
 
     pub(crate) fn app(&self) -> &'a AppId {
@@ -66,27 +86,10 @@ impl<'a> Machine<'a> {
     /// Runs `flatpak run <arguments>` in a machine, to the app's end.
     pub fn run(&self, arguments: &[String]) -> Result<ExitStatus> {
         let permissions = self.permissions;
-        let instance = Instance::create(self.person, self.app)?;
-        instance.tell_portals(self.app, permissions)?;
+        let instance = self.instance()?;
         let card = permissions.graphics().then(Card::find).flatten();
         let mut background = Background::default();
-        let mut ports = vec![Port::Bus];
-        let bus = Bus::start(self.tools, self.person, &instance, self.app, permissions)?;
-        background.add(bus, instance.socket(Port::Bus));
-        if let Some(windows) = Windows::start(self.tools, &instance, self.app)? {
-            background.add(windows, instance.socket(Port::Windows));
-            ports.push(Port::Windows);
-        }
-        // It asks over the bus above, and only once the machine asks it.
-        let secrets = Secrets {
-            bus: instance.socket(Port::Bus),
-        };
-        secrets.serve(&instance.socket(Port::Secret))?;
-        ports.push(Port::Secret);
-        let sound = self.person.sound();
-        if permissions.sound() && sound.exists() {
-            ports.push(Port::Sound);
-        }
+        let mut ports = self.beside(&instance, &mut background)?;
         let mut hold = None;
         if self.ready {
             hold = Some(Hold::new(self.person, self.app, &instance)?);
@@ -112,7 +115,7 @@ impl<'a> Machine<'a> {
             card.describe(&instance.card())?;
             podman.args(card.options(&instance.card()));
         }
-        for (host, inside, mode) in self.folders(&instance, &sound, &ports)? {
+        for (host, inside, mode) in self.folders(&instance, &ports, arguments)? {
             let volume = format!("{}:{}:{mode}", host.display(), inside.display());
             podman.args(["--volume", &volume]);
         }
@@ -134,39 +137,46 @@ impl<'a> Machine<'a> {
         status
     }
 
-    fn podman(&self, walls: Walls, ports: &[Port]) -> Command {
-        let Size { cpus, mebibytes } = Size::for_an_app();
-        let mut podman = self.tools.companion(Tool::Podman);
-        podman
-            .arg("--runtime")
-            .arg(self.tools.path(Tool::Krun))
-            .args(["run", "--rm", "--interactive", "--cgroups=disabled"])
-            .args(["--log-driver", "none"])
-            .args(walls.options())
-            .args(["--annotation", &format!("krun.cpus={cpus}")])
-            .args(["--annotation", &format!("krun.ram_mib={mebibytes}")])
-            .args([
-                "--annotation",
-                &format!("krun.vsock_ports={}", Self::sockets(ports)),
-            ])
-            .arg("--env")
-            .arg(format!(
-                "LOSOS_APP_MACHINE_TOOLS={}",
-                self.tools.folder().display()
-            ))
-            .args(["--env", &format!("LOSOS_APP_MACHINE_APP={}", self.app)])
-            .args(["--env", &format!("HOME={}", self.person.home.display())])
-            .arg("--env")
-            .arg(format!("XDG_RUNTIME_DIR={}", self.person.runtime.display()));
-        if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
-            podman.arg("--tty");
+    /// A downloaded file's is not listed: the app's next start is neither to
+    /// wait for it nor to end it.
+    fn instance(&self) -> Result<Instance> {
+        let instance = if self.downloaded.keeps_data() {
+            Instance::create(self.person, self.app)?
+        } else {
+            Instance::unlisted(self.person)?
+        };
+        instance.tell_portals(self.app, self.permissions)?;
+        Ok(instance)
+    }
+
+    /// Starts what the machine reaches of the desktop, and gives the ports.
+    fn beside(&self, instance: &Instance, background: &mut Background) -> Result<Vec<Port>> {
+        let mut ports = vec![Port::Bus];
+        let bus = Bus::start(
+            self.tools,
+            self.person,
+            instance,
+            self.app,
+            self.permissions,
+            self.downloaded,
+        )?;
+        background.add(bus, instance.socket(Port::Bus));
+        if let Some(windows) = Windows::start(self.tools, instance, self.app)? {
+            background.add(windows, instance.socket(Port::Windows));
+            ports.push(Port::Windows);
         }
-        for (name, _) in std::env::vars_os() {
-            let name = name.to_string_lossy();
-            if name == "LANG" || name == "LANGUAGE" || name == "TERM" || name.starts_with("LC_") {
-                podman.args(["--env", &name]);
-            }
+        // Without its data an app has no passwords to unlock with a secret.
+        if self.downloaded.keeps_data() {
+            // It asks over the bus above, and only once the machine asks it.
+            let secrets = Secrets {
+                bus: instance.socket(Port::Bus),
+            };
+            secrets.serve(&instance.socket(Port::Secret))?;
+            ports.push(Port::Secret);
         }
-        podman
+        if self.permissions.sound() && self.person.sound().exists() {
+            ports.push(Port::Sound);
+        }
+        Ok(ports)
     }
 }

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# A downloaded file, and what the app it is opened with has of the person
+# and of its own then. `session` runs this.
+#
+#   tools/app-machine-test/downloaded APP
+set -uo pipefail
+
+app=$1
+data=$HOME/.var/app/$app/data
+downloads=$HOME/Downloads
+status=0
+ok() { printf 'ok    %s\n' "$*"; }
+wrong() {
+  printf '::error::%s\n' "$*"
+  status=1
+}
+# A script in the app, which finds the file at $1.
+opens() { flatpak run --file-forwarding --command=sh "$app" -c "$2" sh @@ "$1" @@ 2>> "$OUT/downloaded.log"; }
+owned() { dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner "string:$app" | grep -q 'boolean true'; }
+trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
+
+mkdir -p "$downloads" "$data"
+echo "from the internet" > "$downloads/letter.txt"
+echo "from the person" > "$HOME/letter.txt"
+echo "of the app" > "$data/before"
+rm -f "$data/after"
+kernel=$(uname -r)
+
+[ "$(opens "$HOME/letter.txt" 'uname -r; cat "$1"')" = "$kernel"$'\n'"from the person" ] && ok "a file of the person's opens without a container" ||
+  wrong "a file of the person's does not open as an app does"
+
+# Given for good, as a file dialog does it. An app finds all of those beside
+# the file it is opened with.
+echo "given before" > "$HOME/earlier.txt"
+flatpak document-export --app="$app" --allow-write "$HOME/earlier.txt" > "$OUT/given.log"
+finds='cat /var/data/before; cat "${1%/*/*}"/*/earlier.txt; ls -A "$HOME" /var/data; echo end'
+said=$(opens "$HOME/letter.txt" "$finds")
+[[ $said == "of the app"*"given before"*end ]] && ok "a file of the person's opens beside the app's data and other files" ||
+  wrong "with a file of the person's the app finds: $said"
+said=$(opens "$downloads/letter.txt" 'uname -r; cat "$1"; echo changed > "$1"; echo left > /var/data/after')
+[ "${said#*$'\n'}" = "from the internet" ] && [ "${said%%$'\n'*}" != "$kernel" ] && ok "a downloaded file opens on a kernel of its own, ${said%%$'\n'*}" ||
+  wrong "a downloaded file opened with '$said'"
+[ "$(cat "$downloads/letter.txt")" = changed ] && ok "it can be changed" || wrong "it was not changed"
+[ "$(cat "$data/before")" = "of the app" ] && [ ! -e "$data/after" ] && ok "what the app leaves besides is thrown away" ||
+  wrong "the app's data was changed: $(ls "$data")"
+said=$(opens "$downloads/letter.txt" "$finds")
+[[ $said == *end && $said != *"of the app"* && $said != *"given before"* ]] && ok "it finds neither the app's data nor another file" ||
+  wrong "with a downloaded file the app finds: $said"
+
+# Most apps have the one that is open already show the file, which they find
+# by its name on the bus. Calculator takes none, so this does it for it.
+holds='import sys; from gi.repository import Gio, GLib
+Gio.bus_own_name(Gio.BusType.SESSION, sys.argv[1], 0, None, None, None); GLib.MainLoop().run()'
+flatpak run --command=python3 "$app" -c "$holds" "$app" > "$OUT/downloaded-beside.log" 2>&1 &
+beside=$!
+for _ in $(seq 300); do owned && break; sleep 0.1; done
+owned || wrong "the app to open it beside does not run"
+ask="gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus"
+said=$(opens "$downloads/letter.txt" "$ask.NameHasOwner $app; $ask.RequestName $app 4; $ask.ReleaseName $app")
+[ "$said" = $'(false,)\n(uint32 1,)\n(uint32 1,)' ] && owned && ok "it does not reach the app that is open already" ||
+  wrong "beside the app that is open it got: $said"
+kill -0 "$beside" && ok "the app that is open stays so" || wrong "the app that was open ended"
+kill "$beside"
+wait "$beside"
+flatpak document-unexport "$HOME/letter.txt"
+flatpak document-unexport "$HOME/earlier.txt"
+exit "$status"

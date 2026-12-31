@@ -3,9 +3,9 @@
 //!
 //! [`Flatpak`] is `flatpak` on the host. `flatpak run` opens an app under
 //! Flatpak's own sandbox, within namespaces that [`Inside`] furnishes, and
-//! with less than its permissions ask for. For an app that is to have a
-//! libkrun machine of its own it starts that instead, through rootless
-//! Podman, and in it [`Guest`] runs the app under Flatpak's sandbox.
+//! with less than its permissions ask for. For a downloaded file it starts a
+//! container with a kernel of its own instead, a libkrun machine, through
+//! rootless Podman, and in it [`Guest`] runs the app under Flatpak's sandbox.
 //! The app reaches the desktop over a few sockets of the host's, each at a
 //! vsock port of the machine's ([`Port`]): its windows, its part of the
 //! session bus and, if it may, sound.
@@ -16,8 +16,10 @@ mod background;
 mod bridge;
 mod bus;
 mod card;
+mod container;
 mod direct;
 mod documents;
+mod downloaded;
 mod drawing;
 mod earlier;
 mod environment;
@@ -50,6 +52,7 @@ mod secrets;
 mod session;
 mod size;
 mod spawner;
+mod taken;
 mod terminal;
 mod tool;
 mod walls;

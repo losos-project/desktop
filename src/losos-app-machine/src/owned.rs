@@ -1,5 +1,6 @@
 //! The names an app takes on the session bus.
 
+use crate::names::AppId;
 use crate::permissions::Permissions;
 
 /// Where the desktop's services have their names. An app that took one
@@ -54,6 +55,53 @@ impl Reserved {
         };
         let stem = name.strip_suffix(".*").unwrap_or(name);
         within(stem, self.name()) || (stem != name && within(self.name(), stem))
+    }
+}
+
+/// An app's names, each its own or, with `.*`, any under it as well.
+#[derive(Debug, Default)]
+pub struct Owned(Vec<String>);
+
+impl Owned {
+    /// How a machine is told the names that are taken in it alone.
+    pub const fn variable() -> &'static str {
+        "LOSOS_APP_MACHINE_NAMES"
+    }
+
+    pub fn of(app: &AppId, permissions: &Permissions) -> Self {
+        let mut names = vec![
+            format!("{app}.*"),
+            format!("org.mpris.MediaPlayer2.{app}.*"),
+        ];
+        names.extend(permissions.owned().map(str::to_owned));
+        Self(names)
+    }
+
+    pub fn from_environment() -> Self {
+        let names = std::env::var(Self::variable()).unwrap_or_default();
+        Self::listed(&names)
+    }
+
+    pub fn listed(names: &str) -> Self {
+        Self(names.split_whitespace().map(str::to_owned).collect())
+    }
+
+    pub fn list(&self) -> String {
+        self.0.join(" ")
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.iter().any(|own| match own.strip_suffix(".*") {
+            Some(stem) => {
+                let rest = name.strip_prefix(stem);
+                rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+            }
+            None => name == own,
+        })
     }
 }
 
