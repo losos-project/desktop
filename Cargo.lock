@@ -4851,6 +4851,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-avahi"
+version = "0.1.0"
+dependencies = [
+ "losos-trace",
+ "serde",
+ "thiserror 2.0.24",
+ "tracing",
+ "zbus 5.19.0",
+]
+
+[[package]]
 name = "losos-backup"
 version = "0.1.0"
 dependencies = [
