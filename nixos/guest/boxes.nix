@@ -116,7 +116,7 @@ in
   # keyring with it at every boot, making the login keyring with it the
   # first time. --replace takes over from a keyring D-Bus started first.
   # A keyring made before this, with a password its owner chose, does not
-  # open with the host's and keeps asking for the owner's in a window of
+  # open with the host's and keeps asking for the owner's in a dialog of
   # this machine; so does every keyring if the host cannot be asked, as
   # D-Bus then starts one locked.
   systemd.user.services.losos-boxes-keyring = {

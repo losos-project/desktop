@@ -30,6 +30,7 @@
   build,
   ocrModels,
   gpui,
+  portal,
   terminal,
   index,
   connect,
@@ -42,8 +43,8 @@ rustPlatform.buildRustPackage (
   // {
     pname = "derisk";
 
-    # derisk and its portal backend, xdg-desktop-portal-derisk. `host` is the
-    # compositor; without it the binary has only the headless commands. It is
+    # derisk itself. `host` is the compositor; without it the binary has only
+    # the headless commands. It is
     # named through its package because cargo refuses a bare feature name when
     # more than one package is built. derisk-faces is the privacy display's
     # face counter, which the session runs from beside its own executable
@@ -51,8 +52,6 @@ rustPlatform.buildRustPackage (
     cargoBuildFlags = [
       "-p"
       "derisk"
-      "-p"
-      "derisk-portal"
       "-p"
       "derisk-faces"
       "-p"
@@ -124,7 +123,7 @@ rustPlatform.buildRustPackage (
     # without the user's PATH.
     postInstall = ''
       # derisk and the portal look for derisk-gpui beside their own executable
-      # (derisk's host::gpui_apps, derisk-portal's access::dialog_program).
+      # (derisk's host::gpui_apps, derisk-portal's dialogs.rs).
       ln -s ${gpui}/bin/derisk-gpui $out/bin/derisk-gpui
 
       # The OCR models screenshots are redacted with, where derisk looks.
@@ -145,25 +144,20 @@ rustPlatform.buildRustPackage (
           --replace-fail "Exec=derisk " "Exec=$out/bin/derisk "
       done
 
-      install -Dm644 -t $out/lib/systemd/user crates/derisk/data/systemd/user/* crates/derisk-portal/data/systemd/user/*
+      install -Dm644 -t $out/lib/systemd/user crates/derisk/data/systemd/user/*
       substituteInPlace $out/lib/systemd/user/derisk-agent.service \
         --replace-fail "ExecStart=derisk " "ExecStart=$out/bin/derisk "
 
-      # The portal backend. xdg.portal links share/xdg-desktop-portal from
-      # extraPortals and configPackages, and D-Bus wants an absolute Exec=.
-      install -Dm644 -t $out/share/xdg-desktop-portal/portals crates/derisk-portal/data/portal/derisk.portal
-      install -Dm644 -t $out/share/xdg-desktop-portal crates/derisk-portal/data/portal/derisk-portals.conf
-      install -Dm644 -t $out/share/dbus-1/services crates/derisk-portal/data/dbus-1/services/*
-      substituteInPlace $out/share/dbus-1/services/org.freedesktop.impl.portal.desktop.derisk.service \
-        --replace-fail "Exec=xdg-desktop-portal-derisk" "Exec=$out/bin/xdg-desktop-portal-derisk"
-      substituteInPlace $out/lib/systemd/user/xdg-desktop-portal-derisk.service \
-        --replace-fail "ExecStart=xdg-desktop-portal-derisk" "ExecStart=$out/bin/xdg-desktop-portal-derisk"
+      # The portal backend, a package of its own (portal.nix).
+      ln -s ${portal}/bin/xdg-desktop-portal-derisk $out/bin/
+      cp -r --no-preserve=mode ${portal}/{share,lib} $out/
     '';
 
     passthru = {
       inherit
         ocrModels
         gpui
+        portal
         terminal
         index
         connect

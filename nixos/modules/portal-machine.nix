@@ -61,8 +61,8 @@ in
     losos.serviceMachines.${name} = {
       module = ../guest/portal.nix;
       title = "The portal machine";
-      # GTK's dialogs and derisk's, drawn in software; the balloon gives
-      # back what they do not use.
+      # derisk's dialogs, drawn in software; the balloon gives back what
+      # they do not use.
       memory = 768;
       cpus = 2;
       inherit cid;
@@ -160,7 +160,7 @@ in
     losos.portalBackend.enable = true;
     xdg.portal.config.derisk = {
       # derisk's own derisk-portals.conf, but for the portals whose
-      # dialogs are the machine's.
+      # dialogs are the machine's. GTK's has the ones without a dialog.
       default = [ "gtk" ];
       "org.freedesktop.impl.portal.Settings" = [
         "derisk"
@@ -168,6 +168,10 @@ in
       ];
       "org.freedesktop.impl.portal.Background" = [ "derisk" ];
       "org.freedesktop.impl.portal.Inhibit" = [ "derisk" ];
+      "org.freedesktop.impl.portal.AppChooser" = [ "derisk" ];
+      "org.freedesktop.impl.portal.DynamicLauncher" = [ "derisk" ];
+      # Here, and not in the machine: the printers are the host's.
+      "org.freedesktop.impl.portal.Print" = [ "derisk" ];
       "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
       "org.freedesktop.impl.portal.FileChooser" = [ "losos" ];
       "org.freedesktop.impl.portal.Access" = [ "losos" ];

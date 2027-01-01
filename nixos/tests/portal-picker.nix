@@ -1,7 +1,8 @@
 # Windows of derisk's portal on a machine with no graphics card: an app saves
 # a file, and Files opens as the file picker. Then the app asks for a picture
-# of an area, derisk's picker opens, and the app gets what was picked. The
-# portal's service starts both windows, so what that service may not do they may
+# of an area, derisk's picker opens, and the app gets what was picked. Then it
+# asks for the camera, and last GPG's pinentry asks for a passphrase. The
+# portal's service starts all four windows, so what that service may not do they may
 # not either, and they draw on the CPU here as they do in the portal machine
 # (guest/portal.nix).
 #
@@ -58,8 +59,19 @@
           flakeIgnore = [ "E501" ];
         } (builtins.readFile ./portal-picker-app.py)} %i";
       };
-      services.dbus.packages = [ pkgs.derisk ];
+      # gcr's own prompt is there too, as on a PC (desktop-services.nix).
+      services.dbus.packages = [
+        pkgs.derisk
+        pkgs.gcr_3
+      ];
       systemd.packages = [ pkgs.derisk ];
+      systemd.user.services.passphrase = {
+        script = ''
+          # It gives up after a minute by itself, and drawing takes longer here.
+          printf 'SETTIMEOUT 600\nGETPIN\n' | ${lib.getExe pkgs.pinentry-gnome3} > ~/passphrase.part
+          mv ~/passphrase.part ~/passphrase.answer
+        '';
+      };
 
       virtualisation.qemu.options = [
         "-vga none -device virtio-gpu-pci"
@@ -106,5 +118,26 @@
         # Enter picks all of the screen.
         picture = picked("picture", "org.derisk.picker")
         machine.succeed(f"head -c 4 '{picture}' | grep -q PNG")
+
+    def opened(unit, name):
+        """Waits for the dialog, called name, that the unit opens."""
+        machine.succeed(f"systemctl --user --machine=alice@ start --no-block {unit}.service")
+        machine.wait_until_succeeds(f"{DERISK} '{{\"method\": \"state\"}}' | grep -q '{name}'", timeout=600)
+        machine.sleep(20)
+        machine.screenshot(unit)
+
+    with subtest("Enter alone does not let an app use the camera"):
+        opened("paint@camera", "Permission")
+        machine.send_key("ret")
+        machine.sleep(10)
+        machine.fail("test -e /home/alice/camera.answer")
+        for key in ["tab", "tab", "ret"]:
+            machine.send_key(key)
+        machine.wait_until_succeeds("grep -qx '0 ' /home/alice/camera.answer", timeout=300)
+
+    with subtest("GPG gets the passphrase that is typed into derisk's dialog"):
+        opened("passphrase", "Security")
+        machine.send_chars("hunter2\n")
+        machine.wait_until_succeeds("grep -qx 'D hunter2' /home/alice/passphrase.answer", timeout=300)
   '';
 }

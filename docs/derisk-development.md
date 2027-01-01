@@ -76,7 +76,9 @@ but the workspace at the root:
 | `derisk-words` | The text of derisk in the person's language, from the files in `locales/` ([Translations](translations.md)). |
 | `derisk-pwquality` | libpwquality, which first-boot setup and Settings check a new password with. |
 | `derisk-login` | The greetd login protocol, the lock screen's state and the polkit dialog's. |
-| `derisk-portal` | `xdg-desktop-portal-derisk`. |
+| `derisk-portal` | `xdg-desktop-portal-derisk`, which also asks for the keyring's and GPG's passwords ([Portal backends](portal-backends.md#derisks-backend)). |
+| `derisk-dialogs`, `derisk-gpui-dialogs` | What the portal's dialogs ask and answer, and their windows. |
+| `derisk-secret-exchange` | The encryption of a password on its way to the keyring or GPG, as gcr does it. |
 | `derisk-machines` | The virtual machines apps run in (labels, states, starting and stopping them, running programs in them) and the Machines app. |
 | `derisk-apps`, `derisk-gpui`, `derisk-icons` and one crate per app | [The core apps](derisk-apps.md). |
 | `derisk-gpui-kit` | What every GPUI window is made of: the theme, the frame, icons and labels for screen readers. |

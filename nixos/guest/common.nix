@@ -109,16 +109,20 @@ in
     # files or screen (opening and saving a file, saying yes to an app, a
     # screenshot, the wallpaper) are the portal machine's, through the
     # host, which copies the files picked for an app in here and writes
-    # them back when it saves (docs/portal-machine.md). GTK's backend,
-    # drawn through the guest's waypipe, does the rest, such as picking an
-    # app of this machine's to open a file in.
+    # them back when it saves (docs/portal-machine.md). The others with a
+    # dialog are derisk's, drawn through the guest's waypipe: picking an app
+    # of this machine's to open a file in, adding one, and printing. GTK's
+    # backend does those without one.
     losos.portalBackend = {
       enable = true;
       inMachine = true;
     };
     xdg.portal = {
       enable = true;
-      extraPortals = [ portalGtk ];
+      extraPortals = [
+        portalGtk
+        pkgs.derisk.portal
+      ];
       config.common = {
         default = "gtk";
         "org.freedesktop.impl.portal.FileChooser" = "losos";
@@ -126,8 +130,14 @@ in
         "org.freedesktop.impl.portal.Account" = "losos";
         "org.freedesktop.impl.portal.Screenshot" = "losos";
         "org.freedesktop.impl.portal.Wallpaper" = "losos";
+        "org.freedesktop.impl.portal.AppChooser" = "derisk";
+        "org.freedesktop.impl.portal.DynamicLauncher" = "derisk";
+        "org.freedesktop.impl.portal.Print" = "derisk";
       };
     };
+    # It asks for the passwords of GPG and of a keyring too, in place of
+    # gcr's prompt, which GnuPG's module brings: the first one counts.
+    services.dbus.packages = lib.mkBefore [ pkgs.derisk.portal ];
 
     # A captive portal is the host's to deal with: the guest is behind
     # the host's NAT.

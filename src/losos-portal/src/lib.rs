@@ -8,8 +8,8 @@
 //! `losos-portal forward`, which hands each request to the host's relay.
 //! The relay knows who asks from where the connection came in, starts the
 //! portal machine when it is not running, and passes the request on to
-//! `losos-portal serve` there, which asks the real backend (GTK's or
-//! derisk's) on the machine's session bus. Files go the other way: a file
+//! `losos-portal serve` there, which asks the real backend, derisk's, on
+//! the machine's session bus. Files go the other way: a file
 //! picked for an app in a machine is copied into that machine by the relay,
 //! which lets a machine read and write only the files the person picked for
 //! it.
@@ -79,11 +79,11 @@ pub const PORTALS: &[(&str, &str)] = &[
     ),
     (
         "org.freedesktop.impl.portal.Access",
-        "org.freedesktop.impl.portal.desktop.gtk",
+        "org.freedesktop.impl.portal.desktop.derisk",
     ),
     (
         "org.freedesktop.impl.portal.Account",
-        "org.freedesktop.impl.portal.desktop.gtk",
+        "org.freedesktop.impl.portal.desktop.derisk",
     ),
     (
         "org.freedesktop.impl.portal.Screenshot",
