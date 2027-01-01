@@ -115,9 +115,9 @@ input is pinned.
   and never fetched. The remote comes before Flathub, so whoever has that key
   can replace the runtime of every app. The runtimes are Flathub's builds, with
   Flathub's signature checked in CI, and the additions named there. They can
-  replace derisk as well, whose session, lock screen and login screen LosOS
-  starts from it [without a sandbox](derisk-from-flatpak.md), so the key gives
-  what the image's key gives: the rights of whoever signs in.
+  replace derisk as well, whose session, lock screen, login screen and display
+  manager LosOS starts from it [without a sandbox](derisk-from-flatpak.md), so
+  the key gives what the image's key gives: root.
 - [The LosOS app](losos-boxes.md#the-losos-app), from the LosOS project's own
   Flatpak remote at `losos.dasmat.us`. Its repo file, with the signing key
   every install is checked against (fingerprint

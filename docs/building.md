@@ -158,6 +158,8 @@ cuts out some members with the packages of `Cargo.lock` that they reach:
   `losos-workspace.member`. The Windows-only programs (the Windows installer,
   `windows-app-server`) are built from the same part by nixpkgs'
   cross-compiling `buildRustPackage`.
+- `nixos/pkgs/lososd-plugins.nix` takes [the plugins](lososd-plugins.md) in
+  `plugins/` and builds them as WebAssembly.
 - `nixos/pkgs/danube-source.nix` takes Danube's crates, which its machine
   compiles from the CD ([Danube](danube.md)) with `--profile danube`.
 
