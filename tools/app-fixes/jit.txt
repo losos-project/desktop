@@ -16,9 +16,15 @@ Decide for each app whether it needs that memory for what people use it for:
 - It does if it can't start without, or if its main use fails or is far too
   slow. .NET, Mono and Wine can't do without. Most emulators of consoles from
   about 1994 on translate code.
-- It doesn't if it only interprets, as emulators of older consoles do, if it
-  changes to an interpreter by itself and stays usable, or if the engine is for
-  something at the side, such as a downloader's helper.
+- It doesn't if it only interprets, as emulators of older consoles and of some
+  arcade boards do, whatever their year. Nor if its translator is off until
+  someone switches it on, as in melonDS, if it changes to an interpreter by
+  itself and stays usable, or if the engine is for something at the side, such
+  as a downloader's helper.
+
+You judge from memory, and a guess reads like a fact. Name the console or board
+that the app's line below names, not one that you remember. Write a file only if
+you can name the translator or the processor that it translates.
 
 Write a file nixos/flatpak-exceptions/flathub/<app ID> for each app that does:
 
@@ -28,7 +34,7 @@ features=jit;
 
 If the app has a file there, add to it. Change nothing else, and write no file
 for the others. If you are not sure about an app, leave it out: an exception
-takes protection from it, and people can switch it on in Settings. Say in your
+takes protection from it, and people can allow it with `flatpak override`. Say in your
 answer, in one line for each app, what you decided and why.
 
 You have no network and no Nix, so you cannot open an app. A person reads your

@@ -1,0 +1,3 @@
+# Its cores recompile game code with a JIT; games crawl or fail without it.
+[Context]
+features=jit;

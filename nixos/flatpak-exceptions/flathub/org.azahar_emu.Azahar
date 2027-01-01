@@ -1,0 +1,3 @@
+# Recompiles the 3DS's ARM11 CPU with a JIT; games crawl without it.
+[Context]
+features=jit;

@@ -1,0 +1,3 @@
+# Recompiles the GameCube's and Wii's PowerPC CPU with a JIT; games fail or crawl without it.
+[Context]
+features=jit;

@@ -1,0 +1,3 @@
+# Recompiles the Switch's ARM64 CPU with a JIT; games fail or crawl without it.
+[Context]
+features=jit;

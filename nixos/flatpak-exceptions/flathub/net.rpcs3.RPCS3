@@ -1,0 +1,3 @@
+# Recompiles the PS3's Cell CPU with a JIT; games fail or crawl without it.
+[Context]
+features=jit;
