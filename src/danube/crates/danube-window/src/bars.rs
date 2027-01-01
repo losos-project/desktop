@@ -4,7 +4,7 @@
 use gpui::{px, ClickEvent, Context, IntoElement, ParentElement, Styled};
 use losos_words::t;
 use mcsapi_components_gpui::{
-    Alert, Button, ButtonSize, ButtonVariant, Checkbox, Input, ScrollArea, Tokens,
+    Alert, Button, ButtonSize, ButtonVariant, Input, ScrollArea, Switch, Tokens,
 };
 
 use super::BrowserWindow;
@@ -60,6 +60,7 @@ impl BrowserWindow {
         let remember = cx.entity().downgrade();
         Bar::frame("permission", t).child(alert).child(
             Bar::row("permission-answers")
+                .text_sm()
                 .child(
                     Button::new(t!("Allow"))
                         .id("allow")
@@ -74,7 +75,7 @@ impl BrowserWindow {
                         .on_click(Self::answer(id, false, cx)),
                 )
                 .child(
-                    Checkbox::new("remember", self.remember)
+                    Switch::new("remember", self.remember)
                         .label(t!("Remember for this site"))
                         .on_change(move |on, _, cx| {
                             let _ = remember.update(cx, |this, cx| {

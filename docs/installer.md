@@ -208,7 +208,7 @@ not either.
 
 ## Installing onto several disks
 
-The Disk page has a box to tick on every row, and an install onto several
+The Disk page has a switch on every row, and an install onto several
 disks makes one system across them: the system on one, and
 [`/home` over all of them](layout.md#more-than-one-disk). The page says
 that the system needs all of them to start, and that everyone's files are
@@ -353,12 +353,12 @@ Without a PIN, root is plain ext4. A person's home is encrypted by
 systemd-homed, but `/var` is not, and the machines' disks live in it, so a
 stolen PC gives up every machine's disk and the journal. A PC with a TPM 2.0
 that starts from UEFI is offered more: the installer's PIN page, after the
-disk, has a box to encrypt the system's data and ask for a PIN at every
-start. It is off unless ticked. A legacy BIOS PC, or one without a TPM, is
-not offered it, because its boot measures nothing the TPM could unlock
+disk, has a switch to encrypt the system's data and ask for a PIN at every
+start. It is off at first. A legacy BIOS PC, or one without a TPM, is not
+offered it, because its boot measures nothing the TPM could unlock
 against; the backend's `hello` says `"encryption": true` only where it can.
 
-With the box ticked, the PIN goes in the install request, never on a
+With the switch on, the PIN goes in the install request, never on a
 command line, and the install gets one more step after the download. The
 scratch partition is gone by then, so the installer makes root, `/home` and
 swap itself, from `disk.nix`'s own definitions plus one drop-in,
@@ -374,7 +374,7 @@ dm-crypt in the initrd for that, since no `fileSystems` entry names root.
 
 > [!IMPORTANT]
 > The installer shows the recovery key once, with a QR code, and the
-> Restart button waits until the box saying it was kept is ticked. A
+> Restart button waits until the switch that says it was kept is on. A
 > forgotten PIN with no key is a lost root: `/var`, the machines and
 > everything else on it.
 

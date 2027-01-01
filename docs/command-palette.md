@@ -68,7 +68,7 @@ the assistant understands and no entry title contains all its words, the
 assistant row comes first.
 
 A request opens the palette's conversation view: what you asked, each planned
-step with its progress (✔ done, ⟳ waiting for a launched app's window, ✖ failed
+step with its progress (● done, ⟳ waiting for a launched app's window, ✖ failed
 and why), and the outcome. Keep typing to follow up; Backspace on an empty field
 returns to search, `?` opens the conversation directly, and "New" starts over.
 Requests from external agents (`ask` and `dispatch` over the agent protocol)
