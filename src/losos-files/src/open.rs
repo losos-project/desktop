@@ -27,9 +27,10 @@ impl Opening {
         let state = |drive: &Drive| Record::of(drive.device()).ok()?.read();
         let own: Vec<State> = all.iter().filter_map(state).collect();
         let is_own = |stick: &Listed| own.iter().any(|one| one.plug().serial() == stick.serial());
-        let sticks = Self::locked().filter(|stick| !is_own(stick));
-        let sticks: Vec<Drive> = sticks.map(|stick| stick.drive()).collect();
-        let closed = |drive: &Drive| Record::of(drive.device()).is_ok_and(|r| !r.is_open());
+        let listed = FilesMachine.listed().unwrap_or_default();
+        let sticks = listed.iter().filter(|one| one.is_locked() && !is_own(one));
+        let sticks: Vec<Drive> = sticks.map(Listed::drive).collect();
+        let closed = |drive: &Drive| Record::of(drive.device()).is_ok_and(|r| !r.is_open(&listed));
         Ok(all.into_iter().filter(closed).chain(sticks).collect())
     }
 

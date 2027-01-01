@@ -98,6 +98,8 @@
         assert host.succeed(f"readlink /sys/bus/pci/devices/{given[0]}/driver").strip().endswith("/vfio-pci")
         host.fail("ls -d /sys/class/net/*/device")
         host.wait_until_succeeds("ping -c1 -W2 10.139.0.1", timeout=1800)
+        # It answers a ping before its NetworkManager can be asked.
+        host.wait_until_succeeds("su -l alice -c 'nmcli -t -f STATE general'", timeout=900)
         wait_for_cards(1)
         assert host.succeed("nmcli -t -f STATE general").strip() == "connected"
         host.wait_until_succeeds("curl -fsS --max-time 10 http://web.lan/ | grep -q 'hello from the LAN'", timeout=300)

@@ -74,6 +74,13 @@
   # has.
   systemd.services.polkit.environment.LD_LIBRARY_PATH = config.system.nssModules.path;
 
+  # nsncd asks for computers' names too. Without a network each of those takes
+  # a worker until resolved gives up, and with its 8 all taken for 10 seconds
+  # nsncd stops, for as long as their lookups last: no person is known then,
+  # so nobody can sign in, and first-boot setup hangs. A worker is a thread
+  # that waits, so there can be many.
+  systemd.services.nscd.environment.NSNCD_WORKER_COUNT = "256";
+
   # No root password and no root login. Administration is `losos-system`, which
   # asks polkit, which asks a wheel member to authenticate as themselves
   # (system-control.nix names them; they are not in /etc/group).

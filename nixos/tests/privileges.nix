@@ -67,8 +67,10 @@
       assert status == 2, status
       # Homed users are not in /etc/group, so unix-group:wheel would name
       # nobody and the dialog would ask for root. The admin rule names her.
-      rules = machine.succeed("cat /etc/polkit-1/rules.d/10-nixos.rules")
-      assert 'return ["unix-user:" + subject.user]' in rules, rules
+      # polkit takes the first rule's answer, so it is before NixOS's own.
+      rules = machine.succeed("grep -l addAdminRule /etc/polkit-1/rules.d/*").split()
+      assert rules[0].endswith("/05-losos-administrators.rules"), rules
+      machine.succeed(f"grep -qF '[\"unix-user:\" + subject.user]' {rules[0]}")
       machine.succeed("id -nG alice | grep -qw wheel")
       # pkexec, systemd's other services and udisks on the system's own
       # disks would be ways around all of it (admin-call.nix has every one).

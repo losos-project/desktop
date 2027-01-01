@@ -5,8 +5,9 @@
 #   tools/agent/run REPOSITORY TASK OUT
 #
 # REPOSITORY is a checkout without credentials, TASK a file of `agent-guard
-# task`. OUT gets `patch`, `answer.txt`, `model` and the agent's log. Exits 1
-# when no model answered, and 4 when one would have but for a usage limit.
+# task`. OUT gets `patch`, `answer.txt`, `model`, in `worked` the models that got
+# only part of the way, and the agent's log. Exits 1 when no model answered, and
+# 4 when one would have but for a usage limit.
 #
 # The agent is OpenCode's own program, the only one that may use OpenCode's
 # free models. When one refuses, the next goes on from where it stopped.
@@ -14,13 +15,11 @@
 # The agent runs in a container that has its copy and nothing else: no key, no
 # token, no privileges, and a network that leads to `relay` alone. Relay is a
 # second container, which has the key and passes on questions to the
-# model (Caddyfile).
+# model (Caddyfile). The key is a token that `sign-in` gets.
 #
 # In a job that is itself in a container, these two are beside that one: they
 # are made with the runner's Docker, so what they get has to be below a folder
 # that the job shares with the runner.
-#
-# The key is a token that `sign-in` gets.
 #
 # - AGENT_OWN_MODEL is a folder for a model that runs here. It is asked when the
 #   others gave no answer, or left the file AGENT_DONE missing, and fetched for
@@ -159,6 +158,7 @@ try() {
   if jq -se 'any(.[]; .status == 429)' "$out/error" > /dev/null; then limited=yes; fi
   cat "$out/error" >> "$out/agent.log"
   if grep -q '"type":"tool_use"' "$out/events.ndjson"; then
+    echo "${1#*/}" >> "$out/worked"
     went_on=yes text='Another model was at work on this task and had to stop. Go on from there.'
   elif [ "$text" = "$(cat "$task")" ]; then
     text='Do this task now, from the start.'

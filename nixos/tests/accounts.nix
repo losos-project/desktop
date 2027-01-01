@@ -1,7 +1,8 @@
 # losos-account (accounts.nix, docs/users.md), run through losos-admin-call:
 # alice, an administrator, adds someone from a name, a password and a role,
 # renames them and changes their role, and homed keeps the account. bob, whom
-# polkit does not allow, adds nobody.
+# polkit does not allow, adds nobody. And an account is found while many
+# programs wait for a name server that does not answer.
 {
   name = "losos-desktop-accounts";
 
@@ -9,10 +10,17 @@
   node.pkgsReadOnly = false;
 
   nodes.machine =
-    { lib, ... }:
+    { lib, pkgs, ... }:
     {
       imports = [ ../modules/accounts.nix ];
       nixpkgs.overlays = [ (import ../pkgs) ];
+
+      # A name server that takes every question and answers none.
+      systemd.services.silent-dns.script = ''
+        printf 'nameserver 127.0.0.9\noptions timeout:30\n' > /run/silent.conf
+        ${lib.getExe' pkgs.util-linux "mount"} --bind /run/silent.conf "$(realpath /etc/resolv.conf)"
+        exec ${lib.getExe pkgs.socat} -u UDP4-RECV:53,bind=127.0.0.9 OPEN:/dev/null
+      '';
 
       # A LUKS home takes a guest without KVM longer than homectl waits.
       services.homed.settings.Home.DefaultStorage = lib.mkForce "directory";
@@ -68,6 +76,17 @@
         assert "wheel" in machine.succeed("id -nG carol").split()
         machine.succeed(account("standard carol"))
         assert "wheel" not in machine.succeed("id -nG carol").split()
+
+    with subtest("people are found while names of computers are not"):
+        machine.succeed("systemctl start silent-dns.service")
+        machine.wait_until_succeeds("ss -lun | grep -q 127.0.0.9:53")
+        for n in range(20):
+            machine.succeed(f"systemd-run --quiet getent ahosts host{n}.example.org")
+        # nsncd stops once it has had no worker to spare for 10 seconds.
+        machine.sleep(15)
+        machine.wait_until_succeeds("getent passwd carol", timeout=20)
+        journal = machine.succeed("journalctl -b --no-pager -o cat -u nscd")
+        assert "timed out waiting for an available worker" not in journal, journal
 
     with subtest("the journal says who asked, and never the password"):
         journal = machine.succeed("journalctl -b --no-pager -o cat -u 'losos-admin-call-losos-account@*'")
