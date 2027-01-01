@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Open the pull requests again that GitHub closed when their branch moved.
+#
+#   tools/history-scrub/check-pulls OPEN
+#
+# OPEN is GitHub's list of them from before. GitHub refuses to open one whose
+# branch was pushed with force, so then the same comes as a new one.
+set -euo pipefail
+
+jq -c '.[] | select(.head.repo.full_name == env.GH_REPO)' "$1" | while read -r pull; do
+  number=$(jq -r .number <<< "$pull")
+  state=$(gh api "repos/$GH_REPO/pulls/$number" --jq 'if .merged_at then "merged" else .state end')
+  [ "$state" = closed ] || continue
+  if gh api -X PATCH "repos/$GH_REPO/pulls/$number" -f state=open > /dev/null 2>&1; then
+    echo "#$number is open again"
+    continue
+  fi
+  new=$(jq '{title, body, draft, head: .head.ref, base: .base.ref}' <<< "$pull" |
+    gh api "repos/$GH_REPO/pulls" --input - --jq .number)
+  echo "::notice::$GH_REPO: #$number goes on as #$new"
+done
