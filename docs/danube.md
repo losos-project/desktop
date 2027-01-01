@@ -64,6 +64,10 @@ builds the browser in the machine, which takes several minutes; a too-early
 open says Danube could not start, and opening it again after a few minutes
 works ([The Danube machine](hypervisor.md#the-danube-machine)).
 
+The computer's **handbook** entry opens this documentation in Danube. The
+machine has no files of the computer, so the
+[machine's disc](hypervisor.md#the-handbook) carries the pages.
+
 ![Danube's main thread runs WebKit under GLib's loop and its window thread runs GPUI; two bounded channels carry commands one way and events and frames the other; each web process has its own sandbox; tabs and menus go to derisk over the agent socket and picked commands come back](images/danube.svg)
 
 ## The window
@@ -460,16 +464,18 @@ Started outside the sandbox, `danube` builds a container and runs itself again
 inside it. The container has:
 
 - Its own user, mount, PID, IPC and UTS namespaces.
-- The Nix store, `/etc`, the GPU driver and sysfs read-only, and `/dev/dri`.
+- The Nix store, `/usr` (Arch's programs are there, in the Danube machine),
+  `/etc`, the GPU driver and sysfs read-only, and `/dev/dri`.
 - An empty home where only `~/.local/share/danube`, `~/.cache/danube`,
   `~/.config/danube` and `~/Downloads` are writable, with your fonts, icons and
   derisk settings visible read-only where they exist.
 - An empty runtime directory with only the Wayland, PipeWire and PulseAudio
-  sockets, derisk's directory, the document portal's view as `doc`, and the
+  sockets, the accessibility bus, which WebKit hands on to each page's sandbox,
+  derisk's directory, the document portal's view as `doc`, and the
   launcher's socket for [security keys](#security-keys).
 - The session bus through xdg-dbus-proxy, which passes only the desktop
   portals, notifications and the accessibility bus. The proxy runs in its own
-  small sandbox with the Nix store, `/etc`, the runtime directory and the
+  small sandbox with the Nix store, `/usr`, `/etc`, the runtime directory and the
   `/.flatpak-info` that identifies Danube to the portals
   ([Uploading files](#uploading-files)).
 
