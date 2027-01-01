@@ -138,7 +138,11 @@ cuts out some members with the packages of `Cargo.lock` that they reach:
   first, then each program on top of them, so `nix build .#losos-netd` does not
   compile tokio again. The dependencies are compiled with `-p` for one program
   after another, because Cargo picks their features from the packages it is
-  given; a build of the whole part at once would match none of them. A new
+  given; a build of the whole part at once would match none of them. Each
+  program's source is its own crate and the members it names with `path`
+  ([`workspace-source.nix`](https://github.com/losos-project/desktop/blob/main/nixos/pkgs/workspace-source.nix));
+  the other members are there as manifests with empty targets. A change to one
+  program therefore rebuilds it and what uses it, and no other program. A new
   program goes into `members` and gets a recipe that calls
   `losos-workspace.member`. The Windows-only programs (the Windows installer,
   `windows-app-server`) are built from the same part by nixpkgs'
