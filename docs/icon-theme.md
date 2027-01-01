@@ -14,7 +14,8 @@ reads, in `src/theme.rs`:
 - **GTK 3 and 4** read `gtk-icon-theme-name` from `settings.ini` on the XDG
   config path, which derisk publishes, but prefer GSettings'
   `org.gnome.desktop.interface icon-theme` whenever the GNOME schemas are
-  installed, as they are for any app nixpkgs wraps. So derisk also writes
+  installed, as they are for any app nixpkgs wraps, and GTK 4 asks the settings
+  portal, which answers from there. So derisk also writes
   that key with `dconf`, which `programs.dconf` in
   `nixos/modules/desktop-services.nix` provides. Without it GSettings answers with its
   default, Adwaita, and GTK apps used to ignore derisk's theme. Running apps

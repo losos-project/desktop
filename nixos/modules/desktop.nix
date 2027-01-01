@@ -70,6 +70,9 @@
     pkgs.papirus-icon-theme
     # The cursor theme, with the middle-finger hand on hover (below).
     pkgs.losos-phinger-cursors
+    # What derisk's themes for GTK and Qt apps are drawn with (docs/themes.md).
+    pkgs.adw-gtk3
+    pkgs.losos-kvantum
     # derisk starts it to learn when nobody uses the session (above).
     pkgs.swayidle
   ];
