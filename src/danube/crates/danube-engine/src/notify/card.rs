@@ -3,6 +3,7 @@
 use crate::emit;
 use danube_shared::Event;
 use danube_webkit::Var;
+use losos_words::t;
 
 /// What one notification says.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,7 +32,7 @@ pub(super) fn notify_args(replaces: u32, card: &Card) -> Var {
         // after Cancel is pressed, until the card saying it was cancelled
         // replaces it.
         hints.push(("resident".into(), Var::Bool(true)));
-        (vec!["cancel".to_owned(), "Cancel".to_owned()], 0)
+        (vec!["cancel".to_owned(), t!("Cancel").to_owned()], 0)
     } else {
         // The server's own timeout for the last card.
         (Vec::new(), -1)

@@ -47,11 +47,17 @@ impl Notifier {
         let args = notify_args(note.id, &card);
         bus.call(SERVER, PATH, SERVER, "Notify", &args, move |reply| {
             let Some(me) = me.upgrade() else { return };
-            let Ok(mut me) = me.try_borrow_mut() else { return };
-            me.answered(download, reply.map(|args| match args.first() {
-                Some(Arg::U32(id)) => *id,
-                _ => 0,
-            }), &card);
+            let Ok(mut me) = me.try_borrow_mut() else {
+                return;
+            };
+            me.answered(
+                download,
+                reply.map(|args| match args.first() {
+                    Some(Arg::U32(id)) => *id,
+                    _ => 0,
+                }),
+                &card,
+            );
         });
     }
 
@@ -67,7 +73,9 @@ impl Notifier {
             }
         };
         self.served = Some(true);
-        let Some(note) = self.notes.get_mut(&download) else { return };
+        let Some(note) = self.notes.get_mut(&download) else {
+            return;
+        };
         note.id = id;
         note.in_flight = false;
         let due = note.sent.is_none_or(|t| t.elapsed() >= EVERY);

@@ -23,7 +23,9 @@ homed's console wizard asks for the user instead. homed's own first-boot unit
 stays for `home.create.*` credentials, without its prompt.
 
 The language list is the thirty-odd locales built into the archive that derisk
-has names for, and `i18n.imperativeLocale` lets localed's choice stick. The
+has names for, and `i18n.imperativeLocale` lets localed's choice stick. The pages
+are in a language as soon as you pick it, as far as derisk is
+[translated](translations.md). The
 on-screen keyboard is a button in the corner.
 
 The pages, and the installer's, are open water with a salmon that swims on as

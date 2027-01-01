@@ -1,10 +1,12 @@
 //! How far a download is, in a person's words: sizes, speeds and percent.
 
+use losos_words::t;
+
 /// `n` bytes for a person: "812 kB", "12.4 MB", "1.07 GB", in the decimal
 /// units browsers and file managers use.
 fn size(n: u64) -> String {
     let (one, unit) = match n {
-        0..1_000 => return format!("{n} bytes"),
+        0..1_000 => return t!("%{count} bytes", count = n),
         1_000..1_000_000 => (1_000, "kB"),
         1_000_000..1_000_000_000 => (1_000_000, "MB"),
         1_000_000_000..1_000_000_000_000 => (1_000_000_000, "GB"),
@@ -29,15 +31,19 @@ fn rounded(n: u64, step: u64) -> u64 {
 /// connections (aria2's; WebKit's own transfer says none).
 pub fn progress_body(received: u64, total: Option<u64>, speed: Option<u64>, connections: Option<u32>) -> String {
     let mut parts = vec![match total {
-        Some(total) => format!("{} of {}", size(received), size(total)),
+        Some(total) => t!(
+            "%{have} of %{whole}",
+            have = size(received),
+            whole = size(total)
+        ),
         None => size(received),
     }];
     if let Some(speed) = speed.filter(|&s| s > 0) {
-        parts.push(format!("{}/s", size(speed)));
+        parts.push(t!("%{size}/s", size = size(speed)));
     }
     match connections {
-        Some(1) => parts.push("1 connection".into()),
-        Some(n) if n > 1 => parts.push(format!("{n} connections")),
+        Some(1) => parts.push(t!("1 connection").into()),
+        Some(n) if n > 1 => parts.push(t!("%{count} connections", count = n)),
         _ => {}
     }
     parts.join(" · ")

@@ -94,6 +94,7 @@ fn stopped(stop: &Stop, for_: Duration) -> bool {
 }
 
 fn run(args: Args) -> Result<ExitCode, Error> {
+    losos_words::Words::speak_environment();
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("danube"));
     if args.watch {
         captive::watch(&exe);

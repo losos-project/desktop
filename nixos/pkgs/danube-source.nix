@@ -4,7 +4,9 @@
 # (../modules/danube-machine-cd.nix) and by danube.nix.
 { lib, runCommand }:
 let
-  part = import ./workspace-part.nix { inherit lib runCommand; } (lib.hasPrefix "src/danube/");
+  part = import ./workspace-part.nix { inherit lib runCommand; } (
+    path: lib.hasPrefix "src/danube/" path || path == "src/losos-words"
+  );
 in
 {
   inherit (part) src;

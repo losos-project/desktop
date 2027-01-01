@@ -2,6 +2,7 @@
 //! key's touch or PIN.
 
 use gpui::{px, ClickEvent, Context, IntoElement, ParentElement, Styled};
+use losos_words::t;
 use mcsapi_components_gpui::{
     Alert, Button, ButtonSize, ButtonVariant, Checkbox, Input, ScrollArea, Tokens,
 };
@@ -36,7 +37,7 @@ impl Bar {
     /// The asking host, or "This page" for one that has none.
     fn host(host: &str) -> &str {
         if host.is_empty() {
-            "This page"
+            t!("This page")
         } else {
             host
         }
@@ -52,21 +53,21 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let host = Bar::host(&ask.host);
-        let alert = Alert::new(format!("{host} wants to {}", ask.kind.describe())).description(
-            "Nothing is shared unless you allow it. A remembered answer is kept in ~/.config/danube/permissions.",
-        );
+        let alert = Alert::new(ask.kind.asked_by(host)).description(t!(
+            "Nothing is shared unless you allow it. A remembered answer is kept in ~/.config/danube/permissions."
+        ));
         let id = ask.id;
         let remember = cx.entity().downgrade();
         Bar::frame("permission", t).child(alert).child(
             Bar::row("permission-answers")
                 .child(
-                    Button::new("Allow")
+                    Button::new(t!("Allow"))
                         .id("allow")
                         .size(ButtonSize::Sm)
                         .on_click(Self::answer(id, true, cx)),
                 )
                 .child(
-                    Button::new("Deny")
+                    Button::new(t!("Deny"))
                         .id("deny")
                         .variant(ButtonVariant::Outline)
                         .size(ButtonSize::Sm)
@@ -74,7 +75,7 @@ impl BrowserWindow {
                 )
                 .child(
                     Checkbox::new("remember", self.remember)
-                        .label("Remember for this site")
+                        .label(t!("Remember for this site"))
                         .on_change(move |on, _, cx| {
                             let _ = remember.update(cx, |this, cx| {
                                 this.remember = *on;
@@ -104,29 +105,28 @@ impl BrowserWindow {
         t: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let title = format!(
-            "{} wants you to {}",
-            Bar::host(&ask.host),
-            ask.op.describe()
-        );
+        let title = ask.op.asked_by(Bar::host(&ask.host));
         let (alert, pin) = match ask.status {
             Status::Touch => (
                 Alert::new(title).description(
-                    "Touch your security key. With more than one plugged in, touch the one you mean.",
+                    t!("Touch your security key. With more than one plugged in, touch the one you mean."),
                 ),
                 false,
             ),
             Status::Pin { retries, wrong } => {
+                let mut said = if wrong {
+                    t!("That PIN was wrong.").to_owned()
+                } else {
+                    t!("Type your security key's PIN.").to_owned()
+                };
                 let left = match retries {
-                    Some(1) => " One try is left before the key locks.".to_owned(),
-                    Some(n) => format!(" {n} tries are left."),
+                    Some(1) => t!("One try is left before the key locks.").to_owned(),
+                    Some(count) => t!("%{count} tries are left.", count),
                     None => String::new(),
                 };
-                let said = if wrong {
-                    format!("That PIN was wrong.{left}")
-                } else {
-                    format!("Type your security key's PIN.{left}")
-                };
+                if !left.is_empty() {
+                    said = format!("{said} {left}");
+                }
                 (Alert::new(title).description(said), true)
             }
         };
@@ -134,13 +134,13 @@ impl BrowserWindow {
         let mut row = Bar::row("security-key-answers");
         if pin {
             row = row.child(Input::new(&self.key_pin).width(160.0)).child(
-                Button::new("Unlock")
+                Button::new(t!("Unlock"))
                     .id("unlock")
                     .size(ButtonSize::Sm)
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.submit_pin(cx))),
             );
         }
-        let cancel = Button::new("Cancel")
+        let cancel = Button::new(t!("Cancel"))
             .id("cancel")
             .variant(ButtonVariant::Outline)
             .size(ButtonSize::Sm)

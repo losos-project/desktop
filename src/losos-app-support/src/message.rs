@@ -2,6 +2,8 @@
 //! until the guest's screen is up: `<p class="loading">Downloading Windows
 //! 11 (45.5%)</p>` in `/run/shm/msg.html`.
 
+use losos_words::t;
+
 /// One such message.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Message {
@@ -28,6 +30,15 @@ impl Message {
                 text: text.to_owned(),
                 percent: None,
             },
+        }
+    }
+
+    /// The words for the person: in their language where they are ours, and
+    /// as dockur has them otherwise.
+    pub fn said(&self) -> String {
+        match self.text.as_str() {
+            "Starting the virtual machine" => t!("Starting the virtual machine").to_owned(),
+            dockurs => dockurs.to_owned(),
         }
     }
 

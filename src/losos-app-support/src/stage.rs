@@ -1,5 +1,7 @@
 //! The steps of a setup, in order.
 
+use losos_words::t;
+
 use crate::guest::Guest;
 
 /// Where a setup is.
@@ -32,10 +34,10 @@ impl Stage {
         Self::ALL
             .iter()
             .map(|stage| match stage {
-                Self::Machine => "Get the virtual machine".to_owned(),
-                Self::Download => format!("Download {name}"),
-                Self::Prepare => "Prepare the installer".to_owned(),
-                Self::Install => format!("Install {name}"),
+                Self::Machine => t!("Get the virtual machine").to_owned(),
+                Self::Download => t!("Download %{name}", name),
+                Self::Prepare => t!("Prepare the installer").to_owned(),
+                Self::Install => t!("Install %{name}", name),
             })
             .collect()
     }

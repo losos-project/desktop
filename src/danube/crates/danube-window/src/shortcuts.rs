@@ -1,6 +1,7 @@
 //! Browser shortcuts, taken before the page sees the keys.
 
 use gpui::{App, Context, Focusable as _, Keystroke, Window};
+use losos_words::t;
 
 use super::chord::Chord;
 use super::BrowserWindow;
@@ -109,9 +110,9 @@ impl BrowserWindow {
             let marked = self.state.bookmarks.iter().any(|b| b.uri == tab.uri);
             self.send(Command::Bookmark(id));
             let said = if marked {
-                "Bookmark removed"
+                t!("Bookmark removed")
             } else {
-                "Bookmarked"
+                t!("Bookmarked")
             };
             mcsapi_components_gpui::toast(cx, said, Some(tab.label().into()));
         } else if key(true, false, false, "r") || key(false, false, false, "f5") {

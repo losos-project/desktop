@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::thread;
 
 use losos_asking::Asker;
+use losos_words::t;
 use miette::{Context, IntoDiagnostic, Result};
 use zbus::blocking::Connection;
 
@@ -135,13 +136,15 @@ impl Host {
         let program = self.config.programs().get(request.name());
         let verdict = program.map_or(Verdict::Refused, |p| p.verdict(request.words()));
         let (Some(program), Verdict::Runs | Verdict::Asks) = (program, verdict) else {
-            let why = "this does not run from the terminal's container. Ctrl+Alt+F3 has a \
-                       shell outside of it";
+            let why = t!(
+                "this does not run from the terminal's container. Ctrl+Alt+F3 has a \
+                 shell outside of it"
+            );
             return Ok(Reply::Refused(why.to_owned()));
         };
         let waits = Waits::of(caller)?;
         if verdict == Verdict::Asks && !self.ask(&request, &waits)? {
-            return Ok(Reply::Refused("you did not allow it".to_owned()));
+            return Ok(Reply::Refused(t!("you did not allow it").to_owned()));
         }
         tracing::info!(command = %Asked::new(&request), "runs for the terminal");
         let folder = self.home.outside(request.folder());

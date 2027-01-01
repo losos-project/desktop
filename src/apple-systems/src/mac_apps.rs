@@ -7,6 +7,8 @@ use std::{
     process::Command,
 };
 
+use losos_words::t;
+
 use crate::places::Places;
 
 /// The Downloads of the account that `fwprep` makes.
@@ -25,7 +27,7 @@ impl MacApps {
 
     /// Puts the apps in the `.dmg` at `file` into a folder of its name.
     pub fn install(&self, file: &Path) -> Result<(), String> {
-        let name = file.file_name().ok_or("that is not a file")?;
+        let name = file.file_name().ok_or(t!("that is not a file"))?;
         let inside = self.downloads()?.join(name);
         let failed = |error: io::Error| format!("{}: {error}", file.display());
         // Whatever has this name there already stays as it is.
@@ -56,22 +58,22 @@ impl MacApps {
         let folder = self.root.join("Users/darwin/Downloads");
         let real = fs::canonicalize(&self.root)
             .and_then(|root| Ok((root, fs::canonicalize(&folder)?)))
-            .map_err(|_| "macOS is not set up".to_owned())?;
+            .map_err(|_| t!("macOS is not set up").to_owned())?;
         if real.1 == real.0.join("Users/darwin/Downloads") {
             Ok(real.1)
         } else {
-            Err("the Downloads folder in macOS is a link".to_owned())
+            Err(t!("the Downloads folder in macOS is a link").to_owned())
         }
     }
 
     /// Why there are no apps, from the first line that `fwprep` says.
     fn reason(said: &[u8]) -> &'static str {
         match said.split(|byte| *byte == b'\n').next().unwrap_or_default() {
-            b"dmg exists" => "Downloads in macOS has a folder of that name already",
-            b"dmg unsupported" => "that kind of disk image can't be opened",
-            b"dmg empty" => "there is no app in that disk image",
-            b"dmg space" => "the disk is full",
-            _ => "that is not a disk image with apps",
+            b"dmg exists" => t!("Downloads in macOS has a folder of that name already"),
+            b"dmg unsupported" => t!("that kind of disk image can't be opened"),
+            b"dmg empty" => t!("there is no app in that disk image"),
+            b"dmg space" => t!("the disk is full"),
+            _ => t!("that is not a disk image with apps"),
         }
     }
 }

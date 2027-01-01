@@ -10,6 +10,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use losos_words::t;
+
 use crate::system::System;
 
 /// The connection of one system.
@@ -32,7 +34,7 @@ impl Link {
             .stdout(io::stderr())
             .status();
         if !started.is_ok_and(|status| status.success()) {
-            return format!("{} did not start", self.0.name());
+            return t!("%{name} did not start", name = self.0.name());
         }
         let why = Command::new(&command).arg("files").exec();
         format!("{command}: {why}")

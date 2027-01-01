@@ -3,6 +3,7 @@
 use std::{fs, io::ErrorKind};
 
 use losos_asking::{AppId, Installations, KeyFile, Question};
+use losos_words::t;
 use zbus::{
     blocking::{Connection, fdo::DBusProxy},
     names::UniqueName,
@@ -47,7 +48,7 @@ impl Origin {
         };
         let id = app.as_str();
         let name = installed.name(app).unwrap_or_else(|| id.to_owned());
-        question.from_app(id, format!("{name} ({id}) asks for this."))
+        question.from_app(id, t!("%{name} (%{id}) asks for this.", name, id))
     }
 }
 

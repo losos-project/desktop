@@ -2,6 +2,8 @@
 
 use std::net::IpAddr;
 
+use losos_words::t;
+
 use crate::{guest::Guest, tool::Tool};
 
 /// The screen of a guest. Its port is published nowhere: VNC asks for no
@@ -27,7 +29,7 @@ impl Screen {
         let address = Tool::new("podman", ["inspect", "--format", each, "--", name])
             .read()
             .and_then(|said| Self::first(&said))
-            .ok_or_else(|| format!("{name} is not running"))?;
+            .ok_or_else(|| t!("%{name} is not running", name))?;
         let inside = [
             "unshare",
             "--rootless-netns",

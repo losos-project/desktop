@@ -6,6 +6,7 @@ use gpui::{
     div, px, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement, Styled,
     Subscription, Window,
 };
+use losos_words::t;
 use mcsapi_components_gpui::{
     Button, ButtonSize, ButtonVariant, Input, ScrollArea, TextInput, Tokens,
 };
@@ -28,7 +29,7 @@ impl BrowserWindow {
     /// Opens the find bar, or puts the keyboard back in its field.
     pub fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.find.is_none() {
-            let input = cx.new(|cx| TextInput::new(cx).placeholder("Find in page"));
+            let input = cx.new(|cx| TextInput::new(cx).placeholder(t!("Find in page")));
             let edits = cx.observe(&input, |this, _, cx| this.sync_find(cx));
             self.find = Some(FindBar {
                 input,
@@ -106,9 +107,9 @@ impl BrowserWindow {
     fn found_label(&self, tab: &Tab, empty: bool) -> String {
         match self.state.found {
             _ if empty => String::new(),
-            Some((id, Some(1))) if id == tab.id => "1 match".into(),
-            Some((id, Some(n))) if id == tab.id => format!("{n} matches"),
-            Some((id, None)) if id == tab.id => "No matches".into(),
+            Some((id, Some(1))) if id == tab.id => t!("1 match").into(),
+            Some((id, Some(n))) if id == tab.id => t!("%{count} matches", count = n),
+            Some((id, None)) if id == tab.id => t!("No matches").into(),
             _ => String::new(),
         }
     }
@@ -142,14 +143,14 @@ impl BrowserWindow {
                     .text_color(t.muted_foreground)
                     .child(self.found_label(tab, empty)),
             )
-            .child(small("find-previous", "Previous").on_click(cx.listener(
+            .child(small("find-previous", t!("Previous")).on_click(cx.listener(
                 move |this, _: &ClickEvent, _, _| this.send(Command::FindAgain(id, false)),
             )))
-            .child(small("find-next", "Next").on_click(cx.listener(
+            .child(small("find-next", t!("Next")).on_click(cx.listener(
                 move |this, _: &ClickEvent, _, _| this.send(Command::FindAgain(id, true)),
             )))
             .child(
-                Button::new("Close")
+                Button::new(t!("Close"))
                     .id("find-close")
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Sm)

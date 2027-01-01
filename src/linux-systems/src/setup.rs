@@ -4,6 +4,7 @@
 use std::{fs, time::Duration};
 
 use app_support_common::{range::Remote, size::Size, tool::Tool};
+use losos_words::t;
 
 use crate::{act::Act, image::Image, places::Places, system::System, unit::Unit};
 
@@ -23,10 +24,13 @@ impl Setup {
         let name = self.0.name();
         let done = self.steps(&places);
         match &done {
-            Ok(()) => Act::tell(&format!("{name} is ready"), "Its apps are in the app grid."),
+            Ok(()) => Act::tell(
+                &t!("%{name} is ready", name),
+                t!("Its apps are in the app grid."),
+            ),
             Err(why) => {
                 places.give_up(why);
-                Act::tell(&format!("{name} could not be set up"), why);
+                Act::tell(&t!("%{name} could not be set up", name), why);
             }
         }
         done
@@ -59,11 +63,11 @@ impl Setup {
         let free = table.and_then(|table| table.lines().nth(1)?.trim().parse::<u64>().ok());
         let left = Self::needed().saturating_sub(places.downloaded());
         match free {
-            Some(free) if free < left => Err(format!(
-                "{} needs {} of free space to set itself up, and there is {}.",
-                self.0.name(),
-                Size::of(left),
-                Size::of(free)
+            Some(free) if free < left => Err(t!(
+                "%{name} needs %{needed} of free space to set itself up, and there is %{free}.",
+                name = self.0.name(),
+                needed = Size::of(left),
+                free = Size::of(free)
             )),
             _ => Ok(()),
         }
@@ -82,9 +86,9 @@ impl Setup {
         }
         // It would be found complete again, and be as wrong.
         let _ = fs::remove_file(&file);
-        Err(format!(
-            "{} did not arrive as its makers released it. Trying again downloads it again.",
-            self.0.name()
+        Err(t!(
+            "%{name} did not arrive as its makers released it. Trying again downloads it again.",
+            name = self.0.name()
         ))
     }
 

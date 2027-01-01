@@ -8,6 +8,7 @@ use std::{
 
 use app_support_common::tool::Tool;
 use app_windows_machine::{Desktop, Machine};
+use losos_words::t;
 
 use crate::{
     engine::Engine,
@@ -104,7 +105,7 @@ impl Act {
     /// opened.
     fn start(system: System) -> Result<(), String> {
         if !Places::of(system).is_set_up() {
-            return Err(format!("{} is not set up", system.name()));
+            return Err(t!("%{name} is not set up", name = system.name()));
         }
         Self::switch_on(system, Duration::from_mins(10))
     }
@@ -123,11 +124,15 @@ impl Act {
                 return Ok(());
             }
             if Unit::System.state(system) != State::Active {
-                return Err(format!("{name} stopped while starting"));
+                return Err(t!("%{name} stopped while starting", name));
             }
             if started.elapsed() > patience {
                 let minutes = patience.as_secs() / 60;
-                return Err(format!("{name} was not ready after {minutes} minutes"));
+                return Err(t!(
+                    "%{name} was not ready after %{minutes} minutes",
+                    name,
+                    minutes
+                ));
             }
         }
     }
@@ -148,7 +153,7 @@ impl Act {
             ended.map_err(|why| why.to_string())
         });
         if let Err(why) = &opened {
-            Self::tell("The app could not be opened", why);
+            Self::tell(t!("The app could not be opened"), why);
         }
         opened
     }

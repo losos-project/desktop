@@ -3,31 +3,32 @@
 use std::io;
 
 use losos_package_kinds::{Kind, System};
+use losos_words::t;
 
 /// What went wrong, in words for the person.
 #[derive(Debug, thiserror::Error)]
 pub enum Problem {
-    #[error("It was not opened.")]
+    #[error("{}", t!("It was not opened."))]
     Refused,
-    #[error("It is {}. No system here opens it. The Store may have the app.", .0.words())]
+    #[error("{}", t!("It is %{kind}. No system here opens it. The Store may have the app.", kind = .0.words()))]
     Unsupported(Kind),
     #[error("{0}")]
     CannotRun(String),
-    #[error("It needs macOS, and this computer uses PureDarwin for Mac apps.")]
+    #[error("{}", t!("It needs macOS, and this computer uses PureDarwin for Mac apps."))]
     PureDarwin,
-    #[error("{} was not set up: {why}", .system.name())]
+    #[error("{}", t!("%{name} was not set up: %{why}", name = .system.name(), why))]
     NotSetUp { system: System, why: String },
     #[error("{}: {why}", .system.name())]
     Guest { system: System, why: String },
-    #[error("The file could not be read: {0}")]
+    #[error("{}", t!("The file could not be read: %{why}", why = .0))]
     File(#[from] io::Error),
-    #[error("It is not a file.")]
+    #[error("{}", t!("It is not a file."))]
     NotAFile,
-    #[error("It changed while it was being opened.")]
+    #[error("{}", t!("It changed while it was being opened."))]
     Changed,
-    #[error("The app that asked could not be told.")]
+    #[error("{}", t!("The app that asked could not be told."))]
     Asker,
-    #[error("The app has another question open.")]
+    #[error("{}", t!("The app has another question open."))]
     Busy,
 }
 

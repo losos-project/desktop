@@ -4,6 +4,8 @@
 { pkgs, losos-workspace }:
 
 let
+  # Any that shows text has the translations of it.
+  speaking = losos-workspace.sourceOf [ "losos-router" ];
   # losos-admin-call's one crate of its own is losos-vm-call.
   source = losos-workspace.sourceOf [ "losos-admin-call" ];
 in
@@ -20,5 +22,7 @@ pkgs.runCommand "workspace-source" { } ''
     echo "losos-admin-call's source has losos-netd's code in it: $found" >&2
     exit 1
   fi
+
+  diff -r ${../../locales} ${speaking}/locales
   touch $out
 ''

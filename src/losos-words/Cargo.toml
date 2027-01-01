@@ -1,0 +1,13 @@
+[package]
+name = "losos-words"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.losos]
+std = "it reads the environment, and rust-i18n needs std"
+
+[dependencies]
+rust-i18n = "4.2.4"
+
+[lints]
+workspace = true
