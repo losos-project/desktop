@@ -195,7 +195,6 @@ jobs:
           export OPENCODE
           git -c advice.detachedHead=false clone --quiet branch/branch.bundle work
           # Half of the translations are worth having too.
-          # At its usual temperature, 1.0, the model made words up in Slovak.
           if [ "$WORDS" = true ]; then export AGENT_PART=translation.toml AGENT_TEMPERATURE=0.2; fi
           code=0
           guard/tools/agent/run work task/task.txt out || code=$?
