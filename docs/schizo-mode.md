@@ -13,6 +13,9 @@ losos-schizo          # prints on or off
 losos-schizo status   # mode=, gateway=, tor=, edge= and kernel= lines
 ```
 
+While it is on, [an icon in the top bar](derisk-session.md#indicators) says
+whether Tor connects, is connected, or cannot connect and why.
+
 The setting is the file `/var/lib/losos/schizo`, so it survives restarts and
 updates. The host side is `nixos/modules/schizo.nix`, with the kill switch,
 the route and the command in `schizo-kill-switch.nix`, `schizo-network.nix` and

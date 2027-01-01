@@ -82,6 +82,8 @@ let
   };
 in
 {
+  imports = [ ./update-indicator.nix ];
+
   # sysupdate verifies SHA256SUMS.gpg against this keyring; Verify= is on by
   # default in every transfer below. systemd 261's systemd-pull hands gpg
   # --keyring=/etc/systemd/import-pubring.pgp whether or not that file

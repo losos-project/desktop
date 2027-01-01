@@ -1,4 +1,4 @@
-# A Flatpak remote with a runtime and three apps, two of them under the IDs of
+# A Flatpak remote with a runtime and four apps, two of them under the IDs of
 # derisk's, signed by a key made here (flatpak-losos.nix).
 pkgs:
 pkgs.runCommand "flatpak-other"
@@ -21,7 +21,7 @@ pkgs.runCommand "flatpak-other"
     }
     export_one runtime 26.08 "[Runtime]
     name=org.freedesktop.Platform" --runtime
-    for id in org.derisk.calculator org.derisk.windows org.example.hello; do
+    for id in org.derisk.calculator org.derisk.windows org.example.hello org.example.shipped; do
       export_one $id stable "[Application]
     name=$id
     runtime=org.freedesktop.Platform/x86_64/26.08"

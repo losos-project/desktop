@@ -84,6 +84,27 @@ they disappear when it disconnects.
 [screenshots](screenshots.md) black out. Enhanced Assistance asks for that when
 its model is on another computer.
 
+## Icons in the top bar
+
+A program can have an icon beside the clock for something that is so now, and
+change it with its state:
+
+```console
+{"method":"register_indicator","indicator":{"id":"backup","label":"Backing up","svg":"<svg …>","percent":45,"opens":{"app":"org.derisk.settings","action":"backups"}}}
+{"method":"remove_indicator","id":"backup"}
+```
+
+- `id` names it. Registering the same one again, with another drawing, other
+  words or another percentage, is how its state changes.
+- `svg` is its drawing. The bar takes only the shape, in its own text colour,
+  and `{percent}` in the SVG stands for the percentage.
+- `percent` is optional, and shows beside the drawing.
+- `opens` is optional: the app, and the action of its desktop file, that a
+  click and then the `label` open.
+
+It goes with `remove_indicator`, or when the connection closes. Units of the
+system have such icons [without a program](derisk-session.md#indicators).
+
 ## Accessibility
 
 - One accessibility tree for the top bar and its menus, the overview, the
