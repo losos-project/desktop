@@ -7,6 +7,10 @@ header, and what is on the page straight on the window's background, all
 coloured from the theme's tokens, so a theme restyles them together. Only a
 warning has a frame.
 
+Each entry of a sidebar has an icon from Papirus in the colour of the text, and a
+system's logo is drawn without its colours (`Glyphs::entry`). An app does not
+write its own name above its pages, because the top bar shows it.
+
 What an app can do is in its menus, which [the top bar
 shows](derisk-session.md#menus) while the app has the keyboard. On a desktop that
 shows no menus they are a bar in the app's window, except in the Terminal, which
