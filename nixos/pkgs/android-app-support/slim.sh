@@ -31,10 +31,18 @@ slim_pixel() {
   progress "Switching off what the Pixel does not need"
   echo "Free before: $(pixel_memory)"
   for app in "${unwanted[@]}"; do
-    # adb shell forwards its input, and a missing app is no failure.
-    adb -s "$serial" shell pm disable-user --user 0 "$app" < /dev/null 2>&1 | tr -d '\r' | head -n 1 || true
+    # Android's core may be starting again (booted).
+    switch_off "$app" || { wait_booted 300 && switch_off "$app"; } || true
   done
   echo "Free after: $(pixel_memory)"
+}
+
+# Fails when Android could not be asked. A missing app is no failure.
+switch_off() {
+  local said
+  said=$(adb -s "$serial" shell pm disable-user --user 0 "$1" < /dev/null 2>&1 | tr -d '\r' | head -n 1) || true
+  echo "$said"
+  [[ $said != *"calling service"* && $said != *"find service"* ]]
 }
 
 pixel_memory() {
