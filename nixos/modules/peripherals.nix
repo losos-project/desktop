@@ -41,6 +41,7 @@ in
     ./peripherals-disposables.nix
     ./peripherals-bluetooth.nix
     ./peripherals-printers.nix
+    ./avahi.nix
     ./peripherals-sound.nix
     ./peripherals-cameras.nix
   ];

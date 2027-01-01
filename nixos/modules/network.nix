@@ -76,5 +76,6 @@
   # timesyncd is NixOS's default already and is left as the default, not
   # restated: a VM sets it off at the same priority to use the host's clock.
   # avahi stays off (NixOS's default): resolved answers mDNS itself, and
-  # avahi would be a second responder on 5353.
+  # avahi would be a second responder on 5353. avahi.nix answers the programs
+  # that look for printers with it.
 }

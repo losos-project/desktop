@@ -1,6 +1,7 @@
 # Printers (../modules/peripherals-printers.nix, docs/peripherals.md): a USB
 # printer's queue keeps its name when it is plugged in again, and a printer on
-# the network is found and added as Settings does it.
+# the network is found, printed to from a print dialog without adding it
+# (../modules/avahi.nix), and added as Settings does it.
 #
 # `office` is the network printer, and its CUPS stands in for the machine a USB
 # printer gets, reached through a socket where the router puts one. The
@@ -15,7 +16,10 @@
   nodes.desktop =
     { pkgs, ... }:
     {
-      imports = [ ../modules/peripherals-printers.nix ];
+      imports = [
+        ../modules/avahi.nix
+        ../modules/peripherals-printers.nix
+      ];
       security.polkit.enable = true;
       users.users.alice = {
         isNormalUser = true;
@@ -49,8 +53,8 @@
         listed = "lpstat -v 2>/dev/null | sed 's/device for \\([^:]*\\):.*/\\1/' | sort | xargs"
         desktop.wait_until_succeeds(f"test \"$({listed})\" = '{names}'", timeout=90)
 
-    def prints(queue, title):
-        desktop.succeed(f"su - alice -c 'lp -d {queue} -t {title} /etc/os-release'")
+    def prints(queue, title, user="alice"):
+        desktop.succeed(f"su - {user} -c 'lp -d {queue} -t {title} /etc/os-release'")
         office.wait_until_succeeds(f"ls /var/lib/office | grep -i {title}", timeout=90)
 
     with subtest("a USB printer's queue has the printer's name, and its settings when it is back"):
@@ -92,6 +96,17 @@
         record = json.dumps({"name": "_ipp._tcp.local", "type": 12})
         resolve = "varlinkctl call /run/systemd/resolve/io.systemd.Resolve io.systemd.Resolve.ResolveRecord"
         desktop.wait_until_succeeds(f"{resolve} '{record}' | grep -q Office", timeout=60)
+
+    with subtest("print dialogs list it, though nobody added it, and it prints"):
+        desktop.wait_until_succeeds("su - bob -c 'lpstat -e' | grep -x Office", timeout=60)
+        queues("")
+        avahi = "busctl --system -- call org.freedesktop.Avahi / org.freedesktop.Avahi.Server"
+        print(desktop.succeed(f"su - bob -c '{avahi} ResolveService iisssiu -1 -1 Office _ipp._tcp local -1 0' | grep office.local"))
+        said = desktop.fail(f"su - bob -c '{avahi} EntryGroupNew' 2>&1")
+        assert "other services are looked for here" in said, said
+        prints("Office", "unadded", "bob")
+        # The queue it gets for that goes by itself.
+        queues("")
 
     def add(user):
         call = "busctl --system -- call org.opensuse.CupsPkHelper.Mechanism / org.opensuse.CupsPkHelper.Mechanism"

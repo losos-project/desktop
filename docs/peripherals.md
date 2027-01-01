@@ -183,6 +183,27 @@ printer, for USB printers too.
 - In [schizo mode](schizo-mode.md) the local network is out of reach, and so are
   its printers.
 
+### In print dialogs
+
+A print dialog lists the printers on your network too, added in Settings or not.
+CUPS makes a queue for the one you print to, the same CUPS that has the USB
+printers, and removes it when it has been idle for a minute. Add a printer in
+Settings to keep its options or to make it the default one.
+
+CUPS's library and GTK find printers by asking Avahi, and LosOS Desktop has
+systemd-resolved in its place. `losos-avahi` (`src/losos-avahi`) has Avahi's name
+on the system bus and asks resolved:
+
+| A program asks Avahi | `losos-avahi` |
+| --- | --- |
+| who has a kind of service, such as `_ipp._tcp` | has resolved ask the network, and tells who answers and who leaves |
+| where a service is | tells its computer, address, port and description |
+| for one record of a name ending in `.local` | tells what resolved has |
+| to announce something, or anything else | refuses |
+
+D-Bus starts it with the first print dialog. It runs as a user of its own, and
+has no network access: all it can reach is the bus.
+
 ## Cameras
 
 The host decodes none of a camera's MJPEG, H.264 or raw frames. The camera's

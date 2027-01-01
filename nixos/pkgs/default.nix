@@ -32,6 +32,9 @@ in
   # Peripherals in machines of their own: the host's router and the
   # machines' halves (docs/peripherals.md).
   losos-peripherals = callWithMold ./losos-peripherals.nix { };
+  # Lists the network's printers in print dialogs, which ask Avahi
+  # (docs/peripherals.md).
+  losos-avahi = callWithMold ./losos-avahi.nix { };
   # The gaming machine: a Windows machine with a graphics card of its own
   # (docs/gaming-machine.md).
   losos-gaming = callWithMold ./losos-gaming.nix { };
