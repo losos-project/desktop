@@ -10,14 +10,16 @@ or from a terminal:
 ```sh
 losos-schizo on       # or off; the person at the screen is not asked
 losos-schizo          # prints on or off
-losos-schizo status   # mode=, gateway=, tor=, edge= and kernel= lines
+losos-schizo status   # how far it is, as key=value lines
+losos-schizo check    # where a connection leaves
 ```
 
 The setting is the file `/var/lib/losos/schizo`, so it survives restarts and
 updates. The host side is `nixos/modules/schizo.nix`, with the kill switch,
-the route and the command in `schizo-kill-switch.nix`, `schizo-network.nix` and
-`schizo-command.nix` beside it, and the kernel's settings in
-`schizo-kernel.nix`. The gateway is `nixos/guest/tor-gateway.nix`.
+the route, the command and its unit, the progress and the kernel's settings in
+`schizo-kill-switch.nix`, `schizo-network.nix`, `schizo-command.nix`,
+`schizo-switch.nix`, `schizo-progress.nix` and `schizo-kernel.nix` beside it.
+The gateway is `nixos/guest/tor-gateway.nix`.
 
 > [!WARNING]
 > Schizo mode hides where your connections come from. It doesn't make a browser
@@ -91,6 +93,47 @@ or turn the mode off.
 The boot menu has to be readable before the disk is unlocked. So somebody who
 has the disk, and not its password, can see in `limine.conf` that schizo mode
 is on.
+
+## The steps Settings shows
+
+While the mode is on, the Network page lists what is done and what is left.
+Each step comes from a line of `losos-schizo status`:
+
+| Step | Done when |
+| --- | --- |
+| Block every other way out | `kill-switch=on` |
+| Send every connection to the gateway | `route=on` |
+| Start the Tor gateway | `booted=yes`, which means that its Tor has answered |
+| Reach the Tor network | `tor-progress` is 15 or more |
+| Fetch the list of relays | `tor-progress` is 75 or more |
+| Build a circuit | `tor-progress` is 100 |
+| Look names up through Tor | `tor=connected`, after a name was resolved through Tor |
+| Check where connections leave | `losos-schizo check` printed `leaves=tor` or `leaves=edge` |
+
+`tor-progress` is Tor's own percentage and `tor-step` its name for what it
+does. When something holds Tor up, `tor-problem` is Tor's word for it, such as
+`NOROUTE` or `CLOCK_SKEW`, and Settings says what that means. `emulated=yes`
+means that the PC has no hardware virtualization. The gateway then takes several
+minutes to start.
+
+In the gateway, `losos-tor-status` (`src/losos-tor-status`) asks Tor on its
+control socket. It passes on the percentage, the step and the problem, and
+never which relays Tor uses. Only the host's root can call it, over vsock with
+[losos-vm-call](network-machine.md). On the host that is
+`losos-schizo-progress.service`, which runs while the mode is on and writes
+the answers to `/run/losos-schizo-progress/status`. Its status text, which
+`systemctl status` shows, starts with one of these:
+
+- `Connecting to Tor`, with the percentage
+- `Connected to Tor.`
+- `Not connected: `, with the reason. Tor keeps trying.
+
+`losos-schizo check` asks `https://check.torproject.org/api/ip`, which says
+whether it was asked from a Tor exit. Settings asks once after Tor has
+connected, and again every 30 seconds until the answer settles it. `leaves=edge`
+means that an [edge](#through-an-edge) is set and answered,
+`leaves=nowhere` that no answer came, and `leaves=unknown` that the Tor
+Project doesn't know the exit, which happens with new ones.
 
 ## The gateway
 
@@ -210,11 +253,12 @@ makes things work:
 - If the gateway is stopped, crashed or starting, the route leads nowhere and
   every other way out is dropped.
 - If Tor hasn't built a circuit yet, the gateway accepts connections and closes
-  them.
+  them. Settings shows [the step it is at](#the-steps-settings-shows).
 - If the gateway's bridges are gone, so is the route, and the kill switch still
   drops everything else.
 
-Settings shows which applies. Turning the mode off removes the kill switch,
+If the gateway has stopped, Settings has a button that starts it again. Turning
+the mode off removes the kill switch,
 routes and DNS change, stops the gateway, and reconnects each link with its
 real MAC address.
 
@@ -225,7 +269,17 @@ routes for the host and every machine. It is then also the gateway's router on
 `losos-torext` and the host's way to it on `losos-tor`, and it handles routing,
 DNS and MAC addresses itself while schizo mode is on. The host's two bridges
 then carry no host address, and its kill switch lets out only traffic to the
-network machine. `schizo-host.nix` reads `losos.machines.network.enable` to tell
+network machine.
+
+A card that the host [had to keep](network-machine.md#without-an-iommu) is the
+exception, and most virtual machines have one. The network machine reaches the
+internet through it, so Tor's own connections come back to the host over
+`losos-wan0` and leave by that card. The kill switch lets out what comes from the
+network machine's address on that bridge, which in schizo mode is the gateway's
+and nothing else, and the DHCP that gives the card its address. The host gives
+that card a random MAC address itself.
+
+`schizo-host.nix` reads `losos.machines.network.enable` to tell
 which case applies.
 
 So the network machine has to know the mode, or it would let the host's
@@ -249,6 +303,8 @@ pointed at that authority with an `%include`. The test checks that:
   the card has a random MAC address.
 - The web server sees a Tor exit for the host's connections, its DNS lookups,
   and a machine on the machines' network.
+- `losos-schizo status` has every step done, and `losos-schizo check` finds
+  that connections leave through Tor.
 - With the gateway stopped, nothing gets out.
 - The mode survives a restart, with the kill switch up before NetworkManager.
 - Turned off, everything is back as it was.
@@ -257,8 +313,14 @@ pointed at that authority with an `%include`. The test checks that:
 checks that the kernel has each of them. `limine-menu` checks the menu with the
 mode on and off.
 
-That test runs without the network machine. `schizo-hold` checks that the
-network machine is told the mode before it starts and for as long as the mode
-is on, whatever else on the host stops. `tunnel-guard` runs the network
-machine's own program and checks that nothing goes out by a card while the
-gateway's link is missing.
+`schizo` runs without the network machine. `schizo-network-machine` runs the
+same checks with it, on a host that keeps its card, which is how LosOS runs in a
+virtual machine. Both boot real machines and are slow without KVM.
+`schizo-kept-card` needs neither: a network namespace stands in for the network
+machine, and the test checks that it gets out by the host's card while the mode
+is on, that nothing else does, and that the card has a random MAC address.
+
+`schizo-hold` checks that the network machine is told the mode before it starts
+and for as long as the mode is on, whatever else on the host stops.
+`tunnel-guard` runs the network machine's own program and checks that nothing
+goes out by a card while the gateway's link is missing.

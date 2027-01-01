@@ -121,6 +121,8 @@ in
   # Schizo mode's way out through the person's LosOS edge: in the Tor
   # gateway, each connection over Tor to the edge's onion exit.
   losos-edge-chain = callWithMold ./losos-edge-chain.nix { };
+  # How far the Tor gateway's Tor has got, for Settings (docs/schizo-mode.md).
+  losos-tor-status = callWithMold ./losos-tor-status.nix { };
   # This repository's documentation, offline; built by Node, nothing to link.
   losos-docs = final.callPackage ./losos-docs.nix { };
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
