@@ -2319,6 +2319,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
+name = "derisk-files"
+version = "0.1.0"
+dependencies = [
+ "losos-plugin",
+]
+
+[[package]]
 name = "derive-new"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3974,6 +3981,9 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+dependencies = [
+ "foldhash 0.2.0",
+]
 
 [[package]]
 name = "heapless"
@@ -4292,6 +4302,12 @@ name = "icu_segmenter_data"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "913a7d294ad056474749152107309fdee3ec17d2482d1ab70fdc61a81c64b9a3"
+
+[[package]]
+name = "id-arena"
+version = "2.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3d3067d79b975e8844ca9eb072e16b31c3c1c36928edf9c6789548c524d0d954"
 
 [[package]]
 name = "idea"
@@ -4692,6 +4708,12 @@ checksum = "40a8225d44241fd324a8af2806ba635fc7c8a7e9a7de4d5cf3ef54e71f5926fc"
 dependencies = [
  "leak",
 ]
+
+[[package]]
+name = "leb128fmt"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "lebe"
@@ -5165,7 +5187,7 @@ version = "0.1.0"
 [[package]]
 name = "losos-install-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 dependencies = [
  "serde",
  "serde_json",
@@ -5188,7 +5210,7 @@ dependencies = [
 [[package]]
 name = "losos-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 
 [[package]]
 name = "losos-login-bridge"
@@ -5271,7 +5293,7 @@ dependencies = [
 [[package]]
 name = "losos-machines"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 dependencies = [
  "losos-libvirt",
  "roxmltree 0.21.3",
@@ -5362,6 +5384,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
+dependencies = [
+ "losos-wit-bindgen",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "wit-bindgen 0.64.1",
+]
+
+[[package]]
 name = "losos-portal"
 version = "0.1.0"
 dependencies = [
@@ -5402,12 +5436,12 @@ dependencies = [
 [[package]]
 name = "losos-public-address"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 
 [[package]]
 name = "losos-redact"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 dependencies = [
  "regex",
 ]
@@ -5426,7 +5460,7 @@ dependencies = [
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 dependencies = [
  "losos-redact",
  "serde_json",
@@ -5459,7 +5493,7 @@ dependencies = [
 [[package]]
 name = "losos-security-checks"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 
 [[package]]
 name = "losos-terminal"
@@ -5494,7 +5528,7 @@ dependencies = [
 [[package]]
 name = "losos-trace"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=73a1a0f6a03964864d24bf8731a3a40fc80175c8#73a1a0f6a03964864d24bf8731a3a40fc80175c8"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -5569,6 +5603,17 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "losos-wit-bindgen"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=6dd7efb0295bd646302d2ebf50a5384c9da723a6#6dd7efb0295bd646302d2ebf50a5384c9da723a6"
+dependencies = [
+ "proc-macro2",
+ "syn 3.0.10",
+ "wit-bindgen-core",
+ "wit-bindgen-rust",
 ]
 
 [[package]]
@@ -10087,7 +10132,7 @@ version = "1.0.4+wasi-0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487"
 dependencies = [
- "wit-bindgen",
+ "wit-bindgen 0.57.1",
 ]
 
 [[package]]
@@ -10147,6 +10192,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasm-encoder"
+version = "0.264.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "574848c680febb315739f766586b322da8ef271572c495ff5504c780d5de40ad"
+dependencies = [
+ "leb128fmt",
+ "wasmparser",
+]
+
+[[package]]
+name = "wasm-metadata"
+version = "0.264.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7835b37c16a0fb026135e368a75fd555c75329e38650fc2fb8f39bd34e2941f3"
+dependencies = [
+ "anyhow",
+ "indexmap",
+ "wasm-encoder",
+ "wasmparser",
+]
+
+[[package]]
 name = "wasm_thread"
 version = "0.3.3"
 source = "git+https://github.com/zed-industries/wasm_thread?rev=0cf96c7708dfb97ccf3da50347e25edcf75d6937#0cf96c7708dfb97ccf3da50347e25edcf75d6937"
@@ -10155,6 +10222,18 @@ dependencies = [
  "js-sys",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "wasmparser"
+version = "0.264.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fef67d509e777f18cd3854c71b8ed194dec928860e306f620077d9b7c9b32224"
+dependencies = [
+ "bitflags 2.13.2",
+ "hashbrown 0.17.1",
+ "indexmap",
+ "semver",
 ]
 
 [[package]]
@@ -11201,6 +11280,77 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "wit-bindgen"
+version = "0.64.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e39ee55f27363e394170791f507cfad3e6168c0ac7bd14a243c08f410855b46"
+
+[[package]]
+name = "wit-bindgen-core"
+version = "0.64.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f47b523ab185873fcbfdad6782663bbf88288a54629c54b98e469d47e8b5e72a"
+dependencies = [
+ "anyhow",
+ "heck 0.5.0",
+ "wit-parser",
+]
+
+[[package]]
+name = "wit-bindgen-rust"
+version = "0.64.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "060be78dcf606c34c6bdd867382a5684d9b5a1b1d458ec4e2f6681b7fafd0eb9"
+dependencies = [
+ "anyhow",
+ "heck 0.5.0",
+ "indexmap",
+ "prettyplease 0.3.0",
+ "syn 3.0.10",
+ "wasm-metadata",
+ "wit-bindgen-core",
+ "wit-component",
+]
+
+[[package]]
+name = "wit-component"
+version = "0.264.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "098639bb161401c9ad8b97ba20203cbb016a4b11af5fdaa10c30c6801baf16e7"
+dependencies = [
+ "anyhow",
+ "bitflags 2.13.2",
+ "indexmap",
+ "log",
+ "serde",
+ "serde_derive",
+ "serde_json",
+ "wasm-encoder",
+ "wasm-metadata",
+ "wasmparser",
+ "wit-parser",
+]
+
+[[package]]
+name = "wit-parser"
+version = "0.264.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c62a5e118a3aa2d08948efed16b3ee18dfe5290bffdd8a6239f004e655c9e334"
+dependencies = [
+ "anyhow",
+ "hashbrown 0.17.1",
+ "id-arena",
+ "indexmap",
+ "log",
+ "semver",
+ "serde",
+ "serde_derive",
+ "serde_json",
+ "unicode-ident",
+ "wasmparser",
+]
 
 [[package]]
 name = "wnaf"

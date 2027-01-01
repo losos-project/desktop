@@ -1,7 +1,7 @@
 # derisk from its Flatpak or the image's copy (modules/derisk-from-flatpak.nix),
 # with a Flatpak that is made here and stand-ins for both copies of derisk,
 # which write down who ran.
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 let
   # What `derisk` is in the copy `name`: `help` works, `session` ends at once
@@ -14,6 +14,16 @@ let
       *) echo ${name} ;;
     esac
   '';
+
+  # What the Flatpaks are signed with, both halves of the key.
+  keys = pkgs.runCommand "derisk-test-keys" { nativeBuildInputs = [ pkgs.gnupg ]; } ''
+    mkdir -m 700 $out
+    export GNUPGHOME=$TMPDIR/home
+    mkdir -m 700 $GNUPGHOME
+    gpg --batch --passphrase "" --quick-gen-key losos@localhost ed25519 sign never
+    gpg --export-secret-keys losos@localhost > $out/secret.gpg
+    gpg --armor --export losos@localhost > $out/key.asc
+  '';
 in
 {
   name = "losos-desktop-derisk-from-flatpak";
@@ -22,8 +32,14 @@ in
   nodes.machine =
     { config, pkgs, ... }:
     {
-      imports = [ ../modules/derisk-from-flatpak.nix ];
-      options.losos.flatpak.url = lib.mkOption { default = "https://site.invalid/flatpak"; };
+      imports = [
+        ../modules/derisk-files.nix
+        ../modules/derisk-from-flatpak.nix
+      ];
+      options.losos.flatpak = {
+        url = lib.mkOption { default = "https://site.invalid/flatpak"; };
+        key = lib.mkOption { default = "${keys}/key.asc"; };
+      };
       config = {
         nixpkgs.overlays = [
           (import ../pkgs)
@@ -35,6 +51,8 @@ in
             '';
           })
         ];
+        virtualisation.cores = 2;
+        systemd.defaultUnit = "graphical.target";
         services.flatpak.enable = true;
         xdg.portal = {
           enable = true;
@@ -58,11 +76,12 @@ in
             echo $2 > $dir/files/share/derisk/built
             echo $3 > $dir/files/system/glibc
             printf '[Application]\nname=org.derisk.Shell\nruntime=org.derisk.None/x86_64/1\n' > $dir/metadata
-            flatpak build-export --disable-sandbox /repo $dir stable
-            flatpak build-update-repo /repo
+            flatpak build-export --disable-sandbox --gpg-sign=losos@localhost /repo $dir stable
+            flatpak build-update-repo --gpg-sign=losos@localhost /repo
           '';
         };
         environment.systemPackages = [
+          pkgs.gnupg
           pkgs.losos-derisk
           pkgs.ostree
         ];
@@ -82,14 +101,14 @@ in
         machine.succeed(f"flatpak install --system --noninteractive --no-deps --reinstall {remote} org.derisk.Shell")
 
     def next_start():
+        # GnuPG's helpers would hold the shutdown up for 90 seconds.
+        machine.succeed("gpgconf --kill all")
         machine.shutdown()
         machine.start()
-        machine.wait_for_unit("losos-derisk.service")
+        machine.wait_for_unit("graphical.target")
         print(machine.succeed("journalctl -b -o cat -u losos-derisk -u losos-derisk-files"))
 
-    machine.wait_for_unit("multi-user.target")
-    machine.systemctl("start losos-derisk-files losos-derisk")
-    machine.wait_for_unit("losos-derisk.service")
+    machine.wait_for_unit("graphical.target")
 
     with subtest("without a Flatpak it is the image's copy"):
         assert derisk("derisk") == ["image"]
@@ -97,7 +116,8 @@ in
 
     with subtest("a Flatpak is used from the next start on"):
         machine.succeed("ostree init --repo=/repo --mode=archive")
-        machine.succeed("flatpak remote-add --system --no-gpg-verify losos file:///repo")
+        machine.succeed("gpg --batch --import ${keys}/secret.gpg")
+        machine.succeed("flatpak remote-add --system --gpg-import=${keys}/key.asc losos file:///repo")
         install("first", 200, 99, 0, 0)
         assert derisk("derisk") == ["image"]
         next_start()
@@ -116,14 +136,19 @@ in
         assert {"ro", "nosuid", "nodev"} <= set(options), options
 
     with subtest("an update leaves what runs alone, also once it is cleared away"):
+        # Each installation clears away what nobody uses.
+        install("between", 250, 99, 0, 0)
         install("second", 300, 99, 0, 0)
-        machine.succeed("flatpak repair --system")
         assert derisk("derisk") == ["first"]
         machine.succeed("systemctl kill -s KILL losos-derisk")
         machine.wait_until_succeeds("systemctl show -p SubState --value losos-derisk | grep -x running")
         assert derisk("derisk") == ["first"]
         next_start()
         assert derisk("derisk") == ["second"]
+        # `flatpak repair` removes every old version, also one that runs.
+        install("newer", 350, 99, 0, 0)
+        machine.succeed("flatpak repair --system")
+        assert derisk("derisk") == ["image"]
 
     with subtest("a session that fails at once is the image's, for that person"):
         install("third", 400, 99, 0, 1)
