@@ -14,6 +14,9 @@ losos-schizo status   # how far it is, as key=value lines
 losos-schizo check    # where a connection leaves
 ```
 
+While it is on, [an icon in the top bar](derisk-session.md#indicators) says
+whether Tor connects, is connected, or cannot connect and why.
+
 The setting is the file `/var/lib/losos/schizo`, so it survives restarts and
 updates. The host side is `nixos/modules/schizo.nix`, with the kill switch,
 the route, the command and its unit, the progress and the kernel's settings in

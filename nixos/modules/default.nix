@@ -26,6 +26,7 @@
     ./machine-labels.nix
     ./machines.nix
     ./service-machines.nix
+    ./schizo-indicator.nix
     ./schizo.nix
     ./schizo-reboot.nix
     ./busybox-guests.nix

@@ -124,6 +124,49 @@ wallpaper where that shows through. A sandboxed app's icon file is read in the
 app's own file system. A Flatpak needs
 `--talk-name=org.kde.StatusNotifierWatcher`.
 
+## Indicators
+
+An indicator is an icon beside the clock for something that is so now, and its
+drawing follows the state. A click says what it stands for, and picking that
+opens the page about it. These come with the system:
+
+| Indicator | Shows while | Opens |
+| --------- | ----------- | ----- |
+| `system-update` | a system update downloads, with the percentage | Settings, System |
+| `app-updates` | updates of apps download, with the percentage | the Store, Installed |
+| `schizo` | [Schizo mode](schizo-mode.md) is on: connecting with Tor's percentage, connected, or not connected | Settings, Network |
+
+`losos.indicators` (`nixos/modules/indicators.nix`) adds one for any unit of the
+system, without a change to derisk:
+
+```nix
+losos.indicators.backup = {
+  units = [ "backup.service" ];
+  states = [
+    {
+      status = "Copying";
+      label = "Backing up";
+      svg = ./backup.svg;
+    }
+  ];
+  opens = {
+    app = "org.derisk.settings";
+    action = "backups";
+  };
+};
+```
+
+derisk shows it while the unit runs and its status, which `systemctl status`
+prints too, starts with that word. The percentage comes from the status, as in
+`Copying photos (45% complete).`, and `{percent}` in the SVG stands for it. The
+bar takes only the SVG's shape and draws it in its own text colour. Without a
+`label` the icon says what the status does. systemd takes a status only from a
+unit with `NotifyAccess=`, from `systemd-notify --status=`.
+
+A program that is no unit registers its icon
+[on the agent socket](agent-protocol.md#icons-in-the-top-bar). The Store does so
+for the updates that it makes itself.
+
 ## Failed units
 
 Failed user units show in the top bar and overview with restart and reset
