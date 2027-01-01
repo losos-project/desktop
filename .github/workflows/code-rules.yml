@@ -1,0 +1,39 @@
+# The code rules (nix/check-code.ts), as LosOS's `pins` job holds them: no
+# file over 200 lines, the rules for Rust, TypeScript, text and the tree, and
+# no list of old findings raised by hand. It reads every change, a page of
+# text included, and needs no build, so it answers in minutes.
+name: code-rules
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# The image's own LD_LIBRARY_PATH is for the runner's node, and breaks what
+# another nixpkgs built, as the flake's programs are.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+concurrency:
+  group: code-rules-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  code-rules:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 30
+    steps:
+      # The commit before is what check-baselines compares with: main, for a
+      # pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - name: The code rules
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          nix shell --inputs-from . nixpkgs#bun nixpkgs#cargo COMMON#cargo-losos-rules \
+            --command bun nix/check-code.ts HEAD^1

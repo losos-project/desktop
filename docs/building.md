@@ -65,10 +65,10 @@ nix eval --raw .#nixosConfigurations.losos-desktop-x86_64.config.system.build.to
 
 The Rust rules are `cargo-losos-rules` from
 [losos-project/common](https://github.com/losos-project/common/tree/main/crates/cargo-losos-rules),
-the same ones LosOS has. `just check-rules` (the `code-rules` flake check) holds
-the ones Clippy cannot check: private fields, methods instead of free functions,
-enums instead of constants, short doc comments, tests in their own files, and no
-new unsafe code. The findings that were here before are counted in
+the same ones LosOS has. `just check-rules` holds the ones Clippy cannot check:
+private fields, methods instead of free functions, enums instead of constants,
+short doc comments, tests in their own files, and no new unsafe code. The
+findings that were here before are counted in
 `nix/cargo-rules.json` and `nix/rule-debt/`; a count may fall and not rise, and
 `just check-rules --update` writes the lower ones down.
 
@@ -84,10 +84,17 @@ with `-p`. A newer Clippy can find more, so CI uses the version in
 `.github/workflows/clippy.yml`.
 
 No source file may pass 200 lines, so a person can still read the code without
-help. `just check-lines` (the `line-limit` flake check) fails a new file over
-the limit and any file in `tools/check-lines/line-limit.json` that grows. After
-splitting one of those files by purpose, `just check-lines --update` writes the
-shorter lengths down.
+help. `just check-lines` fails a new file over the limit and any file in
+`nix/line-limit.json` that grows. After splitting one of those files by purpose,
+`just check-lines --update` writes the shorter lengths down.
+
+`just check-code` runs these together with the rules for TypeScript, for the
+text of every file, and for what may be in the repository (lock files,
+dependencies, no film or archive). It is the `code-rules` flake check and
+workflow. The workflow also compares the lists of old findings with main's, so
+they only get shorter. Another workflow, `pr-rules`, checks the title and
+description of each pull request. The checks are LosOS's, and `AGENTS.md` lists
+every rule.
 
 `just` has short names for these commands.
 

@@ -1,0 +1,32 @@
+{
+  "proxy/test/counts.test.ts": {
+    "node-api": 3
+  },
+  "proxy/test/database.test.ts": {
+    "node-api": 3
+  },
+  "proxy/test/fakes.ts": {
+    "node-api": 2
+  },
+  "proxy/test/handler.test.ts": {
+    "node-api": 2
+  },
+  "proxy/test/listener.test.ts": {
+    "node-api": 3
+  },
+  "proxy/test/neon.test.ts": {
+    "node-api": 2
+  },
+  "proxy/test/ping.test.ts": {
+    "node-api": 3
+  },
+  "proxy/test/signer.test.ts": {
+    "node-api": 3
+  },
+  "proxy/test/store.test.ts": {
+    "node-api": 3
+  },
+  "proxy/test/tokens.ts": {
+    "node-api": 10
+  }
+}

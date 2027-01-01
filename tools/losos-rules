@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # cargo-losos-rules, the Rust rules and Clippy lints LosOS and LosOS Desktop
-# share, from the commit of losos-project/common that flake.lock pins. It is
-# built on first use and kept under the Cargo home.
+# share, from the commit of losos-project/common that flake.lock pins. The dev
+# shell has it; elsewhere it is built on first use and kept under the Cargo
+# home.
 #
 #   tools/losos-rules                                    the code rules
 #   tools/losos-rules --clippy --workspace --all-targets Clippy
 #   tools/losos-rules --update                           after fixing old findings
 set -euo pipefail
 
+if command -v cargo-losos-rules > /dev/null; then
+  exec cargo-losos-rules losos-rules "$@"
+fi
 lock=$(dirname "$0")/../flake.lock
 rev=$(jq -r '.nodes[.nodes.root.inputs.common].locked.rev' "$lock" | tr -d '\r')
 kept=${CARGO_HOME:-$HOME/.cargo}/losos-rules/$rev
