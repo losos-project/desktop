@@ -30,6 +30,8 @@
           *"emu kill") echo clean >> "$HOME/stops" ;;
           *"getprop sys.boot_completed")
             [ "$(wc -l < "$HOME/starts")" -gt 1 ] && echo 1 ;;
+          *"am get-started-user-state 0")
+            [ -e "$HOME/restarts" ] || echo RUNNING_UNLOCKED ;;
         esac
       '';
       emulator = pkgs.writeShellScript "emulator" ''
@@ -115,6 +117,14 @@
     with subtest("it stays, and its apps are listed again"):
         machine.wait_until_succeeds(alice("is-active android-app-support.service"))
         machine.wait_until_succeeds(alice("is-active android-app-support-apps.service"))
+
+    with subtest("Android whose core starts again by itself is waited for"):
+        begin = "su -l alice -c 'XDG_RUNTIME_DIR=/run/user/1000 timeout 15 android-app-support start'"
+        machine.succeed("touch /home/alice/restarts")
+        machine.fail(begin)
+        machine.succeed("rm /home/alice/restarts")
+        machine.succeed(begin)
+        machine.succeed("grep -c . /home/alice/starts | grep -qx 2")
 
     with subtest("stopping it saves it"):
         machine.succeed(alice("stop android-app-support.service"))
