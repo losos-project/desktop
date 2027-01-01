@@ -24,6 +24,7 @@
           time.sleep(2)
       else:
           print(machine.succeed("journalctl -u losos-boxes-relay --no-pager"))
+          print(in_guest("/run/current-system/sw/bin/journalctl", "-b", "--no-pager", "-t", "losos-boxes", domain="boxes"))
           raise Exception(f"the LosOS boxes machine offers no lanbox: {apps}")
       print(apps)
       entry = in_guest(

@@ -93,6 +93,12 @@
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_for_file("/run/user/1000/derisk/agent.sock", timeout=900)
     machine.wait_for_file("/run/user/1000/wayland-1", timeout=900)
+    # Both files can be the ended session's. The name it shows cards under is
+    # only there while it runs, and a card shown before that is lost.
+    machine.wait_until_succeeds(
+        f"{SESSION} --pipe --wait busctl --user status org.freedesktop.Notifications",
+        timeout=900,
+    )
 
     with subtest("Cancel leaves everything as it was"):
         assert state() == "new", state()
