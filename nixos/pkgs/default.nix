@@ -173,6 +173,8 @@ in
   # What draws Qt apps in derisk's theme (docs/themes.md).
   losos-kvantum = final.callPackage ./losos-kvantum.nix { };
   x2mcsapi = callWithMold ./x2mcsapi.nix { source = sources.mcsapi; };
+  # The interface font (nixos/modules/fonts.nix, docs/index.md).
+  slop-sans = import "${sources.derisk}/nix/slop-sans" { pkgs = final; };
   # sonne.nix is gone: Sonne, the project's fork of Zed, took about half a
   # gigabyte of /usr for an editor, and its agent, the part the OS wanted,
   # is derisk's Agent now (derisk.nix, docs/agent.md).
