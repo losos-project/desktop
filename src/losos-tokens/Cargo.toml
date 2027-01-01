@@ -16,12 +16,12 @@ path = "src/main.rs"
 losos-vm-call = { path = "../losos-vm-call" }
 # Which machine is calling, whatever runs it: the code LosOS and LosOS
 # Desktop share.
-losos-machines = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
+losos-machines = { git = "https://github.com/losos-project/common", rev = "44074ac745f1b0ec7e7a72a1b553a18469762080" }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "44074ac745f1b0ec7e7a72a1b553a18469762080" }
 # The host's keys and every machine's connection hand their reports to one
 # thread that decides where each goes, so nothing is locked.
 crossbeam-channel = "0.5"
