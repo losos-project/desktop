@@ -1,10 +1,17 @@
 {
+  "allowed": {
+    "src/danube/crates/danube-sandbox/src/browser/system.rs": {
+      "hardcoded-path": {
+        "why": "the system's own folders, which the sandbox shows at the same place"
+      }
+    }
+  },
   "old": {
     "src/danube/crates/danube-sandbox/src/browser.rs": {
-      "hardcoded-path": 7
+      "hardcoded-path": 6
     },
     "src/danube/crates/danube-sandbox/src/browser/proxy.rs": {
-      "hardcoded-path": 2
+      "hardcoded-path": 1
     }
   }
 }

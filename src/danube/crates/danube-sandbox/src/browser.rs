@@ -1,6 +1,6 @@
 //! The sandbox the whole browser runs in.
 //!
-//! What Danube can see: the Nix store and the system's configuration,
+//! What Danube can see: the system's programs and its configuration,
 //! read-only; the GPU, when it can draw ([`gpu_draws`]); its own profile,
 //! cache and settings directories, and Downloads, writable; the fonts,
 //! themes and icons a user installs, read-only; the Wayland, PipeWire and
@@ -30,6 +30,7 @@ mod gpu;
 mod proxy;
 mod runtime_dir;
 mod syscalls;
+mod system;
 #[cfg(test)]
 mod tests;
 
@@ -109,12 +110,12 @@ fn plan_with_gpu(session: &Session, gpu_can_draw: bool) -> Plan {
         ..Plan::default()
     };
 
-    // The system, read-only: every program and library, the configuration
-    // they read (fonts, certificates, resolv.conf, time zone, passwd), the
-    // GPU driver NixOS links at /run/opengl-driver, and sysfs, which Mesa
-    // and libdrm read to find the GPU.
+    plan.show_programs();
+    // What the programs read, read-only too: the configuration (fonts,
+    // certificates, resolv.conf, time zone, passwd), the GPU driver NixOS
+    // links at /run/opengl-driver, and sysfs, which Mesa and libdrm read to
+    // find the GPU.
     for path in [
-        "/nix/store",
         "/run/current-system",
         "/run/opengl-driver",
         "/run/opengl-driver-32",
