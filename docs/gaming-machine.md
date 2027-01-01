@@ -99,9 +99,11 @@ Once Windows is installed:
    CD and the emulated screen.
 
 From then on, `losos-gaming start` starts the machine and
-`losos-gaming show` opens it in a window on the desktop. Right Ctrl
-releases the keyboard and pointer back to the desktop. While that window
-is open, [focus mode](focus-mode.md) holds the host's background work.
+`losos-gaming show` opens it in a window on the desktop. Looking Glass is
+not in the search or the app grid, because its window has nothing to show
+without the machine. Right Ctrl releases the keyboard and pointer back to
+the desktop. While that window is open, [focus mode](focus-mode.md) holds
+the host's background work.
 
 ## Two ways to see it
 
