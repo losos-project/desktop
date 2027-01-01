@@ -135,6 +135,42 @@ pkgs.runCommand "limine-menu-check"
       mtype -i "$disk_d@@$off_d" "::/EFI/$dir/grubx64.efi" | cmp - "$scratch/signed.efi"
     done
 
+    # Case e: schizo mode, on the running system's ESP. Of two versions only
+    # the newer carries the mode's kernel settings, and only while the mode is
+    # on does the menu start with them, the same version without them next.
+    # findmnt is a stand-in: nothing is mounted in the sandbox.
+    mkdir -p "$scratch/bin" "$scratch/esp/EFI/Linux"
+    printf '#!${pkgs.runtimeShell}\necho 0000-esp\n' > "$scratch/bin/findmnt"
+    chmod +x "$scratch/bin/findmnt"
+    linux=$scratch/esp/EFI/Linux/losos-desktop
+    for version in 20261126.000000 20261125.000000; do
+      touch "''${linux}_$version.efi" "''${linux}_$version.linux"
+      echo "init=/$version quiet" > "''${linux}_$version.cmdline"
+    done
+    echo '@1 one=1 two=2' >> "''${linux}_20261126.000000.cmdline"
+    menu_at_esp() {
+      PATH=$scratch/bin:$PATH LOSOS_BIOS=1 LOSOS_SCHIZO=$scratch/schizo \
+        bash "$menu" --esp "$scratch/esp"
+    }
+    uefi=$scratch/esp/EFI/BOOT/limine.conf
+    menu_at_esp
+    if grep -q -e '@1' -e 'one=1' -e standard "$uefi" "$scratch/esp/limine.conf"; then
+      echo "the menu starts schizo mode's kernel settings with the mode off" >&2
+      exit 1
+    fi
+    touch "$scratch/schizo"
+    menu_at_esp
+    grep '^/' "$uefi" | uniq > "$scratch/titles"
+    printf '/LosOS Desktop %s\n' 20261126.000000 \
+      '20261126.000000 (standard kernel settings)' 20261125.000000 \
+      | diff "$scratch/titles" -
+    test "$(grep -c 'cmdline: @1$' "$uefi")" = 1
+    grep -A 5 -m 1 '^/' "$uefi" | grep -qxF '    cmdline: @1'
+    kernels=$(grep 'cmdline: init=' "$scratch/esp/limine.conf")
+    test "$(wc -l <<< "$kernels")" = 3
+    head -n 1 <<< "$kernels" | grep -q 'init=/20261126.000000 quiet one=1 two=2 losos.esp=0000-esp '
+    test "$(grep -c 'one=1' <<< "$kernels")" = 1
+
     mkdir -p "$out"
     printf 'ok' > "$out/ok"
   ''
