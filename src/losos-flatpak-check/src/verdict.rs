@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::{
     app::App,
     elf::{Elf, Kind},
+    engine::Engine,
     judge::Preload,
 };
 
@@ -41,9 +42,13 @@ pub enum Unprotected {
 #[derive(Clone, Debug, Serialize)]
 pub struct Verdict {
     name: String,
+    /// Where it is from. Empty for an app in a folder.
+    remote: String,
     runtime: String,
     problems: Vec<Problem>,
     unprotected: Vec<Unprotected>,
+    /// What it ships that makes machine code while it runs.
+    engines: Vec<Engine>,
 }
 
 impl Verdict {
@@ -51,15 +56,25 @@ impl Verdict {
     pub fn new(app: &App, problems: Vec<Problem>, unprotected: Vec<Unprotected>) -> Self {
         Self {
             name: app.name().to_owned(),
+            remote: String::new(),
             runtime: app.runtime().to_owned(),
             problems,
             unprotected,
+            engines: Engine::all(app),
         }
     }
 
     /// An app that LosOS opens without the allocator.
     pub fn left_out(app: &App) -> Self {
         Self::new(app, Vec::new(), vec![Unprotected::Exception])
+    }
+
+    /// The same, of an app from `remote`.
+    pub fn from(self, remote: &str) -> Self {
+        Self {
+            remote: remote.to_owned(),
+            ..self
+        }
     }
 
     /// `app/<ID>/x86_64/<branch>`.

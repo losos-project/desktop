@@ -5,8 +5,12 @@
 #
 # Needs the actions secret OPENCODE_CID, and the repository variable APP_FIXES
 # set to `off` stops it. Once a day for each platform it takes the fault that
-# breaks the most apps (tools/app-fixes/pick). So there are five agents a day
+# breaks the most apps (tools/app-fixes/pick). So there are six agents a day
 # at most, and one pull request for each fault.
+#
+# The sixth is for `jit`: it says which of Flathub's apps need to make machine
+# code while they run (docs/jit.md), 20 a day, from what flatpak-catalogue.yml
+# read of them.
 #
 # The agent can't open an app. The platform's workflow then does, on the pull
 # request's branch, and writes there which ones open with the change.
@@ -16,22 +20,24 @@
 # or sandbox of it. A person merges.
 name: app-fixes
 # tools/app-fixes/pick tells a platform's runs by this.
-run-name: app-fixes ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || github.event.schedule == '51 6 * * *' && 'windows' || github.event.schedule == '21 7 * * *' && 'macos' || 'linux' }}
+run-name: app-fixes ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || github.event.schedule == '51 6 * * *' && 'windows' || github.event.schedule == '21 7 * * *' && 'macos' || github.event.schedule == '51 7 * * *' && 'jit' || 'linux' }}
 
 on:
   schedule:
     # Flathub's apps, Android's, Ubuntu's and Fedora's, Windows' and macOS's.
+    # The last one asks which of Flathub's apps need a just-in-time compiler.
     - cron: "21 5 * * *"
     - cron: "51 5 * * *"
     - cron: "21 6 * * *"
     - cron: "51 6 * * *"
     - cron: "21 7 * * *"
+    - cron: "51 7 * * *"
   workflow_dispatch:
     inputs:
       platform:
         description: Whose apps to repair
         type: choice
-        options: [linux, android, systems, windows, macos]
+        options: [linux, jit, android, systems, windows, macos]
         default: linux
 
 # Each job asks for what it needs itself.
@@ -79,7 +85,7 @@ jobs:
         id: pick
         env:
           OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
-          PLATFORM: ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || github.event.schedule == '51 6 * * *' && 'windows' || github.event.schedule == '21 7 * * *' && 'macos' || 'linux' }}
+          PLATFORM: ${{ inputs.platform || github.event.schedule == '51 5 * * *' && 'android' || github.event.schedule == '21 6 * * *' && 'systems' || github.event.schedule == '51 6 * * *' && 'windows' || github.event.schedule == '21 7 * * *' && 'macos' || github.event.schedule == '51 7 * * *' && 'jit' || 'linux' }}
         run: |
           if [ -z "$OPENCODE_CID" ]; then
             echo "::notice::OPENCODE_CID is not set in the repository's actions secrets"
@@ -118,7 +124,7 @@ jobs:
       new-body: |
         ## Description
 
-        These apps ${{ needs.pick.outputs.what }}. [This run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ needs.pick.outputs.results }}) opened them.
+        These apps ${{ needs.pick.outputs.what }}. [This run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ needs.pick.outputs.results }}) found them.
 
         ${{ needs.pick.outputs.apps }}
 
