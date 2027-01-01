@@ -14,6 +14,7 @@ in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 | [Windows in derisk](derisk-windows.md) | Machines' windows, the clipboard, dialogs, attention, screen sharing |
 | [The derisk session](derisk-session.md) | systemd units, logind, notifications, the tray, command-line options |
 | [Locking and logging in](derisk-lock-and-login.md) | The lock screen, idle times, the polkit dialog, the display manager |
+| [Keyboard layouts and special keys](keyboard.md) | Switching layouts with Caps Lock, adding them, volume and brightness keys |
 | [Themes and wallpaper](themes.md) | Theme files, what the session publishes, wallpapers |
 | [Branding](branding.md) | The system's name, logo, accent and wallpaper |
 | [App permissions](app-permissions.md) | The Privacy page of Settings |

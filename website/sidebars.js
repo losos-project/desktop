@@ -102,6 +102,7 @@ module.exports = {
         'derisk-windows',
         'derisk-session',
         'derisk-lock-and-login',
+        'keyboard',
         'themes',
         'branding',
         'app-permissions',
