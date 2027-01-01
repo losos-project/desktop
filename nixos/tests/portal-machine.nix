@@ -192,5 +192,7 @@
           host.succeed("systemctl stop losos-service-machine-app.service")
           host.wait_until_fails(f"systemctl is-active {portal}", timeout=300)
           has_ended(host, "sys-portal")
+          # By itself: its folders answered until it was off.
+          host.fail("journalctl -b -o cat | grep 'sys-portal has not shut down'")
     '';
 }
