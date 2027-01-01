@@ -336,7 +336,10 @@ came in, never by anything the guest says:
 
 To start an app, derisk asks the keeper to run the guest's `losos-guest-run` with
 the app's desktop file ID through the QEMU guest agent. That starts the app as
-the guest's user under waypipe.
+the guest's user under waypipe. It also gets your language, and the desktop's
+`theme.json`, which it puts in the guest's `$XDG_RUNTIME_DIR/derisk`. So Danube and
+the terminal there are light or dark, and compact or not, as the desktop was when you
+last opened one of the machine's apps.
 
 ## On the desktop
 
