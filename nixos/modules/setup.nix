@@ -53,6 +53,12 @@ in
   # the same reason.
   i18n.imperativeLocale = true;
 
+  # Both ask polkit before they save, and by themselves give up on its answer
+  # after 25 seconds, while the administrator still types the password.
+  # Settings waits as long (derisk's admin.rs).
+  systemd.services.systemd-localed.environment.SYSTEMD_BUS_TIMEOUT = "5min";
+  systemd.services.systemd-timedated.environment.SYSTEMD_BUS_TIMEOUT = "5min";
+
   # The languages the setup offers are the locales installed, so every one it
   # has a name for (derisk's locale.rs) is built into the locale archive.
   # glibc's whole set is ten times the size, for languages derisk's pages
