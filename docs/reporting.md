@@ -51,9 +51,10 @@ draws both with the same page.
 4. `losos-report` files the issue with the token GitHub returns, and derisk
    shows the issue's address.
 
-The issue is public, so MAC, IP and e-mail addresses, Tor and I2P names and
-long runs of hex (a token a program logged) are replaced before you see the
-text. The token belongs to a GitHub App whose only permission is issues. It
+The issue is public, so passwords, keys and cookies that a program logged, MAC,
+IP and e-mail addresses, Tor and I2P names and long runs of hex are replaced
+before you see the text. A program can log a secret in a way nobody thought of,
+so read the text before you send it. The GitHub token belongs to a GitHub App whose only permission is issues. It
 stays in `losos-report`'s memory for that one report and is never written to
 disk.
 

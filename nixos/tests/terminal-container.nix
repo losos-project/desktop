@@ -80,7 +80,7 @@
         environment.WLR_RENDERER = "pixman";
       };
       # The test starts it, once the container was tried without a display.
-      systemd.services.cage-tty1.wantedBy = lib.mkForce [ ];
+      systemd.targets.graphical.wants = lib.mkForce [ ];
       # A server on the computer, which the container has no way to.
       services.nginx = {
         enable = true;

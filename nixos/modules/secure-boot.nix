@@ -1,8 +1,8 @@
 # Secure Boot on a PC (docs/secure-boot.md): with LosOS's key, Limine and
 # every UKI are signed, and shim, signed by Microsoft, starts Limine once a
 # person has enrolled LosOS's certificate in MokManager. The ESP's files are
-# shim.nix's, put there by limine.nix; this signs the UKI, checks the key and
-# certificate belong together, and lets Settings ask shim to enroll the
+# shim.nix's, put there by limine.nix; uki.nix signs the UKI. This checks the
+# key and certificate belong together, and lets Settings ask shim to enroll the
 # certificate, so a person meets MokManager expecting it, with a code to
 # type, instead of a "Security Violation".
 #
@@ -133,37 +133,4 @@ in
       message = "losos.secureBoot.privateKey is for throwaway VM test keys only; sign release artifacts post-build with losos-desktop-sign (docs/secure-boot.md).";
     }
   ];
-
-  # nixpkgs' UKI with usrhash= on its command line (repart-verity-store.nix),
-  # built the same way and then signed. ukify can sign as it builds, but
-  # then the step that reads the key unsandboxed would be the one that
-  # reads the kernel, the initrd and the rest too; the signing step reads
-  # one file (shim.nix). The kernel inside is left unsigned: shim accepts it
-  # as part of the UKI it has already checked.
-  system.build.uki = lib.mkIf shim.signInBuild (
-    lib.mkOverride 98 (
-      let
-        inherit (config.system.boot.loader) ukiFile;
-        cmdline = "init=${config.system.build.toplevel}/init ${toString config.boot.kernelParams}";
-        unsigned =
-          pkgs.runCommand "${ukiFile}-unsigned"
-            {
-              nativeBuildInputs = [
-                pkgs.buildPackages.jq
-                pkgs.buildPackages.systemdUkify
-              ];
-            }
-            ''
-              usrhash=$(jq -r '.[] | select(.type=="${config.losos.arch.usrVerity}") | .roothash' \
-                ${config.system.build.intermediateImage}/repart-output.json)
-              ukify build --config=${config.boot.uki.configFile} \
-                --cmdline="${cmdline} usrhash=$usrhash" --output=$out
-            '';
-      in
-      pkgs.runCommand ukiFile { } ''
-        mkdir $out
-        cp ${shim.sign ukiFile unsigned} $out/${ukiFile}
-      ''
-    )
-  );
 }

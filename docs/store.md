@@ -61,8 +61,9 @@ The Store is the default app for every kind of [package](packages.md): `.exe`,
 `.msi`, `.msix`, `.apk`, `.ipa`, `.dmg`, `.pkg`, `.deb`, `.rpm`, `.flatpak`, an
 installer's `.iso`, and an archive with one of them in it. It shows what the
 file is, which system it is for, what it can reach there, and what it takes if
-that system isn't set up. The button hands it over. The Store learns all this
-from `losos-packages about` and doesn't read the file itself.
+that system isn't set up. The button hands it over; without the system it says
+"Set up Ubuntu" and does that first. The Store learns all this from
+`losos-packages about` and doesn't read the file itself.
 
 ## Opening a .flatpakref or .flatpakrepo
 
@@ -122,10 +123,10 @@ four lists two minutes apart from Flathub's, once a day, into
 `/var/lib/losos-catalogues`, in the same AppStream form Flathub uses. The Store
 reads them there, so browsing and searching them tells nobody anything.
 
-The other stores have no list to fetch, only a search. **Also search** has a
-button for each, and all are off until you press them: a store that is on
-learns what you type. On the page of a system without a list, its App Store is
-searched without pressing anything.
+The other stores have no list to fetch, only a search. The Search menu has
+**Also search** with an entry for each, and all are off until you pick them: a
+store that is on learns what you type. On the page of a system without a list,
+its App Store is searched without pressing anything.
 
 ### Which apps are listed
 
@@ -203,7 +204,7 @@ before you download or pay for anything.
 
 ## Through Tor
 
-**Through Tor** next to the search is a switch for the whole computer. While it
+**Through Tor** in the Search menu is a switch for the whole computer. While it
 is on, a Tor client on this computer (`losos-store-tor.service`) carries the
 lists, the searches, the icons and the downloads of apps for other systems.
 Each server gets a circuit of its own, so an exit that sees one does not see

@@ -95,6 +95,9 @@ in
         lib.nameValuePair "losos-portal-${tag}@" {
           description = "Serve ${folder} to the portal machine";
           partOf = [ machineUnit ];
+          # So it stops after the machine, which hangs as it shuts down if its
+          # folders no longer answer.
+          before = [ machineUnit ];
           serviceConfig = {
             # The unit is its sandbox: it has the folder and what every
             # account may read of the system, and none of root's rights.

@@ -9,8 +9,8 @@ runs it: on the host, or [in a container](app-machines.md) with a downloaded
 file.
 
 `nixos/pkgs/flatpak-hardened.nix` builds Flatpak with
-`nixos/patches/flatpak-sandbox.patch`, and
-`nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with
+`nixos/patches/flatpak-sandbox.patch` and `nixos/patches/flatpak-jit.patch`,
+and `nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with
 [Petronell-Carnuntum](#petronell-carnuntum), the patches in
 `nixos/patches/petronell-carnuntum`. `nixos/modules/flatpak-sandbox.nix` has
 the permissions and the limits.
@@ -70,7 +70,7 @@ try the other one. So Xwayland does not make it in this image
 Petronell-Carnuntum is the name of the image's patches to bubblewrap, the
 program that mounts the files an app has and then starts it. The name is that
 of the town in Austria, near Bratislava, where the Roman city of Carnuntum
-stood. The three patches add an option each, and Flatpak uses all of them.
+stood. The four patches add an option each, and Flatpak uses all of them.
 Other programs' bubblewrap stays as it was. `flatpak --version` names the
 patches too, but Flatpak does not tell the servers it downloads from.
 
@@ -87,6 +87,9 @@ patches too, but Flatpak does not tell the servers it downloads from.
 - **`--mask-proc`.** `cmdline`, `config.gz`, `interrupts`, `kallsyms`,
   `key-users`, `keys` and `softirqs` in `/proc` are empty. They describe your
   computer and its kernel, and no app needs them.
+- **`--no-jit`.** The app gets no memory that it can write and then run. Flatpak
+  leaves it out for [browsers, Java and Electron](jit.md), and for an app you
+  allow it.
 
 ## Permissions
 

@@ -75,8 +75,7 @@ in
     # Strict IOMMU translation and, on x86, Intel's IOMMU switched on;
     # without it a Thunderbolt or PCIe device can read all of memory. Not
     # efi=disable_early_pci_dma: the kernel's help warns that it breaks some
-    # machines, and the image boots on hardware nobody tested
-    # (docs/kernel-hardening.md, Not done).
+    # machines, so only schizo mode asks for it (schizo-kernel.nix).
     iommu.enable = true;
 
     # The rest of the common baseline is not taken: the KSPP command line

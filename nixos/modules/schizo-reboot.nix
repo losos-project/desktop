@@ -6,12 +6,13 @@
 # power is cut (a cold-boot attack). So while schizo mode is on, a timer
 # reboots the machine every four hours, and the kernel zeroes every page as
 # it is freed (`init_on_free=1`), so a reboot leaves little behind and an
-# idle machine is never more than four hours from a clean one.
+# idle machine is never more than four hours from a clean one. The reboot also
+# brings in the command line schizo mode's kernel has (schizo-kernel.nix).
 #
 # The reboot rides the same `losos-schizo.target` and flag as the rest of
 # schizo mode (schizo.nix): it runs only while schizo mode is on, and stops
-# the moment it is turned off. `init_on_free` is a boot parameter, so it is
-# always set; it costs a little memory bandwidth and nothing else, and is
+# the moment it is turned off. `init_on_free` is set at every start, schizo
+# mode or not; it costs a little memory bandwidth and nothing else, and is
 # the kind of zeroing a locked-down machine wants in any case.
 {
   lib,
@@ -56,7 +57,7 @@ in
   config = {
     # Zero freed pages, so a reboot (or a crash) leaves no stale secrets in
     # memory for a cold-boot attack to read. Always on: it is cheap and
-    # wanted regardless, and a kernel parameter cannot follow a runtime flag.
+    # wanted regardless, from the start at which schizo mode is turned on.
     boot.kernelParams = [ "init_on_free=1" ];
 
     # The reboot itself: the target `systemctl reboot` reaches, so units are
