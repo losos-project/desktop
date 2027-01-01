@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Take the branches nobody needs any more out of a bare clone.
+# List the branches of a bare clone that nobody works on any more.
 #
 #   tools/history-scrub/old-branches REPOSITORY.git MAIN OPEN
 #
@@ -16,6 +16,5 @@ git -C "$1" for-each-ref refs/heads --format='%(committerdate:unix) %(objectname
     branch=${ref#refs/heads/}
     case $branch in "$2" | main | master | gh-pages | nightly) continue ;; esac
     if [ "$time" -ge "$before" ] || grep -qxF -- "$branch" <<< "$used"; then continue; fi
-    git -C "$1" update-ref -d "$ref"
     echo "$tip 0000000000000000000000000000000000000000 $ref"
   done
