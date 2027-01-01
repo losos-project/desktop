@@ -17,6 +17,14 @@ goes in `NEWPASSWORD`, never on a command line. The keyboard layout switches as
 soon as you pick it, with a field to try it, and the display manager passes
 localed's saved layout to the login screen and session as xkbcommon's defaults.
 
+Picking a language also picks its keyboard layout, and the Keyboard page lists
+every other one. Where the usual layout is QWERTZ, as in Slovak, Czech, German
+and Hungarian, it is the language's QWERTY layout: the one that differs from the
+usual one in the fewest keys. Greek, Russian and Ukrainian get English (US),
+because a user name has only Latin letters. derisk keeps no list of its own for
+this. It reads the locale's language and country from glibc, looks them up in
+xkeyboard-config's registry, and compiles the layouts to see where Y and Z are.
+
 Setup runs on every boot and exits at once if `userdbctl` lists a regular user,
 so a machine switched off halfway asks again. If derisk can't draw at all,
 homed's console wizard asks for the user instead. homed's own first-boot unit
