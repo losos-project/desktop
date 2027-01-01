@@ -11,6 +11,14 @@ everything. Type to search, in a single ranked list:
   (`crates/derisk-apps/data`), so "Appearance" opens Settings on that page and
   "Downloads" opens Files there. From a terminal:
   `derisk launch org.derisk.settings --action power`.
+- **Notification centre**: the notifications that came in, newest first, also
+  those whose card has left the screen. With nothing typed the first three are
+  above the apps, and `Older` unfolds the rest under them. Each row shows when
+  it came in, the app and the text. Enter or a click does what clicking the card
+  does. For a notification without an action that is opening its app, or showing
+  its card again when derisk does not know the app. × or Delete dismisses one,
+  and `Clear` every one. With nothing typed, the first row below them is the one
+  that is picked.
 - **Groups** that open in place, so that no kind of row fills the list. Each of
   these is one row with the number of rows it has: the core apps (`Built in`),
   the apps of another system (`Windows`), a virtual machine with its apps while
@@ -77,8 +85,8 @@ you haven't seen (or ✨ while a request is still working); click it to open the
 conversation. Typing on the overview opens the palette with what you typed.
 
 Prefixes narrow the list: `>` commands, `@` windows, `/` or `~` files, `?` ask
-the assistant. ↑/↓ (or Tab, Ctrl+N/P) select, Enter runs, Esc closes. Picks you
-use often rise to the top. Agents can open and close it with
+the assistant. ↑/↓ (or Tab, Ctrl+N/P) select, Enter runs, Delete dismisses a
+notification, Esc closes. Picks you use often rise to the top. Agents can open and close it with
 `{"action":"palette"}` and open files with `{"action":"open","path":...}`
 (absolute paths only; executables and `.desktop` files are refused).
 

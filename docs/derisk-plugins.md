@@ -33,9 +33,9 @@ Besides the bundled ones, derisk loads plugins from
 the same folders under `$XDG_DATA_HOME` when each carries a detached `.sig`
 (`derisk-sign plugin.wasm` makes it, and trusts your key the first time) from a
 key in `$XDG_CONFIG_HOME/derisk/trusted/`. A plugin cannot take a name already
-loaded for its kind. The palette's interface is `derisk:palette@0.2.0` since the
-view grew the file index's matches; a plugin built against 0.1.0 no longer loads
-and has to be built again.
+loaded for its kind. The palette's interface is `derisk:palette@0.3.0` since
+notifications became a category; a plugin built against an older one no longer
+loads and has to be built again.
 
 ## Feeding a plugin from a program
 
@@ -47,8 +47,10 @@ owns the data and hears of picks from the rows made of it as
 drawn by the bundled `programs` widget plugin.
 
 The session registers its virtual machines the same way, as the `machines`
-source and widget, which no connection can take over
-([Machines in the palette](derisk-windows.md#machines-in-the-palette)).
+source and widget
+([Machines in the palette](derisk-windows.md#machines-in-the-palette)), and the
+notifications as the `notifications` source while the palette is open. No
+connection can take these over.
 
 Paths on this page are in
 [derisk's repository](https://github.com/losos-project/derisk).

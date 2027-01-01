@@ -76,10 +76,19 @@ bus (spec 1.2, unless another server such as mako already does) and draws
 notifications as cards in the top-right corner under the top bar, newest first,
 five at most: the app, the summary, a few lines of body, a progress bar for the
 `value` hint, the action buttons and a ×. Clicking the card invokes the
-`default` action. A notification expires after its timeout, 5 seconds when the
+`default` action. A card leaves the screen after its timeout, 5 seconds when the
 app leaves it to the server; one sent with a timeout of 0, or critical urgency,
 stays until the app closes it or the person dismisses it, and replacing it
 updates the card in place, which is how Danube shows a download's progress.
+
+A notification whose card left the screen waits in the
+[command palette](command-palette.md)'s "Notification centre" until the person
+opens or dismisses it or the app closes it, and only then does the app get
+`NotificationClosed`. derisk keeps the last 100 of them, in memory, so they are
+gone after logging out. One sent with the `transient` hint is not kept: it
+closes with its card. When the program that sent one has left the bus, its
+actions go, and opening the notification opens the app.
+
 "Hide banners" (do not disturb) hides only the ones that would expire by
 themselves. A sandboxed app can replace or close only its own. Notifications
 play no sound yet.
