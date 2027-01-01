@@ -8,6 +8,11 @@
 # They keep Nix's libc and libraries (relocate.nix) in /usr/store, where the
 # extension is mounted. `links` puts them in the runtime's /usr/bin, and
 # leads nowhere until it is installed.
+#
+# The KDE ones also get Kvantum's style plugin, which draws Qt Widgets in
+# derisk's theme (docs/themes.md). Flathub has it as an extension that nothing
+# installs, for some branches only. `kvantum` is its branch for Qt 6: Qt loads
+# a plugin that was built for an older 6.x, so this one fits those that follow.
 { pkgs }:
 
 let
@@ -35,6 +40,7 @@ let
 in
 {
   inherit machines;
+  kvantum = "6.10";
   extension = "org.losos.Platform.Machines";
   preload = "/usr/lib/x86_64-linux-gnu/libhardened_malloc.so";
   overlay = pkgs.runCommand "losos-flatpak-runtime-overlay" { } ''

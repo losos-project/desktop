@@ -18,6 +18,9 @@ Flathub's signature, and adds `nixos/pkgs/flatpak/runtime.nix`:
   mistakes with memory, such as using it after freeing it or writing past its
   end, then stop the app instead of letting an attacker take it over.
 - Inter, the interface font of derisk and its apps.
+- Kvantum's style plugin, in the KDE runtimes, which draws their apps in
+  [derisk's theme](themes.md#apps-of-other-toolkits). Flathub built it, as an
+  extension that nothing installs.
 - Links to QEMU, swtpm and dnsmasq, in the freedesktop runtime. The
   programs are an extension, `org.losos.Platform.Machines`, because they take
   1.9 GB: `flatpak install losos org.losos.Platform.Machines`.
