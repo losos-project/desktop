@@ -44,14 +44,16 @@ let
     flag
     name
     partOf
-    standalone
     ;
 
   # A random MAC address on every network and no host name in DHCP: the
   # network the PC is on learns nothing that would tell it apart from the
-  # next time. Defaults, so a profile someone set otherwise keeps its own.
+  # next time. Defaults, so a profile someone set otherwise keeps its own, and
+  # for network cards alone: the host's bridges keep theirs. The network
+  # machine does this for the cards it has (losos-netd).
   identity = pkgs.writeText "90-losos-schizo.conf" ''
     [connection-losos-schizo]
+    match-device=type:ethernet,type:wifi
     ethernet.cloned-mac-address=random
     wifi.cloned-mac-address=random
     ipv4.dhcp-send-hostname=false
@@ -61,10 +63,13 @@ let
 in
 {
   imports = [
+    ./vm-call.nix
     ./schizo-kill-switch.nix
     ./schizo-network.nix
     ./schizo-command.nix
+    ./schizo-switch.nix
     ./schizo-kernel.nix
+    ./schizo-progress.nix
   ];
 
   config = {
@@ -76,23 +81,22 @@ in
 
     # Before NetworkManager reads its configuration, so the first link it
     # brings up already has a random address.
-    systemd.services.losos-schizo-identity = lib.mkIf standalone (
-      lib.recursiveUpdate partOf {
-        description = "Schizo mode's random MAC addresses";
-        before = [ "NetworkManager.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "${pkgs.coreutils}/bin/install -D -m 0644 ${identity} ${nmConf}";
-          ExecStop = "${pkgs.coreutils}/bin/rm -f ${nmConf}";
-        };
-      }
-    );
+    systemd.services.losos-schizo-identity = lib.recursiveUpdate partOf {
+      description = "Schizo mode's random MAC addresses";
+      before = [ "NetworkManager.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${pkgs.coreutils}/bin/install -D -m 0644 ${identity} ${nmConf}";
+        ExecStop = "${pkgs.coreutils}/bin/rm -f ${nmConf}";
+      };
+    };
 
     losos.serviceMachines.${name} = {
       module = ../guest/tor-gateway.nix;
       title = "Schizo mode's Tor gateway";
       memory = 384;
+      inherit (addresses.gateway) cid;
       # Tor's guards and what it knows of the network: a few MiB.
       stateSize = "256M";
       # The edge to leave Tor through, which whoever chose it writes here
