@@ -163,6 +163,7 @@ in
     ] old.buildInputs;
     mesonFlags = old.mesonFlags ++ [ "-Dlibvirt=disabled" ];
   });
+  ollama-vulkan = final.callPackage ./ollama-vulkan.nix { inherit (prev) ollama-vulkan; };
   # The system-wide ad blocker (docs/adblock.md).
   losos-adblock = callWithMold ./losos-adblock.nix { };
   # Android, Windows and macOS apps for the Store (docs/store.md).
