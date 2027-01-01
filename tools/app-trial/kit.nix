@@ -10,7 +10,14 @@ let
 
   stock = (import pkgs.path { inherit (pkgs.stdenv.hostPlatform) system; }).flatpak;
   launcher = pkgs.losos-app-machine;
-  sandbox = import (modules + "/flatpak-sandbox.nix") { inherit pkgs lib; };
+  # The module alone, without the rest of NixOS whose options it sets.
+  sandbox = lib.evalModules {
+    specialArgs = { inherit pkgs; };
+    modules = [
+      (modules + "/flatpak-sandbox.nix")
+      { _module.freeformType = with lib.types; lazyAttrsOf raw; }
+    ];
+  };
   runtime = import ../../nixos/pkgs/flatpak/runtime.nix { inherit pkgs; };
 
   # The launcher over stock Flatpak, to leave out what the patch does. Stock
@@ -41,7 +48,7 @@ pkgs.linkFarm "app-trial-kit" {
   patched = pkgs.flatpak;
   launcher = launcher.flatpak;
   launcher-stock = launcherOverStock;
-  "config/overrides/global" = sandbox.environment.etc."flatpak/overrides/global".source;
+  "config/overrides/global" = sandbox.config.environment.etc."flatpak/overrides/global".source;
   "config/overrides/flathub" =
     "${import ../../nixos/pkgs/flatpak/exceptions.nix { inherit pkgs; }}/flathub";
   "no-config/.keep" = pkgs.emptyFile;
