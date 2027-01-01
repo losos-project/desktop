@@ -3,12 +3,15 @@
 //
 //   bun nix/check-code.ts           the whole tree
 //   bun nix/check-code.ts COMMIT    the same, with check-baselines comparing
-//                                   against that commit (CI: HEAD^1)
+//                                   against that commit (CI: HEAD^1), and
+//                                   what that commit breaks already let be
 //
 // The gates are independent, so all of them run and all of them report. The
 // code-rules workflow and the flake check of that name run this. The rules
 // and the gates are LosOS's (dasmatus/losos, nix/check-code.ts); those for
 // Rust's syntax are cargo losos-rules (losos-project/common's).
+
+import { Earlier, type Ran } from "./code-rules/earlier";
 
 class CodeGates {
   private readonly root = `${import.meta.dir}/..`;
@@ -35,13 +38,20 @@ class CodeGates {
     return gates;
   }
 
-  private async one(command: string[]): Promise<boolean> {
-    const ran = Bun.spawn(command, { cwd: this.root, stdout: "pipe", stderr: "pipe" });
+  private async ran(command: string[], folder: string): Promise<Ran> {
+    const ran = Bun.spawn(command, { cwd: folder, stdout: "pipe", stderr: "pipe" });
     const said = await Promise.all([new Response(ran.stdout).text(), new Response(ran.stderr).text()]);
-    const passed = (await ran.exited) === 0;
+    return { passed: (await ran.exited) === 0, said: said.join("").trim() };
+  }
+
+  private async one(command: string[]): Promise<boolean> {
+    const { passed, said } = await this.ran(command, this.root);
+    const [commit] = this.commit;
+    const earlier = new Earlier(this.root, commit ?? "", (words, folder) => this.ran(words, folder));
+    const old = !passed && commit !== undefined && (await earlier.explains(command, said));
     const name = command.filter((word) => word !== process.execPath && word !== "bash").join(" ");
-    console.log(`── ${name}: ${passed ? "passed" : "FAILED"}\n${said.join("").trim()}`);
-    return passed;
+    console.log(`── ${name}: ${passed ? "passed" : old ? `broken since ${commit} or before, not by this change` : "FAILED"}\n${said}`);
+    return passed || old;
   }
 
   async run(): Promise<void> {
