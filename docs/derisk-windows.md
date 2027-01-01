@@ -1,8 +1,24 @@
 # Windows in derisk
 
 derisk tiles windows, and lets you float, snap and stack them. This page is
-about windows that come from a [machine](hypervisor.md) or a sandbox, and about
-what derisk does when an app or a program asks for something.
+about where a new window goes, windows that come from a
+[machine](hypervisor.md) or a sandbox, and what derisk does when an app or a
+program asks for something.
+
+## Where a new window goes
+
+A new window gets a tile as long as every tile stays at least 400 x 300 pixels.
+If one would be smaller, the new window floats instead, a little further down
+and to the right of a floating window that is already in that place. It also
+floats when another window is maximized or snapped to an edge. The first window
+of a workspace always gets the whole of it.
+
+Picking a tile, in the overview or with the keyboard, brings it in front of
+maximized and snapped windows that hide all of it, and of windows that float
+only because there was no room. Windows you made float yourself stay on top.
+
+When you close or minimize a window, the keyboard goes to the window you used
+before it.
 
 ## Machines in the palette
 
