@@ -34,7 +34,7 @@ left on nouveau while derisk runs the GLES compositor. CUDA and NVIDIA's
 video libraries are left out: the installer uses neither, and with them the
 ISO passes the 2 GiB GitHub allows a release file.
 
-![The installer's Disk page, listing the one disk it may install to, and the Erase this disk? page, which names the disk once more behind an Erase and install button](images/installer-pages.png)
+![The installer's Disk page, listing the one disk it may install to, and the Are you sure? page, which names the disk once more behind an Erase and install button](images/installer-pages.png)
 
 The installer is `derisk installer` on tty1, a logind session run as root,
 with a root shell on tty2 for anything it does not cover. It draws the same

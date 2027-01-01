@@ -29,7 +29,7 @@ The Backups page is under System in Settings. It has three steps.
    From then on, every connection to the box has to present exactly that
    certificate. The box's certificate is self-signed for its `.local` name,
    so there is no certificate authority to ask instead.
-2. **Sign in with LosOS Login.** The page shows a link and a short code.
+2. **Sign in.** The page shows a link and a short code.
    Open the link in a browser, sign in to LosOS Login with your password
    and, if your account has one, your second factor, and approve "LosOS
    Desktop backups". Nothing is typed into Settings. The box then makes
@@ -42,11 +42,11 @@ The Backups page is under System in Settings. It has three steps.
    LosOS cloud as plain files with everything else.
 
    A box older than this sign-in can still be signed in to LosOS cloud with
-   a name and password, under **Sign in with a password instead**. That
+   a name and password, under **With a password instead**. That
    way doesn't work for an account with a second factor.
-3. **Back up automatically** turns the timer's backups on. The choice beside
+3. **Automatically** turns the timer's backups on. The choice beside
    it sets how often: every hour, every 6 or 12 hours, every day (the
-   default), or every week. **Back up now** runs one at once.
+   default), or every week. **Start now** runs one at once.
 
 The page shows when the last backup went through and what it sent. It also
 lists any file or repository the box refused, with the box's reason.

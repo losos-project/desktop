@@ -176,15 +176,16 @@ derisk's Machines app lists them, creates new ones from the templates under
 removes them. For a running machine it lists the machine's apps and opens them.
 
 Most people never need it. The machines are out of sight until you turn on
-**Show virtual machines** in Settings, under System (`machines.show` in
-`settings.conf`). With it off there is no Machines app, no overview card, no
-top-bar dot and no palette row to start or stop a machine, and the desktop
-looks after the machines itself ([Out of sight](#out-of-sight)). The sections
-below describe what you get with it on.
+**Show them** under Virtual machines in Settings, on the System page
+(`machines.show` in `settings.conf`). With it off there is no Machines app, no
+overview card, no top-bar dot and no palette row to start or stop a machine,
+and the desktop looks after the machines itself
+([Out of sight](#out-of-sight)). The sections below describe what you get with
+it on.
 
 ## Out of sight
 
-With **Show virtual machines** off, which is the default:
+With **Virtual machines › Show them** off, which is the default:
 
 - The palette offers the apps of the OS's own machines, such as Danube's,
   under their plain names. It offers nothing about starting,
@@ -339,7 +340,7 @@ the guest's user under waypipe.
 
 ## On the desktop
 
-With **Show virtual machines** on, machines are one step away wherever the
+With **Virtual machines › Show them** on, machines are one step away wherever the
 desktop starts things:
 
 - The command palette offers "Start work" for a stopped machine, "Terminal in
