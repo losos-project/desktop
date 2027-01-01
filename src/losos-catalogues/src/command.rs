@@ -24,6 +24,9 @@ pub enum Command {
     Page(Source, String),
     /// `route` prints how it connects: directly or through Tor.
     Route,
+    /// `proxy` prints the proxy it connects through, or nothing. The Store
+    /// asks for it to read developers' sites the same way.
+    Proxy,
 }
 
 impl Command {
@@ -40,6 +43,9 @@ impl Command {
         }
         if verb == "route" && rest.is_empty() {
             return Some(Self::Route);
+        }
+        if verb == "proxy" && rest.is_empty() {
+            return Some(Self::Proxy);
         }
         let [source, what] = rest else {
             return None;
@@ -67,9 +73,16 @@ impl Command {
 
     pub fn run(self) -> Result<(), Error> {
         let route = Route::chosen();
-        if matches!(self, Self::Route) {
-            println!("{route}");
-            return Ok(());
+        match self {
+            Self::Route => {
+                println!("{route}");
+                return Ok(());
+            }
+            Self::Proxy => {
+                println!("{}", route.proxy().unwrap_or_default());
+                return Ok(());
+            }
+            _ => {}
         }
         let client = Client::new(route)?;
         match self {
@@ -115,7 +128,7 @@ impl Command {
             }
             Self::Install(source, id) => Install::new(&client).run(source, &id),
             Self::Page(source, id) => Guest::of(source.platform()).page(source, &id),
-            Self::Route => Ok(()),
+            Self::Route | Self::Proxy => Ok(()),
         }
     }
 }

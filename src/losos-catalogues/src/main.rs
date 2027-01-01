@@ -44,7 +44,7 @@ fn main() -> ExitCode {
         eprintln!(
             "usage: losos-catalogues fetch [SOURCE...] | search SOURCE WORDS | \
              about SOURCE ID | icon SOURCE ID | \
-             screenshot SOURCE ADDRESS | install SOURCE ID | page SOURCE ID | route"
+             screenshot SOURCE ADDRESS | install SOURCE ID | page SOURCE ID | route | proxy"
         );
         return ExitCode::from(2);
     };

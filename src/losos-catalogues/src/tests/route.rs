@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use crate::{error::Error, http::Client, route::Route, scratch::Scratch};
+use crate::{command::Command, error::Error, http::Client, route::Route, scratch::Scratch};
 
 #[test]
 fn schizo_mode_wins_over_the_stores_own_tor() {
@@ -28,4 +28,13 @@ fn only_https_is_used() {
     let client = Client::new(Route::Direct).unwrap();
     let answer = client.get("http://f-droid.org/", 1);
     assert!(matches!(answer, Err(Error::NotSecure(_))), "{answer:?}");
+}
+
+/// The Store would take any other answer for an address to connect through.
+#[test]
+fn the_proxy_is_asked_for_alone() {
+    let parse =
+        |args: &[&str]| Command::parse(&args.iter().map(|&arg| arg.into()).collect::<Vec<_>>());
+    assert!(matches!(parse(&["proxy"]), Some(Command::Proxy)));
+    assert!(parse(&["proxy", "play"]).is_none());
 }

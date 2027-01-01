@@ -49,6 +49,28 @@ your session's language where the catalogue has a translation. An app's page
 installs it, and once installed, opens, updates or removes it. **Refresh**
 fetches the catalogue again and checks for updates.
 
+## Who makes an app
+
+A click on a developer's name opens their profile: their picture, what they say
+of themselves, their accounts, and what they posted there, newest first. On a
+forge such as GitHub, GitLab or Codeberg that is their releases and activity.
+Elsewhere it is their posts, on Mastodon, Bluesky or their website's feed.
+Links open in your browser. The name is plain text where there is nowhere to
+look.
+
+The search starts from the app's ID read backwards: `io.github.someone.App`
+leads to `github.com/someone`, and `com.example.App` to `example.com`. It goes
+on to the accounts which that page names as its own, then to the proof that the
+remote has of the developer and to the links in the app's catalogue entry. An
+app of GNOME or KDE leads to the project. Where the remote has not verified the
+developer, an account is shown only when it or the website names the app. The
+Store never guesses from a similar name.
+
+The Store asks these sites only after the click, and they see your address as
+they would in a browser. It keeps nothing of a post but plain text, its picture
+and its link. The picture is decoded in a process that reaches neither your
+files nor the network. The code is `crates/derisk-profiles` in derisk.
+
 ## Where it installs
 
 On a PC the Store installs apps on the host, into `/var/lib/flatpak`, by
@@ -214,6 +236,10 @@ Each server gets a circuit of its own, so an exit that sees one does not see
 the rest. `losos-catalogues` then connects no other way: when a store refuses
 Tor, or Tor is not running, the Store shows that and does not try again
 directly.
+
+The Store reads [developers' profiles](#who-makes-an-app) through the same
+client. It asks `losos-catalogues proxy` where that is, and reads nothing when
+it gets no answer.
 
 Flathub's apps are not part of it, because flatpak downloads those itself, nor
 is what a guest's own store does. Turning it on or off starts
