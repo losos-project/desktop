@@ -1,8 +1,9 @@
-# A window of derisk's portal on a machine with no graphics card: an app asks
-# for a picture of an area, derisk's picker opens and the app gets what was
-# picked. The portal's service starts the picker, so what that service may not
-# do the picker may not either, and it draws on the CPU here as it does in the
-# portal machine (guest/portal.nix).
+# Windows of derisk's portal on a machine with no graphics card: an app saves
+# a file, and Files opens as the file picker. Then the app asks for a picture
+# of an area, derisk's picker opens, and the app gets what was picked. The
+# portal's service starts both windows, so what that service may not do they may
+# not either, and they draw on the CPU here as they do in the portal machine
+# (guest/portal.nix).
 #
 # cage stands in for a seat and a login, as in enhanced-assistance.nix.
 { lib, ... }:
@@ -49,12 +50,13 @@
       };
       environment.systemPackages = [ pkgs.derisk ];
 
-      systemd.user.services.paint.serviceConfig = {
+      # Started as paint@picture and paint@file.
+      systemd.user.services."paint@".serviceConfig = {
         Type = "exec";
-        ExecStart = pkgs.writers.writePython3 "paint" {
+        ExecStart = "${pkgs.writers.writePython3 "paint" {
           libraries = [ pkgs.python3Packages.dbus-python ];
           flakeIgnore = [ "E501" ];
-        } (builtins.readFile ./portal-picker-app.py);
+        } (builtins.readFile ./portal-picker-app.py)} %i";
       };
       services.dbus.packages = [ pkgs.derisk ];
       systemd.packages = [ pkgs.derisk ];
@@ -79,21 +81,30 @@
     machine.succeed("systemctl restart cage-tty1.service")
     machine.wait_until_succeeds(f"{DERISK} '{{\"method\": \"tree\"}}' | grep -q 'Top bar'", timeout=900)
 
-    with subtest("an app gets the picture that was picked"):
-        machine.succeed("systemctl --user --machine=alice@ start paint.service")
-        machine.wait_until_succeeds(f"{DERISK} '{{\"method\": \"state\"}}' | grep -q org.derisk.picker", timeout=600)
-        # Enter picks all of the screen. Pressed again until it arrives:
-        # nothing says when the picker is drawn.
+    def picked(what, window):
+        """What the app gets for what it asks, once Enter is pressed in the window that opens."""
+        machine.succeed(f"systemctl --user --machine=alice@ start paint@{what}.service")
+        machine.wait_until_succeeds(f"{DERISK} '{{\"method\": \"state\"}}' | grep -q {window}", timeout=600)
+        machine.sleep(20)
+        machine.screenshot(what)
+        # Pressed again until it arrives: nothing says when it is drawn.
         for _ in range(60):
             machine.send_key("ret")
             machine.sleep(5)
-            if machine.execute("test -e /home/alice/answer")[0] == 0:
+            if machine.execute(f"test -e /home/alice/{what}.answer")[0] == 0:
                 break
-        machine.screenshot("picker")
-        answer = machine.succeed("cat /home/alice/answer").split()
+        answer = machine.succeed(f"cat /home/alice/{what}.answer").split()
         # 0 is a yes; a picker that crashed counts as a no.
         assert answer[0] == "0", answer
-        picture = answer[1].removeprefix("file://").replace("%20", " ").replace("%3A", ":")
+        return answer[1].removeprefix("file://").replace("%20", " ").replace("%3A", ":")
+
+    with subtest("an app saves under the name that Files, as the picker, was left at"):
+        file = picked("file", "org.derisk.files")
+        assert file == "/home/alice/drawing.png", file
+
+    with subtest("an app gets the picture that was picked"):
+        # Enter picks all of the screen.
+        picture = picked("picture", "org.derisk.picker")
         machine.succeed(f"head -c 4 '{picture}' | grep -q PNG")
   '';
 }

@@ -33,6 +33,6 @@ reads, in `src/theme.rs`:
 
 An app that loads an image file or resource by path gets that image.
 Chromium and Electron draw their own UI icons that way and use GTK for
-file icons and the file chooser. Flatpak apps run on their runtime's GTK
+file icons. Flatpak apps run on their runtime's GTK
 and Qt. KDE runtime apps, which carry Breeze and never read
 `QT_QPA_SYSTEM_ICON_THEME` from the host, keep Breeze.
