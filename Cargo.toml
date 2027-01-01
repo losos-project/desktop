@@ -2,11 +2,13 @@
 # Cargo.lock. nixos/pkgs/workspace-part.nix cuts it into the parts Nix builds:
 # the programs under src/, which share one build of their dependencies
 # (nixos/pkgs/workspace.nix), and Danube, whose GPUI and WebKit the others must
-# not wait for. proxy/ is WebAssembly, built by proxy/build.sh, and tools/ is
-# for CI alone, built where it runs.
+# not wait for. plugins/ is for lososd's plugin host, as WebAssembly
+# (nixos/pkgs/lososd-plugins.nix). proxy/ is WebAssembly too, built by
+# proxy/build.sh, and tools/ is for CI alone, built where it runs.
 [workspace]
 resolver = "3"
 members = [
+    "plugins/derisk-files",
     "proxy",
     "proxy/wasm",
     "src/app-support-common",
