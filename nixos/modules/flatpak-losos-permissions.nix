@@ -27,7 +27,8 @@ let
   systems = "xdg-run/losos-router;";
   # Which machines there are and run, and their screens.
   keeper = "/var/lib/losos-machine-definitions:ro;/run/losos-machines:ro;/run/losos-machine-screens;";
-  brand = config.losos.branding.wallpaper;
+  # A system without branding.nix has no brand, as in the Flatpak tests.
+  brand = config.losos.branding.wallpaper or null;
   wallpaper = lib.optionalString (brand != null) "${brand}:ro;";
   machines = folders "home;xdg-run/derisk;${keeper}" // programs;
   programs."Session Bus Policy"."org.freedesktop.Flatpak" = "talk";
