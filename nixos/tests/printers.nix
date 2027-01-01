@@ -11,6 +11,9 @@
 {
   name = "losos-desktop-printers";
 
+  # The desktop's packages come from the OS's overlay.
+  node.pkgsReadOnly = false;
+
   nodes.office = ./printers/office.nix;
 
   nodes.desktop =
@@ -20,6 +23,7 @@
         ../modules/avahi.nix
         ../modules/peripherals-printers.nix
       ];
+      nixpkgs.overlays = [ (import ../pkgs) ];
       security.polkit.enable = true;
       users.users.alice = {
         isNormalUser = true;
@@ -52,6 +56,8 @@
     def queues(names):
         listed = "lpstat -v 2>/dev/null | sed 's/device for \\([^:]*\\):.*/\\1/' | sort | xargs"
         desktop.wait_until_succeeds(f"test \"$({listed})\" = '{names}'", timeout=90)
+        # A queue is listed before its printer has said what it can do.
+        desktop.wait_until_fails("systemctl is-active losos-peripherals-printers | grep activating", timeout=90)
 
     def prints(queue, title, user="alice"):
         desktop.succeed(f"su - {user} -c 'lp -d {queue} -t {title} /etc/os-release'")
@@ -82,9 +88,11 @@
         desktop.succeed(f"sed -i 's|^DeviceURI.*|DeviceURI {old}|' {conf}")
         desktop.succeed("systemctl start cups.socket")
         desktop.wait_until_succeeds("lpstat -r | grep 'is running'", timeout=30)
-        desktop.fail("lpstat -v")
+        # As a print dialog asks.
+        desktop.fail("lpstat -e | grep LosOS")
         desktop.succeed("systemctl start losos-peripherals-printers")
         queues("LosOS_Test_Printer_USB")
+        desktop.succeed("lpstat -e | grep LosOS")
 
     with subtest("a second one of the kind gets a name of its own"):
         desktop.succeed("systemctl start plug@4122")
@@ -100,13 +108,15 @@
     with subtest("print dialogs list it, though nobody added it, and it prints"):
         desktop.wait_until_succeeds("su - bob -c 'lpstat -e' | grep -x Office", timeout=60)
         queues("")
+        # What CUPS has itself: it puts what the network says over that.
+        own = "DBUS_SYSTEM_BUS_ADDRESS=unix:path=/dev/null lpoptions -p Office"
         avahi = "busctl --system -- call org.freedesktop.Avahi / org.freedesktop.Avahi.Server"
         print(desktop.succeed(f"su - bob -c '{avahi} ResolveService iisssiu -1 -1 Office _ipp._tcp local -1 0' | grep office.local"))
         said = desktop.fail(f"su - bob -c '{avahi} EntryGroupNew' 2>&1")
         assert "other services are looked for here" in said, said
         prints("Office", "unadded", "bob")
-        # The queue it gets for that goes by itself.
-        queues("")
+        # CUPS removes the queue it got for that, five minutes after the last job.
+        desktop.succeed(f"{own} | grep printer-is-temporary=true")
 
     def add(user):
         call = "busctl --system -- call org.opensuse.CupsPkHelper.Mechanism / org.opensuse.CupsPkHelper.Mechanism"
@@ -114,7 +124,10 @@
         return desktop.execute(
             f"su - {user} -c '{call} PrinterAdd sssss Office {address} everywhere Office \"\""
             f" && {call} PrinterSetEnabled sb Office true"
-            f" && {call} PrinterSetAcceptJobs sbs Office true \"\"' 2>&1"
+            f" && {call} PrinterSetAcceptJobs sbs Office true \"\""
+            # Shared for a moment, a queue that CUPS would remove is one it keeps.
+            f" && {call} PrinterSetShared sb Office true"
+            f" && {call} PrinterSetShared sb Office false' 2>&1"
         )
 
     with subtest("only an administrator adds it, and it prints"):
@@ -122,7 +135,10 @@
         assert status != 0 and "Not Authorized" in said, said
         status, said = add("alice")
         assert status == 0, said
-        queues("Office")
         prints("Office", "second")
+        # It stays, though it had a queue that CUPS removes.
+        desktop.succeed("systemctl stop cups.service")
+        queues("Office")
+        desktop.succeed(f"{own} | grep printer-is-shared=false")
   '';
 }

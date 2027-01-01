@@ -187,7 +187,7 @@ printer, for USB printers too.
 
 A print dialog lists the printers on your network too, added in Settings or not.
 CUPS makes a queue for the one you print to, the same CUPS that has the USB
-printers, and removes it when it has been idle for a minute. Add a printer in
+printers, and removes it when it has been idle for five minutes. Add a printer in
 Settings to keep its options or to make it the default one.
 
 CUPS's library and GTK find printers by asking Avahi, and LosOS Desktop has
