@@ -162,6 +162,7 @@ let
       # LosOS's layout, when the switch is on (installer-stateless.nix).
       stateless = config.system.build.installerStateless;
       docsUrl = cfg.docs.url;
+      brand = { inherit (cfg.branding) name logo accent wallpaper; };
       # Where a failed install is reported and the App signing in; both or none.
       reportRepo = cfg.report.repository;
       reportClientId = cfg.report.clientId;
