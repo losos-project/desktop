@@ -1,10 +1,10 @@
 //! The bars over the page: a site's permission request, and a security
 //! key's touch or PIN.
 
-use gpui::{px, ClickEvent, Context, IntoElement, ParentElement, Styled};
+use gpui::{ClickEvent, Context, IntoElement, ParentElement, Styled};
 use losos_words::t;
 use mcsapi_components_gpui::{
-    Alert, Button, ButtonSize, ButtonVariant, Input, ScrollArea, Switch, Tokens,
+    Alert, Button, ButtonSize, ButtonVariant, Input, Measure, ScrollArea, Switch, Tokens,
 };
 
 use super::BrowserWindow;
@@ -21,9 +21,9 @@ impl Bar {
     fn frame(id: &'static str, t: &Tokens) -> ScrollArea {
         ScrollArea::down(id)
             .hug()
-            .gap(px(8.0))
-            .px(px(8.0))
-            .py(px(6.0))
+            .gap(Measure::space(8.0))
+            .px(Measure::space(8.0))
+            .py(Measure::space(6.0))
             .bg(t.background)
     }
 
@@ -31,7 +31,7 @@ impl Bar {
         ScrollArea::across(id)
             .bar_outside(10.0)
             .items_center()
-            .gap(px(8.0))
+            .gap(Measure::space(8.0))
     }
 
     /// The asking host, or "This page" for one that has none.
@@ -60,7 +60,7 @@ impl BrowserWindow {
         let remember = cx.entity().downgrade();
         Bar::frame("permission", t).child(alert).child(
             Bar::row("permission-answers")
-                .text_sm()
+                .text_size(Measure::text(14.0))
                 .child(
                     Button::new(t!("Allow"))
                         .id("allow")

@@ -6,7 +6,7 @@ rust-version = "1.95"
 
 [dependencies]
 # The machines and their keeper, from the code LosOS and LosOS Desktop share.
-losos-machines = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
+losos-machines = { git = "https://github.com/losos-project/common", rev = "44074ac745f1b0ec7e7a72a1b553a18469762080" }
 # Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }

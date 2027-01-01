@@ -5,7 +5,9 @@ use gpui::{
     KeyUpEvent, ModifiersChangedEvent, ParentElement, Render, Styled, Window,
 };
 use losos_words::t;
-use mcsapi_components_gpui::{Alert, Button, HanFonts, Progress, ScrollArea, Toaster, Tokens};
+use mcsapi_components_gpui::{
+    Alert, Button, HanFonts, Measure, Progress, ScrollArea, Toaster, Tokens,
+};
 
 use super::page::Draw;
 use super::BrowserWindow;
@@ -67,12 +69,12 @@ impl BrowserWindow {
                     .left(px(6.0))
                     .bottom(px(2.0))
                     .max_w(gpui::relative(0.6))
-                    .px(px(6.0))
-                    .py(px(2.0))
+                    .px(Measure::space(6.0))
+                    .py(Measure::space(2.0))
                     .bg(t.card)
                     .rounded(t.radius)
                     .text_color(t.foreground)
-                    .text_size(px(12.0))
+                    .text_size(Measure::text(12.0))
                     .truncate()
                     .child(link),
             ),
@@ -88,8 +90,8 @@ impl BrowserWindow {
     fn crashed(tab: &Tab, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let id = tab.id;
         let notice = ScrollArea::down("crashed")
-            .p(px(32.0))
-            .gap(px(8.0))
+            .p(Measure::space(32.0))
+            .gap(Measure::space(8.0))
             .child(Alert::new(t!("This page stopped working")).description(t!(
                 "Its web process ended, so nothing on it runs. Reload to start it again."
             )))

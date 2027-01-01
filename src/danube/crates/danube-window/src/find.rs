@@ -3,12 +3,12 @@
 //! Enter goes to the next match, Shift+Enter the previous.
 
 use gpui::{
-    div, px, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement, Styled,
+    div, AppContext as _, ClickEvent, Context, Entity, IntoElement, ParentElement, Styled,
     Subscription, Window,
 };
 use losos_words::t;
 use mcsapi_components_gpui::{
-    Button, ButtonSize, ButtonVariant, Input, ScrollArea, TextInput, Tokens,
+    Button, ButtonSize, ButtonVariant, Input, Measure, ScrollArea, TextInput, Tokens,
 };
 
 use super::BrowserWindow;
@@ -133,14 +133,14 @@ impl BrowserWindow {
         ScrollArea::across("find-bar")
             .bar_outside(4.0)
             .items_center()
-            .gap(px(8.0))
-            .px(px(8.0))
-            .py(px(6.0))
+            .gap(Measure::space(8.0))
+            .px(Measure::space(8.0))
+            .py(Measure::space(6.0))
             .bg(t.background)
             .child(Input::new(&bar.input).width(240.0))
             .child(
                 div()
-                    .text_color(t.muted_foreground)
+                    .text_size(Measure::text(14.0))
                     .child(self.found_label(tab, empty)),
             )
             .child(small("find-previous", t!("Previous")).on_click(cx.listener(

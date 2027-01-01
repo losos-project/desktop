@@ -18,13 +18,11 @@ strings and styles of JavaScript, TypeScript, Python and CSS. It is part of
 | `fixed-color`, `fixed-font` | a colour or a font written out | the theme |
 | `bare-scroll` | a part that scrolls and shows no bar | `ScrollArea` |
 | `own-frame` | a frame or a shadow around content | nothing; a warning and a field get theirs from the kit |
-| `tick-box` | a tick box | a switch |
+| `tick-box` | a tick box, a check mark | a switch; a dot for the chosen one of several or a finished step |
 | `hardcoded-address` | a URL with its host, an IP address | a setting, or what the system says |
 | `hardcoded-path` | an absolute path that can be elsewhere | a setting, XDG, systemd's directories, `PATH` |
 | `hardcoded-name` | a name on the repository's list, such as Flathub | what the list says to ask |
 | `unwanted-crate` | a dependency the repository gave up, such as egui | what the list says |
-
-`fixed-size` only informs until the interfaces draw with `Measure`.
 
 The type system holds what it can. An entry of a sidebar can't be made without
 its icon, for example.
@@ -43,7 +41,7 @@ run `just check-rules --design`, and in derisk's dev shell
 
 `old` in the same files counts what was there when the rules came. A count may
 fall and not rise. `nix/design-rules.json` has the repository's names and
-crates, and under `waiting` the rules that only inform so far.
+crates, and can list under `waiting` a rule that only informs for now.
 
 ### A new rule
 
