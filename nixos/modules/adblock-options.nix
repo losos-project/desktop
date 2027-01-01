@@ -34,9 +34,10 @@
         ];
         default = "on";
         description = ''
-          Encrypted DNS until someone chooses otherwise, in Settings or
-          with `losos-system start losos-adblock-encrypted-dns@<mode>`,
-          which /var/lib/losos-adblock/encrypted-dns records. `on` asks
+          Encrypted DNS until someone chooses otherwise, in Settings (on
+          or off) or with `losos-system start
+          losos-adblock-encrypted-dns@<mode>`, which
+          /var/lib/losos-adblock/encrypted-dns records. `on` asks
           the network's server while a captive portal is in the way, as
           Android's Private DNS does; `strict` never does.
         '';
