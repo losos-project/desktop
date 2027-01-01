@@ -11,18 +11,25 @@ let
   addresses = import ./schizo-addresses.nix;
   inherit (addresses) inside uplink;
   inherit (import ./schizo-host.nix { inherit config; }) partOf standalone mark;
-  # The network machine's link to the host.
-  netUplink = "losos-up0";
+  # The network machine's link to the host, and its way out through the cards
+  # the host had to keep.
+  inherit (import ./network-addresses.nix) up wan;
+  netUplink = up.bridge;
 
   # The kill switch. One table, loaded in one transaction, which replaces
   # itself if it is already there.
   killSwitch = pkgs.writeText "losos-schizo.nft" (if standalone then standaloneRules else netRules);
 
-  # With the network machine, the host has no network card of its own and
-  # reaches everything through that machine, which in schizo mode lets it
-  # reach the gateway and nothing else. The host still sends nothing out of
-  # anything else, such as a card plugged in after boot that was not handed
-  # to that machine.
+  # With the network machine, the host reaches everything through that
+  # machine, which in schizo mode lets it reach the gateway and nothing else.
+  # The host sends nothing out of anything else, such as a card plugged in
+  # after boot.
+  #
+  # Where the IOMMU cannot fence a card off, as in most virtual machines, the
+  # host kept it (network-machine-links.nix) and Tor's own connections come
+  # back from that machine to leave by it. What comes from the machine's
+  # address there is Tor's and nothing else: in schizo mode it forwards
+  # only the gateway's. And the card keeps its address by DHCP.
   netRules = ''
     table inet losos-schizo
     delete table inet losos-schizo
@@ -33,6 +40,7 @@ let
         oifname "${netUplink}" meta nfproto ipv4 accept
         oifname "virbr*" accept
         oifname "vnet*" accept
+        udp sport 68 udp dport 67 accept
       }
       chain input {
         type filter hook input priority filter; policy drop;
@@ -40,6 +48,7 @@ let
         iifname "${netUplink}" meta nfproto ipv4 accept
         iifname "virbr*" accept
         iifname "vnet*" accept
+        udp sport 67 udp dport 68 accept
       }
       chain forward {
         type filter hook forward priority filter; policy drop;
@@ -47,6 +56,8 @@ let
         iifname "vnet*" oifname "${netUplink}" meta nfproto ipv4 accept
         iifname "${netUplink}" oifname "virbr*" ct state established,related accept
         iifname "${netUplink}" oifname "vnet*" ct state established,related accept
+        iifname "${wan.bridge}" ip saddr ${wan.machine} oifname != "losos-*" oifname != "virbr*" oifname != "vnet*" accept
+        oifname "${wan.bridge}" ip daddr ${wan.machine} ct state established,related accept
       }
     }
   '';
