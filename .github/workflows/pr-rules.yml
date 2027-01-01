@@ -1,0 +1,36 @@
+# The title and description of a pull request against
+# .github/pull_request_template.md, a few seconds after each edit, as in
+# LosOS. The text is read when the job runs, so after a fix the edit itself
+# starts a new run. The token only reads.
+name: pr-rules
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# As in code-rules.yml.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-rules:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: The title and the description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: nix shell --inputs-from . nixpkgs#bun --command bun .github/scripts/pr-rules.ts "$NUMBER"

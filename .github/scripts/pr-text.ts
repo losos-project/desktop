@@ -1,0 +1,143 @@
+// What a pull request's title and description have to hold. The headings and
+// the lines under Tested are read from .github/pull_request_template.md, so
+// the template stays the one place that names them.
+
+/** A conventional commit subject: type, optional scope, optional breaking
+ *  marker, colon, then a space and something. */
+const conventionalSubject = /^[a-z0-9][a-z0-9\/._-]*(\([^)]+\))?!?: \S/;
+
+enum Sign {
+  EmDash = "\u2014",
+}
+
+export class Template {
+  private readonly headings: string[];
+  private readonly checks: string[];
+  private readonly prose: string[];
+  private readonly reason: boolean;
+
+  constructor(text: string) {
+    this.reason = /one line saying why/.test(text);
+    this.prose = ["Before", "After"].filter((word) => new RegExp(`^${word}:`, "m").test(text));
+    this.headings = [...text.matchAll(/^## (.+)$/gm)].map((match) => (match[1] ?? "").trim());
+    this.checks = [...text.matchAll(/^- (.+):$/gm)].map((match) => match[1] ?? "");
+  }
+
+  sections(): string[] {
+    return this.headings;
+  }
+
+  /** The words a paragraph has to start with, such as "Before". */
+  openings(): string[] {
+    return this.prose;
+  }
+
+  /** Whether "No visible change." needs its reason after it. */
+  wantsReason(): boolean {
+    return this.reason;
+  }
+
+  testedLines(): string[] {
+    return this.checks;
+  }
+}
+
+export class PullText {
+  private readonly problems: string[] = [];
+  private readonly body: string;
+
+  constructor(
+    private readonly title: string,
+    body: string,
+    private readonly template: Template,
+  ) {
+    this.body = body.replaceAll("\r\n", "\n");
+  }
+
+  private need(holds: boolean, problem: string): void {
+    if (!holds) this.problems.push(problem);
+  }
+
+  // The text under a heading, without comments; null when it is missing.
+  private section(heading: string): string | null {
+    const lines = this.body.split("\n");
+    const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
+    if (start < 0) return null;
+    const length = lines.slice(start + 1).findIndex((line) => line.startsWith("## "));
+    const end = length < 0 ? lines.length : start + 1 + length;
+    return lines.slice(start + 1, end).join("\n").replace(/<!--[\s\S]*?-->/g, "").trim();
+  }
+
+  private checkTitle(): void {
+    this.need(
+      conventionalSubject.test(this.title) || /^Revert "/.test(this.title),
+      "the title is a Conventional Commits subject, such as `fix(login): keep the session`",
+    );
+  }
+
+  private checkProse(): void {
+    for (const word of this.template.openings()) {
+      const said = this.body.match(new RegExp(`^${word}:[ \\t]*(\\S.*)$`, "m"))?.[1] ?? "";
+      const filled = said.length > 10 && !/^what (a reader saw|they see), or what/.test(said);
+      this.need(filled, `a paragraph starts with \`${word}:\` and says what it was like`);
+    }
+    const comments = [...this.body.matchAll(/<!--([\s\S]*?)-->/g)].map((match) => match[1] ?? "");
+    const left = comments.filter((text) => !/losos-pr-issue-link|-projects-attribution/.test(text));
+    this.need(left.length === 0, "the template's comments are deleted");
+  }
+
+  private checkSections(): void {
+    for (const heading of this.template.sections()) {
+      const text = this.section(heading);
+      if (text === null) this.problems.push(`the heading \`## ${heading}\` is there`);
+      else this.need(text !== "", `\`## ${heading}\` is filled in`);
+    }
+  }
+
+  private checkScreenshots(): void {
+    const text = this.section("Screenshots") ?? "";
+    if (text === "") return;
+    if (/^No visible change\./m.test(text)) {
+      const why = text.replace("No visible change.", "").trim();
+      this.need(why.length > 10 || !this.template.wantsReason(), "`No visible change.` is followed by why");
+      return;
+    }
+    const rows = text.split("\n").filter((line) => /^\|.*(!\[|<img )/.test(line));
+    this.need(/\|\s*Before\s*\|\s*After\s*\|/.test(text), "Screenshots has a `| Before | After |` table, or says `No visible change.` and why");
+    this.need(rows.length > 0, "the Before and After table holds pictures");
+    const raw = [...text.matchAll(/raw\.githubusercontent\.com\/[^\/\s]+\/[^\/\s]+\/([^\/\s]+)\//g)];
+    this.need(raw.every((match) => /^[0-9a-f]{7,40}$/.test(match[1] ?? "")), "every picture's address names a commit, not a branch");
+  }
+
+  private checkTested(): void {
+    const text = this.section("Tested") ?? "";
+    for (const label of this.template.testedLines()) {
+      const line = text.split("\n").find((candidate) => candidate.startsWith(`- ${label}:`));
+      const said = line?.slice(label.length + 3).trim() ?? "";
+      this.need(said !== "", `Tested keeps the line "${label}:" and says what ran, or why it did not`);
+    }
+  }
+
+  private checkPublicText(): void {
+    // The attribution line, and the footer GitHub's connection to a session
+    // appends to every body it sends: neither can be left out by its author.
+    const added = /^(_Requested by .*\[project thread\]\(.*|_Generated by \[Claude Code\]\(https:\/\/claude\.ai\/code\)_\s*)$/;
+    const own = this.body.split("\n").filter((line) => !added.test(line));
+    const prose = own.join("\n").replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+    this.need(!`${this.title}\n${prose}`.includes(Sign.EmDash), "no em dash");
+    this.need(!/claude\.ai\/|generated (with|by) \[claude code\]|^co-authored-by:/im.test(own.join("\n")), "no session link and no line that credits a tool");
+    this.need(!/\/mnt\/project-files|\bcmsg_\w+/.test(own.join("\n")), "no path or id from outside the repository");
+  }
+
+  /** What is missing, each as the sentence that should have been true. */
+  check(titleOnly: boolean): string[] {
+    this.checkTitle();
+    if (titleOnly) return this.problems;
+    this.checkProse();
+    this.checkSections();
+    this.checkScreenshots();
+    this.checkTested();
+    this.checkPublicText();
+    return this.problems;
+  }
+}
