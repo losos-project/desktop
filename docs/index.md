@@ -61,9 +61,13 @@ rules don't cover with a small local model through Ollama.
 [Enhanced Assistance](enhanced-assistance.md), on Super+Shift+Space, looks at
 the screen and does what you ask in the open apps, or shows you where to click.
 
-The system font is Inter, the font of the LosOS web interface. Apps that never
-read derisk's theme use it too. A theme can pick any installed font. Noto draws
-the scripts Inter has no letters for, such as Chinese, Japanese, Arabic and
+The system font is [Slop Sans](https://github.com/context-dot-dev/slopsans), the
+font of the LosOS web interface. It is made from Inter, and draws a red line
+under English phrases that AI text is full of, such as "in today's fast-paced
+world". GTK and Qt apps and browsers show all of them; derisk's own apps only
+single words, such as "furthermore". Apps that never read derisk's theme use it
+too. A theme can pick any installed font, Inter among them. Noto draws the
+scripts Slop Sans has no letters for, such as Chinese, Japanese, Arabic and
 Hindi, and the emoji (`nixos/modules/fonts.nix`). `checks.x86_64-linux.fonts`
 fails when one of the 250 or so languages fontconfig knows is missing a letter.
 Chinese characters take the shapes of the language chosen in the setup.
