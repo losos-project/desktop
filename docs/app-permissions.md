@@ -4,7 +4,8 @@ Settings → Privacy turns location, camera and microphone off for every Flatpak
 app (it denies them in the portal permission store on Save; turning one back on
 lets apps ask again), stops the recently used files list, and empties trash
 older than 1 to 365 days. Under it, each installed Flatpak app's network,
-display, sound, device, folder and session-bus access can be switched; derisk
+display, sound, device, folder and session-bus access can be switched, and so
+can [its just-in-time compiler](jit.md); derisk
 writes these as `flatpak override --user` does, to
 `$XDG_DATA_HOME/flatpak/overrides/<app>`, so they apply the next time the app
 starts. Its portal answers (camera, microphone, location, background,

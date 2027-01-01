@@ -1,0 +1,108 @@
+diff --git a/bubblewrap.c b/bubblewrap.c
+index a4a41ea..b02db24 100644
+--- a/bubblewrap.c
++++ b/bubblewrap.c
+@@ -81,6 +81,7 @@ static bool opt_new_session = false;
+ static bool opt_die_with_parent = false;
+ static bool opt_mask_proc = false;
+ static bool opt_landlock = false;
++static bool opt_no_jit = false;
+ static bool opt_close_dirs = false;
+ static uid_t opt_sandbox_uid = -1;
+ static gid_t opt_sandbox_gid = -1;
+@@ -360,6 +361,7 @@ usage (int ecode, FILE *out)
+            "    --die-with-parent            Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.\n"
+            "    --close-dirs                 Do not pass on open directories from outside the sandbox\n"
+            "    --landlock                   Let COMMAND open only files that are in the sandbox\n"
++           "    --no-jit                     Do not let COMMAND run machine code that it writes itself\n"
+            "    --mask-proc                  Empty the files in /proc that describe the computer\n"
+            "    --as-pid-1                   Do not install a reaper process with PID=1\n"
+            "    --cap-add CAP                Add cap CAP when running as privileged user\n"
+@@ -2625,6 +2627,10 @@ parse_args_recurse (int          *argcp,
+         {
+           opt_landlock = true;
+         }
++      else if (strcmp (arg, "--no-jit") == 0)
++        {
++          opt_no_jit = true;
++        }
+       else if (strcmp (arg, "--mask-proc") == 0)
+         {
+           opt_mask_proc = true;
+@@ -3069,6 +3075,22 @@ landlock_root (void)
+     die_with_error ("Can't turn on Landlock");
+ }
+ 
++#ifndef PR_SET_MDWE
++#define PR_SET_MDWE 65
++#define PR_MDWE_REFUSE_EXEC_GAIN (1UL << 0)
++#endif
++
++/* From here on the kernel gives no memory that can be written and run, and
++ * none that can be run later. Programs that COMMAND starts inherit it, and
++ * nothing can take it off again. */
++static void
++forbid_jit (void)
++{
++  /* A kernel before 6.3 does not know it. */
++  if (prctl (PR_SET_MDWE, PR_MDWE_REFUSE_EXEC_GAIN, 0, 0, 0) != 0 && errno != EINVAL)
++    die_with_error ("Can't forbid writing and running the same memory");
++}
++
+ int
+ main (int    argc,
+       char **argv)
+@@ -3723,6 +3745,9 @@ main (int    argc,
+   if (opt_landlock)
+     landlock_root ();
+ 
++  if (opt_no_jit)
++    forbid_jit ();
++
+   if (proc_fd != -1)
+     close (proc_fd);
+ 
+diff --git a/bwrap.xml b/bwrap.xml
+index 496a12d..fb59118 100644
+--- a/bwrap.xml
++++ b/bwrap.xml
+@@ -615,6 +615,15 @@
+         if the kernel has no Landlock.
+       </para></listitem>
+     </varlistentry>
++    <varlistentry>
++      <term><option>--no-jit</option></term>
++      <listitem><para>
++        Refuse COMMAND memory that it can both write and run, and do not let it
++        make memory executable later, so that it runs no machine code but that
++        of the files in the sandbox. See prctl, PR_SET_MDWE. Does nothing on a
++        kernel before 6.3.
++      </para></listitem>
++    </varlistentry>
+     <varlistentry>
+       <term><option>--mask-proc</option></term>
+       <listitem><para>
+diff --git a/completions/bash/bwrap b/completions/bash/bwrap
+index 2234386..a9c3832 100644
+--- a/completions/bash/bwrap
++++ b/completions/bash/bwrap
+@@ -44,6 +44,7 @@ _bwrap() {
+ 		--dev-bind
+ 		--close-dirs
+ 		--landlock
++		--no-jit
+ 		--mask-proc
+ 		--die-with-parent
+ 		--dir
+diff --git a/completions/zsh/_bwrap b/completions/zsh/_bwrap
+index 2a37d1f..1a5ae2d 100644
+--- a/completions/zsh/_bwrap
++++ b/completions/zsh/_bwrap
+@@ -44,6 +44,7 @@ _bwrap_args=(
+     '--dev[Mount new dev on DEST]:mount point for /dev:_files -/'
+     "--close-dirs[Do not pass on open directories from outside the sandbox]"
+     "--landlock[Let COMMAND open only files that are in the sandbox]"
++    "--no-jit[Do not let COMMAND run machine code that it writes itself]"
+     "--mask-proc[Empty the files in /proc that describe the computer]"
+     "--die-with-parent[Kills with SIGKILL child process (COMMAND) when bwrap or bwrap's parent dies.]"
+     '--disable-userns[Disable further use of user namespaces inside sandbox]'

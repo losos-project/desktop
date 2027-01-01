@@ -155,6 +155,7 @@
         machine.succeed("systemctl stop direct.service", timeout=30)
         gone()
 
+    ${builtins.readFile ./flatpak/jit.py}
     address = "${nodes.box.networking.primaryIPAddress}"
     ${builtins.readFile ./flatpak/nearby.py}
     # What Flatpak marks the remote of an app with that was installed from a file.

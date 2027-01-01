@@ -1,0 +1,99 @@
+diff --git a/common/flatpak-common-types-private.h b/common/flatpak-common-types-private.h
+index cb09d78..1fb5bb7 100644
+--- a/common/flatpak-common-types-private.h
++++ b/common/flatpak-common-types-private.h
+@@ -50,6 +50,7 @@ typedef enum {
+   FLATPAK_RUN_FLAG_PARENT_EXPOSE_PIDS = (1 << 20),
+   FLATPAK_RUN_FLAG_PARENT_SHARE_PIDS  = (1 << 21),
+   FLATPAK_RUN_FLAG_CLEAR_ENV          = (1 << 22),
++  FLATPAK_RUN_FLAG_LOSOS_NO_JIT       = (1 << 23),
+ } FlatpakRunFlags;
+ 
+ typedef struct FlatpakDir             FlatpakDir;
+diff --git a/common/flatpak-context-private.h b/common/flatpak-context-private.h
+index 56ce957..78d1b63 100644
+--- a/common/flatpak-context-private.h
++++ b/common/flatpak-context-private.h
+@@ -78,6 +78,7 @@ typedef enum {
+   FLATPAK_CONTEXT_FEATURE_BLUETOOTH    = 1 << 2,
+   FLATPAK_CONTEXT_FEATURE_CANBUS       = 1 << 3,
+   FLATPAK_CONTEXT_FEATURE_PER_APP_DEV_SHM = 1 << 4,
++  FLATPAK_CONTEXT_FEATURE_LOSOS_JIT    = 1 << 5,
+ } FlatpakContextFeatures;
+ 
+ typedef enum {
+diff --git a/common/flatpak-context.c b/common/flatpak-context.c
+index 405870b..c15f6ce 100644
+--- a/common/flatpak-context.c
++++ b/common/flatpak-context.c
+@@ -86,6 +86,8 @@ const char *flatpak_context_features[] = {
+   "bluetooth",
+   "canbus",
+   "per-app-dev-shm",
++  /* LosOS: to write machine code and run it */
++  "jit",
+   NULL
+ };
+ 
+diff --git a/common/flatpak-run.c b/common/flatpak-run.c
+index 89b51db..574872d 100644
+--- a/common/flatpak-run.c
++++ b/common/flatpak-run.c
+@@ -34,7 +34,9 @@
+ #include <sys/vfs.h>
+ #include <sys/wait.h>
+ #include <sys/personality.h>
++#include <sys/mman.h>
+ #include <sys/prctl.h>
++#include <sys/shm.h>
+ #include <linux/landlock.h>
+ #include <linux/netlink.h>
+ #include <netinet/in.h>
+@@ -2087,6 +2089,19 @@ losos_block_protocols (scmp_filter_ctx seccomp)
+ #undef BLOCK
+ }
+ 
++/* LosOS: bubblewrap's --no-jit refuses memory that can be written and run.
++ * These refuse the same memory mapped twice, once to write and once to run,
++ * as .NET and QEMU do. What the dynamic linker maps is private. */
++static void
++losos_block_jit (scmp_filter_ctx seccomp)
++{
++  seccomp_rule_add (seccomp, SCMP_ACT_ERRNO (EACCES), SCMP_SYS (mmap), 2,
++                    SCMP_A2 (SCMP_CMP_MASKED_EQ, PROT_EXEC, PROT_EXEC),
++                    SCMP_A3 (SCMP_CMP_MASKED_EQ, MAP_SHARED, MAP_SHARED));
++  seccomp_rule_add (seccomp, SCMP_ACT_ERRNO (EACCES), SCMP_SYS (shmat), 1,
++                    SCMP_A2 (SCMP_CMP_MASKED_EQ, SHM_EXEC, SHM_EXEC));
++}
++
+ static gboolean
+ setup_seccomp (FlatpakBwrap   *bwrap,
+                const char     *arch,
+@@ -2393,6 +2408,8 @@ setup_seccomp (FlatpakBwrap   *bwrap,
+   seccomp_rule_add_exact (seccomp, SCMP_ACT_ERRNO (EAFNOSUPPORT), SCMP_SYS (socket), 1, SCMP_A0 (SCMP_CMP_GE, last_allowed_family + 1));
+ 
+   losos_block_protocols (seccomp);
++  if (run_flags & FLATPAK_RUN_FLAG_LOSOS_NO_JIT)
++    losos_block_jit (seccomp);
+ 
+   if (!glnx_open_anonymous_tmpfile_full (O_RDWR | O_CLOEXEC, "/tmp", &seccomp_tmpf, error))
+     return FALSE;
+@@ -2587,6 +2604,8 @@ flatpak_run_setup_base_argv (FlatpakBwrap   *bwrap,
+                           "--landlock",
+                           "--mask-proc",
+                           NULL);
++  if (flags & FLATPAK_RUN_FLAG_LOSOS_NO_JIT)
++    flatpak_bwrap_add_arg (bwrap, "--no-jit");
+ 
+   run_dir = g_strdup_printf ("/run/user/%d", getuid ());
+ 
+@@ -3958,6 +3977,9 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
+     }
+ 
+   flags |= flatpak_context_features_to_run_flags (features);
++  /* LosOS: not in the above, which `flatpak build` uses for compilers too */
++  if (!(features & FLATPAK_CONTEXT_FEATURE_LOSOS_JIT))
++    flags |= FLATPAK_RUN_FLAG_LOSOS_NO_JIT;
+ 
+   if (!flatpak_run_setup_base_argv (bwrap, runtime_fd, app_id_dir, app_arch, flags, error))
+     return FALSE;
