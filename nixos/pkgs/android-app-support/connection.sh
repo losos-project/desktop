@@ -2,8 +2,17 @@
 # back when adb or the Pixel stops answering. script.nix puts this file in
 # front of android-app-support.sh, whose variables it uses.
 
+# Whether Android has started and apps can run. Its core can crash and start
+# again by itself, and did so seconds after a first start (CI, 01-01). The
+# property stays 1 meanwhile, and only the core knows the person's state.
 booted() {
-  [ "$(adb -s "$serial" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]
+  [ "$(pixel_says getprop sys.boot_completed)" = 1 ] &&
+    [ "$(pixel_says am get-started-user-state 0)" = RUNNING_UNLOCKED ]
+}
+
+# adb shell forwards its input, which is a caller's list of apps at times.
+pixel_says() {
+  adb -s "$serial" shell "$@" < /dev/null 2> /dev/null | tr -d '\r'
 }
 
 # Tells adb's server where the Pixel is. The server looks for emulators
