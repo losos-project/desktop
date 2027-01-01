@@ -31,6 +31,7 @@
     ./busybox-host-kernel.nix
     ./passthrough.nix
     ./gaming.nix
+    ./hidden-apps.nix
     ./vm-call.nix
     ./network-machine.nix
     ./edge-exit.nix
