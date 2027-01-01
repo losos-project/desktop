@@ -9,6 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/shm.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
 #include <sys/uio.h>
@@ -56,6 +58,28 @@ static void own_memory(void) {
   say("own_memory", process_vm_readv(getpid(), &here, 1, &there, 1, 0));
 }
 
+static void say_map(const char *what, void *at) {
+  say(what, at == MAP_FAILED ? -1 : 0);
+}
+
+/* The ways to machine code of its own: memory for both, memory turned into
+ * it, and one file mapped twice. A program's own file is none of them. */
+static void machine_code(void) {
+  enum { SIZE = 4096, BOTH = PROT_READ | PROT_WRITE, RUN = PROT_READ | PROT_EXEC };
+  int anonymous = MAP_PRIVATE | MAP_ANONYMOUS;
+  int memory = memfd_create("code", 0);
+  int shared = shmget(IPC_PRIVATE, SIZE, 0700);
+  void *page = mmap(NULL, SIZE, BOTH, anonymous, -1, 0);
+
+  say_map("jit_both", mmap(NULL, SIZE, BOTH | PROT_EXEC, anonymous, -1, 0));
+  say("jit_turned", mprotect(page, SIZE, RUN));
+  ftruncate(memory, SIZE);
+  say_map("jit_file", mmap(NULL, SIZE, RUN, MAP_SHARED, memory, 0));
+  say_map("jit_shared", shmat(shared, NULL, SHM_EXEC));
+  shmctl(shared, IPC_RMID, NULL);
+  say_map("own_program", mmap(NULL, SIZE, RUN, MAP_PRIVATE, open("/proc/self/exe", O_RDONLY), 0));
+}
+
 int main(int argc, char **argv) {
   int discipline = 0;
 
@@ -71,6 +95,7 @@ int main(int argc, char **argv) {
   call("pidfd_getfd", SYS_pidfd_getfd);
   call("ptrace", SYS_ptrace);
   own_memory();
+  machine_code();
   say("line_discipline", ioctl(open("/dev/ptmx", O_RDWR | O_NOCTTY), TIOCSETD, &discipline));
 
   open_socket("tcp", AF_INET, SOCK_STREAM, 0);

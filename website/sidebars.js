@@ -60,6 +60,7 @@ module.exports = {
         'flatpak-apps',
         'app-machines',
         'flatpak-sandbox',
+        'jit',
         'flatpak-folders',
         'router',
         'packages',

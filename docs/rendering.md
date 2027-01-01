@@ -70,7 +70,8 @@ drawing to the card in another way:
 
 Where there is no card with a 3D engine, or it was taken from an app, a
 Flatpak app of GTK 4 draws with cairo (`GSK_RENDERER=cairo`,
-`src/losos-app-machine/src/drawing.rs`). By itself GTK would prepare Vulkan and
+`src/losos-app-machine/src/drawing.rs`), and one that wants OpenGL with Mesa's
+softpipe, as llvmpipe [makes machine code](jit.md). By itself GTK would prepare Vulkan and
 OpenGL, find that both draw on the processor, and take Vulkan. On 4 processor
 cores without a card, GNOME's Calculator then opened in 0.86 s and took 199 MB
 of memory. With cairo it opens in 0.32 s and takes 56 MB, and a list scrolls at

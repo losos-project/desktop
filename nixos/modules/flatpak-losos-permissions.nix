@@ -31,7 +31,11 @@ let
   programs."Session Bus Policy"."org.freedesktop.Flatpak" = "talk";
 
   apps = {
-    Shell = folders "host;/var/lib/flatpak:ro;xdg-run/pipewire-0;${keeper}" // programs;
+    # Its plugins are WebAssembly, and it starts apps that draw without the
+    # card, so it may make machine code while it runs (docs/jit.md).
+    Shell = lib.recursiveUpdate (
+      folders "host;/var/lib/flatpak:ro;xdg-run/pipewire-0;${keeper}" // programs
+    ) { Context.features = "jit;"; };
     agent = everything // programs;
     calculator = folders look;
     compatibility = machines;

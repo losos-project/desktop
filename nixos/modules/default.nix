@@ -62,6 +62,7 @@
     # Signing in with the Slovak eID card, through the eID machine.
     ./eid-signin.nix
     ./allocator.nix
+    ./no-jit.nix
     ./flathub-seed.nix
     ./image.nix
     ./release-artifacts.nix

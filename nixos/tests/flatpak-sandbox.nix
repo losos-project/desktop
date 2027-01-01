@@ -49,13 +49,15 @@
         " && flatpak install --user --noninteractive -y probe org.losos.Probe"
     )
 
+    machine_code = ("jit_both", "jit_turned", "jit_file", "jit_shared")
+
     with subtest("the system calls and sockets an app does without are refused"):
         machine.execute("socat ABSTRACT-LISTEN:losos-host,fork - >/dev/null 2>&1 &")
         machine.wait_until_succeeds("grep -q @losos-host /proc/net/unix")
         out = alice(f"{run} --command=sandbox-probe org.losos.Probe losos-host")
         print(out)
         got = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-        for name in ("tcp", "tcp_named", "udp", "netlink_route", "netlink_uevent", "own_abstract", "own_memory"):
+        for name in ("tcp", "tcp_named", "udp", "netlink_route", "netlink_uevent", "own_abstract", "own_memory", "own_program"):
             assert got[name] == "ok", (name, got[name])
         refused = {
             "Function not implemented": (
@@ -68,10 +70,23 @@
             "Protocol not supported": (
                 "sctp", "sctp_unnamed", "udplite", "netlink_netfilter", "netlink_sockets",
             ),
+            "Permission denied": machine_code,
         }
         for error, names in refused.items():
             for name in names:
                 assert got[name] == error, (name, got[name])
+
+    with subtest("an app makes machine code once the person lets it"):
+        def refused(options=""):
+            out = alice(f"flatpak run {options} --command=sandbox-probe org.losos.Probe")
+            return [name for name in machine_code if f"{name}=ok" not in out]
+
+        assert refused("--allow=jit") == []
+        alice("flatpak override --user --allow=jit org.losos.Probe")
+        assert refused() == []
+        assert refused("--disallow=jit") == list(machine_code)
+        alice("flatpak override --user --reset org.losos.Probe")
+        assert refused() == list(machine_code)
 
     with subtest("an app sees none of the person's files, and keeps its own"):
         alice("echo private > ~/letter")

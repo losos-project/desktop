@@ -6,6 +6,9 @@ let
   run = import ./run.nix { inherit pkgs common; };
 in
 {
+  # No service makes machine code while it runs, but for those that start a
+  # person's programs (no-jit.nix).
+  no-jit = run ./no-jit.nix;
   # losos-system asks for a password, and losos-vpn works, without root.
   admin-call = run (import ./admin-call.nix { inherit common; });
   # Driver choice from facter's report (hardware.nix, nvidia.nix).
