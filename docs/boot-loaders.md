@@ -57,7 +57,8 @@ lives in [losos-project/common](https://github.com/losos-project/common)
 (`modules/branding/art/`, with its credit), the flake's `common` input. Its
 branding module takes the logo as `losos.common.branding.mark` and draws the
 still pictures from it, on the dark palette that derisk and LosOS's WebUI
-share. LosOS keeps the salmon alone.
+share. LosOS keeps the salmon alone. [Another logo](branding.md) takes its
+place in all of them.
 
 - **Limine**'s wallpaper is `limine/salmon.png`, the logo common fits into a
   640x420 box (`art.framed`). The file is still named after the logo's
