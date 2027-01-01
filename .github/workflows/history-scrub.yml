@@ -1,0 +1,88 @@
+# Keeps agents and bots out of the history of the project's repositories, and
+# deletes their old branches (docs/ci-agents.md, "Contributors"). It is LosOS's
+# history-scrub.yml and stale-branches.yml in one.
+#
+# Agents commit under their own names, and add credits and links to their
+# sessions. So once a day this writes main again with those commits under the
+# owner's name, and moves every branch that was built on them. Files, dates
+# and the commits of people stay. Release tags do not move: they are locked.
+#
+# Once a day and not on every push, as LosOS does it: many pull requests are
+# open here at a time, and each rewrite moves the main they are built on. It
+# comes before cadence.yml, so the day's nightly is made of a commit that stays.
+#
+# MERGE_TOKEN is the token of merge-conflicts.yml. Its owner may push to main
+# past the rule against that.
+name: history-scrub
+
+on:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: List what would move or go, and push nothing
+        type: boolean
+        default: true
+      repositories:
+        description: Which of the project's repositories
+        default: desktop derisk mcsapi flatkvm common
+      days:
+        description: Days without a commit after which a branch is old
+        default: "7"
+  pull_request:
+    paths:
+      - tools/history-scrub/**
+      - .github/workflows/history-scrub.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: history-scrub-${{ github.event.pull_request.number || 'all' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup bun jq
+      - name: Try it on repositories of its own
+        run: tools/history-scrub/test
+
+  scrub:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup bun gh jq
+      - name: Clear the history and the old branches
+        env:
+          GH_TOKEN: ${{ secrets.MERGE_TOKEN }}
+          DRY_RUN: ${{ inputs.dry-run || false }}
+          DAYS: ${{ inputs.days || '7' }}
+          REPOSITORIES: ${{ inputs.repositories || 'desktop derisk mcsapi flatkvm common' }}
+        run: |
+          set -euo pipefail
+          [ -n "$GH_TOKEN" ] || { echo "::error::MERGE_TOKEN is not set in the repository's actions secrets"; exit 1; }
+          failed=
+          for repository in $REPOSITORIES; do
+            GH_REPO=$GITHUB_REPOSITORY_OWNER/$repository tools/history-scrub/run || failed+=" $repository"
+          done
+          [ -z "$failed" ] || { echo "::error::Not cleared:$failed"; exit 1; }

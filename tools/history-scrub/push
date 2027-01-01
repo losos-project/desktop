@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Push what scrub.ts and old-branches printed.
+#
+#   tools/history-scrub/push REPOSITORY.git MOVED
+#
+# First every commit that a branch leaves gets a ref of its own,
+# refs/kept/COMMIT. Cargo.lock and flake.lock name such commits, and so do
+# pictures in pull requests; GitHub may drop a commit that no ref holds.
+#
+# Then all branches move at once or not at all, each only from where it was
+# when it was read. So no commit is lost that came in meanwhile, and a pull
+# request never sees its base move without its branch.
+set -euo pipefail
+
+declare -A kept=()
+leases=() moves=()
+while read -r old new ref; do
+  kept[$old]=$old:refs/kept/$old
+  leases+=("--force-with-lease=$ref:$old")
+  if [ "${new//0/}" ]; then moves+=("$new:$ref"); else moves+=(":$ref"); fi
+done < "$2"
+[ "${#moves[@]}" -gt 0 ] || exit 0
+git -C "$1" push --quiet origin "${kept[@]}"
+git -C "$1" push --quiet --atomic "${leases[@]}" origin "${moves[@]}"

@@ -161,6 +161,42 @@ changes a workflow can't be pushed.
 
 `tools/agent/merge/test` tries all of this but the agent.
 
+## Contributors
+
+Agents commit under names of their own, and GitHub lists those as contributors.
+`history-scrub.yml` takes them out of the history of desktop, derisk, mcsapi,
+flatkvm and common once a day, as LosOS does.
+
+- Commits of the addresses in `tools/history-scrub/people.json` get the owner's
+  name. Their credit lines go, and so do links to an agent's session.
+- Files, dates and the order of the commits stay. So do the name and the credit
+  of every person.
+- Branches that were built on main move with it, all in one push. If somebody
+  pushed in the meantime, nothing moves and it starts over.
+- A branch without a commit for 7 days goes, unless an open pull request comes
+  from it or goes to it.
+- Release tags stay on the commits they were made of.
+
+Every commit that a branch leaves stays on GitHub as `refs/kept/COMMIT`, for the
+lock files and pictures that name it. That also brings a branch back:
+
+```bash
+git fetch origin refs/kept/COMMIT
+git push origin FETCH_HEAD:refs/heads/BRANCH
+```
+
+If main moved under your work, put it on the new main. `OLD` is the last commit
+of the old main in your branch:
+
+```bash
+git fetch origin
+git rebase --onto origin/main OLD
+```
+
+It uses `MERGE_TOKEN`, whose owner has to be allowed to push to main with force.
+Started by hand, it only lists what it would do unless you untick `dry-run`.
+`tools/history-scrub/test` tries all of it on repositories of its own.
+
 ## Trying it
 
 ```bash
