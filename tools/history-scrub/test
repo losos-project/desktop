@@ -9,11 +9,14 @@ bun test "$here"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/owner"
-export PATH="$work/bin:$PATH" GITHUB_SERVER_URL="file://$work" GH_REPO=owner/thing DAYS=7 DRY_RUN='' SETTLE=0
+export PATH="$work/bin:$PATH" GITHUB_SERVER_URL="file://$work" GH_REPO=owner/thing DAYS=7 DRY_RUN='' SETTLE=0 LOCKED=''
 cat > "$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   *pulls?state=open*) echo '[{"number":1,"title":"T","body":"B","draft":false,"head":{"ref":"open","repo":{"full_name":"owner/thing"}},"base":{"ref":"main"}}]' ;;
+  *pulls?state=closed*) echo 7 ;;
+  *rules/branches*) if [ "$LOCKED" ]; then echo 5; fi ;;
+  *rulesets/5*) echo "No force" ;;
   *pulls/1\ --jq*) echo closed ;;
   *PATCH*) exit 1 ;;
   *pulls\ --input*) cat >> "$CALLS"; echo 2 ;;
@@ -31,14 +34,28 @@ git clone -q "$origin" "$work/clone" 2> /dev/null
 clone() { git -C "$work/clone" -c commit.gpgsign=false "$@"; }
 GIT_COMMITTER_DATE='2020-01-01T00:00:00Z' clone commit -q --allow-empty -m one
 for branch in stale open nightly; do clone branch "$branch"; done
+# Old branches with a change: in a merged pull request, on main again under
+# another hash, and nowhere else.
+for branch in merged again own; do
+  clone checkout -q -b "$branch" stale
+  echo "$branch" > "$work/clone/$branch"
+  clone add "$branch"
+  GIT_COMMITTER_DATE='2020-01-01T00:00:00Z' clone commit -q -m "$branch"
+done
+clone checkout -q main
+clone cherry-pick again > /dev/null
+clone push -q origin merged:refs/pull/7/head own:refs/pull/8/head
 clone commit -q --allow-empty -m two
 clone push -q origin --all
 stale=$(clone rev-parse stale) main=$(clone rev-parse main)
 fail() { echo "history-scrub: $1" >&2; exit 1; }
 
-mkdir "$work/1" "$work/2" "$work/3"
-DRY_RUN=true "$here/once" "$work/1" > /dev/null
+mkdir "$work/1" "$work/2" "$work/3" "$work/4" "$work/5"
+DRY_RUN=true "$here/once" "$work/1" > /dev/null 2>&1
 [ "$(git -C "$origin" rev-parse main)" = "$main" ] || fail "a dry run pushed"
+
+LOCKED=yes "$here/once" "$work/4" 2> /dev/null | grep -q 'ruleset "No force"' || fail "a locked repository is not named"
+[ "$(git -C "$origin" rev-parse main)" = "$main" ] || fail "a locked repository was pushed to"
 
 # Somebody pushes between the reading and the push.
 cp -r "$work/1/repository.git" "$work/late.git"
@@ -48,8 +65,13 @@ if "$here/push" "$work/late.git" "$work/1/moved" 2> /dev/null; then fail "a new 
 git -C "$origin" rev-parse -q --verify stale > /dev/null || fail "half of a push arrived"
 
 main=$(clone rev-parse main)
-"$here/once" "$work/2" > /dev/null
-git -C "$origin" rev-parse -q --verify refs/heads/stale > /dev/null && fail "the old branch is still there"
+"$here/once" "$work/2" > /dev/null 2> "$work/said"
+for branch in stale merged again; do
+  if git -C "$origin" rev-parse -q --verify "refs/heads/$branch" > /dev/null; then fail "the old branch $branch is still there"; fi
+done
+git -C "$origin" rev-parse -q --verify refs/heads/own > /dev/null || fail "work that was never merged is gone"
+grep -q '^stays: own ' "$work/said" || fail "the run does not name the branch that stays"
+UNMERGED=true DRY_RUN=true "$here/once" "$work/5" 2> /dev/null | grep -q '0 refs/heads/own$' || fail "unmerged does not let it go"
 for branch in open nightly; do
   [ "$(git -C "$origin" log -1 --format=%ae "$branch")" != noreply@anthropic.com ] || fail "$branch was not written again"
 done
@@ -58,5 +80,5 @@ for commit in "$stale" "$main"; do
   [ "$(git -C "$origin" rev-parse "refs/kept/$commit")" = "$commit" ] || fail "$commit was not kept"
 done
 [ "$(jq -r '.title + .head + .base' "$CALLS")" = Topenmain ] || fail "the closed pull request did not come again"
-"$here/once" "$work/3" | grep -q ' 0 old branches go, 0 branches' || fail "a second run found something"
+"$here/once" "$work/3" 2> /dev/null | grep -q ' 0 old branches go, 0 branches' || fail "a second run found something"
 echo "history-scrub: everything holds"
