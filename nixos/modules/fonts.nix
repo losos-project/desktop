@@ -49,15 +49,17 @@ in
   # is the theme's default; the symbols-only Nerd Font gives the icons to a
   # theme that names another family.
   #
-  # Inter is the theme's interface font, the one the LosOS web interface is
-  # drawn in. That interface asks for the system UI font, and fontconfig
-  # answers sans-serif, so making Inter sans-serif here also gives it to
-  # what does not read derisk's theme: Danube's pages, Flatpak apps and
-  # every `system-ui` stylesheet. derisk's shell and apps look it up
-  # by name, so it has to be installed here.
+  # Slop Sans is the theme's interface font, the one the LosOS web interface
+  # is drawn in: Inter's letters, with a red line under stock English phrases
+  # (derisk's nix/slop-sans). fontconfig answers sans-serif to an app that
+  # asks for the system UI font, so Slop Sans is sans-serif here for what does
+  # not read derisk's theme: Danube's pages, Flatpak apps and every
+  # `system-ui` stylesheet. derisk's shell and apps look it up by name, so it
+  # has to be installed here. Inter stays for pages and themes that name it.
   #
   # Noto has the letters of the other scripts, and the emoji.
   fonts.packages = [
+    pkgs.slop-sans
     pkgs.inter
     pkgs.nerd-fonts.hack
     pkgs.nerd-fonts.symbols-only
@@ -69,6 +71,7 @@ in
   fonts.fontconfig = {
     defaultFonts = {
       sansSerif = [
+        "Slop Sans"
         "Inter"
         "Noto Sans"
         "Noto Sans Arabic" # not Noto Kufi Arabic, which is for headlines

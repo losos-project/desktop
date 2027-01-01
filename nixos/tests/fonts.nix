@@ -4,9 +4,11 @@
 
 let
   inherit (pkgs) lib;
-  fonts = (pkgs.nixos ../modules/fonts.nix).config.environment.etc.fonts.source;
+  # Slop Sans is a package of ours.
+  system = (pkgs.extend (import ../pkgs)).nixos ../modules/fonts.nix;
+  fonts = system.config.environment.etc.fonts.source;
   expected = {
-    "sans-serif" = "Inter";
+    "sans-serif" = "Slop Sans";
     "serif" = "Noto Serif";
     "monospace" = "Hack Nerd Font Mono";
     "emoji" = "Noto Color Emoji";

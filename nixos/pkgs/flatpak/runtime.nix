@@ -1,8 +1,8 @@
 # What LosOS adds to the runtimes on Flathub (mirror-script.nix merges
 # `overlay` over each): the hardened allocator and what switches off engines'
-# machine code (docs/jit.md), both preloaded into every app, and Inter, the
-# interface font derisk and GPUI look up by name. Nothing here replaces a file
-# of Flathub's.
+# machine code (docs/jit.md), both preloaded into every app, and Slop Sans, the
+# interface font derisk and GPUI look up by name, with Inter for a theme that
+# names it. Nothing here replaces a file of Flathub's.
 #
 # QEMU and its helpers are an extension of the freedesktop one,
 # `machines`, as they are three times its size and few apps run machines.
@@ -50,6 +50,7 @@ in
     install -Dm755 -t $out${libraries} \
       ${malloc}/lib/libhardened_malloc.so ${noJit}/lib/libno_jit.so
     mkdir -p $out/usr/share/fonts
+    cp -r ${pkgs.slop-sans}/share/fonts/truetype $out/usr/share/fonts/slop-sans
     cp -r ${pkgs.inter}/share/fonts/truetype $out/usr/share/fonts/inter
   '';
   links = pkgs.runCommand "losos-flatpak-machines-links" { } ''

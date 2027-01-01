@@ -19,7 +19,8 @@ Flathub's signature, and adds `nixos/pkgs/flatpak/runtime.nix`:
   end, then stop the app instead of letting an attacker take it over.
 - `libno_jit.so`, in the same `LD_PRELOAD`. It tells engines that would stop
   [without a just-in-time compiler](jit.md) to do without.
-- Inter, the interface font of derisk and its apps.
+- Slop Sans, the interface font of derisk and its apps, and Inter for a theme
+  that names it.
 - Kvantum's style plugin, in the KDE runtimes, which draws their apps in
   [derisk's theme](themes.md#apps-of-other-toolkits). Flathub built it, as an
   extension that nothing installs.
