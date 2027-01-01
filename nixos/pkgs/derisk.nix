@@ -5,7 +5,8 @@
 # setup and the portal's consent dialog (`derisk-gpui ask`), which
 # xdg-desktop-portal-derisk runs instead of GTK's (docs/index.md).
 # `derisk.terminal` is the desktop's terminal, a package of its own,
-# `derisk.index` the user service indexing home for the palette, and
+# `derisk.index` the user service indexing home for the palette,
+# `derisk.connect` the one that connects to phones (docs/phones.md), and
 # `derisk.agent` the Agent, the window that runs Claude Code on the desktop
 # (docs/agent.md).
 #
@@ -33,7 +34,7 @@
   libdrm,
   linux-pam,
   libpwquality,
-  # derisk-agent's rustls crypto provider (aws-lc-sys), below.
+  # derisk-agent's and derisk-connect's rustls crypto provider (aws-lc-sys).
   aws-lc,
   # derisk's source, at the commit flake.lock pins (sources.nix).
   source,
@@ -85,7 +86,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-fo+RiBgwRN2lz/cuOs70zZ+O+BSN83aVEYfJIQOFx2I=";
+  cargoHash = "sha256-0XOtfv6isZWTdQ2vVisPEun0s5nYlLqssnHQrEZwhSc=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -139,5 +140,6 @@ callPackage ./derisk/shell.nix {
   gpui = callPackage ./derisk/gpui.nix ownPackage;
   terminal = callPackage ./derisk/terminal.nix ownPackage;
   index = callPackage ./derisk/index.nix ownPackage;
+  connect = callPackage ./derisk/connect.nix ownPackage;
   agent = callPackage ./derisk/agent.nix ownPackage;
 }
