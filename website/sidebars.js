@@ -68,6 +68,7 @@ module.exports = {
         'pings',
         'choice-screens',
         'losos-boxes',
+        'phones',
         'windows-apps',
         'windows-graphics',
         'gaming-machine',
