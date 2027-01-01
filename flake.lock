@@ -43,10 +43,10 @@
     "derisk": {
       "flake": false,
       "locked": {
-        "lastModified": 1798816171,
-        "narHash": "sha256-xr7MUILGQJjMS3bygnJDuwVeEGSd96nzM3EVSrvSJLo=",
+        "lastModified": 1798822474,
+        "narHash": "sha256-X9ICgHFgYfYUgPCjYmmCS+5EdkHiTQyUKMG5Y46ZnLs=",
         "ref": "refs/heads/main",
-        "rev": "a28394e4bff56f5bec7622a05f6ad1f10faa0ee8",
+        "rev": "f3e6853d9f4baeaeaa8315ca7486ec2f4ebc8fbc",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/derisk"
@@ -107,10 +107,10 @@
     "mcsapi": {
       "flake": false,
       "locked": {
-        "lastModified": 1798808137,
-        "narHash": "sha256-d50GxeDC9dn4gWDEMvtLpbKzQSxNYjkQb3FL3qxAGiA=",
+        "lastModified": 1798821781,
+        "narHash": "sha256-kutXYEYb+WF4TtPdbB+6cxbRKnAtkJ8NcjZtQsUL0dU=",
         "ref": "refs/heads/main",
-        "rev": "b6b6d05c9e8f0b6499026e77e0e278715a129953",
+        "rev": "43397e4d5489a61ce8f6343579554ae5b61ff20c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/mcsapi"
