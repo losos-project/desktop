@@ -35,15 +35,17 @@ impl Report {
         let facts = Scan::new(facts)?;
         let mut report = Self::default();
         for app in plan.apps() {
-            match facts.known(app) {
-                Some(found) if exceptions.leave_out(app.remote(), app.name()) => {
-                    report.verdicts.push(Verdict::left_out(&found));
-                }
-                Some(found) => report.verdicts.push(preload.judge(&found)),
-                None => report
-                    .unread
-                    .push(format!("{} ({})", app.name(), app.remote())),
-            }
+            let Some(found) = facts.known(app) else {
+                let unread = format!("{} ({})", app.name(), app.remote());
+                report.unread.push(unread);
+                continue;
+            };
+            let verdict = if exceptions.leave_out(app.remote(), app.name()) {
+                Verdict::left_out(&found)
+            } else {
+                preload.judge(&found)
+            };
+            report.verdicts.push(verdict.from(app.remote()));
         }
         Ok(report)
     }

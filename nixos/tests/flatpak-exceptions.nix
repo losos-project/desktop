@@ -17,6 +17,7 @@ let
     "org.example.Bus" = "[Context]\nsockets=session-bus;\n";
     "org.example.System" = "[Context]\nsockets=system-bus;\n";
     "org.example.Calls" = "[Context]\nfeatures=devel;\n";
+    "org.example.Both" = "[Context]\nfeatures=jit;devel;\n";
     "org.example.Unset" = "[Context]\nunset-environment=PATH;\n";
     "org.example.Spawn" = "[Session Bus Policy]\norg.freedesktop.Flatpak=talk\n";
     "org.example.Units" = "[Session Bus Policy]\norg.freedesktop.systemd1=talk\n";
@@ -30,6 +31,7 @@ let
     # Why.
     [Context]
     unset-environment=LD_PRELOAD;
+    features=jit;
 
     [Session Bus Policy]
     org.example.Service=talk

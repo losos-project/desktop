@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Write the next question for a coding agent: which of these apps need to make
+# machine code while they run (docs/jit.md)? app-trial finds the ones that
+# don't open without. An emulator opens all the same, and fails at its first
+# game. So this asks about Flathub's emulators, and the apps in which
+# flatpak-catalogue.yml found an engine that makes machine code.
+#
+#   tools/app-fixes/jit report/verdicts.json asked task
+#
+# `asked` has the IDs that an agent was asked about lately. Writes nothing when
+# no app is left. Needs curl and jq.
+set -euo pipefail
+
+verdicts=${1:?usage: app-fixes/jit VERDICTS ASKED TASK} asked=$2 task=$3
+cd "$(dirname "$0")/../.."
+url='https://flathub.org/api/v2/collection/category/game/subcategories?subcategory=emulator'
+emulators=$(mktemp) decided=$(mktemp)
+trap 'rm -f "$emulators" "$decided"' EXIT
+curl -sSf --retry 3 "$url" > "$emulators"
+# An exception may say so already.
+{ cat "$asked"; grep -lx 'features=jit;' nixos/flatpak-exceptions/flathub/* | xargs -r -n 1 basename || true; } > "$decided"
+
+mkdir -p "$task"
+# Emulators first, the most popular ones at the top. An agent may change 20
+# files. Java and Firefox's engine may already.
+jq --raw-output --slurpfile emulators "$emulators" --rawfile decided "$decided" '
+  ($decided | split("\n")) as $decided
+  | ([$emulators[0].hits[] | {key: .app_id, value: .summary}] | from_entries) as $emulator
+  | [.verdicts[] | select(.remote == "flathub") | {id: (.name | split("/")[1]), engines}] as $read
+  | ([$read[] | {key: .id, value: .engines}] | from_entries) as $engines
+  | [($emulator | keys_unsorted[]), ($read[] | select(.engines != []) | .id)]
+  | reduce .[] as $id ([]; if index($id) then . else . + [$id] end)
+  | map(select(test("^[A-Za-z0-9._-]+$") and (IN($decided[]) | not)
+      and (($engines[.] // []) | any(IN("java", "firefox")) | not)))[:20][]
+  | [., (($engines[.] // []) | join(", ")), ($emulator[.] // "" | gsub("\\s"; " "))] | join("\u001f")' "$verdicts" |
+  while IFS=$'\x1f' read -r id engines summary; do
+    echo "- \`$id\`${engines:+ ships $engines}${summary:+ is an emulator}" >> "$task/apps.md"
+    echo "$id${engines:+, ships: $engines}${summary:+, an emulator: $summary}" >> "$task/text.txt"
+  done
+[ ! -s "$task/apps.md" ] || echo jit > "$task/cause"
