@@ -140,7 +140,7 @@ impl BrowserWindow {
             .child(Input::new(&bar.input).width(240.0))
             .child(
                 div()
-                    .text_color(t.muted_foreground)
+                    .text_color(t.foreground)
                     .child(self.found_label(tab, empty)),
             )
             .child(small("find-previous", t!("Previous")).on_click(cx.listener(
