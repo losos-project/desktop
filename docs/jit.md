@@ -48,10 +48,8 @@ WebEngine bring Chromium's files as well, but can do without, and may not.
 
 An app's own request for it counts for nothing. Yours does:
 
-- **Settings > Privacy**, on the app's page, has **Just-in-time compiler
-  (JIT)** under **Advanced**. It is on for the apps above.
-- `flatpak override --user --allow=jit <app>` does the same, and
-  `--disallow=jit` takes it from an app, a browser included.
+- `flatpak override --user --allow=jit <app>` gives it to an app, and
+  `--disallow=jit` takes it from one, a browser included.
 - `flatpak run --allow=jit <app>` is for one start.
 
 ### Apps that need it switched on
