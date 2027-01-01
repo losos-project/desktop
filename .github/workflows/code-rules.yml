@@ -35,5 +35,5 @@ jobs:
       - name: The code rules
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          nix shell --inputs-from . nixpkgs#bun nixpkgs#cargo COMMON#cargo-losos-rules \
+          nix shell --inputs-from . nixpkgs#bun nixpkgs#cargo common#cargo-losos-rules \
             --command bun nix/check-code.ts HEAD^1
