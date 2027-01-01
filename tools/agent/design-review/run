@@ -2,9 +2,11 @@
 # Let a coding agent use LosOS Desktop and judge its design
 # (docs/design-review.md).
 #
-#   tools/agent/design-review/run DISK OUT
+#   tools/agent/design-review/run DISK OUT [brief|rules]
 #
-# DISK is a release's disk image. OUT gets the agent's verdict, a picture for
+# DISK is a release's disk image. The agent rates the design (`brief`), or says
+# which of our design rules it keeps (`rules`). One that rates isn't told the
+# rules, so they are two runs. OUT gets the agent's verdict, a picture for
 # every step it took, and what tools/agent/run keeps. The agent runs in that
 # script's container. From there it reaches a socket, and through it the
 # keyboard, the mouse and the screen of a virtual machine, and nothing else.
@@ -13,7 +15,8 @@
 set -euo pipefail
 
 here=$(dirname "$(realpath "$0")")
-disk=$(realpath "$1")
+disk=$(realpath "$1") asked=$here/${3:-brief}.md
+[ -e "$asked" ] || { echo "There is no $asked" >&2; exit 2; }
 mkdir -p "$2"
 out=$(realpath "$2")
 work=$(mktemp -d -p "${RUNNER_TEMP:-/tmp}")
@@ -39,6 +42,8 @@ printf 'screen/\n' > "$work/empty/.gitignore"
 git -C "$work/empty" add .gitignore
 git -C "$work/empty" -c user.name=ci -c user.email=ci@localhost commit --quiet --message "Nothing yet"
 
+cat "$here/desk.md" <(echo) "$asked" > "$work/task.md"
+
 # All of OpenCode's free models that can see, one after another. Each has a usage
 # limit of its own, so when one stops, the next goes on with the same review.
 # When all refuse, the model that runs on this computer does it, and takes its
@@ -46,6 +51,6 @@ git -C "$work/empty" -c user.name=ci -c user.email=ci@localhost commit --quiet -
 code=0
 AGENT_KEYLESS=yes AGENT_MODELS=${AGENT_MODELS:---seeing} AGENT_DONE=$out/steps/verdict.md \
   AGENT_BUDGET=${AGENT_BUDGET:-310} AGENT_DESK=$work/desk \
-  "$here/../run" "$work/empty" "$here/brief.md" "$out" || code=$?
+  "$here/../run" "$work/empty" "$work/task.md" "$out" || code=$?
 [ -s "$out/steps/verdict.md" ] || { echo "The agent handed in no verdict" >&2; exit 1; }
 [ "$code" = 0 ] || echo "The agent stopped early. This is the last verdict it handed in."

@@ -1,0 +1,10 @@
+{
+  "old": {
+    "src/danube/crates/danube-sandbox/src/browser.rs": {
+      "hardcoded-path": 7
+    },
+    "src/danube/crates/danube-sandbox/src/browser/proxy.rs": {
+      "hardcoded-path": 2
+    }
+  }
+}

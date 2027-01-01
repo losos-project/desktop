@@ -1,0 +1,16 @@
+{
+  "old": {
+    "src/losos-filesd/src/daemon.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-filesd/src/lib.rs": {
+      "hardcoded-path": 3
+    },
+    "src/losos-filesd/src/main.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-filesd/src/network_shares.rs": {
+      "hardcoded-path": 4
+    }
+  }
+}

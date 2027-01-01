@@ -105,6 +105,7 @@ module.exports = {
         'themes',
         'app-permissions',
         'derisk-apps',
+        'design-rules',
         'derisk-development',
       ],
     },

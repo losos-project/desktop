@@ -1,0 +1,13 @@
+{
+  "old": {
+    "src/losos-terminal/src/container.rs": {
+      "hardcoded-address": 1
+    },
+    "src/losos-terminal/src/mounts.rs": {
+      "hardcoded-path": 14
+    },
+    "src/losos-terminal/src/place.rs": {
+      "hardcoded-path": 4
+    }
+  }
+}

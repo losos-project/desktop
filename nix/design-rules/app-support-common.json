@@ -1,0 +1,7 @@
+{
+  "old": {
+    "src/app-support-common/src/sleep.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

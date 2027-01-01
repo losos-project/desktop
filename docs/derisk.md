@@ -17,6 +17,7 @@ in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 | [Themes and wallpaper](themes.md) | Theme files, what the session publishes, wallpapers |
 | [App permissions](app-permissions.md) | The Privacy page of Settings |
 | [derisk's apps](derisk-apps.md) | Files, Settings, Store and the others, and how GPUI draws them |
+| [Design rules](design-rules.md) | What an interface may not do, and how it is checked |
 | [Working on derisk](derisk-development.md) | Building, crates, the browser demo, Flatpaks, releases |
 
 [The terminal](terminal.md), [the Agent](agent.md),

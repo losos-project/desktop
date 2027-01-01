@@ -1,0 +1,10 @@
+{
+  "old": {
+    "src/losos-tokens/src/options.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-tokens/src/pkcs11.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

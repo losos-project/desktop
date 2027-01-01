@@ -1,0 +1,10 @@
+{
+  "old": {
+    "src/app-windows/server/src/apps.rs": {
+      "hardcoded-path": 2
+    },
+    "src/app-windows/server/src/server.rs": {
+      "hardcoded-path": 2
+    }
+  }
+}

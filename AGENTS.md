@@ -94,6 +94,9 @@ These are LosOS's (dasmatus/losos), and CI holds every one of them: the
    "No visible change." and why. Say what did not run. An attribution block,
    when one is required, is the first two lines. Try a draft with
    `bun .github/scripts/pr-rules.ts --file BODY.md "TITLE"`.
+9. No gray text, fixed colours, tick boxes or hardcoded addresses, paths and
+   names: `docs/design-rules.md` has the rules, and
+   `just check-rules --design` checks them.
 
 # Before pushing
 
