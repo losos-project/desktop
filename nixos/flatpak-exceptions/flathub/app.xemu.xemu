@@ -1,0 +1,3 @@
+# Recompiles the original Xbox's CPU with a JIT; games fail or crawl without it.
+[Context]
+features=jit;
