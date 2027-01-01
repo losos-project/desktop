@@ -7,18 +7,30 @@
 # refs/kept/COMMIT. Cargo.lock and flake.lock name such commits, and so do
 # pictures in pull requests; GitHub may drop a commit that no ref holds.
 #
-# Then all branches move at once or not at all, each only from where it was
-# when it was read. So no commit is lost that came in meanwhile, and a pull
-# request never sees its base move without its branch.
+# Then the branches that were written again move at once, each only from where
+# it was when it was read, so no commit is lost that came in meanwhile. GitHub
+# has refused to do that at once without a reason ("fatal error in
+# commit_refs_rules"). Then each moves by itself. That is safe too: a commit is
+# always written again in the same way, so the next attempt fits what moved.
+#
+# The old branches go last.
 set -euo pipefail
 
 declare -A kept=()
-leases=() moves=()
+leases=() moves=() old_ones=()
 while read -r old new ref; do
   kept[$old]=$old:refs/kept/$old
   leases+=("--force-with-lease=$ref:$old")
-  if [ "${new//0/}" ]; then moves+=("$new:$ref"); else moves+=(":$ref"); fi
+  if [ "${new//0/}" ]; then moves+=("$new:$ref"); else old_ones+=(":$ref"); fi
 done < "$2"
-[ "${#moves[@]}" -gt 0 ] || exit 0
-git -C "$1" push --quiet origin "${kept[@]}"
-git -C "$1" push --quiet --atomic "${leases[@]}" origin "${moves[@]}"
+if [ "${#kept[@]}" -gt 0 ]; then git -C "$1" push --quiet origin "${kept[@]}"; fi
+
+said=$(mktemp)
+trap 'rm -f "$said"' EXIT
+if [ "${#moves[@]}" -gt 0 ] && ! git -C "$1" push --quiet --atomic "${leases[@]}" origin "${moves[@]}" 2> "$said"; then
+  cat "$said" >&2
+  if grep -q 'stale info' "$said"; then exit 1; fi
+  echo "::notice::${GH_REPO:-It} refused to move the branches at once, so each moves by itself."
+  git -C "$1" push --quiet "${leases[@]}" origin "${moves[@]}"
+fi
+if [ "${#old_ones[@]}" -gt 0 ]; then git -C "$1" push --quiet "${leases[@]}" origin "${old_ones[@]}"; fi

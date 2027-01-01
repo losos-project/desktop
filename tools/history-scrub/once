@@ -35,7 +35,9 @@ for rule in $rules; do
   fi
 done
 
-"$here/push" "$1/repository.git" "$1/moved"
+pushed=0
+"$here/push" "$1/repository.git" "$1/moved" || pushed=1
 # GitHub needs a moment to see what that did to the pull requests.
 sleep "${SETTLE:-20}"
 "$here/check-pulls" "$1/open.json"
+exit "$pushed"

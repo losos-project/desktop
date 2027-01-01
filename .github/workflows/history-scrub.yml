@@ -30,10 +30,8 @@ on:
       days:
         description: Days without a commit after which a branch is old
         default: "7"
-      unmerged:
-        description: Delete old branches whose work was never merged, too
-        type: boolean
-        default: false
+      unmerged-before:
+        description: Delete old branches with work that was never merged too, if their last commit is from before this time
   pull_request:
     paths:
       - tools/history-scrub/**
@@ -81,7 +79,7 @@ jobs:
           GH_TOKEN: ${{ secrets.MERGE_TOKEN }}
           DRY_RUN: ${{ inputs.dry-run || false }}
           DAYS: ${{ inputs.days || '7' }}
-          UNMERGED: ${{ inputs.unmerged || false }}
+          UNMERGED_BEFORE: ${{ inputs.unmerged-before }}
           REPOSITORIES: ${{ inputs.repositories || 'desktop derisk mcsapi flatkvm common pm' }}
         run: |
           set -euo pipefail
