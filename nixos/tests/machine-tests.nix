@@ -72,6 +72,8 @@ in
   flatpak-exceptions = import ./flatpak-exceptions.nix { inherit pkgs; };
   # What the preloaded allocator changes in lookups (flatpak/hardened-malloc.c).
   flatpak-allocator = import ./flatpak-allocator.nix { inherit pkgs; };
+  # Engines that do without machine code (flatpak/no-jit.c).
+  flatpak-no-jit = import ./flatpak-no-jit.nix { inherit pkgs; };
   # What the Store is told of each app (flatpak/app-results-script.nix).
   flatpak-app-results = import ./flatpak-app-results.nix { inherit pkgs; };
   flatpak-leave-offline = import ./flatpak-leave-offline.nix { inherit pkgs; };

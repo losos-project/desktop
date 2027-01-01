@@ -33,6 +33,7 @@ Most apps open and are done. For one that doesn't, `tools/app-trial` goes on:
 | --- | --- |
 | allocator | `nixos/pkgs/flatpak/runtime.nix` |
 | system calls | `nixos/patches/flatpak-sandbox.patch`, `nixos/patches/petronell-carnuntum` |
+| jit | [the block on machine code of their own](jit.md), `nixos/patches/flatpak-jit.patch` |
 | overrides | `nixos/modules/flatpak-sandbox.nix` |
 | launcher | `src/losos-app-machine` |
 
@@ -68,7 +69,8 @@ a token that can only read, and accounts without `sudo` for the apps.
 A fix belongs in the part that breaks the app. Where one app needs less than
 all others can have, it gets a file in `nixos/flatpak-exceptions/flathub/`.
 `nixos/pkgs/flatpak/exceptions.nix` says what such a file can do. It can't give
-an app your files, the whole of a bus or other system calls.
+an app your files, the whole of a bus, other system calls or a just-in-time
+compiler, which [you switch on](jit.md#apps-that-need-it-switched-on).
 
 `app-fixes.yml` has a coding agent propose fixes. Once a day it takes the part
 that breaks the most apps and opens one pull request for it, unless one is open
