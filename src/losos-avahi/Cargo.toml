@@ -1,0 +1,17 @@
+[package]
+name = "losos-avahi"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.losos]
+std = "it talks to the system bus, and keeps a thread for each question"
+
+[dependencies]
+losos-trace = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
+serde = "1"
+thiserror = "2"
+tracing = "0.1.44"
+zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "async-io"] }
+
+[lints]
+workspace = true
