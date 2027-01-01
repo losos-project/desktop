@@ -34,10 +34,11 @@ encrypted one asks for its password first.
 ## Settings
 
 `derisk-settings`. Dark/light, accent, text size, reduced motion, window corners
-and shadows, wallpaper, the top bar's position, auto-hide and contents, layout,
-gaps, workspaces, adaptive profile, input, shortcuts, notifications, and power,
-saved to `$XDG_CONFIG_HOME/derisk/settings.conf`. `Settings::theme()` gives the
-shell its colors.
+and shadows, wallpaper, the top bar's position, auto-hide and contents, the
+[calendars](derisk-session.md#calendar) the clock opens, layout, gaps,
+workspaces, adaptive profile, input, shortcuts, notifications, and power, saved
+to `$XDG_CONFIG_HOME/derisk/settings.conf`. `Settings::theme()` gives the shell
+its colors.
 
 ## Text Editor
 
