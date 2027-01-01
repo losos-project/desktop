@@ -1,0 +1,19 @@
+{
+  "old": {
+    "src/losos-gaming/src/commands.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-gaming/src/commands/card.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-gaming/src/domain.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-gaming/src/linux.rs": {
+      "hardcoded-address": 2
+    },
+    "src/losos-gaming/src/reserve.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

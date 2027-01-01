@@ -1,0 +1,16 @@
+{
+  "old": {
+    "src/losos-files/src/disc.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-files/src/disc/drawer.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-files/src/folder.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-files/src/record.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "old": {
+    "src/losos-login-bridge/src/account.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-login-bridge/src/account/password_age.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-login-bridge/src/lib.rs": {
+      "hardcoded-path": 4
+    },
+    "src/losos-login-bridge/src/manage/run.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

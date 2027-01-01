@@ -1,0 +1,16 @@
+{
+  "old": {
+    "src/losos-portal/src/lib.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-portal/src/relay.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-portal/src/relay/as_person.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-portal/src/relay/portal.rs": {
+      "hardcoded-path": 3
+    }
+  }
+}

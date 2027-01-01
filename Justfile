@@ -28,6 +28,7 @@ check-code:
 
 # The Rust rules Clippy cannot check. Old findings may not grow; `just check-rules --update`
 # after fixing some writes the lower counts down.
+# With `--design` first, the design rules (docs/design-rules.md).
 check-rules *args:
   tools/losos-rules {{args}}
 

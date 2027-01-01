@@ -1,0 +1,37 @@
+{
+  "old": {
+    "src/losos-app-machine/src/bus.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-app-machine/src/card.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-app-machine/src/downloaded.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-app-machine/src/folders.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-app-machine/src/guest.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-app-machine/src/network.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-app-machine/src/overrides.rs": {
+      "hardcoded-path": 3
+    },
+    "src/losos-app-machine/src/own.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-app-machine/src/root.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-app-machine/src/walls.rs": {
+      "hardcoded-address": 1
+    },
+    "src/losos-app-machine/src/x_server.rs": {
+      "hardcoded-path": 2
+    }
+  }
+}
