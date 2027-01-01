@@ -73,11 +73,15 @@ in
     inherit (config.losos.kernel) lockdown;
 
     # Strict IOMMU translation and, on x86, Intel's IOMMU switched on;
-    # without it a Thunderbolt or PCIe device can read all of memory. Not
-    # efi=disable_early_pci_dma: the kernel's help warns that it breaks some
-    # machines, and the image boots on hardware nobody tested
-    # (docs/kernel-hardening.md, Not done).
-    iommu.enable = true;
+    # without it a Thunderbolt or PCIe device can read all of memory. The
+    # firmware drops its own IOMMU setup as it hands over, so until the
+    # kernel has made its own, efi=disable_early_pci_dma has the kernel's EFI
+    # stub stop DMA at every PCI bridge. The kernel's help warns that some
+    # machines do not start with it (docs/kernel-hardening.md).
+    iommu = {
+      enable = true;
+      disableEarlyPciDma = true;
+    };
 
     # The rest of the common baseline is not taken: the KSPP command line
     # and sysctls, its module block list, kexec and hibernation protection,
