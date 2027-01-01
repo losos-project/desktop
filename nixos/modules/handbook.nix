@@ -37,7 +37,7 @@ let
       done
       notify-send --app-name=${lib.escapeShellArg name} --icon=web-browser -- \
         "The handbook needs another browser" \
-        "Danube cannot read files of this computer. Install one in the Store."
+        "Danube cannot read files of this computer. Install one in the Store." || true
       exec derisk launch org.derisk.store
     '';
   };
