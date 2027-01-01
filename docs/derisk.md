@@ -15,6 +15,7 @@ in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 | [The derisk session](derisk-session.md) | systemd units, logind, notifications, the tray, command-line options |
 | [Locking and logging in](derisk-lock-and-login.md) | The lock screen, idle times, the polkit dialog, the display manager |
 | [Themes and wallpaper](themes.md) | Theme files, what the session publishes, wallpapers |
+| [Branding](branding.md) | The system's name, logo, accent and wallpaper |
 | [App permissions](app-permissions.md) | The Privacy page of Settings |
 | [derisk's apps](derisk-apps.md) | Files, Settings, Store and the others, and how GPUI draws them |
 | [Working on derisk](derisk-development.md) | Building, crates, the browser demo, Flatpaks, releases |
