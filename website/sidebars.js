@@ -117,7 +117,7 @@ module.exports = {
       type: 'category',
       label: 'Building blocks',
       collapsible: false,
-      items: ['trust', 'binary-cache', 'system-control', 'privileges'],
+      items: ['trust', 'binary-cache', 'system-control', 'lososd-plugins', 'privileges'],
     },
     {
       type: 'category',
