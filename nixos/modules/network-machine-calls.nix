@@ -24,6 +24,7 @@ let
     runtimeEnv = {
       HOST_NMCLI = "${nm}/bin/nmcli";
       MACHINE_CARDS = "/run/losos-service-machines/${name}/devices";
+      NETWORK_CARDS = "/sys/class/net";
     };
     text = builtins.readFile ./losos-nmcli.sh;
   };
