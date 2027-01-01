@@ -71,6 +71,9 @@ in
   flatpak-remotes = run ./flatpak-remotes.nix;
   # The LosOS remote at higher priority than Flathub, derisk system-wide.
   flatpak-losos = run ./flatpak-losos.nix;
+  # What a lososd plugin finds out about derisk's Flatpak before anything of it
+  # runs as root (derisk-files.nix).
+  derisk-files = run ./derisk-files.nix;
   # The LosOS app installs itself, stays, and syncs into the person's home.
   losos-app = run ./losos-app.nix;
   # What an exception for one app can say (flatpak/exceptions.nix).
