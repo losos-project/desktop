@@ -24,7 +24,8 @@ use losos_trace::Stderr;
 use crate::server::Server;
 
 fn main() -> ExitCode {
-    Stderr::init("info");
+    // zbus warns of every name that is taken without an object server.
+    Stderr::init("info,zbus=error");
     match Server::connect().and_then(Server::run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
