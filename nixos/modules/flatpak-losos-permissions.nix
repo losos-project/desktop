@@ -46,8 +46,11 @@ let
     monitor = folders look;
     # And the keys of the remotes, to give a person one for themselves.
     settings = folders "home;xdg-run/derisk;/var/lib/flatpak:ro;" // programs;
-    # A package that it opens can be anywhere.
-    store = folders "host:ro;/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
+    # A package that it opens can be anywhere. It tells the session how far its
+    # updates are.
+    store =
+      folders "host:ro;xdg-run/derisk;/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}"
+      // programs;
     terminal = everything // programs;
     viewer = everything;
   };

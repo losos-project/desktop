@@ -48,6 +48,8 @@ let
     '';
 in
 {
+  imports = [ ./indicators.nix ];
+
   options.losos.flatpak.apps = lib.mkOption {
     type = lib.types.attrsOf (lib.types.listOf lib.types.str);
     default = { };
@@ -79,6 +81,22 @@ in
         "viewer"
       ]
     );
+
+    # The Store has the same icon for the updates it makes itself.
+    losos.indicators.app-updates = {
+      units = map (remote: "flatpak-${remote}-install.service") (lib.attrNames remotes);
+      states = [
+        {
+          status = "Updating";
+          label = "Downloading app updates";
+          svg = ./indicators/app-updates.svg;
+        }
+      ];
+      opens = {
+        app = "org.derisk.store";
+        action = "installed";
+      };
+    };
 
     systemd.services = lib.mapAttrs' (
       remote: apps:

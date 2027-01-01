@@ -25,6 +25,7 @@ in
       ];
       services.flatpak.enable = true;
       losos.flatpak.url = "https://site.invalid/flatpak";
+      losos.flatpak.apps.other = [ "org.example.shipped" ];
       xdg.portal = {
         enable = true;
         extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
@@ -169,7 +170,7 @@ in
         machine.succeed("flatpak install --system --noninteractive other org.derisk.windows")
         assert installed(windows)
         machine.succeed("systemctl start flatpak-losos-install")
-        machine.wait_until_succeeds("! flatpak info --system org.derisk.windows")
+        machine.wait_until_succeeds("! flatpak list --system --columns=application | grep -qx org.derisk.windows")
         assert installed(calculator)
         machine.succeed("systemctl stop flatpak-losos-install")
 
@@ -183,5 +184,17 @@ in
         machine.succeed("touch -d '2 hours ago' /var/lib/flatpak/.changed")
         machine.succeed("systemctl start --wait flatpak-losos-clean")
         assert not installed(platform)
+
+    with subtest("the top bar hears how far an app of the system is"):
+        indicator = machine.succeed("cat /etc/derisk/indicators/app-updates.json")
+        assert '"flatpak-losos-app-install.service","flatpak-other-install.service"' in indicator, indicator
+        machine.succeed("busctl monitor --json=short org.freedesktop.systemd1 > /run/told 2>/dev/null &")
+        version = "org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager Version"
+        machine.wait_until_succeeds(f"busctl get-property {version} && test -s /run/told")
+        machine.succeed("systemctl restart flatpak-other-install")
+        machine.wait_until_succeeds("flatpak list --system --columns=application | grep -qx org.example.shipped")
+        machine.wait_until_succeeds("grep -q \"Updating the system's apps (\" /run/told")
+        status = "systemctl show --property=StatusText --value flatpak-other-install"
+        machine.wait_until_succeeds(f"test -z \"$({status})\"")
   '';
 }
