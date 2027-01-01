@@ -1,10 +1,10 @@
-# derisk, mcsapi and crane, at the commits flake.lock pins for them (flake.nix,
-# `derisk`, `mcsapi` and `crane`).
+# derisk, mcsapi, crane and common, at the commits flake.lock pins for them
+# (flake.nix, `derisk`, `mcsapi`, `crane` and `common`).
 #
 # This reads the lock rather than taking the flake's inputs through the
 # overlay, because the overlay is imported standalone — by the OS
 # (nixos/modules/base.nix) and by every VM test (nixos/tests/*.nix) — and
-# threading three arguments through all of those would buy the store path the
+# threading four arguments through all of those would buy the store path the
 # lock already names. fetchGit with a pinned revision is a pure fetch: there
 # is nothing to guess, so a clone needs no flags and `nix flake update <name>`
 # is the whole move. Shallow, as the flake's inputs are: the commit is all
@@ -32,4 +32,5 @@ in
   derisk = source "derisk";
   mcsapi = source "mcsapi";
   crane = source "crane";
+  common = source "common";
 }

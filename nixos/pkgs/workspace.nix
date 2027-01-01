@@ -3,8 +3,9 @@
 # derivation, and each program on top of it. Without this, every program
 # compiled its own copy of tokio, rustls, zbus and the rest.
 #
-# Danube, proxy/ and tools/ are left out (workspace-part.nix): GPUI and its
-# crates would otherwise be fetched for every program, and only CI runs tools/.
+# Danube, plugins/, proxy/ and tools/ are left out (workspace-part.nix): GPUI
+# and its crates would otherwise be fetched for every program, plugins are
+# WebAssembly (lososd-plugins.nix), and only CI runs tools/.
 #
 #   losos-workspace.member { pname = "losos-netd"; ... }
 #
@@ -24,7 +25,12 @@ let
 
   part = import ./workspace-part.nix { inherit (pkgs) lib runCommand; } (
     path:
-    !lib.hasPrefix "proxy" path && !lib.hasPrefix "tools/" path && !lib.hasPrefix "src/danube/" path
+    !lib.any (folder: lib.hasPrefix folder path) [
+      "plugins/"
+      "proxy"
+      "src/danube/"
+      "tools/"
+    ]
   );
 
   # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
@@ -159,7 +165,12 @@ in
 {
   # For the members that do not go through crane: those built for Windows,
   # which rustPlatform cross-compiles from the same source and lock.
-  inherit craneLib cargoArtifacts sourceOf;
+  inherit
+    craneLib
+    cargoArtifacts
+    sourceOf
+    commonHash
+    ;
   cargoLock = {
     lockFile = part.cargoLock;
     outputHashes = {
