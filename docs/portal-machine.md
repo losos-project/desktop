@@ -11,7 +11,7 @@ Flatpak's among them.
 
 sys-portal is a small NixOS machine booted from the host's store, like
 the other [service machines](hypervisor.md#lososs-own-machines), and hidden from
-the Machines app. Its dialogs are derisk's, GTK's access dialog and
+the Machines app. Its dialogs are derisk's own, with
 [Files as the file picker](portal-backends.md#the-file-picker), and they show on
 the desktop as windows like any machine's.
 
@@ -26,8 +26,8 @@ the desktop as windows like any machine's.
    its vsock address. On the host it takes requests only
    from the person whose session is in front. It starts sys-portal if it
    is not running and passes the request on.
-4. In sys-portal, `losos-portal serve` puts the request to GTK's or
-   derisk's backend. When a machine asks, every dialog says which one,
+4. In sys-portal, `losos-portal serve` puts the request to derisk's
+   backend. When a machine asks, every dialog says which one,
    before the app's name or in its title, as in `work: org.example.App`.
 
 An app in a machine gets a screenshot only when the person frames it,
@@ -38,9 +38,10 @@ machine's word for that. So the first screenshot of such an app can ask
 twice. A machine can make only a picture it sent the wallpaper, not one
 of the person's.
 
-The portals without a dialog stay where they were: the theme, which apps
-run in the background, and screen sharing's chooser, which needs the
-compositor.
+The other portals stay where they were. Some have no dialog, as the theme and
+which apps run in the background. The rest have one that needs what sys-portal
+lacks: the printers, the apps that can open a file, or the compositor for
+screen sharing. derisk draws those on the host, or in the machine that asks.
 
 ## Files
 

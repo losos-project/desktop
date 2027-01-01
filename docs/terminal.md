@@ -93,8 +93,8 @@ tool's options, on the host and in the guest template.
 
 The chameleon reads and writes GnuPG's `~/.gnupg`, so git commit signing and
 anything else that runs `gpg` keep working, and secret keys stay with GnuPG's
-`gpg-agent`. The agent asks for passphrases through `pinentry-gnome3`: gcr's
-dialog on the desktop, curses in a terminal without a display. The chameleon
+`gpg-agent`. The agent asks for passphrases through `pinentry-gnome3`: [derisk's
+dialog](portal-backends.md#passwords) on the desktop, curses in a terminal without a display. The chameleon
 won't create `~/.gnupg` itself, so each user manager creates it at start.
 `chcon` and `runcon` still come from GNU coreutils, because uutils leaves out
 those SELinux-only tools.

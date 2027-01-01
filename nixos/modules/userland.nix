@@ -47,7 +47,7 @@
   #
   # The agent asks for a passphrase through pinentry, and the image had
   # none: signing on the booted image failed with "No pinentry". The gnome3
-  # one prompts through gcr's dialog on the desktop and falls back to curses
+  # one prompts through derisk's dialog on the desktop and falls back to curses
   # in a terminal with no display, as in a machine.
   programs.gnupg = {
     package = pkgs.symlinkJoin {

@@ -105,7 +105,6 @@ in
         "podman"
         "xdg-desktop-portal"
         # These draw, as above.
-        "gcr-prompter"
         "gpg-agent"
         "xdg-desktop-portal-derisk"
         "xdg-desktop-portal-gtk"

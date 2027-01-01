@@ -17,7 +17,7 @@
 #  - waypipe, which carries the dialogs' windows to the desktop over vsock,
 #    as every machine's;
 #  - `losos-portal serve`, which takes the relay's requests and puts them
-#    to GTK's and derisk's portal backends on the session bus;
+#    to derisk's portal backend on the session bus;
 #  - `losos-portal agent`, the one thing of the derisk session's agent
 #    socket derisk's portal asks for, a screenshot, through the relay.
 {
@@ -115,15 +115,9 @@ in
   ];
 
   services.dbus.enable = true;
-  # The backends the requests go to, which D-Bus starts on the first one.
-  services.dbus.packages = [
-    pkgs.xdg-desktop-portal-gtk
-    pkgs.derisk
-  ];
-  systemd.packages = [
-    pkgs.xdg-desktop-portal-gtk
-    pkgs.derisk
-  ];
+  # The backend the requests go to, which D-Bus starts on the first one.
+  services.dbus.packages = [ pkgs.derisk ];
+  systemd.packages = [ pkgs.derisk ];
   environment.systemPackages = [
     pkgs.derisk
     pkgs.losos-portal
@@ -135,9 +129,6 @@ in
   # which.
   xdg.icons.enable = true;
   xdg.mime.enable = true;
-  # GTK's settings, such as the icon theme derisk writes there, from the
-  # person's home (desktop-services.nix).
-  programs.dconf.enable = true;
   # Mesa's software renderers: derisk's dialogs draw with Vulkan, and the
   # machine has no GPU.
   hardware.graphics.enable = true;

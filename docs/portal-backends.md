@@ -87,8 +87,9 @@ GTK also serves. Add it to `portal-machine.nix` as well.
 `xdg-desktop-portal-derisk` (`crates/derisk-portal`, on
 [ashpd](https://github.com/bilelmoussaoui/ashpd)'s backend traits) is the
 xdg-desktop-portal backend for a derisk session. It serves what only the session
-knows, and the file picker. `crates/derisk-portal/data/portal/derisk-portals.conf`
-leaves everything else (access dialog, printing, ...) to the GTK backend:
+knows, and every portal with a dialog but screen sharing's. GTK draws none.
+`crates/derisk-portal/data/portal/derisk-portals.conf` leaves the portals without
+a dialog (notifications, mail, lockdown) to the GTK backend:
 
 | Portal | What it does |
 | --- | --- |
@@ -96,16 +97,17 @@ leaves everything else (access dialog, printing, ...) to the GTK backend:
 | FileChooser | [Files as the file picker](#the-file-picker), for every file an app opens or saves |
 | Screenshot | The whole screen from the compositor, or an area the person frames, secrets [blacked out](screenshots.md), over the agent socket, saved to Pictures/Screenshots. The color of a pixel they point at |
 | Wallpaper | Sets a picture as the background through `settings.conf`, which the session reloads |
+| Access, Account | [A question](#the-questions): whether an app may do something, and the name and account it gets |
+| AppChooser | The apps that can open a file, to pick one |
+| DynamicLauncher | The name and the picture of an app to add, such as a web page's |
+| Print | [The print dialog](#printing) |
 | Background | Which apps have windows, over the agent socket; apps running without one are allowed for that run and nothing is stored |
 | Inhibit | An app that asks for the screen to stay on keeps it on, and one that asks the machine not to sleep holds logind's weak `sleep` lock, so the person can still suspend. Logging out and switching users are only ever the person's doing, so nothing is held for those |
 | ScreenCast | Not derisk's: `derisk-portals.conf` gives it to [xdg-desktop-portal-wlr](derisk-windows.md#screen-sharing) |
 
 xdg-desktop-portal asks before a non-interactive screenshot or a wallpaper
 without a preview. The interactive and preview cases are the backend's to
-confirm, and it asks with derisk's own consent dialog, `derisk-gpui ask` (an
-mcsapi `NativeDialog` on the desktop theme; `$DERISK_PORTAL_DIALOG` names
-another program). Where `derisk-gpui` is not installed it asks through the GTK
-backend's access dialog instead (`$DERISK_PORTAL_ACCESS` names another backend).
+confirm, and it asks as for the others.
 
 An app outside a sandbox keeps the screen on through
 `org.freedesktop.ScreenSaver` on the session bus, which `derisk session` serves
@@ -113,6 +115,41 @@ and the Inhibit portal uses. While an app asks, the session neither dims, locks
 nor suspends for want of use, and the top bar shows it. It ends when the app
 says so, leaves the bus, or the person locks the screen. Before the machine
 sleeps the session still locks.
+
+### The questions
+
+Each dialog is a window of `derisk-gpui` (an mcsapi `NativeDialog` on the
+desktop's theme), which the backend starts beside itself. `$DERISK_PORTAL_DIALOG`
+names another program. It writes the question to the program's standard input and
+reads the answer from its standard output, each a line of JSON
+(`crates/derisk-dialogs`). So the window is the backend's and never the asking
+app's, and an app can't press its own "Allow".
+
+Enter does nothing until the person has moved to a button with Tab, so that
+someone who is typing when a question opens gives nothing away. Escape says no.
+A question that the app withdraws closes.
+
+### Passwords
+
+The keyring (gnome-keyring) and GPG (`pinentry-gnome3`) don't ask for a password
+themselves. They call `org.gnome.keyring.SystemPrompter` on the session bus,
+which is gcr's GTK program on other systems and derisk's portal here. The
+password goes back encrypted, as gcr does it (`crates/derisk-secret-exchange`).
+In a password field Enter does say yes. One program asks at a time, and the next
+one waits.
+
+### Printing
+
+The print dialog lists the printers that CUPS knows and those that printer
+discovery finds on the network. It offers what the chosen one can do, such as
+paper, colour and both sides, and for any of them the copies and a part of the
+pages. **PDF file** saves the document in a place picked in Files. The backend
+hands the document to CUPS with `lp`. An app that asked once may print that one
+document within five minutes, and has to ask again after that.
+
+Apps in Flatpak get this dialog, and so do GTK's outside it: GTK 4's ask the
+portals by themselves, and the session sets `GTK_USE_PORTAL=1` for GTK 3's. An
+app that draws a print dialog of its own, as Qt's do outside Flatpak, keeps it.
 
 ### The file picker
 
@@ -237,11 +274,11 @@ sys-portal.
 | FileChooser | `OpenFile`, `SaveFile`, `SaveFiles` | losos | done |
 | Screenshot | `Screenshot`, `PickColor` | losos | done. The screen or an area of it, for sys-portal can't tell where a window is |
 | Wallpaper | `SetWallpaperURI` | losos | done |
-| DynamicLauncher | confirm a launcher's name and icon | gtk | best candidate: a dialog that shows an app's picture |
+| DynamicLauncher | confirm a launcher's name and icon | derisk | best candidate: a dialog that shows an app's picture |
 | Usb | choose which devices an app may open | none | dialog only. The device goes through [peripherals](peripherals.md) |
-| AppChooser | choose an app to open something | gtk | no: it needs the asking side's list of apps |
+| AppChooser | choose an app to open something | derisk | no: it needs the asking side's list of apps |
 | Email | compose with recipients and attachments | gtk | no: it starts a mail app |
-| Print | `PreparePrint`, then `Print` with a descriptor | gtk | no: it needs printers, and sys-portal has no network |
+| Print | `PreparePrint`, then `Print` with a descriptor | derisk | no: it needs printers, and sys-portal has no network |
 | Secret | write an app's master secret to a descriptor | gnome-keyring | no: the keyring is the session's |
 | Notification | add and remove, with an action signal | gtk | no: no dialog |
 | Inhibit | block logout, user switch, suspend or idle | derisk, for suspend and idle | no: session state |
@@ -274,9 +311,10 @@ system.
 
 1. **No backend on the host** for GlobalShortcuts, RemoteDesktop, InputCapture,
    Clipboard, Usb and experimental.Credential.
-2. **Fewer in a machine.** `guest/common.nix` has only `losos` and GTK's, so
-   there is no ScreenCast, Background or Secret there either, and Inhibit does
-   nothing: GTK's backend passes it to a session service no guest has. The Agent machine
+2. **Fewer in a machine.** `guest/common.nix` has `losos`, derisk's for the
+   dialogs that need the machine's own apps and files, and GTK's. There is no
+   ScreenCast, Background or Secret there either, and Inhibit does nothing:
+   GTK's backend passes it to a session service no guest has. The Agent machine
    has only `losos`, on purpose.
 
 ## Adding a portal to sys-portal

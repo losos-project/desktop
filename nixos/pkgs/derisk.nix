@@ -2,8 +2,8 @@
 # Smithay compositor. `derisk-gpui` goes beside it and derisk needs it there:
 # it draws the core apps (Files, Settings, Text Editor, System Monitor,
 # Calculator), the login and lock screens, the installer, the first-boot
-# setup and the portal's consent dialog (`derisk-gpui ask`), which
-# xdg-desktop-portal-derisk runs instead of GTK's (docs/index.md).
+# setup and the dialogs of `derisk.portal`, derisk's portal backend
+# (docs/portal-backends.md).
 # `derisk.terminal` is the desktop's terminal, a package of its own,
 # `derisk.index` the user service indexing home for the palette,
 # `derisk.connect` the one that connects to phones (docs/phones.md), and
@@ -86,7 +86,7 @@ let
     }
   ];
 
-  cargoHash = "sha256-YG6Bqn6Hw7Wl90zZFRo7syW2HGW1O0SoJQCxvUNdVzk=";
+  cargoHash = "sha256-pzKWdrdRWDuueH7SuVegjZstQadQFCGWskuzLxuSUac=";
 
   # Fat LTO (Cargo.toml: lto = true) compiles every dependency as bitcode
   # (-C linker-plugin-lto) and links it in one rustc. That link is killed on
@@ -134,10 +134,12 @@ let
     libxi
     libxrandr
   ];
+
+  gpui = callPackage ./derisk/gpui.nix ownPackage;
 in
 callPackage ./derisk/shell.nix {
-  inherit withHardenedMalloc ocrModels;
-  gpui = callPackage ./derisk/gpui.nix ownPackage;
+  inherit withHardenedMalloc ocrModels gpui;
+  portal = callPackage ./derisk/portal.nix (ownPackage // { inherit gpui; });
   terminal = callPackage ./derisk/terminal.nix ownPackage;
   index = callPackage ./derisk/index.nix ownPackage;
   connect = callPackage ./derisk/connect.nix ownPackage;
