@@ -116,10 +116,12 @@ have the commit tested.
 
 ## Merge conflicts
 
-Once an hour `merge-conflicts.yml` takes the oldest pull request that is in
-conflict with its main branch. `tools/agent/merge/pick` leaves out drafts,
-forks, pull requests of people who can't push here, and commits that were tried
-before.
+Whenever desktop's main branch changes, `merge-conflicts.yml` takes the oldest
+pull request that is in conflict with its main branch, and then the next one.
+It also has a schedule, for the other repositories. That says once an hour, but
+GitHub leaves out most of such starts, so count on every few hours.
+`tools/agent/merge/pick` leaves out drafts, forks, pull requests of people who
+can't push here, and commits that were tried before.
 
 1. `merge/start` merges the main branch in. It merges `Cargo.lock` and
    `flake.lock` itself, package by package and input by input. When both sides
