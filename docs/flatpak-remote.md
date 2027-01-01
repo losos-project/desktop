@@ -71,6 +71,7 @@ them (`nixos/modules/flatpak-losos-rules.nix`):
 | Remove | Refused | Refused |
 | Take from another remote | Refused | An administrator's password |
 | Install or update from their own remote | Nobody is asked | Nobody is asked |
+| Change or remove that remote, or its key | Refused | Refused |
 
 Flatpak's helper runs as root and takes only the version the remote lists now,
 with a valid signature, so nobody can go back to an older one with known holes.
