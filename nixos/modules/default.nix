@@ -58,6 +58,7 @@
     ./flatpak-apps.nix
     ./flatpak-losos.nix
     ./derisk-from-flatpak.nix
+    ./derisk-files.nix
     ./flatpak-app-results.nix
     ./games-machine.nix
     ./danube-machine.nix
