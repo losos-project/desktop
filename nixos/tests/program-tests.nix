@@ -44,6 +44,8 @@ in
 // {
   # Every script has a font, each language its own shapes (fonts.nix).
   fonts = import ./fonts.nix { inherit pkgs; };
+  # Another name, logo, accent and wallpaper take LosOS Desktop's place.
+  branding = import ./branding.nix { inherit pkgs common; };
   # Every code rule, the ones of LosOS, old findings aside (AGENTS.md).
   code-rules = import ../../nix/code-rules.nix {
     inherit pkgs;
