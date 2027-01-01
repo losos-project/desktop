@@ -9,7 +9,7 @@ std = "it reads files, talks to the session bus and runs the guests' own program
 [dependencies]
 losos-asking = { path = "../losos-asking" }
 losos-package-kinds = { path = "../losos-package-kinds" }
-losos-trace = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "20f1b98a0e12c3311de200dbb8ff60f48921af4d" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

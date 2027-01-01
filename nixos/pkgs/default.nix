@@ -17,6 +17,10 @@ in
     pkgs = final;
     inherit (sources) crane;
   };
+  # The plugins in plugins/, and the program that runs them once at a start
+  # (docs/lososd-plugins.md).
+  lososd-plugins = final.callPackage ./lososd-plugins.nix { };
+  losos-plugin-run = final.callPackage "${sources.common}/nix/plugin-run.nix" { };
   # Four jobs: the hungriest of its five builds, derisk-gpui, peaked at 4 GB
   # with four (measured 2026-12-25). CI builds one at a time in 16 GB.
   derisk = callWithJobs 4 ./derisk.nix { source = sources.derisk; };

@@ -99,6 +99,7 @@ and `losos-system` itself.
 | Services | Why |
 | --- | --- |
 | `derisk-display-manager`, `derisk-setup` | start sessions as the person who signs in, and make the first account |
+| `losos-derisk`, `losos-derisk-files` | mount [derisk's Flatpak](derisk-from-flatpak.md) where the login screen starts from it, and write down whether it may be used, which [a plugin](lososd-plugins.md#derisk-files) finds out with no capabilities |
 | `systemd-sysupdate`, `losos-limine-*`, `losos-boot-order`, `losos-secure-boot-*` | write the system partitions, the boot partition and the firmware's variables |
 | `losos-login-health` | reads what the display manager has on the screen, and remembers that it once had something |
 | `losos-update-channel@` | writes the system's settings in `/var/lib/losos` |
