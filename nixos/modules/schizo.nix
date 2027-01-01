@@ -27,7 +27,8 @@
 #
 # Here are the gateway and the random MAC addresses. schizo-kill-switch.nix
 # is the kill switch, schizo-network.nix the route to the gateway and its DNS,
-# and schizo-command.nix what turns the mode on and off.
+# schizo-command.nix what turns the mode on and off, and schizo-kernel.nix the
+# kernel's command line for it.
 {
   config,
   lib,
@@ -63,6 +64,7 @@ in
     ./schizo-kill-switch.nix
     ./schizo-network.nix
     ./schizo-command.nix
+    ./schizo-kernel.nix
   ];
 
   config = {

@@ -2,7 +2,7 @@
 # $BOOT/EFI/Linux (docs/boot-loaders.md), for the boots where Limine does
 # not simply chainload the UKI:
 #
-#   .cmdline its command line, one line, on every PC
+#   .cmdline its command line, on every PC, and a second line for schizo mode
 #   .linux   its kernel
 #   .initrd  its initrd
 #
@@ -107,7 +107,17 @@ let
         cmdline=''${cmdline/root=gpt-auto/root=${loaderRoot}}
 
         mkdir $out
-        printf '%s\n' "$cmdline" > $out/${id}_${version}.cmdline
+        # The second line is for schizo mode (schizo-kernel.nix): the number of
+        # its command line in the UKI, which Limine starts the UKI with on
+        # UEFI, and what a BIOS start adds to the line above. A version
+        # without this line has no such start.
+        profile=$(ukify --json=short inspect ${config.system.build.uki}/${ukiFile} | jq -er \
+          --arg params ${lib.escapeShellArg (toString cfg.schizo.kernelParams)} '._profiles
+            | map(.".profile".text | startswith("ID=schizo\n")) as $is | ($is | index(true)) as $n
+            | if .[$n].".cmdline".text | rtrimstr("\u0000") | endswith($params) then $n else empty end')
+
+        printf '%s\n' "$cmdline" "@$profile "${lib.escapeShellArg (toString cfg.schizo.kernelParams)} \
+          > $out/${id}_${version}.cmdline
         cp ${config.boot.uki.settings.UKI.Linux} $out/${id}_${version}.linux
         cp ${config.boot.uki.settings.UKI.Initrd} $out/${id}_${version}.initrd
       '';

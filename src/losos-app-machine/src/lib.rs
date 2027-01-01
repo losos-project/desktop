@@ -31,6 +31,7 @@ mod hold;
 mod home;
 mod inside;
 mod instance;
+mod jit;
 mod keeper;
 mod limits;
 mod machine;

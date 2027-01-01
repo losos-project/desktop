@@ -20,7 +20,7 @@ use losos_edge_path::{weight, EdgePath, Tier};
 use serde::Serialize;
 
 pub use account::Account;
-pub use address::{exit_addresses_ok, public};
+pub use address::exit_addresses_ok;
 pub use enrolled::Enrolled;
 
 /// The WireGuard interface to the exit.

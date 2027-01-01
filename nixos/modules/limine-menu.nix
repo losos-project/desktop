@@ -33,6 +33,7 @@ pkgs.writeShellApplication {
     export LOSOS_ID=${lib.escapeShellArg id}
     export LOSOS_NAME=${lib.escapeShellArg config.system.nixos.distroName}
     export LOSOS_BIOS=1
+    export LOSOS_SCHIZO=${(import ./schizo-host.nix { inherit config; }).flag}
     export LOSOS_LIMINE=${pkgs.limine}
     export LOSOS_WALLPAPER=${wallpaper}
     export LOSOS_LOADER=${lib.optionalString sb.enable sb.secondStage}

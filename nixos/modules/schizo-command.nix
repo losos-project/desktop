@@ -12,6 +12,10 @@ let
   inherit (addresses) edge;
   inherit (import ./schizo-host.nix { inherit config; }) flag name standalone;
 
+  # Limine's menu starts the kernel as the mode asks (schizo-kernel.nix). The
+  # tests that take schizo.nix alone have no Limine.
+  limine = config.system.build.limine or null;
+
   command = pkgs.writeShellApplication {
     name = "losos-schizo";
     runtimeInputs = [
@@ -21,6 +25,18 @@ let
     text = ''
       mode=off
       [ -e ${flag} ] && mode=on
+      # Whether the kernel runs with the settings the mode asks for
+      # (schizo-kernel.nix), which it takes only as it starts.
+      started=on
+      running=" $(cat /proc/cmdline) "
+      for param in ${lib.escapeShellArgs config.losos.schizo.kernelParams}; do
+        case $running in *" $param "*) ;; *) started=off ;; esac
+      done
+      case $mode-$started in
+        on-on) kernel=active ;;
+        off-off) kernel=off ;;
+        *) kernel=restart ;;
+      esac
       case ''${1-} in
         "")
           echo "$mode"
@@ -28,8 +44,12 @@ let
         on | off)
           # polkit refuses systemctl to everyone but root (system-control.nix).
           # The person at the screen may start this unit without a password.
-          [ "$(id -u)" = 0 ] || exec losos-system start "losos-schizo@$1.service"
-          exec systemctl start "losos-schizo@$1.service"
+          if [ "$(id -u)" = 0 ]; then
+            systemctl start "losos-schizo@$1.service"
+          else
+            losos-system start "losos-schizo@$1.service"
+          fi
+          [ "$1" = "$started" ] || echo "Restart to give the kernel the settings for this."
           ;;
         status)
           echo "mode=$mode"
@@ -52,6 +72,7 @@ let
           edge=none
           [ -e ${edge.hostDir}/${edge.file} ] && edge="set"
           echo "edge=$edge"
+          echo "kernel=$kernel"
           ;;
         *)
           echo "usage: losos-schizo [on|off|status]" >&2
@@ -73,7 +94,8 @@ in
         pkgs.coreutils
         pkgs.systemd
         config.networking.networkmanager.package
-      ];
+      ]
+      ++ lib.optional (limine != null) limine.limineMenu;
       serviceConfig.Type = "oneshot";
       scriptArgs = "%i";
       script = ''
@@ -101,6 +123,11 @@ in
         nmcli general reload conf
         nmcli networking off
         nmcli networking on
+      ''
+      # The mode is on or off by now, whatever becomes of the menu.
+      + lib.optionalString (limine != null) ''
+        losos-limine-menu --esp "$(bootctl --print-esp-path)" \
+          || echo "The boot menu could not be written: the next start keeps the kernel settings it had." >&2
       '';
     };
   };

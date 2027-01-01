@@ -1826,7 +1826,7 @@
       "long-doc-comment": 1
     },
     "src/losos-netd/src/edge/address.rs": {
-      "free-function": 3
+      "free-function": 1
     },
     "src/losos-netd/src/edge_run.rs": {
       "constant": 2,

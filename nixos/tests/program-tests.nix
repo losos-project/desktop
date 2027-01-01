@@ -24,6 +24,7 @@ in
   "losos-peripherals"
   "losos-gaming"
   "losos-focus"
+  "losos-notch"
   "losos-power"
   "losos-security"
   "losos-swap"

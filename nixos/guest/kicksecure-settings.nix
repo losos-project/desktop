@@ -6,6 +6,7 @@
 # NixOS service machine; a BusyBox one, which has no sysctl.d or modprobe,
 # takes the command line and sets the sysctls from its init. Each passes the
 # false(1) its core dumps are piped to, since a NixOS machine has no /bin.
+# Schizo mode takes some of the command line for the host (hostKernelParams).
 #
 # Left out, because a service machine has no use for them: the IOMMU and EFI
 # settings (it has neither an IOMMU of its own nor EFI, and the host's
@@ -14,16 +15,16 @@
 # module signatures, and lockdown when the host's build asks for it).
 { falseProgram }:
 
-{
-  kernelParams = [
-    # The allocator: no merged slab caches, poisoned and checked frees,
-    # memory zeroed on allocation and on free, a shuffled page allocator.
+rec {
+  # Those a PC can take too, which schizo mode starts the host's own kernel
+  # with (modules/schizo-kernel.nix).
+  hostKernelParams = [
+    # The allocator: no merged slab caches, memory zeroed on allocation and
+    # on free, a shuffled page allocator.
     "slab_nomerge"
-    "slab_debug=FZ"
     "init_on_alloc=1"
     "init_on_free=1"
     "page_alloc.shuffle=1"
-    "kfence.sample_interval=100"
     # A random kernel stack offset on every system call.
     "randomize_kstack_offset=on"
     "debugfs=off"
@@ -32,12 +33,20 @@
     # Entropy from more than the CPU's or the boot loader's word.
     "random.trust_cpu=off"
     "random.trust_bootloader=off"
-    "extra_latent_entropy"
-    # Every CPU mitigation the kernel knows, and no SMT, which several of
-    # them can only be complete without.
+    # Every CPU mitigation this CPU needs, and no SMT where one of them can
+    # only be complete without.
     "mitigations=auto,nosmt"
-    "nosmt=force"
+    # No code at an address every program shares.
     "vsyscall=none"
+  ];
+
+  kernelParams = hostKernelParams ++ [
+    # Poisoned and checked frees.
+    "slab_debug=FZ"
+    "kfence.sample_interval=100"
+    "extra_latent_entropy"
+    # Every mitigation the kernel knows, whatever the CPU says, and no SMT.
+    "nosmt=force"
     "vdso32=0"
     "ia32_emulation=0"
     "cfi=kcfi"

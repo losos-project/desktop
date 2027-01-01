@@ -21,7 +21,8 @@ pub struct Cause {
 
 impl Cause {
     /// The part that breaks the most apps on its own, without the `tried`
-    /// ones. The system calls are never one: no app has an exception there.
+    /// ones. The system calls are never one, as no app has an exception
+    /// there, and nor is machine code, which the person allows an app.
     pub fn pick(results: &Path, tried: &[&str]) -> Result<Option<Self>, Failure> {
         let trials: Vec<Trial> = serde_json::from_slice(&fs::read(results)?)?;
         Ok(Self::of(trials, tried))
@@ -32,7 +33,7 @@ impl Cause {
         for trial in trials {
             if let Verdict::Ours(parts) = trial.verdict()
                 && let [part] = parts[..]
-                && part != Part::SystemCalls
+                && !matches!(part, Part::SystemCalls | Part::Jit)
                 && !tried.contains(&part.slug().as_str())
             {
                 causes.entry(part).or_default().push(trial);

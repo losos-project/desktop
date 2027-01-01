@@ -16,9 +16,9 @@ path = "src/main.rs"
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "73a1a0f6a03964864d24bf8731a3a40fc80175c8" }
 # The checks themselves, which LosOS runs too.
-losos-security-checks = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-security-checks = { git = "https://github.com/losos-project/common", rev = "73a1a0f6a03964864d24bf8731a3a40fc80175c8" }
 # The system bus, so GNOME's Privacy & Security panel can read the report.
 # zbus rather than a hand-rolled client: the panel talks D-Bus, and the one
 # thing worse than no security report is one that lies because its serialiser

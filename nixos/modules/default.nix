@@ -9,6 +9,7 @@
     ./login-health.nix
     ./limine.nix
     ./limine-release.nix
+    ./uki.nix
     ./uki-files.nix
     ./secure-boot.nix
     ./bios.nix
@@ -31,6 +32,7 @@
     ./busybox-host-kernel.nix
     ./passthrough.nix
     ./gaming.nix
+    ./hidden-apps.nix
     ./vm-call.nix
     ./network-machine.nix
     ./edge-exit.nix
@@ -62,6 +64,7 @@
     # Signing in with the Slovak eID card, through the eID machine.
     ./eid-signin.nix
     ./allocator.nix
+    ./no-jit.nix
     ./flathub-seed.nix
     ./image.nix
     ./release-artifacts.nix

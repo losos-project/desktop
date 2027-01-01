@@ -13,10 +13,18 @@ let
   sandbox = import (modules + "/flatpak-sandbox.nix") { inherit pkgs lib; };
   runtime = import ../../nixos/pkgs/flatpak/runtime.nix { inherit pkgs; };
 
-  # The launcher over stock Flatpak, to leave out what the patch does.
+  # The launcher over stock Flatpak, to leave out what the patch does. Stock
+  # Flatpak doesn't know the feature that the patch adds.
+  stockProgram = pkgs.writeShellScript "flatpak" ''
+    for argument; do
+      shift
+      case $argument in --allow=jit | --disallow=jit) ;; *) set -- "$@" "$argument" ;; esac
+    done
+    exec ${stock}/bin/flatpak "$@"
+  '';
   stockTools = pkgs.runCommand "app-trial-stock-tools" { } ''
     cp -rs --no-preserve=mode ${launcher.tools} $out
-    ln -sf ${stock}/bin/flatpak $out/bin/flatpak
+    ln -sf ${stockProgram} $out/bin/flatpak
   '';
   launcherOverStock = pkgs.runCommand "app-trial-launcher-over-stock" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
     program=${launcher}/bin/.losos-app-machine-wrapped
