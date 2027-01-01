@@ -20,7 +20,8 @@ artifact `design-review` has a picture for every step.
   it names before you change something.
 - It can't see motion, hear sound or feel how fast a click is answered. The PC
   stands still while the model thinks.
-- The virtual PC has no graphics card, battery, Wi-Fi or TPM.
+- The virtual PC has no graphics card, battery, Wi-Fi or TPM, and it can't run
+  LosOS's own virtual machines at their usual speed.
 
 ## The agent
 
@@ -32,7 +33,8 @@ round until none gets on with it.
 When all of them refuse from the start, the judge is Qwen4-35B-A3B, an open
 model by Alibaba's Qwen team. It runs on the CI computer itself, without a
 graphics card, so it has no usage limit, and takes about a minute for a picture.
-`review/model` in the artifact names the model that finished.
+`model` in the artifact names the model that finished, and `worked` those that
+got only part of the way.
 
 Its container is the one that every agent in CI has: no key, no internet, and
 nothing to reach but the models. The one thing more is a socket. What comes
