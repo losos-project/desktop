@@ -67,7 +67,9 @@ something else, can't hand the card over safely. The card stays on the host,
 and the layout stays the same: NetworkManager runs the card with its routes in
 a separate table, and the host routes only sys-net's traffic there, over the
 bridge `losos-wan0`. The host's and machines' connections still go through
-sys-net, its ad blocker and its firewall. The VM tests run this way.
+sys-net, its ad blocker and its firewall. The VM tests run this way. In
+[schizo mode](schizo-mode.md#the-network-machine), the only thing that leaves by
+that card is the Tor gateway's own traffic.
 
 ## Through an edge
 

@@ -1,0 +1,14 @@
+[package]
+name = "losos-tor-status"
+version = "0.1.0"
+edition = "2024"
+description = "Says how far Tor has got with connecting, from its control socket"
+
+[package.metadata.losos]
+std = "It talks to Tor over a socket."
+
+[dependencies]
+miette = { version = "7.6.0", features = ["fancy"] }
+
+[lints]
+workspace = true
