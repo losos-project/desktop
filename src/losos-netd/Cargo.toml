@@ -16,7 +16,7 @@ path = "src/main.rs"
 # level, and failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "ec918be8dd30f91f3175d573bb6d99fd061e85b0" }
 # Linux calls that std does not have. rustix: PID 1's reaping and power-off,
 # and multicast on an interface chosen by its number.
 rustix = { version = "1.1", features = ["fs", "net", "process", "system"] }

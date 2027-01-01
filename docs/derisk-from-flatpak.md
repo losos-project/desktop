@@ -10,6 +10,8 @@ is what comes from it:
 - the portal backend, on the computer and in [the portal
   machine](portal-machine.md)
 - `derisk` in a terminal
+- the display manager, which checks passwords, and the first-boot setup. Both run
+  as root.
 
 The image has a copy of all of it, for when there is no Flatpak that works.
 
@@ -27,16 +29,20 @@ the login screen starts. The programs look for their own libraries there. They
 still load the image's PAM modules, name service and graphics drivers.
 
 This means that whoever can sign derisk's Flatpaks can run programs on the PC
-with the rights of the person who signs in, and can read the password typed at
-the login screen. [Whom LosOS trusts](trust.md) says who that is.
+as root, and can read the password typed at the login screen. [Whom LosOS
+trusts](trust.md) says who that is.
 
 ## When the image's copy is used
 
-At the PC's start, `losos-derisk hold` looks at the installed Flatpak. The
-image's copy is used for everything when:
+At the PC's start, [a lososd plugin](lososd-plugins.md#derisk-files) checks where
+the installed Flatpak came from and who can change it, and then
+`losos-derisk hold` whether it works here. The image's copy is used for
+everything when:
 
 - No Flatpak is installed, as on a first start without a network.
-- The Flatpak is not from the LosOS remote.
+- The Flatpak is not from the LosOS remote, or that remote has another key than
+  the image's.
+- Somebody other than root can change its files.
 - The image's copy is newer, going by `share/derisk/built` in both.
 - The Flatpak's C library, which `/app/system/glibc` names, is older than the
   image's. The image's drivers and PAM modules could not load.
@@ -50,17 +56,19 @@ What goes wrong later counts too:
 | --- | --- |
 | A session, login screen or portal ends with an error in its first 20 seconds, or a login screen ends before it was shown | The image's copy starts in its place at once. That person gets it from then on. |
 | A session crashes later | The person is back at the login screen, and their next session is the image's. |
+| The display manager ends with an error | It starts again from the image's copy, on this PC and for everyone. |
 | No login screen stays on the display for two minutes | The image's copy takes over on this PC, for everyone (`losos-login-health`). |
 
 All of it is about one version. The next update of the Flatpak is tried again.
 
-Root starts the image's copy: first-boot setup and the display manager, which
-checks passwords.
+Root gets the image's copy in a terminal. Only derisk's own services start the
+Flatpak's as root.
 
 ## Look and try
 
 ```sh
 systemctl status losos-derisk                # which copy, and why
+journalctl -b -u losos-derisk-files          # what the plugin found
 cat /run/losos-derisk/version                # the Flatpak's version, if it is used
 cat /var/lib/losos-derisk/failed             # versions that failed on this PC
 cat ~/.local/state/losos-derisk/crashed      # versions that crashed for you
