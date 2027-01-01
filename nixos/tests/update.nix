@@ -116,7 +116,14 @@
 
       with subtest("the next try installs that version, and is done when it returns"):
           machine.succeed("rm /run/cut")
+          # The top bar reads how far it is (indicators.nix), as anybody can.
+          machine.succeed(
+              "runuser -u nobody -- sh -c 'until systemctl show --property=StatusText --value"
+              " systemd-sysupdate-update | grep \"^Updating to\"; do sleep 0.1; done'"
+              " > /run/seen 2>&1 &"
+          )
           machine.succeed("losos-system update")
+          machine.succeed("grep \"^Updating to '2'\" /run/seen")
           assert slot(3) == ("losos-desktop_2", True), slot(3)
           assert slot(4) == ("losos-desktop_2", True), slot(4)
           machine.succeed("cmp --bytes=1M /dev/vdb3 /run/channel/${arch.usrVerity}")

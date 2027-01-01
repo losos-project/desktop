@@ -158,6 +158,9 @@ you use, for it goes by the list in `~/.local/state/derisk/used-apps`.
 
 ## Tray icons
 
+While updates of apps download, the top bar has
+[an icon with the percentage](derisk-session.md#indicators) beside the clock.
+
 An app that goes on without a window can put an icon in derisk's top bar, beside
 the clock. A click does what the app has for it, and the other button opens its
 menu; an app with only a menu opens that. For 5 seconds after a click the app may
