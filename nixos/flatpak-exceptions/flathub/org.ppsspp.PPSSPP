@@ -1,0 +1,3 @@
+# Has a JIT that recompiles the PSP's MIPS CPU; games crawl without it.
+[Context]
+features=jit;

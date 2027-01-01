@@ -1,0 +1,3 @@
+# Recompiles the Dreamcast's SH-4 CPU with a JIT; games fail or crawl without it.
+[Context]
+features=jit;

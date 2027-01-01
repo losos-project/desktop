@@ -1,0 +1,3 @@
+# Recompiles the PlayStation's MIPS CPU with a JIT; games crawl without it.
+[Context]
+features=jit;

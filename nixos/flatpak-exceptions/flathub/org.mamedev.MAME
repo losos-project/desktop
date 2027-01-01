@@ -1,0 +1,3 @@
+# Recompiles the CPUs of many newer arcade machines with a JIT; those games crawl without it.
+[Context]
+features=jit;
