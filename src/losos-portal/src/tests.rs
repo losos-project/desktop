@@ -115,7 +115,7 @@ fn every_portal_has_a_backend() {
     );
     assert_eq!(
         backend(ACCESS),
-        Some("org.freedesktop.impl.portal.desktop.gtk")
+        Some("org.freedesktop.impl.portal.desktop.derisk")
     );
     assert_eq!(
         backend(SCREENSHOT),

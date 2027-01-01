@@ -45,10 +45,6 @@ impl Question<'_> {
         if let Some(machine) = self.machine {
             self.asked_by(machine, &mut fields)?;
         }
-        if let (ACCESS, Some(Value::Str(title))) = (self.interface, fields.get(3)) {
-            // GTK's backend takes this title as a printf format.
-            fields[3] = Value::from(title.replace('%', "%%"));
-        }
         Body::from_fields(fields)
     }
 
@@ -98,18 +94,12 @@ impl Question<'_> {
         }
     }
 
-    /// GTK's dialog names only apps installed beside it, and an app in a
-    /// machine never is. Its reason is the machine's own text, shown as it
-    /// came, so that is where the names go.
+    /// The dialog shows the app's ID, and of what a machine says only the
+    /// reason: who the person is, the portal machine knows.
     fn account(machine: &str, fields: &mut [Value<'static>]) -> zbus::Result<()> {
         Self::name(machine, fields, 1)?;
-        let mut reason = Self::text(fields, 1)?.to_owned();
         let mut options = Self::options(fields, 3)?;
-        if let Some(Value::Str(given)) = options.get("reason") {
-            reason = format!("{reason}: {given}");
-        }
-        options.insert("reason".to_owned(), Value::from(reason));
-        fields[1] = Value::from("");
+        options.retain(|name, _| name == "reason");
         fields[3] = Value::from(options);
         Ok(())
     }

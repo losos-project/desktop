@@ -1,6 +1,6 @@
 //! `losos-portal serve`, in the portal machine as the person: each request
 //! the relay passes on is put to the backend that answers it on this
-//! machine's session bus, GTK's or derisk's, whose dialog then shows on
+//! machine's session bus, derisk's, whose dialog then shows on
 //! the desktop through the machine's waypipe.
 //!
 //! Only the relay can ask: a request must come from the host, from a port

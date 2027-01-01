@@ -5,11 +5,11 @@
 # the portal machine stops once nothing has asked for a while.
 #
 # Nobody is at the screen to click, so in the portal machine a stand-in
-# takes GTK's and derisk's backends' names before they could be started, and
-# picks a fixed file each time, writing the title it was shown into the
-# person's home, which the machine shares with the host. It writes down how
-# a screenshot was asked for, and gives none. Files as the picker is tried
-# in portal-picker.nix.
+# takes derisk's backend's name before it could be started, and picks a
+# fixed file each time, writing the title it was shown into the person's
+# home, which the machine shares with the host. It writes down how a
+# screenshot was asked for, and gives none. Files as the picker, and a
+# question, are tried in portal-picker.nix.
 # Everything else is what a PC runs: the backend, the relay, the machine
 # started on the first request with the person's home over virtiofs, and
 # the copy and write-back for the app machine. The app then picks a folder and changes
@@ -75,10 +75,10 @@
           before = [ "losos-portal-serve.service" ];
           serviceConfig = {
             Type = "dbus";
-            BusName = "org.freedesktop.impl.portal.desktop.gtk";
+            BusName = "org.freedesktop.impl.portal.desktop.derisk";
             ExecStart = standIn;
             # Python can take minutes to start here. Given up on, it would
-            # leave GTK's own unit, of the same bus name, refused.
+            # leave derisk's own unit, of the same bus name, refused.
             TimeoutStartSec = "infinity";
           };
         };
