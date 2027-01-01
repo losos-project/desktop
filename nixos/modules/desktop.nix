@@ -78,9 +78,10 @@
   ];
 
   # Text and source files open in derisk's Text Editor, folders in Files,
-  # screenshots and other pictures in the Image Viewer, and a .flatpakref or
-  # .flatpakrepo in the Store, the types each claims in its desktop entry
-  # (pkgs/derisk.nix installs all four). Read from
+  # screenshots and other pictures in the Image Viewer, a .flatpakref or
+  # .flatpakrepo in the Store, and a calendar (.ics or a webcal link) in
+  # Settings, the types each claims in its desktop entry
+  # (pkgs/derisk.nix installs all five). Read from
   # derisk's source, at the commit flake.lock pins (pkgs/sources.nix), so a
   # type added there is a default here without a second list to keep.
   xdg.mime.defaultApplications =
@@ -96,7 +97,7 @@
           _: "org.derisk.${app}.desktop"
         );
     in
-    claims "editor" // claims "files" // claims "store" // claims "viewer";
+    claims "editor" // claims "files" // claims "settings" // claims "store" // claims "viewer";
 
   # Phinger is the cursor theme, the light cursors on derisk's dark theme and
   # the dark ones on its light theme, and the hand over links and buttons is

@@ -109,6 +109,24 @@ Wayland, and apps that run in a Linux microVM. A few apps need help:
   `--talk-name=com.canonical.AppMenu.Registrar`. LosOS Desktop gives it to every
   Flatpak.
 
+## Calendar
+
+A click on the date and time opens a month. A dot under a day stands for a
+calendar with an event on it, and below the month are the chosen day's events,
+in the computer's time zone. The arrow keys choose a day, Page Up and Page Down
+a month, and Home goes back to today.
+
+The calendars are `.ics` files and iCal links, which most calendar services
+give for each calendar. Add them in Settings, under Calendars, or open an
+`.ics` file or a `webcal:` link, which opens that page. Repeating events, moved
+and cancelled dates and the calendar's own time zones are followed. Events
+cannot be changed here.
+
+A link is fetched again when the calendar opens and its copy is older than 15
+minutes, and never in between. The list and the copies are kept in
+`$XDG_DATA_HOME/derisk/calendars`, which only their owner can read, so the
+calendar also opens without a network.
+
 ## Tray icons
 
 With `--execute` the session owns `org.kde.StatusNotifierWatcher` on the session
