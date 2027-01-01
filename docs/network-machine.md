@@ -53,6 +53,11 @@ start, and so does one the IOMMU can't isolate. The wrapper then lists the
 devices and connections of both, and passes a command that names a card or a
 connection to the side that has it.
 
+The host's link to sys-net is always up, so the host's NetworkManager is
+connected even on a PC without a network card. The wrapper therefore takes the
+host's word for being online only while a card the host kept is connected, and
+asks sys-net otherwise.
+
 `losos-vm-call` is how the host runs anything in a service machine. A machine
 takes calls only from the host's root, which it recognises because only root
 can open a vsock connection from a port below 1024. The relay,
@@ -142,7 +147,8 @@ parallel web requests, downloads checked byte for byte, 2000 simultaneous DNS
 queries, 200 nmcli calls, schizo mode toggled with no reachable gateway (which
 must cut the host off), and its QEMU killed mid-download. The `network-cards`
 test gives a PC with an IOMMU two of QEMU's cards, one at the start and one while
-it runs, and looks for both in `nmcli`.
+it runs, and looks for both in `nmcli`. The `online` check asks the wrapper
+whether the PC is online, with and without a card in each place.
 
 ## The pieces
 

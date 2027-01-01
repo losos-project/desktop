@@ -7,27 +7,32 @@
 # runs. With cards in both places a listing is both's, and anything else goes
 # to the one that has the card or the connection it names.
 #
+# The host's own NetworkManager is connected as long as its link to the machine
+# is up, also on a PC without a card. So whether the PC is online is the host's
+# to say only while a card it kept is connected, and the machine's otherwise.
+#
 #   MACHINE_CARDS  the PCI devices the machine was given, one a line
+#   NETWORK_CARDS  the host's network interfaces, a folder each
 #   HOST_NMCLI     NetworkManager's own
 
 machine() { losos-vm-call call nmcli "$@"; }
 host() { "$HOST_NMCLI" "$@"; }
 
+general() {
+  local names
+  names=$(IFS='|' && echo "${ours[*]}")
+  if [ -n "$names" ] && host -g DEVICE,STATE device | grep -E "^($names):connected" >/dev/null; then
+    host "$@"
+  else
+    timeout 10 losos-vm-call call nmcli "$@"
+  fi
+}
+
 mapfile -t theirs < <(timeout 10 losos-vm-call call nmcli -g DEVICE device 2>/dev/null)
 ours=()
-for card in /sys/class/net/*; do
+for card in "$NETWORK_CARDS"/*; do
   [ ! -e "$card/device" ] || ours+=("${card##*/}")
 done
-
-# The machine had cards when the PC started: its answer counts also while it
-# cannot give one.
-if [ "${#ours[@]}" = 0 ] && { [ "${#theirs[@]}" -gt 0 ] || [ -s "$MACHINE_CARDS" ]; }; then
-  machine "$@"
-  exit
-elif [ "${#theirs[@]}" = 0 ] && [ ! -s "$MACHINE_CARDS" ]; then
-  host "$@"
-  exit
-fi
 
 # The words after nmcli's own options: what is asked for.
 words=("$@")
@@ -40,6 +45,19 @@ while [ "${#words[@]}" -gt 0 ]; do
     *) break ;;
   esac
 done
+
+# The machine had cards when the PC started: its answer counts also while it
+# cannot give one.
+if [ "${#ours[@]}" = 0 ] && { [ "${#theirs[@]}" -gt 0 ] || [ -s "$MACHINE_CARDS" ]; }; then
+  machine "$@"
+  exit
+elif [ "${#theirs[@]}" = 0 ] && [ ! -s "$MACHINE_CARDS" ]; then
+  case "${words[*]}" in
+    general | "general status") general "$@" ;;
+    *) host "$@" ;;
+  esac
+  exit
+fi
 
 for word in "${words[@]}"; do
   for card in "${ours[@]}"; do
@@ -64,17 +82,7 @@ both() {
 }
 
 case "${words[*]}" in
-  # The host's own is connected as long as its link to the machine is up, so
-  # it is asked for its cards instead.
-  "" | general | "general status")
-    state=$(machine -g STATE general 2>/dev/null) || state=
-    if [ "$state" != connected ] &&
-      host -g DEVICE,STATE device | grep -qE "^($(IFS='|' && echo "${ours[*]}")):connected"; then
-      host "$@"
-    else
-      machine "$@"
-    fi
-    ;;
+  "" | general | "general status") general "$@" ;;
   device | "device status" | connection | "connection show" | "radio wifi on" | "radio wifi off")
     both "$@"
     ;;
