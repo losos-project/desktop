@@ -13,7 +13,14 @@ let
   # on wlroots' CPU renderer when a GPU had no GL driver. derisk now scans out
   # on its own, and Mesa's software rasterizer covers a GPU without GL, so
   # there is nothing left for a kiosk compositor to do underneath it.
-  derisk = lib.getExe pkgs.derisk;
+  #
+  # The Flatpak's copy where that may be used and works, as for the login
+  # screen and the sessions (derisk-from-flatpak.nix).
+  derisk = [
+    config.losos.desktop.deriskRun
+    "--as-root"
+    "derisk"
+  ];
 
   # The same, with the card losos-kms picked (kms.nix).
   deriskWithKms = config.losos.desktop.deriskCommand;
@@ -66,19 +73,23 @@ in
       "losos-kms.service"
     ];
     serviceConfig = {
-      ExecStart = lib.escapeShellArgs [
+      ExecStart = lib.escapeShellArgs (
         derisk
-        "display-manager"
-        "--vt"
-        "1"
-        "--"
-        deriskWithKms
-        "greeter"
-        "--"
-        deriskWithKms
-        "session"
-        "--execute"
-      ];
+        ++ [
+          "display-manager"
+          "--vt"
+          "1"
+          "--"
+          deriskWithKms
+          "greeter"
+          "--"
+          deriskWithKms
+          "session"
+          "--execute"
+        ]
+      );
+      # When it failed, it starts again from the image's copy.
+      ExecStopPost = "${lib.getExe pkgs.losos-derisk} failed";
       Type = "notify";
       Restart = "always";
       # Sessions live in their own logind scopes; stopping the display
