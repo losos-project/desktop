@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# One attempt of `run`, in the folder WORK. Fails if a branch has moved since
+# it was read.
+#
+#   tools/history-scrub/once WORK
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+main=$(gh api "repos/$GH_REPO" --jq .default_branch)
+git clone --quiet --bare "${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO" "$1/repository.git"
+gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" | jq -s add > "$1/open.json"
+"$here/old-branches" "$1/repository.git" "$main" "$1/open.json" > "$1/moved"
+old=$(wc -l < "$1/moved")
+"$here/scrub.ts" "$1/repository.git" "$main" >> "$1/moved"
+echo "$GH_REPO: $old old branches go, $(($(wc -l < "$1/moved") - old)) branches are written again"
+cat "$1/moved"
+if [ "$DRY_RUN" = true ] || [ ! -s "$1/moved" ]; then exit 0; fi
+
+"$here/push" "$1/repository.git" "$1/moved"
+# GitHub needs a moment to see what that did to the pull requests.
+sleep "${SETTLE:-20}"
+"$here/check-pulls" "$1/open.json"

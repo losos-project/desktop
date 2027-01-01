@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Clear one repository's history and old branches
+# (.github/workflows/history-scrub.yml, docs/ci-agents.md).
+#
+#   GH_REPO=OWNER/NAME DAYS=7 DRY_RUN=true tools/history-scrub/run
+#
+# Needs git, bun, jq, and gh with a GH_TOKEN that may push to GH_REPO.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+gh auth setup-git
+for attempt in 1 2 3; do
+  mkdir "$work/$attempt"
+  if "$here/once" "$work/$attempt"; then exit 0; fi
+  echo "::notice::Attempt $attempt at $GH_REPO failed, most likely because somebody pushed meanwhile."
+done
+exit 1

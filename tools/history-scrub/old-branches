@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Take the branches nobody needs any more out of a bare clone.
+#
+#   tools/history-scrub/old-branches REPOSITORY.git MAIN OPEN
+#
+# Prints `old new ref` for each, as scrub.ts does, with zeros for `new`. Old is
+# a branch without a commit for DAYS days that no open pull request comes from
+# or goes to. OPEN is GitHub's list of those. `nightly` belongs to the
+# releases, and flatkvm has both a main and a master.
+set -euo pipefail
+
+before=$(($(date +%s) - DAYS * 86400))
+used=$(jq -r '.[] | .head.ref, .base.ref' "$3")
+git -C "$1" for-each-ref refs/heads --format='%(committerdate:unix) %(objectname) %(refname)' |
+  while read -r time tip ref; do
+    branch=${ref#refs/heads/}
+    case $branch in "$2" | main | master | gh-pages | nightly) continue ;; esac
+    if [ "$time" -ge "$before" ] || grep -qxF -- "$branch" <<< "$used"; then continue; fi
+    git -C "$1" update-ref -d "$ref"
+    echo "$tip 0000000000000000000000000000000000000000 $ref"
+  done
