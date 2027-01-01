@@ -111,6 +111,10 @@ fn uris_and_names_are_checked() {
 fn every_portal_has_a_backend() {
     assert_eq!(
         backend(FILE_CHOOSER),
+        Some("org.freedesktop.impl.portal.desktop.derisk")
+    );
+    assert_eq!(
+        backend(ACCESS),
         Some("org.freedesktop.impl.portal.desktop.gtk")
     );
     assert_eq!(

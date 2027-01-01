@@ -34,7 +34,7 @@ class Backends(dbus.service.Object):
     @dbus.service.method("org.freedesktop.impl.portal.FileChooser", in_signature="osssa{sv}", out_signature="ua{sv}", async_callbacks=("answer", "fail"))
     def OpenFile(self, handle, app_id, parent, title, options, answer, fail):
         if title == "Cancelled":
-            # As late as GTK's, which exports its object once the dialog shows.
+            # As late as GTK's dialogs, which export theirs once they show.
             GLib.timeout_add(2000, lambda: Request(handle, title, answer) and False)
             return
         # The person's drives, which the dialog shows; not readable, no answer.
