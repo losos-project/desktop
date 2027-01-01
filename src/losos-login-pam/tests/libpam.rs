@@ -5,20 +5,26 @@ mod session;
 // The module `sys`, which build.rs writes from libpam's headers.
 include!(concat!(env!("OUT_DIR"), "/pam.rs"));
 
-use std::{env, path::PathBuf};
+use std::{env, fs, path::PathBuf};
 
 use session::Session;
 
-/// The module Cargo built for this test, beside it.
+/// The module Cargo built for this test. Each thing Cargo builds of a package
+/// has a folder of its own, `<package>/<hash>/out`, and the newest is the one.
 fn module() -> PathBuf {
     let test = env::current_exe().unwrap();
-    test.with_file_name("liblosos_login_pam.so")
+    let package = test.ancestors().nth(3).unwrap();
+    let built = fs::read_dir(package).unwrap().filter_map(|folder| {
+        let module = folder.ok()?.path().join("out/liblosos_login_pam.so");
+        Some((module.metadata().ok()?.modified().ok()?, module))
+    });
+    let newest = built.max();
+    newest.expect("Cargo built no liblosos_login_pam.so").1
 }
 
 #[test]
 fn libpam_loads_the_module_and_finds_both_functions() {
     let module = module();
-    assert!(module.exists(), "{} is not built", module.display());
     // This computer has not joined a box, so both functions answer
     // PAM_IGNORE, and pam_permit decides. A module that does not load, or
     // lacks a function, would be PAM_MODULE_UNKNOWN, which `die` returns.
