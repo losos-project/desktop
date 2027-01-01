@@ -17,6 +17,8 @@ Flathub's signature, and adds `nixos/pkgs/flatpak/runtime.nix`:
   in the runtime's environment, so each program an app starts uses it. Common
   mistakes with memory, such as using it after freeing it or writing past its
   end, then stop the app instead of letting an attacker take it over.
+- `libno_jit.so`, in the same `LD_PRELOAD`. It tells engines that would stop
+  [without a just-in-time compiler](jit.md) to do without.
 - Inter, the interface font of derisk and its apps.
 - Kvantum's style plugin, in the KDE runtimes, which draws their apps in
   [derisk's theme](themes.md#apps-of-other-toolkits). Flathub built it, as an

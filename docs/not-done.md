@@ -105,7 +105,8 @@ working part.
 - NVIDIA. The [driver choice](drivers.md) was tested in a VM with a report
   naming an RTX 4090. No NVIDIA card has run the image. Untested: the open
   module taking a card, derisk's compositor on it, explicit sync, suspend,
-  VA-API, hardened_malloc under NVIDIA's libraries, and dual-GPU laptops. With
+  VA-API, hardened_malloc under NVIDIA's libraries, those libraries in apps
+  that [may make no machine code](jit.md), and dual-GPU laptops. With
   an NVIDIA card and another GPU, derisk draws on the boot display, and nothing
   offloads apps to the other.
 - More than one display. `derisk display-manager` starts `derisk greeter` (the

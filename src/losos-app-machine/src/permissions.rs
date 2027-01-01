@@ -1,5 +1,7 @@
 //! What Flatpak lets an app reach, its owner's changes included.
 
+use std::path::{Path, PathBuf};
+
 use miette::Result;
 
 use crate::names::AppId;
@@ -46,6 +48,8 @@ impl Service {
 pub struct Permissions {
     /// The keyfile itself, which the portals read too.
     pub text: String,
+    /// The folder the app is installed in.
+    location: PathBuf,
     /// What was changed of them by hand ([`Overrides`]).
     changes: Vec<Self>,
 }
@@ -54,15 +58,35 @@ impl Permissions {
     /// What `flatpak info` says of `app`: its metadata with the overrides
     /// of the computer and the person applied.
     pub fn of(tools: &Tools, person: &Person, app: &AppId) -> Result<Self> {
-        let text = tools.output(Tool::Flatpak, &["info", "--show-permissions", app.as_str()])?;
-        Ok(Self::new(text, Overrides::of(person).about(app)))
+        let asked = [
+            "info",
+            "--show-location",
+            "--show-permissions",
+            app.as_str(),
+        ];
+        let said = tools.output(Tool::Flatpak, &asked)?;
+        let (location, text) = said.split_once('\n').unwrap_or_default();
+        Ok(Self::new(text, Overrides::of(person).about(app)).at(location))
     }
 
     pub(crate) fn new(text: impl Into<String>, changes: Vec<Self>) -> Self {
         Self {
             text: text.into(),
+            location: PathBuf::new(),
             changes,
         }
+    }
+
+    /// The same, of an app that is installed in the folder `location`.
+    pub(crate) fn at(self, location: impl Into<PathBuf>) -> Self {
+        Self {
+            location: location.into(),
+            ..self
+        }
+    }
+
+    pub(crate) fn location(&self) -> &Path {
+        &self.location
     }
 
     /// Whether it may use the network.
