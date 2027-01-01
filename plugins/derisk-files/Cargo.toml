@@ -1,0 +1,22 @@
+# The lososd plugin that decides whether derisk may start from its Flatpak
+# (docs/lososd-plugins.md).
+[package]
+name = "derisk-files"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[package.metadata.losos]
+std = "the plugin SDK's bindings are made with std"
+
+[lib]
+# The component, and for the tests a library.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# What a lososd plugin is written against, from the code LosOS and LosOS
+# Desktop share.
+losos-plugin = { git = "https://github.com/losos-project/common", rev = "3b79d7940bd4bf2cd0ba08503b734ffb7a2d8d51" }
+
+[lints]
+workspace = true
