@@ -150,7 +150,8 @@ rustPlatform.buildRustPackage (
 
       # The portal backend, a package of its own (portal.nix).
       ln -s ${portal}/bin/xdg-desktop-portal-derisk $out/bin/
-      cp -r --no-preserve=mode ${portal}/{share,lib} $out/
+      install -Dm644 -t $out/lib/systemd/user ${portal}/lib/systemd/user/*
+      cp -r --no-preserve=mode ${portal}/share/{dbus-1,xdg-desktop-portal} $out/share/
     '';
 
     passthru = {
