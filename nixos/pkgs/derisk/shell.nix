@@ -32,6 +32,7 @@
   gpui,
   terminal,
   index,
+  connect,
   agent,
   source,
 }:
@@ -165,6 +166,7 @@ rustPlatform.buildRustPackage (
         gpui
         terminal
         index
+        connect
         agent
         ;
     };

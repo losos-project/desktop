@@ -45,6 +45,8 @@ in
   # A laptop's notch is found with one picture search and read by derisk,
   # and a desktop computer's model is not searched for (notch.nix).
   notch = run ./notch.nix;
+  # A phone is found, paired and answered, and locks the session (phones.nix).
+  phones = run ./phones.nix;
   # An idle PC locks, but suspends only after a guest's setup.
   stay-awake = run ./stay-awake.nix;
   # derisk's picker of an area opens without a graphics card.

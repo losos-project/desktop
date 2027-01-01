@@ -46,6 +46,8 @@ app is, and shows you each one's files.
 - [`derisk-terminal`](terminal.md) renders on the GPU, or in software without
   one, and uses the Nerd Font build of the theme's monospace font. Its shells
   are in [a container](terminal-container.md), away from your passwords and keys.
+- [Phones](phones.md) that run KDE Connect send files to the computer, and an iPhone with
+  LosOS Connect also shows its state and locks it.
 - [The Agent](agent.md) runs Claude Code in its own window, with live previews
   of the apps it builds.
 

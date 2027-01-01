@@ -31,6 +31,7 @@
     ./ping.nix
     ./focus.nix
     ./notch.nix
+    ./phones.nix
     ./power.nix
     ./report.nix
     ./backup.nix
