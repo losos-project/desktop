@@ -60,6 +60,11 @@ in
         cargo losos-rules
         touch $out
       '';
+  # A change to one Rust program rebuilds that program alone.
+  workspace-source = import ./workspace-source.nix {
+    inherit pkgs;
+    inherit (self.legacyPackages.${system}) losos-workspace;
+  };
   # Fake-sysfs tests for the compositor's DRM/KMS device choice; no GPU.
   losos-kms = self.legacyPackages.${system}.losos-kms.tests.select;
   # When a missing login screen counts against an update (login-health.nix).

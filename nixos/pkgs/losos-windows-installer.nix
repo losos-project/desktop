@@ -35,7 +35,7 @@ rustPlatform.buildRustPackage (
     pname = "losos-windows-installer";
     version = "0.1.0";
 
-    inherit (losos-workspace) src;
+    src = losos-workspace.sourceOf [ "losos-windows-installer" ];
 
     inherit (losos-workspace) cargoLock;
     cargoBuildFlags = [
