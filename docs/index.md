@@ -64,7 +64,9 @@ the screen and does what you ask in the open apps, or shows you where to click.
 The system font is Inter, the font of the LosOS web interface. Apps that never
 read derisk's theme use it too. A theme can pick any installed font. Noto draws
 the scripts Inter has no letters for, such as Chinese, Japanese, Arabic and
-Hindi, and the emoji (`nixos/modules/fonts.nix`).
+Hindi, and the emoji (`nixos/modules/fonts.nix`). `checks.x86_64-linux.fonts`
+fails when one of the 250 or so languages fontconfig knows is missing a letter.
+Chinese characters take the shapes of the language chosen in the setup.
 
 Animations play at full length for your first two hours at the desktop, then
 speed up over a few days until they run four times faster. They never

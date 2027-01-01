@@ -6,11 +6,12 @@ use std::time::Duration;
 
 use crossbeam_channel::{Receiver, Sender};
 use gpui::{
-    px, size, App, AppContext as _, Bounds, Context, TitlebarOptions, Window, WindowBounds,
-    WindowOptions,
+    px, size, App, AppContext as _, Bounds, Context, Task, TitlebarOptions, Window, WindowBounds,
+    WindowHandle, WindowOptions,
 };
 use losos_words::t;
-use mcsapi_components_gpui::{bind_text_input_keys, install_theme, Assets, TextInput};
+use mcsapi_components_gpui::{bind_text_input_keys, install_theme, Assets, HanFonts, TextInput};
+use mcsapi_theme::HanShapes;
 
 use super::page::PageInput;
 use super::state::State;
@@ -42,23 +43,31 @@ impl Wiring {
         gpui_platform::application()
             .with_assets(Assets::new())
             .run(move |cx: &mut App| {
-                if let Err(error) = self.open(cx) {
-                    *report.borrow_mut() = Some(error);
-                    cx.quit();
-                    return;
-                }
-                cx.on_window_closed(|cx, _| cx.quit()).detach();
-                cx.activate(true);
+                let opening = self.open(cx);
+                cx.spawn(async move |cx| {
+                    let opened = opening.await;
+                    cx.update(|cx| {
+                        if let Err(error) = opened {
+                            *report.borrow_mut() = Some(error.to_string());
+                            cx.quit();
+                            return;
+                        }
+                        cx.on_window_closed(|cx, _| cx.quit()).detach();
+                        cx.activate(true);
+                    });
+                })
+                .detach();
             });
         let failure = failed.borrow_mut().take();
         failure.map_or(Ok(()), Err)
     }
 
     /// Opens the window on the desktop theme, 1200 by 800 pixels.
-    fn open(self, cx: &mut App) -> Result<(), String> {
+    fn open(self, cx: &mut App) -> Task<gpui::Result<WindowHandle<BrowserWindow>>> {
         bind_text_input_keys(cx);
         let mut theme = ThemeWatch::new();
         install_theme(&theme.poll().unwrap_or_default(), cx);
+        HanFonts::install(HanShapes::of_session(), cx);
         let title = if self.captive {
             t!("Sign in to network")
         } else {
@@ -78,8 +87,6 @@ impl Wiring {
         cx.open_window(options, move |window, cx| {
             cx.new(|cx| BrowserWindow::new(self, theme, window, cx))
         })
-        .map(drop)
-        .map_err(|error| error.to_string())
     }
 }
 

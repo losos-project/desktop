@@ -31,7 +31,7 @@ impl Buffer {
     /// What `decide` says about this text. Invalid UTF-8 is answered with
     /// the empty string, which every caller already treats as "no".
     pub(crate) fn answer(self, decide: fn(&str) -> String) -> Self {
-        let output = std::str::from_utf8(&self.0).map(decide).unwrap_or_default();
+        let output = std::str::from_utf8(&self.0).map_or_default(decide);
         Self(output.into_bytes().into_boxed_slice())
     }
 }

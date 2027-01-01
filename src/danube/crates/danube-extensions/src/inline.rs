@@ -59,7 +59,7 @@ pub fn inline(html: &str, dir: &Path, base: &str, page: &str) -> (String, Vec<St
             if let (Some(close), Some(code)) = (close, file) {
                 let code = String::from_utf8_lossy(&code).replace("</script", "<\\/script").replace("</SCRIPT", "<\\/SCRIPT");
                 hashes.push(hash(&code));
-                let kind = attr(&attrs, "type").map(|t| format!(" type=\"{}\"", escape(t))).unwrap_or_default();
+                let kind = attr(&attrs, "type").map_or_default(|t| format!(" type=\"{}\"", escape(t)));
                 let script = format!("<script{kind}>{code}</script>");
                 // An inline script runs where it stands; one that was to
                 // wait for the document (`defer`, or a module) goes last.

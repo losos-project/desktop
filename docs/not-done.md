@@ -299,6 +299,9 @@ working part.
 
 ## Apps
 
+- Typing Chinese, Japanese and Korean. The text shows everywhere, and
+  derisk's compositor passes on what an input method types, but the image has
+  no input method, so there is nothing that turns keys into those characters.
 - [Danube](danube.md) extensions can't see requests through `webRequest`, talk
   to native programs, or use cookies, context menus, history, bookmarks or the
   side panel (see its "Extensions" section). Stopped downloads can't resume.

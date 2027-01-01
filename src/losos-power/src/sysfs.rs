@@ -69,8 +69,7 @@ pub fn input_devices(root: &Path) -> Vec<PathBuf> {
 
 pub(crate) fn list(dir: &Path) -> Vec<PathBuf> {
     fs::read_dir(dir)
-        .map(|entries| entries.filter_map(|e| Some(e.ok()?.path())).collect())
-        .unwrap_or_default()
+        .map_or_default(|entries| entries.filter_map(|e| Some(e.ok()?.path())).collect())
 }
 
 pub(crate) fn read(file: &Path) -> Option<String> {

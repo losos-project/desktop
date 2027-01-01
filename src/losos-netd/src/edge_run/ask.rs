@@ -93,6 +93,5 @@ pub(super) fn resolve(host: &str) -> Vec<IpAddr> {
     }
     (host, 0)
         .to_socket_addrs()
-        .map(|it| it.map(|a| a.ip()).collect())
-        .unwrap_or_default()
+        .map_or_default(|it| it.map(|a| a.ip()).collect())
 }

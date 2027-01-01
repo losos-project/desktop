@@ -36,8 +36,7 @@ impl Runtime {
                 let text = options["message"].as_str().unwrap_or_default();
                 let name = self
                     .loaded(&ext)
-                    .map(|l| l.manifest.name.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|l| l.manifest.name.clone());
                 emit(Event::Notice(if title.is_empty() {
                     format!("{name}: {text}")
                 } else {
@@ -48,8 +47,7 @@ impl Runtime {
             "commands.getAll" => {
                 let list: Vec<Value> = self
                     .loaded(&ext)
-                    .map(|l| l.manifest.commands.iter().map(|c| json!({"name": c.name, "description": c.description, "shortcut": c.key.clone().unwrap_or_default()})).collect())
-                    .unwrap_or_default();
+                    .map_or_default(|l| l.manifest.commands.iter().map(|c| json!({"name": c.name, "description": c.description, "shortcut": c.key.clone().unwrap_or_default()})).collect());
                 value(reply, json!(list))
             }
             "action.setBadgeText" => {
@@ -62,10 +60,7 @@ impl Runtime {
             }
             "action.getBadgeText" => value(
                 reply,
-                json!(self
-                    .loaded(&ext)
-                    .map(|l| l.badge.clone())
-                    .unwrap_or_default()),
+                json!(self.loaded(&ext).map_or_default(|l| l.badge.clone())),
             ),
             "action.setTitle" => {
                 if let Some(loaded) = self.loaded_mut(&ext) {

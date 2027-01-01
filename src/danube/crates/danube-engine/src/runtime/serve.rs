@@ -49,7 +49,7 @@ impl Runtime {
         let prefix = format!("chrome-extension://{id}/");
         // The page in the view: an extension's own (a popup, an options
         // page in a tab) or a web page an extension's frame is in.
-        let top = request.web_view().map(|v| v.uri()).unwrap_or_default();
+        let top = request.web_view().map_or_default(|v| v.uri());
         // Who asks: the document the request is for, by its Referer, else
         // the page in the view. An extension's own document may have
         // anything; a web page only what the manifest makes web-accessible

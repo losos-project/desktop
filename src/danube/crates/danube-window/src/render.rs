@@ -5,7 +5,7 @@ use gpui::{
     KeyUpEvent, ModifiersChangedEvent, ParentElement, Render, Styled, Window,
 };
 use losos_words::t;
-use mcsapi_components_gpui::{Alert, Button, Progress, ScrollArea, Toaster, Tokens};
+use mcsapi_components_gpui::{Alert, Button, HanFonts, Progress, ScrollArea, Toaster, Tokens};
 
 use super::page::Draw;
 use super::BrowserWindow;
@@ -120,7 +120,7 @@ impl Render for BrowserWindow {
         self.input
             .borrow_mut()
             .show(tab.as_ref().map(|t| t.id), self.state.popup.is_some());
-        let mut root = div()
+        let mut root = HanFonts::apply(div(), cx)
             .id("danube")
             .size_full()
             .flex()
