@@ -7,8 +7,9 @@
 #   workspacePart (path: lib.hasPrefix "src/danube/" path)
 #
 # takes the members whose path the function accepts, and gives their paths
-# (`members`) and sources (`files`), the two generated files as eval-time store
-# paths (`cargoToml`, `cargoLock`), and all three laid out to build (`src`).
+# (`members`) and sources (`files`, or `filesOf` some of them), the two
+# generated files as eval-time store paths (`cargoToml`, `cargoLock`), and all
+# three laid out to build (`src`).
 #
 # A package's dependencies in Cargo.lock include the optional ones that any
 # member turns on, so a part keeps a few crates that only the other part
@@ -73,16 +74,19 @@ let
 
   # A local `cargo build` leaves target/ beside the sources; it is gitignored,
   # but a path source would still copy all of it into the store.
-  files = lib.fileset.toSource {
-    inherit root;
-    fileset = lib.fileset.unions (
-      # What src/losos-words builds in.
-      lib.optional (lib.elem "src/losos-words" members) (root + "/locales")
-      ++ map (
-        m: lib.fileset.difference (root + "/${m}") (lib.fileset.maybeMissing (root + "/${m}/target"))
-      ) members
-    );
-  };
+  filesOf =
+    chosen:
+    lib.fileset.toSource {
+      inherit root;
+      fileset = lib.fileset.unions (
+        # What src/losos-words builds in.
+        lib.optional (lib.elem "src/losos-words" chosen) (root + "/locales")
+        ++ map (
+          m: lib.fileset.difference (root + "/${m}") (lib.fileset.maybeMissing (root + "/${m}/target"))
+        ) chosen
+      );
+    };
+  files = filesOf members;
 in
 {
   inherit
@@ -90,6 +94,7 @@ in
     cargoToml
     cargoLock
     files
+    filesOf
     ;
   # Named as crane names what it unpacks, since the path is in Cargo's
   # fingerprints of the shared dependencies.
