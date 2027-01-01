@@ -17,13 +17,11 @@ the permissions and the limits.
 
 ## The version
 
-The image has Flatpak 1.18.6 while nixpkgs has an older one. 1.18.6 closes a
-way out of the sandbox through Flatpak's own portal
+The image has nixpkgs' Flatpak, 1.18.6 or newer. 1.18.6 closes a way out of
+the sandbox through Flatpak's own portal
 ([CVE-2026-133845](https://github.com/flatpak/flatpak/security/advisories/GHSA-5jrj-948r-2wx6))
 and one to a file that runs as root
 ([CVE-2026-133842](https://github.com/flatpak/flatpak/security/advisories/GHSA-p4mw-6jfq-r82r)).
-Once nixpkgs has it, evaluating the image says so, and the version can go
-from `flatpak-hardened.nix`.
 
 ## System calls
 

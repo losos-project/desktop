@@ -51,7 +51,9 @@
   # in a terminal with no display, as in a machine.
   programs.gnupg = {
     package = pkgs.symlinkJoin {
-      name = "gnupg-sequoia-chameleon";
+      pname = "gnupg-sequoia-chameleon";
+      # The agent's unit asks which GnuPG this is.
+      inherit (pkgs.gnupg) version;
       paths = [
         pkgs.sequoia-chameleon-gnupg
         pkgs.gnupg
