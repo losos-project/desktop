@@ -11,8 +11,8 @@ desktop to open a file.
 
 ## Which app opens a file
 
-1. The one you chose. In Files, select a file, press **Open with**, and tick
-   **Always open such files with it**.
+1. The one you chose. In Files, select a file, press **Open with**, and turn
+   on **Always open such files with it**.
 2. The one LosOS comes with. Markdown and text open in the Text Editor.
 3. An app of this desktop that says it opens such files.
 4. An app of another system that does.
