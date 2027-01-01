@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Commit and push what an agent made, which is in the index
+# (.github/workflows/agent.yml). A merge goes through merge/push.
+#
+#   tools/agent/push REPOSITORY
+#
+# Pushes to BRANCH with MESSAGE, or with NEW_BRANCH there, and opens a pull
+# request from it that says NEW_BODY. Needs gh, with GH_TOKEN and GH_REPO.
+set -euo pipefail
+
+cd "$1"
+git config user.name losos-ci-bot
+git config user.email losos-ci-bot@users.noreply.github.com
+gh auth setup-git
+git remote set-url origin "$GITHUB_SERVER_URL/$GH_REPO"
+parent=$(git rev-parse HEAD)
+git commit --quiet --message "$MESSAGE"
+commit=$(git rev-parse HEAD)
+if [ -z "$NEW_BRANCH" ]; then
+  # On top of where the branch is now.
+  git fetch --quiet origin "$BRANCH"
+  tree=$(git merge-tree --write-tree --merge-base="$parent" FETCH_HEAD "$commit") || {
+    echo "::error::The branch has moved, and the agent's work is in conflict with it. It is in this run's artifacts."
+    exit 1
+  }
+  commit=$(git commit-tree "$tree" -p FETCH_HEAD -m "$MESSAGE")
+fi
+git push origin "$commit:refs/heads/${NEW_BRANCH:-$BRANCH}"
+echo "sha=$commit" >> "$GITHUB_OUTPUT"
+if [ -n "$NEW_BRANCH" ]; then
+  gh pr create --base "$BRANCH" --head "$NEW_BRANCH" --title "$MESSAGE" --body "$NEW_BODY" || {
+    echo "::error::The agent's work is on the branch $NEW_BRANCH, but no pull request could be opened. If GitHub Actions may not open one, turn that on under Settings > Actions > General > Workflow permissions."
+    exit 1
+  }
+fi

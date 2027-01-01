@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Whether a pull request still waits for its merge. A job can wait for a runner
+# for hours, and someone may have resolved the conflict by then.
+#
+#   tools/agent/merge/wanted OWNER/REPOSITORY NUMBER COMMIT
+#
+# Says `yes`, or why not. Needs GH_TOKEN, curl and jq.
+set -euo pipefail
+
+curl -sSf --retry 3 --oauth2-bearer "$GH_TOKEN" "$GITHUB_API_URL/repos/$1/pulls/$2" |
+  jq -r --arg sha "$3" 'if .state != "open" then "it is closed"
+    elif .head.sha != $sha then "it has new commits"
+    else "yes" end'
