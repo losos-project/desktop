@@ -148,9 +148,8 @@ LosOS takes both from every other app, and
 
 - `org.derisk.Shell` leaves locking the screen to the desktop around it, and
   apps that only know X11 open outside its window.
-- LosOS starts its session, lock screen, login screen and portal from
-  `org.derisk.Shell` too, [outside the sandbox](derisk-from-flatpak.md). What
-  root runs of derisk comes with the image.
+- LosOS starts its session, lock screen, login screen, portal and display manager
+  from `org.derisk.Shell` too, [outside the sandbox](derisk-from-flatpak.md).
 
 ## Channels
 
