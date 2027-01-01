@@ -75,6 +75,7 @@ module.exports = {
         'focus-mode',
         'rendering',
         'battery',
+        'notch',
         'android-apps',
         'android-app-trial',
         'macos-apps',

@@ -50,6 +50,8 @@ in
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };
+  # Whether a laptop's display has a notch (docs/notch.md).
+  losos-notch = callWithMold ./losos-notch.nix { };
   # The Windows installer's Linux build, for its tests and for installing
   # into a disk image; the .exe is windows-installer.nix's.
   losos-windows-installer = callWithMold ./losos-windows-installer.nix { };
