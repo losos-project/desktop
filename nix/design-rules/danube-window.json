@@ -4,8 +4,7 @@
       "fixed-size": 4
     },
     "src/danube/crates/danube-window/src/find.rs": {
-      "fixed-size": 3,
-      "gray-text": 1
+      "fixed-size": 3
     },
     "src/danube/crates/danube-window/src/page/draw.rs": {
       "fixed-color": 1
