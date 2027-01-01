@@ -24,6 +24,8 @@
   gateway = {
     uplinkMac = "52:54:00:4c:0f:01";
     insideMac = "52:54:00:4c:0f:02";
+    # Its vsock address, for the one thing the host asks it (`ports.status`).
+    cid = 4102;
   };
   # Tor's ports on the inside address. 53 is redirected to `dns` there.
   ports = {
@@ -34,6 +36,8 @@
     # TransPort while an edge is set. It dials Tor's SOCKS on the
     # gateway's loopback, at the same port as `socks`.
     edge = 9041;
+    # How far Tor has got, on vsock and for the host alone (losos-vm-call).
+    status = 5200;
   };
   # The edge schizo mode leaves Tor through, when one is set: what the host
   # writes, and where the gateway reads it over a read-only 9p share.

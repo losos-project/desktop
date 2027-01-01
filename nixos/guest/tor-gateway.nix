@@ -29,6 +29,7 @@ in
   imports = [
     ./tor-gateway/firewall.nix
     ./tor-gateway/edge.nix
+    ./tor-gateway/status.nix
   ];
 
   losos.service.state = "/var/lib/tor";

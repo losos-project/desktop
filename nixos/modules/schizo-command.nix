@@ -1,5 +1,5 @@
-# How schizo mode (schizo.nix) is turned on and off, and what says whether it
-# is: the losos-schizo command, and the unit it starts.
+# What turns schizo mode (schizo.nix) on and off and says how far it is: the
+# losos-schizo command. The unit it starts is schizo-switch.nix's.
 {
   config,
   lib,
@@ -10,16 +10,25 @@
 let
   addresses = import ./schizo-addresses.nix;
   inherit (addresses) edge;
-  inherit (import ./schizo-host.nix { inherit config; }) flag name standalone;
+  inherit (import ./schizo-host.nix { inherit config; })
+    flag
+    name
+    progress
+    standalone
+    ;
 
-  # Limine's menu starts the kernel as the mode asks (schizo-kernel.nix). The
-  # tests that take schizo.nix alone have no Limine.
-  limine = config.system.build.limine or null;
+  machine = "losos-service-machine-${name}.service";
+  # What sends the host's connections to the gateway.
+  routed = [
+    "losos-schizo-network.service"
+  ]
+  ++ lib.optional (!standalone) "losos-net-schizo.service";
 
   command = pkgs.writeShellApplication {
     name = "losos-schizo";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.curl
       pkgs.systemd
     ];
     text = ''
@@ -37,6 +46,23 @@ let
         off-off) kernel=off ;;
         *) kernel=restart ;;
       esac
+      # Set: connections leave Tor through the edge (losos-edge-chain in the
+      # gateway), and nowhere while it cannot be reached.
+      edge=none
+      [ -e ${edge.hostDir}/${edge.file} ] && edge="set"
+      # Whether units are all up: on, or starting while one still waits.
+      state() {
+        said=on
+        for unit in "$@"; do
+          case $(systemctl show -P ActiveState "$unit") in
+            active) continue ;;
+            activating) ;;
+            *) [ -n "$(systemctl show -P Job "$unit")" ] || { echo off; return; } ;;
+          esac
+          said=starting
+        done
+        echo "$said"
+      }
       case ''${1-} in
         "")
           echo "$mode"
@@ -53,29 +79,51 @@ let
           ;;
         status)
           echo "mode=$mode"
-          gateway="shut off"
-          systemctl -q is-active losos-service-machine-${name}.service && gateway=running
+          gateway=$(state ${machine})
+          case $gateway in
+            on) gateway=running ;;
+            off) gateway="shut off" ;;
+          esac
           echo "gateway=$gateway"
-          # Tor's DNSPort answers once Tor has built a circuit, so a name it
-          # resolves means Tor is through. Only asked while on: off, it
-          # would be asked of the network directly.
           tor=off
           if [ "$mode" = on ]; then
+            echo "kill-switch=$(state losos-schizo-kill-switch.service)"
+            echo "route=$(state ${lib.concatStringsSep " " routed})"
+            # Without KVM the gateway is emulated, and takes minutes to start.
+            if [ -e /dev/kvm ]; then echo "emulated=no"; else echo "emulated=yes"; fi
             tor=connecting
-            if timeout 10 resolvectl query --cache=no --legend=no torproject.org >/dev/null 2>&1; then
-              tor=connected
-            fi
+            # Nothing until the gateway's Tor has answered once.
+            said=
+            [ "$gateway" != running ] || said=$(cat ${progress} 2>/dev/null) || said=
+            case $said in
+              *tor-progress=*) echo "booted=yes" ;;
+              *) echo "booted=no" ;;
+            esac
+            while IFS= read -r line; do
+              case $line in
+                tor=*) tor=''${line#tor=} ;;
+                tor-*) printf '%s\n' "$line" ;;
+              esac
+            done <<< "$said"
           fi
           echo "tor=$tor"
-          # Set: connections leave Tor through the edge (losos-edge-chain
-          # in the gateway), and nowhere while it cannot be reached.
-          edge=none
-          [ -e ${edge.hostDir}/${edge.file} ] && edge="set"
           echo "edge=$edge"
           echo "kernel=$kernel"
           ;;
+        check)
+          # Where a connection leaves, by the Tor Project's own answer, asked
+          # as any program would ask: through Tor, or not at all.
+          [ "$mode" = on ] || { echo "schizo mode is off" >&2; exit 1; }
+          answer=$(curl --silent --fail --max-time 60 https://check.torproject.org/api/ip) || answer=
+          case "$edge $answer" in
+            *" ") echo "leaves=nowhere" ;;
+            *'"IsTor":true'*) echo "leaves=tor" ;;
+            "set "*) echo "leaves=edge" ;;
+            *) echo "leaves=unknown" ;;
+          esac
+          ;;
         *)
-          echo "usage: losos-schizo [on|off|status]" >&2
+          echo "usage: losos-schizo [on|off|status|check]" >&2
           exit 2
           ;;
       esac
@@ -85,50 +133,5 @@ in
 {
   config = {
     environment.systemPackages = [ command ];
-
-    # What `losos-schizo on|off` and Settings have losos-system start. Each
-    # link goes down and up again, for the MAC address the mode gives it.
-    systemd.services."losos-schizo@" = {
-      description = "Turn schizo mode %i";
-      path = [
-        pkgs.coreutils
-        pkgs.systemd
-        config.networking.networkmanager.package
-      ]
-      ++ lib.optional (limine != null) limine.limineMenu;
-      serviceConfig.Type = "oneshot";
-      scriptArgs = "%i";
-      script = ''
-        case $1 in
-          on)
-            mkdir -p "$(dirname ${flag})"
-            touch ${flag}
-            systemctl start losos-schizo.target
-            ;;
-          off)
-            # And the network machine's file, which nothing else takes away
-            # (schizo-hold.nix).
-            rm -f ${flag} /run/losos-net/schizo
-            # Stopping the target does not wait for its parts, and
-            # NetworkManager must not read the random addresses again below.
-            systemctl stop losos-schizo.target ${lib.optionalString standalone "losos-schizo-identity.service"}
-            ;;
-          *)
-            echo "losos-schizo: '$1' is neither on nor off" >&2
-            exit 2
-            ;;
-        esac
-      ''
-      + lib.optionalString standalone ''
-        nmcli general reload conf
-        nmcli networking off
-        nmcli networking on
-      ''
-      # The mode is on or off by now, whatever becomes of the menu.
-      + lib.optionalString (limine != null) ''
-        losos-limine-menu --esp "$(bootctl --print-esp-path)" \
-          || echo "The boot menu could not be written: the next start keeps the kernel settings it had." >&2
-      '';
-    };
   };
 }

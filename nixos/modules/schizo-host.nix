@@ -6,6 +6,9 @@ rec {
   flag = "/var/lib/losos/schizo";
   # The gateway machine.
   name = "losos-tor-gateway";
+  # What the gateway's Tor last said of itself, and `tor=connected` once names
+  # go through it (schizo-progress.nix).
+  progress = "/run/losos-schizo-progress/status";
 
   # Every unit of schizo mode runs only while it is on, is stopped with the
   # target, and starts again with it.
@@ -23,7 +26,8 @@ rec {
   # With the network machine (Matus's network VM, which holds the PC's
   # network cards and routes for the host and every machine), that machine
   # is the gateway's router on its uplink and the host's way to it on the
-  # inside network, and it does the routing, the DNS and the MAC addresses
-  # itself when schizo mode starts. Without it, the host does all of it.
+  # inside network, and it does the routing, the DNS and its own cards' MAC
+  # addresses itself when schizo mode starts. Without it, the host does all
+  # of it.
   standalone = !(config.losos.machines.network.enable or false);
 }
