@@ -11,6 +11,8 @@ in
 {
   name = "losos-desktop-flatpak-registry";
 
+  node.pkgsReadOnly = false;
+
   nodes.machine =
     { pkgs, ... }:
     {
