@@ -7,6 +7,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use losos_words::t;
+
 use crate::{lock::Lock, mount::Mount, places::Places, system::System};
 
 /// The system it goes to, and where its folder is.
@@ -39,7 +41,13 @@ impl Parcel {
         fs::create_dir_all(&downloads).map_err(failed)?;
         Self::copy(from, &to).map_err(failed)?;
         let there = self.mount.path_there(&to);
-        there.ok_or_else(|| format!("{} is no name in {}", to.display(), self.system.name()))
+        there.ok_or_else(|| {
+            t!(
+                "%{path} is no name in %{system}",
+                path = to.display(),
+                system = self.system.name()
+            )
+        })
     }
 
     /// Copies a file, or a folder with all that is in it. A link is left out,

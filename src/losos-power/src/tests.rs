@@ -35,7 +35,11 @@ fn battery_saves_power_and_ac_puts_everything_back() {
         ASPM,
         "[default] performance powersave powersupersave\n",
     );
-    let pci = file(&root, "sys/bus/pci/devices/0000:00:1f.3/power/control", "on\n");
+    let pci = file(
+        &root,
+        "sys/bus/pci/devices/0000:00:1f.3/power/control",
+        "on\n",
+    );
     let sata = file(
         &root,
         "sys/class/scsi_host/host0/link_power_management_policy",
@@ -99,7 +103,11 @@ fn an_intel_cpu_gets_its_offsets_and_a_virtual_one_does_not() {
     };
 
     let bare = fake_root();
-    file(&bare, "proc/cpuinfo", "vendor_id\t: GenuineIntel\nflags\t\t: fpu msr\n");
+    file(
+        &bare,
+        "proc/cpuinfo",
+        "vendor_id\t: GenuineIntel\nflags\t\t: fpu msr\n",
+    );
     let msr = file(&bare, "dev/cpu/0/msr", "");
     battery(&bare, &settings).unwrap();
     // The last write to the MSR is the read command for the last plane.

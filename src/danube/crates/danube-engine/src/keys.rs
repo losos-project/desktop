@@ -126,7 +126,10 @@ pub(super) fn security_key(tab: TabId, text: &str, reply: Reply) {
     // The engine is busy only inside a call of its own that ran the loop,
     // which a page's message never comes from; the site can ask again.
     if let Some(reply) = unanswered {
-        warn!(tab, "a security key request arrived while the engine was busy");
+        warn!(
+            tab,
+            "a security key request arrived while the engine was busy"
+        );
         reply.value(&Refusal::not_allowed("Danube was busy. Try again.").to_json());
     }
 }

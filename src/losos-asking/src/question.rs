@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use losos_words::t;
 use zbus::zvariant::Value;
 
 /// A yes or no question.
@@ -26,8 +27,8 @@ impl Question {
             title: title.into(),
             subtitle: String::new(),
             text: text.into(),
-            yes: "Allow".to_owned(),
-            no: "Don't Allow".to_owned(),
+            yes: t!("Allow").to_owned(),
+            no: t!("Don't Allow").to_owned(),
             icon: "dialog-question".to_owned(),
         }
     }

@@ -16,6 +16,7 @@ base64 = "0.23"
 rustix = { version = "1.1", features = ["process"] }
 # The way to this PC's sound.
 vsock = "0.5.4"
+losos-words = { path = "../losos-words" }
 
 [package.metadata.losos]
 std = "It downloads files, starts programs and talks over sockets."

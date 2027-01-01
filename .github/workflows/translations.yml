@@ -1,0 +1,136 @@
+# Translates the desktop's text into the languages that the first-time setup
+# offers (docs/translations.md).
+#
+# Once a day it looks which texts have no translation yet, here and in the
+# repositories that the text is from (tools/agent/words/next). OpenCode
+# translates the next few hundred in agent.yml, as every agent here works. When
+# its free models are at their limits, a model on the runner itself does it.
+# Then the workflow starts again for the texts after that, ten times a day at
+# most.
+#
+# The translations come as one pull request in each repository, which grows
+# until a person merges it.
+#
+# Needs the actions secret OPENCODE_CID. The repository variable TRANSLATIONS
+# set to `off` stops it. MERGE_TOKEN is the token that merge-conflicts.yml has.
+# Without it, only this repository's text is translated.
+name: translations
+
+on:
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+
+# Each job asks for what it needs itself.
+permissions: {}
+
+concurrency:
+  group: translations
+  cancel-in-progress: false
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  next:
+    if: vars.TRANSLATIONS != 'off' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      repository: ${{ steps.next.outputs.repository }}
+      branch: ${{ steps.next.outputs.branch }}
+      sha: ${{ steps.next.outputs.sha }}
+      pr: ${{ steps.next.outputs.pr }}
+      only: ${{ steps.next.outputs.only }}
+      new-branch: ${{ steps.next.outputs.new-branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup cargo rustc gcc gh jq
+      - name: Pick the next texts
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+          HAS_TOKEN: ${{ secrets.MERGE_TOKEN != '' }}
+          OTHERS: derisk mcsapi
+          # What a person sees before there is a desktop.
+          FIRST: derisk-gpui-flows derisk-gpui-wizard derisk-installer derisk-install derisk-setup derisk-login
+          MOST: 300
+        run: |
+          set -euo pipefail
+          if [ -z "$OPENCODE_CID" ]; then
+            echo "::notice::OPENCODE_CID is not set in the repository's actions secrets"
+            exit 0
+          fi
+          repositories=()
+          if [ "$HAS_TOKEN" = true ]; then
+            for other in $OTHERS; do repositories+=("$GITHUB_REPOSITORY_OWNER/$other"); done
+          else
+            echo "::notice::MERGE_TOKEN is not set, so only this repository's text is looked at"
+          fi
+          env -u OPENCODE_CID tools/agent/words/next "${repositories[@]}" "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.next.outputs.repository != ''
+        with: { name: agent-task, path: task, retention-days: 14 }
+
+  translate:
+    needs: next
+    if: needs.next.outputs.repository != ''
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      pull-requests: write
+    uses: ./.github/workflows/agent.yml
+    with:
+      repository: ${{ needs.next.outputs.repository }}
+      branch: ${{ needs.next.outputs.branch }}
+      sha: ${{ needs.next.outputs.sha }}
+      pr: ${{ needs.next.outputs.pr }}
+      own-model: true
+      words: true
+      only: ${{ needs.next.outputs.only }}
+      text-name: the texts to translate
+      message: "feat(i18n): translate more text"
+      new-branch: ${{ needs.next.outputs.new-branch }}
+      new-body: |
+        ## Description
+
+        Translations of text that had none, by the coding agent in [desktop's `translations.yml`](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). More are added here until this is merged, and then the next ones come as a new pull request.
+
+        ## Screenshots
+
+        No picture: these are texts alone.
+
+        ## Reviewer notes
+
+        A program checked that each text has the same values to fill in as the English one, and no address of its own. Nobody has read the translations yet. To change one, edit its line here. It is not translated again while the English text stays the same.
+    secrets:
+      OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
+      PUSH_TOKEN: ${{ secrets.MERGE_TOKEN }}
+
+  # Not when every model was at its limit, or this ran often enough today: then
+  # tomorrow's run goes on.
+  again:
+    needs: translate
+    if: needs.translate.outputs.sha != ''
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: nix profile add nixpkgs#gh
+      - name: Go on with the next texts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run translations.yml --repo "$GITHUB_REPOSITORY" --ref main

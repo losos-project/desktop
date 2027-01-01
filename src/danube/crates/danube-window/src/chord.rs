@@ -49,7 +49,9 @@ impl Chord {
         };
         // As in Chrome, a shortcut holds Ctrl or Alt (or is a function key):
         // a bare letter or digit is typing, and no extension may take it.
-        let function_key = chord.key.len() > 1 && chord.key.starts_with('f') && chord.key[1..].parse::<u8>().is_ok();
+        let function_key = chord.key.len() > 1
+            && chord.key.starts_with('f')
+            && chord.key[1..].parse::<u8>().is_ok();
         if !(chord.control || chord.alt || function_key) {
             return None;
         }

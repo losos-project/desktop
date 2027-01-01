@@ -5,6 +5,8 @@
 
 use std::path::Path;
 
+use losos_words::t;
+
 use crate::{guest::Guest, places::Places, tool::Tool};
 
 /// Bytes free where a guest keeps its disk.
@@ -56,11 +58,11 @@ impl Room {
         (self.0 < needed * Self::GIGABYTE).then(|| {
             // Rounded down, so that it never reads as what is needed.
             let tenths = self.0 / (Self::GIGABYTE / 10);
-            format!(
-                "{} needs {needed} GB of free space to set itself up, and there is {}.{} GB.",
-                guest.name(),
-                tenths / 10,
-                tenths % 10
+            t!(
+                "%{name} needs %{needed} GB of free space to set itself up, and there is %{free} GB.",
+                name = guest.name(),
+                needed,
+                free = format!("{}.{}", tenths / 10, tenths % 10)
             )
         })
     }

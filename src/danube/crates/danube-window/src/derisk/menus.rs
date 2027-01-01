@@ -8,7 +8,12 @@ use danube_shared::{ExtensionInfo, Tab, TabId};
 
 /// The menus for a window showing `tabs`, `active` the one in front, with
 /// `filters` content blocker rule sets loaded and `extensions` installed.
-pub fn menus(tabs: &[Tab], active: Option<TabId>, filters: usize, extensions: &[ExtensionInfo]) -> Value {
+pub fn menus(
+    tabs: &[Tab],
+    active: Option<TabId>,
+    filters: usize,
+    extensions: &[ExtensionInfo],
+) -> Value {
     let current = active.and_then(|id| tabs.iter().find(|t| t.id == id));
     // The Page menu says what a toolbar would: disabled items, which the
     // top bar shows and the palette leaves out, then what can be done.
@@ -76,7 +81,12 @@ pub fn menus(tabs: &[Tab], active: Option<TabId>, filters: usize, extensions: &[
             ext.push(json!({"kind": "separator"}));
         }
         let mut button = json!({"kind": "item", "id": format!("{PREFIX}ext.{}", x.id), "label": x.title, "enabled": x.enabled});
-        if let Some(key) = x.commands.iter().find(|c| c.name == "_execute_action" || c.name == "_execute_browser_action").and_then(|c| c.key.clone()) {
+        if let Some(key) = x
+            .commands
+            .iter()
+            .find(|c| c.name == "_execute_action" || c.name == "_execute_browser_action")
+            .and_then(|c| c.key.clone())
+        {
             button["shortcut"] = json!(key);
         }
         ext.push(button);

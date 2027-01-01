@@ -27,7 +27,12 @@ fn rounded(n: u64, step: u64) -> u64 {
 
 /// The running card's body: how much of how much, how fast, over how many
 /// connections (aria2's; WebKit's own transfer says none).
-pub fn progress_body(received: u64, total: Option<u64>, speed: Option<u64>, connections: Option<u32>) -> String {
+pub fn progress_body(
+    received: u64,
+    total: Option<u64>,
+    speed: Option<u64>,
+    connections: Option<u32>,
+) -> String {
     let mut parts = vec![match total {
         Some(total) => format!("{} of {}", size(received), size(total)),
         None => size(received),

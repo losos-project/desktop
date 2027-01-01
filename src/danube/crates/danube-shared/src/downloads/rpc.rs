@@ -24,9 +24,13 @@ impl Aria2 {
     /// Calls `method` with `params` as they are (`system.multicall`
     /// carries the secret in each call it holds).
     pub(super) fn call_bare(&self, method: &str, params: &Value) -> Result<Value, String> {
-        let body = json!({"jsonrpc": "2.0", "id": "danube", "method": method, "params": params}).to_string();
-        let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, self.port)).map_err(|e| e.to_string())?;
-        stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
+        let body = json!({"jsonrpc": "2.0", "id": "danube", "method": method, "params": params})
+            .to_string();
+        let mut stream =
+            TcpStream::connect((Ipv4Addr::LOCALHOST, self.port)).map_err(|e| e.to_string())?;
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .map_err(|e| e.to_string())?;
         write!(
             stream,
             "POST /jsonrpc HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -34,7 +38,9 @@ impl Aria2 {
         )
         .map_err(|e| e.to_string())?;
         let mut response = Vec::new();
-        stream.read_to_end(&mut response).map_err(|e| e.to_string())?;
+        stream
+            .read_to_end(&mut response)
+            .map_err(|e| e.to_string())?;
         answer(&response)
     }
 }
@@ -50,9 +56,14 @@ fn answer(response: &[u8]) -> Result<Value, String> {
         .ok_or("aria2 sent no HTTP body")?;
     let json: Value = serde_json::from_str(body).map_err(|e| format!("aria2 sent no JSON: {e}"))?;
     if let Some(error) = json.get("error") {
-        return Err(error["message"].as_str().unwrap_or("aria2 refused").to_owned());
+        return Err(error["message"]
+            .as_str()
+            .unwrap_or("aria2 refused")
+            .to_owned());
     }
-    json.get("result").cloned().ok_or_else(|| "aria2 sent no result".into())
+    json.get("result")
+        .cloned()
+        .ok_or_else(|| "aria2 sent no result".into())
 }
 
 #[cfg(test)]

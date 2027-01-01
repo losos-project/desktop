@@ -11,6 +11,8 @@ use std::{
     time::Duration,
 };
 
+use losos_words::t;
+
 use crate::{
     copy::{Copy, Seen},
     lock::Lock,
@@ -80,7 +82,10 @@ impl Carry {
             thread::sleep(Self::pause());
             let ended = app.try_wait().map_err(|why| why.to_string())?;
             if ended.is_some_and(|how| !how.success()) {
-                return Err(format!("{} did not open the app", self.system.name()));
+                return Err(t!(
+                    "%{name} did not open the app",
+                    name = self.system.name()
+                ));
             }
             let has_ended = ended.is_some();
             // The system sleeps or is off. Its files are only asked for
@@ -117,17 +122,21 @@ impl Carry {
             Ok(Seen::Same | Seen::Brought) => false,
             Ok(Seen::Changing) => self.copy.there().exists(),
             Ok(Seen::BroughtBeside(beside)) => {
-                let title = format!("Saved as “{}”", name(&beside));
-                let text = format!(
-                    "The original was changed while the document was open in {system}, so both \
-                     are kept."
+                let title = t!("Saved as “%{name}”", name = name(&beside));
+                let text = t!(
+                    "The original was changed while the document was open in %{system}, so both \
+                     are kept.",
+                    system
                 );
                 Notice::new(&title, &text).show();
                 false
             }
             Err(why) => {
-                let title = format!("“{}” could not be saved here", name(self.copy.here()));
-                let text = format!("What you saved is still in {system}. {why}");
+                let title = t!(
+                    "“%{name}” could not be saved here",
+                    name = name(self.copy.here())
+                );
+                let text = t!("What you saved is still in %{system}. %{why}", system, why);
                 Notice::new(&title, &text).show();
                 // One notification is enough for one change.
                 thread::sleep(Duration::from_secs(30));

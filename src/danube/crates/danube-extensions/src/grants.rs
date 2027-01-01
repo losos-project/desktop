@@ -29,7 +29,8 @@ impl Grants {
     /// `tab` has a page at `address` now, or one it is not certain about.
     pub fn arrived(&mut self, tab: TabId, address: Option<&str>) {
         let origin = address.and_then(config::origin);
-        self.0.retain(|(_, t), given| *t != tab || origin.as_ref() == Some(given));
+        self.0
+            .retain(|(_, t), given| *t != tab || origin.as_ref() == Some(given));
     }
 
     pub fn close(&mut self, tab: TabId) {

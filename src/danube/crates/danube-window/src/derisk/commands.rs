@@ -25,7 +25,12 @@ pub(super) const ADDRESS: &str = "danube.address";
 
 /// The command for a picked item; `None` for one Danube did not register,
 /// and for [`ADDRESS`] and the Page menu's information lines.
-pub fn command(item: &str, tabs: &[Tab], active: Option<TabId>, extensions: &[ExtensionInfo]) -> Option<Command> {
+pub fn command(
+    item: &str,
+    tabs: &[Tab],
+    active: Option<TabId>,
+    extensions: &[ExtensionInfo],
+) -> Option<Command> {
     let rest = item.strip_prefix(PREFIX)?;
     let id = |s: &str| s.parse::<TabId>().ok();
     Some(match rest.split_once('.') {

@@ -11,6 +11,8 @@ use std::{
     time::Duration,
 };
 
+use losos_words::t;
+
 use crate::{places::Places, system::System};
 
 /// The graphics host of a system that runs.
@@ -102,7 +104,7 @@ impl Graphics {
         // It may have ended by itself.
         let _ = host.kill();
         let _ = host.wait();
-        Err("The graphics host did not start".to_owned())
+        Err(t!("The graphics host did not start").to_owned())
     }
 
     /// What the kernel of `system` is told of it. Core Animation leaves out

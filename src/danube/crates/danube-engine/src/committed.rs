@@ -54,11 +54,17 @@ mod tests {
         assert_eq!(committed.address("https://a.example/"), None);
         committed.note("https://a.example/x#top", Some("https://a.example/x"));
         assert!(committed.is_at("https://a.example/y"));
-        assert_eq!(committed.address("https://a.example/y").as_deref(), Some("https://a.example/y"));
+        assert_eq!(
+            committed.address("https://a.example/y").as_deref(),
+            Some("https://a.example/y")
+        );
         // The next site's name, while a.example's page still runs.
         assert!(!committed.is_at("https://b.example/"));
         assert!(!committed.is_at("http://a.example/"));
-        assert_eq!(committed.address("https://b.example/").as_deref(), Some("https://a.example/x#top"));
+        assert_eq!(
+            committed.address("https://b.example/").as_deref(),
+            Some("https://a.example/x#top")
+        );
     }
 
     #[test]
