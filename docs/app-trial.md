@@ -54,8 +54,10 @@ LosOS PC has and apps need: shared mounts, a folder for X11's sockets, the
 system bus, `/dev/net/tun` and systemd-resolved's address.
 
 Before the other jobs start, one opens GNOME Calculator. If it doesn't open,
-the run stops. A job in which no app opens fails too, and its results are
-left out, since the fault is then not the apps'.
+the run stops: the fault is then the computer's, or all of LosOS's Flatpak is
+broken. A job in which no app opens, on stock Flatpak either, fails too, and
+its results are left out. A job whose apps open only on stock Flatpak is fine,
+since a change on main has exactly the broken apps opened again.
 
 The hardened runtimes are made in place, from Flathub's and the same parts as
 `losos-flatpak-mirror` adds, so a change to them is tested before it is

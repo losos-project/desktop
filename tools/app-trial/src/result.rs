@@ -70,6 +70,12 @@ impl Trial {
         self.openings.len()
     }
 
+    /// Whether it opened in any way, also only on stock Flatpak.
+    #[must_use]
+    pub fn opened(&self) -> bool {
+        self.openings.iter().any(|opening| opening.seen().opened())
+    }
+
     pub fn seen(&self, way: Way) -> impl Iterator<Item = &Opening> {
         self.openings
             .iter()
@@ -87,3 +93,6 @@ impl Trial {
         self.openings.iter().map(Opening::seconds).sum()
     }
 }
+
+#[cfg(test)]
+mod tests;
