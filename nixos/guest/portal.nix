@@ -86,6 +86,31 @@ in
     };
   };
 
+  # derisk's dialogs come from its Flatpak when the computer's session does
+  # (modules/derisk-from-flatpak.nix).
+  fileSystems =
+    lib.mapAttrs
+      (_: tag: {
+        device = tag;
+        fsType = "9p";
+        options = [
+          "ro"
+          "nofail"
+          "trans=virtio"
+          "version=9p2000.L"
+          "msize=1048576"
+          "cache=loose"
+        ];
+      })
+      {
+        "/app" = "derisk-files";
+        "/run/losos-derisk" = "derisk-used";
+      };
+  systemd.user.services.xdg-desktop-portal-derisk.serviceConfig.ExecStart = [
+    ""
+    "${import ../modules/derisk-run.nix { inherit lib pkgs; }} --watch xdg-desktop-portal-derisk"
+  ];
+
   services.dbus.enable = true;
   # The backends the requests go to, which D-Bus starts on the first one.
   services.dbus.packages = [
