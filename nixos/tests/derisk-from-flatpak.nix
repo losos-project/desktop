@@ -1,7 +1,7 @@
 # derisk from its Flatpak or the image's copy (modules/derisk-from-flatpak.nix),
 # with a Flatpak that is made here and stand-ins for both copies of derisk,
 # which write down who ran.
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 let
   # What `derisk` is in the copy `name`: `help` works, `session` ends at once
@@ -14,6 +14,16 @@ let
       *) echo ${name} ;;
     esac
   '';
+
+  # What the Flatpaks are signed with, both halves of the key.
+  keys = pkgs.runCommand "derisk-test-keys" { nativeBuildInputs = [ pkgs.gnupg ]; } ''
+    mkdir -m 700 $out
+    export GNUPGHOME=$TMPDIR/home
+    mkdir -m 700 $GNUPGHOME
+    gpg --batch --passphrase "" --quick-gen-key losos@localhost ed25519 sign never
+    gpg --export-secret-keys losos@localhost > $out/secret.gpg
+    gpg --armor --export losos@localhost > $out/key.asc
+  '';
 in
 {
   name = "losos-desktop-derisk-from-flatpak";
@@ -22,8 +32,14 @@ in
   nodes.machine =
     { config, pkgs, ... }:
     {
-      imports = [ ../modules/derisk-from-flatpak.nix ];
-      options.losos.flatpak.url = lib.mkOption { default = "https://site.invalid/flatpak"; };
+      imports = [
+        ../modules/derisk-files.nix
+        ../modules/derisk-from-flatpak.nix
+      ];
+      options.losos.flatpak = {
+        url = lib.mkOption { default = "https://site.invalid/flatpak"; };
+        key = lib.mkOption { default = "${keys}/key.asc"; };
+      };
       config = {
         nixpkgs.overlays = [
           (import ../pkgs)
@@ -58,11 +74,12 @@ in
             echo $2 > $dir/files/share/derisk/built
             echo $3 > $dir/files/system/glibc
             printf '[Application]\nname=org.derisk.Shell\nruntime=org.derisk.None/x86_64/1\n' > $dir/metadata
-            flatpak build-export --disable-sandbox /repo $dir stable
-            flatpak build-update-repo /repo
+            flatpak build-export --disable-sandbox --gpg-sign=losos@localhost /repo $dir stable
+            flatpak build-update-repo --gpg-sign=losos@localhost /repo
           '';
         };
         environment.systemPackages = [
+          pkgs.gnupg
           pkgs.losos-derisk
           pkgs.ostree
         ];
@@ -97,7 +114,8 @@ in
 
     with subtest("a Flatpak is used from the next start on"):
         machine.succeed("ostree init --repo=/repo --mode=archive")
-        machine.succeed("flatpak remote-add --system --no-gpg-verify losos file:///repo")
+        machine.succeed("gpg --batch --import ${keys}/secret.gpg")
+        machine.succeed("flatpak remote-add --system --gpg-import=${keys}/key.asc losos file:///repo")
         install("first", 200, 99, 0, 0)
         assert derisk("derisk") == ["image"]
         next_start()
