@@ -148,7 +148,9 @@ queries, 200 nmcli calls, schizo mode toggled with no reachable gateway (which
 must cut the host off), and its QEMU killed mid-download. The `network-cards`
 test gives a PC with an IOMMU two of QEMU's cards, one at the start and one while
 it runs, and looks for both in `nmcli`. The `online` check asks the wrapper
-whether the PC is online, with and without a card in each place.
+whether the PC is online, with and without a card in each place. The
+`network-printers` test has a printer on that PC's network: a print dialog's
+programs have to find it, and a page has to reach it.
 
 ## The pieces
 

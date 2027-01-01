@@ -31,6 +31,9 @@ in
   network-cards = run ./network-cards.nix;
   # Whether the PC is online, without a card too (online.nix).
   online = import ./online.nix { inherit pkgs; };
+  # A printer on the network, found and printed to through the network machine
+  # (network-printers.nix).
+  network-printers = run ./network-printers.nix;
   # The PC's second disk and an SD card in Files, opened in the files machine
   # and never mounted by the host (files-drives.nix).
   files-drives = run (import ./files-drives.nix { inherit common; });
