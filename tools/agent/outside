@@ -1,0 +1,21 @@
+# shellcheck shell=bash
+# For tools/agent/run, which reads this in: a job that is itself in a container
+# starts others beside it, with the runner's Docker.
+
+# Where PATH is on the computer that Docker runs on.
+mounts=
+if [ -e /.dockerenv ]; then
+  mounts=$(docker inspect --format '{{range .Mounts}}{{.Destination}} {{.Source}}{{println}}{{end}}' "$HOSTNAME")
+fi
+outside() {
+  local path at from best='' found=''
+  path=$(realpath "$1")
+  while read -r at from; do
+    if [[ -n $at && $path == "$at"/* && ${#at} -gt ${#best} ]]; then best=$at found=$from; fi
+  done <<< "$mounts"
+  if [ -n "$mounts" ] && [ -z "$best" ]; then
+    echo "agent: $path is not in a folder that this container shares with the runner" >&2
+    return 1
+  fi
+  echo "$found${path#"$best"}"
+}

@@ -18,8 +18,6 @@
     ".github/workflows/ci.yml": 1676,
     ".github/workflows/opencode-autofix.yml": 293,
     "nixos/branding/splash.script": 327,
-    "src/danube/crates/danube-engine/src/runtime/context.rs": 230,
-    "tools/agent/run": 205,
     "tools/app-machine-test/session": 214,
     "tools/nix-cache-push": 263
   }

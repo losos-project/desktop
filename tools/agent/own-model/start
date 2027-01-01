@@ -12,6 +12,9 @@
 # in each question. The first question's answer takes minutes. It thinks for a
 # few hundred words at most: a processor writes about five a second.
 #
+# AGENT_TEMPERATURE is how freely it picks its words. At the usual 1.0 it made
+# words up in Slovak, so translations ask for less (.github/workflows/agent.yml).
+#
 # It has 5 GB of its own and reads 11 GB of the model over and over. With less
 # free memory than that it gets several times slower.
 set -euo pipefail
