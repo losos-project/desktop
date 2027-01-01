@@ -40,7 +40,7 @@ in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 | Super+Q | Close |
 | Super+F / Super+T | Float / tile |
 | Super+M / Super+Shift+M | Monocle / tall |
-| Super+B | Focus the top bar (Tab moves on, Escape returns to the window) |
+| Super+B | Focus the top bar, or open the app's menus on a [narrow screen](derisk-windows.md#narrow-screens) (Tab moves on, Escape returns to the window) |
 | Print | Screenshot of the whole screen, secrets blacked out, to Pictures/Screenshots |
 | Escape | Leave the overview |
 

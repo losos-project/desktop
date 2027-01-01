@@ -52,6 +52,36 @@ administrator's password for. The session asks polkit first
 what a person presses may ask. When starting or shutting down a machine they
 pressed for fails, a notification says why.
 
+## Narrow screens
+
+On a screen less than 600 logical pixels wide, one app fills the screen at a
+time, and the top bar says only its name beside the clock and the status icons.
+What the top bar has on a wide screen is in reach of a thumb instead, in three
+buttons along the bottom edge:
+
+- **Left:** the overview, with every window and workspace.
+- **Middle:** the search.
+- **Right:** the app's menus. Up to four of them also stand side by side above
+  the buttons. More are folded into a panel, which is pulled up by its handle or
+  opened with the button. Pulling it down, a press beside it or Escape folds it
+  again. Super+B opens it from the keyboard.
+
+Swiping in from the left or the right edge goes back. What covers the app goes
+first: a question, the menus, the on-screen keyboard, the search, the overview.
+After that the app goes back itself, with the item in its menus that has
+Alt+Left, or with the keyboard's Back key if it has no menus that derisk can
+read. An app with nowhere to go back to gives way to the overview. A
+movement along the edge is not a swipe, so a scroll bar there still works.
+
+Apps with a sidebar fold it away. The bar under the page has the name of the
+page that is open, and a press on it opens the sidebar over the page, from the
+left edge, with the last entries at the bottom. A list too long for the screen
+scrolls. Picking an entry, a press beside the sidebar, Escape or a swipe back
+folds it again.
+
+Turning the display, or moving to a wider one, brings the menus back to the top
+bar and the sidebars back beside their pages.
+
 ## Keep on top
 
 Any window can be kept on top (Window › Keep on Top in the palette, "keep it on
