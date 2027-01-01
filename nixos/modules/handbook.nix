@@ -19,7 +19,6 @@ let
     name = "losos-handbook";
     runtimeInputs = [
       pkgs.gawk
-      pkgs.glib
       pkgs.gnugrep
       pkgs.libnotify
       pkgs.losos-router
@@ -27,11 +26,24 @@ let
     text = ''
       # Its first page, past the one for people who do not have the OS yet.
       page=${site}/sections/index.html
-      browsers=$(LC_ALL=C gio mime x-scheme-handler/https)
+
+      # Word processors say that they open pages too. Only a browser says so of
+      # an address. The first folder that has an app says what it is.
+      is_browser() {
+        local folder entry
+        while read -r -d : folder; do
+          entry=$folder/applications/$1
+          [ -e "$entry" ] || continue
+          grep -q '^MimeType=.*x-scheme-handler/https;' "$entry"
+          return
+        done <<< "''${XDG_DATA_HOME:-$HOME/.local/share}:$XDG_DATA_DIRS:"
+        return 1
+      }
+
       # The apps of other systems have the system in the fourth column.
       apps=$(losos-router apps "$page" | awk -F '\t' 'NR > 1 && $4 == "" { print $1 }')
       for app in $apps; do
-        if grep -qwF -- "$app" <<< "$browsers"; then
+        if is_browser "$app"; then
           exec losos-router open --with "$app" -- "$page"
         fi
       done
@@ -65,4 +77,8 @@ let
 in
 {
   environment.systemPackages = [ entry ];
+
+  # A browser from the Store is handed the one page, and would find neither the
+  # text nor the pictures that are beside it.
+  losos.flatpakReads = [ site ];
 }
