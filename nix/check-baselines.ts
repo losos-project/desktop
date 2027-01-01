@@ -65,12 +65,15 @@ class BaselinesGate {
   }
 
   /** What nix/design-rules/<crate>.json lists as `old`; its `allowed` entries
-   *  each have a reason and may grow. A rule new to the tool may come in. */
+   *  each have a reason and may grow. A rule new to the tool may come in, and
+   *  one that waited on main may still rise. */
   private async compareDesign(history: History): Promise<void> {
-    if (history.json("nix/design-rules.json") === null) return;
+    const settings = history.json("nix/design-rules.json");
+    if (settings === null) return;
     const folder = "nix/design-rules/";
     const before = new Map(history.files(folder).map((path) => [path, history.json(path)?.old ?? {}]));
-    const known = Object.keys(Raises.totals([...before.values()]));
+    const waiting = Object.keys(settings.waiting ?? {});
+    const known = Object.keys(Raises.totals([...before.values()])).filter((rule) => !waiting.includes(rule));
     for (const path of new Bun.Glob(`${folder}*.json`).scanSync({ cwd: this.root })) {
       const now = ((await Bun.file(`${this.root}${path}`).json()) as { old?: Listing }).old ?? {};
       this.note(path, Raises.perRule(Raises.totals([before.get(path) ?? {}]), Raises.totals([now]), known));
