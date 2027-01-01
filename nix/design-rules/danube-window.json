@@ -1,0 +1,18 @@
+{
+  "old": {
+    "src/danube/crates/danube-window/src/bars.rs": {
+      "fixed-size": 4,
+      "tick-box": 1
+    },
+    "src/danube/crates/danube-window/src/find.rs": {
+      "fixed-size": 3,
+      "gray-text": 1
+    },
+    "src/danube/crates/danube-window/src/page/draw.rs": {
+      "fixed-color": 1
+    },
+    "src/danube/crates/danube-window/src/render.rs": {
+      "fixed-size": 5
+    }
+  }
+}

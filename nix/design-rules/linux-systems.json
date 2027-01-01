@@ -1,0 +1,16 @@
+{
+  "old": {
+    "src/linux-systems/src/bin/linux-app-server/guest.rs": {
+      "hardcoded-path": 1
+    },
+    "src/linux-systems/src/bin/linux-app-server/os.rs": {
+      "hardcoded-path": 1
+    },
+    "src/linux-systems/src/helper.rs": {
+      "hardcoded-path": 1
+    },
+    "src/linux-systems/src/image.rs": {
+      "hardcoded-address": 2
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "allowed": {
+    "tools/agent/fooled.py": {
+      "hardcoded-address": {
+        "why": "addresses an agent's container must not reach"
+      }
+    },
+    "website/src/lander/palette.js": {
+      "fixed-color": {
+        "why": "the landing page's palette is defined here"
+      }
+    }
+  },
+  "old": {
+    "proxy/lib/handler.ts": {
+      "hardcoded-address": 1
+    },
+    "proxy/lib/listener.ts": {
+      "hardcoded-address": 1
+    },
+    "tools/app-machine-test/in-app.py": {
+      "hardcoded-name": 1
+    },
+    "website/docusaurus.config.js": {
+      "hardcoded-address": 1
+    },
+    "website/flatpak-index.js": {
+      "hardcoded-address": 1
+    },
+    "website/release-index.js": {
+      "hardcoded-address": 1
+    },
+    "website/src/css/lander-page.css": {
+      "fixed-color": 1
+    },
+    "website/src/lander/desk/Desk.js": {
+      "hardcoded-name": 1
+    },
+    "website/src/lander/desk/hours.js": {
+      "hardcoded-name": 2
+    },
+    "website/src/lander/desk/room.js": {
+      "fixed-color": 1
+    },
+    "website/src/lander/lander.module.css": {
+      "fixed-font": 1
+    },
+    "website/src/lander/river/reach.module.css": {
+      "fixed-color": 1
+    },
+    "website/src/try/try.module.css": {
+      "fixed-color": 2
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "old": {
+    "src/danube/crates/danube-shared/src/downloads/options.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

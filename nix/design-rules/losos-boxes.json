@@ -1,0 +1,13 @@
+{
+  "old": {
+    "src/losos-boxes/src/keyring.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-boxes/src/lib.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-boxes/src/paired.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

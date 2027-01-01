@@ -1,0 +1,10 @@
+{
+  "old": {
+    "src/losos-agent-machine/src/lib.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-agent-machine/src/person.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

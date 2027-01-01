@@ -3,16 +3,23 @@
 `design-review.yml` lets a coding agent use LosOS Desktop as a new owner would,
 and rate it. Start it by hand from the Actions tab.
 
+On Sundays it starts by itself with another question: which of our own
+[design rules](design-rules.md) does the desktop keep? To ask that by hand, choose
+`rules` under `ask`. The two are runs of their own, because an agent that knows
+our rules would rate the design by them.
+
 The agent gets a virtual PC with the newest image that CI built on `main`. It
 goes through the first setup, uses the apps, and makes mistakes on purpose. Its
 tool `desk` has a mouse and a keyboard, and answers with a picture of the
-screen. `tools/agent/design-review/brief.md` is all it is told. It gets no copy
-of this repository, so it doesn't know what the desktop is meant to be, or
-which faults are known.
+screen. It is told what `desk.md` in `tools/agent/design-review/` says, and the
+question: `brief.md` or `rules.md`. It gets no copy of this repository, so with
+`brief` it doesn't know what the desktop is meant to be, and with neither which
+faults are known.
 
-It takes up to six hours. The verdict is in the run's summary: a rating from 1
-to 10 for each part, what is wrong with the worst first, and what to change. The
-artifact `design-review` has a picture for every step.
+It takes up to six hours. The verdict is in the run's summary. For `brief` that
+is a rating from 1 to 10 for each part, what is wrong with the worst first, and
+what to change. For `rules` it is a table with each rule as kept, broken or not
+seen. The artifact `design-review` has a picture for every step.
 
 ## Reading the verdict
 

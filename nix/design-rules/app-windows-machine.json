@@ -1,0 +1,7 @@
+{
+  "old": {
+    "src/app-windows/machine/src/served/session.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

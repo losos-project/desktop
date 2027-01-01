@@ -1,0 +1,28 @@
+{
+  "old": {
+    "src/losos-installer/src/catalogue.rs": {
+      "hardcoded-name": 4
+    },
+    "src/losos-installer/src/confined.rs": {
+      "hardcoded-name": 2
+    },
+    "src/losos-installer/src/github.rs": {
+      "hardcoded-address": 1
+    },
+    "src/losos-installer/src/install/verify.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-installer/src/serve/config.rs": {
+      "hardcoded-address": 2
+    },
+    "src/losos-installer/src/serve/messages.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-installer/src/signature.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-installer/src/stateless/medium.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

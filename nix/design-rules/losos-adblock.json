@@ -1,0 +1,10 @@
+{
+  "old": {
+    "src/losos-adblock/src/main.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-adblock/src/upstreams.rs": {
+      "hardcoded-path": 3
+    }
+  }
+}
