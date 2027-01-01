@@ -87,8 +87,8 @@ export class Rewrite {
     const cleaned = this.messages.clean(message);
     if (header === before && cleaned === message) return null;
 
-    // It signed the old text.
-    const unsigned = header.replace(/^gpgsig(?:-sha256)? .*\n(?: .*\n)*/gm, "");
+    // It signed the old text. GitHub refuses a push with a leftover line of it.
+    const unsigned = header.replace(/\ngpgsig(?:-sha256)? .*(?:\n .*)*/g, "");
     const object = Buffer.from(`${unsigned}\n\n${cleaned}`, encoding);
     const ran = Bun.spawnSync(["git", "-C", this.repository, "hash-object", "-t", "commit", "-w", "--stdin"], { stdin: object });
     if (ran.exitCode !== 0) throw new Error(`git hash-object: ${ran.stderr.toString()}`);

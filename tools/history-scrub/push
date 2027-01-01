@@ -8,10 +8,9 @@
 # pictures in pull requests; GitHub may drop a commit that no ref holds.
 #
 # Then the branches that were written again move at once, each only from where
-# it was when it was read, so no commit is lost that came in meanwhile. GitHub
-# has refused to do that at once without a reason ("fatal error in
-# commit_refs_rules"). Then each moves by itself. That is safe too: a commit is
-# always written again in the same way, so the next attempt fits what moved.
+# it was when it was read, so no commit is lost that came in meanwhile. Where
+# that is refused, each moves by itself. That is safe too: a commit is always
+# written again in the same way, so the next attempt fits what moved.
 #
 # The old branches go last.
 set -euo pipefail
