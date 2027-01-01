@@ -87,7 +87,14 @@ play no sound yet.
 ## Menus
 
 The top bar shows the menus of the window with the keyboard, and the command
-palette searches them. They come from three places:
+palette searches them. They are in the middle of the bar, and only while the
+pointer is on it, one of them is open, or the keys walk the bar (Super+B). On a
+display with a notch, half of them go on each side. Displays do not report a
+notch, so LosOS Desktop [looks it up](notch.md) once. derisk reads its width from
+the file that `$DERISK_NOTCH` names, unless one is set under Settings, Top bar,
+Notch (`top_bar.notch`).
+
+They come from three places:
 
 - **Apps on mcsapi**, which are all of derisk's, send them over Wayland
   (`mcsapi_global_menu_v1`). A sandboxed app needs no permission for it, and
