@@ -175,7 +175,8 @@ flatkvm, common and pm once a day, as LosOS does.
   pushed in the meantime, nothing moves and it starts over.
 - A branch without a commit for 7 days goes, unless an open pull request comes
   from it or goes to it, or it has a change that was never merged into main.
-  The run names those.
+  The run names those, and `unmerged`, ticked when it is started by hand, lets
+  them go too.
 - Main is pushed with force whenever such a commit came in since the last run,
   so on most days. Only the commits from there on change.
 - Release tags stay on the commits they were made of.

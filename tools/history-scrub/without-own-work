@@ -8,6 +8,7 @@
 # clone. A commit counts as merged if main has the same change, as merges by
 # rebase give it a new hash, or if it is in a pull request that was merged into
 # main. PULLS lists the numbers of those. The clone needs refs/pull/N/head.
+# With UNMERGED=true such branches go as well.
 set -euo pipefail
 
 work=$(mktemp -d)
@@ -24,7 +25,7 @@ changes "$1" < "$work/merged" > "$work/known"
 while read -r tip new ref; do
   { echo "$tip"; sed 's/^/^/' "$work/merged"; } | changes "$1" > "$work/own"
   own=$(comm -23 "$work/own" "$work/known" | wc -l)
-  if [ "$own" -gt 0 ]; then
+  if [ "$own" -gt 0 ] && [ "${UNMERGED:-false}" = false ]; then
     echo "stays: ${ref#refs/heads/} has changes that were never merged ($own)" >&2
     continue
   fi

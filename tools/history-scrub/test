@@ -50,7 +50,7 @@ clone push -q origin --all
 stale=$(clone rev-parse stale) main=$(clone rev-parse main)
 fail() { echo "history-scrub: $1" >&2; exit 1; }
 
-mkdir "$work/1" "$work/2" "$work/3" "$work/4"
+mkdir "$work/1" "$work/2" "$work/3" "$work/4" "$work/5"
 DRY_RUN=true "$here/once" "$work/1" > /dev/null 2>&1
 [ "$(git -C "$origin" rev-parse main)" = "$main" ] || fail "a dry run pushed"
 
@@ -71,6 +71,7 @@ for branch in stale merged again; do
 done
 git -C "$origin" rev-parse -q --verify refs/heads/own > /dev/null || fail "work that was never merged is gone"
 grep -q '^stays: own ' "$work/said" || fail "the run does not name the branch that stays"
+UNMERGED=true DRY_RUN=true "$here/once" "$work/5" 2> /dev/null | grep -q '0 refs/heads/own$' || fail "unmerged does not let it go"
 for branch in open nightly; do
   [ "$(git -C "$origin" log -1 --format=%ae "$branch")" != noreply@anthropic.com ] || fail "$branch was not written again"
 done
