@@ -79,7 +79,8 @@ impl<'a> Proof<'a> {
     }
 
     fn verify(&self, message: &[u8]) -> Result<(), Error> {
-        let info = spki::SubjectPublicKeyInfoRef::from_der(self.key).map_err(|_| Error::Malformed)?;
+        let info =
+            spki::SubjectPublicKeyInfoRef::from_der(self.key).map_err(|_| Error::Malformed)?;
         let key = info.subject_public_key.as_bytes().ok_or(Error::Malformed)?;
         UnparsedPublicKey::new(self.scheme.algorithm(), key)
             .verify(message, self.signature)
@@ -131,7 +132,13 @@ impl<'a> Signed<'a> {
     /// The bytes every signer signs.
     fn message(data: &[u8], zip: &[u8]) -> Result<Vec<u8>, Error> {
         let length = u32::try_from(data.len()).map_err(|_| Error::Malformed)?;
-        Ok([b"CRX3 SignedData\x00", length.to_le_bytes().as_slice(), data, zip].concat())
+        Ok([
+            b"CRX3 SignedData\x00",
+            length.to_le_bytes().as_slice(),
+            data,
+            zip,
+        ]
+        .concat())
     }
 }
 
@@ -148,7 +155,9 @@ impl<'a> Fields<'a> {
     }
 
     fn get(self, number: u64) -> Option<&'a [u8]> {
-        self.iter().find(|(n, _)| *n == number).map(|(_, value)| value)
+        self.iter()
+            .find(|(n, _)| *n == number)
+            .map(|(_, value)| value)
     }
 
     fn next_field(&mut self) -> Option<(u64, &'a [u8])> {

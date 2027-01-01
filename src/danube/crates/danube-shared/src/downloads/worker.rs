@@ -86,14 +86,18 @@ impl<'a> Worker<'a> {
     /// anything is downloading.
     fn next_request(&self) -> Result<Request, RecvTimeoutError> {
         if self.active.is_empty() {
-            self.requests.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            self.requests
+                .recv()
+                .map_err(|_| RecvTimeoutError::Disconnected)
         } else {
-            self.requests.recv_timeout(POLL.saturating_sub(self.polled.elapsed()))
+            self.requests
+                .recv_timeout(POLL.saturating_sub(self.polled.elapsed()))
         }
     }
 
     fn tell(&self, update: Update) {
-        self.commands.send(EngineCommand::Download(DownloadCommand::Update(update)));
+        self.commands
+            .send(EngineCommand::Download(DownloadCommand::Update(update)));
     }
 
     /// Hands `job` to aria2, which is started first if it is not running.
@@ -103,7 +107,10 @@ impl<'a> Worker<'a> {
             self.tell(Update::Cancelled(job.id));
             return;
         }
-        let running = self.aria2.take().map_or_else(|| Aria2::start(self.split), Ok);
+        let running = self
+            .aria2
+            .take()
+            .map_or_else(|| Aria2::start(self.split), Ok);
         let aria2 = match running {
             Ok(aria2) => self.aria2.insert(aria2),
             Err(error) => {
@@ -115,7 +122,13 @@ impl<'a> Worker<'a> {
         match aria2.call("aria2.addUri", vec![json!([job.uri]), add_options(&job)]) {
             Ok(Value::String(gid)) => {
                 info!(id = job.id, gid, "aria2 is downloading");
-                self.active.insert(job.id, Active { gid, path: job.path });
+                self.active.insert(
+                    job.id,
+                    Active {
+                        gid,
+                        path: job.path,
+                    },
+                );
             }
             other => {
                 let message = other.err().unwrap_or_else(|| "aria2 gave no gid".into());

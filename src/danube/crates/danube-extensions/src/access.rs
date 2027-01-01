@@ -21,7 +21,11 @@ impl<'a> Access<'a> {
 
     #[must_use]
     pub fn new(id: &'a str, manifest: &'a Manifest, grants: &'a Grants) -> Self {
-        Self { id, manifest, grants }
+        Self {
+            id,
+            manifest,
+            grants,
+        }
     }
 
     /// Whether it may run code in the page at `url` in `tab` and read it. The
@@ -32,7 +36,8 @@ impl<'a> Access<'a> {
         // `<all_urls>` has local files in it, as for content scripts.
         let file = url.starts_with("file://");
         let page = file || url.starts_with("http://") || url.starts_with("https://");
-        let host = || self.manifest.allows_host(url) || (file && self.hosts().any(|h| h == "<all_urls>"));
+        let host =
+            || self.manifest.allows_host(url) || (file && self.hosts().any(|h| h == "<all_urls>"));
         page && (host() || self.grants.covers(self.id, tab, url))
     }
 
@@ -40,8 +45,12 @@ impl<'a> Access<'a> {
     /// is called.
     #[must_use]
     pub fn may_know(&self, tab: TabId, url: &str) -> bool {
-        let own = url.strip_prefix("chrome-extension://").and_then(|rest| rest.strip_prefix(self.id));
-        self.manifest.has_permission("tabs") || own.is_some_and(|rest| rest.starts_with('/')) || self.reaches(tab, url)
+        let own = url
+            .strip_prefix("chrome-extension://")
+            .and_then(|rest| rest.strip_prefix(self.id));
+        self.manifest.has_permission("tabs")
+            || own.is_some_and(|rest| rest.starts_with('/'))
+            || self.reaches(tab, url)
     }
 
     /// The permission `call` (an API's function or event) needs and the
@@ -52,7 +61,9 @@ impl<'a> Access<'a> {
         // for the host alone.
         let v2 = self.manifest.raw["manifest_version"].as_u64() == Some(2);
         let needed = match call {
-            "scripting.executeScript" | "scripting.insertCSS" | "scripting.removeCSS" if v2 => return None,
+            "scripting.executeScript" | "scripting.insertCSS" | "scripting.removeCSS" if v2 => {
+                return None
+            }
             _ => match call.split('.').next() {
                 Some("scripting") => "scripting",
                 Some("webNavigation") => "webNavigation",
@@ -70,13 +81,20 @@ impl<'a> Access<'a> {
         let hosts: Vec<Pattern> = self.hosts().flat_map(|h| Pattern::pages(h)).collect();
         let covered = |pattern: &String| {
             let pages = Pattern::pages(pattern);
-            !pages.is_empty() && pages.iter().all(|page| hosts.iter().any(|host| page.is_inside(host)))
+            !pages.is_empty()
+                && pages
+                    .iter()
+                    .all(|page| hosts.iter().any(|host| page.is_inside(host)))
         };
         !matches.is_empty() && matches.iter().all(covered)
     }
 
     fn hosts(&self) -> impl Iterator<Item = &'a String> {
-        let optional = self.manifest.optional_permissions.iter().filter(|p| is_pattern(p));
+        let optional = self
+            .manifest
+            .optional_permissions
+            .iter()
+            .filter(|p| is_pattern(p));
         self.manifest.host_permissions.iter().chain(optional)
     }
 
@@ -85,8 +103,12 @@ impl<'a> Access<'a> {
     /// could hide it.
     #[must_use]
     pub fn is_script(url: &str) -> bool {
-        let mut letters = url.chars().filter(|c| !c.is_whitespace() && !c.is_control());
-        "javascript:".chars().all(|c| letters.next().is_some_and(|l| l.eq_ignore_ascii_case(&c)))
+        let mut letters = url
+            .chars()
+            .filter(|c| !c.is_whitespace() && !c.is_control());
+        "javascript:"
+            .chars()
+            .all(|c| letters.next().is_some_and(|l| l.eq_ignore_ascii_case(&c)))
     }
 }
 

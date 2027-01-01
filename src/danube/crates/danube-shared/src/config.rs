@@ -49,7 +49,8 @@ impl Settings {
     #[must_use]
     pub fn load(home: &Path) -> Self {
         let mut settings = Self::default();
-        let text = fs::read_to_string(home.join(".config/danube/settings.conf")).unwrap_or_default();
+        let text =
+            fs::read_to_string(home.join(".config/danube/settings.conf")).unwrap_or_default();
         settings.apply(&text);
         settings
     }

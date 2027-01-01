@@ -105,7 +105,10 @@ pub enum ExtCommand {
     /// an install.
     Reload(Option<String>),
     /// A manifest `commands` shortcut the window saw.
-    Shortcut { ext: String, command: String },
+    Shortcut {
+        ext: String,
+        command: String,
+    },
     /// Carried over from a signal handler that could not borrow the
     /// engine: a load event in an extension view, a view closing itself,
     /// a load event in a tab.

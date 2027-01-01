@@ -134,7 +134,9 @@ mod tests {
 
     #[test]
     fn a_command_that_reads_nothing_still_answers() {
-        let output = service("false").run(&request(&[], &vec![0; 60_000])).unwrap();
+        let output = service("false")
+            .run(&request(&[], &vec![0; 60_000]))
+            .unwrap();
         assert_eq!(exit_code(output.status), 1);
     }
 }

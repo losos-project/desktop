@@ -164,7 +164,9 @@ impl Library {
 
 /// Whether a load of `uri` goes in the history and may be bookmarked.
 fn kept(uri: &str) -> bool {
-    ["https://", "http://", "file://"].iter().any(|s| uri.starts_with(s))
+    ["https://", "http://", "file://"]
+        .iter()
+        .any(|s| uri.starts_with(s))
 }
 
 fn now() -> u64 {

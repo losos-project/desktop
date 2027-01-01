@@ -68,7 +68,14 @@ impl Engine {
     /// Lets the pages of tab `id` ask for security keys, from the top frame
     /// only (danube-webauthn).
     fn offer_keys(content: &UserContentManager, id: TabId) {
-        content.add_script(&UserScript::new(danube_webauthn::PAGE_SCRIPT, Frames::Top, true, None, &[], &[]));
+        content.add_script(&UserScript::new(
+            danube_webauthn::PAGE_SCRIPT,
+            Frames::Top,
+            true,
+            None,
+            &[],
+            &[],
+        ));
         content.add_script(&UserScript::new(
             danube_webauthn::BRIDGE_SCRIPT,
             Frames::Top,
@@ -77,9 +84,13 @@ impl Engine {
             &[],
             &[],
         ));
-        content.register_message_handler(danube_webauthn::HANDLER, Some(danube_webauthn::WORLD), move |text, reply| {
-            security_key(id, &text, reply);
-        });
+        content.register_message_handler(
+            danube_webauthn::HANDLER,
+            Some(danube_webauthn::WORLD),
+            move |text, reply| {
+                security_key(id, &text, reply);
+            },
+        );
     }
 
     /// Tells the window, the history and the extensions how a load goes.
@@ -107,7 +118,9 @@ impl Engine {
                 // The page that asked for a key is going.
                 try_with(|e| e.stop_keys(id, None));
             }
-            if event == WEBKIT_LOAD_FINISHED && library.borrow_mut().visit(&page.uri(), &page.title()) {
+            if event == WEBKIT_LOAD_FINISHED
+                && library.borrow_mut().visit(&page.uri(), &page.title())
+            {
                 library_event(&library.borrow());
             }
             emit(Event::Changed(refresh(page, id)));
@@ -158,16 +171,27 @@ impl Engine {
         page.on_mouse_target_changed(|_, result| emit(Event::HoveredLink(result.link_uri())));
         let chooser = self.chooser.clone();
         page.on_run_file_chooser(move |_, request| {
-            chooser.try_borrow_mut().is_ok_and(|mut chooser| chooser.open(request))
+            chooser
+                .try_borrow_mut()
+                .is_ok_and(|mut chooser| chooser.open(request))
         });
         let notes = self.notifier.clone();
         let running = committed.clone();
         page.on_show_notification(move |page, notification| {
-            let Ok(mut notes) = notes.try_borrow_mut() else { return false };
+            let Ok(mut notes) = notes.try_borrow_mut() else {
+                return false;
+            };
             // The site that shows it is the one whose page runs, not one
             // that is only loading.
-            let Some(uri) = running.address(&page.uri()) else { return false };
-            notes.show_site(notification, id, &config::host(&uri), config::origin(&uri).as_deref());
+            let Some(uri) = running.address(&page.uri()) else {
+                return false;
+            };
+            notes.show_site(
+                notification,
+                id,
+                &config::host(&uri),
+                config::origin(&uri).as_deref(),
+            );
             true
         });
     }

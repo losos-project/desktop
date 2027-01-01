@@ -3,6 +3,8 @@
 
 use std::{fs, process::Command};
 
+use losos_words::t;
+
 use crate::{places::Places, system::System};
 
 /// The question on a card that waits for the person.
@@ -15,10 +17,11 @@ impl Licence {
             return Ok(());
         }
         let name = system.name();
-        let title = "This PC is not made by Apple";
-        let why = format!(
-            "Apple's licence allows {name} only on Apple's own devices, so running it here \
-             breaks that licence."
+        let title = t!("This PC is not made by Apple");
+        let why = t!(
+            "Apple's licence allows %{name} only on Apple's own devices, so running it here \
+             breaks that licence.",
+            name
         );
         let answer = Command::new("notify-send")
             .args([
@@ -26,8 +29,12 @@ impl Licence {
                 "--icon=computer",
                 "--expire-time=0",
             ])
-            .arg(format!("--action=yes=Set up {name} anyway"))
-            .args(["--action=no=Cancel", title, &why])
+            .arg(format!(
+                "--action=yes={}",
+                t!("Set up %{name} anyway", name)
+            ))
+            .arg(format!("--action=no={}", t!("Cancel")))
+            .args([title, &why])
             .output()
             .map_err(|error| format!("notify-send would not run: {error}"))?;
         if answer.stdout.trim_ascii() != b"yes" {
@@ -44,6 +51,9 @@ impl Licence {
     }
 
     fn declined(system: System) -> String {
-        format!("{} was not set up, as you chose.", system.name())
+        t!(
+            "%{name} was not set up, as you chose.",
+            name = system.name()
+        )
     }
 }

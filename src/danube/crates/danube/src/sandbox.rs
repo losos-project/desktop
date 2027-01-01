@@ -27,9 +27,10 @@ use danube_window::derisk;
 /// chooser then hands over chosen files through the document portal
 /// (danube-engine) rather than as paths outside the sandbox.
 pub(super) fn sandboxed(exe: &Path, home: &Path, shown: Option<&Path>) -> Result<ExitCode, Error> {
-    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(|| {
-            PathBuf::from(format!("/run/user/{}", nix::unistd::getuid()))
-        }, PathBuf::from);
+    let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(
+        || PathBuf::from(format!("/run/user/{}", nix::unistd::getuid())),
+        PathBuf::from,
+    );
     let instance = format!("danube-{}", std::process::id());
     let app_info = format!(
         "[Application]\nname={}\n\n[Instance]\ninstance-id={instance}\n\n[Context]\nshared=network;ipc;\n",
@@ -127,7 +128,8 @@ fn bus_proxy(runtime_dir: &Path, app_info: &str) -> Option<PathBuf> {
         "--talk=org.freedesktop.Notifications".into(),
         "--talk=org.a11y.Bus".into(),
     ];
-    let plan = danube_sandbox::browser::bus_proxy(runtime_dir, bus_dir.as_deref(), app_info, program);
+    let plan =
+        danube_sandbox::browser::bus_proxy(runtime_dir, bus_dir.as_deref(), app_info, program);
     // Its own thread waits on it for as long as Danube runs, and the
     // sandbox dies with that thread.
     let waiter = thread::spawn(move || match danube_sandbox::run(plan) {
@@ -169,7 +171,10 @@ fn documents(runtime_dir: &Path) -> Option<PathBuf> {
         &webkit::Var::Tuple(Vec::new()),
     );
     if let Err(error) = reply {
-        warn!(error, "no document portal; uploads cannot reach the sandbox");
+        warn!(
+            error,
+            "no document portal; uploads cannot reach the sandbox"
+        );
         return None;
     }
     Some(runtime_dir.join("doc/by-app").join(derisk::APP_ID)).filter(|dir| dir.is_dir())

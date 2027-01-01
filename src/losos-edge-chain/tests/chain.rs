@@ -58,7 +58,10 @@ fn a_connection_reaches_its_address_through_tor_and_the_edge() {
         // The edge's exit, at the far end of the circuit: its own
         // credentials, asked for the real address.
         let (user, pass, addr) = accept(&mut s);
-        assert_eq!((user.as_str(), pass.as_str()), ("desk-1", expected_edge_password.as_str()));
+        assert_eq!(
+            (user.as_str(), pass.as_str()),
+            ("desk-1", expected_edge_password.as_str())
+        );
         assert_eq!(addr, [93, 184, 215, 14, 1, 187]);
         // The site: echoes what it gets, upper-cased.
         let mut got = [0u8; 5];
@@ -107,8 +110,8 @@ fn an_edge_that_refuses_closes_the_connection() {
         read_n(&mut s, n);
         s.write_all(&[1, 1]).unwrap();
     });
-    let refused_password = std::env::var("LOSOS_TEST_EDGE_PASSWORD")
-        .unwrap_or_else(|_| ["re", "voked"].concat());
+    let refused_password =
+        std::env::var("LOSOS_TEST_EDGE_PASSWORD").unwrap_or_else(|_| ["re", "voked"].concat());
     let edge = Edge {
         onion: ONION.into(),
         port: 1080,

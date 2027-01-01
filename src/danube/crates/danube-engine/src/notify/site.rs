@@ -23,7 +23,11 @@ impl Notifier {
     ) {
         let (title, body) = (notification.title(), notification.body());
         if self.served == Some(false) || (self.bus.is_none() && !self.connect()) {
-            return emit(Event::Notice(if body.is_empty() { title } else { format!("{title}: {body}") }));
+            return emit(Event::Notice(if body.is_empty() {
+                title
+            } else {
+                format!("{title}: {body}")
+            }));
         }
         let Some(bus) = &self.bus else { return };
         let tag = notification.tag();
@@ -51,7 +55,9 @@ impl Notifier {
             on_closed.set(true);
             let Some(id) = on_shown.get() else { return };
             let Some(me) = me.upgrade() else { return };
-            let Ok(mut me) = me.try_borrow_mut() else { return };
+            let Ok(mut me) = me.try_borrow_mut() else {
+                return;
+            };
             if me.sites.remove(&id).is_some() {
                 me.close(id);
             }
@@ -61,12 +67,17 @@ impl Notifier {
         let origin = origin.map(str::to_owned);
         bus.call(SERVER, PATH, SERVER, "Notify", &args, move |reply| {
             let Some(me) = me.upgrade() else { return };
-            let Ok(mut me) = me.try_borrow_mut() else { return };
+            let Ok(mut me) = me.try_borrow_mut() else {
+                return;
+            };
             let id = match reply.as_deref() {
                 Ok([Arg::U32(id), ..]) => *id,
                 Ok(_) => return,
                 Err(error) => {
-                    warn!(error, "nothing shows notifications; a site's is shown as a toast");
+                    warn!(
+                        error,
+                        "nothing shows notifications; a site's is shown as a toast"
+                    );
                     me.served = Some(false);
                     return emit(Event::Notice(title));
                 }
@@ -132,7 +143,10 @@ fn site_args(replaces: u32, title: &str, body: &str, host: &str) -> Var {
         Var::Str(title.to_owned()),
         Var::Str(body),
         Var::Strings(vec!["default".into(), "Open".into()]),
-        Var::Dict(vec![("desktop-entry".into(), Var::Str("org.losos.Danube".into()))]),
+        Var::Dict(vec![(
+            "desktop-entry".into(),
+            Var::Str("org.losos.Danube".into()),
+        )]),
         Var::I32(-1),
     ])
 }
@@ -165,11 +179,15 @@ mod tests {
 
     #[test]
     fn site_notifications_say_which_site() {
-        let Var::Tuple(args) = site_args(0, "New message", "Hi", "chat.example") else { panic!() };
+        let Var::Tuple(args) = site_args(0, "New message", "Hi", "chat.example") else {
+            panic!()
+        };
         assert_eq!(args[3], Var::Str("New message".into()));
         assert_eq!(args[4], Var::Str("Hi\nchat.example".into()));
         assert_eq!(args[5], Var::Strings(vec!["default".into(), "Open".into()]));
-        let Var::Tuple(args) = site_args(5, "Ping", "", "chat.example") else { panic!() };
+        let Var::Tuple(args) = site_args(5, "Ping", "", "chat.example") else {
+            panic!()
+        };
         assert_eq!(args[1], Var::U32(5));
         assert_eq!(args[4], Var::Str("chat.example".into()));
     }

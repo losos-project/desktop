@@ -70,6 +70,7 @@ but the workspace at the root:
 | `derisk-desktop` | `.desktop` entries and app names and icons by app ID. |
 | `derisk-install` | The installer's backend protocol, locales and time zones, and the network. |
 | `derisk-scene` | The pictures behind the installer's and the setup's pages, in six looks. |
+| `derisk-words` | The text of derisk in the person's language, from the files in `locales/` ([Translations](translations.md)). |
 | `derisk-pwquality` | libpwquality, which first-boot setup and Settings check a new password with. |
 | `derisk-login` | The greetd login protocol, the lock screen's state and the polkit dialog's. |
 | `derisk-portal` | `xdg-desktop-portal-derisk`. |

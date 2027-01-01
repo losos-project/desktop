@@ -67,7 +67,11 @@ pub enum Event {
     Extensions(Vec<ExtensionInfo>),
     /// An extension's popup opened, `width` by `height` logical pixels,
     /// to be drawn over the page's top right corner.
-    PopupOpened { ext: String, width: i32, height: i32 },
+    PopupOpened {
+        ext: String,
+        width: i32,
+        height: i32,
+    },
     PopupFrame(Frame),
     PopupClosed,
     /// Open the find bar.

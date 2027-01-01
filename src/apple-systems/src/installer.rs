@@ -10,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use losos_words::t;
 use serde_json::{Value, json};
 
 use crate::{
@@ -36,7 +37,7 @@ impl Installer {
     /// Installs the app in the `.ipa` at `file`.
     pub fn install(&self, system: System, file: &Path) -> Result<(), String> {
         if !file.is_file() {
-            return Err(format!("{} is not a file", file.display()));
+            return Err(t!("%{file} is not a file", file = file.display()));
         }
         self.is_there(system)?;
         // The helper reads it from the system's own files, and removes it.
@@ -69,14 +70,14 @@ impl Installer {
     fn is_there(&self, system: System) -> Result<(), String> {
         let name = system.name();
         if !system.has_installer() {
-            return Err(format!("{name} has no installer of its own"));
+            return Err(t!("%{name} has no installer of its own", name));
         }
         // The helper comes some time after the screen.
         let since = Instant::now();
         while UnixStream::connect(&self.socket).is_err() {
             let is_on = Unit::System.state(system) == State::Active;
             if !is_on || since.elapsed() > Duration::from_mins(5) {
-                return Err(format!("{name} is not running"));
+                return Err(t!("%{name} is not running", name));
             }
             thread::sleep(Duration::from_secs(1));
         }

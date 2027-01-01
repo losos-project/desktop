@@ -18,7 +18,9 @@ impl<'a> Pattern<'a> {
     /// `pattern` as one pattern a scheme: `*` stands for `http` and `https`,
     /// and `<all_urls>` has `file` too. None when it names other pages.
     pub(super) fn pages(pattern: &'a str) -> Vec<Self> {
-        let Some((scheme, host, path)) = split_pattern(pattern) else { return Vec::new() };
+        let Some((scheme, host, path)) = split_pattern(pattern) else {
+            return Vec::new();
+        };
         let schemes: &[&str] = match scheme {
             _ if pattern == "<all_urls>" => &["http", "https", "file"],
             "*" => &["http", "https"],
@@ -29,7 +31,11 @@ impl<'a> Pattern<'a> {
         };
         (schemes.iter())
             .map(|&scheme| {
-                let host = if scheme == "file" { String::new() } else { without_port(host).to_ascii_lowercase() };
+                let host = if scheme == "file" {
+                    String::new()
+                } else {
+                    without_port(host).to_ascii_lowercase()
+                };
                 Self { scheme, host, path }
             })
             .collect()
@@ -89,7 +95,9 @@ mod tests {
             ("file:///home/*", "<all_urls>", true),
         ] {
             let outer = Pattern::pages(outer);
-            let found = Pattern::pages(inner).iter().all(|p| outer.iter().any(|o| p.is_inside(o)));
+            let found = Pattern::pages(inner)
+                .iter()
+                .all(|p| outer.iter().any(|o| p.is_inside(o)));
             assert_eq!(found, inside, "{inner}");
         }
     }
@@ -97,9 +105,22 @@ mod tests {
     #[test]
     fn only_pages_are_named() {
         let webkit = |p: &str| Pattern::for_webkit(&[p.to_owned()]);
-        assert_eq!(webkit("<all_urls>"), ["http://*/*", "https://*/*", "file:///*"]);
-        assert_eq!(webkit("*://*.a.example:8080/x*"), ["http://*.a.example/x*", "https://*.a.example/x*"]);
-        for none in ["chrome-extension://abc/*", "chrome-extension://*/*", "data:x", "tabs", "*", "://a/"] {
+        assert_eq!(
+            webkit("<all_urls>"),
+            ["http://*/*", "https://*/*", "file:///*"]
+        );
+        assert_eq!(
+            webkit("*://*.a.example:8080/x*"),
+            ["http://*.a.example/x*", "https://*.a.example/x*"]
+        );
+        for none in [
+            "chrome-extension://abc/*",
+            "chrome-extension://*/*",
+            "data:x",
+            "tabs",
+            "*",
+            "://a/",
+        ] {
             assert!(webkit(none).is_empty(), "{none}");
         }
     }

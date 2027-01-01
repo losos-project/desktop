@@ -19,8 +19,21 @@ pub struct Card {
 /// `Notify`'s arguments for `card`, replacing notification `replaces`.
 pub(super) fn notify_args(replaces: u32, card: &Card) -> Var {
     let mut hints = vec![
-        ("desktop-entry".to_owned(), Var::Str("org.losos.Danube".into())),
-        ("category".to_owned(), Var::Str(if card.running { "transfer" } else { "transfer.complete" }.into())),
+        (
+            "desktop-entry".to_owned(),
+            Var::Str("org.losos.Danube".into()),
+        ),
+        (
+            "category".to_owned(),
+            Var::Str(
+                if card.running {
+                    "transfer"
+                } else {
+                    "transfer.complete"
+                }
+                .into(),
+            ),
+        ),
     ];
     if let Some(value) = card.progress {
         hints.push(("value".into(), Var::I32(value.into())));
@@ -72,16 +85,27 @@ mod tests {
             progress: Some(40),
             running: true,
         };
-        let Var::Tuple(args) = notify_args(7, &card) else { panic!() };
+        let Var::Tuple(args) = notify_args(7, &card) else {
+            panic!()
+        };
         assert_eq!(args[1], Var::U32(7));
-        assert_eq!(args[5], Var::Strings(vec!["cancel".into(), "Cancel".into()]));
+        assert_eq!(
+            args[5],
+            Var::Strings(vec!["cancel".into(), "Cancel".into()])
+        );
         assert_eq!(args[7], Var::I32(0));
         let Var::Dict(hints) = &args[6] else { panic!() };
         assert!(hints.contains(&("value".into(), Var::I32(40))));
         assert!(hints.contains(&("resident".into(), Var::Bool(true))));
 
-        let done = Card { running: false, progress: None, ..card };
-        let Var::Tuple(args) = notify_args(7, &done) else { panic!() };
+        let done = Card {
+            running: false,
+            progress: None,
+            ..card
+        };
+        let Var::Tuple(args) = notify_args(7, &done) else {
+            panic!()
+        };
         assert_eq!(args[5], Var::Strings(Vec::new()));
         assert_eq!(args[7], Var::I32(-1));
     }
