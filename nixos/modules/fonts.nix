@@ -4,6 +4,8 @@
 { lib, pkgs, ... }:
 
 let
+  noto = pkgs.callPackage ../pkgs/noto-fonts { };
+
   # Chinese, Japanese and Korean. The regular and bold files alone: the seven
   # files of all weights take 130 MB.
   cjk = pkgs.runCommand "noto-sans-cjk-regular-bold" { } ''
@@ -63,7 +65,7 @@ in
     pkgs.inter
     pkgs.nerd-fonts.hack
     pkgs.nerd-fonts.symbols-only
-    pkgs.noto-fonts
+    noto
     pkgs.noto-fonts-color-emoji
     cells
     cjk
