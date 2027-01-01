@@ -69,7 +69,7 @@ Hindi, and the emoji (`nixos/modules/fonts.nix`).
 Animations play at full length for your first two hours at the desktop, then
 speed up over a few days until they run four times faster. They never
 disappear. derisk counts the time in `~/.local/state/derisk/familiarity`.
-**Settings › Appearance › Familiar motion** turns this off or restarts the
+**Settings › Appearance › Animations** turns this off or restarts the
 count, and **Reduce motion** still swaps motion for cross-fades.
 
 ## What this repository writes itself

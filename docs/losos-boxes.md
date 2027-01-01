@@ -20,7 +20,7 @@ and stops watching. On later boots, if the machine remembers a box reachable
 through its edge, it starts without waiting for LAN discovery. An unpaired
 machine still waits for a box on the network. A machine you stop stays stopped
 until the next boot, and you can start it from the Machines app at any time
-(turn on **Show virtual machines** under System in Settings to see it). If you
+(turn on **Settings › System › Virtual machines › Show them** to see it). If you
 remove it, the computer won't recreate it. Recreate it in the Machines app from
 the **losos-boxes** template, or with:
 

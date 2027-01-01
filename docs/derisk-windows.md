@@ -10,7 +10,7 @@ By default (`machines.show = false`) the machines are hidden: the palette offers
 only the OS's own machines' apps by name, and there is no Machines app, no
 overview card and no top-bar dot.
 
-With `machines.show = true` (Settings, System, "Show virtual machines") the
+With `machines.show = true` (Settings, System, Virtual machines, "Show them") the
 palette offers "Start web", "Shut down work" and each running machine's apps
 ("Foot in work", `plugins/palette/machines`), and the overview gets a Machines
 card.
