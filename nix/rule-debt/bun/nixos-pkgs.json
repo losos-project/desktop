@@ -1,0 +1,14 @@
+{
+  "nixos/pkgs/derisk.nix": {
+    "em-dash": 2
+  },
+  "nixos/pkgs/derisk/rten-gemm.nix": {
+    "em-dash": 1
+  },
+  "nixos/pkgs/sources.nix": {
+    "em-dash": 2
+  },
+  "nixos/pkgs/x2mcsapi.nix": {
+    "em-dash": 2
+  }
+}

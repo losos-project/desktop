@@ -1,0 +1,8 @@
+{
+  ".github/workflows/ci-autofix.yml": {
+    "em-dash": 2
+  },
+  ".github/workflows/opencode-autofix.yml": {
+    "em-dash": 2
+  }
+}

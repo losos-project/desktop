@@ -1,0 +1,5 @@
+{
+  "proxy/serve.ts": {
+    "node-api": 4
+  }
+}

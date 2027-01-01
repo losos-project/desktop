@@ -1,0 +1,20 @@
+{
+  "proxy/lib/env.ts": {
+    "node-api": 5
+  },
+  "proxy/lib/listener.ts": {
+    "node-api": 4
+  },
+  "proxy/lib/ping.ts": {
+    "node-api": 5
+  },
+  "proxy/lib/signer.ts": {
+    "node-api": 2
+  },
+  "proxy/lib/sketch.ts": {
+    "node-api": 2
+  },
+  "proxy/lib/store.ts": {
+    "node-api": 1
+  }
+}
