@@ -132,6 +132,11 @@ in
   environment.localBinInPath = true;
   programs.nix-ld.enable = true;
 
+  # The icons of the files in a project, and the MIME types that say which
+  # file has which. The minimal profile (service.nix) leaves both out.
+  xdg.icons.enable = true;
+  xdg.mime.enable = true;
+
   environment.systemPackages = [
     pkgs.xdg-desktop-portal
     pkgs.derisk.agent
@@ -146,6 +151,7 @@ in
     # socat, which carries its network through the sandbox's proxy.
     pkgs.bubblewrap
     pkgs.socat
+    pkgs.papirus-icon-theme
     pkgs.adwaita-icon-theme
     (lib.hiPrio xdgOpen)
   ]
