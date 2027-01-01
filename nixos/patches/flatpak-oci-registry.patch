@@ -1,0 +1,23 @@
+--- a/system-helper/flatpak-system-helper.c
++++ b/system-helper/flatpak-system-helper.c
+@@ -500,6 +500,7 @@
+       g_autoptr(FlatpakImageSource) system_image_source = NULL;
+       g_autoptr(GVariant) metadata = NULL;
+       const char *sigcheck_repository = NULL;
++      g_autoptr(GVariant) summary_extensions = NULL;
+       g_autofree char *sigcheck_registry_uri = NULL;
+ 
+       if (!ostree_repo_remote_get_url (flatpak_dir_get_repo (system),
+@@ -567,7 +568,11 @@
+           return G_DBUS_METHOD_INVOCATION_HANDLED;
+         }
+ 
+-      if (!ostree_repo_remote_get_url (flatpak_dir_get_repo (system), arg_origin, &sigcheck_registry_uri, NULL))
++      /* The registry that the index names, which can be another host than the
++       * index itself. The identity in a signature is the image's.
++       */
++      summary_extensions = g_variant_get_child_value (state->summary, 1);
++      if (!g_variant_lookup (summary_extensions, "xa.oci-registry-uri", "s", &sigcheck_registry_uri))
+         {
+           g_dbus_method_invocation_return_error (invocation, G_DBUS_ERROR, G_DBUS_ERROR_FAILED,
+                                                  "Can't get the OCI registry URI");
