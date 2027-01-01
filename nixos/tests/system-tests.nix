@@ -49,6 +49,9 @@ in
   phones = run ./phones.nix;
   # An idle PC locks, but suspends only after a guest's setup.
   stay-awake = run ./stay-awake.nix;
+  # derisk starts from its Flatpak, and from the image's copy when that is
+  # missing, older or broken (derisk-from-flatpak.nix).
+  derisk-from-flatpak = run ./derisk-from-flatpak.nix;
   # derisk's picker of an area opens without a graphics card.
   portal-picker = run ./portal-picker.nix;
   # Enhanced Assistance in a derisk session: typed and spoken requests, Stop in
