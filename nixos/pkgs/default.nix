@@ -50,6 +50,8 @@ in
   losos-router = callWithMold ./losos-router.nix { };
   # Counts a computer whose person asked for it (docs/pings.md).
   losos-ping = callWithMold ./losos-ping.nix { };
+  # Starts derisk from its Flatpak (docs/derisk-from-flatpak.md).
+  losos-derisk = callWithMold ./losos-derisk.nix { };
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };

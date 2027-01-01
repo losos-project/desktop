@@ -76,6 +76,10 @@ whenever there is no Wayland or X11 session to nest in (`MCSAPI_BACKEND=kms` or
     derisk greeter -- derisk session --execute
 ```
 
+On LosOS the greeter, the session and its lock screen start [from derisk's
+Flatpak](derisk-from-flatpak.md) where that works, and the display manager from
+the image.
+
 It needs a `derisk-greeter` system user and the two PAM services in
 `crates/derisk/data/pam.d`.
 
