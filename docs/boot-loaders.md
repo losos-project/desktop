@@ -119,7 +119,7 @@ ESP
   EFI/Linux/losos-desktop_<v>.efi     the UKI, version <v>
   EFI/Linux/losos-desktop_<v>.linux   its kernel
   EFI/Linux/losos-desktop_<v>.initrd  its initrd
-  EFI/Linux/losos-desktop_<v>.cmdline its command line, one line (for a BIOS)
+  EFI/Linux/losos-desktop_<v>.cmdline its command line (for a BIOS), and schizo mode's
 ```
 
 Limine's EFI program sits under the name `grub<arch>.efi`, because that is
@@ -224,10 +224,18 @@ An uncounted UKI has an empty try field in
 the scan. The fields are separated with `|`, because a tab would drop that
 empty field and the entry's path would name the wrong file.
 
+While [schizo mode](schizo-mode.md#the-kernel) is on, each version has two
+entries. The first starts the kernel with schizo mode's settings, and the
+second, "(standard kernel settings)", without them. On UEFI the first has the
+line `cmdline: @1`, which makes systemd-stub take the UKI's second command line.
+On a BIOS it has the longer command line itself. The second line of the
+version's `.cmdline` file says what both need, so a version without that line
+keeps its one entry.
+
 The menu's editor is on (`editor_enabled: yes`). `E` opens the highlighted
 entry's lines, `protocol`, `path` and, on a BIOS entry, `cmdline`, and
 F10 or Ctrl+X starts the edited entry for that one boot. A UEFI entry has no
-command line of its own: it starts the UKI with the one built into it. With
+command line of its own: it starts the UKI with one that is built into it. With
 [Secure Boot](secure-boot.md#while-secure-boot-is-on) on, Limine keeps the
 editor off and starts EFI programs only.
 

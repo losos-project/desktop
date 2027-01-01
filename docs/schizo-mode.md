@@ -10,13 +10,14 @@ or from a terminal:
 ```sh
 losos-schizo on       # or off; the person at the screen is not asked
 losos-schizo          # prints on or off
-losos-schizo status   # mode=, gateway= and tor= lines
+losos-schizo status   # mode=, gateway=, tor=, edge= and kernel= lines
 ```
 
 The setting is the file `/var/lib/losos/schizo`, so it survives restarts and
 updates. The host side is `nixos/modules/schizo.nix`, with the kill switch,
 the route and the command in `schizo-kill-switch.nix`, `schizo-network.nix` and
-`schizo-command.nix` beside it. The gateway is `nixos/guest/tor-gateway.nix`.
+`schizo-command.nix` beside it, and the kernel's settings in
+`schizo-kernel.nix`. The gateway is `nixos/guest/tor-gateway.nix`.
 
 > [!WARNING]
 > Schizo mode hides where your connections come from. It doesn't make a browser
@@ -46,6 +47,50 @@ the route and the command in `schizo-kill-switch.nix`, `schizo-network.nix` and
 UDP other than DNS, and all IPv6, can't go through Tor, so they are dropped.
 The local network is out of reach too: printers, shares, other computers and
 LosOS boxes found over mDNS. The clock isn't set over NTP while the mode is on.
+
+## The kernel
+
+Schizo mode also starts the PC's kernel with stricter settings. A kernel takes
+them only as it starts, so they apply from the next start after you turn the
+mode on, and until the next start after you turn it off. Schizo mode restarts
+the PC every four hours, so they apply after four hours at the latest.
+`losos-schizo status` prints `kernel=active` once they do, and `kernel=restart`
+while a restart is still needed.
+
+| Setting | What it does | What you may notice |
+| --- | --- | --- |
+| `efi=disable_early_pci_dma` | Until the kernel has set the IOMMU up, no device behind a PCI bridge can read or write memory. | Some PCs do not start, see below. |
+| `lockdown=confidentiality` | Not even root can read the kernel's memory or change the running kernel. | CPU undervolting on an Intel CPU is refused ([Battery](battery.md)), and so are kernel tracing and profiling. |
+| `mitigations=auto,nosmt` | Turns hyper-threading off on a CPU with a flaw that needs it off. | Programs that use many threads are slower on such a CPU. |
+| `slab_nomerge`, `page_alloc.shuffle=1`, `init_on_alloc=1`, `randomize_kstack_offset=on` | Make a bug in the kernel's memory handling harder to use. | |
+| `proc_mem.force_override=ptrace` | Only a debugger can write to another program's protected memory. | |
+| `vsyscall=none` | Removes code that sits at the same address in every program. | Programs built for very old systems may crash. |
+| `debugfs=off` | Removes the kernel's debugging files. | |
+| `random.trust_cpu=off`, `random.trust_bootloader=off` | The kernel collects its own randomness before it relies on any. | |
+
+Most of them are [Kicksecure](#service-machines)'s, from the same list the
+gateway uses. 32-bit programs still run, because Steam needs them.
+
+Each UKI carries two command lines under one signature, the normal one and
+this one (`nixos/modules/uki.nix`), so this works with [Secure
+Boot](secure-boot.md) on. `losos-limine-menu` writes the boot menu for the one
+the mode asks for. A version from before these settings starts as it always
+did.
+
+### If the PC does not start
+
+The kernel's help warns that `efi=disable_early_pci_dma` fails on some
+hardware. Such a PC stops right after the boot menu, before it asks for the
+disk password. Turn it off and on, and choose the entry that ends in "(standard
+kernel settings)". Schizo mode's network side is still on in that start. The
+menu does not remember the choice, so you have to make it at every start,
+or turn the mode off.
+
+### What the disk shows
+
+The boot menu has to be readable before the disk is unlocked. So somebody who
+has the disk, and not its password, can see in `limine.conf` that schizo mode
+is on.
 
 ## The gateway
 
@@ -207,6 +252,10 @@ pointed at that authority with an `%include`. The test checks that:
 - With the gateway stopped, nothing gets out.
 - The mode survives a restart, with the kill switch up before NetworkManager.
 - Turned off, everything is back as it was.
+
+`secure-boot` starts the signed UKI with schizo mode's kernel settings and
+checks that the kernel has each of them. `limine-menu` checks the menu with the
+mode on and off.
 
 That test runs without the network machine. `schizo-hold` checks that the
 network machine is told the mode before it starts and for as long as the mode

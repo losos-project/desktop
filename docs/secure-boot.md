@@ -221,8 +221,10 @@ nix run .#losos-desktop-sign -- verify --cert nixos/keys/secure-boot.crt ./losos
 > signed with a new key, and every PC has to enroll that one.
 ## While Secure Boot is on
 
-- systemd-stub uses only the command line built into the UKI, and ignores
-  any it is given.
+- systemd-stub uses only a command line built into the UKI, and ignores
+  any it is given. The UKI has two under its one signature, and the menu chooses
+  between them by number: the normal one and [schizo
+  mode](schizo-mode.md#the-kernel)'s.
 - The kernel's lockdown and module signing are as
   [kernel hardening](kernel-hardening.md) describes, on every boot: each one
   carries the command line built into the UKI, or on a BIOS the one cut from

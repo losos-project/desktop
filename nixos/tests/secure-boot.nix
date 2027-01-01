@@ -138,6 +138,9 @@ in
           machine.wait_for_unit("multi-user.target")
           machine.succeed("journalctl -k -b | grep -q 'Secure boot enabled'")
 
+    ''
+    + import ./boot/schizo-kernel.nix { inherit nodes; }
+    + ''
       with subtest("Limine refuses a kernel nobody signed, whatever limine.conf says"):
           # Each writes the menu when it starts; let them finish first.
           for unit in ["losos-limine-update", "losos-limine-menu"]:
