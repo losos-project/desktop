@@ -488,6 +488,22 @@ agent; if the first-boot build is still going, a notification says Danube
 could not start because the guest agent did not answer. Open it again once
 the build has finished.
 
+The packages come from Arch, so the script waits until there is a network. If
+the machine is turned off before the script is through, it runs again at the
+next boot. Another `instance-id` in `danube-machine-cd.nix` has machines that
+were set up already do it once more, which is how they get a repaired Danube.
+
+#### The handbook
+
+The CD also has this documentation (`nixos/pkgs/danube-handbook.nix`), always
+that of the LosOS that runs, because an update brings its own CD. The
+**handbook** entry (`nixos/modules/handbook.nix`) starts the machine and sends
+`nixos/guest/losos-handbook.sh` to the guest agent. That script copies the
+pages from the CD to `/usr/local/share/doc/losos-handbook`, unless the same
+ones are there, and opens them with `losos-guest-run`. The pages and their entry
+have a folder of their own, so the search lists the handbook once. None of this
+needs a network.
+
 ## Peripherals
 
 USB controllers, Bluetooth radios and the devices plugged into them don't

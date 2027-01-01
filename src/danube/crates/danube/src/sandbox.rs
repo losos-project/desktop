@@ -2,18 +2,20 @@
 //! there: the filtered session bus, the security keys and the document
 //! portal.
 
+mod service;
+
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
 use std::time::Duration;
 
-use tracing::warn;
+use tracing::{debug, warn};
 
 use crate::{Error, ADBLOCK_STATE};
 use danube_webauthn as webauthn;
-use danube_webkit as webkit;
 use danube_window::derisk;
+use service::Service;
 
 /// Runs Danube again inside its sandbox, with a filtered session bus, the
 /// files chosen for uploads, and `shown` (a background page's folder)
@@ -55,6 +57,11 @@ pub(super) fn sandboxed(exe: &Path, home: &Path, shown: Option<&Path>) -> Result
         .ok();
     let bus = bus_proxy(&runtime_dir, &app_info);
     let keys = security_keys(&runtime_dir);
+    // WebKit asks for its address and hands its socket on to each page's
+    // sandbox, so the socket has to be in this sandbox from the start.
+    if let Err(error) = Service::Accessibility.start() {
+        debug!(error, "no accessibility bus");
+    }
     let mut program = vec![exe.to_string_lossy().into_owned()];
     program.extend(std::env::args().skip(1));
     let session = danube_sandbox::browser::Session {
@@ -158,18 +165,10 @@ fn on_path(name: &str) -> Option<PathBuf> {
         .and_then(|path| std::fs::canonicalize(path).ok())
 }
 
-/// Starts the document portal, which D-Bus starts on its first call, and
-/// returns its view for Danube: what the file chooser shares with it.
+/// Starts the document portal and returns its view for Danube: what the file
+/// chooser shares with it.
 fn documents(runtime_dir: &Path) -> Option<PathBuf> {
-    let bus = webkit::Bus::session().ok()?;
-    let reply = bus.call_sync(
-        "org.freedesktop.portal.Documents",
-        "/org/freedesktop/portal/documents",
-        "org.freedesktop.portal.Documents",
-        "GetMountPoint",
-        &webkit::Var::Tuple(Vec::new()),
-    );
-    if let Err(error) = reply {
+    if let Err(error) = Service::Documents.start() {
         warn!(error, "no document portal; uploads cannot reach the sandbox");
         return None;
     }

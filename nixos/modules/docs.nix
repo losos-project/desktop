@@ -24,6 +24,9 @@ in
 {
   environment.systemPackages = [ pkgs.losos-docs ];
   environment.pathsToLink = [ "/share/doc/losos" ];
+  # A browser from the Store is handed the one page, and would find neither the
+  # text nor the pictures that are beside it.
+  losos.flatpakReads = [ "${pkgs.losos-docs}/share/doc/losos" ];
   environment.sessionVariables = {
     MCSAPI_DOCS_DIR = "/run/current-system/sw/share/doc/losos";
   }

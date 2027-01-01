@@ -3,9 +3,9 @@
 use std::path::Path;
 
 use super::{s, syscall_denylist};
-use crate::{Op, Plan, Unshare};
+use crate::{Access, Op, Plan, Unshare};
 
-/// The sandbox xdg-dbus-proxy runs in: the Nix store to run from, the
+/// The sandbox xdg-dbus-proxy runs in: the system's programs, the
 /// runtime directory (the session bus and the proxy's own socket) and
 /// `bus_dir` when the bus is elsewhere, and `/.flatpak-info` saying
 /// `app_info`, which the portals read through the proxy's process to know
@@ -26,15 +26,8 @@ pub fn bus_proxy(
         program,
         ..Plan::default()
     };
-    for path in ["/nix/store", "/etc"] {
-        plan.ops.push(Op::Bind {
-            src: path.into(),
-            dest: path.into(),
-            ro: true,
-            dev: false,
-            optional: true,
-        });
-    }
+    plan.show_programs();
+    plan.bind(Path::new("/etc"), Access::Read, true);
     plan.ops.push(Op::Dev("/dev".into()));
     for dir in std::iter::once(runtime_dir).chain(bus_dir.filter(|d| !d.starts_with(runtime_dir))) {
         plan.ops.push(Op::Bind {
