@@ -40,9 +40,6 @@ rustPlatform.buildRustPackage (
   build
   // {
     pname = "derisk";
-    # New-user fixes against the pinned derisk (machine start-up, palette
-    # ties). cargoHash is unchanged: Cargo.lock is not touched.
-    patches = [ ../../patches/derisk-new-user.patch ];
 
     # derisk and its portal backend, xdg-desktop-portal-derisk. `host` is the
     # compositor; without it the binary has only the headless commands. It is
