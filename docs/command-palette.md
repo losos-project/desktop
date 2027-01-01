@@ -6,25 +6,31 @@ everything. Type to search, in a single ranked list:
 - **Apps** from their `.desktop` files: every installed application (XDG data
   dirs, user files first, `Hidden`/`NoDisplay`/`OnlyShowIn` respected) and the
   core apps, plus suggestions learned from your habits.
-- **App actions** from each `.desktop` file's `[Desktop Action]` groups, such as
+- **Actions** of apps, from each `.desktop` file's `[Desktop Action]` groups, such as
   Firefox's "New Private Window". The core apps ship their own `.desktop` files
   (`crates/derisk-apps/data`), so "Appearance" opens Settings on that page and
   "Downloads" opens Files there. From a terminal:
   `derisk launch org.derisk.settings --action power`.
-- **Groups** that open like a submenu, so that no kind of row fills the list.
-  Each of these is one row: the core apps (`System apps ›`), the apps of another
-  system (`Windows ›`, 43 apps), a virtual machine with its apps while Settings
-  shows the machines (`work ›`), an app's actions (`Settings ›`, 18 actions),
-  what the focused window does (`Window ›`) and what the desktop does, such as
-  Lock Screen and Restart (`System actions ›`). Enter, a click or → opens a
-  group and searches in it alone; Backspace on an empty field, ← or the group's
-  name goes back. An entry called exactly what you typed, the only one of its
-  group that begins with it and one you picked before are listed directly, and
-  so are up to three of the desktop's own. After `>` the desktop's commands are
-  listed one by one.
+- **Groups** that open in place, so that no kind of row fills the list. Each of
+  these is one row with the number of rows it has: the core apps (`Built in`),
+  the apps of another system (`Windows`), a virtual machine with its apps while
+  Settings shows the machines (`work`), an app's actions (`Settings`), what the
+  focused window does (`Focused`) and what the desktop does, such as Lock Screen
+  and Restart (`Desktop`). All of them are folded when the palette opens. Enter,
+  a click or → lists a group's rows under it, set in, and Enter, a click or ←
+  folds it again; ← does so from any of its rows. Typed text still finds the
+  rows of a folded group: an entry called exactly what you typed, the only one
+  of its group that begins with it and one you picked before are listed
+  directly, and so are up to three of the desktop's own. After `>` the desktop's
+  commands are listed one by one.
 - **Windows** on every workspace; choosing one switches there and focuses it.
-- **App commands**: every item in the focused app's global menus
-  (`register_menu`), so an app that has menus has palette commands too.
+- **Menus**: every item in the focused app's global menus
+  (`register_menu`), so an app that has menus has palette commands too. Type the
+  name of any open app, and its group (`Files`) has everything the top
+  bar shows for it, the Window menu included, and the app's own actions after
+  that. Picking an item goes to the app's window first, the one used last when it
+  has several. An app that is not running has sent no menus, so its group has only
+  its own actions.
 - **Commands**: window management (snap, maximize, float, tile, close),
   overview, layouts, focus, workspaces and moving the window between them.
 - **System actions**: lock, suspend, hibernate, log out, reboot, power off
