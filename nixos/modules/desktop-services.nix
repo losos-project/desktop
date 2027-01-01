@@ -1,6 +1,6 @@
 # The system services a derisk session and its apps use: Bluetooth, power,
 # sound, drives, the keyring, portals, oomd, firmware updates and Mesa.
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
   # What GNOME's module used to switch on, kept where something in the session
@@ -57,7 +57,7 @@
   environment.etc."xdg/xdg-desktop-portal-wlr/derisk".text = ''
     [screencast]
     chooser_type=dmenu
-    chooser_cmd=${pkgs.derisk}/bin/derisk choose
+    chooser_cmd=${config.losos.desktop.deriskRun} derisk choose
   '';
   # Let systemd-oomd act on a desktop session before the kernel OOM killer
   # does. oomd watches cgroup pressure and kills the worst-behaved application
