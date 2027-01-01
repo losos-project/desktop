@@ -60,6 +60,18 @@ test("files, dates and a person's commits stay", () => {
   expect(git(["rev-parse", `${now}^`])).toBe(at.person);
 });
 
+test("nothing of a signature stays in the header", () => {
+  const signature = "gpgsig -----BEGIN PGP SIGNATURE-----\n \n abc\n -----END PGP SIGNATURE-----\n ";
+  const [header, message] = git(["cat-file", "commit", at.agent]).split(/\n\n(.*)/s);
+  const signed = Bun.spawnSync(["git", "-C", folder, "hash-object", "-t", "commit", "-w", "--stdin"], {
+    stdin: Buffer.from(`${header}\n${signature}\n\n${message}\n`),
+  });
+  git(["update-ref", "refs/heads/signed", signed.stdout.toString().trim()]);
+  const now = scrub().get("refs/heads/signed") ?? "";
+  git(["update-ref", "-d", "refs/heads/signed"]);
+  expect(now).toBe(moved.get("refs/heads/main") ?? "");
+});
+
 test("a branch on main's commits moves with them, and one with its own alone does not", () => {
   const now = moved.get("refs/heads/on-main") ?? "";
   expect(git(["rev-parse", `${now}^`])).toBe(moved.get("refs/heads/main") ?? "");
