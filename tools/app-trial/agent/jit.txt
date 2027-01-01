@@ -1,0 +1,7 @@
+All of them open when they may make machine code while they run, which LosOS
+refuses to apps other than browsers, Java and Electron (docs/jit.md). You may
+only add files to nixos/flatpak-exceptions/flathub/. An app that can't do
+without gets `features=jit;` under `[Context]`, with a comment that names its
+engine. Add it only where you know of such an engine in the app or its output
+shows one. Prefer a setting under `[Environment]` that has the engine
+interpret, if there is one and the app stays fast enough to use.

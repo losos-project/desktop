@@ -52,6 +52,8 @@ pub struct Permissions {
     location: PathBuf,
     /// What was changed of them by hand ([`Overrides`]).
     changes: Vec<Self>,
+    /// What LosOS changes for this app alone (`nixos/flatpak-exceptions`).
+    exception: Option<Box<Self>>,
 }
 
 impl Permissions {
@@ -60,13 +62,16 @@ impl Permissions {
     pub fn of(tools: &Tools, person: &Person, app: &AppId) -> Result<Self> {
         let asked = [
             "info",
+            "--show-origin",
             "--show-location",
             "--show-permissions",
             app.as_str(),
         ];
         let said = tools.output(Tool::Flatpak, &asked)?;
-        let (location, text) = said.split_once('\n').unwrap_or_default();
-        Ok(Self::new(text, Overrides::of(person).about(app)).at(location))
+        let (installed, text) = said.split_once('\n').unwrap_or_default();
+        let (remote, location) = installed.split_once(' ').unwrap_or_default();
+        let permissions = Self::new(text, Overrides::of(person).about(app)).at(location);
+        Ok(permissions.with(Overrides::exception(remote, app)))
     }
 
     pub(crate) fn new(text: impl Into<String>, changes: Vec<Self>) -> Self {
@@ -74,6 +79,7 @@ impl Permissions {
             text: text.into(),
             location: PathBuf::new(),
             changes,
+            exception: None,
         }
     }
 
@@ -81,6 +87,14 @@ impl Permissions {
     pub(crate) fn at(self, location: impl Into<PathBuf>) -> Self {
         Self {
             location: location.into(),
+            ..self
+        }
+    }
+
+    /// The same, with what LosOS changes for the app.
+    pub(crate) fn with(self, exception: Option<Self>) -> Self {
+        Self {
+            exception: exception.map(Box::new),
             ..self
         }
     }
@@ -113,6 +127,12 @@ impl Permissions {
     /// Whether `item` was added to `key` by hand, for this app or for all.
     pub fn changed(&self, key: &str, item: &str) -> bool {
         self.changes.iter().any(|change| change.lists(key, item))
+    }
+
+    /// Whether LosOS adds `item` to `key` for this app.
+    pub fn excepted(&self, key: &str, item: &str) -> bool {
+        let exception = self.exception.as_deref();
+        exception.is_some_and(|exception| exception.lists(key, item))
     }
 
     /// Whether a service was allowed by hand, on the bus that `group` is for.

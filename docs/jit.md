@@ -28,7 +28,7 @@ The image's Flatpak refuses it to every app that `flatpak run` does not pass
 `--allow=jit` for (`nixos/patches/flatpak-jit.patch`,
 `nixos/patches/petronell-carnuntum/no-jit.patch`). The
 [launcher](flatpak-apps.md) decides that for each app at each start, by what is
-in the app and never by its name (`src/losos-app-machine/src/jit.rs`):
+in the app (`src/losos-app-machine/src/jit.rs`), and for other apps by a list:
 
 | May | How the launcher knows |
 | --- | --- |
@@ -36,6 +36,12 @@ in the app and never by its name (`src/losos-app-machine/src/jit.rs`):
 | Java | it brings `libjvm.so` |
 | Electron, and others made of Chromium's code | it brings Chromium's prepared JavaScript, `v8_context_snapshot.bin` or `snapshot_blob.bin` |
 | Apps made of Firefox's code, such as Thunderbird | they bring `libxul.so` |
+| Apps that were found to need it | a file in `nixos/flatpak-exceptions` says so |
+
+CI finds those. It opens the most popular apps, and the ones that fail again
+without the block. A coding agent says of emulators and of apps with .NET, Mono or Wine whether
+they need it ([how](app-trial.md#fixing-what-it-finds)). It proposes each file
+in a pull request, and a person merges it.
 
 LibreOffice brings Java for its databases, and so may too. Apps with Qt's
 WebEngine bring Chromium's files as well, but can do without, and may not.
@@ -63,7 +69,8 @@ Most engines run without, only slower, and the launcher and the
 | OpenGL without a graphics card | Mesa's softpipe draws, at about a sixth of llvmpipe's speed |
 | Vulkan without a graphics card | there is none |
 
-These do not start without it, or not fully. Switch it on for them:
+These do not start without it, or not fully. Switch it on for one that has no
+exception yet:
 
 - .NET and Mono.
 - Wine and Proton, such as in Bottles and Lutris, and Steam.
