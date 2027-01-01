@@ -28,20 +28,20 @@ Arcade, Strategy and Emulators.
 
 An app's page names its developer, with a check mark beside the name when the
 remote has verified them, and shows the app's categories as labels. Below its
-screenshots, About has the first paragraph of the description, and **Show
-more** opens the rest. Then come what people think of the app, what changed in
-its releases, what it may use on this computer and its details: the size of the
-download, the disk space it takes, runtime and age rating. The details have the
-version only when the releases don't name it. The sizes and what it may use come
-from `flatpak remote-info`, the rest from its remote's catalogue, which the
-page names once. A screenshot is
-downloaded when its page is open, and only from the server of one of your
-remotes. Flathub has no ratings, so ratings and reviews come
-from GNOME's [Open Desktop Ratings Service](https://odrs.gnome.org) (ODRS),
-which GNOME Software also reads. The page shows the average, the star
-distribution, and the five most helpful reviews in your language. The Store
-asks only when a page opens and sends an all-zero user hash, because nothing
-here writes reviews, so ODRS learns which app was viewed but not by whom.
+screenshots, About has the first paragraph of the description, and **Show more**
+opens the rest. Then come what people think of the app, what changed in its
+releases, and what it may use on this computer. **Details** is folded until you
+press it: the size of the download, the disk space it takes, runtime and age
+rating. The details have the version only when the releases don't name it. The
+sizes and what it may use come from `flatpak remote-info`, the rest from its
+remote's catalogue, which the page names once. A screenshot is downloaded when
+its page is open, and only from the server of one of your remotes. Flathub has
+no ratings, so ratings and reviews come from GNOME's [Open Desktop Ratings
+Service](https://odrs.gnome.org) (ODRS), which GNOME Software also reads. The
+page shows the average, the star distribution, and the five most helpful reviews
+in your language. The Store asks only when a page opens and sends an all-zero
+user hash, because nothing here writes reviews, so ODRS learns which app was
+viewed but not by whom.
 
 Search matches names first, then keywords, then summaries and IDs, and every
 typed word must match. Names, summaries, descriptions and release notes show in
