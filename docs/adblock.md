@@ -109,9 +109,9 @@ names, which a single encrypted resolver can't do. Both files live in `/run`,
 so they are gone after a restart, and your own mode is never touched.
 
 The **Network** page in Settings has one **Encrypted DNS** switch, for `on` and
-`off`, with a line saying where names go. It can't be changed while schizo mode
-or an edge forces the servers. `strict` is set from a terminal. The switch shows
-it as on and leaves it alone, but turning the switch off and on again sets `on`.
+`off`. It can't be changed while schizo mode or an edge forces the servers.
+`strict` is set from a terminal. The switch shows it as on and leaves it alone,
+but turning the switch off and on again sets `on`.
 The person at the screen can change the mode without a password, from Settings
 or with `losos-system start losos-adblock-encrypted-dns@on`, `@strict` or
 `@off`, and `losos-adblock encrypted-dns status` shows it.
