@@ -125,8 +125,7 @@ impl Router {
             usb_controllers: config
                 .usb
                 .as_ref()
-                .map(|u| controllers(&u.devices))
-                .unwrap_or_default(),
+                .map_or_default(|u| controllers(&u.devices)),
             usb_up: false,
             usb_starting: None,
             usb_idle: None,

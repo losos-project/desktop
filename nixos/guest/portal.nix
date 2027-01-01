@@ -61,6 +61,9 @@ let
   '';
 in
 {
+  # The host's fonts: the dialogs list files named in every script.
+  imports = [ ../modules/fonts.nix ];
+
   boot.kernelModules = [
     "virtiofs"
     "vmw_vsock_virtio_transport"
@@ -113,12 +116,6 @@ in
   # Mesa's software renderers: derisk's dialogs draw with Vulkan, and the
   # machine has no GPU.
   hardware.graphics.enable = true;
-  fonts.enableDefaultPackages = true;
-  fonts.packages = [
-    pkgs.inter
-    pkgs.nerd-fonts.hack
-  ];
-  fonts.fontconfig.defaultFonts.sansSerif = [ "Inter" ];
 
   systemd.user.settings.Manager.DefaultEnvironment =
     "WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=derisk";

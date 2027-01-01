@@ -70,12 +70,8 @@ impl State {
             }
             self.route_vpn();
         }
-        let old = self
-            .vpn
-            .as_ref()
-            .map(|(r, _)| r.clone())
-            .unwrap_or_default();
-        let new = wanted.as_ref().map(|(r, _)| r.clone()).unwrap_or_default();
+        let old = self.vpn.as_ref().map_or_default(|(r, _)| r.clone());
+        let new = wanted.as_ref().map_or_default(|(r, _)| r.clone());
         if old == new {
             self.vpn = wanted;
             return;

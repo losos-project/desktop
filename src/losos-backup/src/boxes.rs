@@ -132,7 +132,7 @@ pub fn offered(hosts_dir: &Path) -> Vec<String> {
             .output()
             .ok()
             .filter(|o| o.status.success())
-            .map(|o| {
+            .map_or_default(|o| {
                 // `name<TAB>url<TAB>version`, the url being http://<host>/.
                 String::from_utf8_lossy(&o.stdout)
                     .lines()
@@ -140,8 +140,7 @@ pub fn offered(hosts_dir: &Path) -> Vec<String> {
                     .filter_map(|url| url.strip_prefix("http://"))
                     .map(|host| normalize(host.trim_end_matches('/')))
                     .collect()
-            })
-            .unwrap_or_default(),
+            }),
     };
     names.sort();
     names.dedup();

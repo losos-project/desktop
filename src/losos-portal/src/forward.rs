@@ -113,8 +113,7 @@ impl Backend {
         };
         let interface = header
             .interface()
-            .map(ToString::to_string)
-            .unwrap_or_default();
+            .map_or_default(ToString::to_string);
         // The frontend asks for a request's properties to learn whether it
         // can close it yet.
         let exists = path == PATH || self.running.has(path);

@@ -71,6 +71,20 @@ pub(super) fn session(
     })
 }
 
+impl Update {
+    /// The window's menus, as derisk takes them.
+    fn menus(&self) -> Value {
+        let menus = menus(&self.tabs, self.active, self.filters, &self.extensions);
+        with_library(
+            menus,
+            &self.tabs,
+            self.active,
+            &self.history,
+            &self.bookmarks,
+        )
+    }
+}
+
 fn talk(
     commands: &Commands,
     updates: &Receiver<Update>,
@@ -141,13 +155,7 @@ fn talk(
         }
         match asked.pop_front() {
             Some(Asked::State) if message["ok"] == true => {
-                let menus = with_library(
-                    menus(&current.tabs, current.active, current.filters, &current.extensions),
-                    &current.tabs,
-                    current.active,
-                    &current.history,
-                    &current.bookmarks,
-                );
+                let menus = current.menus();
                 let window = message["result"]["windows"].as_array().and_then(|windows| {
                     windows
                         .iter()

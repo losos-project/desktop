@@ -25,12 +25,10 @@ pub struct View {
 /// The networks this machine is on, from the kernel.
 pub fn own_networks() -> Vec<Net> {
     let mut nets = std::fs::read_to_string("/proc/net/route")
-        .map(|t| parse_proc_route(&t))
-        .unwrap_or_default();
+        .map_or_default(|t| parse_proc_route(&t));
     nets.extend(
         std::fs::read_to_string("/proc/net/if_inet6")
-            .map(|t| parse_if_inet6(&t))
-            .unwrap_or_default(),
+            .map_or_default(|t| parse_if_inet6(&t)),
     );
     nets
 }

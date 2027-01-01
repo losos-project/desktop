@@ -4,12 +4,18 @@
 { lib, pkgs, ... }:
 
 let
-  # Chinese, Japanese and Korean. The regular and bold files alone: derisk's
-  # toolkit draws the one variable file at its thinnest, and the seven files
-  # of all weights take 130 MB.
+  # Chinese, Japanese and Korean. The regular and bold files alone: the seven
+  # files of all weights take 130 MB.
   cjk = pkgs.runCommand "noto-sans-cjk-regular-bold" { } ''
     install -Dm 0444 -t "$out/share/fonts/opentype" \
       ${pkgs.noto-fonts-cjk-sans-static}/share/fonts/opentype/noto-cjk/NotoSansCJK-{Regular,Bold}.ttc
+  '';
+
+  # The terminal's Arabic: the one font whose letters are made for cells of
+  # one width, so that a word's strokes meet.
+  cells = pkgs.runCommand "dejavu-sans-mono" { } ''
+    install -Dm 0444 -t "$out/share/fonts/truetype" \
+      ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSansMono{,-Bold}.ttf
   '';
 
   # Chinese, Japanese and Korean write many characters differently under one
@@ -57,6 +63,7 @@ in
     pkgs.nerd-fonts.symbols-only
     pkgs.noto-fonts
     pkgs.noto-fonts-color-emoji
+    cells
     cjk
   ];
   fonts.fontconfig = {

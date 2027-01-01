@@ -114,7 +114,7 @@ pub(super) fn security_key(tab: TabId, text: &str, reply: Reply) {
     let mut unanswered = Some(reply);
     try_with(|e| {
         let reply = unanswered.take().expect("taken once");
-        let uri = e.page(tab).map(WebView::uri).unwrap_or_default();
+        let uri = e.page(tab).map_or_default(WebView::uri);
         match danube_webauthn::parse(text, &uri) {
             Ok(request) => e.ask_keys(tab, call, (text.to_owned(), uri), request, reply),
             Err(refusal) => {
