@@ -20,8 +20,8 @@ what the palette and `derisk launch` read.
 `derisk-files`. Places, back/forward/up, sort, filter, hidden files, new
 folder/file, rename (never overwrites), copy/cut/paste with `name (copy).ext` on
 clashes, the freedesktop.org trash, and `xdg-open`. The same actions are in the
-menus and in a right click, on an entry or beside them. Each file has the icon
-that the icon theme gives its type, which the system's MIME database knows. The drives, memory cards and
+menus and in a right click, on an entry or beside them. Each file has the
+[icon of its type](icon-theme.md#files). The drives, memory cards and
 network shares under `/run/media/<user>` are places too, and on LosOS each has
 an Eject button (`losos-files eject`, `losos-shares eject`). The computer's own
 drives that are not open, such as a second disk or another system's partition,

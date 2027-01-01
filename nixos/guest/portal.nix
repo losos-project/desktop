@@ -102,6 +102,11 @@ in
     pkgs.papirus-icon-theme
     pkgs.adwaita-icon-theme
   ];
+  # A dialog that lists files draws the icon of each one's type. The minimal
+  # profile (service.nix) leaves out the icons and the MIME types that say
+  # which.
+  xdg.icons.enable = true;
+  xdg.mime.enable = true;
   # GTK's settings, such as the icon theme derisk writes there, from the
   # person's home (desktop-services.nix).
   programs.dconf.enable = true;
