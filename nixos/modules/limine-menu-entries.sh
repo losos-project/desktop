@@ -11,55 +11,55 @@ if [ -f "$wallpaper_src" ] && command -v b2sum >/dev/null; then
   wallpaper_hash=$(b2sum "$wallpaper_src" | awk '{print $1}')
 fi
 
+# One entry: its title, then its other lines.
+entry() {
+  printf '/%s\n    comment: %s\n' "$1" "$1"
+  shift
+  printf '    %s\n' "$@"
+  printf '\n'
+}
+
+# The entries of one UKI, one for each firmware. The title is the comment
+# people read. LoaderEntrySelected is derived from it and is not the UKI's
+# file name; trial and bless find the file by this system's version instead.
+# The second argument is empty, or the second line of the .cmdline file
+# (uki-files.nix): the number of a command line in the UKI, and what it adds.
+entries_for() {
+  local title=$1 extra=$2 cmdline
+  entry "$title" 'protocol: efi' "path: $dir/$file" \
+    ${extra:+"cmdline: ${extra%% *}"} 'if_fw_type: UEFI'
+
+  # The UKI's command line with root already named for a BIOS boot.
+  # losos.esp is this disk's ESP, which the file cannot know.
+  [ "$bios" = 1 ] && [ -f "$cmdfile" ] && [ -f "$work/${id}_$version.linux" ] || return 0
+  cmdline="$(head -n 1 "$cmdfile")${extra:+ ${extra#* }} losos.esp=$esp_uuid losos.uki=$file"
+  entry "$title" 'protocol: linux' "path: $dir/${id}_$version.linux" \
+    "module_path: $dir/${id}_$version.initrd" "cmdline: $cmdline" 'if_fw_type: BIOS'
+}
+
 {
   count=0
   while IFS='|' read -r spent version left file uuid on_esp; do
     [ -n "$file" ] || continue
     [ -n "$spent" ] || continue
     count=$((count + 1))
-    if [ "$left" = 0 ]; then
-      title="$name $version (failed to start)"
-    else
-      title="$name $version"
-    fi
-    # The visible name is the comment people read. LoaderEntrySelected is
-    # derived from it and is not the UKI's file name; trial and bless find
-    # the file by this system's version instead.
-    if [ "$on_esp" = 1 ]; then
-      path="boot():/EFI/Linux/$file"
-    else
-      path="guid($uuid):/EFI/Linux/$file"
-    fi
-    printf '/%s\n' "$title"
-    printf '    comment: %s\n' "$title"
-    printf '    protocol: efi\n'
-    printf '    path: %s\n' "$path"
-    printf '    if_fw_type: UEFI\n'
-    printf '\n'
-
-    # One line, the UKI's command line with root already named for a BIOS
-    # boot (uki-files.nix). losos.esp is this disk's ESP, which the file
-    # cannot know.
+    title="$name $version"
+    [ "$left" != 0 ] || title="$title (failed to start)"
+    dir="guid($uuid):/EFI/Linux"
+    [ "$on_esp" != 1 ] || dir="boot():/EFI/Linux"
     cmdfile=$work/${id}_$version.cmdline
-    if [ "$bios" = 1 ] && [ -f "$cmdfile" ] && [ -f "$work/${id}_$version.linux" ]; then
-      cmdline=$(head -n 1 "$cmdfile")
-      cmdline="$cmdline losos.esp=$esp_uuid losos.uki=$file"
-      if [ "$on_esp" = 1 ]; then
-        kpath="boot():/EFI/Linux/${id}_$version.linux"
-        ipath="boot():/EFI/Linux/${id}_$version.initrd"
-      else
-        kpath="guid($uuid):/EFI/Linux/${id}_$version.linux"
-        ipath="guid($uuid):/EFI/Linux/${id}_$version.initrd"
+
+    # Only the running system knows whether schizo mode is on: an installer
+    # writes another disk's menu. A UKI from before there were two command
+    # lines has no second line, and would not start with one asked for.
+    if [ "$mode" = --esp ] && [ -n "$schizo" ] && [ -e "$schizo" ] && [ -f "$cmdfile" ]; then
+      extra=$(sed -n 2p "$cmdfile")
+      if [[ $extra =~ ^@[0-9]+\ . ]]; then
+        entries_for "$title" "$extra"
+        title="$title (standard kernel settings)"
       fi
-      printf '/%s\n' "$title"
-      printf '    comment: %s\n' "$title"
-      printf '    protocol: linux\n'
-      printf '    path: %s\n' "$kpath"
-      printf '    module_path: %s\n' "$ipath"
-      printf '    cmdline: %s\n' "$cmdline"
-      printf '    if_fw_type: BIOS\n'
-      printf '\n'
     fi
+    entries_for "$title" ""
   done < "$work/sorted"
   printf '%s\n' "$count" > "$work/count"
 } > "$work/entries"

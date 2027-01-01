@@ -7,6 +7,10 @@
 # with tries left is first. A BIOS entry starts the kernel and initrd beside
 # the UKI; a UEFI entry chainloads the UKI. With LOSOS_BIOS=1, a disk that
 # has a BIOS boot partition also gets Limine's boot code.
+#
+# While schizo mode is on (the file LOSOS_SCHIZO names), a UKI that carries
+# its kernel settings (uki.nix) starts with them, and has a second entry
+# without them after it, for a PC that does not start that way.
 set -eu
 export MTOOLS_SKIP_CHECK=1
 
@@ -15,6 +19,7 @@ name=${LOSOS_NAME:?}
 bios=${LOSOS_BIOS:-0}
 limine=${LOSOS_LIMINE:?}
 wallpaper_src=${LOSOS_WALLPAPER:?}
+schizo=${LOSOS_SCHIZO:-}
 loader=${LOSOS_LOADER:-} # the name shim starts Limine by, or empty without shim
 
 work=$(mktemp -d)

@@ -25,6 +25,8 @@ model-specific register, which lockdown refuses, so the image boots with
 as not enabled. Module signatures are enforced either way. A build that wants
 the protection back sets `losos.kernel.lockdown = "integrity"` and gives up
 Intel CPU undervolting. The rest of this section is what that mode does.
+[Schizo mode](schizo-mode.md#the-kernel) starts the kernel with
+`lockdown=confidentiality`.
 A Secure Boot machine's firmware may ask for lockdown on its own, and then
 CPU undervolting is refused there. [Battery](battery.md) says what happens.
 
@@ -135,7 +137,8 @@ Linux privilege escalation bugs have gone through it.
   refuse a boot loader or UKI that no trusted key signed, and
   [Limine](secure-boot.md#while-secure-boot-is-on) has no editor and starts
   nothing but EFI programs, which they check.
-- **The pre-boot DMA window.** `efi=disable_early_pci_dma` would clear bus
-  mastering on PCI bridges before the kernel's IOMMU takes over. It is left
-  off because the kernel's own help for it warns that it breaks some
-  machines, and the image boots on hardware nobody tested.
+- **The pre-boot DMA window, outside schizo mode.**
+  `efi=disable_early_pci_dma` clears bus mastering on PCI bridges before the
+  kernel's IOMMU takes over. The kernel's own help for it warns that it
+  breaks some machines, so only [schizo mode](schizo-mode.md#the-kernel)
+  starts with it.
