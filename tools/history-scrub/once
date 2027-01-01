@@ -35,8 +35,11 @@ for rule in $rules; do
   fi
 done
 
+# Main and the open pull requests go first, so that they fit each other soon.
+jq -r --arg main "$main" '"refs/heads/\($main)", "refs/heads/\(.[].head.ref)"' "$1/open.json" > "$1/first"
+{ grep -Ff "$1/first" "$1/moved" || true; grep -vFf "$1/first" "$1/moved" || true; } > "$1/ordered"
 pushed=0
-"$here/push" "$1/repository.git" "$1/moved" || pushed=1
+"$here/push" "$1/repository.git" "$1/ordered" || pushed=1
 # GitHub needs a moment to see what that did to the pull requests.
 sleep "${SETTLE:-20}"
 "$here/check-pulls" "$1/open.json"
