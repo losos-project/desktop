@@ -1,0 +1,8 @@
+{
+  "src/losos-boxes/src/entry.rs": {
+    "em-dash": 1
+  },
+  "src/losos-boxes/tests/entry.rs": {
+    "em-dash": 1
+  }
+}

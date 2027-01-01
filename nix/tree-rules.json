@@ -1,0 +1,261 @@
+{
+  "why": {},
+  "exclude": [],
+  "baseline": {
+    "bun:@docusaurus/core": {
+      "dependency": 1
+    },
+    "bun:@docusaurus/preset-classic": {
+      "dependency": 1
+    },
+    "bun:@docusaurus/utils": {
+      "dependency": 1
+    },
+    "bun:@types/node": {
+      "dependency": 1
+    },
+    "bun:react": {
+      "dependency": 1
+    },
+    "bun:react-dom": {
+      "dependency": 1
+    },
+    "cargo:adblock": {
+      "dependency": 1
+    },
+    "cargo:async-channel": {
+      "dependency": 1
+    },
+    "cargo:authenticator": {
+      "dependency": 1
+    },
+    "cargo:base64": {
+      "dependency": 1
+    },
+    "cargo:bindgen": {
+      "dependency": 1
+    },
+    "cargo:blind-rsa-signatures": {
+      "dependency": 1
+    },
+    "cargo:block2": {
+      "dependency": 1
+    },
+    "cargo:blocking": {
+      "dependency": 1
+    },
+    "cargo:clipboard-win": {
+      "dependency": 1
+    },
+    "cargo:crc32fast": {
+      "dependency": 1
+    },
+    "cargo:crossbeam-channel": {
+      "dependency": 1
+    },
+    "cargo:dispatch2": {
+      "dependency": 1
+    },
+    "cargo:ed25519-dalek": {
+      "dependency": 1
+    },
+    "cargo:enigo": {
+      "dependency": 1
+    },
+    "cargo:fatfs": {
+      "dependency": 1
+    },
+    "cargo:flate2": {
+      "dependency": 1
+    },
+    "cargo:fuser": {
+      "dependency": 1
+    },
+    "cargo:gpui": {
+      "dependency": 1
+    },
+    "cargo:gpui_platform": {
+      "dependency": 1
+    },
+    "cargo:hakoniwa": {
+      "dependency": 1
+    },
+    "cargo:image": {
+      "dependency": 1
+    },
+    "cargo:landlock": {
+      "dependency": 1
+    },
+    "cargo:libc": {
+      "dependency": 1
+    },
+    "cargo:liblzma": {
+      "dependency": 1
+    },
+    "cargo:listenfd": {
+      "dependency": 1
+    },
+    "cargo:losos-edge-path": {
+      "dependency": 1
+    },
+    "cargo:miette": {
+      "dependency": 1
+    },
+    "cargo:miniz_oxide": {
+      "dependency": 1
+    },
+    "cargo:nix": {
+      "dependency": 1
+    },
+    "cargo:num-traits": {
+      "dependency": 1
+    },
+    "cargo:objc2": {
+      "dependency": 1
+    },
+    "cargo:objc2-app-kit": {
+      "dependency": 1
+    },
+    "cargo:objc2-application-services": {
+      "dependency": 1
+    },
+    "cargo:objc2-core-foundation": {
+      "dependency": 1
+    },
+    "cargo:objc2-core-graphics": {
+      "dependency": 1
+    },
+    "cargo:objc2-core-media": {
+      "dependency": 1
+    },
+    "cargo:objc2-core-video": {
+      "dependency": 1
+    },
+    "cargo:objc2-foundation": {
+      "dependency": 1
+    },
+    "cargo:objc2-screen-capture-kit": {
+      "dependency": 1
+    },
+    "cargo:objc2-video-toolbox": {
+      "dependency": 1
+    },
+    "cargo:object": {
+      "dependency": 1
+    },
+    "cargo:openh264": {
+      "dependency": 1
+    },
+    "cargo:pgp": {
+      "dependency": 1
+    },
+    "cargo:pkg-config": {
+      "dependency": 1
+    },
+    "cargo:plist": {
+      "dependency": 1
+    },
+    "cargo:png": {
+      "dependency": 1
+    },
+    "cargo:psl": {
+      "dependency": 1
+    },
+    "cargo:ring": {
+      "dependency": 1
+    },
+    "cargo:roxmltree": {
+      "dependency": 1
+    },
+    "cargo:rust-i18n": {
+      "dependency": 1
+    },
+    "cargo:rustix": {
+      "dependency": 1
+    },
+    "cargo:rustls": {
+      "dependency": 1
+    },
+    "cargo:rustls-platform-verifier": {
+      "dependency": 1
+    },
+    "cargo:serde": {
+      "dependency": 1
+    },
+    "cargo:serde-saphyr": {
+      "dependency": 1
+    },
+    "cargo:serde_cbor": {
+      "dependency": 1
+    },
+    "cargo:serde_json": {
+      "dependency": 1
+    },
+    "cargo:sha2": {
+      "dependency": 1
+    },
+    "cargo:smithay-client-toolkit": {
+      "dependency": 1
+    },
+    "cargo:snow": {
+      "dependency": 1
+    },
+    "cargo:spki": {
+      "dependency": 1
+    },
+    "cargo:tempfile": {
+      "dependency": 1
+    },
+    "cargo:thiserror": {
+      "dependency": 1
+    },
+    "cargo:time": {
+      "dependency": 1
+    },
+    "cargo:tracing": {
+      "dependency": 1
+    },
+    "cargo:tracing-subscriber": {
+      "dependency": 1
+    },
+    "cargo:uiautomation": {
+      "dependency": 1
+    },
+    "cargo:ureq": {
+      "dependency": 1
+    },
+    "cargo:uuid": {
+      "dependency": 1
+    },
+    "cargo:vsock": {
+      "dependency": 1
+    },
+    "cargo:windows-capture": {
+      "dependency": 1
+    },
+    "cargo:windows-icons": {
+      "dependency": 1
+    },
+    "cargo:windows-sys": {
+      "dependency": 1
+    },
+    "cargo:winreg": {
+      "dependency": 1
+    },
+    "cargo:zbus": {
+      "dependency": 1
+    },
+    "cargo:zip": {
+      "dependency": 1
+    },
+    "cargo:zvariant": {
+      "dependency": 1
+    },
+    "nixos/branding/end-track.flac": {
+      "file-type": 1
+    },
+    "nixos/tests/macos-card.nix": {
+      "outside-linter": 1
+    }
+  }
+}
