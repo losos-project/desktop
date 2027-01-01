@@ -3,6 +3,9 @@
 { lib, pkgs, ... }:
 
 {
+  # The host's fonts: people write to the Agent in every script.
+  imports = [ ../../modules/fonts.nix ];
+
   # The guest's display, as common/display.nix's: a waypipe server whose socket
   # every app here takes for a compositor, each connection a vsock stream to
   # the host's desktop, which frames the Agent's window as this machine's.
@@ -37,10 +40,4 @@
   fonts.fontconfig.enable = true;
   xdg.icons.enable = true;
   xdg.mime.enable = true;
-  fonts.enableDefaultPackages = true;
-  fonts.packages = [
-    pkgs.inter
-    pkgs.nerd-fonts.hack
-  ];
-  fonts.fontconfig.defaultFonts.sansSerif = [ "Inter" ];
 }

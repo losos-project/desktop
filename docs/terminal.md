@@ -25,6 +25,20 @@ cells, as Nerd Font icons are designed to. Box drawing and block characters are
 drawn to fit the cell rather than taken from the font, so lines meet in any
 font.
 
+### Other scripts
+
+A letter no monospace font has comes from whichever installed font has most of
+its script, in the shapes of the session's language for Chinese, Japanese and
+Korean. A letter and its marks are shaped together, over as many cells as the
+program gave them, and narrowed when the font's letter is wider than that.
+Arabic letters join their neighbours, but each keeps its own cell, so lam and
+alef are not drawn as one.
+
+Hebrew and Arabic run from right to left inside a line that runs from left to
+right. Box drawing characters and gaps of two spaces or more end such a
+stretch, so a program's columns stay where it put them. The cursor and a
+selection with the mouse follow the letters.
+
 ## Keys
 
 | Keys | What they do |
