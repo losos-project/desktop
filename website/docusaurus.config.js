@@ -86,7 +86,9 @@ module.exports = {
     require('./flatpak-index.js'),
     // derisk's own apps, to try in the page.
     demo,
-    ...(process.env.DOCS_OFFLINE ? [require('./offline-sections.js')] : []),
+    ...(process.env.DOCS_OFFLINE
+      ? [require('./offline-sections.js'), require('./offline-start.js')]
+      : []),
   ],
 
   presets: [
