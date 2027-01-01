@@ -91,7 +91,7 @@ jobs:
           tools/agent/own-model/fetch model
       - name: Let the agent use it
         env:
-          MEMORY: 5G
+          MEMORY: 4G
           SETTLE_SECONDS: 24
         run: |
           set -euo pipefail
@@ -111,7 +111,7 @@ jobs:
         run: |
           [ -s review/steps/verdict.md ] || exit 0
           {
-            echo "LosOS Desktop at $SHA, judged by OpenCode with $(cat review/model || echo 'a model that did not finish'). The pictures are in the artifact \`design-review\`."
+            echo "LosOS Desktop at $SHA, judged by OpenCode with $(cat review/model review/worked 2> /dev/null | sort -u | paste -sd ' '). The pictures are in the artifact \`design-review\`."
             echo
             head -c 900000 review/steps/verdict.md
           } >> "$GITHUB_STEP_SUMMARY"
