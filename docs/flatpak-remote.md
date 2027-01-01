@@ -209,6 +209,14 @@ key is `nixos/modules/losos-gpgkey.asc`, with the fingerprint
 `DC5FA028672A854EE6CEC513FEE76FB17C739C8E`. Flatpak refuses an image without a
 signature by it. The key never enters a Nix build.
 
+A signature names the image with the host that has it, `ghcr.io`. When a person
+installs an app, a service of Flatpak that runs as root checks the signature,
+and it looked for the host of the list instead, so it refused every image of
+ours. `nixos/patches/flatpak-oci-registry.patch` makes it take the host that the
+list names, as Flatpak does everywhere else. The VM test `flatpak-registry`
+installs an image whose list is on another host, and one signed for the wrong
+host, which stays refused.
+
 ## Try it
 
 ```sh

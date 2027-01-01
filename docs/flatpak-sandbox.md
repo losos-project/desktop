@@ -9,8 +9,10 @@ runs it: on the host, or [in a container](app-machines.md) with a downloaded
 file.
 
 `nixos/pkgs/flatpak-hardened.nix` builds Flatpak with
-`nixos/patches/flatpak-sandbox.patch` and `nixos/patches/flatpak-jit.patch`,
-and `nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with
+`nixos/patches/flatpak-sandbox.patch`, `nixos/patches/flatpak-jit.patch` and
+`nixos/patches/flatpak-oci-registry.patch` (for
+[the LosOS remote](flatpak-remote.md)), and
+`nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with
 [Petronell-Carnuntum](#petronell-carnuntum), the patches in
 `nixos/patches/petronell-carnuntum`. `nixos/modules/flatpak-sandbox.nix` has
 the permissions and the limits.
