@@ -22,7 +22,8 @@ theme = "Papirus"
 
 The session publishes the active theme under `$XDG_RUNTIME_DIR/derisk` whenever
 settings change, each file replaced atomically: `theme.json` (colors, tokens,
-fonts, icons and the freedesktop appearance values) for any consumer,
+fonts, icons, the freedesktop appearance values, and whether sizes are `compact` or
+`roomy`) for any consumer,
 `android/values/colors.xml` for the Android translation layer, and GTK
 `settings.ini` files. Apps launched from the shell get `XDG_CONFIG_DIRS` with
 those GTK settings first (your own `~/.config/gtk-*` still wins) and
@@ -34,8 +35,8 @@ environment, as the icon theme does.
 
 Everything is compact on a computer without a touchscreen, and has room for a
 finger on one with a touchscreen: the top bar, its menus, search, dialogs, the
-login and lock screens, the setup, the installer, every derisk app, and the GTK
-and Qt themes below. There is no setting for it. derisk asks the kernel, in
+login and lock screens, the setup, the installer, every derisk app, Danube, and the
+GTK and Qt themes below. There is no setting for it. derisk asks the kernel, in
 `/sys/class/input`, whether a touchscreen is connected, and looks again every
 second, so plugging one in or out changes the sizes at once. A touchpad, a mouse
 and a tablet that only a pen writes on are no touchscreens.

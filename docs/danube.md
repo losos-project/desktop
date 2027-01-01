@@ -15,8 +15,9 @@ WPE's headless platform renders each page into a buffer instead of onto the
 screen. Danube copies the active tab's frame into a GPUI image and draws it.
 The rest of the window is small: a progress line, permission and security key
 bars, a find bar, a crashed-page notice and toasts. It is ordinary mcsapi
-GPUI code, recoloured whenever derisk publishes a new theme to
-`$XDG_RUNTIME_DIR/derisk/theme.json`. Pointer, wheel and key input goes back
+GPUI code, recoloured and resized whenever `$XDG_RUNTIME_DIR/derisk/theme.json`
+changes. In the Danube machine, derisk's theme arrives there each time you open
+Danube ([A machine's windows](hypervisor.md#a-machines-windows)). Pointer, wheel and key input goes back
 to WebKit as WPE events (GPUI has no touch events at the revision derisk and Danube pin, so
 touch does not reach the page yet). Typed
 text goes as one key press per character, and Ctrl+C, Ctrl+X and Ctrl+V move
