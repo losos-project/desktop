@@ -18,10 +18,11 @@ rm -f qmp
 [ -e disk.qcow2 ] || qemu-img create -q -f qcow2 -F raw -b "$disk" disk.qcow2 128G
 [ -e vars.fd ] || install -m 0644 "$FIRMWARE/OVMF_VARS.fd" vars.fd
 
-# Without KVM, a processor that starts no machines of its own: LosOS's would
-# be emulated inside the emulation.
+# A processor that starts no machines of its own. LosOS's would run in a PC that
+# is a virtual one itself, on a CI computer that is one too: its screen then
+# takes minutes to answer a click.
 processor=(-accel "tcg,thread=multi,tb-size=2048" -cpu "max,-svm")
-if [ -w /dev/kvm ]; then processor=(-accel kvm -cpu host); fi
+if [ -w /dev/kvm ]; then processor=(-accel kvm -cpu "host,-svm,-vmx"); fi
 
 exec qemu-system-x86_64 -machine q35 "${processor[@]}" -smp 4 -m "${MEMORY:-8G}" \
   -drive "if=pflash,format=raw,readonly=on,file=$FIRMWARE/OVMF_CODE.fd" \
