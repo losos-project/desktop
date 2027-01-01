@@ -57,18 +57,22 @@ impl Portal {
         "/org/freedesktop/portal/losos/Packages"
     }
 
-    /// Serves it on `bus` for as long as this program runs.
+    /// Serves it for as long as the connection it gives is there.
     ///
     /// # Errors
     /// If the bus does not give it its name.
-    pub fn serve(bus: &Connection, desk: Desk) -> zbus::Result<()> {
+    pub fn serve(desk: Desk) -> zbus::Result<Connection> {
         let portal = Self {
             desk: Arc::new(desk),
             taken: AtomicU64::new(0),
             version: 1,
         };
-        bus.object_server().at(Self::path(), portal)?;
-        bus.request_name(Self::name())
+        // The builder takes the name once it hears calls. The bus hands over the
+        // call that started this program at once, and unheard it has no answer.
+        Builder::session()?
+            .serve_at(Self::path(), portal)?
+            .name(Self::name())?
+            .build()
     }
 
     pub fn connect() -> zbus::Result<Connection> {

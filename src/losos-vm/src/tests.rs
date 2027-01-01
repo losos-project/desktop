@@ -68,6 +68,10 @@ fn refused(class: &str, description: &str) -> Vec<Value> {
     vec![json!({ "error": { "class": class, "desc": description } })]
 }
 
+fn missing() -> Vec<Value> {
+    refused("DeviceNotFound", "Device 'vnet-tor' not found")
+}
+
 fn port() -> &'static str {
     "vnet-tor"
 }
@@ -83,6 +87,7 @@ fn a_card_goes_into_the_first_free_port() {
         "card",
         vec![
             vec![json!({ "return": [{ "name": "card0", "type": "child" }] })],
+            missing(),
             done(),
             refused("GenericError", taken),
             vec![
@@ -94,10 +99,16 @@ fn a_card_goes_into_the_first_free_port() {
     let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
     monitor.plug_card(card()).expect("a free port");
     drop(monitor);
-    assert_eq!(
-        qemu.commands(),
-        ["qom-list", "netdev_add", "device_add", "device_add"]
-    );
+    let expected = "qom-list netdev_del netdev_add device_add device_add";
+    assert_eq!(qemu.commands().join(" "), expected);
+}
+
+#[test]
+fn a_card_whose_plugging_was_cut_short_goes_in() {
+    let none = vec![json!({ "return": [] })];
+    let qemu = Qemu::that_says("short", vec![none, done(), done(), done()]);
+    let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
+    monitor.plug_card(card()).expect("a free port");
 }
 
 #[test]
@@ -126,7 +137,6 @@ fn a_card_is_out_once_the_machine_lets_go() {
 
 #[test]
 fn a_card_that_is_gone_is_out() {
-    let missing = || refused("DeviceNotFound", "Device 'vnet-tor' not found");
     let qemu = Qemu::that_says("gone", vec![missing(), missing()]);
     let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
     monitor.unplug_card(port()).expect("nothing to do");

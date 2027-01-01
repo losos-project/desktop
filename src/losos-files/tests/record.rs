@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use losos_files::{Blocks, Plug, Record, State};
+use losos_files::{Blocks, Listed, Plug, Record, State};
 
 /// A folder of its own for a test's records, gone with it.
 struct Folder(PathBuf);
@@ -48,7 +48,7 @@ fn a_record_is_written_read_and_forgotten() {
     assert_eq!(record.read(), None);
     record.write(&state).unwrap();
     assert_eq!(record.read(), Some(state));
-    assert!(record.is_open());
+    assert!(record.is_open(&[]));
     record.remove().unwrap();
     record.remove().unwrap();
     assert_eq!(record.read(), None);
@@ -66,7 +66,7 @@ fn a_drive_that_failed_is_still_the_machines_to_give_back() {
     record.fail("Windows cannot be read").unwrap();
     assert_eq!(record.read(), Some(state));
     record.remove().unwrap();
-    assert!(!record.is_open());
+    assert!(!record.is_open(&[]));
     assert_eq!(folder.names(), ["sda1.failed"]);
     assert_eq!(
         record.failure(asked).as_deref(),
@@ -87,8 +87,21 @@ fn a_drive_that_waits_for_its_password_is_offered() {
         State::Locked(Folder::opening().plug().clone()),
     );
     record.write(&locked).unwrap();
-    assert!(!record.is_open());
+    let waits = Listed::read("\tcrypto_LUKS\t512\tsdd\tS1\n");
+    assert!(!record.is_open(&waits));
     assert_eq!(record.read(), Some(locked));
+}
+
+#[test]
+fn a_drive_is_not_offered_from_the_moment_it_is_unlocked() {
+    let folder = Folder::new("unlocked");
+    let record = folder.record();
+    let locked = State::Locked(Folder::opening().plug().clone());
+    record.write(&locked).unwrap();
+    let other = Listed::read("Diary\text4\t512\tdm-0\tS2\n");
+    assert!(!record.is_open(&other));
+    let unlocked = Listed::read("Diary\text4\t512\tdm-0\tS1\n");
+    assert!(record.is_open(&unlocked));
 }
 
 #[test]

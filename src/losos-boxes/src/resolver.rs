@@ -3,6 +3,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
+use std::time::Duration;
 
 use losos_boxes::{frame, parse_reply, RELAY_PORT, RESOLVE_SOCKET};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
@@ -55,6 +56,17 @@ impl Varlink {
         Ok(Varlink {
             reader: BufReader::new(Resolved::chosen().connect()?),
         })
+    }
+
+    /// The same, for calls: resolved gives up on a name after two minutes, and
+    /// one that is there is answered in milliseconds.
+    pub(super) fn connect_to_call() -> Result<Varlink> {
+        let varlink = Varlink::connect()?;
+        let stream = varlink.reader.get_ref();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .into_diagnostic()?;
+        Ok(varlink)
     }
 
     /// The stream under the reader, for shutting it down from another thread.
