@@ -106,6 +106,9 @@ class Asked(http.server.BaseHTTPRequestHandler):
             if self.path == "/verdict":
                 (self.desk.folder / "verdict.md").write_text(text, encoding="utf-8")
                 self.answer(200, "text/plain", b"The verdict is in.\n")
+            elif self.path == "/stop":
+                self.desk.machine.call("stop")
+                self.answer(200, "text/plain", b"")
             else:
                 self.answer(200, "image/jpeg", self.desk.do(text))
         except (ValueError, IndexError, KeyError, TypeError) as wrong:

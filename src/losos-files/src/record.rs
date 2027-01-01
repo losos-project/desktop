@@ -9,7 +9,7 @@ use std::time::SystemTime;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use serde::{Deserialize, Serialize};
 
-use crate::Plug;
+use crate::{Listed, Plug};
 
 /// How far a drive is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,10 +65,17 @@ impl Record {
     }
 
     /// Whether the machine has the drive, or is being given it, and nobody
-    /// is asked for its password.
+    /// is asked for its password. `listed` is what the machine has, which
+    /// shows an unlocked drive before the program that holds it has looked.
     #[must_use]
-    pub fn is_open(&self) -> bool {
-        matches!(self.read(), Some(State::Opening(_) | State::Open(..)))
+    pub fn is_open(&self, listed: &[Listed]) -> bool {
+        match self.read() {
+            Some(State::Opening(_) | State::Open(..)) => true,
+            Some(State::Locked(plug)) => listed
+                .iter()
+                .any(|one| one.serial() == plug.serial() && one.name().is_some()),
+            None => false,
+        }
     }
 
     /// Says `state`, at once and whole.

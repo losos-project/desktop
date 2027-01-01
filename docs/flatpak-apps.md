@@ -66,6 +66,7 @@ apps close at once then:
 | Rio, Ashy Terminal and other terminals from Flathub | your shell. Use the terminal that LosOS has |
 | Refine | a shell that says where GNOME's settings are |
 | Kile | LaTeX and the other programs it works with |
+| BootQt | `lsblk`, which lists the drives |
 
 AntiMicroX closes at once too. It types and moves the pointer for the whole
 computer, in every app's windows, and no app here may do that.

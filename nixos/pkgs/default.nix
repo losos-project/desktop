@@ -145,6 +145,10 @@ in
   qemu = prev.qemu;
   qemu_kvm = prev.qemu_kvm.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ../patches/qemu-egl-cleanup.patch ];
+    # Its build writes to HOME. In CI's containers, which build without Nix's
+    # sandbox, that would leave /homeless-shelter behind, and Nix then refuses
+    # the next build.
+    preConfigure = "export HOME=$TMPDIR\n" + (old.preConfigure or "");
   });
   # Without libvirt, which only its `virt-viewer` needs: `remote-viewer` is
   # what is used, on a machine's own socket.

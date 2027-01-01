@@ -30,7 +30,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$here/desk.py" "$work/computer/qmp" "$work/de
 # The first start divides the disk. The agent sees the end of it.
 sleep "${START_SECONDS:-90}"
 # From here on the PC stands still between two commands (desk.py).
-curl --silent --show-error --fail --unix-socket "$work/desk/socket" --data look --output /dev/null http://desk/
+curl --silent --show-error --fail --unix-socket "$work/desk/socket" --data "" http://desk/stop
 
 # The agent gets no copy of this repository, whose documentation says what
 # the desktop is meant to be and what is known to be wrong with it.

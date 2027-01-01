@@ -7,11 +7,11 @@ use std::time::{Duration, Instant};
 
 use losos_boxes::{
     browse_events, is_box_state, ok_body, parse_resolved, resolve_parameters, state_request, Boxes,
-    Change, Instance, LososBox, Seen, BOX_TYPE, DOMAIN, WORKSTATION_TYPE,
+    Change, Instance, LososBox, Seen, Unsure, BOX_TYPE, DOMAIN, WORKSTATION_TYPE,
 };
 use miette::{bail, Result};
 use serde_json::json;
-use tracing::debug;
+use tracing::{debug, warn};
 
 use super::resolver::Varlink;
 
@@ -115,8 +115,8 @@ pub(super) fn run(
         .iter()
         .map(|(_, v)| v.handle())
         .collect::<Result<Vec<_>>>()?;
-    let mut resolver = Varlink::connect()?;
-    let mut boxes = Boxes::default();
+    let mut resolver = Varlink::connect_to_call()?;
+    let (mut boxes, mut unsure) = (Boxes::default(), Unsure::default());
 
     let (seen_tx, seen) = crossbeam_channel::bounded::<Seen>(64);
     let (done_tx, done) = crossbeam_channel::bounded::<Result<()>>(browsers.len());
@@ -135,7 +135,14 @@ pub(super) fn run(
         };
         let outcome = (|| -> Result<()> {
             loop {
+                let again = unsure
+                    .due()
+                    .map_or_else(crossbeam_channel::never, crossbeam_channel::at);
                 let event = crossbeam_channel::select! {
+                    recv(again) -> _ => match unsure.next(Instant::now()) {
+                        Some(instance) => Seen::Added(instance),
+                        None => continue,
+                    },
                     recv(seen) -> event => match event {
                         Ok(event) => event,
                         // Both browsers stopped; the first reason is the one to report.
@@ -148,14 +155,26 @@ pub(super) fn run(
                 };
                 let changes = match event {
                     Seen::Added(instance) => match identify(&mut resolver, &instance) {
-                        Ok(Some(found)) => boxes.replace(instance, found),
-                        Ok(None) => Vec::new(),
+                        Ok(Some(found)) => {
+                            unsure.forget(&instance);
+                            boxes.replace(instance, found)
+                        }
+                        Ok(None) => {
+                            unsure.ask_again(instance, Instant::now());
+                            Vec::new()
+                        }
                         Err(e) => {
-                            debug!(name = %instance.name, error = ?e, "cannot resolve");
+                            warn!(name = %instance.name, error = ?e, "cannot resolve");
+                            unsure.ask_again(instance, Instant::now());
+                            // What was asked may still be answered there.
+                            resolver = Varlink::connect_to_call()?;
                             Vec::new()
                         }
                     },
-                    Seen::Removed(instance) => boxes.remove(&instance).into_iter().collect(),
+                    Seen::Removed(instance) => {
+                        unsure.forget(&instance);
+                        boxes.remove(&instance).into_iter().collect()
+                    }
                 };
                 for change in &changes {
                     apply(change)?;
