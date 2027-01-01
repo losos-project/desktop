@@ -6,6 +6,7 @@
 #
 #   tools/losos-rules                                    the code rules
 #   tools/losos-rules --clippy --workspace --all-targets Clippy
+#   tools/losos-rules --design                           the design rules
 #   tools/losos-rules --update                           after fixing old findings
 set -euo pipefail
 

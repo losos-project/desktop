@@ -1,0 +1,13 @@
+{
+  "old": {
+    "src/losos-vpn/src/host.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-vpn/src/lib.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-vpn/src/provider.rs": {
+      "hardcoded-address": 13
+    }
+  }
+}

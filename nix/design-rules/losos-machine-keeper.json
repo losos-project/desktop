@@ -1,0 +1,37 @@
+{
+  "old": {
+    "src/losos-machine-keeper/src/agent.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-machine-keeper/src/carry/libvirt.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-machine-keeper/src/definition/disk/place.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-machine-keeper/src/host/firmware.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-machine-keeper/src/host/pci.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-machine-keeper/src/store.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-machine-keeper/src/unit.rs": {
+      "hardcoded-path": 5
+    },
+    "src/losos-machine-keeper/src/unit/ask.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-machine-keeper/src/unit/host.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-machine-keeper/src/unit/tpm.rs": {
+      "hardcoded-path": 4
+    },
+    "src/losos-machine-keeper/src/wants.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

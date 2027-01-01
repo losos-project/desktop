@@ -1,0 +1,19 @@
+{
+  "old": {
+    "src/apple-systems/src/firmware.rs": {
+      "hardcoded-address": 6
+    },
+    "src/apple-systems/src/graphics.rs": {
+      "hardcoded-path": 1
+    },
+    "src/apple-systems/src/guest_files.rs": {
+      "hardcoded-path": 1
+    },
+    "src/apple-systems/src/kernel.rs": {
+      "hardcoded-path": 4
+    },
+    "src/apple-systems/src/mac_files.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

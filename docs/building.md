@@ -72,6 +72,10 @@ findings that were here before are counted in
 `nix/cargo-rules.json` and `nix/rule-debt/`; a count may fall and not rise, and
 `just check-rules --update` writes the lower ones down.
 
+`just check-rules --design` (part of the `code-rules` flake check) holds the
+[design rules](design-rules.md): no gray text, no fixed colours, and no address,
+path or name written into the code.
+
 Only a small crate that does nothing but call one C library or system
 interface may hold unsafe code. It names what it calls as `unsafe` under
 `[package.metadata.losos]` in its `Cargo.toml`, and leaves out

@@ -1,0 +1,31 @@
+{
+  "old": {
+    "src/losos-netd/src/daemon/dhcp.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-netd/src/daemon/files.rs": {
+      "hardcoded-path": 5
+    },
+    "src/losos-netd/src/daemon/host.rs": {
+      "hardcoded-path": 3
+    },
+    "src/losos-netd/src/daemon/shared.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-netd/src/daemon/wifi.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-netd/src/edge.rs": {
+      "hardcoded-address": 2
+    },
+    "src/losos-netd/src/lib.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-netd/src/main.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-netd/src/wpa.rs": {
+      "hardcoded-path": 2
+    }
+  }
+}

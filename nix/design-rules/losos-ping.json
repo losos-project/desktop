@@ -1,0 +1,7 @@
+{
+  "old": {
+    "src/losos-ping/src/service.rs": {
+      "hardcoded-address": 1
+    }
+  }
+}

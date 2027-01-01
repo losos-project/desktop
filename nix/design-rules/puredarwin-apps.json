@@ -1,0 +1,7 @@
+{
+  "old": {
+    "src/puredarwin-apps/src/bin/darwin-app-server/guest.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "old": {
+    "src/losos-peripherals/src/bridge/user.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-peripherals/src/guest/bluetooth.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-peripherals/src/host.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-peripherals/src/main.rs": {
+      "hardcoded-path": 2
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "old": {
+    "src/losos-packages/src/archive.rs": {
+      "hardcoded-path": 5
+    },
+    "src/losos-packages/src/beside.rs": {
+      "hardcoded-path": 2
+    }
+  }
+}
