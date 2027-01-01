@@ -1,7 +1,7 @@
-# An app that wants a picture of an area, or a place to save a file, for
-# portal-picker.nix. It stands in for the portal's frontend, the only one
-# derisk's backend answers, and writes down the answer: its number and the
-# address of the picture or the file.
+# An app that wants a picture of an area, a place to save a file, or the
+# camera, for portal-picker.nix. It stands in for the portal's frontend, the
+# only one derisk's backend answers, and writes down the answer: its number
+# and the address of the picture or the file.
 import dbus
 import os
 import pathlib
@@ -20,6 +20,10 @@ if what == "picture":
     options = {"interactive": True, "target": dbus.UInt32(AREA)}
     response, results = backend.Screenshot(*asked, options, dbus_interface=portal + "Screenshot", timeout=1200)
     address = results.get("uri", "")
+elif what == "camera":
+    options = {"grant_label": "Allow", "deny_label": "Deny"}
+    response, results = backend.AccessDialog(*asked, "Use the camera?", "", "", options, dbus_interface=portal + "Access", timeout=1200)
+    address = ""
 else:
     options = {"current_name": "drawing.png", "current_folder": dbus.ByteArray(bytes(home) + b"\0")}
     response, results = backend.SaveFile(*asked, "Save the drawing", options, dbus_interface=portal + "FileChooser", timeout=1200)

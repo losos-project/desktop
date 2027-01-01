@@ -65,38 +65,28 @@ fn every_dialog_says_which_machine_asks() {
 }
 
 #[test]
-fn an_access_title_is_no_format() {
-    let titled = |interface, machine| {
-        let fields = vec![Value::from("100% %s"), options(&[])];
-        ask(interface, "AccessDialog", machine, fields)
-            .unwrap()
-            .remove(3)
-    };
-    assert_eq!(titled(ACCESS, None), Value::from("100%% %%s"));
-    assert_eq!(titled(ACCESS, Some("5%")), Value::from("5%%: 100%% %%s"));
-    // Only that dialog's.
-    assert_eq!(titled(FILE_CHOOSER, None), Value::from("100% %s"));
+fn a_title_is_shown_as_it_came() {
+    let fields = vec![Value::from("100% %s"), options(&[])];
+    let title = ask(ACCESS, "AccessDialog", None, fields).unwrap().remove(3);
+    assert_eq!(title, Value::from("100% %s"));
 }
 
 #[test]
-fn the_account_dialog_names_the_machine_in_its_reason() {
-    let reason = |machine, given: &[(&str, Value<'static>)]| {
-        let fields = vec![options(given)];
+fn the_account_dialog_names_the_machine_before_the_app() {
+    let asked = |machine| {
+        let given = [
+            ("reason", Value::from("to greet you")),
+            ("name", Value::from("Mallory")),
+        ];
+        let fields = vec![options(&given)];
         let mut fields = ask(ACCOUNT, "GetUserInformation", machine, fields).unwrap();
         (fields.remove(1), fields.remove(2))
     };
-    let given = [("reason", Value::from("to greet you"))];
-    let (app, shown) = reason(Some("work"), &given);
-    // No app's name, which GTK would look for among the portal machine's.
-    assert_eq!(app, Value::from(""));
-    let text = "work: org.example.App: to greet you";
-    assert_eq!(shown, options(&[("reason", Value::from(text))]));
-    let (_, shown) = reason(Some("work"), &[]);
-    let text = "work: org.example.App";
-    assert_eq!(shown, options(&[("reason", Value::from(text))]));
-    let (app, shown) = reason(None, &given);
-    assert_eq!(app, Value::from("org.example.App"));
-    assert_eq!(shown, options(&given));
+    let (app, shown) = asked(Some("work"));
+    assert_eq!(app, Value::from("work: org.example.App"));
+    // Who the person is, no machine says.
+    assert_eq!(shown, options(&[("reason", Value::from("to greet you"))]));
+    assert_eq!(asked(None).0, Value::from("org.example.App"));
 }
 
 #[test]

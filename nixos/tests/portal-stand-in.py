@@ -7,8 +7,7 @@ from gi.repository import GLib
 DBusGMainLoop(set_as_default=True)
 home = os.environ["HOME"]
 bus = dbus.SessionBus()
-# GTK's last, as it is the one the unit waits for.
-names = [dbus.service.BusName("org.freedesktop.impl.portal.desktop." + backend, bus) for backend in ("derisk", "gtk")]
+name = dbus.service.BusName("org.freedesktop.impl.portal.desktop.derisk", bus)
 
 
 def seen(title):
@@ -34,7 +33,7 @@ class Backends(dbus.service.Object):
     @dbus.service.method("org.freedesktop.impl.portal.FileChooser", in_signature="osssa{sv}", out_signature="ua{sv}", async_callbacks=("answer", "fail"))
     def OpenFile(self, handle, app_id, parent, title, options, answer, fail):
         if title == "Cancelled":
-            # As late as GTK's dialogs, which export theirs once they show.
+            # Late, as a dialog's can be when D-Bus has to start the backend.
             GLib.timeout_add(2000, lambda: Request(handle, title, answer) and False)
             return
         # The person's drives, which the dialog shows; not readable, no answer.

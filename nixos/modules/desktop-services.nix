@@ -1,6 +1,11 @@
 # The system services a derisk session and its apps use: Bluetooth, power,
 # sound, drives, the keyring, portals, oomd, firmware updates and Mesa.
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   # What GNOME's module used to switch on, kept where something in the session
@@ -11,8 +16,9 @@
   #
   # Portals are derisk's and GTK's. derisk's backend answers what only the
   # session knows: the appearance from its theme, screenshots, the wallpaper
-  # and which apps have windows. Its Files is the file picker. GTK's does the
-  # rest, the access dialog among them. Which backend gets which portal is
+  # and which apps have windows. Its Files is the file picker, and every
+  # other dialog is its own too; GTK's does the portals without one. Which
+  # backend gets which portal is
   # derisk's derisk-portals.conf, taken from the package rather than restated
   # here. Screen sharing is
   # xdg-desktop-portal-wlr's, over the compositor's capture protocols; it
@@ -43,6 +49,9 @@
   # app sees GSettings' default, Adwaita (docs/nixos.md, "One icon theme").
   programs.dconf.enable = true;
   services.gnome.gnome-keyring.enable = true;
+  # The keyring and GPG have another program ask for their passwords, gcr's
+  # by default. derisk's portal is that program here: the first one counts.
+  services.dbus.packages = lib.mkBefore [ pkgs.derisk ];
   xdg.portal = {
     enable = true;
     extraPortals = [
@@ -52,6 +61,9 @@
     ];
     configPackages = [ pkgs.derisk ];
   };
+  # A GTK 3 app outside a sandbox asks the portals only when it is told to, and
+  # draws its own print and file dialogs otherwise. GTK 4 asks by itself.
+  environment.sessionVariables.GTK_USE_PORTAL = "1";
   # The store path, not a bare name: the portal is a user service started by
   # D-Bus, and its PATH is not the session's.
   environment.etc."xdg/xdg-desktop-portal-wlr/derisk".text = ''

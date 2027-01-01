@@ -1,6 +1,5 @@
-//! `serve` with a backend that is as slow to export its request objects as
-//! GTK's is when D-Bus has to start it, and as strict about who asks as
-//! derisk's.
+//! `serve` with a backend that is slow to export its request objects, as one
+//! that D-Bus has to start can be, and as strict about who asks as derisk's.
 
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
