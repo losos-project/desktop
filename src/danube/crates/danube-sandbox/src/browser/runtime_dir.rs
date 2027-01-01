@@ -13,6 +13,8 @@ pub(super) fn bind_sockets(plan: &mut Plan, session: &Session) {
         "pulse/native",
         // derisk's agent socket and theme: menus in the palette, the theme.
         "derisk",
+        // The accessibility bus, which WebKit hands on to each page's sandbox.
+        "at-spi",
         // WebKit puts its own sockets for the web processes' D-Bus proxy
         // here; the runtime tmpfs already allows that.
     ] {

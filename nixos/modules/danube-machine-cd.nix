@@ -1,6 +1,6 @@
 # The Danube machine's provisioning CD (danube-machine.nix), labelled cidata
 # for cloud-init: what it runs, the guest-run it installs, the desktop files,
-# and the sources and vendored crates the browser builds from.
+# the sources and vendored crates the browser builds from, and the handbook.
 {
   pkgs,
   # The machine's name.
@@ -12,6 +12,7 @@ let
   # vendored, so the build needs no network and is the release's own pins.
   danube = import ../pkgs/danube-source.nix { inherit (pkgs) lib runCommand; };
   vendor = pkgs.rustPlatform.importCargoLock danube.cargoLock;
+  handbook = pkgs.callPackage ../pkgs/danube-handbook.nix { };
 
   # losos-guest-run for this machine: the one script the LosOS guest and the
   # tools CD install, with the user and the waypipe socket named. The socket
@@ -23,7 +24,8 @@ let
     )
   );
 
-  # What cloud-init runs, once, at the first boot. A shell script, so it is
+  # What cloud-init runs, once, at the first boot, or at the next one if the
+  # machine was turned off before it was through. A shell script, so it is
   # one thing to read: the packages, the account, the browser, the guest
   # machinery (docs/hypervisor.md, "The Danube machine"). The guest agent
   # starts last, once that machinery is in place.
@@ -31,9 +33,14 @@ let
     #!/bin/bash
     set -euo pipefail
 
+    # cloud-init takes this for done once it has started it. Without its mark
+    # it runs at the next boot again, until the end, which puts the mark back.
+    done=/var/lib/cloud/instance/sem/config_scripts_user
+    rm -f "$done"
+
     cdpath=/run/losos-danube
     mkdir -p "$cdpath"
-    mount -L cidata "$cdpath"
+    mountpoint -q "$cdpath" || mount -L cidata "$cdpath"
 
     # Pacman's qemu-guest-agent package ships a udev rule that starts the
     # unit as soon as the virtio serial port is there, which it already is.
@@ -41,6 +48,8 @@ let
     # which this script has not installed yet. Mask it until the rest is
     # in place; Arch's preset does not enable the unit on install.
     systemctl mask qemu-guest-agent.service
+    # One set up before, with an older instance-id, has it running.
+    systemctl stop qemu-guest-agent.service || true
 
     # WebKit is the distribution's prebuilt one, with the WPEPlatform API
     # and the headless platform Danube draws through. Its window is gpui,
@@ -50,8 +59,17 @@ let
     #
     # Arch's keys come first: the image has those of its day, and a package
     # signed with one made since fails the whole installation.
-    pacman -Sy --noconfirm --needed archlinux-keyring
-    pacman -Syu --noconfirm --needed \
+    #
+    # A computer without a network gets there once it has one. A start that
+    # was cut short left pacman's lock, and maybe files no package owns.
+    # Arch makes pacman its keys at the very first boot alone.
+    rm -f /var/lib/pacman/db.lck
+    pacman-key --init
+    pacman-key --populate
+    until pacman -Sy --noconfirm --needed --overwrite '*' archlinux-keyring; do
+      sleep 20
+    done
+    pacman -Syu --noconfirm --needed --overwrite '*' \
       wpewebkit waypipe qemu-guest-agent \
       mesa vulkan-icd-loader vulkan-swrast fontconfig freetype2 \
       wayland libxkbcommon libxkbcommon-x11 libxcb libx11 \
@@ -67,6 +85,7 @@ let
     # CD's vendored sources: minutes, on the machine's own CPU, and never
     # again.
     build=/var/lib/losos-danube
+    rm -rf "$build"
     mkdir -p "$build"
     cp -a "$cdpath/workspace" "$cdpath/vendor" "$build/"
     mkdir -p "$build/workspace/.cargo"
@@ -113,17 +132,21 @@ let
     done
     find /var/cache/pacman/pkg -mindepth 1 -delete
     fstrim / || true
+    touch "$done"
   '';
 
+  # Another instance-id sets up again a machine that has been set up.
+  # 2: Danube did not start in there, as its sandbox had no /usr.
   metaData = pkgs.writeText "meta-data" ''
-    instance-id: losos-danube-1
+    instance-id: losos-danube-2
     local-hostname: ${machine}
   '';
 
   # The machine's provisioning CD, labelled cidata for cloud-init: what it
-  # runs, the guest-run it installs, the desktop files, and the sources and
-  # vendored crates the browser builds from. Attached once; cloud-init
-  # runs this CD's user-data once per instance-id.
+  # runs, the guest-run it installs, the desktop files, the sources and
+  # vendored crates the browser builds from, and the handbook, which the host
+  # has the machine read (handbook.nix). Attached once; cloud-init runs this
+  # CD's user-data once per instance-id.
   cdTree = pkgs.runCommand "losos-danube-cd-tree" { } ''
     mkdir $out
     install -m 0644 ${userData} $out/user-data
@@ -132,7 +155,14 @@ let
     install -m 0644 ${../pkgs/danube/org.losos.Danube.desktop} $out/org.losos.Danube.desktop
     install -m 0644 ${../pkgs/danube/danube.svg} $out/org.losos.Danube.svg
     cp -r ${danube.src} $out/workspace
-    cp -r ${vendor} $out/vendor
+    # The crates themselves: this folder has links to them, which lead nowhere
+    # in the machine.
+    cp -rL ${vendor} $out/vendor
+    cp -r ${handbook} $out/handbook
+    if find $out -lname '/*' | grep .; then
+      echo "the machine has nothing at the other end of these links" >&2
+      exit 1
+    fi
   '';
 in
 pkgs.runCommand "losos-danube-cd.iso"

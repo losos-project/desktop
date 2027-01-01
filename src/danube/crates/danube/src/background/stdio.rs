@@ -48,11 +48,14 @@ pub(super) fn write_frames(mut out: File, frames: &Receiver<Frame>, commands: &C
 /// Polls, so that it also ends when WebKit has stopped by itself, which
 /// `stop` disconnecting says.
 pub(super) fn read_visibility(commands: &Commands, stop: &Receiver<Infallible>) {
-    let stdin = std::io::stdin();
-    let mut lines = BufReader::new(stdin.lock());
+    let Ok(stdin) = std::io::stdin().as_fd().try_clone_to_owned() else {
+        commands.send(Command::Quit);
+        return;
+    };
+    let mut lines = BufReader::new(File::from(stdin));
     let mut line = String::new();
     loop {
-        let mut polled = [PollFd::new(stdin.as_fd(), PollFlags::POLLIN)];
+        let mut polled = [PollFd::new(lines.get_ref().as_fd(), PollFlags::POLLIN)];
         // A line already read into the buffer would wait for the next
         // write otherwise.
         let ready = if lines.buffer().is_empty() {
