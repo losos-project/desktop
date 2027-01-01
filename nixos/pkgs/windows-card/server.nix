@@ -14,7 +14,8 @@ rustPlatform.buildRustPackage {
   pname = "windows-card-server";
   version = "0.1.0";
 
-  inherit (losos-workspace) src cargoLock;
+  src = losos-workspace.sourceOf [ "windows-card-server" ];
+  inherit (losos-workspace) cargoLock;
 
   cargoBuildFlags = [
     "-p"

@@ -22,7 +22,7 @@ rustPlatform.buildRustPackage {
   pname = "windows-app-server";
   version = "0.1.0";
 
-  inherit (losos-workspace) src;
+  src = losos-workspace.sourceOf [ "windows-app-server" ];
 
   inherit (losos-workspace) cargoLock;
 
