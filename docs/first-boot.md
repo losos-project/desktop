@@ -17,7 +17,8 @@ goes in `NEWPASSWORD`, never on a command line. The keyboard layout switches as
 soon as you pick it, with a field to try it, and the display manager passes
 localed's saved layout to the login screen and session as xkbcommon's defaults.
 A second layout is saved beside it, and [Caps Lock](keyboard.md) switches
-between the two.
+between the two. The display manager asks systemd for the saved language at
+each sign-in and passes that on too, so a new choice counts from the next one.
 
 Picking a language also picks its keyboard layout, and the Keyboard page lists
 every other one. Where the usual layout is QWERTZ, as in Slovak, Czech, German
