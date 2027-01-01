@@ -138,7 +138,11 @@ impl BrowserWindow {
             .py(Measure::space(6.0))
             .bg(t.background)
             .child(Input::new(&bar.input).width(240.0))
-            .child(div().child(self.found_label(tab, empty)))
+            .child(
+                div()
+                    .text_size(Measure::text(14.0))
+                    .child(self.found_label(tab, empty)),
+            )
             .child(small("find-previous", t!("Previous")).on_click(cx.listener(
                 move |this, _: &ClickEvent, _, _| this.send(Command::FindAgain(id, false)),
             )))
