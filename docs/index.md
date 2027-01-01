@@ -29,7 +29,8 @@ Electron have [a just-in-time compiler](jit.md). A file you downloaded opens
 [ask you](flatpak-folders.md) before they open one of your folders, and their file dialogs run in
 [the portal machine](portal-machine.md). [The LosOS remote](flatpak-remote.md)
 has hardened copies of Flathub's runtimes for them, and derisk and its apps as
-Flatpaks. A [package](packages.md) for Windows, Android, iOS, macOS,
+Flatpaks, which [the desktop itself starts from](derisk-from-flatpak.md) too. A
+[package](packages.md) for Windows, Android, iOS, macOS,
 Ubuntu or Fedora opens in that system, once you say yes. [Router](router.md)
 opens a document in the app that is for it, in whichever of these systems that
 app is, and shows you each one's files.
