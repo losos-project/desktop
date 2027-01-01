@@ -61,6 +61,7 @@ members = [
     "src/losos-machine-labels",
     "src/losos-machine-leases",
     "src/losos-netd",
+    "src/losos-notch",
     "src/losos-package-kinds",
     "src/losos-packages",
     "src/losos-peripherals",

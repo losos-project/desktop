@@ -5183,6 +5183,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-notch"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "ureq 3.5.0",
+]
+
+[[package]]
 name = "losos-package-kinds"
 version = "0.1.0"
 dependencies = [
