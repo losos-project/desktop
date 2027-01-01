@@ -17,7 +17,6 @@
 #
 # With `main` the task is a merge with conflicts (tools/agent/merge). `branch`
 # then begins it, and `push` ends it with what the agent made of the files.
-#
 # With `words` the agent writes translations to a file, and a program puts those
 # that are right into `locales/` (tools/agent/words).
 #
