@@ -1,0 +1,3 @@
+# A Dolphin fork; recompiles the GameCube's and Wii's PowerPC CPU with a JIT, and games fail or crawl without it.
+[Context]
+features=jit;
