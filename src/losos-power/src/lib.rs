@@ -24,8 +24,8 @@ mod tests;
 
 pub use amd::curve_argument;
 use amd::{undervolt_amdgpu, undervolt_ryzen};
-use intel::{undervolt_intel, VOLTAGE_MSR};
 pub use intel::{offset_mv, read_command, write_command, Plane};
+use intel::{undervolt_intel, VOLTAGE_MSR};
 pub use state::{active, STATE};
 use state::{state_file, write_state, Saved};
 use sysfs::{cpu, put, read, ASPM};
@@ -159,7 +159,13 @@ pub fn ac(root: &Path) -> io::Result<()> {
     for item in &saved {
         if let Saved::Knob(file, value) = item {
             // Only what changed, so the log says what battery did.
-            let now = read(file).map(|t| if file.ends_with(ASPM) { selected_policy(&t).unwrap_or_default().to_owned() } else { t });
+            let now = read(file).map(|t| {
+                if file.ends_with(ASPM) {
+                    selected_policy(&t).unwrap_or_default().to_owned()
+                } else {
+                    t
+                }
+            });
             if now.as_deref() != Some(value) {
                 if let Err(e) = put(file, value) {
                     warn!("{}: {e}", file.display());

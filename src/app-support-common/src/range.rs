@@ -7,6 +7,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use losos_words::t;
+
 /// A file on a server that hands out parts of it.
 #[derive(Clone, Copy, Debug)]
 pub struct Remote(&'static str);
@@ -48,7 +50,7 @@ impl Remote {
         if output.status.success() && output.stdout.len() == length {
             Ok(output.stdout)
         } else {
-            Err("The server did not answer".to_owned())
+            Err(t!("The server did not answer").to_owned())
         }
     }
 
@@ -73,7 +75,7 @@ impl Remote {
             tries = if now > before { 0 } else { tries + 1 };
             before = now;
             if tries >= 10 || (now < length && Self::is_full(status.ok())) {
-                return Err("The download stopped. Trying again goes on from there.".to_owned());
+                return Err(t!("The download stopped. Trying again goes on from there.").to_owned());
             }
             if now < length {
                 std::thread::sleep(std::time::Duration::from_secs(2 * tries + 1));

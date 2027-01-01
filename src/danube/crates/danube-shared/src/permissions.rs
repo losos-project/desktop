@@ -8,6 +8,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
+use losos_words::t;
+
 /// What a site asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -80,21 +82,23 @@ impl Kind {
         .find(|k| k.as_str() == s)
     }
 
-    /// What the prompt says the site wants.
+    /// What the prompt says that `host` wants.
     #[must_use]
-    pub fn describe(self) -> &'static str {
+    pub fn asked_by(self, host: &str) -> String {
         match self {
-            Self::Camera => "use your camera",
-            Self::Microphone => "use your microphone",
-            Self::CameraAndMicrophone => "use your camera and microphone",
-            Self::Screen => "see your screen",
-            Self::Location => "know your location",
-            Self::Notifications => "show notifications",
-            Self::Clipboard => "read your clipboard",
-            Self::PointerLock => "hide and capture your pointer",
-            Self::Devices => "list your cameras and microphones",
-            Self::MediaKeys => "play protected (DRM) media",
-            Self::StorageAccess => "use its cookies on other sites",
+            Self::Camera => t!("%{host} wants to use your camera", host),
+            Self::Microphone => t!("%{host} wants to use your microphone", host),
+            Self::CameraAndMicrophone => {
+                t!("%{host} wants to use your camera and microphone", host)
+            }
+            Self::Screen => t!("%{host} wants to see your screen", host),
+            Self::Location => t!("%{host} wants to know your location", host),
+            Self::Notifications => t!("%{host} wants to show notifications", host),
+            Self::Clipboard => t!("%{host} wants to read your clipboard", host),
+            Self::PointerLock => t!("%{host} wants to hide and capture your pointer", host),
+            Self::Devices => t!("%{host} wants to list your cameras and microphones", host),
+            Self::MediaKeys => t!("%{host} wants to play protected (DRM) media", host),
+            Self::StorageAccess => t!("%{host} wants to use its cookies on other sites", host),
         }
     }
 }

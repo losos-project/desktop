@@ -2,7 +2,9 @@
 
 use std::{env, fs, fs::File, path::Path};
 
+use losos_asking::Question;
 use losos_package_kinds::Kind;
+use losos_words::t;
 use serde::Serialize;
 
 use crate::{
@@ -94,9 +96,11 @@ impl<'a> Find<'a> {
     }
 
     /// What it is, and whether more than the file goes to the guest.
-    pub const fn words(&self) -> &'static str {
+    pub fn words(&self) -> &'static str {
         match self.beside {
-            Beside::Folder { .. } => "a Windows program, which opens with all that is beside it",
+            Beside::Folder { .. } => {
+                t!("a Windows program, which opens with all that is beside it")
+            }
             _ => self.kind.words(),
         }
     }
@@ -104,6 +108,24 @@ impl<'a> Find<'a> {
     pub fn setup(&self) -> Option<&'static str> {
         let is_missing = matches!(self.state, State::New | State::Failed);
         is_missing.then(|| self.guest.system().setup())
+    }
+
+    /// What the person is asked before it opens.
+    pub fn question(&self) -> Question {
+        let system = self.guest.system();
+        let mut text = t!("It is %{kind}.", kind = self.words());
+        text = format!("{text} {}", system.reach());
+        if let Some(setup) = self.setup() {
+            text = format!("{text}\n\n{setup}");
+        }
+        let yes = if system.installs() {
+            t!("Install")
+        } else {
+            t!("Open")
+        };
+        Question::new(system.question(self.name.as_str()), text)
+            .with_buttons(yes, t!("Cancel"))
+            .with_icon("system-software-install")
     }
 
     pub fn about(&self) -> About<'_> {

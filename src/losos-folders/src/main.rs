@@ -21,6 +21,7 @@ use tracing::warn;
 use zbus::blocking::Connection;
 
 fn main() -> ExitCode {
+    losos_words::Words::speak_environment();
     Stderr::init("warn,fuser=error,losos_folders=info");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(String::as_str).collect();

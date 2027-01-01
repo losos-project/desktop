@@ -22,6 +22,7 @@ docker run --detach --name "$1" --network "$2" --cap-drop all --cap-add NET_BIND
   --volume "$3:/model:ro" "$image" \
   --model /model/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf --mmproj /model/mmproj-BF16.gguf \
   --alias qwen4 --host 0.0.0.0 --port 80 --jinja --reasoning-effort low --reasoning-budget 400 \
+  ${AGENT_TEMPERATURE:+--temp "$AGENT_TEMPERATURE"} \
   --parallel 1 --ctx-size 163840 --cache-type-k q8_0 --cache-type-v q8_0 --cache-ram 0 > /dev/null
 for _ in $(seq 900); do
   docker exec "$1" curl -sf http://127.0.0.1/health > /dev/null 2>&1 && exit 0

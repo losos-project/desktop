@@ -18,7 +18,9 @@ impl<'a> Pattern<'a> {
     /// `pattern` as one pattern a scheme: `*` stands for `http` and `https`,
     /// and `<all_urls>` has `file` too. None when it names other pages.
     pub(super) fn pages(pattern: &'a str) -> Vec<Self> {
-        let Some((scheme, host, path)) = split_pattern(pattern) else { return Vec::new() };
+        let Some((scheme, host, path)) = split_pattern(pattern) else {
+            return Vec::new();
+        };
         let schemes: &[&str] = match scheme {
             _ if pattern == "<all_urls>" => &["http", "https", "file"],
             "*" => &["http", "https"],

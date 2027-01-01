@@ -8,6 +8,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use losos_words::t;
+
 use crate::{
     fetch::Fetch, firmware::Firmware, licence::Licence, places::Places, size::Size, system::System,
     tool::Tool,
@@ -29,10 +31,10 @@ impl Setup {
         let name = self.0.name();
         let done = self.steps(&places);
         match &done {
-            Ok(()) => Self::tell(&format!("{name} is ready"), "Start it from its app."),
+            Ok(()) => Self::tell(&t!("%{name} is ready", name), t!("Start it from its app.")),
             Err(why) => {
                 places.give_up(why);
-                Self::tell(&format!("{name} could not be set up"), why);
+                Self::tell(&t!("%{name} could not be set up", name), why);
             }
         }
         done
@@ -61,17 +63,17 @@ impl Setup {
         if free >= left {
             return Ok(());
         }
-        Err(format!(
-            "{} needs {} of free space to set itself up, and there is {}.",
-            self.0.name(),
-            Size::of(left),
-            Size::of(free)
+        Err(t!(
+            "%{name} needs %{needed} of free space to set itself up, and there is %{free}.",
+            name = self.0.name(),
+            needed = Size::of(left),
+            free = Size::of(free)
         ))
     }
 
     /// Makes the system's root, and removes the download.
     fn unpack(&self, places: &Places) -> Result<(), String> {
-        let failed = || format!("{} could not be unpacked", self.0.name());
+        let failed = || t!("%{name} could not be unpacked", name = self.0.name());
         // A power cut leaves how far an earlier one came, and this one
         // begins again.
         let _ = fs::remove_file(places.progress());

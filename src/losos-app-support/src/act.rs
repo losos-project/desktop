@@ -5,6 +5,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use losos_words::t;
+
 use crate::{
     choice::Choice, guest::Guest, monitor::Monitor, places::Places, puredarwin::PureDarwin,
     room::Room, screen::Screen, server::Server, sign::Sign, tool::Tool,
@@ -71,7 +73,7 @@ impl Act {
             Self::Stop => Self::stop(guest),
             Self::Screen => Self::screen(guest),
             Self::Ready if Server(guest).answers() => Ok(()),
-            Self::Ready => Err(format!("{} is not ready", guest.name())),
+            Self::Ready => Err(t!("%{name} is not ready", name = guest.name())),
             Self::Wait => {
                 let answers = || Server(guest).answers();
                 Self::wait(guest, answers, Duration::from_secs(10), Duration::MAX)
@@ -135,10 +137,13 @@ impl Act {
             if running || now != last {
                 (up, last) = (Instant::now(), now);
             } else if up.elapsed() >= Self::DOWN {
-                return Err(format!("{} stopped while starting", guest.name()));
+                return Err(t!("%{name} stopped while starting", name = guest.name()));
             }
             if began.elapsed() > patience {
-                return Err(format!("{} has not answered in five minutes", guest.name()));
+                return Err(t!(
+                    "%{name} has not answered in five minutes",
+                    name = guest.name()
+                ));
             }
             thread::sleep(pause);
         }
@@ -162,7 +167,7 @@ impl Act {
     fn screen(guest: Guest) -> Result<(), String> {
         let state = Self::inspect(guest, "{{.State.Status}}");
         if state.as_deref() != Some("running") {
-            return Err(format!("{} is not running", guest.name()));
+            return Err(t!("%{name} is not running", name = guest.name()));
         }
         let screen = Screen(guest);
         let is_up = || screen.is_up();
@@ -179,7 +184,7 @@ impl Act {
         let start = ["podman", "container", "start", "--", name];
         Tool::new("systemd-run", scope.into_iter().chain(start))
             .run()
-            .map_err(|why| format!("{why}\nThe virtual machine could not be started."))
+            .map_err(|why| format!("{why}\n{}", t!("The virtual machine could not be started.")))
     }
 
     /// What Podman says of the container, if there is one.

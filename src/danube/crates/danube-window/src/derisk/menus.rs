@@ -1,5 +1,6 @@
 //! The Page, Tabs, Navigate, Close Tab and Extensions menus.
 
+use losos_words::t;
 use serde_json::{json, Value};
 
 use super::commands::ADDRESS;
@@ -14,21 +15,21 @@ pub fn menus(tabs: &[Tab], active: Option<TabId>, filters: usize, extensions: &[
     // top bar shows and the palette leaves out, then what can be done.
     let address = match current {
         Some(t) if !t.uri.is_empty() && t.uri != "about:blank" => t.uri.clone(),
-        _ => "New tab".to_owned(),
+        _ => t!("New tab").to_owned(),
     };
     let security = current.map(|t| {
         if t.secure {
-            "Secure"
+            t!("Secure")
         } else if t.uri.starts_with("http://") {
-            "Not secure"
+            t!("Not secure")
         } else {
             ""
         }
     });
     let blocking = match filters {
-        0 => "No filter lists compiled yet".to_owned(),
-        1 => "Ad blocking: 1 filter set".to_owned(),
-        n => format!("Ad blocking: {n} filter sets"),
+        0 => t!("No filter lists compiled yet").to_owned(),
+        1 => t!("Ad blocking: 1 filter set").to_owned(),
+        n => t!("Ad blocking: %{count} filter sets", count = n),
     };
     let mut page = vec![
         json!({"kind": "item", "id": format!("{PREFIX}info.address"), "label": address, "enabled": false}),
@@ -38,11 +39,13 @@ pub fn menus(tabs: &[Tab], active: Option<TabId>, filters: usize, extensions: &[
     }
     page.push(json!({"kind": "item", "id": format!("{PREFIX}info.blocking"), "label": blocking, "enabled": false}));
     page.push(json!({"kind": "separator"}));
-    page.push(json!({"kind": "item", "id": ADDRESS, "label": "Open Address\u{2026}", "shortcut": "Ctrl+L"}));
-    page.push(json!({"kind": "item", "id": format!("{PREFIX}copy"), "label": "Copy Address", "enabled": current.is_some_and(|t| !t.uri.is_empty())}));
-    page.push(json!({"kind": "item", "id": format!("{PREFIX}find"), "label": "Find in Page\u{2026}", "shortcut": "Ctrl+F", "enabled": current.is_some()}));
+    page.push(
+        json!({"kind": "item", "id": ADDRESS, "label": t!("Open Address…"), "shortcut": "Ctrl+L"}),
+    );
+    page.push(json!({"kind": "item", "id": format!("{PREFIX}copy"), "label": t!("Copy Address"), "enabled": current.is_some_and(|t| !t.uri.is_empty())}));
+    page.push(json!({"kind": "item", "id": format!("{PREFIX}find"), "label": t!("Find in Page…"), "shortcut": "Ctrl+F", "enabled": current.is_some()}));
     let mut switch = vec![
-        json!({"kind": "item", "id": format!("{PREFIX}new"), "label": "New Tab", "shortcut": "Ctrl+T"}),
+        json!({"kind": "item", "id": format!("{PREFIX}new"), "label": t!("New Tab"), "shortcut": "Ctrl+T"}),
         json!({"kind": "separator"}),
     ];
     let mut close = Vec::new();
@@ -54,18 +57,18 @@ pub fn menus(tabs: &[Tab], active: Option<TabId>, filters: usize, extensions: &[
         };
         switch
             .push(json!({"kind": "item", "id": format!("{PREFIX}tab.{}", tab.id), "label": title}));
-        close.push(json!({"kind": "item", "id": format!("{PREFIX}close.{}", tab.id), "label": format!("Close {title}")}));
+        close.push(json!({"kind": "item", "id": format!("{PREFIX}close.{}", tab.id), "label": t!("Close %{title}", title)}));
     }
     // Next and previous, so the palette cycles tabs as Ctrl+Tab does.
     switch.push(json!({"kind": "separator"}));
-    switch.push(json!({"kind": "item", "id": format!("{PREFIX}next"), "label": "Next Tab", "shortcut": "Ctrl+Tab", "enabled": tabs.len() > 1}));
-    switch.push(json!({"kind": "item", "id": format!("{PREFIX}previous"), "label": "Previous Tab", "shortcut": "Ctrl+Shift+Tab", "enabled": tabs.len() > 1}));
+    switch.push(json!({"kind": "item", "id": format!("{PREFIX}next"), "label": t!("Next Tab"), "shortcut": "Ctrl+Tab", "enabled": tabs.len() > 1}));
+    switch.push(json!({"kind": "item", "id": format!("{PREFIX}previous"), "label": t!("Previous Tab"), "shortcut": "Ctrl+Shift+Tab", "enabled": tabs.len() > 1}));
     let can = |f: fn(&Tab) -> bool| current.is_some_and(f);
     let navigate = vec![
-        json!({"kind": "item", "id": format!("{PREFIX}back"), "label": "Back", "shortcut": "Alt+Left", "enabled": can(|t| t.can_go.back)}),
-        json!({"kind": "item", "id": format!("{PREFIX}forward"), "label": "Forward", "shortcut": "Alt+Right", "enabled": can(|t| t.can_go.forward)}),
-        json!({"kind": "item", "id": format!("{PREFIX}reload"), "label": "Reload", "shortcut": "Ctrl+R"}),
-        json!({"kind": "item", "id": format!("{PREFIX}stop"), "label": "Stop", "enabled": can(|t| t.loading)}),
+        json!({"kind": "item", "id": format!("{PREFIX}back"), "label": t!("Back"), "shortcut": "Alt+Left", "enabled": can(|t| t.can_go.back)}),
+        json!({"kind": "item", "id": format!("{PREFIX}forward"), "label": t!("Forward"), "shortcut": "Alt+Right", "enabled": can(|t| t.can_go.forward)}),
+        json!({"kind": "item", "id": format!("{PREFIX}reload"), "label": t!("Reload"), "shortcut": "Ctrl+R"}),
+        json!({"kind": "item", "id": format!("{PREFIX}stop"), "label": t!("Stop"), "enabled": can(|t| t.loading)}),
     ];
     // Extensions: each one's toolbar button (its popup or its action), its
     // options page, and whether it runs; what a browser's toolbar and
@@ -81,20 +84,26 @@ pub fn menus(tabs: &[Tab], active: Option<TabId>, filters: usize, extensions: &[
         }
         ext.push(button);
         if x.options {
-            ext.push(json!({"kind": "item", "id": format!("{PREFIX}extoptions.{}", x.id), "label": format!("{} Options", x.name), "enabled": x.enabled}));
+            ext.push(json!({"kind": "item", "id": format!("{PREFIX}extoptions.{}", x.id), "label": t!("%{name} Options", name = x.name), "enabled": x.enabled}));
         }
-        let toggle = if x.enabled { "Disable" } else { "Enable" };
-        ext.push(json!({"kind": "item", "id": format!("{PREFIX}exttoggle.{}", x.id), "label": format!("{toggle} {}", x.name)}));
+        let toggle = if x.enabled {
+            t!("Disable %{name}", name = x.name)
+        } else {
+            t!("Enable %{name}", name = x.name)
+        };
+        ext.push(
+            json!({"kind": "item", "id": format!("{PREFIX}exttoggle.{}", x.id), "label": toggle}),
+        );
     }
     if extensions.is_empty() {
-        ext.push(json!({"kind": "item", "id": format!("{PREFIX}info.extensions"), "label": "No extensions installed", "enabled": false}));
-        ext.push(json!({"kind": "item", "id": format!("{PREFIX}info.install"), "label": "Install one with: danube install-extension FILE", "enabled": false}));
+        ext.push(json!({"kind": "item", "id": format!("{PREFIX}info.extensions"), "label": t!("No extensions installed"), "enabled": false}));
+        ext.push(json!({"kind": "item", "id": format!("{PREFIX}info.install"), "label": t!("Install one with: danube install-extension FILE"), "enabled": false}));
     }
     json!([
-        {"title": "Page", "entries": page},
-        {"title": "Tabs", "entries": switch},
-        {"title": "Navigate", "entries": navigate},
-        {"title": "Close Tab", "entries": close},
-        {"title": "Extensions", "entries": ext},
+        {"title": t!("Page"), "entries": page},
+        {"title": t!("Tabs"), "entries": switch},
+        {"title": t!("Navigate"), "entries": navigate},
+        {"title": t!("Close Tab"), "entries": close},
+        {"title": t!("Extensions"), "entries": ext},
     ])
 }

@@ -11,6 +11,7 @@ use std::{
 };
 
 use losos_package_kinds::{Holds, Kind};
+use losos_words::t;
 
 /// An archive, or the image of a disc.
 #[derive(Debug)]
@@ -128,7 +129,7 @@ impl<'a> Archive<'a> {
     pub fn unpack(&self, holds: Holds, to: File) -> io::Result<String> {
         let names = self.names()?;
         let is_it = |name: &&String| Holds::archive([name.as_str()]) == holds;
-        let missing = || io::Error::other("there is no package in it");
+        let missing = || io::Error::other(t!("there is no package in it"));
         let name = names.iter().find(is_it).ok_or_else(missing)?;
         // bsdtar takes these for a pattern.
         let mut exact = String::new();
@@ -140,7 +141,7 @@ impl<'a> Archive<'a> {
         }
         let ended = self.ask(&["-xOf", "-", "--", &exact], to.into())?.wait()?;
         if !ended.success() {
-            return Err(io::Error::other("it is broken"));
+            return Err(io::Error::other(t!("it is broken")));
         }
         Ok(name.rsplit('/').next().unwrap_or(name).to_owned())
     }

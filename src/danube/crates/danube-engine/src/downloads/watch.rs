@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
+use losos_words::t;
 use tracing::warn;
 
 use super::super::{runtime, try_with};
@@ -75,15 +76,15 @@ pub(crate) fn watch_download(download: &Download, dir: &Path, notifier: &Rc<RefC
         let path = download.destination().unwrap_or_default();
         let name = file_name(&path);
         let body = match failure.borrow_mut().take() {
-            _ if cancelled.get() => "Cancelled".to_owned(),
+            _ if cancelled.get() => t!("Cancelled").to_owned(),
             Some(message) => {
                 warn!(message, "a download failed");
-                format!("Failed: {message}")
+                t!("Failed: %{message}", message)
             }
             None => {
                 let uri = download.uri();
                 try_with(|e| runtime::with(e, |rt, _| rt.download_finished(&uri, &path)));
-                "Downloaded to Downloads".to_owned()
+                t!("Downloaded to Downloads").to_owned()
             }
         };
         notes.borrow_mut().show(id, ended(name, body));

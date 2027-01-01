@@ -37,6 +37,7 @@ mod origin;
 mod request;
 mod status;
 
+use losos_words::t;
 use serde_json::json;
 
 pub use launcher::{answer, serve};
@@ -80,12 +81,12 @@ impl Op {
         }
     }
 
-    /// What the bar says the site wants.
+    /// What the bar says that `host` wants.
     #[must_use]
-    pub fn describe(self) -> &'static str {
+    pub fn asked_by(self, host: &str) -> String {
         match self {
-            Op::Create => "register your security key",
-            Op::Get => "sign in with your security key",
+            Op::Create => t!("%{host} wants you to register your security key", host),
+            Op::Get => t!("%{host} wants you to sign in with your security key", host),
         }
     }
 }

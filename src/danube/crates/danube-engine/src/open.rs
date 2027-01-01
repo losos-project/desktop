@@ -163,11 +163,20 @@ impl Engine {
         let notes = self.notifier.clone();
         let running = committed.clone();
         page.on_show_notification(move |page, notification| {
-            let Ok(mut notes) = notes.try_borrow_mut() else { return false };
+            let Ok(mut notes) = notes.try_borrow_mut() else {
+                return false;
+            };
             // The site that shows it is the one whose page runs, not one
             // that is only loading.
-            let Some(uri) = running.address(&page.uri()) else { return false };
-            notes.show_site(notification, id, &config::host(&uri), config::origin(&uri).as_deref());
+            let Some(uri) = running.address(&page.uri()) else {
+                return false;
+            };
+            notes.show_site(
+                notification,
+                id,
+                &config::host(&uri),
+                config::origin(&uri).as_deref(),
+            );
             true
         });
     }
