@@ -3,14 +3,17 @@
 Each app has its logic in a crate without a user interface, with its own tests,
 and an ID under `org.derisk.*`. `derisk-gpui` draws them all in one frame
 (`derisk_gpui_kit::frame`): pages in a sidebar (tabs in a narrow window), a
-header and cards, all coloured from the theme's tokens, so a theme restyles them
-together.
+header, and what is on the page straight on the window's background, all
+coloured from the theme's tokens, so a theme restyles them together. Only a
+warning has a frame.
 
 What an app can do is in its menus, which [the top bar
 shows](derisk-session.md#menus) while the app has the keyboard. On a desktop that
 shows no menus they are a bar in the app's window, except in the Terminal, which
-then has only its keys. A page keeps the button for its main step, such as
-Install in the Store.
+then has only its keys. A right click offers the same actions. A page keeps the
+button for its main step, such as Install in the Store. An app that searches or
+opens a path has one box for it, over the page, and asks in a dialog before
+something is lost.
 
 `derisk-apps` lists them with their names, icons and `.desktop` files, which is
 what the palette and `derisk launch` read.
@@ -39,7 +42,9 @@ shell its colors.
 ## Text Editor
 
 `derisk-editor`. UTF-8 files up to 8 MiB, atomic saves that keep permissions,
-find and replace, line/column, unsaved-change prompts.
+line/column. The box over the text opens the path you type in it, and any other
+text is something to find: the header says how often it is there. Replace and
+Save as are dialogs, and so is the question before unsaved changes are lost.
 
 ## Image Viewer
 
@@ -53,7 +58,7 @@ notification.
 ## System Monitor
 
 `derisk-monitor`. CPU graph, memory, swap, load, uptime, and a sortable,
-filterable process table with End process for your own processes, from `/proc`.
+filterable process table with End process (Delete) for your own processes, from `/proc`.
 
 ## Calculator
 
