@@ -49,8 +49,8 @@ impl Stage {
     }
 
     /// One thread downloads, while each account opens what is there. Fails
-    /// when none opens: this computer lacks something then, or all of LosOS's
-    /// Flatpak is broken, and no app is to be blamed for either.
+    /// when none opens, on stock Flatpak either: this computer lacks something
+    /// then, and no app is to be blamed for it.
     pub fn open_all(&self, ids: &[&str], accounts: usize) -> Result<(), Failure> {
         let accounts = (0..accounts).map(Account::number);
         let accounts: Vec<Account> = accounts.collect::<Result<_, _>>()?;
@@ -69,12 +69,12 @@ impl Stage {
                 }
             }
             drop(ready);
-            let mut work = 0;
+            let mut opened = 0;
             for opener in openers {
-                work += opener.join().map_err(|_| "a thread failed")??;
+                opened += opener.join().map_err(|_| "a thread failed")??;
             }
-            if work == 0 {
-                return Err("no app opens here as LosOS opens it".into());
+            if opened == 0 {
+                return Err("no app opens here, as LosOS opens it or on stock Flatpak".into());
             }
             Ok(())
         })
@@ -86,17 +86,17 @@ impl Stage {
         Ok(app)
     }
 
-    /// Says how many of those it opened work.
+    /// Says how many of its apps opened in some way.
     fn open_next(
         &self,
         account: &Account,
         next: &Mutex<mpsc::Receiver<Next>>,
     ) -> Result<usize, Failure> {
-        let mut work = 0;
+        let mut opened = 0;
         loop {
             let one = next.lock().map_err(|_| "a thread failed")?.recv();
             let Ok((id, app, install_seconds)) = one else {
-                return Ok(work);
+                return Ok(opened);
             };
             let trial = match app {
                 Ok(app) => {
@@ -109,7 +109,7 @@ impl Stage {
                     Trial::of(App::named(id), verdict, install_seconds, Vec::new())
                 }
             };
-            work += usize::from(*trial.verdict() == Verdict::Works);
+            opened += usize::from(trial.opened());
             println!(
                 "{id}: {:?}, {} s to install, {} s to open {} times",
                 trial.verdict(),
