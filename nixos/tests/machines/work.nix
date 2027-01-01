@@ -86,8 +86,13 @@
       machine.succeed("systemd-run --unit=vsock-listen python3 /etc/vsock-listen.py /tmp/peer")
       # A program in the machine may have reached it before anyone looks.
       machine.wait_until_succeeds("ss -l --vsock | grep -q 7350 || test -s /tmp/peer")
-      in_guest(guest_run, "org.derisk.terminal")
+      # As derisk opens it, with the theme it publishes.
+      theme = '{"id":"derisk-light","density":"compact"}'
+      opening = f"LOSOS_THEME={shlex.quote(theme)} exec {guest_run} org.derisk.terminal"
+      in_guest("/bin/sh", "-c", opening)
       machine.wait_until_succeeds("test -s /tmp/peer", timeout=120)
       peer = machine.succeed("cat /tmp/peer").strip()
       assert peer == cid, f"the connection came from {peer}, the machine is {cid}"
+      told = in_guest("/bin/sh", "-c", "exec cat /run/user/*/derisk/theme.json").strip()
+      assert told == theme, f"the machine's theme is {told}"
 ''

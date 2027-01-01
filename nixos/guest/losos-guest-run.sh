@@ -8,7 +8,8 @@
 # The agent runs this as root, with an environment of its own; the app runs
 # in the user's systemd manager instead, with WAYLAND_DISPLAY pointing at the
 # guest's waypipe server, so its windows go to the host's desktop. LOSOS_LANG is
-# the language of the host's desktop, for LosOS's own apps.
+# the language of the host's desktop, and LOSOS_THEME what its derisk publishes
+# as theme.json, both for LosOS's own apps.
 #
 # The same script runs in the LosOS guest template and, from the Linux tools
 # CD, in other distributions (nixos/guest-tools/linux/); what differs between
@@ -76,6 +77,20 @@ if [ $# -ne 1 ] || [ -z "$1" ] || [[ $1 == -* ]] || [[ $1 == */* ]]; then
 fi
 id=${1%.desktop}
 
+# What the app's shell does before the app: put the theme in its place, whole
+# at once, as an app that already runs may be reading it. Whether that worked
+# is no reason not to open the app.
+publish=$(
+  cat <<'EOF'
+if [ -n "$LOSOS_THEME" ]; then (
+  cd "$XDG_RUNTIME_DIR" && mkdir -p derisk &&
+    printf "%s\n" "$LOSOS_THEME" >derisk/theme.json.new &&
+    mv -f derisk/theme.json.new derisk/theme.json
+) fi
+unset LOSOS_THEME
+EOF
+)
+
 for dir in "${dirs[@]}"; do
   file="$dir/$id.desktop"
   [ -e "$file" ] || continue
@@ -91,12 +106,15 @@ for dir in "${dirs[@]}"; do
   # which a unit of the user's manager does not; Exec= quotes the way the
   # shell does. The manager's own PATH has no bash, so it is named by the
   # path of the one running this. --collect, so a unit whose app failed
-  # does not linger.
+  # does not linger. The theme goes where derisk publishes it on the host, and
+  # the shell writes it, as the user: root follows no link that the user made.
   exec systemd-run --quiet --collect --user --machine="$user@.host" \
     --description="$(entry "$file" Name)" \
     --setenv=WAYLAND_DISPLAY="$display" --setenv=XDG_SESSION_TYPE=wayland \
     ${LOSOS_LANG:+--setenv=LOSOS_LANG="$LOSOS_LANG"} \
-    -- "$BASH" -lc "exec $exec"
+    ${LOSOS_THEME:+--setenv=LOSOS_THEME="$LOSOS_THEME"} \
+    -- "$BASH" -lc "$publish
+exec $exec"
 done
 
 echo "no app $id here" >&2
