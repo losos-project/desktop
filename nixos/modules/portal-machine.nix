@@ -67,9 +67,22 @@ in
       cpus = 2;
       inherit cid;
       # Nothing it does needs a network, so it has none, and it keeps nothing.
-      # Who the person is, which the relay writes before it starts it.
-      folders.person = "/run/losos-portal/person";
+      folders = {
+        # Who the person is, which the relay writes before it starts it.
+        person = "/run/losos-portal/person";
+        # derisk's Flatpak, and whether it is in use
+        # (derisk-from-flatpak.nix).
+        derisk-files = "/app";
+        derisk-used = "/run/losos-derisk";
+      };
       virtiofs = lib.mapAttrs (tag: _: socket tag) shares;
+    };
+
+    # Both are there without a Flatpak too, and empty: a machine does not
+    # start without the folders it is given.
+    systemd.tmpfiles.settings.losos-derisk = {
+      "/app".d = { };
+      "/run/losos-derisk".d = { };
     };
 
     # virtiofsd runs as the person, for as long as the machine does: what
