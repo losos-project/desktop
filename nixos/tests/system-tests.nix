@@ -47,6 +47,9 @@ in
   notch = run ./notch.nix;
   # A phone is found, paired and answered, and locks the session (phones.nix).
   phones = run ./phones.nix;
+  # A USB printer's queue keeps its name from one time it is plugged in to the
+  # next, and a printer on the network is found and added (printers.nix).
+  printers = run ./printers.nix;
   # An idle PC locks, but suspends only after a guest's setup.
   stay-awake = run ./stay-awake.nix;
   # derisk's picker of an area opens without a graphics card.

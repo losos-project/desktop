@@ -14,23 +14,24 @@
       wait(lambda ds: any(d["route"] == "printer" and d["attached"] for d in ds), "the printer")
       machine.succeed(f"grep -q \"<title>A printer&apos;s disposable machine</title>\" {disposable}")
       try:
-          retry(lambda _: machine.execute("lpstat -v | grep -q 'losos-peripherals%2Fprinter'")[0] == 0, 1800)
+          retry(lambda _: machine.execute("lpstat -v | grep -q 'ipp://127.0.0.1:41'")[0] == 0, 1800)
       except Exception:
           diagnose()
           print(machine.execute("ls -l /run/losos-peripherals/printer; lpstat -t; journalctl -b --no-pager -n 40 -u cups -u losos-peripherals-printers")[1])
           raise
       queue = machine.succeed("lpstat -v | sed -n 's/^device for \\([^:]*\\): .*/\\1/p'").strip()
+      # Named for the printer, from the machine.
+      assert queue == "LosOS_Test_Printer", queue
       # Read only now: a read from before its machine reset it gets nothing.
       machine.succeed("systemd-run --unit printed sh -c '/run/current-system/sw/bin/cat /dev/g_printer0 > /tmp/printed'")
       machine.succeed(f"su - alice -c 'lp -d {queue} /etc/os-release'")
       retry(lambda _: machine.execute("head -c 2 /tmp/printed | grep -q '%!'")[0] == 0, 900)
-      # Named for the printer, from the machine.
       machine.succeed(f"lpstat -l -p {queue} | grep -q 'Description: LosOS Test Printer'")
       show("printer-in-disposable")
       machine.succeed("rmmod g_printer")
       machine.succeed("systemctl stop silent-printer")
       retry(lambda _: machine.execute(f"ls {disposable}")[0] != 0, 300)
-      retry(lambda _: machine.execute("lpstat -v | grep -q 'losos-peripherals%2Fprinter'")[0] != 0, 120)
+      retry(lambda _: machine.execute("lpstat -v | grep -q 'ipp://127.0.0.1:41'")[0] != 0, 120)
       machine.succeed("rmmod dummy_hcd")
 
   with subtest("a camera gets a Kicksecure machine, which streams to the host only while alice reads it"):

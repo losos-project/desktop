@@ -151,14 +151,37 @@ printer's language takes a driver and Ghostscript. It creates one queue:
 `losos-peripherals forward` joins each host connection on vsock port 3245 to
 CUPS's socket, and the router creates
 `/run/losos-peripherals/printer/disposable-<cid>` once the queue exists.
-`losos-peripherals-printers.path` then adds a queue of the same name to the
-host's CUPS, pointing IPP Everywhere at the machine's queue, so print dialogs
-list it. Unplugging the printer removes the queue.
+`losos-peripherals-printers.path` then adds a queue to the host's CUPS, pointing
+IPP Everywhere at the machine's queue, so print dialogs list it. CUPS takes no
+socket's path for an address since 2.4.21, so the socket is joined to the port
+`<cid>` of `127.0.0.1`, and nftables lets only CUPS connect to it. Unplugging
+the printer removes the queue. It is named after the printer, such as
+`HP_LaserJet_4` (`_2` for a second one of the kind), so the options you chose
+for the printer, and that it is your default one, are there when you plug it in
+again.
 
-The host's CUPS has no printer drivers and does no network discovery. It only
-turns what you print into PDF or raster for the machine, so the printer and its
-driver never touch the host. A printer's card slot and scanner go to the
-machine with it, where nothing uses them yet.
+The host's CUPS has no printer drivers and adds nothing it finds on the network
+by itself. It only turns what you print into PDF or raster for the machine, so
+the printer and its driver never touch the host. A printer's card slot and
+scanner go to the machine with it, where nothing uses them yet.
+
+### Printers on the network
+
+Settings has a Printers page. It lists the printers on your network that speak
+IPP Everywhere or AirPrint, and adds the one you pick, or one whose address you
+type. Nothing is installed for them: CUPS asks the printer what it can do. The
+page also has each printer's options, its queue, a test page and the default
+printer, for USB printers too.
+
+- The list comes from systemd-resolved over mDNS, so a printer on another
+  network has to be typed.
+- Adding, removing and resuming a printer, and cancelling somebody else's
+  document, is an administrator's, through `cups-pk-helper`. An administrator is
+  [not asked for a password](privileges.md#what-an-administrator-isnt-asked-for).
+- The options and the default printer are your own, in `~/.cups/lpoptions`, and
+  other accounts keep theirs.
+- In [schizo mode](schizo-mode.md) the local network is out of reach, and so are
+  its printers.
 
 ## Cameras
 
