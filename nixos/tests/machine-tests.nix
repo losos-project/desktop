@@ -74,6 +74,9 @@ in
   # A person's install of an image that is not where its list is
   # (patches/flatpak-oci-registry.patch).
   flatpak-registry = run ./flatpak-registry.nix;
+  # What a lososd plugin finds out about derisk's Flatpak before anything of it
+  # runs as root (derisk-files.nix).
+  derisk-files = run ./derisk-files.nix;
   # The LosOS app installs itself, stays, and syncs into the person's home.
   losos-app = run ./losos-app.nix;
   # What an exception for one app can say (flatpak/exceptions.nix).
