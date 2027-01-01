@@ -90,8 +90,7 @@ fn input_devices(sys: &Path) -> impl Iterator<Item = PathBuf> {
         .filter(|path| {
             let caps = |name: &str| {
                 fs::read_to_string(path.join("capabilities").join(name))
-                    .map(|s| Bitmap::parse(&s))
-                    .unwrap_or_default()
+                    .map_or_default(|s| Bitmap::parse(&s))
             };
             is_keyboard(&caps("ev"), &caps("key"))
                 || is_pointer(&caps("ev"), &caps("key"), &caps("rel"), &caps("abs"))

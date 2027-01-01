@@ -41,8 +41,7 @@ pub(super) fn list(state: &State, out: &Output) -> Answer {
                 Some((uuid, _, _)) => state
                     .all_saved()
                     .find(|s| &s.uuid == uuid)
-                    .map(|s| s.name.clone())
-                    .unwrap_or_default(),
+                    .map_or_default(|s| s.name.clone()),
                 None if link.ipv4.is_some() => format!("Wired connection {name}"),
                 None => String::new(),
             };

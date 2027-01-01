@@ -97,7 +97,7 @@ fn modules_for(alias: &str) -> Vec<String> {
             .output()
             .ok()
             .filter(|o| o.status.success())
-            .map(|o| {
+            .map_or_default(|o| {
                 String::from_utf8_lossy(&o.stdout)
                     .lines()
                     .map(str::trim)
@@ -105,7 +105,6 @@ fn modules_for(alias: &str) -> Vec<String> {
                     .map(str::to_owned)
                     .collect()
             })
-            .unwrap_or_default()
     };
     run(&["modprobe", "--resolve-alias", alias])
         .into_iter()
