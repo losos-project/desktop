@@ -59,8 +59,9 @@ English text stays the same. The same file takes translations that people write.
 `translations.yml` runs once a day on desktop's main branch:
 
 1. `tools/agent/words/next` takes the repositories in turn and lists the texts
-   that have no translation. The setup, the installer and the login screen come
-   first, then the language that misses the most. An agent gets 300 texts.
+   that have no translation. An agent gets 300 texts in one language, as a small
+   model mixes two up. It is the language that misses the most of the setup, the
+   installer and the login screen, and their texts come first.
 2. The [agent](ci-agents.md) writes the translations to one file. It has the
    code at hand, to see where a text is shown.
 3. `tools/agent/words/land` puts them into `locales/`. It leaves out a
