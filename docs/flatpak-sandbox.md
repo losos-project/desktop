@@ -103,7 +103,8 @@ computer and of the person.
   and not in it: some apps look for a `data` where they start, and end when it
   is not theirs. The app sees `~/.var/app/<app>/home` itself as empty, as one
   that watches its home for changes would otherwise find that home in it again
-  and again.
+  and again. What every app may read is derisk's [themes](themes.md) and this
+  handbook, so that any browser can show it.
 - **The buses.** An app talks to the services its permissions name, and never
   to the whole session or system bus.
 - **Ways out.** `org.freedesktop.Flatpak` starts programs on the host,
