@@ -57,6 +57,7 @@ module.exports = {
         'enhanced-assistance',
         'store',
         'flatpak-remote',
+        'derisk-from-flatpak',
         'flatpak-apps',
         'app-machines',
         'flatpak-sandbox',
