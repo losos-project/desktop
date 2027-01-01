@@ -82,6 +82,7 @@ but the workspace at the root:
 | `derisk-gpui-kit` | What every GPUI window is made of: the theme, the frame, icons and labels for screen readers. |
 | `derisk-gpui-apps`, `derisk-gpui-settings` | The core apps' windows; Settings, the largest, on its own. |
 | `derisk-settings`, `derisk-settings-model` | The Settings app without its window, and the settings file every other crate reads. |
+| `derisk-wallhaven`, `derisk-decode` | The Wallpaper page's search of Wallhaven, and the process that decodes pictures from the internet. |
 | `derisk-accounts`, `derisk-system-settings` | What Settings does outside that file: signing in and the people with an account; updates, backups, the network, Bluetooth and Schizo mode. |
 | `derisk-gpui-shell` | What the session draws over the desktop with GPUI: the top bar, the palette, the overview's cards, the dialogs. |
 | `derisk-gpui-flows`, `derisk-gpui-wizard` | The login and lock screens, the installer and first-boot setup, and the pages they share. |
