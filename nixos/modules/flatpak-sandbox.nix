@@ -1,7 +1,7 @@
 # What every Flatpak app is let do, whatever it asks for
 # (docs/flatpak-sandbox.md). The system calls and Landlock are in the patches
 # of nixos/pkgs/flatpak-hardened.nix and bubblewrap-hardened.nix.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   # Flatpak reads this before the overrides of the computer and the person,
@@ -15,7 +15,13 @@ let
       #
       # What derisk writes there makes apps look like the desktop
       # (docs/themes.md): the themes, and which one to use. They may read it.
-      filesystems = "!host:reset;~/.themes:ro;xdg-config/gtk-4.0:ro;xdg-config/Kvantum:ro;";
+      #
+      # And the handbook (docs.nix), as a browser is handed its first page
+      # alone and finds neither the text nor the pictures beside it.
+      filesystems = lib.concatStrings [
+        "!host:reset;~/.themes:ro;xdg-config/gtk-4.0:ro;xdg-config/Kvantum:ro;"
+        "/run/current-system/sw/share/doc/losos:ro;"
+      ];
       persistent = "@home;";
       # The whole of a bus, with no proxy between, and the keys to other
       # computers.
