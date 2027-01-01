@@ -19,6 +19,7 @@ mod probe;
 mod resolved;
 mod route;
 mod search;
+mod unsure;
 mod varlink;
 
 pub use entry::Opens;
@@ -32,6 +33,7 @@ pub use resolved::{
 };
 pub use route::{hosts_file, http_host, tls_record_len, tls_server_name};
 pub use search::{box_name, encode, text_hits, text_paths, SEARCH_LIMIT};
+pub use unsure::Unsure;
 pub use varlink::{frame, parse_reply, Reply};
 
 /// resolved's Varlink socket, which any user may call for lookups and

@@ -78,8 +78,8 @@ impl<'a> Order<'a> {
     }
 
     fn serve(backend: &str) -> zbus::Result<()> {
-        let bus = Portal::connect()?;
-        Portal::serve(&bus, Self::desk(&bus, backend, "losos-packages"))?;
+        let desk = Self::desk(&Portal::connect()?, backend, "losos-packages");
+        let _bus = Portal::serve(desk)?;
         loop {
             thread::park();
         }
