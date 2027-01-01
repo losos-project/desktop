@@ -71,7 +71,8 @@ and Electron apps.
 
 ## Wallpaper
 
-Settings → Wallpaper picks derisk's gradient, one color, a two-color gradient, a
+Settings → Wallpaper picks the default ([the system's picture](branding.md), or
+derisk's gradient with the system's logo), one color, a two-color gradient, a
 PNG/JPEG/WebP picture (fill, fit, stretch, center or tile), a slideshow of a
 folder's pictures (every 1 to 1440 minutes, in order or shuffled), a looping
 video, or a web page. Videos play silently through an `ffmpeg` child process

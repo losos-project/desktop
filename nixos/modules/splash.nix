@@ -1,7 +1,7 @@
 # The boot screen: Plymouth, with a theme (nixos/branding/splash.script)
-# that draws the logo on the dark ground, its salmon swimming, the
-# system's name under it and a line that grows as the boot gets on, and
-# fades each of them in and out. Imported by the
+# that draws the logo on the dark ground (branding.nix), its salmon
+# swimming, the system's name under it and a line that grows as the boot
+# gets on, and fades each of them in and out. Imported by the
 # PC image (default.nix) and by the installer's live system, which then
 # reads "LosOS Desktop installer is starting" (docs/boot-loaders.md).
 #
@@ -30,12 +30,8 @@ let
   plymouth = config.boot.plymouth.package;
   name = config.system.nixos.distroName;
   inherit (config.losos.common.branding) art palette;
-
-  # The desktop's own logo: LosOS's salmon in front of a monitor.
-  logo = import ../branding/logo.nix {
-    inherit pkgs;
-    inherit (config.losos.common.branding) salmon;
-  };
+  brand = config.losos.branding;
+  accent = if brand.accent == null then palette.accent else brand.accent;
 
   # One stroke of the salmon's tail, at Plymouth's 50 frames a second each
   # shown three times: one stroke a second, an unhurried swim.
@@ -64,23 +60,25 @@ let
   };
 in
 {
-  # What common draws every still boot picture from: Limine's menu, GRUB's
-  # and the stub's splash below.
-  losos.common.branding.mark = "${logo}/logo.png";
-
   # Plymouth, the theme's fonts and a quiet console come with
   # losos-project/common's boot screen; the drawing code is the desktop's
   # own (nixos/branding/splash.script).
   losos.common.branding.splash = {
     enable = true;
     script = ../branding/splash.script;
-    description = "The logo with its salmon swimming, the system's name and how far the boot has got";
+    description = "The logo, the system's name and how far the boot has got";
     variables = {
       inherit name;
       swim_frames = swimFrames;
+      # The salmon is LosOS Desktop's. Another logo stands there alone.
+      swims = if brand.logo == null then 1 else 0;
+    };
+    colours = {
+      inherit (palette) ground ink muted;
+      inherit accent;
     };
     images = {
-      "monitor.png" = "${logo}/monitor.png";
+      "monitor.png" = "${brand.pictures}/monitor.png";
     }
     // lib.listToAttrs (
       lib.genList (i: {
@@ -88,7 +86,7 @@ in
         value = "${swim}/${lib.fixedWidthNumber 2 i}.png";
       }) swimFrames
     );
-    swatches = { inherit (palette) accent; };
+    swatches = { inherit accent; };
   };
 
   # Plymouth, patched: a start could stop before the login screen until someone

@@ -10,6 +10,7 @@
 # it with nmcli, as first-boot setup does on the installed system
 # (modules/network.nix).
 {
+  config,
   pkgs,
   modulesPath,
   losos,
@@ -28,6 +29,7 @@
     # The installed system's boot screen, which reads "LosOS Desktop
     # installer is starting" here.
     ../modules/splash.nix
+    ../modules/branding.nix
     # NVIDIA open and the rest of losos-hardware's rules, as on the
     # installed system (docs/drivers.md).
     ./drivers.nix
@@ -43,13 +45,16 @@
 
   system.stateVersion = "26.05";
 
+  # It looks like the OS it installs.
+  losos.branding = losos.brand;
+
   system.image = {
     id = "losos-installer";
     inherit (losos) version;
   };
   system.nixos = {
     distroId = "losos-installer";
-    distroName = "LosOS Desktop installer";
+    distroName = "${config.losos.branding.name} installer";
   };
 
   boot = {
