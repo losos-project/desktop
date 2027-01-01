@@ -1,0 +1,22 @@
+[package]
+name = "losos-derisk"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Logs go through tracing to stderr, `RUST_LOG` choosing the level, and
+# failures are reported by miette, as in every LosOS program.
+losos-trace = { git = "https://github.com/losos-project/common", rev = "44074ac745f1b0ec7e7a72a1b553a18469762080" }
+miette = { version = "7.6.0", features = ["fancy"] }
+# The mount, Flatpak's own lock and who runs this: std has none of them.
+rustix = { version = "1.1", features = ["fs", "mount", "process"] }
+tracing = "0.1.44"
+
+[dev-dependencies]
+tempfile = "3"
+
+[package.metadata.losos]
+std = "it starts programs, reads files and tells systemd when it is ready"
+
+[lints]
+workspace = true
