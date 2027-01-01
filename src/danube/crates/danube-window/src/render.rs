@@ -4,6 +4,7 @@ use gpui::{
     div, px, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
     KeyUpEvent, ModifiersChangedEvent, ParentElement, Render, Styled, Window,
 };
+use losos_words::t;
 use mcsapi_components_gpui::{Alert, Button, Progress, ScrollArea, Toaster, Tokens};
 
 use super::page::Draw;
@@ -89,13 +90,13 @@ impl BrowserWindow {
         let notice = ScrollArea::down("crashed")
             .p(px(32.0))
             .gap(px(8.0))
-            .child(Alert::new("This page stopped working").description(
-                "Its web process ended, so nothing on it runs. Reload to start it again.",
-            ))
+            .child(Alert::new(t!("This page stopped working")).description(t!(
+                "Its web process ended, so nothing on it runs. Reload to start it again."
+            )))
             .child(
                 div()
                     .flex()
-                    .child(Button::new("Reload").id("reload").on_click(cx.listener(
+                    .child(Button::new(t!("Reload")).id("reload").on_click(cx.listener(
                         move |this, _: &ClickEvent, _, _| this.send(Command::Reload(id)),
                     ))),
             );

@@ -19,7 +19,9 @@ The English text is what its translation is looked up by, so there is no key to
 make up. Changed English counts as a new text.
 
 This repository's own programs take `t!` from `src/losos-words` instead. Each of
-them starts with `Words::speak_environment()`, or it stays English.
+them starts with `Words::speak_environment()`, or it stays English. Danube runs
+in a machine of its own, which gets the language as `LOSOS_LANG`. Its `LANG`
+stays as it is, because Danube would tell every site.
 
 - Write whole sentences. A sentence put together from pieces can't be
   translated, as other languages have another order.

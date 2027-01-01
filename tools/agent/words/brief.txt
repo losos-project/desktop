@@ -18,6 +18,12 @@ Write it in parts of 50 lines or fewer, each part added to the end of the file
 with `cat >> translation.toml <<'END'`, until every number is there. Then
 check with `grep -c '^[0-9]' translation.toml` that none is missing.
 
+Then read the file once from the start, each line against its English, as a
+native speaker who has to approve it. Look for a wrong gender, case or accent, a
+word that does not exist, and a sentence that says something else. Write the
+lines to correct into the file again, at its end: the last line with a number
+counts.
+
 - Write what a careful native speaker would write in a program: short on
   buttons, menus and headings, plain everywhere, and the same word for the same
   thing each time. Use the words that other desktops use in that language.

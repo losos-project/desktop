@@ -23,9 +23,10 @@ impl Tag {
         &self.0
     }
 
-    /// The locale messages are in, found as gettext(3) finds it.
+    /// The locale messages are in, found as gettext(3) finds it. In a machine
+    /// that LosOS opens an app of, `LOSOS_LANG` names the desktop's instead.
     pub(crate) fn environment() -> Option<String> {
-        ["LC_ALL", "LC_MESSAGES", "LANG"]
+        ["LOSOS_LANG", "LC_ALL", "LC_MESSAGES", "LANG"]
             .into_iter()
             .filter_map(|name| env::var(name).ok())
             .find(|locale| !locale.is_empty())

@@ -1,5 +1,6 @@
 //! The Bookmarks and History menus.
 
+use losos_words::t;
 use serde_json::{json, Value};
 
 use super::PREFIX;
@@ -19,7 +20,7 @@ pub fn with_library(mut menus: Value, tabs: &[Tab], active: Option<TabId>, histo
     let mut marks = vec![json!({
         "kind": "item",
         "id": format!("{PREFIX}bookmark"),
-        "label": if marked { "Remove Bookmark" } else { "Bookmark This Page" },
+        "label": if marked { t!("Remove Bookmark") } else { t!("Bookmark This Page") },
         "shortcut": "Ctrl+D",
         "enabled": markable,
     })];
@@ -34,14 +35,17 @@ pub fn with_library(mut menus: Value, tabs: &[Tab], active: Option<TabId>, histo
         .map(|page| json!({"kind": "item", "id": format!("{PREFIX}history.{}", page.uri), "label": page.label()}))
         .collect();
     if recent.is_empty() {
-        recent.push(json!({"kind": "item", "id": format!("{PREFIX}info.history"), "label": "No pages visited yet", "enabled": false}));
+        recent.push(json!({"kind": "item", "id": format!("{PREFIX}info.history"), "label": t!("No pages visited yet"), "enabled": false}));
     }
     recent.push(json!({"kind": "separator"}));
-    recent.push(json!({"kind": "item", "id": format!("{PREFIX}clearhistory"), "label": "Clear History", "enabled": !history.is_empty()}));
+    recent.push(json!({"kind": "item", "id": format!("{PREFIX}clearhistory"), "label": t!("Clear History"), "enabled": !history.is_empty()}));
     if let Some(list) = menus.as_array_mut() {
-        let at = list.iter().position(|m| m["title"] == "Navigate").map_or(list.len(), |n| n + 1);
-        list.insert(at, json!({"title": "History", "entries": recent}));
-        list.insert(at, json!({"title": "Bookmarks", "entries": marks}));
+        let at = list
+            .iter()
+            .position(|m| m["title"] == t!("Navigate"))
+            .map_or(list.len(), |n| n + 1);
+        list.insert(at, json!({"title": t!("History"), "entries": recent}));
+        list.insert(at, json!({"title": t!("Bookmarks"), "entries": marks}));
     }
     menus
 }

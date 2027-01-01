@@ -17,6 +17,7 @@ use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 mod message;
+use losos_words::t;
 use tracing::{debug, warn};
 
 use crate::emit;
@@ -66,7 +67,10 @@ impl FileChooser {
     /// it cannot be asked, for WebKit to cancel the request.
     pub fn open(&mut self, request: FileChooserRequest) -> bool {
         if self.bus.is_none() && !self.connect() {
-            emit(Event::Notice("Uploading needs the desktop's file chooser, and there is no session bus".into()));
+            emit(Event::Notice(
+                t!("Uploading needs the desktop's file chooser, and there is no session bus")
+                    .into(),
+            ));
             return false;
         }
         let Some(bus) = &self.bus else { return false };
@@ -80,7 +84,7 @@ impl FileChooser {
         self.waiting.insert(path.clone(), request);
         let me = self.me.clone();
         let title = Var::Str(String::new());
-        let args = Var::Tuple(vec![title, Var::Str("Upload".into()), options]);
+        let args = Var::Tuple(vec![title, Var::Str(t!("Upload").into()), options]);
         // The portal is often not running yet, and D-Bus starts it (and
         // its backends) for this call, which takes a machine without a GPU
         // most of a minute.
@@ -102,7 +106,9 @@ impl FileChooser {
                 },
                 Err(error) => {
                     warn!(error, "the file chooser portal is not there");
-                    emit(Event::Notice("The desktop's file chooser did not open".into()));
+                    emit(Event::Notice(
+                        t!("The desktop's file chooser did not open").into(),
+                    ));
                     if let Some(request) = me.waiting.remove(&path) {
                         request.cancel();
                     }

@@ -3,6 +3,7 @@
 
 use super::PATH;
 use danube_webkit::Var;
+use losos_words::t;
 
 /// `/org/freedesktop/portal/desktop/request/SENDER/TOKEN`, SENDER being
 /// the caller's unique name without its colon and with `_` for each dot.
@@ -33,7 +34,10 @@ pub(super) fn options(token: &str, multiple: bool, mime_types: &[String]) -> Var
             "filters".to_owned(),
             Var::Array(
                 "(sa(us))",
-                vec![filter("Accepted files", accepted), filter("All files", all)],
+                vec![
+                    filter(t!("Accepted files"), accepted),
+                    filter(t!("All files"), all),
+                ],
             ),
         ));
     }

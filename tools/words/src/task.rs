@@ -58,7 +58,7 @@ impl Task {
         let mut task = Self::default();
         let mut files = BTreeSet::new();
         for early in [true, false] {
-            let among = |text: &&Text| first.contains(&text.area()) == early;
+            let among = |text: &&Text| text.is_in(first) == early;
             let mut missing: Vec<(&Language, Vec<&Text>)> = languages
                 .iter()
                 .map(|language| {

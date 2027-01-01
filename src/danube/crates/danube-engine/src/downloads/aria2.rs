@@ -1,5 +1,6 @@
 //! Downloads aria2 fetches: what its thread is asked, and what it says.
 
+use losos_words::t;
 use tracing::{info, warn};
 
 use super::super::{runtime, Engine};
@@ -75,9 +76,9 @@ impl Engine {
             Update::Done(_) => {
                 let path = path.to_string_lossy().into_owned();
                 runtime::with(self, |rt, _| rt.download_finished(&origin, &path));
-                ended(name, "Downloaded to Downloads".into())
+                ended(name, t!("Downloaded to Downloads").into())
             }
-            Update::Cancelled(_) => ended(name, "Cancelled".into()),
+            Update::Cancelled(_) => ended(name, t!("Cancelled").into()),
             Update::Failed {
                 retry: true,
                 message,
@@ -109,7 +110,7 @@ impl Engine {
             }
             Update::Failed { message, .. } => {
                 warn!(id, message, "a download failed");
-                ended(name, format!("Failed: {message}"))
+                ended(name, t!("Failed: %{message}", message))
             }
         };
         self.downloads.held.remove(&id);

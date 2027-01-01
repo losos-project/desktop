@@ -5,6 +5,8 @@ use std::process::Command;
 
 use words::{Answer, Catalogue, Language, Line, Literal, Sources, Task};
 
+mod shared;
+
 /// A repository of its own for a test.
 struct Repository(PathBuf);
 

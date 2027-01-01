@@ -126,11 +126,8 @@ impl Answer {
                 }
             }
         }
-        for ((home, language), (source, mut entries)) in files {
-            entries.keep(|english| {
-                let text = sources.find(english);
-                text.is_some_and(|text| text.home() == home)
-            });
+        for ((_, language), (source, mut entries)) in files {
+            entries.keep(|english| sources.find(english).is_some());
             catalogue.save(source, language, &entries)?;
         }
         let mut said: Vec<String> = counts

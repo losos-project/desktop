@@ -1,6 +1,6 @@
 //! The text in a repository that people see.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -12,6 +12,7 @@ pub struct Text {
     english: String,
     home: PathBuf,
     place: String,
+    areas: BTreeSet<String>,
 }
 
 /// All the text of a repository.
@@ -40,11 +41,22 @@ impl Text {
         &self.place
     }
 
-    /// The crate's name, which is that of its folder.
+    /// The name of the crate that its translations are with.
     #[must_use]
     pub fn area(&self) -> &str {
-        let name = self.home.file_name().and_then(|name| name.to_str());
+        Self::named(&self.home)
+    }
+
+    /// A crate's name, which is that of its folder.
+    fn named(folder: &Path) -> &str {
+        let name = folder.file_name().and_then(|name| name.to_str());
         name.unwrap_or_default()
+    }
+
+    /// Whether one of these crates says it, be it that one or another.
+    #[must_use]
+    pub fn is_in(&self, crates: &[&str]) -> bool {
+        crates.iter().any(|name| self.areas.contains(*name))
     }
 }
 
@@ -76,17 +88,17 @@ impl Sources {
                 continue;
             };
             for (line, english) in Self::texts_in(path, &source) {
-                let place = format!("{path}:{line}");
-                let home = home.clone();
                 order += 1;
-                found.entry(english.clone()).or_insert((
-                    order,
-                    Text {
+                let (_, text) = found.entry(english.clone()).or_insert_with(|| {
+                    let text = Text {
                         english,
-                        home,
-                        place,
-                    },
-                ));
+                        home: home.clone(),
+                        place: format!("{path}:{line}"),
+                        areas: BTreeSet::new(),
+                    };
+                    (order, text)
+                });
+                text.areas.insert(Text::named(&home).to_owned());
             }
         }
         let mut texts: Vec<_> = found.into_values().collect();

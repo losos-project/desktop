@@ -4,6 +4,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use losos_words::t;
 use tracing::warn;
 
 use super::{Notifier, PATH, SERVER};
@@ -135,8 +136,11 @@ fn site_args(replaces: u32, title: &str, body: &str, host: &str) -> Var {
         Var::Str("org.losos.Danube".into()),
         Var::Str(title.to_owned()),
         Var::Str(body),
-        Var::Strings(vec!["default".into(), "Open".into()]),
-        Var::Dict(vec![("desktop-entry".into(), Var::Str("org.losos.Danube".into()))]),
+        Var::Strings(vec!["default".into(), t!("Open").into()]),
+        Var::Dict(vec![(
+            "desktop-entry".into(),
+            Var::Str("org.losos.Danube".into()),
+        )]),
         Var::I32(-1),
     ])
 }
