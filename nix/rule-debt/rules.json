@@ -1,0 +1,11 @@
+{
+  "cargo": ["inline-test", "open-field"],
+  "bun": [
+    "open-field",
+    "inline-test",
+    "node-api",
+    "lint-silencer",
+    "em-dash",
+    "private-link"
+  ]
+}

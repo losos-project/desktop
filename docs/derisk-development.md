@@ -12,8 +12,8 @@ libraries mcsapi links against, for example on Debian/Ubuntu:
 $ sudo apt install libxkbcommon-dev libwayland-dev libegl-dev libgles-dev libinput-dev libudev-dev libgbm-dev libseat-dev libdrm-dev libpam0g-dev
 $ cargo build
 $ cargo test --workspace
-$ cargo clippy --workspace --all-targets -- -D warnings
-$ cargo clippy --workspace --all-targets --features derisk/host -- -D warnings
+$ cargo losos-rules --clippy --workspace --all-targets
+$ cargo losos-rules --clippy --workspace --all-targets --features derisk/host
 ```
 
 ## Nix
@@ -40,13 +40,16 @@ CI pushes these packages from main to
 and its keys, so Nix can download them instead of building them. Nix asks
 whether to use it; `--accept-flake-config` says yes.
 
-## Line limit
+## Code rules
 
 No source file may pass 200 lines, so a person can read the code without help.
-`bun tools/check-lines/check-lines.ts` (also the `line-limit` flake check) fails
-a new file over the limit and any file in `tools/check-lines/line-limit.json`
-that grows. After splitting one of those files by purpose, run it with
-`--update` to write the shorter lengths down.
+derisk has LosOS's rules for this and the rest: how Rust and TypeScript are
+written, what may be in the repository, and what a pull request says. Its
+`CLAUDE.md` lists them.
+
+`bun nix/check-code.ts` checks all of them, and is the `code-rules` flake check
+and workflow. What was there before is listed in `nix/`, and those lists only
+get shorter: after fixing something, run the check that found it with `--update`.
 
 ## Crates
 
