@@ -2,7 +2,7 @@
 
 Each app has its logic in a crate without a user interface, with its own tests,
 and an ID under `org.derisk.*`. `derisk-gpui` draws them all in one frame
-(`derisk_gpui_kit::frame`): pages in a sidebar (tabs in a narrow window), a
+(`derisk_gpui_kit::frame`): pages in a sidebar (folded away in a narrow window), a
 header, and what is on the page straight on the window's background, all
 coloured from the theme's tokens, so a theme restyles them together. Only a
 warning has a frame.
