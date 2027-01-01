@@ -8,7 +8,7 @@ edition = "2021"
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "ec918be8dd30f91f3175d573bb6d99fd061e85b0" }
 # The wire format: arguments, input, output and exit status in frames, the
 # same as a call into a service machine.
 losos-vm-call = { path = "../losos-vm-call" }
