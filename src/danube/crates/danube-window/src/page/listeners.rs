@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
-    DispatchPhase, FocusHandle, Hitbox, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ScrollWheelEvent, Window,
+    DispatchPhase, FocusHandle, Hitbox, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollEvent,
+    Window,
 };
 
 use super::PageInput;
@@ -48,7 +48,7 @@ impl Listeners {
                 }
             }
         });
-        window.on_mouse_event(move |e: &ScrollWheelEvent, phase, _, _| {
+        window.on_mouse_event(move |e: &ScrollEvent, phase, _, _| {
             if phase == DispatchPhase::Bubble {
                 scrolls.borrow_mut().scrolled(e);
             }

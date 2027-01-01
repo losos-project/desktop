@@ -1,6 +1,6 @@
 //! The input over the page, which goes back to `WebKit`.
 
-use gpui::{point, px, size, App, Bounds, Keystroke, MouseButton, Pixels, Point, ScrollWheelEvent};
+use gpui::{point, px, size, App, Bounds, Keystroke, MouseButton, Pixels, Point, ScrollEvent};
 
 use crate::input::{Input, Keys, Pointer};
 use danube_shared::{Command, Commands, ExtCommand, TabId};
@@ -129,7 +129,7 @@ impl PageInput {
 
     /// The wheel turned at `at`: it counts over the view, or while a button
     /// pressed on it is held.
-    pub fn scrolled(&mut self, e: &ScrollWheelEvent) {
+    pub fn scrolled(&mut self, e: &ScrollEvent) {
         let (pointer, bounds) = self.view();
         if bounds.contains(&e.position) || pointer.is_dragging() {
             self.send(vec![Pointer::scrolled(&e.delta)]);
