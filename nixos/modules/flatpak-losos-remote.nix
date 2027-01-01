@@ -27,7 +27,7 @@ let
       ${source.followed}
       url=oci+${cfg.url}/$channel/
       flatpak remote-add --system --if-not-exists --prio=2 --title=LosOS \
-        --gpg-import=${./losos-gpgkey.asc} --signature-lookaside=${cfg.url}/signatures \
+        --gpg-import=${cfg.key} --signature-lookaside=${cfg.url}/signatures \
         losos "$url"
       remotes=$(flatpak remotes --system --columns=name,url)
       grep -qxF "losos"$'\t'"$url" <<< "$remotes" ||
@@ -37,6 +37,15 @@ let
   };
 in
 {
+  options.losos.flatpak.key = lib.mkOption {
+    type = lib.types.path;
+    default = ./losos-gpgkey.asc;
+    description = ''
+      The public key that the LosOS Flatpak remote's images are signed with, as
+      ASCII text.
+    '';
+  };
+
   config = lib.mkIf (cfg.url != null) {
     systemd.services.flatpak-losos = {
       description = "Add the LosOS Flatpak remote";

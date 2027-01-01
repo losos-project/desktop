@@ -9,10 +9,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1798796597,
-        "narHash": "sha256-bdk3hjW+KFVzE5/bev2YH75kIBvWL0R33ITdxCcEgK8=",
+        "lastModified": 1798798850,
+        "narHash": "sha256-pfqs8EbeK4ETEKSuOpDChGkqv9eefI97AmmaODSpYEQ=",
         "ref": "refs/heads/main",
-        "rev": "8860a220f89549682802d06385960efcf4a1664a",
+        "rev": "20f1b98a0e12c3311de200dbb8ff60f48921af4d",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/common"
