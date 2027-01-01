@@ -42,6 +42,11 @@ notifications, and power, saved to `$XDG_CONFIG_HOME/derisk/settings.conf`.
 `Settings::theme()` gives the shell its colors. The [keyboard layouts](keyboard.md) are the whole system's, saved
 with `localectl`.
 
+A page fills the window. Every switch, choice, slider and state is at the right
+edge, on the row of its name. What can be done with a thing, such as **Forget**
+for a Bluetooth device, is folded under its name until you press it. The other
+apps do the same.
+
 ## Text Editor
 
 `derisk-editor`. UTF-8 files up to 8 MiB, atomic saves that keep permissions,
