@@ -76,7 +76,7 @@
   users.mutableUsers = false;
 
   # The image does not include Nix or nixos-rebuild, so the manual is not useful
-  # on the installed system.
+  # on the installed system. Its own handbook is (handbook.nix).
   documentation.nixos.enable = false;
 
   # The NixOS release the option defaults above were written against.

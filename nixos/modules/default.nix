@@ -53,6 +53,7 @@
     ./android-apps.nix
     ./packages.nix
     ./router.nix
+    ./handbook.nix
     ./terminal-container.nix
     ./catalogues.nix
     ./flatpak-apps.nix

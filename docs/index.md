@@ -17,6 +17,11 @@ machines.
 
 [What it looks like](tour.md) has more screenshots.
 
+These pages are on the computer too. Search for **handbook** to open them, also
+without internet, in a browser from the [Store](store.md). Danube cannot show
+them, because it runs in [a machine of its own](danube.md) and sees no files of
+the computer.
+
 ## What you get
 
 Apps that the image does not carry come from [Flathub](https://flathub.org),
