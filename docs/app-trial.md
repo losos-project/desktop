@@ -69,8 +69,7 @@ a token that can only read, and accounts without `sudo` for the apps.
 A fix belongs in the part that breaks the app. Where one app needs less than
 all others can have, it gets a file in `nixos/flatpak-exceptions/flathub/`.
 `nixos/pkgs/flatpak/exceptions.nix` says what such a file can do. It can't give
-an app your files, the whole of a bus, other system calls or a just-in-time
-compiler, which [you switch on](jit.md#apps-that-need-it-switched-on).
+an app your files, the whole of a bus or other system calls.
 
 `app-fixes.yml` has a coding agent propose fixes. Once a day it takes the part
 that breaks the most apps and opens one pull request for it, unless one is open
@@ -78,6 +77,14 @@ or the same apps were tried before. `app-trial.yml` then opens those apps on the
 pull request's branch, and a comment says which ones open now. A person merges
 it. [Coding agents in CI](ci-agents.md) says what holds the agent. To stop it,
 set the repository variable `APP_FIXES` to `off`.
+
+Opening an app doesn't show that it needs [a just-in-time
+compiler](jit.md) later, as an emulator does for its first game. So
+`app-fixes.yml` also asks the agent about 20 apps a day
+(`tools/app-fixes/jit`): Flathub's emulators, and the apps in which
+`flatpak-catalogue.yml` found .NET, Mono, Wine, Deno, Bun or QEMU. The agent
+adds an exception for the ones that need it. It asks about the next 20 once you
+merged or closed that pull request, and about every app again after 90 days.
 
 When something that apps run under changes on main, `app-trial.yml` opens the
 broken apps again. The weekly run opens them too, besides the 100 most popular

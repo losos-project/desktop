@@ -65,6 +65,16 @@ fn the_persons_choice_wins() {
 }
 
 #[test]
+fn an_exception_gives_it_and_the_person_still_decides() {
+    for (change, allowed) in [("", true), ("features=!jit;", false)] {
+        let exception = Permissions::new("[Context]\nfeatures=jit;\n", vec![]);
+        let (_folder, permissions) = app(&["lib/libclrjit.so"], change);
+        let jit = Jit::of(&permissions.with(Some(exception)), &request(""));
+        assert_eq!(jit == Jit::Allowed, allowed, "{change}");
+    }
+}
+
+#[test]
 fn engines_are_told_and_the_apps_own_settings_are_kept() {
     let text = "[Environment]\nGALLIUM_DRIVER=llvmpipe\nNODE_OPTIONS=--no-warnings\n";
     let permissions = Permissions::new(text, vec![]);

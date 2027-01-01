@@ -18,7 +18,8 @@ it](design-review.md). That agent changes nothing, so it doesn't go through
 
 The first two and `merge-conflicts.yml` run ten times a day at most, and
 `app-fixes.yml` once for each of Flathub, Android, Ubuntu with Fedora, Windows
-and macOS. Only `design-review.yml` does anything without the `OPENCODE_CID`
+and macOS, and once to say [which apps need a just-in-time
+compiler](app-trial.md#fixing-what-it-finds). Only `design-review.yml` does anything without the `OPENCODE_CID`
 actions secret. The repository variable `APP_FIXES` set to `off` stops
 `app-fixes.yml`, and `MERGE_CONFLICTS` set to `off` stops
 `merge-conflicts.yml`.

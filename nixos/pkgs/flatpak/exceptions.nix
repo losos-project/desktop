@@ -28,7 +28,9 @@ pkgs.runCommand "losos-flatpak-exceptions" { } ''
         "[Context]" | "[Session Bus Policy]" | "[Environment]") section=$line && continue ;;
       esac
       case $section in
-        "[Context]") [ "$line" = "unset-environment=LD_PRELOAD;" ] && continue ;;
+        "[Context]")
+          case $line in "unset-environment=LD_PRELOAD;" | "features=jit;") continue ;; esac
+          ;;
         "[Environment]") [[ $line =~ ^[A-Z][A-Z0-9_]*=[[:print:]]*$ && $line != LD_* ]] && continue ;;
         "[Session Bus Policy]")
           case $line in
