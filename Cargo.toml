@@ -73,6 +73,7 @@ members = [
     "src/losos-security",
     "src/losos-terminal",
     "src/losos-tokens",
+    "src/losos-tor-status",
     "src/losos-vm",
     "src/losos-vm-call",
     "src/losos-vpn",

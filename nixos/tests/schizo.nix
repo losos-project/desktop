@@ -27,16 +27,20 @@ let
   webIp = "203.0.113.2";
 
   tor = import ./schizo/tor-network.nix { inherit lib hostPkgs internetIp; };
+  checkSite = import ./schizo/check-site.nix { inherit hostPkgs webIp; };
 in
 {
   name = "losos-desktop-schizo";
 
   node.pkgsReadOnly = false;
 
-  nodes.internet = import ./schizo/internet.nix {
-    inherit webIp;
-    inherit (tor) network relay relays;
-  };
+  nodes.internet.imports = [
+    checkSite.module
+    (import ./schizo/internet.nix {
+      inherit webIp;
+      inherit (tor) network relay relays;
+    })
+  ];
 
   nodes.machine =
     { pkgs, ... }:
@@ -56,6 +60,8 @@ in
       environment.etc."losos-adblock/test-list".text = "||ads.example^\n";
       # The router's resolver is the only one, and speaks plain DNS.
       losos.adblock.encryptedDns.mode = "off";
+
+      security.pki.certificateFiles = [ checkSite.authority ];
 
       # The gateway's Tor knows the test network's authority instead of
       # the real ones.
@@ -121,7 +127,10 @@ in
           # The gateway is no machine of anyone's: the Machines app skips it.
           machine.succeed("grep -q '<pm:service>true</' /run/losos-machines/losos-tor-gateway.xml")
     ''
-    (import ./schizo/through-tor.nix { inherit webIp; })
+    (import ./schizo/through-tor.nix {
+      inherit webIp;
+      names = "machine.succeed(\"grep -qx 'nameserver 10.152.152.10' /run/losos-adblock/upstreams\")";
+    })
     ''
       with subtest("with the gateway down, nothing leaves at all"):
           machine.succeed(f"systemctl kill -s KILL {gateway}")
