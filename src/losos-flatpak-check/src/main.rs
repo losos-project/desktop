@@ -7,6 +7,7 @@
 mod app;
 mod catalogue;
 mod elf;
+mod engine;
 mod exceptions;
 mod function;
 mod judge;

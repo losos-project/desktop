@@ -32,6 +32,13 @@ impl Overrides {
             .map(|text| Permissions::new(text, vec![]))
             .collect()
     }
+
+    /// What LosOS changes for `app` from `remote`, if anything.
+    pub fn exception(remote: &str, app: &AppId) -> Option<Permissions> {
+        let folder = PathBuf::from("/etc/flatpak/overrides").join(remote);
+        let text = std::fs::read_to_string(folder.join(app.as_str())).ok()?;
+        Some(Permissions::new(text, vec![]))
+    }
 }
 
 #[cfg(test)]

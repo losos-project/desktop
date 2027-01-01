@@ -7,7 +7,8 @@ use crate::request::Request;
 
 /// Flatpak's sandbox keeps an app from it unless `flatpak run` says
 /// `--allow=jit`. Browsers, Java and Electron are slow or do not start
-/// without. They are known by what an app ships, never by its name.
+/// without. They are known by what an app ships, never by its name. Any other
+/// app that needs it has a file in `nixos/flatpak-exceptions`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Jit {
     Allowed,
@@ -33,7 +34,8 @@ impl Jit {
     pub fn needed(permissions: &Permissions) -> Self {
         let app = permissions.location();
         let entries = app.join("export/share/applications");
-        if Self::browser(&entries) || Self::engine(app) {
+        let excepted = permissions.excepted("features", "jit");
+        if excepted || Self::browser(&entries) || Self::engine(app) {
             Self::Allowed
         } else {
             Self::Refused

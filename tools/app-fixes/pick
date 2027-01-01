@@ -3,14 +3,17 @@
 # main (.github/workflows/app-fixes.yml): the fault that breaks the most apps,
 # has no pull request open and was not tried with the same apps before.
 #
-#   tools/app-fixes/pick linux|android|systems|windows|macos
+#   tools/app-fixes/pick linux|jit|android|systems|windows|macos
+#
+# With `jit` it picks the next apps that may need to make machine code while
+# they run, out of what flatpak-catalogue.yml read (tools/app-fixes/jit).
 #
 # Leaves the agent's task in task/ and what the other jobs need in
 # $GITHUB_OUTPUT, or nothing and says why. Needs gh, with GH_TOKEN and
 # GH_REPO, jq, cargo, rustc and gcc.
 set -euo pipefail
 
-platform=${1:?usage: app-fixes/pick linux|android|systems|windows|macos}
+platform=${1:?usage: app-fixes/pick linux|jit|android|systems|windows|macos}
 skip() { echo "::notice::$1"; exit 0; }
 cd "$(dirname "$0")/../.."
 
@@ -21,6 +24,9 @@ branch=app-fix/
 case $platform in
   linux)
     trial=app-trial briefs=tools/app-trial/agent scope=flatpak
+    ;;
+  jit)
+    trial=app-trial briefs=tools/app-fixes scope=flatpak only=$exceptions
     ;;
   android)
     trial=android-app-trial briefs=tools/android-app-trial/agent scope=android-apps
@@ -53,12 +59,30 @@ runs=$(gh api "repos/$GH_REPO/actions/workflows/app-fixes.yml/runs?created=$(dat
   jq --arg title "app-fixes $platform" '[.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber)
     and .display_title == $title and .conclusion != "skipped")] | length')
 [ "$runs" -eq 0 ] || skip "it ran today already"
-results=$(tools/last-app-results "$platform")
+if [ "$platform" = jit ]; then
+  # Without what forks' pull requests found.
+  results=$(gh api "repos/$GH_REPO/actions/workflows/flatpak-catalogue.yml/runs?branch=main&status=success&per_page=50" \
+    --jq '[.workflow_runs[] | select(.event != "pull_request")][0].id // empty')
+else
+  results=$(tools/last-app-results "$platform")
+fi
 [ -n "$results" ] || skip "the apps were not opened on main yet"
 gh run download "$results" --name report --dir report
 
 open=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].head.ref')
-if [ "$platform" = android ]; then
+if [ "$platform" = jit ]; then
+  # An agent that gave no answer is asked again, and all after 90 days: an
+  # app can have changed by then.
+  : > asked
+  for run in $(gh api "repos/$GH_REPO/actions/artifacts?name=tried-jit&per_page=100" \
+    --jq '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
+    [ "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success ] || continue
+    gh run download "$run" --name tried-jit --dir "answers/$run"
+    sed -n 's|^- `\([A-Za-z0-9._-]*\)`.*|\1|p' "answers/$run/apps.md" >> asked
+  done
+  ! grep -q "^${branch}jit-" <<< "$open" || skip "the last answer's pull request is open"
+  program=tools/app-fixes/jit
+elif [ "$platform" = android ]; then
   tools/android-app-trial/build program
   program=program/android-app-trial
 else
@@ -67,6 +91,12 @@ fi
 tried=()
 while :; do
   rm -rf ./task
+  if [ "$platform" = jit ]; then
+    "$program" report/verdicts.json asked task
+    [ -e task/cause ] || skip "every app was asked about"
+    cause=jit mark=tried-jit
+    break
+  fi
   "$program" cause report/results.json task "${tried[@]}"
   [ -e task/cause ] || skip "nothing is left to try"
   cause=$(cat task/cause)
@@ -85,6 +115,14 @@ case $platform in
   linux)
     title="open apps that the $cause breaks"
     what="open on stock Flatpak and not on LosOS, and they open without its $cause"
+    if [ "$cause" = jit ]; then
+      title="let apps that need it make machine code"
+      what="open on LosOS only when they may make machine code while they run (docs/jit.md)"
+    fi
+    ;;
+  jit)
+    title="let apps that need it make machine code"
+    what="are emulators, or ship an engine that makes machine code while it runs (docs/jit.md). The ones that need it have a file in this change, and the agent left the others without"
     ;;
   android)
     title="open apps that fail with: $cause"
@@ -104,13 +142,16 @@ esac
 # What every cause has in common, and what is known of this one alone.
 brief=brief.txt
 case $platform in
-  systems | windows | macos) brief=$platform.txt ;;
+  jit | systems | windows | macos) brief=$platform.txt ;;
 esac
 {
   cat "$briefs/$brief"
   if [ "$brief" = brief.txt ] && [ -e "$briefs/$cause.txt" ]; then echo; cat "$briefs/$cause.txt"; fi
 } > task/brief.txt
 
+# One report has questions for several days.
+number=$results
+[ "$platform" != jit ] || number=$GITHUB_RUN_ID
 end=$(< /proc/sys/kernel/random/uuid)
 {
   echo "cause=$cause"
@@ -119,7 +160,7 @@ end=$(< /proc/sys/kernel/random/uuid)
   echo "results=$results"
   echo "only=$only"
   echo "trial=$trial"
-  echo "branch=$branch$cause-$results"
+  echo "branch=$branch$cause-$number"
   echo "message=fix($scope): $title"
   echo "what=$what"
   echo "apps<<$end"
