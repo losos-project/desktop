@@ -7,6 +7,12 @@
 # of an hour on CI, or longer than its test waits. The last clocksource= on
 # the command line counts. Where the VM has no KVM clock, the kernel picks
 # its own best one.
+#
+# An emulator's threads wake each other all the time too, and a processor of
+# the VM leaves it to sleep and again to wake. That took half the time on one
+# of CI's processors, Xeon 8573C. `haltpoll` looks for work for up to 200 µs
+# before it sleeps. Without `force` it wants a host that promises the VM
+# processors of its own.
 { lib, ... }:
 
 {
@@ -14,5 +20,9 @@
     "kvm_intel"
     "kvm_amd"
   ];
-  boot.kernelParams = lib.mkAfter [ "clocksource=kvm-clock" ];
+  boot.kernelModules = [ "cpuidle_haltpoll" ];
+  boot.kernelParams = lib.mkAfter [
+    "clocksource=kvm-clock"
+    "cpuidle_haltpoll.force=1"
+  ];
 }
