@@ -29,6 +29,7 @@
     ./kernel-hardening.nix
     ./ping.nix
     ./focus.nix
+    ./notch.nix
     ./power.nix
     ./report.nix
     ./backup.nix

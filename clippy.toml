@@ -23,6 +23,7 @@ doc-valid-idents = [
     "RemoteApp",
     "SQLite",
     "ScreenCaptureKit",
+    "SearXNG",
     "SuperSpeed",
     "VideoToolbox",
     "WebAuthn",

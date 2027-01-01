@@ -137,6 +137,8 @@ working part.
   adapter or `power-profiles-daemon` on hardware. The palette's Power Mode rows
   ran against the daemon's placeholder driver on a private bus, which has no
   Performance profile.
+- The [notch lookup](notch.md) has never run on a real laptop with a notch. It
+  was tried with the names of nine laptops, and missed the notch of one.
 - [Battery](battery.md) saving has never run on real hardware: not the
   `powertop --auto-tune` and ASPM changes and their undo, not the Intel,
   Ryzen or AMD GPU undervolts. The offsets are guesses small enough to be safe
