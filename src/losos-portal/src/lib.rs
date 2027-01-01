@@ -75,7 +75,7 @@ pub const REQUEST: &str = "org.freedesktop.impl.portal.Request";
 pub const PORTALS: &[(&str, &str)] = &[
     (
         "org.freedesktop.impl.portal.FileChooser",
-        "org.freedesktop.impl.portal.desktop.gtk",
+        "org.freedesktop.impl.portal.desktop.derisk",
     ),
     (
         "org.freedesktop.impl.portal.Access",

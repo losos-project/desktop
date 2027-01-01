@@ -1,9 +1,9 @@
 # The portal machine, sys-portal (docs/portal-machine.md): where the
 # dialogs of the desktop's portals run, picking a file, saying yes to an
-# app, framing a screenshot, for the host's apps and every machine's. GTK's
-# file chooser and derisk's portal parse what is in a person's files,
-# names, folders and pictures, and here that happens in a machine with no
-# network card and nothing that lasts past its next start.
+# app, framing a screenshot, for the host's apps and every machine's.
+# derisk's portal and Files, its file picker, parse what is in a person's
+# files, names, folders and pictures, and here that happens in a machine
+# with no network card and nothing that lasts past its next start.
 #
 # A service machine (service.nix), booted from the host's store. It runs
 # for the person whose session is in front: the host's relay
@@ -102,6 +102,11 @@ in
     pkgs.papirus-icon-theme
     pkgs.adwaita-icon-theme
   ];
+  # A dialog that lists files draws the icon of each one's type. The minimal
+  # profile (service.nix) leaves out the icons and the MIME types that say
+  # which.
+  xdg.icons.enable = true;
+  xdg.mime.enable = true;
   # GTK's settings, such as the icon theme derisk writes there, from the
   # person's home (desktop-services.nix).
   programs.dconf.enable = true;

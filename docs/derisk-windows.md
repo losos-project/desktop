@@ -82,9 +82,11 @@ marks its workspace urgent for pagers. Otherwise an activation focuses it.
 ## Dialogs
 
 A window that names a parent (`xdg_toplevel.set_parent`, or through
-`xdg-foreign` as a portal's file chooser does) floats centred on it instead of
+`xdg-foreign` as a portal's dialog does) floats centred on it instead of
 taking a tile; a modal one (`xdg_dialog_v1`) takes its parent's focus and clicks
-until it closes.
+until it closes. A modal window without a parent, such as
+[the file picker](portal-backends.md#the-file-picker), floats in the middle of
+the desktop.
 
 ## Pagers
 

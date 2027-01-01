@@ -160,7 +160,7 @@ and a background page keep neither.
 
 ## Uploading files
 
-A page's upload button opens the desktop's file chooser through
+A page's upload button opens the desktop's file picker through
 `org.freedesktop.portal.FileChooser`. You can pick several files where the page
 allows it. The page's accepted types are the first filter and all files the
 second, because a page's list is only a hint.

@@ -11,8 +11,9 @@ Flatpak's among them.
 
 sys-portal is a small NixOS machine booted from the host's store, like
 the other [service machines](hypervisor.md#lososs-own-machines), and hidden from
-the Machines app. Its dialogs are GTK's file chooser and access dialog and
-derisk's own, and they show on the desktop as windows like any machine's.
+the Machines app. Its dialogs are derisk's, GTK's access dialog and
+[Files as the file picker](portal-backends.md#the-file-picker), and they show on
+the desktop as windows like any machine's.
 
 ## How a request gets there
 
@@ -65,7 +66,7 @@ their own access. What one person picked for a machine counts only while
 that person is in front, and only for that machine: the relay knows it by
 its UUID, so a new machine under an old name starts with nothing.
 
-A file opened with **Open files read-only** ticked can be read by the
+A file opened with **Open read-only** ticked can be read by the
 machine and not written back. The last pick of a file counts, so an app that
 could write it before can't after that. When an app saves several files at once, the
 dialog asks only for the folder, so the names a machine gives for them must
