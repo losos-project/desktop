@@ -31,6 +31,9 @@ jobs:
         group:
           - ci-${{ github.event.pull_request.number }}
           - opencode-autofix-${{ github.event.pull_request.number }}
+          - code-rules-${{ github.event.pull_request.number }}
+          - pr-rules-${{ github.event.pull_request.number }}
+          - history-scrub-${{ github.event.pull_request.number }}
           - app-windows-refs/pull/${{ github.event.pull_request.number }}/merge
           - docs-refs/pull/${{ github.event.pull_request.number }}/merge
           - flatpak-refs/pull/${{ github.event.pull_request.number }}/merge
@@ -38,6 +41,9 @@ jobs:
           - android-app-trial-${{ github.head_ref }}
           - app-machines-${{ github.head_ref }}
           - app-trial-${{ github.head_ref }}
+          - linux-app-trial-${{ github.head_ref }}
+          - macos-app-trial-${{ github.head_ref }}
+          - windows-app-trial-${{ github.head_ref }}
           - clippy-${{ github.head_ref }}
           - flatpak-catalogue-${{ github.head_ref }}
           - hashes-pr-${{ github.head_ref }}

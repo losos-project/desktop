@@ -18,9 +18,11 @@ defaults:
   run:
     shell: env -u LD_LIBRARY_PATH bash -e {0}
 
+# One run of main waits at a time: a newer commit takes its place, so that
+# merges one after another do not fill the queue.
 concurrency:
-  group: code-rules-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: code-rules-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   code-rules:
