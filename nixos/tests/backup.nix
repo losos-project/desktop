@@ -64,7 +64,7 @@ in
             return json.loads(alice("cat ~/.local/state/losos-backup/last.json"))["last"]
 
         def back_up():
-            # The unit Settings' "Back up now" starts, in alice's own manager.
+            # The unit Settings' "Start now" starts, in alice's own manager.
             desktop.succeed("systemctl --user -M alice@ start losos-backup-now.service")
             report = last()
             assert report["outcome"] == "done", report
