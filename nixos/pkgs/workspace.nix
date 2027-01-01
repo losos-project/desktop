@@ -8,8 +8,9 @@
 #
 #   losos-workspace.member { pname = "losos-netd"; ... }
 #
-# builds one member, with the arguments of crane's buildPackage. A change
-# to one program rebuilds the programs, not the dependencies.
+# builds one member, with the arguments of crane's buildPackage, from its own
+# source and that of the members it uses (workspace-source.nix). A change to
+# one program rebuilds that program and those that use it.
 { pkgs, crane }:
 let
   inherit (pkgs) lib;
@@ -25,7 +26,6 @@ let
     path:
     !lib.hasPrefix "proxy" path && !lib.hasPrefix "tools/" path && !lib.hasPrefix "src/danube/" path
   );
-  inherit (part) src;
 
   # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
   edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
@@ -114,6 +114,30 @@ let
     ) others) "workspace.nix: `others` names a package that is not in the workspace";
     lib.subtractLists others names;
 
+  # Every member's manifest, with empty targets in place of its code.
+  dummies = craneLib.mkDummySrc {
+    src = part.files;
+    inherit (part) cargoLock;
+    extraDummyScript = ''
+      cp ${
+        craneLib.writeTOML "Cargo.toml" (craneLib.cleanCargoToml { inherit (part) cargoToml; })
+      } $out/Cargo.toml
+    '';
+  };
+
+  sourceOf = import ./workspace-source.nix {
+    inherit (pkgs) lib runCommand;
+    inherit part dummies;
+  };
+
+  # The packages that arguments for Cargo name with `-p`.
+  named =
+    arguments:
+    let
+      words = lib.splitString " " arguments;
+    in
+    map (pair: pair.snd) (lib.filter (pair: pair.fst == "-p") (lib.zipLists words (lib.drop 1 words)));
+
   # The dependencies, compiled the way each program asks for them: Cargo
   # picks their features and their kind of LTO from the packages it is given,
   # so one build of the whole workspace would match none of the programs.
@@ -128,22 +152,14 @@ let
       checkPhaseCargoCommand = lib.concatMapStringsSep "\n" (
         p: "cargoWithProfile test --offline --no-run -p ${p}"
       ) programs;
-      dummySrc = craneLib.mkDummySrc {
-        src = part.files;
-        inherit (part) cargoLock;
-        extraDummyScript = ''
-          cp ${
-            craneLib.writeTOML "Cargo.toml" (craneLib.cleanCargoToml { inherit (part) cargoToml; })
-          } $out/Cargo.toml
-        '';
-      };
+      dummySrc = dummies;
     }
   );
 in
 {
   # For the members that do not go through crane: those built for Windows,
   # which rustPlatform cross-compiles from the same source and lock.
-  inherit craneLib cargoArtifacts src;
+  inherit craneLib cargoArtifacts sourceOf;
   cargoLock = {
     lockFile = part.cargoLock;
     outputHashes = {
@@ -155,12 +171,16 @@ in
   # One program of the workspace, tested when it is built.
   member =
     args:
+    let
+      cargoExtraArgs = args.cargoExtraArgs or "--offline -p ${args.pname}";
+    in
     craneLib.buildPackage (
       common
       // {
-        inherit cargoArtifacts src;
+        inherit cargoArtifacts;
+        src = sourceOf (named cargoExtraArgs ++ named (args.cargoTestExtraArgs or ""));
         doCheck = true;
-        cargoExtraArgs = "--offline -p ${args.pname}";
+        inherit cargoExtraArgs;
       }
       // args
     );
