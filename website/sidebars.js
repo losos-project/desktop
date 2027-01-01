@@ -103,6 +103,7 @@ module.exports = {
         'derisk-session',
         'derisk-lock-and-login',
         'themes',
+        'branding',
         'app-permissions',
         'derisk-apps',
         'design-rules',
