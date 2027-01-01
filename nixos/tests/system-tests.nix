@@ -6,6 +6,9 @@ let
   run = import ./run.nix { inherit pkgs common; };
 in
 {
+  # No service makes machine code while it runs, but for those that start a
+  # person's programs (no-jit.nix).
+  no-jit = run ./no-jit.nix;
   # losos-system asks for a password, and losos-vpn works, without root.
   admin-call = run (import ./admin-call.nix { inherit common; });
   # Driver choice from facter's report (hardware.nix, nvidia.nix).
@@ -22,6 +25,10 @@ in
   # to a Tor network of the test's own, and nothing out with the
   # gateway down (schizo.nix).
   schizo = run ./schizo.nix;
+  # The same with the network machine between the host and the gateway, as
+  # the image has it, and the card left to the host, as in most virtual
+  # machines (network-machine.nix).
+  schizo-network-machine = run ./schizo-network-machine.nix;
   # derisk-terminal draws in software with no GPU and through GL when
   # asked, and both show its text and Nerd Font icons (terminal.nix).
   terminal = run ./terminal.nix;
@@ -35,6 +42,9 @@ in
   # takes a machine through battery and back through AC, and every
   # setting powertop changed is back as it was (power.nix).
   power = run ./power.nix;
+  # A laptop's notch is found with one picture search and read by derisk,
+  # and a desktop computer's model is not searched for (notch.nix).
+  notch = run ./notch.nix;
   # An idle PC locks, but suspends only after a guest's setup.
   stay-awake = run ./stay-awake.nix;
   # derisk's picker of an area opens without a graphics card.

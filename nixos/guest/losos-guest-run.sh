@@ -7,7 +7,8 @@
 #
 # The agent runs this as root, with an environment of its own; the app runs
 # in the user's systemd manager instead, with WAYLAND_DISPLAY pointing at the
-# guest's waypipe server, so its windows go to the host's desktop.
+# guest's waypipe server, so its windows go to the host's desktop. LOSOS_LANG is
+# the language of the host's desktop, for LosOS's own apps.
 #
 # The same script runs in the LosOS guest template and, from the Linux tools
 # CD, in other distributions (nixos/guest-tools/linux/); what differs between
@@ -94,6 +95,7 @@ for dir in "${dirs[@]}"; do
   exec systemd-run --quiet --collect --user --machine="$user@.host" \
     --description="$(entry "$file" Name)" \
     --setenv=WAYLAND_DISPLAY="$display" --setenv=XDG_SESSION_TYPE=wayland \
+    ${LOSOS_LANG:+--setenv=LOSOS_LANG="$LOSOS_LANG"} \
     -- "$BASH" -lc "exec $exec"
 done
 

@@ -17,6 +17,14 @@ on:
         description: "The run of ci on main whose image to judge. Empty takes the newest."
         type: string
         default: ""
+      ask:
+        description: "brief: rate the design. rules: which of our design rules does it keep?"
+        type: choice
+        options: [brief, rules]
+        default: brief
+  # The rules that no check in CI can decide (docs/design-rules.md).
+  schedule:
+    - cron: "23 1 * * 0"
 
 permissions: {}
 
@@ -91,6 +99,7 @@ jobs:
           tools/agent/own-model/fetch model
       - name: Let the agent use it
         env:
+          ASK: ${{ inputs.ask || 'rules' }}
           MEMORY: 4G
           SETTLE_SECONDS: 24
         run: |
@@ -103,7 +112,7 @@ jobs:
           OPENCODE=$(tools/agent/opencode "$RUNNER_TEMP")
           AGENT_OWN_MODEL=$PWD/model
           export FIRMWARE OPENCODE AGENT_OWN_MODEL
-          tools/agent/design-review/run "$disk" review
+          tools/agent/design-review/run "$disk" review "$ASK"
       - name: Show the verdict
         if: ${{ !cancelled() }}
         env:

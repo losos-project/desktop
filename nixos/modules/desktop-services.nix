@@ -11,10 +11,10 @@
   #
   # Portals are derisk's and GTK's. derisk's backend answers what only the
   # session knows: the appearance from its theme, screenshots, the wallpaper
-  # and which apps have windows. GTK's does the rest, the file chooser and
-  # the access dialog derisk's own portals ask through among them. Which
-  # backend gets which portal is derisk's derisk-portals.conf, taken from the
-  # package rather than restated here. Screen sharing is
+  # and which apps have windows. Its Files is the file picker. GTK's does the
+  # rest, the access dialog among them. Which backend gets which portal is
+  # derisk's derisk-portals.conf, taken from the package rather than restated
+  # here. Screen sharing is
   # xdg-desktop-portal-wlr's, over the compositor's capture protocols; it
   # asks which screen or window through `derisk choose`, a dialog in the
   # session, named by the config below for XDG_CURRENT_DESKTOP=derisk.

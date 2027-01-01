@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Put the translations that an agent wrote where they belong, and make that its
+# patch (.github/workflows/agent.yml).
+#
+#   tools/agent/words/land REPOSITORY TEXTS OUT
+#
+# REPOSITORY is the checkout that `tools/agent/run` had, TEXTS the ones that the
+# agent got, and OUT what `run` left. Of the agent's patch only the file
+# `translation.toml` counts. Prints in Markdown what became of the texts.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+words=$("$here/../../words/build")
+texts=$(realpath "$2") out=$(realpath "$3")
+cd "$1"
+git reset --quiet --hard
+if [ -s "$out/patch" ]; then git apply --cached "$out/patch"; fi
+mv "$out/patch" "$out/agent.patch"
+# Read from git: as a file it could be a link to another one.
+git show :translation.toml > "$out/translation.toml" || true
+git reset --quiet --hard
+"$words" land . "$texts" "$out/translation.toml"
+git add --all
+git diff --cached --no-ext-diff --no-textconv HEAD > "$out/patch"

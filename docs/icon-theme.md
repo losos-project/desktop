@@ -31,8 +31,27 @@ reads, in `src/theme.rs`:
   GTK asks the settings portal for the name, and the GTK backend answers
   from the same GSettings key.
 
+## Files
+
+Everywhere derisk shows a file, the file has the icon theme's picture for its
+type, in its colours: in Files, in the command palette, in the Agent's code and
+artifacts, on the Store's page for a package, and beside the name in Text Editor
+and Image Viewer. A folder in a list has the theme's folder.
+
+The name says the type. derisk has no list of extensions: it reads the shared
+MIME database under `/usr/share/mime` and the person's `~/.local/share/mime`,
+so an app that adds a type adds its icon too. A type without a picture has the
+one of its family, such as any text, and then the one of any file.
+
+In derisk, `FileTypes` in `derisk-icons` knows the types, and a window draws the
+icon with `Glyphs::file` of `derisk-gpui-kit`. An app in a Flatpak sees only
+what is in its package, so `packaging/flatpak/icons.nix` puts the icons and the
+database in every app that shows files.
+
+## Other apps
+
 An app that loads an image file or resource by path gets that image.
 Chromium and Electron draw their own UI icons that way and use GTK for
-file icons and the file chooser. Flatpak apps run on their runtime's GTK
+file icons. Flatpak apps run on their runtime's GTK
 and Qt. KDE runtime apps, which carry Breeze and never read
 `QT_QPA_SYSTEM_ICON_THEME` from the host, keep Breeze.

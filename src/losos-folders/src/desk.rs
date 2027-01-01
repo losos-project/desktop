@@ -6,6 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 use losos_asking::{Asker, Installations, Question};
+use losos_words::t;
 use tracing::{info, warn};
 use zbus::blocking::Connection;
 
@@ -46,12 +47,16 @@ impl SessionDesk {
             .name(&place.app)
             .unwrap_or_else(|| app.to_owned());
         let text = if place.read_only {
-            "It can read every file in this folder."
+            t!("It can read every file in this folder.")
         } else {
-            "It can read, change and delete every file in this folder."
+            t!("It can read, change and delete every file in this folder.")
         };
         Question::new(
-            format!("Let {name} open your {} folder?", place.folder),
+            t!(
+                "Let %{name} open your %{folder} folder?",
+                name,
+                folder = place.folder
+            ),
             text,
         )
         .from_app(app, app)

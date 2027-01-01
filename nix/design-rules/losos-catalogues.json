@@ -1,0 +1,37 @@
+{
+  "old": {
+    "src/losos-catalogues/src/android/mod.rs": {
+      "hardcoded-address": 2
+    },
+    "src/losos-catalogues/src/appgallery.rs": {
+      "hardcoded-address": 2
+    },
+    "src/losos-catalogues/src/apple.rs": {
+      "hardcoded-address": 1
+    },
+    "src/losos-catalogues/src/homebrew.rs": {
+      "hardcoded-address": 1
+    },
+    "src/losos-catalogues/src/locale.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-catalogues/src/play/delivery.rs": {
+      "hardcoded-address": 2
+    },
+    "src/losos-catalogues/src/play/rpc.rs": {
+      "hardcoded-address": 1
+    },
+    "src/losos-catalogues/src/play/session.rs": {
+      "hardcoded-address": 1
+    },
+    "src/losos-catalogues/src/route.rs": {
+      "hardcoded-path": 2
+    },
+    "src/losos-catalogues/src/shelf.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-catalogues/src/winget/mod.rs": {
+      "hardcoded-address": 1
+    }
+  }
+}

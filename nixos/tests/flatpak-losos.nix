@@ -7,36 +7,7 @@
 { pkgs, ... }:
 
 let
-  # A remote with a runtime and three apps, signed by a key made here.
-  other =
-    pkgs.runCommand "flatpak-other"
-      {
-        nativeBuildInputs = with pkgs; [
-          flatpak
-          gnupg
-        ];
-      }
-      ''
-        export HOME=$TMPDIR GNUPGHOME=$TMPDIR/keys
-        mkdir -m 700 $GNUPGHOME
-        gpg --batch --passphrase "" --quick-gen-key other@localhost rsa3072 sign never
-        mkdir $out
-        export_one() {
-          mkdir -p $1/files $1/usr $1/export
-          printf '%s\n' "$3" > $1/metadata
-          flatpak build-export --disable-sandbox --gpg-sign=other@localhost \
-            --gpg-homedir=$GNUPGHOME $4 $out/repo $1 $2
-        }
-        export_one runtime 26.08 "[Runtime]
-        name=org.freedesktop.Platform" --runtime
-        for id in org.derisk.calculator org.derisk.windows org.example.hello; do
-          export_one $id stable "[Application]
-        name=$id
-        runtime=org.freedesktop.Platform/x86_64/26.08"
-        done
-        flatpak build-update-repo --gpg-sign=other@localhost --gpg-homedir=$GNUPGHOME $out/repo
-        gpg --export other@localhost > $out/key.gpg
-      '';
+  other = import ./flatpak-other-remote.nix pkgs;
 in
 {
   name = "losos-desktop-flatpak-losos";
@@ -54,6 +25,7 @@ in
       ];
       services.flatpak.enable = true;
       losos.flatpak.url = "https://site.invalid/flatpak";
+      losos.flatpak.apps.other = [ "org.example.shipped" ];
       xdg.portal = {
         enable = true;
         extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
@@ -162,6 +134,23 @@ in
         # A runtime can be asked for as part of an app's installation.
         assert polkit("app-install", platform, "flathub") == "password"
 
+    with subtest("nobody changes the remote those come from"):
+        def configure(remote):
+            return machine.execute(
+                "pkcheck --process $(pgrep -u admin -o bash) "
+                "--action-id org.freedesktop.Flatpak.configure-remote "
+                f"--detail remote {remote} 2>&1"
+            )[0]
+
+        before = machine.succeed("cat /var/lib/flatpak/repo/config")
+        for change in ["--no-gpg-verify", "--gpg-import=${other}/key.gpg", "--url=oci+https://other.invalid/"]:
+            assert at_the_screen(f"flatpak remote-modify --system {change} losos") != 0
+        assert at_the_screen("flatpak remote-delete --system --force losos") != 0
+        assert machine.succeed("cat /var/lib/flatpak/repo/config") == before
+        assert configure("losos") == 1
+        # Any other remote still asks for the password.
+        assert configure("other") == 2
+
     with subtest("the rest is as Flatpak has it"):
         assert polkit("runtime-install", "runtime/org.gnome.Platform/x86_64/48", "flathub") == "yes"
         assert polkit("app-uninstall", "Calculator") == "yes"
@@ -181,7 +170,7 @@ in
         machine.succeed("flatpak install --system --noninteractive other org.derisk.windows")
         assert installed(windows)
         machine.succeed("systemctl start flatpak-losos-install")
-        machine.wait_until_succeeds("! flatpak info --system org.derisk.windows")
+        machine.wait_until_succeeds("! flatpak list --system --columns=application | grep -qx org.derisk.windows")
         assert installed(calculator)
         machine.succeed("systemctl stop flatpak-losos-install")
 
@@ -195,5 +184,17 @@ in
         machine.succeed("touch -d '2 hours ago' /var/lib/flatpak/.changed")
         machine.succeed("systemctl start --wait flatpak-losos-clean")
         assert not installed(platform)
+
+    with subtest("the top bar hears how far an app of the system is"):
+        indicator = machine.succeed("cat /etc/derisk/indicators/app-updates.json")
+        assert '"flatpak-losos-app-install.service","flatpak-other-install.service"' in indicator, indicator
+        machine.succeed("busctl monitor --json=short org.freedesktop.systemd1 > /run/told 2>/dev/null &")
+        version = "org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager Version"
+        machine.wait_until_succeeds(f"busctl get-property {version} && test -s /run/told")
+        machine.succeed("systemctl restart flatpak-other-install")
+        machine.wait_until_succeeds("flatpak list --system --columns=application | grep -qx org.example.shipped")
+        machine.wait_until_succeeds("grep -q \"Updating the system's apps (\" /run/told")
+        status = "systemctl show --property=StatusText --value flatpak-other-install"
+        machine.wait_until_succeeds(f"test -z \"$({status})\"")
   '';
 }

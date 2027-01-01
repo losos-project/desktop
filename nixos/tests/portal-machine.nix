@@ -5,10 +5,11 @@
 # the portal machine stops once nothing has asked for a while.
 #
 # Nobody is at the screen to click, so in the portal machine a stand-in
-# takes GTK's backend's name before GTK's own could be started, and picks
-# a fixed file each time, writing the title it was shown into the
-# person's home, which the machine shares with the host. It takes derisk's
-# name too, writes down how a screenshot was asked for, and gives none.
+# takes GTK's and derisk's backends' names before they could be started, and
+# picks a fixed file each time, writing the title it was shown into the
+# person's home, which the machine shares with the host. It writes down how
+# a screenshot was asked for, and gives none. Files as the picker is tried
+# in portal-picker.nix.
 # Everything else is what a PC runs: the backend, the relay, the machine
 # started on the first request with the person's home over virtiofs, and
 # the copy and write-back for the app machine. The app then picks a folder and changes
@@ -30,7 +31,7 @@
   nodes.host =
     { pkgs, ... }:
     let
-      # GTK's file chooser, as far as a request can tell, picking for the
+      # The file picker, as far as a request can tell, picking for the
       # person: report.txt to open, saved.txt to save.
       standIn = pkgs.writers.writePython3 "losos-portal-stand-in" {
         libraries = [
@@ -192,5 +193,7 @@
           host.succeed("systemctl stop losos-service-machine-app.service")
           host.wait_until_fails(f"systemctl is-active {portal}", timeout=300)
           has_ended(host, "sys-portal")
+          # By itself: its folders answered until it was off.
+          host.fail("journalctl -b -o cat | grep 'sys-portal has not shut down'")
     '';
 }

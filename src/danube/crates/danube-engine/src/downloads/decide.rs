@@ -3,6 +3,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use losos_words::t;
 use tracing::info;
 
 use super::super::{later, runtime, Engine};
@@ -48,7 +49,7 @@ impl Engine {
             id,
             Card {
                 summary: name,
-                body: "Starting".into(),
+                body: t!("Starting").into(),
                 progress: None,
                 running: true,
             },

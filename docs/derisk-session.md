@@ -87,7 +87,14 @@ play no sound yet.
 ## Menus
 
 The top bar shows the menus of the window with the keyboard, and the command
-palette searches them. They come from three places:
+palette searches them. They are in the middle of the bar, and only while the
+pointer is on it, one of them is open, or the keys walk the bar (Super+B). On a
+display with a notch, half of them go on each side. Displays do not report a
+notch, so LosOS Desktop [looks it up](notch.md) once. derisk reads its width from
+the file that `$DERISK_NOTCH` names, unless one is set under Settings, Top bar,
+Notch (`top_bar.notch`).
+
+They come from three places:
 
 - **Apps on mcsapi**, which are all of derisk's, send them over Wayland
   (`mcsapi_global_menu_v1`). A sandboxed app needs no permission for it, and
@@ -109,6 +116,24 @@ Wayland, and apps that run in a Linux microVM. A few apps need help:
   `--talk-name=com.canonical.AppMenu.Registrar`. LosOS Desktop gives it to every
   Flatpak.
 
+## Calendar
+
+A click on the date and time opens a month. A dot under a day stands for a
+calendar with an event on it, and below the month are the chosen day's events,
+in the computer's time zone. The arrow keys choose a day, Page Up and Page Down
+a month, and Home goes back to today.
+
+The calendars are `.ics` files and iCal links, which most calendar services
+give for each calendar. Add them in Settings, under Calendars, or open an
+`.ics` file or a `webcal:` link, which opens that page. Repeating events, moved
+and cancelled dates and the calendar's own time zones are followed. Events
+cannot be changed here.
+
+A link is fetched again when the calendar opens and its copy is older than 15
+minutes, and never in between. The list and the copies are kept in
+`$XDG_DATA_HOME/derisk/calendars`, which only their owner can read, so the
+calendar also opens without a network.
+
 ## Tray icons
 
 With `--execute` the session owns `org.kde.StatusNotifierWatcher` on the session
@@ -123,6 +148,49 @@ black or white until it has a contrast of 4.5 to 1 with the bar, and with the
 wallpaper where that shows through. A sandboxed app's icon file is read in the
 app's own file system. A Flatpak needs
 `--talk-name=org.kde.StatusNotifierWatcher`.
+
+## Indicators
+
+An indicator is an icon beside the clock for something that is so now, and its
+drawing follows the state. A click says what it stands for, and picking that
+opens the page about it. These come with the system:
+
+| Indicator | Shows while | Opens |
+| --------- | ----------- | ----- |
+| `system-update` | a system update downloads, with the percentage | Settings, System |
+| `app-updates` | updates of apps download, with the percentage | the Store, Installed |
+| `schizo` | [Schizo mode](schizo-mode.md) is on: connecting with Tor's percentage, connected, or not connected | Settings, Network |
+
+`losos.indicators` (`nixos/modules/indicators.nix`) adds one for any unit of the
+system, without a change to derisk:
+
+```nix
+losos.indicators.backup = {
+  units = [ "backup.service" ];
+  states = [
+    {
+      status = "Copying";
+      label = "Backing up";
+      svg = ./backup.svg;
+    }
+  ];
+  opens = {
+    app = "org.derisk.settings";
+    action = "backups";
+  };
+};
+```
+
+derisk shows it while the unit runs and its status, which `systemctl status`
+prints too, starts with that word. The percentage comes from the status, as in
+`Copying photos (45% complete).`, and `{percent}` in the SVG stands for it. The
+bar takes only the SVG's shape and draws it in its own text colour. Without a
+`label` the icon says what the status does. systemd takes a status only from a
+unit with `NotifyAccess=`, from `systemd-notify --status=`.
+
+A program that is no unit registers its icon
+[on the agent socket](agent-protocol.md#icons-in-the-top-bar). The Store does so
+for the updates that it makes itself.
 
 ## Failed units
 

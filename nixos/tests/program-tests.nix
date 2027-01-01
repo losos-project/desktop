@@ -24,6 +24,7 @@ in
   "losos-peripherals"
   "losos-gaming"
   "losos-focus"
+  "losos-notch"
   "losos-power"
   "losos-security"
   "losos-swap"
@@ -43,23 +44,14 @@ in
 // {
   # Every script has a font, each language its own shapes (fonts.nix).
   fonts = import ./fonts.nix { inherit pkgs; };
-  # No source file passes 200 lines (tools/check-lines).
-  line-limit = import ../../tools/check-lines { inherit pkgs self; };
-  # The Rust rules shared with LosOS, old findings aside (tools/losos-rules).
-  code-rules =
-    pkgs.runCommand "code-rules"
-      {
-        nativeBuildInputs = [
-          common.packages.${system}.cargo-losos-rules
-          pkgs.cargo
-        ];
-      }
-      ''
-        export CARGO_HOME=$TMPDIR/cargo
-        cd ${self}
-        cargo losos-rules
-        touch $out
-      '';
+  # Another name, logo, accent and wallpaper take LosOS Desktop's place.
+  branding = import ./branding.nix { inherit pkgs common; };
+  # Every code rule, the ones of LosOS, old findings aside (AGENTS.md).
+  code-rules = import ../../nix/code-rules.nix {
+    inherit pkgs;
+    src = self;
+    lososRules = common.packages.${system}.cargo-losos-rules;
+  };
   # A change to one Rust program rebuilds that program alone.
   workspace-source = import ./workspace-source.nix {
     inherit pkgs;

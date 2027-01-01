@@ -9,6 +9,7 @@
     ./login-health.nix
     ./limine.nix
     ./limine-release.nix
+    ./uki.nix
     ./uki-files.nix
     ./secure-boot.nix
     ./bios.nix
@@ -25,12 +26,14 @@
     ./machine-labels.nix
     ./machines.nix
     ./service-machines.nix
+    ./schizo-indicator.nix
     ./schizo.nix
     ./schizo-reboot.nix
     ./busybox-guests.nix
     ./busybox-host-kernel.nix
     ./passthrough.nix
     ./gaming.nix
+    ./hidden-apps.nix
     ./vm-call.nix
     ./network-machine.nix
     ./edge-exit.nix
@@ -50,6 +53,7 @@
     ./android-apps.nix
     ./packages.nix
     ./router.nix
+    ./handbook.nix
     ./terminal-container.nix
     ./catalogues.nix
     ./flatpak-apps.nix
@@ -62,6 +66,7 @@
     # Signing in with the Slovak eID card, through the eID machine.
     ./eid-signin.nix
     ./allocator.nix
+    ./no-jit.nix
     ./flathub-seed.nix
     ./image.nix
     ./release-artifacts.nix

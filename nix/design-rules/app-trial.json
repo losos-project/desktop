@@ -1,0 +1,13 @@
+{
+  "old": {
+    "tools/app-trial/src/account.rs": {
+      "hardcoded-path": 3
+    },
+    "tools/app-trial/src/apps.rs": {
+      "hardcoded-name": 5
+    },
+    "tools/app-trial/src/system/machine.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

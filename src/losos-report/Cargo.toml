@@ -9,11 +9,11 @@ rust-version = "1.95"
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
 serde_json = "1"
 # What a report says, its fingerprint, redaction and GitHub's device flow,
 # shared with LosOS.
-losos-report-core = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-report-core = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds.
 

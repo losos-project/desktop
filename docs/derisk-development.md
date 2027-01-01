@@ -12,8 +12,8 @@ libraries mcsapi links against, for example on Debian/Ubuntu:
 $ sudo apt install libxkbcommon-dev libwayland-dev libegl-dev libgles-dev libinput-dev libudev-dev libgbm-dev libseat-dev libdrm-dev libpam0g-dev
 $ cargo build
 $ cargo test --workspace
-$ cargo clippy --workspace --all-targets -- -D warnings
-$ cargo clippy --workspace --all-targets --features derisk/host -- -D warnings
+$ cargo losos-rules --clippy --workspace --all-targets
+$ cargo losos-rules --clippy --workspace --all-targets --features derisk/host
 ```
 
 ## Nix
@@ -40,13 +40,16 @@ CI pushes these packages from main to
 and its keys, so Nix can download them instead of building them. Nix asks
 whether to use it; `--accept-flake-config` says yes.
 
-## Line limit
+## Code rules
 
 No source file may pass 200 lines, so a person can read the code without help.
-`bun tools/check-lines/check-lines.ts` (also the `line-limit` flake check) fails
-a new file over the limit and any file in `tools/check-lines/line-limit.json`
-that grows. After splitting one of those files by purpose, run it with
-`--update` to write the shorter lengths down.
+derisk has LosOS's rules for this and the rest: how Rust and TypeScript are
+written, what may be in the repository, and what a pull request says. Its
+`CLAUDE.md` lists them.
+
+`bun nix/check-code.ts` checks all of them, and is the `code-rules` flake check
+and workflow. What was there before is listed in `nix/`, and those lists only
+get shorter: after fixing something, run the check that found it with `--update`.
 
 ## Crates
 
@@ -70,6 +73,7 @@ but the workspace at the root:
 | `derisk-desktop` | `.desktop` entries and app names and icons by app ID. |
 | `derisk-install` | The installer's backend protocol, locales and time zones, and the network. |
 | `derisk-scene` | The pictures behind the installer's and the setup's pages, in six looks. |
+| `derisk-words` | The text of derisk in the person's language, from the files in `locales/` ([Translations](translations.md)). |
 | `derisk-pwquality` | libpwquality, which first-boot setup and Settings check a new password with. |
 | `derisk-login` | The greetd login protocol, the lock screen's state and the polkit dialog's. |
 | `derisk-portal` | `xdg-desktop-portal-derisk`. |
@@ -78,6 +82,8 @@ but the workspace at the root:
 | `derisk-gpui-kit` | What every GPUI window is made of: the theme, the frame, icons and labels for screen readers. |
 | `derisk-gpui-apps`, `derisk-gpui-settings` | The core apps' windows; Settings, the largest, on its own. |
 | `derisk-settings`, `derisk-settings-model` | The Settings app without its window, and the settings file every other crate reads. |
+| `derisk-wallhaven`, `derisk-decode` | The Wallpaper page's search of Wallhaven, and the process that decodes pictures from the internet. |
+| `derisk-branding` | The name, logo, accent and wallpaper of the system, read from its os-release ([Branding](branding.md)). |
 | `derisk-accounts`, `derisk-system-settings` | What Settings does outside that file: signing in and the people with an account; updates, backups, the network, Bluetooth and Schizo mode. |
 | `derisk-gpui-shell` | What the session draws over the desktop with GPUI: the top bar, the palette, the overview's cards, the dialogs. |
 | `derisk-gpui-flows`, `derisk-gpui-wizard` | The login and lock screens, the installer and first-boot setup, and the pages they share. |
@@ -96,6 +102,7 @@ but the workspace at the root:
 | `derisk-plugin` | The interfaces of [palette and overview plugins](derisk-plugins.md), and what loads and runs them. |
 | `derisk-app-menus` | The menus Qt and GTK apps publish on the session bus, for the top bar, and telling the app what was picked. |
 | `derisk-bar` | What the top bar shows, as the session sends it to the GPUI bar. |
+| `derisk-calendar` | The [calendar](derisk-session.md#calendar)'s `.ics` files and iCal links: reading, fetching and keeping them, and which events a day has. |
 | `derisk-installer`, `derisk-setup` | The installer's and first-boot setup's pages, choices and commands, with nothing drawn. |
 | `derisk-report` | A problem report's state and the reporter's protocol. |
 | `derisk-enhanced-assistance` | What [Enhanced Assistance](enhanced-assistance.md) draws over the screen. |

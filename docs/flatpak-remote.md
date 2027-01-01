@@ -17,6 +17,8 @@ Flathub's signature, and adds `nixos/pkgs/flatpak/runtime.nix`:
   in the runtime's environment, so each program an app starts uses it. Common
   mistakes with memory, such as using it after freeing it or writing past its
   end, then stop the app instead of letting an attacker take it over.
+- `libno_jit.so`, in the same `LD_PRELOAD`. It tells engines that would stop
+  [without a just-in-time compiler](jit.md) to do without.
 - Inter, the interface font of derisk and its apps.
 - Kvantum's style plugin, in the KDE runtimes, which draws their apps in
   [derisk's theme](themes.md#apps-of-other-toolkits). Flathub built it, as an
@@ -71,6 +73,7 @@ them (`nixos/modules/flatpak-losos-rules.nix`):
 | Remove | Refused | Refused |
 | Take from another remote | Refused | An administrator's password |
 | Install or update from their own remote | Nobody is asked | Nobody is asked |
+| Change or remove that remote, or its key | Refused | Refused |
 
 Flatpak's helper runs as root and takes only the version the remote lists now,
 with a valid signature, so nobody can go back to an older one with known holes.
@@ -114,6 +117,9 @@ happens while an app runs is not found this way, but `app-trial` opens the
 most popular ones ([Opening apps in CI](app-trial.md)). An app with a fault of
 its own that the allocator finds gets an exception in
 `nixos/flatpak-exceptions`, and the report counts it as not protected.
+
+`verdicts.json` in the run's artifacts also says which apps ship an engine that
+makes machine code ([who may do so](jit.md)).
 
 ## derisk
 

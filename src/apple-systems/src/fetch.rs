@@ -8,6 +8,7 @@ use std::{
 };
 
 use flate2::read::DeflateDecoder;
+use losos_words::t;
 
 use crate::{
     archive::{Archive, Entry},
@@ -88,9 +89,9 @@ impl<'a> Fetch<'a> {
         if is != entry.whole() {
             // It would be found complete again, and be as wrong.
             let _ = fs::remove_file(part);
-            return Err(format!(
-                "{} did not arrive as Apple sent it. Trying again downloads it again.",
-                member.file_name()
+            return Err(t!(
+                "%{file} did not arrive as Apple sent it. Trying again downloads it again.",
+                file = member.file_name()
             ));
         }
         fs::rename(&ready, &whole).map_err(|error| error.to_string())?;

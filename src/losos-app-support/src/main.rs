@@ -37,6 +37,7 @@ use std::process::ExitCode;
 use crate::{act::Act, guest::Guest, status::Status};
 
 fn main() -> ExitCode {
+    losos_words::Words::speak_environment();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [guest, verb] = args.as_slice() else {
         return usage();

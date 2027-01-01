@@ -2,6 +2,7 @@
 
 use crossbeam_channel::TryRecvError;
 use gpui::{ClipboardItem, Context, Window};
+use losos_words::t;
 use mcsapi_components_gpui::toast;
 
 use super::BrowserWindow;
@@ -47,7 +48,7 @@ impl BrowserWindow {
     /// derisk's menus told with it.
     fn sync_title(&mut self, window: &mut Window) -> bool {
         let title = if self.captive {
-            "Sign in to network".to_owned()
+            t!("Sign in to network").to_owned()
         } else {
             match self
                 .state

@@ -50,6 +50,8 @@ in
   # Powertop, ASPM and undervolting while on battery, undone on AC
   # (docs/battery.md).
   losos-power = callWithMold ./losos-power.nix { };
+  # Whether a laptop's display has a notch (docs/notch.md).
+  losos-notch = callWithMold ./losos-notch.nix { };
   # The Windows installer's Linux build, for its tests and for installing
   # into a disk image; the .exe is windows-installer.nix's.
   losos-windows-installer = callWithMold ./losos-windows-installer.nix { };
@@ -119,6 +121,8 @@ in
   # Schizo mode's way out through the person's LosOS edge: in the Tor
   # gateway, each connection over Tor to the edge's onion exit.
   losos-edge-chain = callWithMold ./losos-edge-chain.nix { };
+  # How far the Tor gateway's Tor has got, for Settings (docs/schizo-mode.md).
+  losos-tor-status = callWithMold ./losos-tor-status.nix { };
   # This repository's documentation, offline; built by Node, nothing to link.
   losos-docs = final.callPackage ./losos-docs.nix { };
   # Fedora's Microsoft-signed shim, which starts LosOS's signed Limine with
@@ -159,6 +163,7 @@ in
     ] old.buildInputs;
     mesonFlags = old.mesonFlags ++ [ "-Dlibvirt=disabled" ];
   });
+  ollama-vulkan = final.callPackage ./ollama-vulkan.nix { inherit (prev) ollama-vulkan; };
   # The system-wide ad blocker (docs/adblock.md).
   losos-adblock = callWithMold ./losos-adblock.nix { };
   # Android, Windows and macOS apps for the Store (docs/store.md).

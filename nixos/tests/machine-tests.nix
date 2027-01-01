@@ -53,6 +53,9 @@ in
   # The same app with no machine around it: what Flatpak's sandbox refuses
   # (flatpak-sandbox.nix).
   flatpak-sandbox = run ./flatpak-sandbox.nix;
+  # The handbook opens in a browser from the Store, and without one it says
+  # what to do (handbook.nix).
+  handbook = run ./handbook.nix;
   # The question before it opens one of the person's folders
   # (flatpak-folders.nix).
   flatpak-folders = run ./flatpak-folders.nix;
@@ -72,6 +75,8 @@ in
   flatpak-exceptions = import ./flatpak-exceptions.nix { inherit pkgs; };
   # What the preloaded allocator changes in lookups (flatpak/hardened-malloc.c).
   flatpak-allocator = import ./flatpak-allocator.nix { inherit pkgs; };
+  # Engines that do without machine code (flatpak/no-jit.c).
+  flatpak-no-jit = import ./flatpak-no-jit.nix { inherit pkgs; };
   # What the Store is told of each app (flatpak/app-results-script.nix).
   flatpak-app-results = import ./flatpak-app-results.nix { inherit pkgs; };
   flatpak-leave-offline = import ./flatpak-leave-offline.nix { inherit pkgs; };

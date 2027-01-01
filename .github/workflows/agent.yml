@@ -17,6 +17,8 @@
 #
 # With `main` the task is a merge with conflicts (tools/agent/merge). `branch`
 # then begins it, and `push` ends it with what the agent made of the files.
+# With `words` the agent writes translations to a file, and a program puts those
+# that are right into `locales/` (tools/agent/words).
 #
 # The caller uploads an artifact `agent-task` with `brief.txt`, which it wrote
 # itself, and `text.txt`, which came from outside.
@@ -35,6 +37,7 @@ on:
       new-body: { type: string, default: "", description: "What that pull request says" }
       main: { type: string, default: "", description: "Merge this commit into the branch, and let the agent resolve the conflicts" }
       repository: { type: string, default: "", description: "Where the branch is, if not here. Takes PUSH_TOKEN" }
+      words: { type: boolean, default: false, description: "The task is to translate what text.txt has" }
       own-model: { type: boolean, default: false, description: "Ask a model on the runner itself when no other answers" }
     secrets:
       # The name of the sign-in at OpenCode, no key by itself.
@@ -179,6 +182,7 @@ jobs:
         env:
           OPENCODE_CID: ${{ secrets.OPENCODE_CID }}
           OWN_MODEL: ${{ inputs.own-model }}
+          WORDS: ${{ inputs.words }}
         run: |
           set -euo pipefail
           if [ "$OWN_MODEL" = true ]; then
@@ -189,6 +193,9 @@ jobs:
           OPENCODE=$(guard/tools/agent/opencode "$RUNNER_TEMP")
           export OPENCODE
           git -c advice.detachedHead=false clone --quiet branch/branch.bundle work
+          # Half of the translations are worth having too.
+          # At its usual temperature, 1.0, the model made words up in Slovak.
+          if [ "$WORDS" = true ]; then export AGENT_PART=translation.toml AGENT_TEMPERATURE=0.2; fi
           code=0
           guard/tools/agent/run work task/task.txt out || code=$?
           case $code in
@@ -200,6 +207,9 @@ jobs:
             *) exit "$code" ;;
           esac
           echo "model=$(cat out/model)" >> "$GITHUB_OUTPUT"
+          if [ "$WORDS" = true ]; then
+            guard/tools/agent/words/land work task/text.txt out | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           [ -s out/patch ] && changed=true || changed=false
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -283,7 +293,7 @@ jobs:
         if: steps.check.outputs.refused == '' && inputs.main == ''
         working-directory: work
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PUSH_TOKEN || github.token }}
           BRANCH: ${{ inputs.branch }}
           NEW_BRANCH: ${{ inputs.new-branch }}
           NEW_BODY: ${{ inputs.new-body }}

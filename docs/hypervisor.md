@@ -31,6 +31,7 @@ parts of itself in are [units of the image](#lososs-own-machines).
   machine to turn the guest's output back into Wayland.
 - `remote-viewer` is installed. It shows a machine's own screen, which
   [machines that install from a CD](#machines-from-an-installer-cd) have.
+  The search and the app grid leave it out (`nixos/modules/hidden-apps.nix`).
 
 What there is of a machine is state under `/var/lib` and `/run` on the root
 partition. The verity `/usr` and the [update model](systemd.md) stay the same.

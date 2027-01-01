@@ -7,6 +7,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use losos_words::t;
+
 use crate::{
     installer::Installer,
     kernel::Kernel,
@@ -86,7 +88,7 @@ impl Act {
     fn start(system: System, places: &Places) -> Result<(), String> {
         let name = system.name();
         if !places.is_set_up() {
-            return Err(format!("{name} is not set up"));
+            return Err(t!("%{name} is not set up", name));
         }
         Unit::System.start(system)?;
         let patience = Duration::from_mins(5);
@@ -94,10 +96,10 @@ impl Act {
         while UnixStream::connect(places.screen()).is_err() {
             thread::sleep(Duration::from_millis(500));
             if Unit::System.state(system) != State::Active {
-                return Err(format!("{name} stopped while starting"));
+                return Err(t!("%{name} stopped while starting", name));
             }
             if started.elapsed() > patience {
-                return Err(format!("{name} has no screen after five minutes"));
+                return Err(t!("%{name} has no screen after five minutes", name));
             }
         }
         Ok(())
@@ -113,7 +115,7 @@ impl Act {
     fn screen(system: System, places: &Places) -> Result<(), String> {
         let name = system.name();
         let served =
-            UnixStream::connect(places.screen()).map_err(|_| format!("{name} is not running"))?;
+            UnixStream::connect(places.screen()).map_err(|_| t!("%{name} is not running", name))?;
         Screen::show(system, served)
     }
 }

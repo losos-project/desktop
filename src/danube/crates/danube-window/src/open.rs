@@ -9,6 +9,7 @@ use gpui::{
     px, size, App, AppContext as _, Bounds, Context, TitlebarOptions, Window, WindowBounds,
     WindowOptions,
 };
+use losos_words::t;
 use mcsapi_components_gpui::{bind_text_input_keys, install_theme, Assets, TextInput};
 
 use super::page::PageInput;
@@ -59,7 +60,7 @@ impl Wiring {
         let mut theme = ThemeWatch::new();
         install_theme(&theme.poll().unwrap_or_default(), cx);
         let title = if self.captive {
-            "Sign in to network"
+            t!("Sign in to network")
         } else {
             "Danube"
         };

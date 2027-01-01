@@ -22,15 +22,20 @@ fmt:
 lint *args="--workspace":
   tools/losos-rules --clippy {{args}} --all-targets --locked
 
+# Every code rule, the same ones LosOS has (AGENTS.md, Code rules).
+check-code:
+  bun nix/check-code.ts
+
 # The Rust rules Clippy cannot check. Old findings may not grow; `just check-rules --update`
 # after fixing some writes the lower counts down.
+# With `--design` first, the design rules (docs/design-rules.md).
 check-rules *args:
   tools/losos-rules {{args}}
 
 # No source file over 200 lines; baselined ones may not grow. `just check-lines --update`
 # after splitting one writes the new lengths down.
 check-lines *args:
-  bun tools/check-lines/check-lines.ts {{args}} .
+  bun nix/check-lines.ts {{args}}
 
 # Boot the image in QEMU with UEFI firmware.
 vm:

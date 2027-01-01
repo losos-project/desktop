@@ -9,7 +9,7 @@ rust-version = "1.95"
 # failures are reported by miette, as in every LosOS program.
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Which disks belong to an installed system, and how its /home takes them in.
@@ -20,7 +20,7 @@ losos-report = { path = "../losos-report" }
 # LosOS's installer core, shared with `losos-ctl install`: the disks, the
 # key file, the unlock and the steps of an install planned as data
 # (src/stateless/). Pinned to the rev flake.lock's `common` input locks.
-losos-install-core = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-install-core = { git = "https://github.com/losos-project/common", rev = "8860a220f89549682802d06385960efcf4a1664a" }
 
 # Thin LTO and one codegen unit, as every Rust crate in losos-desktop builds:
 # the release binary is the one on the installer ISO, so it trades some build

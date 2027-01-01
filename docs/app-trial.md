@@ -33,6 +33,7 @@ Most apps open and are done. For one that doesn't, `tools/app-trial` goes on:
 | --- | --- |
 | allocator | `nixos/pkgs/flatpak/runtime.nix` |
 | system calls | `nixos/patches/flatpak-sandbox.patch`, `nixos/patches/petronell-carnuntum` |
+| jit | [the block on machine code of their own](jit.md), `nixos/patches/flatpak-jit.patch` |
 | overrides | `nixos/modules/flatpak-sandbox.nix` |
 | launcher | `src/losos-app-machine` |
 
@@ -53,8 +54,10 @@ LosOS PC has and apps need: shared mounts, a folder for X11's sockets, the
 system bus, `/dev/net/tun` and systemd-resolved's address.
 
 Before the other jobs start, one opens GNOME Calculator. If it doesn't open,
-the run stops. A job in which no app opens fails too, and its results are
-left out, since the fault is then not the apps'.
+the run stops: the fault is then the computer's, or all of LosOS's Flatpak is
+broken. A job in which no app opens, on stock Flatpak either, fails too, and
+its results are left out. A job whose apps open only on stock Flatpak is fine,
+since a change on main has exactly the broken apps opened again.
 
 The hardened runtimes are made in place, from Flathub's and the same parts as
 `losos-flatpak-mirror` adds, so a change to them is tested before it is
@@ -76,6 +79,14 @@ or the same apps were tried before. `app-trial.yml` then opens those apps on the
 pull request's branch, and a comment says which ones open now. A person merges
 it. [Coding agents in CI](ci-agents.md) says what holds the agent. To stop it,
 set the repository variable `APP_FIXES` to `off`.
+
+Opening an app doesn't show that it needs [a just-in-time
+compiler](jit.md) later, as an emulator does for its first game. So
+`app-fixes.yml` also asks the agent about 20 apps a day
+(`tools/app-fixes/jit`): Flathub's emulators, and the apps in which
+`flatpak-catalogue.yml` found .NET, Mono, Wine, Deno, Bun or QEMU. The agent
+adds an exception for the ones that need it. It asks about the next 20 once you
+merged or closed that pull request, and about every app again after 90 days.
 
 When something that apps run under changes on main, `app-trial.yml` opens the
 broken apps again. The weekly run opens them too, besides the 100 most popular

@@ -1,0 +1,13 @@
+{
+  "old": {
+    "src/danube/crates/danube/src/captive/check.rs": {
+      "hardcoded-address": 1
+    },
+    "src/danube/crates/danube/src/main.rs": {
+      "hardcoded-path": 1
+    },
+    "src/danube/crates/danube/src/sandbox.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

@@ -87,12 +87,13 @@ GTK also serves. Add it to `portal-machine.nix` as well.
 `xdg-desktop-portal-derisk` (`crates/derisk-portal`, on
 [ashpd](https://github.com/bilelmoussaoui/ashpd)'s backend traits) is the
 xdg-desktop-portal backend for a derisk session. It serves what only the session
-knows, and `crates/derisk-portal/data/portal/derisk-portals.conf` leaves
-everything else (file chooser, access dialog, printing, ...) to the GTK backend:
+knows, and the file picker. `crates/derisk-portal/data/portal/derisk-portals.conf`
+leaves everything else (access dialog, printing, ...) to the GTK backend:
 
 | Portal | What it does |
 | --- | --- |
 | Settings | `org.freedesktop.appearance` from the published `theme.json`, so GTK 4, Qt, Firefox and Electron apps follow dark mode and the accent, live |
+| FileChooser | [Files as the file picker](#the-file-picker), for every file an app opens or saves |
 | Screenshot | The whole screen from the compositor, or an area the person frames, secrets [blacked out](screenshots.md), over the agent socket, saved to Pictures/Screenshots. The color of a pixel they point at |
 | Wallpaper | Sets a picture as the background through `settings.conf`, which the session reloads |
 | Background | Which apps have windows, over the agent socket; apps running without one are allowed for that run and nothing is stored |
@@ -112,6 +113,33 @@ and the Inhibit portal uses. While an app asks, the session neither dims, locks
 nor suspends for want of use, and the top bar shows it. It ends when the app
 says so, leaves the bus, or the person locks the screen. Before the machine
 sleeps the session still locks.
+
+### The file picker
+
+Files is also the desktop's file picker, as GNOME's file manager is GNOME's. An
+app that asks for a file through the portal gets a window of Files, with the
+same sidebar, listing, sorting, address box and keys, and a row at the bottom
+for what the app asks:
+
+- It opens one file or several, chooses one folder or several, and saves a
+  file, or several at once in a folder.
+- Only the kinds of files the app can use are listed, by name or by type, and a
+  box under the listing switches between the kinds. A file whose name tells no
+  type counts as text if it reads as text.
+- **Open read-only** keeps the app from changing what it opens. Other questions
+  of the app, such as an encoding, are beside it.
+- Saving selects the name without its ending, and asks before it replaces a
+  file. Several files saved at once never replace one: a name that is taken
+  gets a number.
+- It opens in the folder the app names, or else where something was picked
+  last, which it keeps in `~/.local/state/derisk/picked-folder`.
+
+derisk's backend runs it as `derisk-gpui choose`, writes the request to its
+standard input and reads the answer from its standard output, each a line of
+JSON (`crates/derisk-file-choice`). `derisk-gpui` is the same program as Files,
+so there is one file manager to keep up, not two.
+
+### Installing it
 
 Install `crates/derisk-portal/data/portal/derisk.portal` to
 `share/xdg-desktop-portal/portals`, `derisk-portals.conf` to
@@ -236,8 +264,8 @@ FileChooser rules to keep when changing the copy step:
 - `SaveFiles` returns one URI per name, in the order asked. The names may
   change to avoid overwriting a file.
 - `writable` is false when it is missing. `grants.rs` takes a missing one as
-  true, because one rule covers opening and saving. GTK's backend always sends
-  it, so this makes no difference today.
+  true, because one rule covers opening and saving. derisk's backend always
+  sends it, so this makes no difference today.
 
 ## Gaps
 

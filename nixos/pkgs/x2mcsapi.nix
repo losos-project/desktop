@@ -16,7 +16,7 @@
 
 rustPlatform.buildRustPackage {
   pname = "x2mcsapi";
-  version = "0.1.0-unstable-2026-12-25";
+  version = "0.1.0-unstable-2027-01-01";
 
   # cleanSourceWith gives the source its name for the build tree. The fetched
   # source is already clean — a fetchGit tree has no .git — so this only
@@ -26,7 +26,7 @@ rustPlatform.buildRustPackage {
     src = source;
   };
 
-  cargoHash = "sha256-FzgHzBUpq2ioHkRed+eRrMPnXUdXTrZd+CypEIe/bxw=";
+  cargoHash = "sha256-gEqJrAo8d702D+lTkkDKWb++1LDMFMHkjhzk3FGSljc=";
 
   cargoBuildFlags = [
     "-p"

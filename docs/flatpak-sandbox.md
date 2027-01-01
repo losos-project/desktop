@@ -9,21 +9,19 @@ runs it: on the host, or [in a container](app-machines.md) with a downloaded
 file.
 
 `nixos/pkgs/flatpak-hardened.nix` builds Flatpak with
-`nixos/patches/flatpak-sandbox.patch`, and
-`nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with
+`nixos/patches/flatpak-sandbox.patch` and `nixos/patches/flatpak-jit.patch`,
+and `nixos/pkgs/bubblewrap-hardened.nix` builds bubblewrap with
 [Petronell-Carnuntum](#petronell-carnuntum), the patches in
 `nixos/patches/petronell-carnuntum`. `nixos/modules/flatpak-sandbox.nix` has
 the permissions and the limits.
 
 ## The version
 
-The image has Flatpak 1.18.6 while nixpkgs has an older one. 1.18.6 closes a
-way out of the sandbox through Flatpak's own portal
+The image has nixpkgs' Flatpak, 1.18.6 or newer. 1.18.6 closes a way out of
+the sandbox through Flatpak's own portal
 ([CVE-2026-133845](https://github.com/flatpak/flatpak/security/advisories/GHSA-5jrj-948r-2wx6))
 and one to a file that runs as root
 ([CVE-2026-133842](https://github.com/flatpak/flatpak/security/advisories/GHSA-p4mw-6jfq-r82r)).
-Once nixpkgs has it, evaluating the image says so, and the version can go
-from `flatpak-hardened.nix`.
 
 ## System calls
 
@@ -70,7 +68,7 @@ try the other one. So Xwayland does not make it in this image
 Petronell-Carnuntum is the name of the image's patches to bubblewrap, the
 program that mounts the files an app has and then starts it. The name is that
 of the town in Austria, near Bratislava, where the Roman city of Carnuntum
-stood. The three patches add an option each, and Flatpak uses all of them.
+stood. The four patches add an option each, and Flatpak uses all of them.
 Other programs' bubblewrap stays as it was. `flatpak --version` names the
 patches too, but Flatpak does not tell the servers it downloads from.
 
@@ -87,6 +85,9 @@ patches too, but Flatpak does not tell the servers it downloads from.
 - **`--mask-proc`.** `cmdline`, `config.gz`, `interrupts`, `kallsyms`,
   `key-users`, `keys` and `softirqs` in `/proc` are empty. They describe your
   computer and its kernel, and no app needs them.
+- **`--no-jit`.** The app gets no memory that it can write and then run. Flatpak
+  leaves it out for [browsers, Java and Electron](jit.md), and for an app you
+  allow it.
 
 ## Permissions
 
@@ -102,7 +103,8 @@ computer and of the person.
   and not in it: some apps look for a `data` where they start, and end when it
   is not theirs. The app sees `~/.var/app/<app>/home` itself as empty, as one
   that watches its home for changes would otherwise find that home in it again
-  and again.
+  and again. What every app may read is derisk's [themes](themes.md) and this
+  handbook, so that any browser can show it.
 - **The buses.** An app talks to the services its permissions name, and never
   to the whole session or system bus.
 - **Ways out.** `org.freedesktop.Flatpak` starts programs on the host,

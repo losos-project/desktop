@@ -1,6 +1,6 @@
 # Coding agents in CI
 
-Four workflows let [OpenCode](https://opencode.ai) work on this repository:
+Five workflows let [OpenCode](https://opencode.ai) work on this repository:
 
 - `opencode-autofix.yml` makes a pull request's branch match its description.
 - `ci-autofix.yml` fixes a branch whose `ci` run failed.
@@ -11,23 +11,26 @@ Four workflows let [OpenCode](https://opencode.ai) work on this repository:
   macOS's](guest-app-trial.md) apps.
 - `merge-conflicts.yml` resolves the conflicts of a pull request with the main
   branch, [here and in the project's other repositories](#merge-conflicts).
+- `translations.yml` [translates text that is not translated
+  yet](translations.md), here and in the repositories it is from.
 
-A fifth, `design-review.yml`, lets it [use the desktop and rate
+A sixth, `design-review.yml`, lets it [use the desktop and rate
 it](design-review.md). That agent changes nothing, so it doesn't go through
 `agent.yml`, but it runs in the same container.
 
-The first two and `merge-conflicts.yml` run ten times a day at most, and
-`app-fixes.yml` once for each of Flathub, Android, Ubuntu with Fedora, Windows
-and macOS. Only `design-review.yml` does anything without the `OPENCODE_CID`
-actions secret. The repository variable `APP_FIXES` set to `off` stops
-`app-fixes.yml`, and `MERGE_CONFLICTS` set to `off` stops
-`merge-conflicts.yml`.
+The first two, `merge-conflicts.yml` and `translations.yml` run ten times a day
+at most. `app-fixes.yml` runs once for each of Flathub, Android, Ubuntu with
+Fedora, Windows and macOS, and once to say [which apps need a just-in-time
+compiler](app-trial.md#fixing-what-it-finds). Only `design-review.yml` does
+anything without the `OPENCODE_CID` actions secret. The repository variable `APP_FIXES` set to `off` stops
+`app-fixes.yml`, `MERGE_CONFLICTS` set to `off` stops `merge-conflicts.yml`, and
+`TRANSLATIONS` set to `off` stops `translations.yml`.
 
 The agents use OpenCode's free models only. `tools/agent/run` lists them. When
 one refuses or reaches its limit, the next one goes on with the same task. When
 all have, no agent works until the limits reset. The run says so in a warning
-and does not fail. `merge-conflicts.yml` and `app-fixes.yml` then ask a model
-that runs on the runner itself (`tools/agent/own-model`). It has no limit and
+and does not fail. `merge-conflicts.yml`, `app-fixes.yml` and `translations.yml`
+then ask a model that runs on the runner itself (`tools/agent/own-model`). It has no limit and
 needs no key, but takes up to an hour and a half.
 
 OpenCode offers its free models to its own program only, so another agent can't

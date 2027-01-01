@@ -71,7 +71,8 @@ and Electron apps.
 
 ## Wallpaper
 
-Settings → Wallpaper picks derisk's gradient, one color, a two-color gradient, a
+Settings → Wallpaper picks the default ([the system's picture](branding.md), or
+derisk's gradient with the system's logo), one color, a two-color gradient, a
 PNG/JPEG/WebP picture (fill, fit, stretch, center or tile), a slideshow of a
 folder's pictures (every 1 to 1440 minutes, in order or shuffled), a looping
 video, or a web page. Videos play silently through an `ffmpeg` child process
@@ -85,3 +86,26 @@ the video would (derisk writes `hide` and `show` on its stdin). Anything that
 fails to load falls back to the gradient and is logged. The page previews the
 choice and shows thumbnails of what it finds in Pictures, Videos and the system
 backgrounds.
+
+### Wallpapers from Wallhaven
+
+With **Picture** chosen, the page also searches
+[Wallhaven](https://wallhaven.cc) through its free API. Type what to look for
+and press Enter, or search for nothing to see last month's favourites. **Best**,
+**Newest** and **Random** say which come first. Every picture is at least as
+large as your screen and lies or stands as it does, and only pictures rated safe
+for work are asked for and shown. A click downloads one to `Pictures/Wallpapers`
+and chooses it, and Save makes it the background. **Show on Wallhaven** opens its
+page, which says who made it: the pictures belong to their authors, and LosOS
+comes with none of them.
+
+Wallhaven is asked only when you search. It gets the words, the order and the
+size of the screen, with no account or key, and sees your address as any website
+does. In [schizo mode](schizo-mode.md) the search goes through Tor like all else,
+and Wallhaven may refuse an address of Tor's. The page says so then.
+
+The pictures come from strangers, so Settings does not decode them itself. It
+starts one process for each (`derisk-gpui decode`), which gets the file's bytes,
+gives up every system call that reaches files, the network or other programs, and
+answers with plain pixels. The wallpaper is written anew from those pixels, so the
+session and the lock screen never read the downloaded file.

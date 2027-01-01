@@ -114,7 +114,9 @@ impl Notifier {
 
     /// The person pressed Cancel, or closed a notification.
     fn signal(&mut self, signal: &str, args: &[Arg]) {
-        let Some(Arg::U32(id)) = args.first() else { return };
+        let Some(Arg::U32(id)) = args.first() else {
+            return;
+        };
         if self.sites.contains_key(id) {
             return self.site_signal(*id, signal, args);
         }

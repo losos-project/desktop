@@ -4,6 +4,7 @@ use app_support_common::{
     size::Size,
     status::{State, Status},
 };
+use losos_words::t;
 
 use crate::{
     act::Act,
@@ -54,16 +55,16 @@ impl Seen {
             _ if !self.is_set_up => match self.problem {
                 Some(why) => Status::new(State::Failed, why),
                 None if self.setup == UnitState::Failed => {
-                    let why = "The setup was stopped. Trying again goes on from there.";
+                    let why = t!("The setup was stopped. Trying again goes on from there.");
                     Status::new(State::Failed, why)
                 }
                 None => Status::new(State::New, ""),
             },
             (_, UnitState::Active) if self.answers => Status::new(State::Running, ""),
-            (_, UnitState::Active) => Status::new(State::Starting, format!("{name} is starting")),
+            (_, UnitState::Active) => Status::new(State::Starting, t!("%{name} is starting", name)),
             (_, UnitState::Failed) => Status::new(
                 State::Off,
-                format!("{name} stopped by itself the last time"),
+                t!("%{name} stopped by itself the last time", name),
             ),
             (_, UnitState::Idle) => Status::new(State::Off, ""),
         }
@@ -73,16 +74,24 @@ impl Seen {
         let name = system.name();
         let whole = Image::of(system).bytes();
         let (step, detail, percent) = if self.has_disk {
-            let detail = format!("{name} is starting and installing what its apps need");
+            let detail = t!(
+                "%{name} is starting and installing what its apps need",
+                name
+            );
             (1, detail, None)
         } else if self.downloaded >= whole {
-            (0, "Checking the download".to_owned(), None)
+            (0, t!("Checking the download").to_owned(), None)
         } else {
             let (have, whole) = (Size::of(self.downloaded), Size::of(whole));
-            let detail = format!("Downloading {name}: {have} of {whole}");
+            let detail = t!(
+                "Downloading %{name}: %{have} of %{whole}",
+                name,
+                have,
+                whole
+            );
             (0, detail, Some(have.percent_of(whole)))
         };
-        let steps = vec![format!("Download {name}"), "Get it ready".to_owned()];
+        let steps = vec![t!("Download %{name}", name), t!("Get it ready").to_owned()];
         Status::new(State::SettingUp, detail).at(step, steps, percent)
     }
 }

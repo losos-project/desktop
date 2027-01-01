@@ -27,11 +27,17 @@ let
   systems = "xdg-run/losos-router;";
   # Which machines there are and run, and their screens.
   keeper = "/var/lib/losos-machine-definitions:ro;/run/losos-machines:ro;/run/losos-machine-screens;";
+  brand = config.losos.branding.wallpaper;
+  wallpaper = lib.optionalString (brand != null) "${brand}:ro;";
   machines = folders "home;xdg-run/derisk;${keeper}" // programs;
   programs."Session Bus Policy"."org.freedesktop.Flatpak" = "talk";
 
   apps = {
-    Shell = folders "host;/var/lib/flatpak:ro;xdg-run/pipewire-0;${keeper}" // programs;
+    # Its plugins are WebAssembly, and it starts apps that draw without the
+    # card, so it may make machine code while it runs (docs/jit.md).
+    Shell = lib.recursiveUpdate (
+      folders "host;/var/lib/flatpak:ro;xdg-run/pipewire-0;${keeper}" // programs
+    ) { Context.features = "jit;"; };
     agent = everything // programs;
     calculator = folders look;
     compatibility = machines;
@@ -40,10 +46,14 @@ let
     files = folders "host;xdg-run/derisk;${systems}/run/losos-files-drives:ro;" // programs;
     inherit machines;
     monitor = folders look;
-    # And the keys of the remotes, to give a person one for themselves.
-    settings = folders "home;xdg-run/derisk;/var/lib/flatpak:ro;" // programs;
-    # A package that it opens can be anywhere.
-    store = folders "host:ro;/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}" // programs;
+    # And the keys of the remotes, to give a person one for themselves, and
+    # the default wallpaper, which it shows.
+    settings = folders "home;xdg-run/derisk;/var/lib/flatpak:ro;${wallpaper}" // programs;
+    # A package that it opens can be anywhere. It tells the session how far its
+    # updates are.
+    store =
+      folders "host:ro;xdg-run/derisk;/var/lib/flatpak:ro;xdg-data/flatpak:ro;${look}${otherStores}"
+      // programs;
     terminal = everything // programs;
     viewer = everything;
   };

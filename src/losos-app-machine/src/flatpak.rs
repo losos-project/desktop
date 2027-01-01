@@ -9,6 +9,7 @@ use crate::direct::{Direct, Sibling};
 use crate::documents::Documents;
 use crate::downloaded::Downloaded;
 use crate::earlier::Earlier;
+use crate::jit::Jit;
 use crate::machine::Machine;
 use crate::own::Own;
 use crate::permissions::Permissions;
@@ -44,6 +45,7 @@ impl Flatpak {
             Some(at) if arguments[at] == "run" && !Request::asks_for_help(&arguments[at + 1..]) => {
                 self.run(&arguments[at + 1..])
             }
+            Some(at) if arguments[at] == "losos-jit" => self.jit(&arguments[at + 1..]),
             _ => {
                 let error = self.tools.command(Tool::Flatpak).args(arguments).exec();
                 Err(error).into_diagnostic()
@@ -63,6 +65,19 @@ impl Flatpak {
         let person = Person::from_environment()?;
         let error = Sibling::command(&self.tools, &person, &request, arguments)?.exec();
         Err(error).into_diagnostic()
+    }
+
+    /// `flatpak losos-jit <app>`, for Settings: whether the app may make
+    /// machine code when the person has not said (docs/jit.md).
+    fn jit(&self, arguments: &[String]) -> Result<ExitCode> {
+        let request = Request::parse(arguments)?;
+        if Own::of(&self.tools, &request).is_some() {
+            bail!("{} is the system's own", request.app);
+        }
+        let person = Person::from_environment()?;
+        let permissions = Permissions::of(&self.tools, &person, &request.app)?;
+        println!("{}", Jit::needed(&permissions).word());
+        Ok(ExitCode::SUCCESS)
     }
 
     fn run(&self, arguments: &[String]) -> Result<ExitCode> {
@@ -118,6 +133,8 @@ impl Flatpak {
         };
         let machine = Machine::new(&self.tools, person, &request.app, permissions, downloaded);
         let machine = machine.kept_waiting(request.ready());
-        machine.run(&request.in_machine(arguments))
+        let mut all = Jit::of(permissions, request).options(permissions);
+        all.extend(request.in_machine(arguments));
+        machine.run(&all)
     }
 }

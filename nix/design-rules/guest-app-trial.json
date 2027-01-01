@@ -1,0 +1,7 @@
+{
+  "old": {
+    "tools/guest-app-trial/src/guest/mac.rs": {
+      "hardcoded-path": 5
+    }
+  }
+}

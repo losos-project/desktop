@@ -1,0 +1,10 @@
+{
+  "old": {
+    "src/losos-vm-call/src/lib.rs": {
+      "hardcoded-path": 1
+    },
+    "src/losos-vm-call/src/relay.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

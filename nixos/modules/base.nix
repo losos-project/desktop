@@ -12,6 +12,7 @@
 {
   imports = [
     ./options.nix
+    ./branding.nix
     ./accounts.nix
     ./home-folders.nix
     ./sign-in.nix
@@ -29,6 +30,7 @@
     ./kernel-hardening.nix
     ./ping.nix
     ./focus.nix
+    ./notch.nix
     ./power.nix
     ./report.nix
     ./backup.nix
@@ -48,10 +50,8 @@
   # kernel can sit a whole series behind linuxPackages_latest for weeks.
   boot.kernelPackages = lib.mkDefault pkgs.linuxPackages_latest;
 
-  system.nixos = {
-    distroId = "losos-desktop";
-    distroName = "LosOS Desktop";
-  };
+  # Its name is losos.branding.name (branding.nix).
+  system.nixos.distroId = "losos-desktop";
 
   # The image cannot be rebuilt in place and carries no Nix: an update is a
   # new image, not a switch. LosOS's layout turns both on (rebuild.nix).
@@ -75,7 +75,7 @@
   users.mutableUsers = false;
 
   # The image does not include Nix or nixos-rebuild, so the manual is not useful
-  # on the installed system.
+  # on the installed system. Its own handbook is (handbook.nix).
   documentation.nixos.enable = false;
 
   # The NixOS release the option defaults above were written against.
