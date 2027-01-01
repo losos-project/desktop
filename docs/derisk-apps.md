@@ -35,9 +35,10 @@ encrypted one asks for its password first.
 
 `derisk-settings`. Dark/light, accent, text size, reduced motion, window corners
 and shadows, wallpaper, the top bar's position, auto-hide, notch and contents,
-the [calendars](derisk-session.md#calendar) the clock opens, layout, gaps,
-workspaces, adaptive profile, input, shortcuts, notifications, and power, saved
-to `$XDG_CONFIG_HOME/derisk/settings.conf`. `Settings::theme()` gives the shell
+the [calendars](derisk-session.md#calendar) the clock opens,
+[monitors](derisk-session.md#monitors), layout, gaps, workspaces, input,
+shortcuts, notifications, and power, saved to
+`$XDG_CONFIG_HOME/derisk/settings.conf`. `Settings::theme()` gives the shell
 its colors. The [keyboard layouts](keyboard.md) are the whole system's, saved
 with `localectl`.
 

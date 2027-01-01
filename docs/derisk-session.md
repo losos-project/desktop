@@ -6,6 +6,38 @@ page says how it works with systemd and D-Bus.
 [Locking and logging in](derisk-lock-and-login.md) covers the lock screen, idle
 times and the display manager.
 
+## Monitors
+
+Each monitor shows a workspace of its own, and the desktop goes on from one to
+the next. The top bar, menus, dialogs and the command palette are on the main
+monitor: the computer's own screen until another is chosen. A window dragged
+over the edge moves to the other monitor.
+
+Settings › Desktop has a map of the monitors at the top. Dragging one, or moving
+it with the arrow keys, puts it where the real one stands; monitors always
+touch, so one dropped elsewhere goes to the nearest place that does. A click
+picks the monitor the rows below are about: its resolution and refresh rate,
+out of those the monitor says it has, whether it is used, and whether it is the
+main one. All of them can show the same picture instead.
+
+A new resolution or refresh rate, and turning a monitor on or off, go back after
+15 seconds unless they are kept, so that a picture nobody can see does not stay.
+The session goes back by itself after 20 seconds if Settings stops first.
+
+What is chosen is kept in `settings.conf` for each monitor, by the maker, model
+and serial number it gives, and is back when it is plugged in again, on any
+connector:
+
+```ini
+monitors.mirror = false
+monitors.monitor = 3840x2160@59.997 1920,0 main DEL DELL U2720Q 8ABC123
+monitors.monitor = - 0,960 on eDP-1
+```
+
+After the resolution and place (`-` where nobody chose) comes `main`, `on` or
+`off`, then the monitor. The lock screen covers every monitor; the login screen,
+the setup and the installer show the same picture on all.
+
 ## Apps run as units
 
 Each launch is a transient user service `app-derisk-<app>@<n>.service` in
