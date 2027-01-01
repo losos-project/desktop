@@ -76,9 +76,7 @@ impl Device {
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a USB device"))?
             .to_owned();
         let attr = |name: &str| -> String {
-            fs::read_to_string(dir.join(name))
-                .map(|s| s.trim().to_owned())
-                .unwrap_or_default()
+            fs::read_to_string(dir.join(name)).map_or_default(|s| s.trim().to_owned())
         };
         let hex16 = |name: &str| u16::from_str_radix(&attr(name), 16).unwrap_or(0);
         // First, so that nothing after it is another's (ports.rs, `configure`).

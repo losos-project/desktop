@@ -77,12 +77,11 @@ pub fn parse(reply: &Value) -> Credentials {
         problems: reply
             .get("problems")
             .and_then(Value::as_array)
-            .map(|p| {
+            .map_or_default(|p| {
                 p.iter()
                     .filter_map(|s| s.as_str().map(str::to_owned))
                     .collect()
-            })
-            .unwrap_or_default(),
+            }),
     }
 }
 

@@ -51,15 +51,13 @@ pub fn person_from_headers<'a>(header: impl Fn(&str) -> Option<&'a str>) -> Opti
     Some(Person {
         display_name: get("remote-name").unwrap_or(&name).to_owned(),
         email: get("remote-email").map(str::to_owned),
-        groups: get("remote-groups")
-            .map(|g| {
-                g.split(',')
-                    .map(str::trim)
-                    .filter(|g| !g.is_empty())
-                    .map(str::to_owned)
-                    .collect()
-            })
-            .unwrap_or_default(),
+        groups: get("remote-groups").map_or_default(|g| {
+            g.split(',')
+                .map(str::trim)
+                .filter(|g| !g.is_empty())
+                .map(str::to_owned)
+                .collect()
+        }),
         name,
     })
 }

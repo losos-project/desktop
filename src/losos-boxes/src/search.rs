@@ -129,7 +129,6 @@ fn is_git_name(name: &str) -> bool {
 fn one_line(snippet: &Value) -> String {
     let joined: String = snippet
         .as_array()
-        .map(|runs| runs.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
+        .map_or_default(|runs| runs.iter().filter_map(Value::as_str).collect());
     joined.split_whitespace().collect::<Vec<_>>().join(" ")
 }

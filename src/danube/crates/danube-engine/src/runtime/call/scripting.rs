@@ -50,8 +50,7 @@ impl Runtime {
                         .collect(),
                     None => self
                         .loaded(&ext)
-                        .map(|l| l.registered.keys().cloned().collect())
-                        .unwrap_or_default(),
+                        .map_or_default(|l| l.registered.keys().cloned().collect()),
                 };
                 for id in ids {
                     self.unregister_content_script(&ext, &id);
@@ -62,18 +61,13 @@ impl Runtime {
                 let ids: Option<Vec<&str>> = a(0)["ids"]
                     .as_array()
                     .map(|a| a.iter().filter_map(Value::as_str).collect());
-                let list: Vec<Value> = self
-                    .loaded(&ext)
-                    .map(|l| {
-                        l.registered
-                            .iter()
-                            .filter(|(id, _)| {
-                                ids.as_ref().is_none_or(|ids| ids.contains(&id.as_str()))
-                            })
-                            .map(|(_, (spec, _, _))| spec.clone())
-                            .collect()
-                    })
-                    .unwrap_or_default();
+                let list: Vec<Value> = self.loaded(&ext).map_or_default(|l| {
+                    l.registered
+                        .iter()
+                        .filter(|(id, _)| ids.as_ref().is_none_or(|ids| ids.contains(&id.as_str())))
+                        .map(|(_, (spec, _, _))| spec.clone())
+                        .collect()
+                });
                 value(reply, json!(list))
             }
             _ => unavailable(reply, method),

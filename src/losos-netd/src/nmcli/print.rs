@@ -27,8 +27,7 @@ pub fn format(rows: &[Row], output: &Output, default: &[&str]) -> Result<String,
     let fields: Vec<String> = match &output.fields {
         Some(fields) if fields.iter().any(|f| f == "all") => rows
             .first()
-            .map(|row| row.iter().map(|(k, _)| (*k).to_owned()).collect())
-            .unwrap_or_default(),
+            .map_or_default(|row| row.iter().map(|(k, _)| (*k).to_owned()).collect()),
         Some(fields) => fields.clone(),
         None => default.iter().map(|f| (*f).to_owned()).collect(),
     };
@@ -40,8 +39,7 @@ pub fn format(rows: &[Row], output: &Output, default: &[&str]) -> Result<String,
     let value = |row: &Row, field: &str| {
         row.iter()
             .find(|(k, _)| *k == field)
-            .map(|(_, v)| v.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, v)| v.clone())
     };
     let mut out = String::new();
     if output.terse {

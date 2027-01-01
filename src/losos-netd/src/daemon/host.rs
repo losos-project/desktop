@@ -41,8 +41,7 @@ impl State {
         let host_upstreams = host
             .as_ref()
             .and_then(|h| read(h.join("upstreams")))
-            .map(|t| nameservers(&t))
-            .unwrap_or_default();
+            .map_or_default(|t| nameservers(&t));
         let servers: Vec<String> = if schizo {
             self.config.gateway.iter().cloned().collect()
         } else if let Some((_, dns)) = &self.vpn {

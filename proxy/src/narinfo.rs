@@ -22,8 +22,7 @@ pub fn pick(input: &str) -> String {
         .find(|(_, t)| *t == title)
         .map(|(digest, _)| digest)
         .filter(|digest| is_digest(digest))
-        .map(String::from)
-        .unwrap_or_default()
+        .map_or_default(String::from)
 }
 
 /// Point a narinfo's `URL:` back at this proxy.

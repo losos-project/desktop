@@ -30,9 +30,7 @@ pub(super) fn registered(request: &Request, made: authenticator::RegisterResult)
     }
     let auth_data = att_obj.auth_data.to_vec();
     let credential = att_obj.auth_data.credential_data.as_ref();
-    let id = credential
-        .map(|c| encode(&c.credential_id))
-        .unwrap_or_default();
+    let id = credential.map_or_default(|c| encode(&c.credential_id));
     let (public_key, algorithm) = credential.map_or((None, 0), |c| {
         (
             c.credential_public_key.der_spki().ok().map(|k| encode(&k)),

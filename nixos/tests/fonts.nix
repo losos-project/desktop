@@ -1,4 +1,4 @@
-# Every script has a font in the image (modules/fonts.nix), and each language
+# Every language has a font in the image (modules/fonts.nix), and each one
 # that shares its characters with others gets its own shapes.
 { pkgs }:
 
@@ -21,6 +21,8 @@ let
     "sans-serif:lang=hi" = "Noto Sans Devanagari";
     "sans-serif:lang=he" = "Noto Sans Hebrew";
     "sans-serif:lang=th" = "Noto Sans Thai";
+    # The terminal's Arabic, whose letters are all one width.
+    "DejaVu Sans Mono:lang=ar" = "DejaVu Sans Mono";
   };
 in
 pkgs.runCommand "fonts"
@@ -43,7 +45,18 @@ pkgs.runCommand "fonts"
         [ "$got" = ${lib.escapeShellArg family} ] || { echo "expected ${family}"; bad=1; }
       '') expected
     )
+    # fontconfig knows the letters some 250 languages are written with. A
+    # file with nothing but another's name in it is a second code for that
+    # language, and `und` is mathematics.
     + ''
+      tar -xf ${pkgs.fontconfig.src} --strip-components=1
+      (cd fc-lang && grep -lE '^[0-9A-Fa-f]{4}' -- *.orth) |
+        grep -v '^und' | sed 's/\.orth$//' | tr _ - > languages
+      [ "$(wc -l < languages)" -gt 200 ]
+      while read -r language; do
+        [ -n "$(fc-list ":lang=$language" family)" ] || echo "$language"
+      done < languages > missing
+      [ ! -s missing ] || { echo "no font has every letter of:" $(cat missing); bad=1; }
       [ -z "''${bad:-}" ]
       touch $out
     ''

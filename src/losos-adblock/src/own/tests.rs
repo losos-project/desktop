@@ -63,11 +63,11 @@ fn entries_are_read_where_the_blockers_read_them() {
     let copy = paths.state.join("lists").join(lists::slug(own));
     fs::create_dir_all(paths.state.join("lists")).unwrap();
     let words = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
-    Own::run(&paths, &words(&["list", "add", own])).unwrap();
+    let _ = Own::run(&paths, &words(&["list", "add", own])).unwrap();
     assert_eq!(Own::List.note(&paths, own), " (not downloaded)");
     fs::write(copy.with_extension("txt"), "||ads.test^\n||shop.test^\n").unwrap();
     assert_eq!(Own::List.note(&paths, own), "");
-    Own::run(&paths, &words(&["allow", "add", "shop.test"])).unwrap();
+    let _ = Own::run(&paths, &words(&["allow", "add", "shop.test"])).unwrap();
     lists::compile(&paths).unwrap();
     let dns = fs::read_to_string(paths.dns()).unwrap();
     let dns = rules::Blocklist::read(&dns);

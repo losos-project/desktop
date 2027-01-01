@@ -52,9 +52,8 @@ impl Asked {
             message: message.clone(),
             interface: header
                 .interface()
-                .map(ToString::to_string)
-                .unwrap_or_default(),
-            method: header.member().map(ToString::to_string).unwrap_or_default(),
+                .map_or_default(ToString::to_string),
+            method: header.member().map_or_default(ToString::to_string),
             fields,
             progress,
         }
