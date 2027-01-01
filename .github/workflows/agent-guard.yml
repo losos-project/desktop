@@ -8,8 +8,10 @@ on:
     paths: &paths
       - tools/agent/**
       - tools/agent-guard/**
+      - tools/words/**
       - .github/workflows/agent-guard.yml
       - .github/workflows/merge-conflicts.yml
+      - .github/workflows/translations.yml
       - .github/workflows/agent.yml
   push:
     branches: [main]
@@ -51,3 +53,5 @@ jobs:
           tools/agent/test
       - name: Merge a branch with conflicts
         run: tools/agent/merge/test
+      - name: Put translations in
+        run: tools/agent/words/test

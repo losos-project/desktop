@@ -13,6 +13,7 @@ danube-webauthn = { path = "../danube-webauthn" }
 danube-webkit = { path = "../danube-webkit" }
 serde_json = "1"
 tracing = "0.1.44"
+losos-words = { path = "../../../losos-words" }
 
 [lints]
 workspace = true

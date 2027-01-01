@@ -3,6 +3,7 @@
 use std::fmt;
 
 use losos_asking::Question;
+use losos_words::t;
 use miette::{Result, bail};
 
 use crate::request::Request;
@@ -25,11 +26,14 @@ impl<'a> Asked<'a> {
     pub fn question(self) -> Result<Question> {
         let command = self.to_string();
         if command.chars().count() > Self::longest() {
-            bail!("the command is too long to show you before it runs");
+            bail!(
+                "{}",
+                t!("the command is too long to show you before it runs")
+            );
         }
-        let question = Question::new("Run this on your computer?", command)
-            .from_app("", "A program in the terminal asks")
-            .with_buttons("Run", "Don't Run")
+        let question = Question::new(t!("Run this on your computer?"), command)
+            .from_app("", t!("A program in the terminal asks"))
+            .with_buttons(t!("Run"), t!("Don't Run"))
             .with_icon("utilities-terminal");
         Ok(question)
     }

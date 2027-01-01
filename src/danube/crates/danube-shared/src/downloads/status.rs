@@ -22,7 +22,12 @@ impl Status {
     /// waiting in aria2's queue or paused, which says nothing new.
     pub(super) fn read(id: DownloadId, status: &Value) -> Option<Update> {
         // aria2 writes every number as a decimal string.
-        let number = |key: &str| status[key].as_str().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        let number = |key: &str| {
+            status[key]
+                .as_str()
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0)
+        };
         let received = number("completedLength");
         match status["status"].as_str()? {
             "active" => Some(Update::Progress {

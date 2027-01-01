@@ -35,6 +35,7 @@ use crate::inside::Inside;
 use crate::shell::Shell;
 
 fn main() -> Result<ExitCode> {
+    losos_words::Words::speak_environment();
     let level = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt()
         .with_env_filter(level)

@@ -20,6 +20,7 @@ use std::process::ExitCode;
 use crate::{act::Act, status::Seen, system::System};
 
 fn main() -> ExitCode {
+    losos_words::Words::speak_environment();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (system, rest) = match args.split_first() {

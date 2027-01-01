@@ -52,7 +52,9 @@ impl<'a> Access<'a> {
         // for the host alone.
         let v2 = self.manifest.raw["manifest_version"].as_u64() == Some(2);
         let needed = match call {
-            "scripting.executeScript" | "scripting.insertCSS" | "scripting.removeCSS" if v2 => return None,
+            "scripting.executeScript" | "scripting.insertCSS" | "scripting.removeCSS" if v2 => {
+                return None
+            }
             _ => match call.split('.').next() {
                 Some("scripting") => "scripting",
                 Some("webNavigation") => "webNavigation",

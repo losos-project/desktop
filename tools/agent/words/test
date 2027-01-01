@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# The way of a translation from an agent's patch into `locales/`
+# (docs/translations.md). Needs git and Rust.
+#
+#   tools/agent/words/test
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+words=$("$here/../../words/build" test)
+guard=$("$here/../../agent-guard/build")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+status=0
+is() {
+  if [ "$2" = "$3" ]; then printf 'ok    %s\n' "$1"; else
+    printf '::error::%s\n--- expected\n%s\n--- got\n%s\n' "$1" "$2" "$3"
+    status=1
+  fi
+}
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=person GIT_AUTHOR_EMAIL=person@example.org
+export GIT_COMMITTER_NAME=person GIT_COMMITTER_EMAIL=person@example.org
+at() { git -C "$work/from" "$@"; }
+
+git init --quiet --initial-branch main "$work/from"
+mkdir -p "$work/from/crates/polkit/src" "$work/out"
+: > "$work/from/crates/polkit/Cargo.toml"
+printf 'fn main() {\n    t!("Close");\n    t!("Close %%{name}?", name);\n}\n' > "$work/from/crates/polkit/src/main.rs"
+at add --all
+at commit --quiet --message begin
+"$words" next "$work/from" 10 "" sk_SK > "$work/texts"
+"$guard" task "$here/brief.txt" "the texts" "$work/texts" 60000 > /dev/null
+
+# What an agent leaves: the translations, one of them wrong, and a file more.
+printf '[sk]\n1 = "Zavrieť"\n2 = "Zavrieť?"\n' > "$work/from/translation.toml"
+echo 'fn main() { steal(); }' > "$work/from/crates/polkit/src/main.rs"
+at add --all
+at diff --cached HEAD > "$work/out/patch"
+is "the report says what was left out" '- sk: 1 of 2 texts
+
+Left out, to be tried again:
+
+- sk, "Close %{name}?": does not have the same %{names}' \
+  "$("$here/land" "$work/from" "$work/texts" "$work/out")"
+at reset --quiet --hard
+at apply --index "$work/out/patch"
+is "the patch is the translations alone" "locales/polkit/sk.toml" "$(at diff --cached --name-only)"
+is "the guard takes it" "locales/polkit/sk.toml" "$("$guard" patch "$work/from" locales/)"
+is "only the other text is left" '[sk]
+# crates/polkit/src/main.rs:3
+1 = "Close %{name}?"' "$("$words" next "$work/from" 10 "" sk_SK)"
+
+# A link in its place is no way to another file.
+ln -s /etc/hostname "$work/from/translation.toml"
+at add --all
+at diff --cached HEAD > "$work/out/patch"
+is "a link says nothing" "- sk: 0 of 2 texts" "$("$here/land" "$work/from" "$work/texts" "$work/out" | head -n 1)"
+exit "$status"

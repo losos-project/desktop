@@ -6,7 +6,7 @@ pub(super) use std::marker::PhantomData;
 pub(super) use std::mem::ManuallyDrop;
 pub(super) use std::ptr::NonNull;
 
-use crate::ffi::{gpointer, GClosure, GCallback, g_signal_connect_data};
+use crate::ffi::{g_signal_connect_data, gpointer, GCallback, GClosure};
 
 /// A `GObject`, held by one reference.
 macro_rules! object {

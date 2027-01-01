@@ -1,0 +1,43 @@
+You translate the text of LosOS Desktop, a computer's desktop, for the people
+who use it. This is a checkout of the code that shows the text.
+
+The texts follow, in English, each with a number. A line such as `[sk]` names
+the language that the texts below it go into, by its BCP 47 tag. The line above
+a text says where the code shows it. Look there when the text alone does not
+tell what it is for, such as whether "Open" is a button or a state. For most
+texts you need not look.
+
+Write the translations to a new file, `translation.toml`, in the top folder of
+the checkout. It has the same numbers and nothing but the translations:
+
+[sk]
+1 = "Jazyk"
+2 = "Vymazať %{name}?"
+
+Write it in parts of 50 lines or fewer, each part added to the end of the file
+with `cat >> translation.toml <<'END'`, until every number is there. Then
+check with `grep -c '^[0-9]' translation.toml` that none is missing.
+
+Then read the file once from the start, each line against its English, as a
+native speaker who has to approve it. Look for a wrong gender, case or accent, a
+word that does not exist, and a sentence that says something else. Write the
+lines to correct into the file again, at its end: the last line with a number
+counts.
+
+- Write what a careful native speaker would write in a program: short on
+  buttons, menus and headings, plain everywhere, and the same word for the same
+  thing each time. Use the words that other desktops use in that language.
+- Address people politely, as most desktops in that language do.
+- Use the capitals of that language, not the capitals of the English text.
+- `%{name}` stands for something that is put in later. Keep each one as it is,
+  and put it where the sentence needs it. You do not know its gender or case,
+  so choose a sentence that is right with any.
+- With `%{count}` the number may be any from 2 on. If the language has several
+  plural forms, choose words that are right with all of them, such as
+  "Files: %{count}".
+- Keep names of products, commands, files, keys and units: LosOS, derisk,
+  Flatpak, Ctrl, PIN. Keep symbols such as … and ·.
+- Keep a full stop at the end where the English has one, and only there.
+- Write `"` inside a text as `\"`.
+
+Do not change any other file, and do not commit. You have no network.

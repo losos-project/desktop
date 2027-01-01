@@ -8,6 +8,7 @@ use std::{
 };
 
 use losos_package_kinds::Kind;
+use losos_words::t;
 
 use crate::places::Places;
 
@@ -60,7 +61,7 @@ impl Types {
             return Ok("inode/directory".to_owned());
         }
         if !about.is_file() {
-            return Err(format!("{} is no file", path.display()));
+            return Err(t!("%{file} is no file", file = path.display()));
         }
         let file = File::open(path).map_err(failed)?;
         // What a package is called says nothing sure.
