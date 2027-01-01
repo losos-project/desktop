@@ -34,7 +34,9 @@ echo "00 download" > sum
 ubuntu setup
 wait_for failed
 ubuntu status | grep 'did not arrive'
-[ "$(grep -c ^curl told)" = 9 ]
+# The line breaks after every 100 MB (stand-in.sh).
+bytes=$(grep -A 4 'System::Ubuntu => Self' "$IMAGE" | sed -n 's/.*bytes: \(.*\),/\1/p' | tr -d _)
+[ "$(grep -c ^curl told)" = "$(((bytes + 99999999) / 100000000))" ]
 fails ls "$data/download.qcow2"
 
 # Neither is one that is, once the machine has started.
