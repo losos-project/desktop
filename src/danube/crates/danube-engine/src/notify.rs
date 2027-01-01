@@ -84,7 +84,14 @@ impl Notifier {
     /// Takes notification `id` off the desktop.
     fn close(&self, id: u32) {
         if let Some(bus) = &self.bus {
-            bus.call(SERVER, PATH, SERVER, "CloseNotification", &Var::Tuple(vec![Var::U32(id)]), |_| {});
+            bus.call(
+                SERVER,
+                PATH,
+                SERVER,
+                "CloseNotification",
+                &Var::Tuple(vec![Var::U32(id)]),
+                |_| {},
+            );
         }
     }
 
@@ -114,7 +121,9 @@ impl Notifier {
 
     /// The person pressed Cancel, or closed a notification.
     fn signal(&mut self, signal: &str, args: &[Arg]) {
-        let Some(Arg::U32(id)) = args.first() else { return };
+        let Some(Arg::U32(id)) = args.first() else {
+            return;
+        };
         if self.sites.contains_key(id) {
             return self.site_signal(*id, signal, args);
         }

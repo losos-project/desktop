@@ -76,7 +76,9 @@ let
   files = lib.fileset.toSource {
     inherit root;
     fileset = lib.fileset.unions (
-      map (
+      # What src/losos-words builds in.
+      lib.optional (lib.elem "src/losos-words" members) (root + "/locales")
+      ++ map (
         m: lib.fileset.difference (root + "/${m}") (lib.fileset.maybeMissing (root + "/${m}/target"))
       ) members
     );

@@ -148,7 +148,12 @@ mod tests {
         assert!(!allowed(&session, 1002, &[], &dir));
         assert!(allowed(&session, 0, &[], &dir));
         let wheel = call(vec![Allow::Group("wheel".into())]);
-        assert!(allowed(&wheel, 1001, &["users".into(), "wheel".into()], &dir));
+        assert!(allowed(
+            &wheel,
+            1001,
+            &["users".into(), "wheel".into()],
+            &dir
+        ));
         assert!(!allowed(&wheel, 1000, &["users".into()], &dir));
         assert!(!allowed(&call(vec![]), 1000, &["wheel".into()], &dir));
         std::fs::remove_dir_all(&dir).unwrap();

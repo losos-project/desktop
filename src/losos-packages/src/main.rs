@@ -162,6 +162,7 @@ impl<'a> Order<'a> {
 }
 
 fn main() -> ExitCode {
+    losos_words::Words::speak_environment();
     Stderr::init("warn,losos_packages=info");
     let words: Vec<String> = std::env::args().skip(1).collect();
     let Some(order) = Order::parse(&words) else {

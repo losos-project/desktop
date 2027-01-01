@@ -7,7 +7,12 @@ use danube_webkit::{PermissionRequest, WebView};
 impl Engine {
     /// Answers a permission request from what the person said before, or
     /// asks them; always `true`, the request is this engine's to answer.
-    pub(super) fn ask(page: &WebView, committed: &Committed, request: &PermissionRequest, tab: TabId) -> bool {
+    pub(super) fn ask(
+        page: &WebView,
+        committed: &Committed,
+        request: &PermissionRequest,
+        tab: TabId,
+    ) -> bool {
         let kind = match Kind::from_type_name(&request.type_name()) {
             Some(Kind::CameraAndMicrophone) => {
                 let (audio, video, display) = request.user_media();
@@ -44,7 +49,8 @@ impl Engine {
             None => {
                 let id = e.next_permission;
                 e.next_permission += 1;
-                e.pending.insert(id, (request.clone(), origin.clone(), kind));
+                e.pending
+                    .insert(id, (request.clone(), origin.clone(), kind));
                 emit(Event::Permission(PermissionAsk {
                     id,
                     tab,

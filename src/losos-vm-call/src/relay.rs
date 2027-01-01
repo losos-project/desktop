@@ -34,7 +34,12 @@ pub(super) fn relay(config: &Path) -> Result<()> {
             // Anyone may connect; who gets through is decided per caller.
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o666))
                 .into_diagnostic()?;
-            info!(name = call.name, cid = call.cid, port = call.port, "relaying");
+            info!(
+                name = call.name,
+                cid = call.cid,
+                port = call.port,
+                "relaying"
+            );
             Ok((call, listener))
         })
         .collect::<Result<Vec<_>>>()?;
@@ -86,8 +91,11 @@ fn relay_one(call: &Call, mut caller: UnixStream) -> Result<()> {
             let _ = write_frame(
                 &mut caller,
                 STDERR,
-                format!("{}: the machine that does this is not running ({e})\n", call.name)
-                    .as_bytes(),
+                format!(
+                    "{}: the machine that does this is not running ({e})\n",
+                    call.name
+                )
+                .as_bytes(),
             );
             let _ = write_frame(&mut caller, EXIT, &1i32.to_be_bytes());
             return Ok(());

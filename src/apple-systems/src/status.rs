@@ -3,6 +3,7 @@
 use std::{fs, os::unix::net::UnixStream};
 
 use app_support_common::status::{State, Status};
+use losos_words::t;
 
 use crate::{
     firmware::Firmware,
@@ -57,16 +58,16 @@ impl Seen {
             _ if !self.is_set_up => match self.problem {
                 Some(why) => Status::new(State::Failed, why),
                 None if self.setup == UnitState::Failed => {
-                    let why = "The setup was stopped. Trying again goes on from there.";
+                    let why = t!("The setup was stopped. Trying again goes on from there.");
                     Status::new(State::Failed, why)
                 }
                 None => Status::new(State::New, ""),
             },
             (_, UnitState::Active) if self.has_screen => Status::new(State::Running, ""),
-            (_, UnitState::Active) => Status::new(State::Starting, format!("{name} is starting")),
+            (_, UnitState::Active) => Status::new(State::Starting, t!("%{name} is starting", name)),
             (_, UnitState::Failed) => Status::new(
                 State::Off,
-                format!("{name} stopped by itself the last time"),
+                t!("%{name} stopped by itself the last time", name),
             ),
             (_, UnitState::Idle) => Status::new(State::Off, ""),
         }
@@ -77,24 +78,30 @@ impl Seen {
         if self.is_asked {
             return Status::new(
                 State::SettingUp,
-                "Waiting for your answer on the notification about Apple's licence",
+                t!("Waiting for your answer on the notification about Apple's licence"),
             );
         }
         let whole = Firmware::of(system).bytes();
         let (step, detail, percent) = if let Some(bytes) = self.unpacked {
-            let detail = format!("Unpacking {name}: {} so far", Size::of(bytes));
+            let detail = t!(
+                "Unpacking %{name}: %{size} so far",
+                name,
+                size = Size::of(bytes)
+            );
             (1, detail, None)
         } else if self.downloaded >= whole {
-            (0, "Checking the download".to_owned(), None)
+            (0, t!("Checking the download").to_owned(), None)
         } else {
             let have = Size::of(self.downloaded);
-            let detail = format!(
-                "Downloading {name} from Apple: {have} of {}",
-                Size::of(whole)
+            let detail = t!(
+                "Downloading %{name} from Apple: %{have} of %{whole}",
+                name,
+                have,
+                whole = Size::of(whole)
             );
             (0, detail, Some(have.percent_of(Size::of(whole))))
         };
-        let steps = vec![format!("Download {name}"), "Unpack it".to_owned()];
+        let steps = vec![t!("Download %{name}", name), t!("Unpack it").to_owned()];
         Status::new(State::SettingUp, detail).at(step, steps, percent)
     }
 }

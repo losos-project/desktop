@@ -67,10 +67,10 @@ mod serve;
 mod setup;
 mod storage;
 mod tabs;
-mod toolbar;
-mod views;
 #[cfg(test)]
 mod tests;
+mod toolbar;
+mod views;
 
 pub use enter::{notify, with};
 
@@ -158,7 +158,8 @@ impl Runtime {
 
     /// What extension `id` may reach and be told.
     fn access(&self, id: &str) -> Option<Access<'_>> {
-        self.loaded(id).map(|l| Access::new(&l.id, &l.manifest, &self.grants))
+        self.loaded(id)
+            .map(|l| Access::new(&l.id, &l.manifest, &self.grants))
     }
 
     fn view(&self, serial: u64) -> Option<&ExtView> {

@@ -2,6 +2,8 @@
 
 use std::{path::PathBuf, thread};
 
+use losos_words::t;
+
 use crate::{mount::Mount, places::Places, system::System};
 
 /// One of them, as Files lists it.
@@ -29,13 +31,13 @@ impl Folder {
         let data = places.own_data();
         let folder = |key, name, path| Self::new(key, name, Some(path));
         [
-            folder("flatpak", "App Data", places.home().join(".var/app")),
+            folder("flatpak", t!("App Data"), places.home().join(".var/app")),
             folder(
                 "downloads",
-                "Downloaded Apps",
+                t!("Downloaded Apps"),
                 data.join("losos-app-machine"),
             ),
-            folder("terminal", "Terminal", data.join("losos-terminal/home")),
+            folder("terminal", t!("Terminal"), data.join("losos-terminal/home")),
         ]
     }
 

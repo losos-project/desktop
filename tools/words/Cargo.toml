@@ -1,0 +1,14 @@
+[package]
+name = "words"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+description = "Finds text that is not translated yet, and puts translations in"
+
+[package.metadata.losos]
+std = "it reads files and runs git"
+
+# No dependencies: `build` compiles it on a runner in seconds.
+[lints]
+workspace = true

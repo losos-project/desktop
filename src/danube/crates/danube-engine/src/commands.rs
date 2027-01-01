@@ -27,7 +27,11 @@ impl Engine {
                     emit(Event::Copied(uri));
                 }
             }
-            Command::Resize { width, height, scale } => {
+            Command::Resize {
+                width,
+                height,
+                scale,
+            } => {
                 self.resize((width.max(1), height.max(1), scale));
             }
             Command::Focus(focused) => self.focus_window(focused),
@@ -40,7 +44,11 @@ impl Engine {
                 }
             }
             Command::Paste(id, text) => self.paste(id, &text),
-            Command::Permission { id, allow, remember } => self.permission(id, allow, remember),
+            Command::Permission {
+                id,
+                allow,
+                remember,
+            } => self.permission(id, allow, remember),
             Command::KeyPin(id, pin) => {
                 if let Some(asking) = self.keys.get(&id) {
                     let _ = asking.pins.try_send(pin.0);
@@ -64,7 +72,10 @@ impl Engine {
             Command::Download(command) => self.download(command),
             Command::Bookmark(id) => {
                 let Some(page) = self.page(id) else { return };
-                let changed = self.library.borrow_mut().toggle_bookmark(&page.uri(), &page.title());
+                let changed = self
+                    .library
+                    .borrow_mut()
+                    .toggle_bookmark(&page.uri(), &page.title());
                 if changed {
                     self.library_changed();
                 }

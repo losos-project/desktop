@@ -7,6 +7,7 @@ edition = "2024"
 # The status is a line of JSON, as android-app-support's is.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+losos-words = { path = "../losos-words" }
 
 [package.metadata.losos]
 std = "It starts programs and writes files."

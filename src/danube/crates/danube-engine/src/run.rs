@@ -57,7 +57,9 @@ pub fn run(commands: Receiver<Command>, events: Events, options: Options) {
         .extensions
         .map(|o| Runtime::new(o, &display, &session));
 
-    let library = Rc::new(RefCell::new(Library::open(options.profile.as_ref().map(|(data, _)| data.as_path()))));
+    let library = Rc::new(RefCell::new(Library::open(
+        options.profile.as_ref().map(|(data, _)| data.as_path()),
+    )));
 
     let engine = Engine {
         commands,

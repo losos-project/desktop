@@ -125,7 +125,9 @@ impl Manifest {
     /// Whether `path` is one of the manifest's sandboxed pages.
     #[must_use]
     pub fn is_sandboxed(&self, path: &str) -> bool {
-        self.sandbox_pages.iter().any(|p| p.trim_start_matches('/') == path)
+        self.sandbox_pages
+            .iter()
+            .any(|p| p.trim_start_matches('/') == path)
     }
 
     /// Whether the extension asked for `permission` (`tabs`, `storage`,
@@ -158,7 +160,9 @@ impl Manifest {
 
     /// Every path glob `web_accessible_resources` names, for any page.
     pub fn accessible_resources(&self) -> impl Iterator<Item = &str> {
-        self.accessible.iter().flat_map(|entry| entry.resources.iter().map(String::as_str))
+        self.accessible
+            .iter()
+            .flat_map(|entry| entry.resources.iter().map(String::as_str))
     }
 
     /// Every match pattern the content scripts cover, which the isolated

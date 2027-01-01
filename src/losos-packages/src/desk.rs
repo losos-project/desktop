@@ -7,6 +7,7 @@ use std::{
 };
 
 use losos_asking::{AppId, Asker, Installations, Question};
+use losos_words::t;
 use tracing::info;
 use zbus::blocking::Connection;
 
@@ -85,7 +86,7 @@ impl Desk {
             Err(why) => {
                 info!(%why, "did not open a package");
                 if why.is_news() {
-                    let title = format!("“{}” did not open", name.as_str());
+                    let title = t!("“%{name}” did not open", name = name.as_str());
                     Notice::new(&title, &why.to_string())
                         .until_closed()
                         .show(&self.bus);
@@ -97,7 +98,7 @@ impl Desk {
 
     fn steps(&self, wish: &Wish, is_over: &dyn Fn() -> bool) -> Result<System, Problem> {
         let find = Find::of(&wish.package, &wish.origin)?;
-        let question = Self::question(&find).over(&wish.window);
+        let question = find.question().over(&wish.window);
         if !self.ask(&wish.origin, question, is_over)? {
             return Err(Problem::Refused);
         }
@@ -114,8 +115,11 @@ impl Desk {
             _ => None,
         };
         if find.state() != State::Running {
-            let title = format!("{} is starting", system.name());
-            let text = format!("“{}” opens as soon as it is ready.", name.as_str());
+            let title = t!("%{name} is starting", name = system.name());
+            let text = t!(
+                "“%{name}” opens as soon as it is ready.",
+                name = name.as_str()
+            );
             Notice::new(&title, &text).show(&self.bus);
         }
         guest.ready()?;
@@ -128,8 +132,8 @@ impl Desk {
             (Beside::Nothing, None) => return Err(Problem::Changed),
         }
         if system.lists_apps() {
-            let title = format!("“{}” is installed", name.as_str());
-            Notice::new(&title, "It is in the app grid.").show(&self.bus);
+            let title = t!("“%{name}” is installed", name = name.as_str());
+            Notice::new(&title, t!("It is in the app grid.")).show(&self.bus);
         }
         Ok(system)
     }
@@ -161,18 +165,6 @@ impl Desk {
             return Ok((kind, copy));
         }
         Err(Problem::Unsupported(package))
-    }
-
-    fn question(find: &Find) -> Question {
-        let system = find.guest().system();
-        let mut text = format!("It is {}. {}", find.words(), system.reach());
-        if let Some(setup) = find.setup() {
-            text = format!("{text}\n\n{setup}");
-        }
-        let yes = if system.installs() { "Install" } else { "Open" };
-        Question::new(system.question(find.name().as_str()), text)
-            .with_buttons(yes, "Cancel")
-            .with_icon("system-software-install")
     }
 
     fn ask(

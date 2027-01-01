@@ -6,7 +6,7 @@ pub(super) use std::marker::PhantomData;
 pub(super) use std::mem::ManuallyDrop;
 pub(super) use std::ptr::NonNull;
 
-use crate::ffi::{gpointer, GClosure, GCallback, g_signal_connect_data};
+use crate::ffi::{g_signal_connect_data, gpointer, GCallback, GClosure};
 
 /// A `GObject`, held by one reference.
 macro_rules! object {
@@ -121,7 +121,12 @@ pub(super) fn never_null<T>(object: Option<T>) -> T {
 /// `trampoline` must be an `unsafe extern "C"` function of the signal's
 /// signature that reads its data as `*const F`, and `instance` a live
 /// `GObject`.
-pub(super) unsafe fn connect<F: 'static>(instance: gpointer, signal: &str, trampoline: *const (), f: F) {
+pub(super) unsafe fn connect<F: 'static>(
+    instance: gpointer,
+    signal: &str,
+    trampoline: *const (),
+    f: F,
+) {
     unsafe extern "C" fn free<F>(data: gpointer, _: *mut GClosure) {
         drop(unsafe { Box::from_raw(data.cast::<F>()) });
     }

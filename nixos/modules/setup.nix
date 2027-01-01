@@ -59,41 +59,9 @@ in
   # would show by their codes. en_IN is left out: glibc builds it only as
   # the bare `en_IN/UTF-8`, which `locale -a` lists without a charset and
   # derisk skips, and the archive build refuses the `.UTF-8` spelling.
-  i18n.extraLocales = map (l: "${l}.UTF-8/UTF-8") [
-    "cs_CZ"
-    "da_DK"
-    "de_AT"
-    "de_CH"
-    "de_DE"
-    "el_GR"
-    "en_AU"
-    "en_CA"
-    "en_GB"
-    "en_IE"
-    "en_US"
-    "es_ES"
-    "es_MX"
-    "fi_FI"
-    "fr_CA"
-    "fr_FR"
-    "hu_HU"
-    "it_IT"
-    "ja_JP"
-    "ko_KR"
-    "nb_NO"
-    "nl_NL"
-    "pl_PL"
-    "pt_BR"
-    "pt_PT"
-    "ro_RO"
-    "ru_RU"
-    "sk_SK"
-    "sv_SE"
-    "tr_TR"
-    "uk_UA"
-    "zh_CN"
-    "zh_TW"
-  ];
+  #
+  # CI translates derisk into the same languages (docs/translations.md).
+  i18n.extraLocales = map (l: "${l}.UTF-8/UTF-8") (lib.importJSON ./languages.json);
 
   systemd.services.derisk-setup = {
     description = "First-boot setup";

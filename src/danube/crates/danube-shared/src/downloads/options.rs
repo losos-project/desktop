@@ -31,7 +31,11 @@ pub(super) fn add_options(job: &Job) -> Value {
 }
 
 /// aria2c's command line, past its configuration file.
-pub(super) fn daemon_args(port: u16, (split, per_server): (usize, usize), parent: u32) -> Vec<String> {
+pub(super) fn daemon_args(
+    port: u16,
+    (split, per_server): (usize, usize),
+    parent: u32,
+) -> Vec<String> {
     vec![
         "--enable-rpc=true".into(),
         format!("--rpc-listen-port={port}"),

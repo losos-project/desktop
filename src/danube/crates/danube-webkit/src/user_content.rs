@@ -81,7 +81,11 @@ impl Frames {
 
 counted!(
     /// A script run in every page whose URL the lists allow.
-    UserScript(WebKitUserScript, webkit_user_script_ref, webkit_user_script_unref)
+    UserScript(
+        WebKitUserScript,
+        webkit_user_script_ref,
+        webkit_user_script_unref
+    )
 );
 
 impl UserScript {

@@ -18,6 +18,7 @@ rustix = { version = "1", features = ["fs"] }
 # The system's screen as a window, and where in it the mouse is.
 num-traits = "0.2"
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
+losos-words = { path = "../losos-words" }
 
 [package.metadata.losos]
 std = "It downloads files, starts programs and talks over sockets."

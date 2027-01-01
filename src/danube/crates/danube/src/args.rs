@@ -39,7 +39,9 @@ pub(super) fn args() -> Args {
             "--size" => args.size = rest.next(),
             "--scale" => args.scale = rest.next(),
             "captive-watch" if args.uris.is_empty() => args.watch = true,
-            "install-extension" | "uninstall-extension" | "list-extensions" if args.uris.is_empty() => {
+            "install-extension" | "uninstall-extension" | "list-extensions"
+                if args.uris.is_empty() =>
+            {
                 args.extension = extension::Command::parse(&arg, &mut rest);
             }
             // A file given by path opens as a file:// URL.

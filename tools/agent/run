@@ -24,6 +24,8 @@
 # - AGENT_OWN_MODEL is a folder for a model that runs here. It is asked when the
 #   others gave no answer, or left the file AGENT_DONE missing, and fetched for
 #   that if the folder is empty (own-model/fetch).
+# - AGENT_PART is a file of the agent's that is worth having when it is not
+#   finished. With it, the last model counts even if it ran out of time.
 # - AGENT_BUDGET is how many minutes all of them have together.
 # - AGENT_KEYLESS asks the free models as anybody can, so nobody signs in. They
 #   go round until none of them gets on with the task. For
@@ -184,6 +186,9 @@ if [ -z "$answered" ] && [ -n "$own" ] && [ ! -e "${AGENT_DONE:-}" ]; then
   docker logs "$name-model" > "$out/model.log" 2>&1 || true
 fi
 docker logs "$name-relay" > "$out/relay.log" 2>&1 || true
+if [ -z "$answered" ] && [ -n "${AGENT_PART:-}" ] && [ -s "$copy/work/$AGENT_PART" ]; then
+  answered=$(tail -n 1 "$out/worked")
+fi
 if [ -z "$answered" ]; then
   [ -n "$limited" ] || exit 1
   exit 4

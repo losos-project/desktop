@@ -4,6 +4,7 @@
 use std::{path::Path, time::Duration};
 
 use app_windows_machine::Machine;
+use losos_words::t;
 
 use crate::{
     act::Act,
@@ -60,14 +61,16 @@ impl PureDarwin {
     pub fn status(&self) -> Status {
         let status = match (self.disk, self.unit) {
             (true, Unit::Active) if self.answers => Status::new(State::Running, ""),
-            (true, Unit::Active) => Status::new(State::Starting, "PureDarwin is starting"),
+            (true, Unit::Active) => Status::new(State::Starting, t!("PureDarwin is starting")),
             (true, _) => Status::new(State::Off, ""),
             (false, Unit::Active) => self.setting_up(),
             (false, Unit::Idle) => Status::new(State::New, ""),
             (false, Unit::Failed) => Status::new(
                 State::Failed,
-                "PureDarwin's download or its disk did not finish. Trying again carries on \
-                 from where it stopped.",
+                t!(
+                    "PureDarwin's download or its disk did not finish. Trying again carries on \
+                     from where it stopped."
+                ),
             ),
         };
         Status {
@@ -79,20 +82,23 @@ impl PureDarwin {
     fn setting_up(&self) -> Status {
         let have = self.downloaded.min(Self::BYTES);
         let (step, detail, percent) = if self.making {
-            (1, "Making its disk".to_owned(), None)
+            (1, t!("Making its disk").to_owned(), None)
         } else if have == Self::BYTES {
-            (0, "Checking the download".to_owned(), None)
+            (0, t!("Checking the download").to_owned(), None)
         } else {
-            let detail = format!(
-                "Downloading PureDarwin: {} of {}",
-                Size(have),
-                Size(Self::BYTES)
+            let detail = t!(
+                "Downloading PureDarwin: %{have} of %{whole}",
+                have = Size(have),
+                whole = Size(Self::BYTES)
             );
             (0, detail, Some(Size(have).percent_of(Size(Self::BYTES))))
         };
         Status {
             step: Some(step),
-            steps: vec!["Download PureDarwin".to_owned(), "Make its disk".to_owned()],
+            steps: vec![
+                t!("Download PureDarwin").to_owned(),
+                t!("Make its disk").to_owned(),
+            ],
             percent,
             ..Status::new(State::SettingUp, detail)
         }
@@ -110,7 +116,7 @@ impl PureDarwin {
             // Its own unit goes on with a download when the person opens it.
             Act::Resume | Act::Room => Ok(()),
             Act::Ready if Self::machine().answers() => Ok(()),
-            Act::Ready => Err("PureDarwin is not ready".to_owned()),
+            Act::Ready => Err(t!("PureDarwin is not ready").to_owned()),
             Act::Wait => Self::wait(Duration::MAX),
         }
     }

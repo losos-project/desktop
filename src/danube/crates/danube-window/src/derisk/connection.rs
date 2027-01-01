@@ -142,7 +142,12 @@ fn talk(
         match asked.pop_front() {
             Some(Asked::State) if message["ok"] == true => {
                 let menus = with_library(
-                    menus(&current.tabs, current.active, current.filters, &current.extensions),
+                    menus(
+                        &current.tabs,
+                        current.active,
+                        current.filters,
+                        &current.extensions,
+                    ),
                     &current.tabs,
                     current.active,
                     &current.history,

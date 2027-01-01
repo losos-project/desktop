@@ -35,7 +35,12 @@ pub fn inline(html: &str, dir: &Path, base: &str, page: &str) -> (String, Vec<St
     let mut deferred = String::new();
     let mut hashes = Vec::new();
     let mut rest = html;
-    let hash = |code: &str| format!("'sha256-{}'", base64::engine::general_purpose::STANDARD.encode(Sha256::digest(code.as_bytes())));
+    let hash = |code: &str| {
+        format!(
+            "'sha256-{}'",
+            base64::engine::general_purpose::STANDARD.encode(Sha256::digest(code.as_bytes()))
+        )
+    };
     // The swap goes before the page's own scripts, at the head's start.
     let mut swap = sheets_script(dir, base, page).map(|code| {
         hashes.push(hash(&code));
@@ -49,16 +54,26 @@ pub fn inline(html: &str, dir: &Path, base: &str, page: &str) -> (String, Vec<St
         let lower = tag.to_ascii_lowercase();
         if lower.starts_with("<script") {
             let attrs = attributes(&tag[7..tag.len() - 1]);
-            let close = rest[end + 1..].to_ascii_lowercase().find("</script>").map(|c| end + 1 + c + "</script>".len());
-            let file = attr(&attrs, "src").and_then(|src| resolve(base, page, src)).and_then(|path| read(dir, &path));
+            let close = rest[end + 1..]
+                .to_ascii_lowercase()
+                .find("</script>")
+                .map(|c| end + 1 + c + "</script>".len());
+            let file = attr(&attrs, "src")
+                .and_then(|src| resolve(base, page, src))
+                .and_then(|path| read(dir, &path));
             if let (Some(close), Some(code)) = (close, file) {
-                let code = String::from_utf8_lossy(&code).replace("</script", "<\\/script").replace("</SCRIPT", "<\\/SCRIPT");
+                let code = String::from_utf8_lossy(&code)
+                    .replace("</script", "<\\/script")
+                    .replace("</SCRIPT", "<\\/SCRIPT");
                 hashes.push(hash(&code));
-                let kind = attr(&attrs, "type").map(|t| format!(" type=\"{}\"", escape(t))).unwrap_or_default();
+                let kind = attr(&attrs, "type")
+                    .map(|t| format!(" type=\"{}\"", escape(t)))
+                    .unwrap_or_default();
                 let script = format!("<script{kind}>{code}</script>");
                 // An inline script runs where it stands; one that was to
                 // wait for the document (`defer`, or a module) goes last.
-                let waits = attr(&attrs, "defer").is_some() || attr(&attrs, "type").is_some_and(|t| t.eq_ignore_ascii_case("module"));
+                let waits = attr(&attrs, "defer").is_some()
+                    || attr(&attrs, "type").is_some_and(|t| t.eq_ignore_ascii_case("module"));
                 if waits {
                     deferred.push_str(&script);
                 } else {
@@ -69,7 +84,10 @@ pub fn inline(html: &str, dir: &Path, base: &str, page: &str) -> (String, Vec<St
             }
         } else if lower.starts_with("<link") {
             let attrs = attributes(&tag[5..tag.len() - 1]);
-            let sheet = attr(&attrs, "rel").is_some_and(|r| r.split_whitespace().any(|w| w.eq_ignore_ascii_case("stylesheet")));
+            let sheet = attr(&attrs, "rel").is_some_and(|r| {
+                r.split_whitespace()
+                    .any(|w| w.eq_ignore_ascii_case("stylesheet"))
+            });
             let file = attr(&attrs, "href").and_then(|href| resolve(base, page, href));
             if let (true, Some(path)) = (sheet, file) {
                 if let Some(css) = read(dir, &path) {
@@ -103,8 +121,17 @@ pub fn allow_scripts(csp: &str, sources: &[String]) -> String {
     if sources.is_empty() {
         return csp.to_owned();
     }
-    let directives: Vec<&str> = csp.split(';').map(str::trim).filter(|d| !d.is_empty()).collect();
-    let name = |d: &str| d.split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+    let directives: Vec<&str> = csp
+        .split(';')
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .collect();
+    let name = |d: &str| {
+        d.split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+    };
     // script-src if there is one, else default-src stands for it; with
     // neither, scripts are not restricted.
     let target = if directives.iter().any(|d| name(d) == "script-src") {
@@ -116,7 +143,13 @@ pub fn allow_scripts(csp: &str, sources: &[String]) -> String {
     };
     directives
         .iter()
-        .map(|d| if name(d) == target { format!("{d} {}", sources.join(" ")) } else { (*d).to_owned() })
+        .map(|d| {
+            if name(d) == target {
+                format!("{d} {}", sources.join(" "))
+            } else {
+                (*d).to_owned()
+            }
+        })
         .collect::<Vec<_>>()
         .join("; ")
 }
