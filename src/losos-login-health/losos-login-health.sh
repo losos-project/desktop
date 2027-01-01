@@ -16,6 +16,11 @@
 #   one was seen before       an earlier start on this PC, of any version,
 #                             showed a login screen, so it can
 #   five minutes have passed  a slow PC is not a broken one
+#
+# Two minutes in, LOSOS_LOGIN_HEALTH_FALLBACK gets to replace what shows no
+# login screen, a derisk that came after this version
+# (nixos/modules/derisk-from-flatpak.nix). Where it did, the five minutes
+# start again.
 set -euo pipefail
 
 sysfs=${LOSOS_LOGIN_HEALTH_SYSFS:-/sys}
@@ -26,7 +31,9 @@ record=${LOSOS_LOGIN_HEALTH_RECORD:-/var/lib/losos-login-health/shown}
 look=${LOSOS_LOGIN_HEALTH_LOOK:-1}
 settled=10
 no_display=30
+replace=120
 limit=300
+fallback=${LOSOS_LOGIN_HEALTH_FALLBACK:-false}
 
 display_connected() {
   local file status
@@ -68,6 +75,11 @@ for ((looks = 0; looks < limit; looks++)); do
   fi
   if [ "$dark" -ge "$no_display" ] && [ -z "$now" ]; then
     good "no display is connected"
+  fi
+  if [ "$looks" -eq "$replace" ] && [ "$dark" -eq 0 ] && "$fallback"; then
+    echo "No login screen stayed on the display: another copy of derisk takes over."
+    fallback=false
+    looks=0
   fi
   sleep "$look"
 done
