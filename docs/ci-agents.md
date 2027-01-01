@@ -137,6 +137,10 @@ can't push here, and commits that were tried before.
    Everything outside the conflicts is checked as in any other patch.
 4. `merge/land` makes the commits.
 
+A run can wait for hours until GitHub has a runner for it. So it looks before
+the agent starts and again before it pushes (`merge/wanted`), and stops if the
+pull request was closed or has new commits.
+
 Desktop's main branch takes no merge commits, so a pull request here comes
 again as a new one. It has the same commits, authors and messages on top of
 main, and its branch is called `conflict/NUMBER-COMMIT`. The old pull request

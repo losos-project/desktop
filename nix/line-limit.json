@@ -10,7 +10,7 @@
     "^LICENSES/"
   ],
   "baseline": {
-    ".github/workflows/agent.yml": 367,
+    ".github/workflows/agent.yml": 365,
     ".github/workflows/android-app-trial.yml": 203,
     ".github/workflows/app-trial.yml": 295,
     ".github/workflows/app-windows.yml": 271,
