@@ -118,6 +118,9 @@ most popular ones ([Opening apps in CI](app-trial.md)). An app with a fault of
 its own that the allocator finds gets an exception in
 `nixos/flatpak-exceptions`, and the report counts it as not protected.
 
+`verdicts.json` in the run's artifacts also says which apps ship an engine that
+makes machine code ([who may do so](jit.md)).
+
 ## derisk
 
 derisk's repository publishes `org.derisk.Shell`, the whole desktop in a
