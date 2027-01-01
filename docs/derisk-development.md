@@ -187,6 +187,11 @@ opens an app that is newer there than the Flatpak, going by
 Monitor, which lists only its sandbox's processes as a Flatpak, and files in
 folders no Flatpak sees, such as `/tmp` and `/etc`.
 
+`/app/system/bin` in `org.derisk.Shell` has the login screen, the session, the
+lock screen and the portal backend for an operating system that starts them
+outside the sandbox, as [LosOS does](derisk-from-flatpak.md).
+`/app/system/glibc` is the version of the C library they need.
+
 ## Releases
 
 Every push to `main` that passes CI is published as a GitHub prerelease,
