@@ -23,6 +23,10 @@ assert lib.assertMsg (lib.versionOlder flatpak.version "1.18.6") ''
       url = "https://github.com/flatpak/flatpak/releases/download/${finalAttrs.version}/flatpak-${finalAttrs.version}.tar.xz";
       hash = "sha256-qCKvrPw6Nhltv3+lZ/jTZhFHeVZBRpA/zu8IBbUUehQ=";
     };
-    patches = old.patches ++ [ ../patches/flatpak-sandbox.patch ];
+    patches = old.patches ++ [
+      ../patches/flatpak-sandbox.patch
+      # The permission `jit`, without which bubblewrap gets --no-jit (docs/jit.md)
+      ../patches/flatpak-jit.patch
+    ];
   }
 )

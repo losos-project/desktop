@@ -19,16 +19,17 @@ on:
     paths:
       - nixos/flatpak-exceptions/**
       - nixos/modules/flatpak-sandbox.nix
-      - nixos/patches/flatpak-sandbox.patch
+      - nixos/patches/flatpak-*.patch
       - nixos/pkgs/bubblewrap-hardened.nix
       - nixos/pkgs/flatpak/hardened-malloc*
+      - nixos/pkgs/flatpak/no-jit*
       - nixos/pkgs/flatpak/runtime.nix
       - src/losos-app-machine/**
   pull_request:
     paths:
       - .github/workflows/app-trial.yml
       - nixos/modules/flatpak-sandbox.nix
-      - nixos/patches/flatpak-sandbox.patch
+      - nixos/patches/flatpak-*.patch
       - nixos/patches/petronell-carnuntum/**
       - nixos/pkgs/flatpak/runtime.nix
       - src/losos-app-machine/**

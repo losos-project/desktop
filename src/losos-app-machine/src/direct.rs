@@ -10,6 +10,7 @@ use crate::drawing::Drawing;
 use crate::hold::Hold;
 use crate::home::Home;
 use crate::instance::Instance;
+use crate::jit::Jit;
 use crate::nearby::Nearby;
 use crate::network::Network;
 use crate::permissions::Permissions;
@@ -116,6 +117,7 @@ impl<'a> Direct<'a> {
             .arg(if self.pads() { "pads" } else { "none" })
             .arg("run")
             .args(self.permissions.limits(&self.request.app))
+            .args(Jit::of(self.permissions, self.request).options(self.permissions))
             .args(self.request.for_flatpak());
         let card = self.permissions.graphics() && Drawing::has_card();
         if !card && std::env::var_os(Drawing::variable()).is_none() {

@@ -40,6 +40,7 @@ Whatever an app asks for, it has none of the first column:
 | Services on the session bus | several start programs or hand out passwords | the portals, notifications, the tray, keeping the screen on, media keys, and names of its own that are none of the desktop's (`src/losos-app-machine/src/owned.rs`) |
 | Services on the system bus | they manage the computer | nothing |
 | `/dev`, KVM, game pads and USB devices | each is a way into the kernel | the graphics card, whether it asks for it or not, and an empty `/dev/input` if it looks for game pads |
+| Memory for machine code of its own | attackers need it | its engine's interpreter. [Browsers, Java and Electron](jit.md) keep theirs |
 | Your SSH and GPG agents, smart cards and CUPS | they act as you | the portals for printing and for its secret |
 | The terminal's environment variables | they often have keys and passwords in them | the language, the time zone and what the desktop sets |
 

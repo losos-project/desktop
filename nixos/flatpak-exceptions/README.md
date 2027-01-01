@@ -20,4 +20,5 @@ any other:
 - `NAME=value` under `[Environment]`.
 
 An app that needs a folder is no case for this: people are asked about
-folders. There is no exception from the rules on system calls.
+folders. There is no exception from the rules on system calls, nor
+from the block on machine code (docs/jit.md): people switch that on.
