@@ -147,9 +147,9 @@ in
             assert at_the_screen(f"flatpak remote-modify --system {change} losos") != 0
         assert at_the_screen("flatpak remote-delete --system --force losos") != 0
         assert machine.succeed("cat /var/lib/flatpak/repo/config") == before
-        assert configure("losos") == 1
-        # Any other remote still asks for the password.
-        assert configure("other") == 2
+        assert configure("losos") == configure("other") == 1
+        # A remote that none of the system's apps come from asks for the password.
+        assert configure("flathub") == 2
 
     with subtest("the rest is as Flatpak has it"):
         assert polkit("runtime-install", "runtime/org.gnome.Platform/x86_64/48", "flathub") == "yes"
