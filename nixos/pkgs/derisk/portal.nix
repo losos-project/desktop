@@ -36,10 +36,13 @@ rustPlatform.buildRustPackage (
       install -Dm644 -t $out/share/xdg-desktop-portal $data/portal/derisk-portals.conf
       install -Dm644 -t $out/share/dbus-1/services $data/dbus-1/services/*
       install -Dm644 -t $out/lib/systemd/user $data/systemd/user/*
-      for service in $out/share/dbus-1/services/* $out/lib/systemd/user/*; do
+      # SystemdService= names a unit and stays as it is.
+      for service in $out/share/dbus-1/services/*; do
         substituteInPlace $service \
-          --replace-fail "=xdg-desktop-portal-derisk" "=$out/bin/xdg-desktop-portal-derisk"
+          --replace-fail "Exec=xdg-desktop-portal-derisk" "Exec=$out/bin/xdg-desktop-portal-derisk"
       done
+      substituteInPlace $out/lib/systemd/user/* \
+        --replace-fail "ExecStart=xdg-desktop-portal-derisk" "ExecStart=$out/bin/xdg-desktop-portal-derisk"
     '';
 
     meta = {
