@@ -6,8 +6,5 @@
   "crates": {
     "eframe": "the interface is GPUI",
     "egui": "the interface is GPUI"
-  },
-  "waiting": {
-    "fixed-size": "for mcsapi's Measure, which makes sizes follow the touchscreen"
   }
 }

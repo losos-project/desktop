@@ -48,7 +48,7 @@ in
     serviceConfig.ExecStart = "${lib.getExe pkgs.losos-backup} run --if-due";
   };
 
-  # Settings' "Back up now": a unit, so the run outlives the Settings window
+  # Settings' "Start now": a unit, so the run outlives the Settings window
   # and its log goes to the journal with the timer's.
   systemd.user.services.losos-backup-now = lib.recursiveUpdate unit {
     description = "Back up to the LosOS box now";

@@ -5024,7 +5024,7 @@ version = "0.1.0"
 [[package]]
 name = "losos-install-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 dependencies = [
  "serde",
  "serde_json",
@@ -5047,7 +5047,7 @@ dependencies = [
 [[package]]
 name = "losos-libvirt"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 
 [[package]]
 name = "losos-login-bridge"
@@ -5130,7 +5130,7 @@ dependencies = [
 [[package]]
 name = "losos-machines"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 dependencies = [
  "losos-libvirt",
  "roxmltree 0.21.3",
@@ -5261,12 +5261,12 @@ dependencies = [
 [[package]]
 name = "losos-public-address"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 
 [[package]]
 name = "losos-redact"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 dependencies = [
  "regex",
 ]
@@ -5285,7 +5285,7 @@ dependencies = [
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 dependencies = [
  "losos-redact",
  "serde_json",
@@ -5318,7 +5318,7 @@ dependencies = [
 [[package]]
 name = "losos-security-checks"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 
 [[package]]
 name = "losos-terminal"
@@ -5360,7 +5360,7 @@ dependencies = [
 [[package]]
 name = "losos-trace"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=8860a220f89549682802d06385960efcf4a1664a#8860a220f89549682802d06385960efcf4a1664a"
+source = "git+https://github.com/losos-project/common?rev=44074ac745f1b0ec7e7a72a1b553a18469762080#44074ac745f1b0ec7e7a72a1b553a18469762080"
 dependencies = [
  "tracing",
  "tracing-subscriber",

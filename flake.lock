@@ -9,10 +9,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1798796597,
-        "narHash": "sha256-bdk3hjW+KFVzE5/bev2YH75kIBvWL0R33ITdxCcEgK8=",
+        "lastModified": 1798803936,
+        "narHash": "sha256-WrNJA7whyCUEjW9K2us6cW6SCCF/CC95BgIeJ0PmtHk=",
         "ref": "refs/heads/main",
-        "rev": "8860a220f89549682802d06385960efcf4a1664a",
+        "rev": "44074ac745f1b0ec7e7a72a1b553a18469762080",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/common"
@@ -65,10 +65,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797949780,
-        "narHash": "sha256-XwF3dhY89Ztg4EbR8qpMmMKSh+DkQxdv7xvbB/QtM/w=",
+        "lastModified": 1798698284,
+        "narHash": "sha256-QAeC6HlmUwsCD/99BMtaN+iAP7cKx+dgJThEjwyKbn0=",
         "ref": "refs/heads/master",
-        "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
+        "rev": "8eca3aab851775a085ffac33064f23d25af1ae5d",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/nix-community/disko"
