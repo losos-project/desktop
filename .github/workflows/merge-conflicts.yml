@@ -1,10 +1,14 @@
 # Resolves merge conflicts of pull requests, here and in the project's other
 # repositories (docs/ci-agents.md, "Merge conflicts").
 #
-# Once an hour it takes the oldest pull request that is in conflict with its
-# main branch (tools/agent/merge/pick). A program merges the lock files, and
-# OpenCode resolves the rest in agent.yml, as every agent here works. When its
-# free models are at their limits, a model on the runner itself does it.
+# Whenever main changes it takes the oldest pull request that is in conflict
+# with its main branch (tools/agent/merge/pick). Once that was tried, it starts
+# again for the next one. The schedule is for the other repositories: GitHub
+# leaves out most of its starts, so it comes every few hours.
+#
+# A program merges the lock files, and OpenCode resolves the rest in agent.yml,
+# as every agent here works. When its free models are at their limits, a model
+# on the runner itself does it.
 #
 # Desktop's main takes no merge commits. There the pull request comes again as
 # a new one, with the same commits on top of main, and once that is merged the
@@ -21,6 +25,8 @@
 name: merge-conflicts
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "37 * * * *"
   workflow_dispatch:
@@ -126,6 +132,8 @@ jobs:
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 10
     permissions:
+      # To start the next run.
+      actions: write
       contents: read
       pull-requests: write
     env:
@@ -152,13 +160,18 @@ jobs:
           overwrite: true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - run: nix profile add nixpkgs#gh
       # agent.yml says itself what it refused.
       - name: Say on the pull request what happened
         if: needs.merge.outputs.refused == ''
         run: |
-          nix profile add nixpkgs#gh
           tools/agent/merge/report > report.md
           gh pr comment "${NEW_PR:-$PR}" --body-file report.md
           if [ -n "$NEW_PR" ]; then
             gh pr comment "$PR" --body "This was in conflict with the main branch. #$NEW_PR has the same commits on top of it. This one is closed once that is merged."
           fi
+      # This commit has its mark now, so the next run takes another one or none.
+      - name: Go on with the next one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run merge-conflicts.yml --repo "$GITHUB_REPOSITORY" --ref main
