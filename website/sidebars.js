@@ -116,7 +116,7 @@ module.exports = {
       type: 'category',
       label: 'History and gaps',
       collapsible: false,
-      items: ['from-the-pm-tree', 'not-done', 'nixos', 'app-trial', 'ci-agents', 'design-review'],
+      items: ['from-the-pm-tree', 'not-done', 'nixos', 'app-trial', 'ci-agents', 'translations', 'design-review'],
     },
   ],
 };

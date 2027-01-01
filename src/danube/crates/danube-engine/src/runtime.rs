@@ -67,10 +67,10 @@ mod serve;
 mod setup;
 mod storage;
 mod tabs;
-mod toolbar;
-mod views;
 #[cfg(test)]
 mod tests;
+mod toolbar;
+mod views;
 
 pub use enter::{notify, with};
 

@@ -9,6 +9,7 @@ use std::{
 };
 
 use losos_package_kinds::{Kind, System};
+use losos_words::t;
 
 use crate::{
     problem::Problem,
@@ -53,7 +54,7 @@ impl Guest {
             return Ok(Status::running());
         }
         let name = self.0.name();
-        let missing = || Problem::CannotRun(format!("{name} app support does not answer."));
+        let missing = || Problem::CannotRun(t!("%{name} app support does not answer.", name));
         let said = Command::new(self.0.command())
             .arg("status")
             .stdin(Stdio::null())
@@ -89,7 +90,7 @@ impl Guest {
                 }
                 State::New | State::Failed if idle < Self::patience() => idle += 1,
                 State::New | State::Failed | State::Off => {
-                    return Err(self.not_set_up("it did not start.".to_owned()));
+                    return Err(self.not_set_up(t!("it did not start.").to_owned()));
                 }
                 _ => has_begun = true,
             }
@@ -191,7 +192,9 @@ impl Guest {
         let errors = String::from_utf8_lossy(&ran.stderr);
         let last = errors.lines().rfind(|line| !line.trim().is_empty());
         let own = format!("{program}: ");
-        let why = last.map_or("it did not say why", |last| last.trim_start_matches(&own));
+        let why = last.map_or(t!("it did not say why"), |last| {
+            last.trim_start_matches(&own)
+        });
         Err(guest(why.to_owned()))
     }
 }

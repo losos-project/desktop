@@ -87,7 +87,9 @@ impl FileChooser {
         let open_file = Method { dest: PORTAL, path: PATH, interface: CHOOSER, name: "OpenFile" };
         bus.call_waiting(&open_file, &args, 120_000, move |reply| {
             let Some(me) = me.upgrade() else { return };
-            let Ok(mut me) = me.try_borrow_mut() else { return };
+            let Ok(mut me) = me.try_borrow_mut() else {
+                return;
+            };
             match reply {
                 // An older portal names its own path: wait there instead.
                 Ok(args) => match args.first() {
@@ -119,7 +121,9 @@ impl FileChooser {
                         return;
                     }
                     let Some(me) = me.upgrade() else { return };
-                    let Ok(mut me) = me.try_borrow_mut() else { return };
+                    let Ok(mut me) = me.try_borrow_mut() else {
+                        return;
+                    };
                     if let Some(request) = me.waiting.remove(path) {
                         answer(&request, &args);
                     }
@@ -139,9 +143,10 @@ impl FileChooser {
 /// when the person chose, 1 when they cancelled.
 fn answer(request: &FileChooserRequest, args: &[Arg]) {
     let chosen = match (args.first(), args.get(1).and_then(|r| r.get("uris"))) {
-        (Some(Arg::U32(0)), Some(Arg::Strings(uris))) => {
-            uris.iter().filter_map(|uri| file_path(uri)).collect::<Vec<_>>()
-        }
+        (Some(Arg::U32(0)), Some(Arg::Strings(uris))) => uris
+            .iter()
+            .filter_map(|uri| file_path(uri))
+            .collect::<Vec<_>>(),
         _ => Vec::new(),
     };
     debug!(files = chosen.len(), "the file chooser answered");

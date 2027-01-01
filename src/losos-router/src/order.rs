@@ -2,6 +2,8 @@
 
 use std::{path::Path, process::ExitCode};
 
+use losos_words::t;
+
 use crate::{
     folders::Folder, link::Link, lock::Lock, mount::Mount, notice::Notice, parcel::Parcel,
     places::Places, router::Router, system::System,
@@ -144,7 +146,7 @@ impl<'a> Order<'a> {
     /// Tells the person too, who most of the time clicked something.
     fn told(done: Result<(), String>) -> Result<(), String> {
         if let Err(why) = &done {
-            Notice::new("The file did not open", why).show();
+            Notice::new(t!("The file did not open"), why).show();
         }
         done
     }

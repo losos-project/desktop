@@ -25,6 +25,7 @@ use std::process::ExitCode;
 use crate::order::Order;
 
 fn main() -> ExitCode {
+    losos_words::Words::speak_environment();
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let Some(order) = Order::parse(&words) else {

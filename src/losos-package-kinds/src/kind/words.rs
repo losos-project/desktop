@@ -1,46 +1,52 @@
 //! What each kind of package is called, by people and by programs.
 
+use losos_words::t;
+
 use super::{Holds, Kind, Program, System};
 
 impl Kind {
     /// What it is, to people.
     #[must_use]
-    pub const fn words(self) -> &'static str {
+    pub fn words(self) -> &'static str {
         match self {
-            Self::Exe => "a Windows program",
-            Self::Msi | Self::Msix | Self::MsixBundle => "a Windows installer",
-            Self::Apk => "an Android app",
-            Self::Ipa => "an app for iPhone or iPad",
-            Self::TvApp => "an app for Apple TV",
-            Self::MacZip => "a Mac app",
-            Self::Dmg => "a Mac disk image",
-            Self::Pkg => "a Mac installer",
-            Self::Flatpak | Self::FlatpakRef => "a Flatpak app",
+            Self::Exe => t!("a Windows program"),
+            Self::Msi | Self::Msix | Self::MsixBundle => t!("a Windows installer"),
+            Self::Apk => t!("an Android app"),
+            Self::Ipa => t!("an app for iPhone or iPad"),
+            Self::TvApp => t!("an app for Apple TV"),
+            Self::MacZip => t!("a Mac app"),
+            Self::Dmg => t!("a Mac disk image"),
+            Self::Pkg => t!("a Mac installer"),
+            Self::Flatpak | Self::FlatpakRef => t!("a Flatpak app"),
             Self::NotRun(Program::Library) => {
-                "a part of a Windows program, which does not open by itself"
+                t!("a part of a Windows program, which does not open by itself")
             }
             Self::NotRun(Program::OtherProcessor) => {
-                "a Windows program for another kind of processor"
+                t!("a Windows program for another kind of processor")
             }
-            Self::NotRun(Program::NotForPeople) => "a driver or a program for a PC's firmware",
-            Self::NotRun(_) => "a program for DOS or a 16-bit Windows, which Windows 11 can't run",
-            Self::ApkParts => "an Android app in several parts, which can't be installed from here",
-            Self::Deb => "a package for Debian or Ubuntu",
-            Self::Rpm => "a package for Fedora or openSUSE",
-            Self::AppImage => "an AppImage",
-            Self::Snap => "a Snap package",
-            Self::Jar => "a Java program",
-            Self::LinuxProgram => "a program for Linux by itself",
+            Self::NotRun(Program::NotForPeople) => t!("a driver or a program for a PC's firmware"),
+            Self::NotRun(_) => {
+                t!("a program for DOS or a 16-bit Windows, which Windows 11 can't run")
+            }
+            Self::ApkParts => {
+                t!("an Android app in several parts, which can't be installed from here")
+            }
+            Self::Deb => t!("a package for Debian or Ubuntu"),
+            Self::Rpm => t!("a package for Fedora or openSUSE"),
+            Self::AppImage => t!("an AppImage"),
+            Self::Snap => t!("a Snap package"),
+            Self::Jar => t!("a Java program"),
+            Self::LinuxProgram => t!("a program for Linux by itself"),
             Self::Disc(Holds::WholeSystem) => {
-                "a disc that installs a whole system, which needs a machine of its own"
+                t!("a disc that installs a whole system, which needs a machine of its own")
             }
-            Self::Disc(Holds::Nothing) => "a disc without a program for any system here",
-            Self::Disc(Holds::For(System::Windows)) => "a disc with a Windows installer",
-            Self::Disc(_) => "a disc with an installer",
-            Self::Archive(Holds::For(System::Windows)) => "an archive with a Windows program",
-            Self::Archive(Holds::For(System::Macos)) => "an archive with a Mac app",
-            Self::Archive(_) => "an archive with a package",
-            Self::Unknown => "not a package that LosOS knows",
+            Self::Disc(Holds::Nothing) => t!("a disc without a program for any system here"),
+            Self::Disc(Holds::For(System::Windows)) => t!("a disc with a Windows installer"),
+            Self::Disc(_) => t!("a disc with an installer"),
+            Self::Archive(Holds::For(System::Windows)) => t!("an archive with a Windows program"),
+            Self::Archive(Holds::For(System::Macos)) => t!("an archive with a Mac app"),
+            Self::Archive(_) => t!("an archive with a package"),
+            Self::Unknown => t!("not a package that LosOS knows"),
         }
     }
 

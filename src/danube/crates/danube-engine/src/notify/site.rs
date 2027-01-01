@@ -51,7 +51,9 @@ impl Notifier {
             on_closed.set(true);
             let Some(id) = on_shown.get() else { return };
             let Some(me) = me.upgrade() else { return };
-            let Ok(mut me) = me.try_borrow_mut() else { return };
+            let Ok(mut me) = me.try_borrow_mut() else {
+                return;
+            };
             if me.sites.remove(&id).is_some() {
                 me.close(id);
             }
@@ -61,7 +63,9 @@ impl Notifier {
         let origin = origin.map(str::to_owned);
         bus.call(SERVER, PATH, SERVER, "Notify", &args, move |reply| {
             let Some(me) = me.upgrade() else { return };
-            let Ok(mut me) = me.try_borrow_mut() else { return };
+            let Ok(mut me) = me.try_borrow_mut() else {
+                return;
+            };
             let id = match reply.as_deref() {
                 Ok([Arg::U32(id), ..]) => *id,
                 Ok(_) => return,

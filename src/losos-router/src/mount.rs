@@ -13,6 +13,7 @@ use std::{
 };
 
 use app_windows_files::Client;
+use losos_words::t;
 
 use crate::{places::Places, system::System};
 
@@ -72,10 +73,13 @@ impl Mount {
             // It was only just asked to start, so give it a moment.
             let is_early = began.elapsed() < Duration::from_secs(2);
             if !is_early && Self::systemctl(&["is-active", &unit]).is_err() {
-                return Err(format!("{}'s files did not open", self.system.name()));
+                return Err(t!(
+                    "The files of %{name} did not open",
+                    name = self.system.name()
+                ));
             }
             if began.elapsed() > Self::patience() {
-                return Err(format!("{} did not start", self.system.name()));
+                return Err(t!("%{name} did not start", name = self.system.name()));
             }
         }
         Ok(())

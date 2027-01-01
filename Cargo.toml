@@ -77,6 +77,7 @@ members = [
     "src/losos-vpn",
     "src/losos-windows-calls",
     "src/losos-windows-installer",
+    "src/losos-words",
     "src/puredarwin-apps",
     "src/windows-card/host",
     "src/windows-card/protocol",
@@ -88,6 +89,7 @@ members = [
     "tools/android-app-trial",
     "tools/app-trial",
     "tools/guest-app-trial",
+    "tools/words",
 ]
 
 # Clippy's rules are not here: `cargo losos-rules --clippy` holds them, the

@@ -10,7 +10,8 @@
 # crane's source for the dependencies, which has the manifests and the targets.
 #
 # A crate that reads a file of another member has to name that member as a
-# dependency; in the sandbox the file is not there otherwise.
+# dependency; in the sandbox the file is not there otherwise. The translations
+# come with losos-words.
 {
   lib,
   runCommand,
@@ -65,4 +66,7 @@ runCommand "source" { } ''
     rm -r "$out/$member"
     cp -r --no-preserve=ownership "${files}/$member" "$out/$member"
   done
+  if [ -d ${files}/locales ]; then
+    cp -r --no-preserve=ownership ${files}/locales $out/locales
+  fi
 ''

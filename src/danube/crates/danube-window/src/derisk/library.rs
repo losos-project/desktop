@@ -11,7 +11,11 @@ use danube_shared::{library::Page, Command, Tab, TabId};
 pub fn with_library(mut menus: Value, tabs: &[Tab], active: Option<TabId>, history: &[Page], bookmarks: &[Page]) -> Value {
     let current = active.and_then(|id| tabs.iter().find(|t| t.id == id));
     let marked = current.is_some_and(|t| bookmarks.iter().any(|b| b.uri == t.uri));
-    let markable = current.is_some_and(|t| ["https://", "http://", "file://"].iter().any(|s| t.uri.starts_with(s)));
+    let markable = current.is_some_and(|t| {
+        ["https://", "http://", "file://"]
+            .iter()
+            .any(|s| t.uri.starts_with(s))
+    });
     let mut marks = vec![json!({
         "kind": "item",
         "id": format!("{PREFIX}bookmark"),

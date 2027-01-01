@@ -38,7 +38,10 @@ impl Place {
         let starts = |folders: &[&str]| folders.iter().any(|folder| path.starts_with(folder));
         let any = |words: &[&str]| words.iter().any(|word| path.contains(word));
 
-        if starts(&[".github/", "tools/", "scripts/"]) {
+        if parts.contains(&"locales") && extension == "toml" {
+            // Translations, in folders that are called as the crates are.
+            None
+        } else if starts(&[".github/", "tools/", "scripts/"]) {
             Some(Self::Workflows)
         } else if parts.iter().any(|part| matches!(*part, "tests" | "test"))
             || matches!(name, "tests.rs" | "test.rs")

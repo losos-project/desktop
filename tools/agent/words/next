@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Pick the next texts for a coding agent to translate
+# (.github/workflows/translations.yml).
+#
+#   tools/agent/words/next OWNER/REPOSITORY...
+#
+# Leaves the agent's task in task/ and what the other jobs need in
+# $GITHUB_OUTPUT, or nothing and says why. Needs gh, with GH_TOKEN, jq, cargo,
+# rustc and gcc. FIRST names the crates whose text comes before the others',
+# and MOST is how many texts an agent gets.
+#
+# While a pull request with translations is open, the next ones go on top.
+set -euo pipefail
+
+here=$(dirname "$(realpath "$0")")
+words=$("$here/../../words/build")
+# The languages that the setup offers (nixos/modules/setup.nix).
+mapfile -t locales < <(jq -r '.[]' "$here/../../../nixos/modules/languages.json")
+
+for repository in "$@"; do
+  open=$(gh api "repos/$repository/pulls?state=open&per_page=100" --jq \
+    "[.[] | select(.head.repo.full_name == \"$repository\" and (.head.ref | startswith(\"translations/\")))][0] // empty | \"\(.number) \(.head.ref)\"")
+  main=$(gh api "repos/$repository" --jq .default_branch)
+  read -r number branch <<< "${open:-- $main}"
+  rm -rf texts
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$branch" "$GITHUB_SERVER_URL/$repository" texts
+  # `locales/`, and in crates that are built by themselves one more.
+  folders=$(git -C texts ls-files -- 'locales/*.toml' '*/locales/*.toml' | sed 's|\(^\|/\)locales/.*|\1locales/|' | sort -u)
+  if [ -z "$folders" ]; then
+    echo "::notice::$repository has no translations"
+    continue
+  fi
+  "$words" count texts "${locales[@]}" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/stderr}"
+  mkdir -p task
+  "$words" next texts "$MOST" "$FIRST" "${locales[@]}" > task/text.txt
+  if [ ! -s task/text.txt ]; then
+    echo "::notice::$repository has every text in every language"
+    continue
+  fi
+  cp "$here/brief.txt" task/brief.txt
+  {
+    echo "repository=$repository"
+    echo "branch=$branch"
+    echo "only=$(tr '\n' ' ' <<< "$folders")"
+    echo "sha=$(git -C texts rev-parse HEAD)"
+    if [ "$number" = - ]; then
+      echo "new-branch=translations/${GITHUB_RUN_ID:-0}"
+    else
+      echo "pr=$number"
+    fi
+  } >> "${GITHUB_OUTPUT:-/dev/stdout}"
+  echo "$repository is next, with $(grep -c '^[0-9]' task/text.txt) texts"
+  exit
+done
+echo "::notice::Nothing is left to translate"

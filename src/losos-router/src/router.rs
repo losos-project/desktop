@@ -7,6 +7,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use losos_words::t;
+
 use crate::{
     carry::{Carry, Put},
     choice::Choices,
@@ -47,17 +49,20 @@ impl Router {
     /// Opens `file` with the app `with`, or with the best one. With `always`
     /// that app opens such files from now on.
     pub fn open(&self, file: &str, with: Option<&str>, always: bool) -> Result<(), String> {
-        let path = Exec::path(file).ok_or_else(|| format!("{file} is no file"))?;
+        let path = Exec::path(file).ok_or_else(|| t!("%{file} is no file", file))?;
         let path = fs::canonicalize(&path).map_err(|why| format!("{path}: {why}"))?;
         let (kind, apps) = self.apps(&path)?;
         let app = match with {
             Some(id) => {
                 let app = self.entries.find(id);
-                app.ok_or_else(|| format!("there is no app {id}"))?
+                app.ok_or_else(|| t!("there is no app %{id}", id))?
             }
             None => apps.first().ok_or_else(|| {
                 let name = path.file_name().unwrap_or_default();
-                format!("No app opens “{}”. The Store may have one.", name.display())
+                t!(
+                    "No app opens “%{name}”. The Store may have one.",
+                    name = name.display()
+                )
             })?,
         };
         if always {
@@ -68,7 +73,7 @@ impl Router {
 
     pub fn choose(&self, kind: &str, id: &str) -> Result<(), String> {
         let app = self.entries.find(id);
-        let app = app.ok_or_else(|| format!("there is no app {id}"))?;
+        let app = app.ok_or_else(|| t!("there is no app %{id}", id))?;
         let kind = self.types.main_name(kind);
         let chosen = Choices::choose(&self.places, kind, app.id());
         chosen.map_err(|why| format!("keeping the choice: {why}"))
@@ -78,7 +83,7 @@ impl Router {
     /// before the app is.
     fn start(&self, app: &Entry, file: &Path) -> Result<(), String> {
         let exec = Exec::with(app.exec(), file);
-        let exec = exec.ok_or_else(|| format!("{} cannot be started", app.name()))?;
+        let exec = exec.ok_or_else(|| t!("%{name} cannot be started", name = app.name()))?;
         let ran = Command::new("systemd-run")
             .args(["--user", "--quiet", "--collect", "--slice=app.slice"])
             .arg(format!(
@@ -94,7 +99,11 @@ impl Router {
             return Ok(());
         }
         let why = String::from_utf8_lossy(&ran.stderr);
-        Err(format!("{} did not start: {}", app.name(), why.trim()))
+        Err(t!(
+            "%{name} did not start: %{why}",
+            name = app.name(),
+            why = why.trim()
+        ))
     }
 
     /// Opens an app of a system, with a file of this PC's if there is one,
@@ -109,7 +118,7 @@ impl Router {
         let Some(file) = file else {
             return Self::finish(&mut open(None), system);
         };
-        let path = Exec::path(file).ok_or_else(|| format!("{file} is no file"))?;
+        let path = Exec::path(file).ok_or_else(|| t!("%{file} is no file", file))?;
         let path = fs::canonicalize(&path).map_err(|why| format!("{path}: {why}"))?;
         if let Some(there) = Self::seen_there(system, &path, &places) {
             return Self::finish(&mut open(Some(there.as_ref())), system);
@@ -117,7 +126,13 @@ impl Router {
         let mount = Mount::of(system, &places);
         let named = |there: &Path| {
             let named = mount.path_there(there);
-            named.ok_or_else(|| format!("{} is no name in {}", there.display(), system.name()))
+            named.ok_or_else(|| {
+                t!(
+                    "%{path} is no name in %{system}",
+                    path = there.display(),
+                    system = system.name()
+                )
+            })
         };
         match Carry::put(&path, system, &places)? {
             Put::There(there) => Self::finish(&mut open(Some(named(&there)?.as_ref())), system),
@@ -149,6 +164,6 @@ impl Router {
         if ended.success() {
             return Ok(());
         }
-        Err(format!("{} did not open the app", system.name()))
+        Err(t!("%{name} did not open the app", name = system.name()))
     }
 }
