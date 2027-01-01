@@ -62,6 +62,16 @@ kill "$manager"
 wait "$manager" 2> /dev/null || true
 manager=
 
+# A derisk from elsewhere that shows none, until the image's takes over.
+fresh connected
+: > "$tmp/shown"
+printf '#!/bin/sh\necho 9 > "%s/on-screen"\n' "$tmp" > "$tmp/fallback"
+chmod +x "$tmp/fallback"
+LOSOS_LOGIN_HEALTH_FALLBACK=$tmp/fallback expect good "a derisk that is replaced" "takes over"
+# The image's own, which nothing can replace.
+rm "$tmp/on-screen"
+LOSOS_LOGIN_HEALTH_FALLBACK=false expect bad "a derisk that is not replaced"
+
 # A display manager that is slow, but gets there.
 rm -f "$tmp/on-screen"
 (
