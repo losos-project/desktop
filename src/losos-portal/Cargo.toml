@@ -16,10 +16,10 @@ path = "src/main.rs"
 losos-vm-call = { path = "../losos-vm-call" }
 # Which machine is calling, whatever runs it: the code LosOS and LosOS
 # Desktop share.
-losos-machines = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-machines = { git = "https://github.com/losos-project/common", rev = "ec918be8dd30f91f3175d573bb6d99fd061e85b0" }
 miette = { version = "7.6.0", features = ["fancy"] }
 tracing = "0.1.44"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "7b0ac763317e916132d7558c63897acddb2cef54" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "ec918be8dd30f91f3175d573bb6d99fd061e85b0" }
 zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "async-io"] }
 zvariant = "5.15.1"
 serde = { version = "1", features = ["derive"] }
