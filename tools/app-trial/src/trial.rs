@@ -146,6 +146,10 @@ impl Stage {
                         parts.push(part);
                     }
                 }
+                // Without the patch to Flatpak an app may make machine code too.
+                if parts.contains(&Part::Jit) {
+                    parts = vec![Part::Jit];
+                }
                 Verdict::Ours(parts)
             }
         } else {
@@ -166,7 +170,9 @@ impl Stage {
             .session(way, self.hardened.folder(), self.apps.folder(), &self.kit)?
             .arg("session")
             .arg(&out)
-            .args(["flatpak", "run", id])
+            .args(["flatpak", "run"])
+            .args(way.options())
+            .arg(id)
             .stdout(Stdio::from(log.try_clone()?))
             .stderr(log)
             .spawn()?;
