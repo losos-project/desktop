@@ -14,8 +14,8 @@ window took neither scrolling nor clicks under derisk.
 ## What it shows
 
 The front page leads with waiting updates, then what changed in your installed
-apps, then the categories, then the newest release notes across the
-remotes, each linking to its app.
+apps, then the newest release notes of other apps across the remotes, each
+linking to its app. The categories are in the sidebar.
 
 Categories come from each app's AppStream data. An app goes in every main
 category it names, such as `Game` or `Office`, and in the main category each of
@@ -26,12 +26,15 @@ catch-all, comes last whenever an app names something narrower. Each category
 page is split into sections by its apps' additional categories, such as
 Arcade, Strategy and Emulators.
 
-An app's page says what the app is with its screenshots, then what people think
-of it, then what changed in its releases, then what it may use on this computer
-and its details: version, download and installed size, runtime, age rating and
-who verified it. The sizes and what it may use come from
-`flatpak remote-info`, the rest from its remote's catalogue, which the
-details name. A screenshot is
+An app's page names its developer, with a check mark beside the name when the
+remote has verified them, and shows the app's categories as labels. Below its
+screenshots, About has the first paragraph of the description, and **Show
+more** opens the rest. Then come what people think of the app, what changed in
+its releases, what it may use on this computer and its details: the size of the
+download, the disk space it takes, runtime and age rating. The details have the
+version only when the releases don't name it. The sizes and what it may use come
+from `flatpak remote-info`, the rest from its remote's catalogue, which the
+page names once. A screenshot is
 downloaded when its page is open, and only from the server of one of your
 remotes. Flathub has no ratings, so ratings and reviews come
 from GNOME's [Open Desktop Ratings Service](https://odrs.gnome.org) (ODRS),
