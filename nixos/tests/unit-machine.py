@@ -48,5 +48,6 @@ def folders_are_readable(host, name):
 
 def has_ended(host, name):
     """Nothing says any more that the machine is at an address."""
-    host.wait_until_fails(f"test -e /run/losos-machines/{name}.xml", timeout=30)
+    # losos-vm gives it half a minute to shut down, and ends it after that.
+    host.wait_until_fails(f"test -e /run/losos-machines/{name}.xml", timeout=90)
     host.fail(f"pgrep -u losos-vm-{name}")
