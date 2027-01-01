@@ -14,7 +14,6 @@ It can also turn on lockdown, which is off by default so that
 | Lockdown, integrity mode (off by default) | `losos.kernel.lockdown`, on the kernel's command line | `/sys/kernel/security/lockdown` says `[integrity]` |
 | Module signatures | nixpkgs' build signs, the command line enforces | `/sys/module/module/parameters/sig_enforce` is `Y` |
 | IOMMU, strict | the kernel's command line | `/sys/class/iommu` lists the machine's IOMMUs |
-| No DMA before the IOMMU is on | the kernel's command line | not checked |
 | Unprivileged BPF off | `kernel.unprivileged_bpf_disabled = 1` | the sysctl |
 | BPF JIT hardening | `net.core.bpf_jit_harden = 2` | the sysctl |
 
@@ -26,6 +25,8 @@ model-specific register, which lockdown refuses, so the image boots with
 as not enabled. Module signatures are enforced either way. A build that wants
 the protection back sets `losos.kernel.lockdown = "integrity"` and gives up
 Intel CPU undervolting. The rest of this section is what that mode does.
+[Schizo mode](schizo-mode.md#the-kernel) starts the kernel with
+`lockdown=confidentiality`.
 A Secure Boot machine's firmware may ask for lockdown on its own, and then
 CPU undervolting is refused there. [Battery](battery.md) says what happens.
 
@@ -99,38 +100,11 @@ memory.
   buffer, not in a later batch. In lazy mode a device can still reach a buffer
   for a short while after the kernel freed and reused it. The cost is
   throughput on links much faster than a desktop's.
-- `efi=disable_early_pci_dma` covers the time before the kernel has set the
-  IOMMU up. The firmware drops its own IOMMU setup when it hands over to the
-  kernel, and a hostile device could use that gap. With this argument the
-  kernel's EFI stub clears the bus master bit on every PCI bridge just before
-  the handover, so nothing behind a bridge can use DMA. The kernel sets the
-  bit again on the bridges above a device when that device's driver enables
-  it. Devices on PCI bus 0 are not behind a bridge and are not stopped. On a
-  BIOS there is no EFI stub, and the argument does nothing.
 
 > [!NOTE]
 > A virtual machine has an IOMMU only if its hypervisor emulates one (QEMU's
 > `-device intel-iommu`), so the report's IOMMU row fails in most VMs whatever the
 > image sets.
-
-### If a PC stops starting
-
-The kernel's help for `efi=disable_early_pci_dma` warns that it fails on some
-hardware. Such a PC stops right after the boot menu, before the disk password.
-The kernel hangs before anything can spend a [boot
-try](boot-loaders.md#boot-counting), so the menu does not move on to the older
-version by itself. Choose the older version in the menu. That helps only while
-that version is from before this argument.
-
-The command line is inside the UKI, so no entry in the menu starts the same
-version without the argument. A build of your own can leave it out:
-
-```nix
-losos.common.hardening.iommu.disableEarlyPciDma = lib.mkForce false;
-```
-
-The installer does not use the argument, so it starting on a PC does not show
-that the installed system will.
 
 ## BPF
 
@@ -163,6 +137,8 @@ Linux privilege escalation bugs have gone through it.
   refuse a boot loader or UKI that no trusted key signed, and
   [Limine](secure-boot.md#while-secure-boot-is-on) has no editor and starts
   nothing but EFI programs, which they check.
-- **A menu entry without `efi=disable_early_pci_dma`.** A PC that does not
-  start with the argument finds no entry for the same version without it, as
-  [above](#if-a-pc-stops-starting) says.
+- **The pre-boot DMA window, outside schizo mode.**
+  `efi=disable_early_pci_dma` clears bus mastering on PCI bridges before the
+  kernel's IOMMU takes over. The kernel's own help for it warns that it
+  breaks some machines, so only [schizo mode](schizo-mode.md#the-kernel)
+  starts with it.

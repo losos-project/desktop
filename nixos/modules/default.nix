@@ -9,6 +9,7 @@
     ./login-health.nix
     ./limine.nix
     ./limine-release.nix
+    ./uki.nix
     ./uki-files.nix
     ./secure-boot.nix
     ./bios.nix

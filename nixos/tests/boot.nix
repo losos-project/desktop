@@ -74,7 +74,6 @@ in
             # QEMU emulates no IOMMU here, so only the asking can be checked.
             machine.succeed("grep -qw intel_iommu=on /proc/cmdline")
             machine.succeed("grep -qw iommu.strict=1 /proc/cmdline")
-            machine.succeed("grep -qw efi=disable_early_pci_dma /proc/cmdline")
 
         with subtest("a user is a homed LUKS volume"):
             # homed's first-boot wizard runs only while no regular user exists,
