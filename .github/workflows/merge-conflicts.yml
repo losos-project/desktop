@@ -127,7 +127,7 @@ jobs:
   # Not when every model was at its limit: then the next run tries again.
   report:
     needs: [pick, merge]
-    if: ${{ !cancelled() && (needs.merge.outputs.model != '' || needs.merge.outputs.refused != '' || needs.merge.outputs.conflicts == 'done') }}
+    if: ${{ !cancelled() && (needs.merge.outputs.model != '' || needs.merge.outputs.refused != '' || needs.merge.outputs.unwanted != '' || needs.merge.outputs.conflicts == 'done') }}
     runs-on: ubuntu-24.04
     container: ghcr.io/losos-project/common:latest
     timeout-minutes: 10
@@ -163,7 +163,7 @@ jobs:
       - run: nix profile add nixpkgs#gh
       # agent.yml says itself what it refused.
       - name: Say on the pull request what happened
-        if: needs.merge.outputs.refused == ''
+        if: needs.merge.outputs.refused == '' && needs.merge.outputs.unwanted == ''
         run: |
           tools/agent/merge/report > report.md
           gh pr comment "${NEW_PR:-$PR}" --body-file report.md

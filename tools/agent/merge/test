@@ -97,4 +97,11 @@ is "main is below them" "$(at rev-parse main)" "$(git -C "$copy" rev-parse "$aga
 
 printf 'fn a() {\n    start();\n    ours();\n}\n' | stage src/a.rs
 is "a line of main that is gone is shown" "src/a.rs: +     theirs();" "$("$here/lost" "$copy" HEAD)"
+
+mkdir -p "$work/repos/a/b/pulls"
+printf '{"state":"open","head":{"sha":"one"}}' > "$work/repos/a/b/pulls/1"
+printf '{"state":"closed","head":{"sha":"one"}}' > "$work/repos/a/b/pulls/2"
+wanted() { GH_TOKEN=none GITHUB_API_URL=file://$work "$here/wanted" a/b "$@"; }
+is "an open pull request still wants its merge" "yes, it has new commits, it is closed" \
+  "$(wanted 1 one), $(wanted 1 two), $(wanted 2 one)"
 exit "$status"

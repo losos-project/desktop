@@ -53,6 +53,8 @@ on:
       held: { value: "${{ jobs.push.outputs.held }}" }
       new-pr: { value: "${{ jobs.push.outputs.new-pr }}" }
       lost: { value: "${{ jobs.push.outputs.lost }}" }
+      # Of a merge: why nobody needs it any more.
+      unwanted: { value: "${{ jobs.agent.outputs.unwanted || jobs.push.outputs.unwanted }}" }
       # Of a merge: `left` if there was something for the agent.
       conflicts: { value: "${{ jobs.branch.outputs.conflicts }}" }
       refused: { value: "${{ jobs.agent.outputs.refused || jobs.push.outputs.refused }}" }
@@ -121,7 +123,10 @@ jobs:
       contents: read
       # To sign in to OpenCode.
       id-token: write
+      # To see whether the pull request is still open.
+      pull-requests: read
     outputs:
+      unwanted: ${{ steps.wanted.outputs.unwanted }}
       refused: ${{ steps.task.outputs.refused }}
       model: ${{ steps.work.outputs.model }}
       changed: ${{ steps.work.outputs.changed }}
@@ -134,9 +139,26 @@ jobs:
         with: { name: agent-task, path: task }
       - name: Set up the container
         run: guard/tools/ci-setup cargo rustc gcc jq docker-client
+      - &wanted
+        name: Look whether the merge is still wanted
+        id: wanted
+        if: inputs.main != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ inputs.repository || github.repository }}
+          PR: ${{ inputs.pr }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          wanted=$(guard/tools/agent/merge/wanted "$REPOSITORY" "$PR" "$SHA")
+          if [ "$wanted" != yes ]; then
+            echo "::notice::$REPOSITORY#$PR no longer needs this: $wanted"
+            echo "unwanted=$wanted" >> "$GITHUB_OUTPUT"
+          fi
       # OpenCode's free models have limits.
       - name: Look how often it ran today
         id: today
+        if: steps.wanted.outputs.unwanted == ''
         env:
           GH_TOKEN: ${{ github.token }}
           MARK: agent-ran-${{ github.workflow }}
@@ -236,6 +258,7 @@ jobs:
       held: ${{ steps.hold.outputs.held }}
       new-pr: ${{ steps.push-merge.outputs.new-pr }}
       lost: ${{ steps.push-merge.outputs.lost }}
+      unwanted: ${{ steps.wanted.outputs.unwanted }}
     env:
       GH_REPO: ${{ inputs.repository || github.repository }}
       PR: ${{ inputs.pr }}
@@ -276,11 +299,12 @@ jobs:
           # Paths are the agent's, so the end mark is one it could not know.
           end=$(< /proc/sys/kernel/random/uuid)
           { echo "$name<<$end"; cat said; echo "$end"; } >> "$GITHUB_OUTPUT"
+      - *wanted
       # First this, then the push: with auto-merge on, a green run would take
       # the agent's work to main before a person has read it.
       - name: Take the pull request off auto-merge
         id: hold
-        if: steps.check.outputs.refused == '' && inputs.pr != '' && inputs.new-branch == '' && needs.agent.outputs.changed == 'true'
+        if: steps.check.outputs.refused == '' && steps.wanted.outputs.unwanted == '' && inputs.pr != '' && inputs.new-branch == '' && needs.agent.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.PUSH_TOKEN || github.token }}
         run: |
@@ -291,41 +315,15 @@ jobs:
       - name: Push it
         id: push
         if: steps.check.outputs.refused == '' && inputs.main == ''
-        working-directory: work
         env:
           GH_TOKEN: ${{ secrets.PUSH_TOKEN || github.token }}
           BRANCH: ${{ inputs.branch }}
           NEW_BRANCH: ${{ inputs.new-branch }}
           NEW_BODY: ${{ inputs.new-body }}
-        run: |
-          set -euo pipefail
-          git config user.name losos-ci-bot
-          git config user.email losos-ci-bot@users.noreply.github.com
-          gh auth setup-git
-          git remote set-url origin "$GITHUB_SERVER_URL/$GH_REPO"
-          parent=$(git rev-parse HEAD)
-          git commit --quiet --message "$MESSAGE"
-          commit=$(git rev-parse HEAD)
-          if [ -z "$NEW_BRANCH" ]; then
-            # On top of where the branch is now.
-            git fetch --quiet origin "$BRANCH"
-            tree=$(git merge-tree --write-tree --merge-base="$parent" FETCH_HEAD "$commit") || {
-              echo "::error::The branch has moved, and the agent's work is in conflict with it. It is in this run's artifacts."
-              exit 1
-            }
-            commit=$(git commit-tree "$tree" -p FETCH_HEAD -m "$MESSAGE")
-          fi
-          git push origin "$commit:refs/heads/${NEW_BRANCH:-$BRANCH}"
-          echo "sha=$commit" >> "$GITHUB_OUTPUT"
-          if [ -n "$NEW_BRANCH" ]; then
-            gh pr create --base "$BRANCH" --head "$NEW_BRANCH" --title "$MESSAGE" --body "$NEW_BODY" || {
-              echo "::error::The agent's work is on the branch $NEW_BRANCH, but no pull request could be opened. If GitHub Actions may not open one, turn that on under Settings > Actions > General > Workflow permissions."
-              exit 1
-            }
-          fi
+        run: guard/tools/agent/push work
       - name: Push the merge
         id: push-merge
-        if: steps.check.outputs.refused == '' && inputs.main != ''
+        if: steps.check.outputs.refused == '' && steps.wanted.outputs.unwanted == '' && inputs.main != ''
         env:
           GH_TOKEN: ${{ secrets.PUSH_TOKEN || github.token }}
           BRANCH: ${{ inputs.branch }}
