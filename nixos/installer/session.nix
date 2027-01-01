@@ -51,7 +51,8 @@ in
       # The icon theme derisk's built-in themes name, for the keyboard
       # toggle and the page icons. Named directly: minimal.nix leaves icons
       # out of the system profile, and a service has no profile anyway.
-      XDG_DATA_DIRS = "${papirus}/share";
+      # The logo's icon the same.
+      XDG_DATA_DIRS = "${papirus}/share:${config.losos.branding.icons}/share";
     }
     # Where an error alert's section is published. The alert prints the
     # address for reading on another device: the live system has no browser
@@ -66,7 +67,7 @@ in
           config.system.build.installerSession
           "serve"
           "--name"
-          "LosOS Desktop"
+          config.losos.branding.name
           "--repart-definitions"
           losos.repartDefinitions
           "--sysupdate-definitions"
