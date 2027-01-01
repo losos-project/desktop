@@ -30,6 +30,27 @@ those GTK settings first (your own `~/.config/gtk-*` still wins) and
 (`cursor-theme`), which GTK prefers to `settings.ini`, and to the user manager's
 environment, as the icon theme does.
 
+## Sizes
+
+Everything is compact on a computer without a touchscreen, and has room for a
+finger on one with a touchscreen: the top bar, its menus, search, dialogs, the
+login and lock screens, the setup, the installer, every derisk app, and the GTK
+and Qt themes below. There is no setting for it. derisk asks the kernel, in
+`/sys/class/input`, whether a touchscreen is connected, and looks again every
+second, so plugging one in or out changes the sizes at once. A touchpad, a mouse
+and a tablet that only a pen writes on are no touchscreens.
+
+| | Without a touchscreen | With one |
+| --- | --- | --- |
+| Button, field | 28 px high | 36 px |
+| Text | 13 px | 14 px |
+| Space between things | 8 px | 12 px |
+| Top bar | 24 px | 28 px, or 32 px on a screen under 1600 px wide or 900 px high |
+
+derisk's own code writes the size for a touchscreen, through `Measure::space`,
+`Measure::text` and `Measure::control` of `mcsapi-components-gpui`, which make it
+smaller. Lines, corners and icons are plain `px`.
+
 ## Apps of other toolkits
 
 derisk makes a theme for GTK and one for Qt from the active theme, with its
