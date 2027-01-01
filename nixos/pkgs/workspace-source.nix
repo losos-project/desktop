@@ -65,4 +65,8 @@ runCommand "source" { } ''
     rm -r "$out/$member"
     cp -r --no-preserve=ownership "${files}/$member" "$out/$member"
   done
+  # What src/losos-words builds in (workspace-part.nix).
+  if [ -d ${files}/locales ]; then
+    cp -r --no-preserve=ownership ${files}/locales $out/locales
+  fi
 ''
