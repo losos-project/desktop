@@ -26,7 +26,8 @@ let
   # from the display manager's, so both exec this. The file only assigns, so
   # the card has to be exported for derisk to see it. It was picked at boot:
   # a card that has since lost its display, or gone to a VM, is left out and
-  # mcsapi selects, as it does when the file is absent.
+  # mcsapi selects, as it does when the file is absent. The derisk is the
+  # Flatpak's where that works (derisk-from-flatpak.nix).
   deriskCommand = pkgs.writeShellScript "derisk-with-kms" ''
     if [ -r /run/losos/kms/device.env ]; then
       . /run/losos/kms/device.env
@@ -37,7 +38,7 @@ let
         unset MCSAPI_DRM_DEVICE
       fi
     fi
-    exec "${lib.getExe pkgs.derisk}" "$@"
+    exec ${cfg.deriskRun} --watch derisk "$@"
   '';
 in
 {
