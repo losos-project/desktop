@@ -26,7 +26,7 @@ on:
         default: true
       repositories:
         description: Which of the project's repositories
-        default: desktop derisk mcsapi flatkvm common
+        default: desktop derisk mcsapi flatkvm common pm
       days:
         description: Days without a commit after which a branch is old
         default: "7"
@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ secrets.MERGE_TOKEN }}
           DRY_RUN: ${{ inputs.dry-run || false }}
           DAYS: ${{ inputs.days || '7' }}
-          REPOSITORIES: ${{ inputs.repositories || 'desktop derisk mcsapi flatkvm common' }}
+          REPOSITORIES: ${{ inputs.repositories || 'desktop derisk mcsapi flatkvm common pm' }}
         run: |
           set -euo pipefail
           [ -n "$GH_TOKEN" ] || { echo "::error::MERGE_TOKEN is not set in the repository's actions secrets"; exit 1; }

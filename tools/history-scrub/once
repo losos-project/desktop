@@ -9,12 +9,31 @@ here=$(dirname "$(realpath "$0")")
 main=$(gh api "repos/$GH_REPO" --jq .default_branch)
 git clone --quiet --bare "${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO" "$1/repository.git"
 gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" | jq -s add > "$1/open.json"
-"$here/old-branches" "$1/repository.git" "$main" "$1/open.json" > "$1/moved"
+gh api --paginate "repos/$GH_REPO/pulls?state=closed&per_page=100" \
+  --jq ".[] | select(.merged_at and (.base.ref | IN(\"$main\", \"main\", \"master\"))) | .number" > "$1/merged"
+git -C "$1/repository.git" fetch --quiet origin '+refs/pull/*/head:refs/pull/*/head'
+"$here/old-branches" "$1/repository.git" "$main" "$1/open.json" |
+  "$here/without-own-work" "$1/repository.git" "$main" "$1/merged" > "$1/moved"
 old=$(wc -l < "$1/moved")
 "$here/scrub.ts" "$1/repository.git" "$main" >> "$1/moved"
 echo "$GH_REPO: $old old branches go, $(($(wc -l < "$1/moved") - old)) branches are written again"
 cat "$1/moved"
 if [ "$DRY_RUN" = true ] || [ ! -s "$1/moved" ]; then exit 0; fi
+
+# What only the repository's owner can open up is no reason to fail each day.
+if ! git -C "$1/repository.git" push --quiet --dry-run origin "$main:refs/kept/test"; then
+  echo "::notice::$GH_REPO is left as it is: the token may not push there."
+  exit 0
+fi
+rules=$(gh api "repos/$GH_REPO/rules/branches/$main" \
+  --jq '[.[] | select(.type == "non_fast_forward" and .ruleset_source_type == "Repository") | .ruleset_id] | unique[]')
+for rule in $rules; do
+  name=$(gh api "repos/$GH_REPO/rulesets/$rule" --jq 'select(.current_user_can_bypass == "never") | .name')
+  if [ "$name" ]; then
+    echo "::notice::$GH_REPO is left as it is: its ruleset \"$name\" lets nobody push with force."
+    exit 0
+  fi
+done
 
 "$here/push" "$1/repository.git" "$1/moved"
 # GitHub needs a moment to see what that did to the pull requests.

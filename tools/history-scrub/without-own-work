@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Keep the old branches whose commits are nowhere else.
+#
+#   tools/history-scrub/old-branches ... |
+#     tools/history-scrub/without-own-work REPOSITORY.git MAIN PULLS
+#
+# Passes on the lines of the branches that may go, and takes those out of the
+# clone. A commit counts as merged if main has the same change, as merges by
+# rebase give it a new hash, or if it is in a pull request that was merged into
+# main. PULLS lists the numbers of those. The clone needs refs/pull/N/head.
+set -euo pipefail
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+changes() {
+  git -C "$1" log -p --binary --no-merges --format='commit %H' --stdin |
+    git patch-id --stable | cut -d' ' -f1 | sort -u
+}
+echo "refs/heads/$2" > "$work/merged"
+git -C "$1" for-each-ref refs/pull --format='%(refname)' |
+  { grep -Fxf <(sed 's|.*|refs/pull/&/head|' "$3") || true; } >> "$work/merged"
+changes "$1" < "$work/merged" > "$work/known"
+
+while read -r tip new ref; do
+  { echo "$tip"; sed 's/^/^/' "$work/merged"; } | changes "$1" > "$work/own"
+  own=$(comm -23 "$work/own" "$work/known" | wc -l)
+  if [ "$own" -gt 0 ]; then
+    echo "stays: ${ref#refs/heads/} has changes that were never merged ($own)" >&2
+    continue
+  fi
+  git -C "$1" update-ref -d "$ref"
+  echo "$tip $new $ref"
+done

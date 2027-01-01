@@ -165,7 +165,7 @@ changes a workflow can't be pushed.
 
 Agents commit under names of their own, and GitHub lists those as contributors.
 `history-scrub.yml` takes them out of the history of desktop, derisk, mcsapi,
-flatkvm and common once a day, as LosOS does.
+flatkvm, common and pm once a day, as LosOS does.
 
 - Commits of the addresses in `tools/history-scrub/people.json` get the owner's
   name. Their credit lines go, and so do links to an agent's session.
@@ -174,7 +174,10 @@ flatkvm and common once a day, as LosOS does.
 - Branches that were built on main move with it, all in one push. If somebody
   pushed in the meantime, nothing moves and it starts over.
 - A branch without a commit for 7 days goes, unless an open pull request comes
-  from it or goes to it.
+  from it or goes to it, or it has a change that was never merged into main.
+  The run names those.
+- Main is pushed with force whenever such a commit came in since the last run,
+  so on most days. Only the commits from there on change.
 - Release tags stay on the commits they were made of.
 
 Every commit that a branch leaves stays on GitHub as `refs/kept/COMMIT`, for the
@@ -193,7 +196,9 @@ git fetch origin
 git rebase --onto origin/main OLD
 ```
 
-It uses `MERGE_TOKEN`, whose owner has to be allowed to push to main with force.
+It uses `MERGE_TOKEN`, which has to cover the repository, and whose owner has to
+be allowed to push to main with force. A repository where that is not so is left
+as it is, and the run says why.
 Started by hand, it only lists what it would do unless you untick `dry-run`.
 `tools/history-scrub/test` tries all of it on repositories of its own.
 
