@@ -5027,6 +5027,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-derisk"
+version = "0.1.0"
+dependencies = [
+ "losos-trace",
+ "miette",
+ "rustix",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "losos-device-calls"
 version = "0.1.0"
 dependencies = [
