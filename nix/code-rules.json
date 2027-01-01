@@ -1,0 +1,41 @@
+{
+  "exclude": [],
+  "baseline": {
+    "proxy/lib/counts.ts": {
+      "constant": 2
+    },
+    "proxy/lib/handler.ts": {
+      "constant": 3
+    },
+    "proxy/lib/neon.ts": {
+      "constant": 5
+    },
+    "proxy/lib/ping.ts": {
+      "constant": 1
+    },
+    "proxy/lib/signer.ts": {
+      "constant": 1
+    },
+    "proxy/lib/sketch.ts": {
+      "constant": 2
+    },
+    "proxy/lib/store.ts": {
+      "constant": 2
+    },
+    "proxy/test/counts.test.ts": {
+      "constant": 1
+    },
+    "proxy/test/database.test.ts": {
+      "constant": 1
+    },
+    "proxy/test/fakes.ts": {
+      "constant": 11
+    },
+    "proxy/test/neon.test.ts": {
+      "constant": 1
+    },
+    "tools/secure-boot/sign-lib.ts": {
+      "constant": 1
+    }
+  }
+}

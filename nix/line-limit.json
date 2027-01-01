@@ -1,0 +1,26 @@
+{
+  "limit": 200,
+  "exclude": [
+    "\\.md$",
+    "\\.json$",
+    "\\.lock$",
+    "\\.patch$",
+    "\\.(png|jpe?g|gif|webp|ico|icns|svg|woff2?|ttf|otf|wasm|flac|gpg)$",
+    "(^|/)LICENSE[^/]*$",
+    "^LICENSES/"
+  ],
+  "baseline": {
+    ".github/workflows/agent.yml": 367,
+    ".github/workflows/android-app-trial.yml": 203,
+    ".github/workflows/app-trial.yml": 295,
+    ".github/workflows/app-windows.yml": 271,
+    ".github/workflows/ci-autofix.yml": 250,
+    ".github/workflows/ci.yml": 1676,
+    ".github/workflows/opencode-autofix.yml": 293,
+    "nixos/branding/splash.script": 327,
+    "src/danube/crates/danube-engine/src/runtime/context.rs": 230,
+    "tools/agent/run": 205,
+    "tools/app-machine-test/session": 214,
+    "tools/nix-cache-push": 263
+  }
+}
