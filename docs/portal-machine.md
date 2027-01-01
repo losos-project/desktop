@@ -66,7 +66,7 @@ their own access. What one person picked for a machine counts only while
 that person is in front, and only for that machine: the relay knows it by
 its UUID, so a new machine under an old name starts with nothing.
 
-A file opened with **Open read-only** ticked can be read by the
+A file opened with **Open read-only** on can be read by the
 machine and not written back. The last pick of a file counts, so an app that
 could write it before can't after that. When an app saves several files at once, the
 dialog asks only for the folder, so the names a machine gives for them must

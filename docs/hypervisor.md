@@ -355,7 +355,7 @@ desktop starts things:
   the session itself, and no other connection to derisk can impersonate it.
 - The overview has a Machines card with the number of running machines, a
   start or shut-down button for each, and a link to the Machines app.
-- With **Open apps in work** ticked in the Machines app, apps you start from
+- With **Open apps in work** on in the Machines app, apps you start from
   the app grid or palette open in that machine, by the same desktop file ID,
   starting it first if needed. derisk's core apps, such as Files and Settings,
   stay on the host, and so does everything once the machine is removed. An app
