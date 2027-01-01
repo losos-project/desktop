@@ -30,8 +30,9 @@
 {
   name = "losos-desktop-peripherals";
   # sys-usb boots under emulation four times over, and the files machine
-  # and a sound card's NixOS machine besides.
-  globalTimeout = 3 * 3600;
+  # and a sound card's NixOS machine besides. A test that hangs keeps the
+  # ones after it waiting, so no longer than CI's slowest processor needs.
+  globalTimeout = 2 * 3600;
 
   node.pkgsReadOnly = false;
 
@@ -72,8 +73,11 @@
       losos.machines.files.enable = true;
 
       # The emulated IOMMU passthrough needs, and the controller on its own
-      # in its group.
+      # in its group. And a longer look for work than emulated-guests.nix has:
+      # the sound card's part took 463 seconds with it instead of 677 on Xeon
+      # 8573C, where this test ran out of time, and is a little slower elsewhere.
       boot.kernelParams = [
+        "haltpoll.guest_halt_poll_ns=1000000"
         "intel_iommu=on"
         "iommu=pt"
       ];
