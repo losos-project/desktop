@@ -1,5 +1,4 @@
-//! Starts derisk from its Flatpak, or the image's copy where that is missing,
-//! older or broken (docs/derisk-from-flatpak.md):
+//! Starts derisk from its Flatpak or the image's copy (docs/derisk-from-flatpak.md):
 //!
 //!     losos-derisk hold --image <package> --glibc <version>
 //!     losos-derisk run [--watch] [--as-root] --image <package> <program> [<argument>...]
