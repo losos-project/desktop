@@ -22,6 +22,10 @@ in
   # to a Tor network of the test's own, and nothing out with the
   # gateway down (schizo.nix).
   schizo = run ./schizo.nix;
+  # The same with the network machine between the host and the gateway, as
+  # the image has it, and the card left to the host, as in most virtual
+  # machines (network-machine.nix).
+  schizo-network-machine = run ./schizo-network-machine.nix;
   # derisk-terminal draws in software with no GPU and through GL when
   # asked, and both show its text and Nerd Font icons (terminal.nix).
   terminal = run ./terminal.nix;

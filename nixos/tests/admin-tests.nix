@@ -25,6 +25,9 @@ in
   vpn = run ./vpn.nix;
   # sys-net stays in schizo mode whatever else stops (schizo-hold.nix).
   schizo-hold = run ./schizo-hold.nix;
+  # Tor leaves by a card the host had to keep, and nothing else does
+  # (schizo-kill-switch.nix).
+  schizo-kept-card = run ./schizo-kept-card.nix;
   # Nothing goes around the VPN or an edge (losos-netd's guard.rs).
   tunnel-guard = run ./tunnel-guard.nix;
   # losos-account adds and changes accounts, for an administrator alone.
