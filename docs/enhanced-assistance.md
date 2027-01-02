@@ -10,6 +10,8 @@ or press **Mic** and say it. The pill tells you what Enhanced Assistance is
 doing. Its own pointer, labelled Enhanced Assistance, shows where it is
 working.
 
+![Enhanced Assistance over three open windows: the blue frame, its own pointer with its name, and the pill at the bottom with Act, Mic and Stop](images/enhanced-assistance.png)
+
 - **Act** and **Guide** switch between the two ways to work. In Guide mode it
   can't click or type. It circles things and writes what to do beside them.
 - Whatever you add while it works is taken into account. It looks at the screen

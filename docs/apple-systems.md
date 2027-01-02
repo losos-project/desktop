@@ -29,6 +29,8 @@ the last macOS for Intel in a virtual machine, and has a page of its own.
 
 ## The first time
 
+![The iOS page of Compatibility before it is set up: how much it downloads, an iPhone 14 as its device, and the Set up button](images/compatibility-ios.png)
+
 **Set up** starts the person's own unit, `apple-system-setup@ios` for iOS,
 through `ios-app-support setup`. The unit goes on while no window is open:
 

@@ -8,6 +8,8 @@ stay locked while you are logged out, whoever else is logged in.
 
 ## Settings › Users
 
+![The Users page of Settings: Ada, an administrator, and Ben, whose entry is open with his name, his type, and a button that removes the account](images/users-settings.png)
+
 The page lists everyone `userdbctl` knows, with full name, user name and role.
 Each change is a command:
 
@@ -78,6 +80,8 @@ which polkit allows the seat's active session, and that desktop's lock screen
 asks for the password. Typing a user name does the same. With one account and
 nobody signed in, the list is skipped and the screen goes straight to the
 password.
+
+![The login screen with two people to pick from, Ada and Ben, and a field for a user name](images/users-login.png)
 
 ## Switch user
 

@@ -13,6 +13,8 @@ and to the right of a floating window that is already in that place. It also
 floats when another window is maximized or snapped to an edge. The first window
 of a workspace always gets the whole of it.
 
+![Three tiled windows: Calculator on the left, Text Editor and System Monitor one above the other on the right](images/tiled-windows.png)
+
 Picking a tile, in the overview or with the keyboard, brings it in front of
 maximized and snapped windows that hide all of it, and of windows that float
 only because there was no room. Windows you made float yourself stay on top.

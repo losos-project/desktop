@@ -40,6 +40,8 @@ Android's page has the Pixel, with Start and Stop beside it, and every app on
 it as an icon that opens it. The other pages are laid out the same way.
 `derisk launch org.derisk.compatibility --action android` opens it on that page.
 
+![The Android page of Compatibility before it is set up: how much it downloads, the Pixel's model and version, and the Set up button](images/compatibility-android.png)
+
 For a person with no Pixel yet, **Set up** starts their user unit
 `android-app-support-setup`, which runs `android-app-support setup`:
 
