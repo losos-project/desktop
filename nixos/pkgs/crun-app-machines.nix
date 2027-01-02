@@ -23,7 +23,10 @@
 # A machine may be given the graphics card (docs/app-machines.md), whose
 # commands virglrenderer takes from it (virglrenderer-venus.nix). libkrun would
 # also pass a machine with a card on to sockets of the desktop's in the
-# container. There are none, and its patch has it not try.
+# container. There are none, and its patch has it not try. Another has a
+# machine with a card say how the memory they share is cached: on Intel's
+# processors KVM would cache all of it, and a card that is not Intel's would
+# draw old data. QEMU has the same as `honor-guest-pat`.
 {
   runCommand,
   crun,
@@ -47,6 +50,7 @@ let
           ../patches/libkrun-no-channels.patch
           ../patches/libkrun-huge-pages.patch
           ../patches/libkrun-early-output.patch
+          ../patches/libkrun-guest-pat.patch
         ];
       });
   patched = (crun.override { libkrun = libkrun'; }).overrideAttrs (old: {

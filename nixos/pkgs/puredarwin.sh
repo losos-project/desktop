@@ -106,11 +106,11 @@ run() {
   cores=$(($(nproc) / 2))
   cores=$((cores < 2 ? 2 : cores > 8 ? 8 : cores))
 
-  # Without KVM it is emulated, slowly. PureDarwin's own runner emulates this
-  # processor, which it says is known to work.
+  # Without KVM: PureDarwin's own runner emulates this processor. With it, an
+  # Intel one must not cache what PureDarwin shares with the card.
   local cpu=(-accel tcg -cpu "IvyBridge,vendor=GenuineIntel")
   if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-    cpu=(-accel kvm -cpu host)
+    cpu=(-accel kvm,honor-guest-pat=auto -cpu host)
   fi
 
   # passt rather than QEMU's `user`, whose guests reach every service on this
