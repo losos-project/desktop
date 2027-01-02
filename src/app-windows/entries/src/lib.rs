@@ -76,11 +76,19 @@ fn quote(arg: &str) -> String {
 }
 
 /// An app that opens files is started by Router (docs/router.md), which
-/// brings the file to the guest.
+/// brings the file to the guest. Router knows only the systems this computer
+/// runs itself, each by its own program, so an app of any other guest is
+/// started by `exec`, without a file.
 #[must_use]
 pub fn entry(prefix: &str, guest: &str, exec: &[String], app: &AppInfo, types: &Types) -> String {
     let id = app_id(prefix, &app.id);
-    let opens = types.of(&app.opens);
+    let routed = matches!(exec, [program]
+        if program.strip_suffix("-app-support").unwrap_or(program) == prefix);
+    let opens = if routed {
+        types.of(&app.opens)
+    } else {
+        Vec::new()
+    };
     let command = if opens.is_empty() {
         let mut command: Vec<String> = exec.iter().map(|a| quote(a)).collect();
         command.push(format!("open {}", quote(&app.id)));
