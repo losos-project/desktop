@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Fetch the files of a release that ci.yml's `push` left in GHCR into pulled/.
+#
+#   tools/release-pull ghcr.io/losos-project/desktop/images@sha256:...
+#
+# publish.yml runs it, signed in to GHCR.
+set -e
+again=$(dirname "$0")/again
+
+reference=$1
+# `oras push --format json` reports the artifact by digest,
+# `<repo>@sha256:<hex>`. Cutting at the last colon alone left
+# `<repo>@sha256`, so every blob fetch asked for
+# `<repo>@sha256@sha256:...` and no nightly was published after
+# 2026-10-23. Drop a digest first, then a tag.
+repository=${reference%@*}
+repository=${repository%:*}
+manifest="$RUNNER_TEMP/release-manifest.json"
+layers="$RUNNER_TEMP/release-layers.tsv"
+"$again" oras manifest fetch --output "$manifest" "$reference"
+jq -er '.layers[] | [.digest, .annotations["org.opencontainers.image.title"]] | @tsv' \
+  "$manifest" > "$layers"
+mkdir -p pulled
+while IFS=$'\t' read -r digest name; do
+  case "$name" in
+    ""|"."|".."|*/*)
+      echo "::error::Unsafe release layer name: $name"
+      exit 1
+      ;;
+  esac
+  # The initial archive is only for fresh installs: a second
+  # multi-gigabyte copy of what the other files hold.
+  [ "$name" = "initial-update.tar.xz" ] && continue
+  "$again" oras blob fetch --output "pulled/$name" "$repository@$digest"
+done < "$layers"

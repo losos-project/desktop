@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Run a command up to four times: `again oras push ...`. GHCR drops a
+# connection now and then, and a release's jobs run hours into a run.
+for wait in 15 60 120; do
+  "$@" && exit
+  echo "::warning::'$1 $2' failed; trying again in $wait seconds." >&2
+  sleep "$wait"
+done
+exec "$@"
