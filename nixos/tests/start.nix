@@ -1,8 +1,9 @@
 # The image starts, twice: to the first-boot setup, and once there is a user to
-# its login screen. Under UEFI, or with `bios` on a legacy BIOS. CI publishes
-# no release this fails on (ci.yml's `start`), so it checks nothing else: a
-# fault in one feature is no reason to hold every release back, and boot.nix
-# and boot-bios.nix look for those.
+# its login screen, then with /bin as an update from an older version leaves
+# it. Under UEFI, or with `bios` on a legacy BIOS. CI publishes no release this
+# fails on (ci.yml's `start`), so it checks nothing else: a fault in one
+# feature is no reason to hold every release back, and boot.nix and
+# boot-bios.nix look for those.
 {
   self,
   bios ? false,
@@ -62,6 +63,10 @@ in
               "NEWPASSWORD=correct-horse homectl create alice --storage=directory "
               "--member-of=wheel --enforce-password-policy=no"
           )
+          # What bin-sh.nix is for. An older version's shell is gone by now.
+          machine.succeed(
+              "rm /bin; mkdir /bin; ln -s /nix/store/gone/bin/sh /bin/sh; ! test -e /bin/sh"
+          )
           machine.shutdown()
           machine.start()
           machine.wait_for_unit("graphical.target")
@@ -74,5 +79,6 @@ in
           machine.wait_for_unit("losos-login-health.service")
           machine.succeed("test -s /run/derisk-dm/on-screen")
           machine.succeed("test -e /var/lib/losos-login-health/shown")
+          machine.succeed("test ! -L /bin && /bin/sh -c true")
     '';
 }
