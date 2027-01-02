@@ -56,7 +56,9 @@ impl Guest for Windows {
             .locked()
             .values()
             .find(|w| w.info.app == id && w.info.kind.is_window())
-            .map(|w| w.info.window);
+            .map(|w| w.info.window)
+            // The list is up to two seconds old while nobody watches.
+            .filter(|window| Panes::is_open(*window));
         match running {
             Some(window) => Panes::raise(window),
             None => self.apps.launch(id),

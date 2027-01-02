@@ -82,7 +82,9 @@ It is a Windows-subsystem program, so the task that starts it at sign-in
 opens no console. When it is started from a terminal it attaches to that
 console so `selftest` and `apps` still print.
 
-Every 100 ms it reads the window list through UI Automation. A window is
+It reads the window list through UI Automation, every 100 ms while someone
+watches and every two seconds otherwise, as each reading is work for Windows'
+Explorer too and keeps Windows from [sleeping](guest-sleep.md). A window is
 shown when it is visible, not minimized, and not part of Windows' own screen
 (the taskbar, the desktop, the Start menu) or of the server itself (its
 process and the console it is attached to). Menus, tooltips and drop-down

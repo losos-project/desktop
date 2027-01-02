@@ -10,6 +10,11 @@ use crate::uia::Desktop;
 pub struct Windows;
 
 impl Windows {
+    /// Whether Windows still has this window.
+    pub fn is_open(window: u32) -> bool {
+        Desktop::new().is_ok_and(|desktop| desktop.window(window).is_ok())
+    }
+
     /// Brings a window to the front and gives it the keyboard.
     ///
     /// # Errors
