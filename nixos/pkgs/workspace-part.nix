@@ -23,12 +23,18 @@ let
   manifest = builtins.readFile (root + "/Cargo.toml");
   members = lib.filter wanted (builtins.fromTOML manifest).workspace.members;
 
-  # Everything but the list of members is kept as it is written.
+  # Everything but the list of members and one lint is kept as it is written.
   around = builtins.split "\nmembers = \\[[^]]*]\n" manifest;
   cargoToml =
     assert lib.assertMsg (lib.length around == 3) "Cargo.toml must have one `members = [` list";
     builtins.toFile "Cargo.toml" (
-      lib.head around + "\nmembers = ${builtins.toJSON members}\n" + lib.last around
+      lib.head around
+      + "\nmembers = ${builtins.toJSON members}\n"
+      # What only the other members use is no mistake here.
+      + lib.replaceStrings
+        [ ''unused_workspace_dependencies = "deny"'' ]
+        [ ''unused_workspace_dependencies = "allow"'' ]
+        (lib.last around)
     );
 
   # Cargo.lock's packages, each with its own text, so that what is kept is

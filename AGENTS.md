@@ -81,7 +81,9 @@ These are LosOS's (dasmatus/losos), and CI holds every one of them: the
 5. `nix/check-tree.ts`: no film, sound, office document, archive or disk image
    in the repository; one `Cargo.lock` and one `bun.lock`; no linter but Bun's
    and Cargo's; and a new dependency only with its reason under `why` in
-   `nix/tree-rules.json`.
+   `nix/tree-rules.json`. A crate lists another one of the workspace only when
+   its code uses it, and Cargo denies what no member takes from
+   `[workspace.dependencies]`.
 6. What was there before is listed in `nix/line-limit.json`,
    `nix/code-rules.json`, `nix/tree-rules.json`, `nix/cargo-rules.json` and
    `nix/rule-debt/`. Never add to a list or raise a number by hand:

@@ -103,6 +103,10 @@ members = [
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+[workspace.lints.cargo]
+# [workspace.dependencies] names only what a member uses.
+unused_workspace_dependencies = "deny"
+
 # What every program was built with before they shared a profile: small
 # binaries, thin LTO, one codegen unit, symbols stripped.
 [profile.release]
