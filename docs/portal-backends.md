@@ -118,12 +118,23 @@ sleeps the session still locks.
 
 ### The questions
 
-Each dialog is a window of `derisk-gpui` (an mcsapi `NativeDialog` on the
-desktop's theme), which the backend starts beside itself. `$DERISK_PORTAL_DIALOG`
-names another program. It writes the question to the program's standard input and
-reads the answer from its standard output, each a line of JSON
-(`crates/derisk-dialogs`). So the window is the backend's and never the asking
-app's, and an app can't press its own "Allow".
+The session asks them in the prompt it already has for polkit, for sharing the
+screen and for an app that stopped responding: over the darkened screen, and
+drawn by the compositor itself. No app can draw over it or press its own "Allow".
+The backend sends the question to the agent socket
+(`{"method":"question","question":{…}}`, `crates/derisk-dialogs`), and the answer
+comes back as an event on the same connection. Several questions wait their turn,
+and while the screen is locked all of them wait.
+
+sys-portal has no session of its own. `losos-portal agent` there passes a
+question to the relay, which hands it to the session on the host. The host
+refuses one with a password field, for in this prompt the person trusts that the
+host asks. Where no session answers, the same dialog comes up in a window of
+`derisk-gpui`, which the backend starts beside itself. The dialogs that are more
+than a question, **Open with** and the print dialog, always are such windows.
+`$DERISK_PORTAL_DIALOG` names another program for them: it reads the request from
+its standard input and writes the answer to its standard output, each a line of
+JSON.
 
 Enter does nothing until the person has moved to a button with Tab, so that
 someone who is typing when a question opens gives nothing away. Escape says no.
@@ -135,17 +146,19 @@ The keyring (gnome-keyring) and GPG (`pinentry-gnome3`) don't ask for a password
 themselves. They call `org.gnome.keyring.SystemPrompter` on the session bus,
 which is gcr's GTK program on other systems and derisk's portal here. The
 password goes back encrypted, as gcr does it (`crates/derisk-secret-exchange`).
-In a password field Enter does say yes. One program asks at a time, and the next
+The session asks for it in its own prompt, as for any other question. In a
+password field Enter does say yes. One program asks at a time, and the next
 one waits.
 
 ### Printing
 
 The print dialog lists the printers that CUPS knows and those that printer
 discovery finds on the network. It offers what the chosen one can do, such as
-paper, colour and both sides, and for any of them the copies and a part of the
-pages. **PDF file** saves the document in a place picked in Files. The backend
-hands the document to CUPS with `lp`. An app that asked once may print that one
-document within five minutes, and has to ask again after that.
+paper, colour and both sides, and for any of them the copies, a part of the
+pages, the order they come in and how many go on a sheet. **PDF file** saves the
+document in a place picked in Files. The backend hands the document to CUPS with
+`lp`. An app that asked once may print that one document within five minutes, and
+has to ask again after that.
 
 Apps in Flatpak get this dialog, and so do GTK's outside it: GTK 4's ask the
 portals by themselves, and the session sets `GTK_USE_PORTAL=1` for GTK 3's. An
@@ -269,8 +282,8 @@ sys-portal.
 
 | Interface | For | Host | Move |
 | --- | --- | --- | --- |
-| Access | a yes or no question, with optional choices | losos | done |
-| Account | user ID, name and picture | losos | done |
+| Access | a yes or no question, with optional choices | derisk | done, for apps in machines |
+| Account | user ID, name and picture | derisk | done, for apps in machines |
 | FileChooser | `OpenFile`, `SaveFile`, `SaveFiles` | losos | done |
 | Screenshot | `Screenshot`, `PickColor` | losos | done. The screen or an area of it, for sys-portal can't tell where a window is |
 | Wallpaper | `SetWallpaperURI` | losos | done |

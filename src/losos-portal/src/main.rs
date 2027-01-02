@@ -11,6 +11,7 @@
 //!                                        how root starts those: ARGS, as them
 //!     losos-portal upload MACHINE NAME
 //!     losos-portal screenshot
+//!     losos-portal question              one the portal machine has for the person
 //!     losos-portal windows               one connection with a machine's windows, as root
 //!     losos-portal window MACHINE        and the rest of its way, as the person
 
@@ -18,6 +19,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use losos_portal::asking::Asking;
 use losos_portal::picture::Picture;
 use losos_portal::{agent, files, forward, relay, serve, windows::Window};
 use losos_trace::Stderr;
@@ -27,7 +29,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let helper = matches!(
         args.first().map(String::as_str),
-        Some("become" | "read" | "write" | "remove" | "upload" | "screenshot")
+        Some("become" | "read" | "write" | "remove" | "upload" | "screenshot" | "question")
     );
     if !helper {
         Stderr::init("info");
@@ -63,6 +65,9 @@ fn run(args: &[String]) -> Result<()> {
             Picture::receive(Path::new(&home), machine, name, &mut input).into_diagnostic()
         }
         ["screenshot"] => files::screenshot().into_diagnostic(),
+        ["question"] => {
+            Asking::ask(std::io::stdin(), std::io::stdout(), Asking::session).into_diagnostic()
+        }
         ["windows"] => Window::from_stdin()?.route(),
         ["window", machine] => Window::from_stdin()?.carry(machine),
         _ => Err(miette!(
