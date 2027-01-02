@@ -24,7 +24,8 @@
     virtualisation.qemu.options = [
       "-device qemu-xhci,id=on,addr=0x0f"
       "-chardev null,id=line"
-      "-device usb-serial,bus=on.0,id=adapter,chardev=line"
+      # Without always-plugged, QEMU plugs it in once its line's end is open.
+      "-device usb-serial,bus=on.0,id=adapter,chardev=line,always-plugged=on"
     ];
   };
 
