@@ -116,7 +116,7 @@
       # runuser is still asked; update cadence and Secure Boot always are.
       for command in [
           "losos-schizo on",
-          "losos-update-channel set weekly",
+          "losos-update-channel set nightly",
           "losos-secure-boot enroll",
       ]:
           status, output = machine.execute(f"runuser -u alice -- {command} 2>&1")
@@ -126,6 +126,10 @@
               f"pkcheck --action-id org.losos.admin-call.{action} --process {alice}"
           )
           assert status == 2, (action, status)
+      # A slower cadence is refused to everyone (docs/releases.md).
+      for command in ["losos-update-channel set weekly", "systemctl start losos-update-channel@weekly"]:
+          machine.fail(command)
+      machine.succeed("losos-update-channel | grep -qx nightly")
       machine.fail("runuser -u alice -- losos-vpn off")
       machine.fail("runuser -u alice -- losos-edge off")
       machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")

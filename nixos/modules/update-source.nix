@@ -38,7 +38,10 @@
 # the next update on. The files of every cadence's release are the same
 # kind and signed by the same key, so a machine can move between them; it
 # only never moves back in version, since sysupdate installs nothing older
-# than what it runs.
+# than what it runs. That is also why it moves to a faster cadence and not to
+# a slower one: it would wait there without updates, up to a year, until that
+# cadence passed the version it has. A choice slower than the image's own
+# cadence counts as none.
 {
   config,
   lib,
@@ -51,12 +54,15 @@ let
   cfg = config.services.losos-update-source;
 
   current = cfg.followed;
+  # The image's own channel and the faster ones.
+  reachable = lib.take (
+    1 + lib.lists.findFirstIndex (c: c == cfg.channel) 0 cfg.channels
+  ) cfg.channels;
   followed = ''
     channel=${lib.escapeShellArg cfg.channel}
-    channels=${lib.escapeShellArg (toString cfg.channels)}
     if read -r chosen 2>/dev/null <${cfg.stateFile}; then
-      case " $channels " in
-        *" $chosen "*) channel=$chosen ;;
+      case $chosen in
+        ${lib.concatStringsSep "|" reachable}) channel=$chosen ;;
       esac
     fi
   '';
@@ -86,7 +92,10 @@ in
     channels = mkOption {
       type = types.listOf (types.strMatching "[a-z][a-z0-9-]*");
       default = [ cfg.channel ];
-      description = "The channels `losos-update-channel set` accepts.";
+      description = ''
+        Every channel there is, fastest first. `losos-update-channel set`
+        accepts the one the machine follows and those before it.
+      '';
     };
 
     stateFile = mkOption {
@@ -102,9 +111,9 @@ in
       defaultText = lib.literalMD "a shell script that reads `stateFile`";
       description = ''
         Shell code that sets `channel` to the channel the machine follows: the
-        one losos-update-channel wrote, when it is still one this image knows,
-        and the image's own otherwise. Shared by all that ask, so they cannot
-        disagree.
+        one losos-update-channel wrote, when this image knows it and it is not
+        slower than the image's own, and the image's own otherwise. Shared by
+        all that ask, so they cannot disagree.
       '';
     };
 

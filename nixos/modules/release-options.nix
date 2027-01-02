@@ -18,7 +18,7 @@ in
       default = "nightly";
       description = ''
         The release cadence this build is for, and so the one a system
-        installed from it follows until someone picks another in Settings,
+        installed from it follows until someone picks a faster one in Settings,
         System (update-source.nix). `nightly` is every CI run on main; a
         weekly, monthly or yearly release is CI built again from the newest
         nightly's commit for that cadence (docs/releases.md). CI moves the
@@ -38,9 +38,10 @@ in
         "yearly"
       ];
       description = ''
-        Every release cadence: the prefix of its releases' tags, which is
-        how website/release-index.js and .github/workflows/cadence.yml tell
-        them apart, and what `losos-update-channel` accepts.
+        Every release cadence, fastest first: the prefix of its releases'
+        tags, which is how website/release-index.js and
+        .github/workflows/cadence.yml tell them apart. A system can move to a
+        cadence before its own in this list (update-source.nix).
       '';
     };
 

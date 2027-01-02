@@ -163,19 +163,28 @@ current](trust.md#keeping-the-pins-current)).
 
 ## Choosing a cadence
 
-Settings, System, Updates offers all four cadences. The choice applies to the
-whole machine. In a terminal it is `losos-update-channel set <cadence>`. Both
+Settings, System, Updates offers the cadence the machine follows and the
+faster ones. From slowest to fastest they are yearly, monthly, weekly and
+nightly. The choice applies to the whole machine. In a terminal it is `losos-update-channel set <cadence>`. Both
 start `losos-update-channel@<cadence>` through `losos-system`, so that polkit
 asks an administrator first, and the unit writes the choice to
 `/var/lib/losos/update-channel`. `losos-update-channel` on its own prints the
 cadence the machine follows, which is the image's own until someone picks
 another. The update
 source below reads that file again for each request, so a new choice applies
-from the next update. sysupdate never installs a version older than the one
-running, so moving to a slower cadence keeps the current version until that
-cadence has a newer one. A factory reset forgets the choice. derisk's Flatpaks
-follow it [from a remote for each cadence](flatpak-remote.md#channels), at once
-and to older ones too.
+from the next update. derisk's Flatpaks follow it
+[from a remote for each cadence](flatpak-remote.md#channels), at once.
+
+A machine cannot go back to a slower cadence. sysupdate never installs a
+version older than the one running, so the machine would get no updates until
+that cadence had a newer one, which for the yearly can take a year. The command
+and the unit refuse a slower cadence, and a slower one in the file counts as no
+choice. Installing LosOS again from a slower cadence's release is the way back.
+
+A factory reset forgets the choice, and the machine then follows the cadence of
+the release it runs. After an update that is the one it followed before the
+reset. Someone who picked a faster cadence and has not updated since has to pick
+it again.
 
 ![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
 
