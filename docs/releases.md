@@ -70,8 +70,15 @@ installer](installer.md) has the details.
 > and Workflows write. GitHub lets a job's own token release a commit only
 > while each of its workflow files is still the same on some branch, and
 > answers 403 otherwise. A build takes hours, so main has often changed one by
-> then. Without the secret the job uses its own token and can fail that way. A
-> re-run of the failed `publish` job is enough once the secret is there.
+> then. Without the secret the job uses its own token and can fail that way.
+
+> [!NOTE]
+> Releases are published one at a time, by `.github/workflows/publish.yml`.
+> GitHub accepts a release's tag only while its commit is the one last deployed
+> to the `secure-boot` environment, so that file's `deploy` job makes that
+> deployment right before `publish` needs it. To try a failed release again,
+> re-run `deploy`, which runs `publish` after it. A re-run of `publish` alone
+> can be refused if another release went out in between.
 
 ## Release cadences
 
