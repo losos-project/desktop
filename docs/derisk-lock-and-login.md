@@ -24,6 +24,10 @@ ignores actions, since window titles would show through the lock. Enhanced
 Assistance ends when the screen locks, and its microphone with it, and its
 shortcut opens nothing until it is unlocked.
 
+Behind it is the picture Settings › Wallpaper names for the lock screen, or the
+default wallpaper without one. The logo in the corner shows only while both the
+desktop and the lock screen have the default wallpaper.
+
 ## When nobody uses the computer
 
 With `--execute` the session dims the screen, locks it and suspends after the

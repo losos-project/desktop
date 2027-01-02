@@ -15,7 +15,7 @@ losos.branding = {
 | Option | Where it shows | Without it |
 | --- | --- | --- |
 | `name` | The boot screens, the installer, the tour's welcome, derisk's search field, the sender of derisk's notifications, `/etc/os-release` | LosOS Desktop |
-| `logo` | The boot screens, and the lower right corner of the login screen and of the default wallpaper | LosOS Desktop's logo |
+| `logo` | The boot screens, and the lower right corner of the login screen and of the default wallpaper. Someone who picks another wallpaper no longer sees it on their desktop or lock screen | LosOS Desktop's logo |
 | `accent` | The login screen, the line on the boot screen, and the desktop of everyone who picked no accent | derisk's teal |
 | `wallpaper` | The login screen, and the desktop of everyone who picked no wallpaper | derisk's gradient with the logo on it |
 
