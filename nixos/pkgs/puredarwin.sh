@@ -110,7 +110,7 @@ run() {
   # Intel one must not cache what PureDarwin shares with the card.
   local cpu=(-accel tcg -cpu "IvyBridge,vendor=GenuineIntel")
   if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-    cpu=(-accel kvm,honor-guest-pat=auto -cpu host)
+    cpu=(-accel "kvm,honor-guest-pat=auto" -cpu host)
   fi
 
   # passt rather than QEMU's `user`, whose guests reach every service on this
