@@ -9,7 +9,13 @@ same app for [phones](phones.md).
 1. Open LosOS Connect on both computers, which have to be on the same network.
    Press **The old one** on one and **The new one** on the other, and pick the
    old one there.
+
+   ![LosOS Connect asks which computer this is](images/moving-start.webp)
+
 2. Both show six digits. If they are the same, press **Yes** on the old one.
+
+   ![The old computer shows the digits of the new one](images/moving-digits.webp)
+
 3. Pick the folders there: Desktop, Documents, Downloads, Music,
    Pictures, Videos, and any other folder in the home that is not hidden.
 
