@@ -33,7 +33,7 @@ project's GHCR namespace:
   the documentation site and a service on the machine that joins split
   files, as [Releases](releases.md#updating-from-github-releases) explains.
 
-![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
+![CI pushes store paths and releases to GHCR; the proxy redirects Nix and sysupdate to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
 
 The packages are public, so any machine can run the proxy for itself, without
 a token:
