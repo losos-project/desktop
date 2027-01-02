@@ -101,18 +101,24 @@ starts `ci` on main for a nightly that waits for no push, unless main's newest
 commit is released already. It then lists the repository's releases and checks
 each slower cadence. If that cadence's newest release came out in an earlier
 ISO week, month or year than today, or there is none yet, it starts `ci` on
-the newest nightly's tag for that cadence. So a weekly comes out on Monday, a
-monthly on the 1st and a yearly on 1 January. If that cadence has already
-released the newest nightly, it waits for the first day after that with a
-nightly it has not released yet. The run builds the same commit again with
-`LOSOS_CHANNEL` set to the cadence, which `nixos/desktop.nix` reads as
-`losos.channel`. Every package comes from the cache, and only `/usr`, the UKI
-and the images built from them change, because the cadence a system follows by
-default is part of `/usr`. A system installed from a weekly release's ISO or
-disk image therefore follows the weekly releases. A cadence whose run failed
-has no release for that period yet, so the next day starts it again. If the
-newest nightly is a week old and main has newer commits, the builds are
-failing and no cadence has anything to release, so `cadence` itself fails.
+the newest nightly's tag for that cadence. So a weekly comes out on Monday and
+a monthly on the 1st. If that cadence has already released the newest nightly,
+it waits for the first day after that with a nightly it has not released yet.
+
+The year's first nightly becomes both January's monthly and the yearly. They
+start on the first day after it is out. If it turns out to have a fault, start
+`ci` by hand on a better nightly's tag, once for each of the two, and the
+schedule leaves that month and year alone.
+
+A run for a slower cadence builds the same commit again with `LOSOS_CHANNEL`
+set to the cadence, which `nixos/desktop.nix` reads as `losos.channel`. Every
+package comes from the cache, and only `/usr`, the UKI and the images built
+from them change, because the cadence a system follows by default is part of
+`/usr`. A system installed from a weekly release's ISO or disk image therefore
+follows the weekly releases. A cadence whose run failed has no release for that
+period yet, so the next day starts it again. If the newest nightly is a week
+old and main has newer commits, the builds are failing and no cadence has
+anything to release, so `cadence` itself fails.
 
 A weekly, monthly or yearly GitHub release is that channel's promotion of
 one nightly, the same commit, not a newer one. Its tag stays
