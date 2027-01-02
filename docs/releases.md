@@ -211,7 +211,7 @@ the release it runs. After an update that is the one it followed before the
 reset. Someone who picked a faster cadence and has not updated since has to pick
 it again.
 
-![CI pushes store paths, releases and compiler caches to GHCR; the proxy redirects Nix, sysupdate and CI to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
+![CI pushes store paths and releases to GHCR; the proxy redirects Nix and sysupdate to GHCR's storage; each nightly is also a GitHub release](images/binary-cache.svg)
 
 The `/usr` halves are cut out of the finished disk image at the offsets
 repart reported, not built a second time, so the bytes sysupdate installs are
