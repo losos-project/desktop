@@ -100,6 +100,15 @@
               off when idle and is started again when needed.
             '';
           };
+          asksToStop = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = ''
+              Whether its power button is pressed first and it has a minute to
+              shut down. Off, QEMU is ended at once: for a machine that has
+              nothing to save and nothing that hears the button.
+            '';
+          };
           cid = lib.mkOption {
             type = lib.types.nullOr lib.types.ints.unsigned;
             default = null;

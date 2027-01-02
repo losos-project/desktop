@@ -50,6 +50,8 @@ with subtest("with nothing plugged in, sys-usb stops and sys-usb-online does not
     unplug("adapter")
     wait(nothing_plugged, "both to go")
     sys_usb_stopped()
+    # It has nothing that hears a power button, so nobody waits for one.
+    machine.fail(f"journalctl -b -u {lazy} --grep='has not shut down'")
     machine.sleep(70)
     machine.succeed(f"systemctl is-active {online}")
     assert controller_driver(on) == "vfio-pci", controller_driver(on)

@@ -132,6 +132,8 @@ and each returns unused memory (`virtio-balloon` with free page reporting).
   in starts sys-usb, its unit takes the controllers, the device enumerates again
   inside, and the router routes it. A minute after the last device is
   unplugged, the router stops sys-usb and the unit returns the controllers.
+  QEMU is ended at once: nothing in the machine hears a power button, and it has
+  nothing to save.
 - sys-bluetooth runs while Bluetooth is on. The on or off state survives
   reboots in `/var/lib/losos-peripherals/bluetooth`. While it is off, the radio
   stays where it is.
