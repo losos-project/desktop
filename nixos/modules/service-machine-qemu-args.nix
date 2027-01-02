@@ -92,8 +92,9 @@ lib.concatLists [
       "virtio-net-pci,id=${port},netdev=net-${port},mac=${mac},romfile="
     ]
   ) machine.interfaces)
-  # Empty ports for the cards it is given while it runs (src/losos-vm's plug.rs).
-  (lib.optionals (machine.interfaces != [ ]) (
+  # Empty ports for what it is given while it runs (src/losos-vm's plug.rs):
+  # network cards and folders.
+  (lib.optionals (machine.interfaces != [ ] || machine.takesFolders) (
     lib.concatMap (n: [
       "-device"
       "pcie-root-port,id=free${toString n},chassis=${toString (100 + n)}"
@@ -109,12 +110,4 @@ lib.concatLists [
     "/run/losos-service-machines/${machine.name}/devices.cfg"
   ])
   (lib.concatLists (lib.mapAttrsToList folder machine.folders))
-  (lib.concatLists (
-    lib.mapAttrsToList (tag: socket: [
-      "-chardev"
-      "socket,id=${tag},path=${socket}"
-      "-device"
-      "vhost-user-fs-pci,chardev=${tag},tag=${tag}"
-    ]) machine.virtiofs
-  ))
 ]

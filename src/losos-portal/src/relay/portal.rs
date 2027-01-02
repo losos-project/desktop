@@ -1,14 +1,15 @@
-//! The portal machine: started for the person who needs it, and stopped
-//! once nothing does.
+//! The portal machine: handed to the person who needs it, and started when
+//! it does not run.
 
 use std::io;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use losos_vm::{Folder, Monitor};
 use tracing::{debug, info};
 
 use super::Relay;
@@ -29,38 +30,19 @@ impl<'a> Busy<'a> {
 
 impl Drop for Busy<'_> {
     fn drop(&mut self) {
-        *self.0.last.lock().unwrap() = Instant::now();
         self.0.busy.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
 impl Relay {
-    /// A connection to the portal machine, started for `person` first if it
-    /// is not running for them.
+    /// A connection to the portal machine, which runs for `person` from here
+    /// on. It may be booting, or making their account: it gets the configured
+    /// time to answer.
     pub(super) fn portal(&self, person: &Person) -> io::Result<vsock::VsockStream> {
         {
             let _one = self.starting.lock().unwrap();
-            let unit = self.unit();
-            let running = systemctl(&["is-active", "--quiet", &unit]);
-            let ours = std::fs::read_to_string(Path::new(PERSON_DIR).join("person"))
-                .is_ok_and(|line| line == person_line(person));
-            if running && !ours {
-                info!(person = %person.name, "the portal machine is someone else's; starting it again");
-                // And the sockets of theirs, for the next person's to take
-                // their place.
-                systemctl(&["stop", &unit, "losos-portal-*@*.socket"]);
-            }
-            if !running || !ours {
-                Self::prepare(person)?;
-                info!(person = %person.name, "starting the portal machine");
-                for unit in Self::shares(person)?.iter().chain([&unit]) {
-                    if !systemctl(&["start", unit]) {
-                        return Err(io::Error::other(format!("{unit} did not start")));
-                    }
-                }
-            }
+            self.run_for(person)?;
         }
-        // It may still be booting: try until it answers.
         let deadline = Instant::now() + self.config.boot;
         loop {
             match connect_privileged(PORTAL_CID, SERVE_PORT) {
@@ -74,8 +56,97 @@ impl Relay {
         }
     }
 
+    /// Has the machine run for `person`: started if it does not run, started
+    /// again if it is someone else's, and handed their folders.
+    pub(super) fn run_for(&self, person: &Person) -> io::Result<()> {
+        match self.whose() {
+            Some(line) if line == person_line(person) && Self::served(person)? => return Ok(()),
+            Some(_) => {
+                info!(person = %person.name, "starting the portal machine again, for them");
+                self.end();
+            }
+            None if !self.runs() => self.end(),
+            None => {}
+        }
+        let unit = self.unit();
+        if !systemctl(&["start", &unit]) {
+            return Err(io::Error::other(format!("{unit} did not start")));
+        }
+        self.hand_over(person)
+    }
+
+    /// Gives the machine, which has nobody's folders yet, those of `person`.
+    /// It makes their account once the last one is in (nixos/guest/portal.nix).
+    fn hand_over(&self, person: &Person) -> io::Result<()> {
+        Self::prepare(person)?;
+        let mut monitor = Monitor::soon(&self.config.machine, Duration::from_secs(20))
+            .map_err(io::Error::other)?;
+        for (tag, unit) in Self::tags().into_iter().zip(Self::shares(person)?) {
+            if !systemctl(&["start", &unit]) {
+                return Err(io::Error::other(format!("{unit} did not start")));
+            }
+            let socket = Self::listens(&unit)?;
+            monitor
+                .plug_folder(Folder::new(tag, &socket))
+                .map_err(io::Error::other)?;
+        }
+        info!(person = %person.name, "the portal machine has their folders");
+        Ok(())
+    }
+
+    /// Where the socket `unit` listens, which `systemctl` says as
+    /// `/a/path (Stream)`.
+    fn listens(unit: &str) -> io::Result<PathBuf> {
+        let said = Command::new("systemctl")
+            .args(["show", "-P", "Listen", unit])
+            .output()?;
+        String::from_utf8_lossy(&said.stdout)
+            .trim()
+            .strip_suffix(" (Stream)")
+            .map(PathBuf::from)
+            .ok_or_else(|| io::Error::other(format!("{unit} listens nowhere")))
+    }
+
+    /// The [`person_line`] of whoever's folders the machine has, `None` when
+    /// it has nobody's or does not run.
+    pub(super) fn whose(&self) -> Option<String> {
+        let mut monitor = Monitor::of(&self.config.machine).ok()?;
+        Self::tags()
+            .iter()
+            .any(|tag| monitor.has_folder(tag).unwrap_or_default())
+            .then(|| std::fs::read_to_string(Self::person_file()).unwrap_or_default())
+    }
+
+    /// Whether the folders of `person` still answer in the machine.
+    fn served(person: &Person) -> io::Result<bool> {
+        Ok(Self::shares(person)?.iter().all(|socket| {
+            let service = socket.replace(".socket", ".service");
+            systemctl(&["is-active", "--quiet", &service])
+        }))
+    }
+
+    /// Stops the machine, and lets go of the folders it had.
+    pub(super) fn end(&self) {
+        // The sockets too, for the next person's to take their place.
+        systemctl(&["stop", &self.unit(), "losos-portal-*@*.socket"]);
+        let _ = std::fs::remove_file(Self::person_file());
+    }
+
+    pub(super) fn runs(&self) -> bool {
+        systemctl(&["is-active", "--quiet", &self.unit()])
+    }
+
     fn unit(&self) -> String {
         format!("losos-service-machine-{}.service", self.config.machine)
+    }
+
+    /// The folders the machine is handed, in the order it gets them.
+    fn tags() -> [&'static str; 2] {
+        ["home", "media"]
+    }
+
+    fn person_file() -> PathBuf {
+        Path::new(PERSON_DIR).join("person")
     }
 
     /// The sockets that serve the machine the home and the drives of
@@ -88,14 +159,14 @@ impl Relay {
                 "the home of {name} is not /home/{name}"
             )));
         }
-        Ok(["home", "media"].map(|tag| format!("losos-portal-{tag}@{name}.socket")))
+        Ok(Self::tags().map(|tag| format!("losos-portal-{tag}@{name}.socket")))
     }
 
     /// What the machine needs for `person`: who they are, and the folder
     /// their drives are mounted in.
     fn prepare(person: &Person) -> io::Result<()> {
         std::fs::create_dir_all(PERSON_DIR)?;
-        std::fs::write(Path::new(PERSON_DIR).join("person"), person_line(person))?;
+        std::fs::write(Self::person_file(), person_line(person))?;
         let media = Path::new("/run/media").join(&person.name);
         // Root's, for the person to go through and not to change, as root
         // mounts drives in it by their path. Set each time: udisks may have
@@ -104,25 +175,6 @@ impl Relay {
         std::os::unix::fs::chown(&media, Some(0), Some(person.gid))?;
         std::fs::set_permissions(&media, std::fs::Permissions::from_mode(0o750))?;
         Ok(())
-    }
-
-    /// Stops the machine once it has had nothing to do for the idle time.
-    pub(super) fn idle(&self) {
-        loop {
-            thread::sleep(Duration::from_secs(15));
-            if self.busy.load(Ordering::SeqCst) > 0
-                || self.last.lock().unwrap().elapsed() < self.config.idle
-            {
-                continue;
-            }
-            let _one = self.starting.lock().unwrap();
-            let unit = self.unit();
-            if systemctl(&["is-active", "--quiet", &unit]) && self.busy.load(Ordering::SeqCst) == 0
-            {
-                info!("the portal machine is idle; stopping it");
-                systemctl(&["stop", &unit]);
-            }
-        }
     }
 }
 
@@ -138,7 +190,7 @@ pub(super) fn person_line(person: &Person) -> String {
     )
 }
 
-fn systemctl(args: &[&str]) -> bool {
+pub(super) fn systemctl(args: &[&str]) -> bool {
     Command::new("systemctl")
         .args(args)
         .stdin(Stdio::null())

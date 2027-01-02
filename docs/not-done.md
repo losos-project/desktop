@@ -392,6 +392,9 @@ is no card with a 3D engine.
 
 ### [The portal machine](portal-machine.md)
 
+- [x] Start it with the PC, and hand it the person's folders when they sign in.
+- [ ] See on a PC with KVM how soon it is up, and how much memory it holds after
+      a day. Every test emulates it.
 - [ ] Attach its dialogs to the app's window, which is on another machine's
       display. They open as windows of their own.
 - [ ] Keep write-back permissions after the host restarts. Without them, saving

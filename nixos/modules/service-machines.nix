@@ -13,7 +13,7 @@
 # it. They are the OS's, not a person's, so the Machines app does not show
 # them: their pm metadata says `service`, which derisk-machines skips.
 #
-# They are lazy: nothing starts one before it is needed, its state disk is
+# Most are lazy: nothing starts one before it is needed. Its state disk is
 # made the first time it starts, and its balloon reports the pages it
 # frees, which the host takes back, so an idle one holds little memory.
 #
@@ -83,7 +83,7 @@ let
           cid
           interfaces
           xhci
-          virtiofs
+          takesFolders
           stateSize
           whenStopped
           asksToStop

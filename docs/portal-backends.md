@@ -272,7 +272,7 @@ for cancelled by the person, 2 for ended another way.
 | file descriptors (`h`) | can't cross vsock | not carried. The wire format has a signature and bytes, 4 MiB a frame |
 | signals and sessions | need a connection back | not carried. One call, one answer |
 | `activation_token` | belongs to another compositor connection | not handled |
-| properties | reading one would boot sys-portal | `forward` answers them itself |
+| properties | reading one would ask sys-portal at every start of an app | `forward` answers them itself |
 
 ## Every backend interface
 

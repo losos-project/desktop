@@ -25,8 +25,8 @@ pub enum Error {
         /// What it says of it.
         description: String,
     },
-    /// Every port a card can be plugged into is taken.
-    #[error("the machine has no free port for another card")]
+    /// Every port something can be plugged into is taken.
+    #[error("the machine has no free port left")]
     NoPort,
 }
 

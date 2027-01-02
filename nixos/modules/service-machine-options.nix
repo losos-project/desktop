@@ -33,10 +33,13 @@
               machine's user, losos-vm-<name>.
             '';
           };
-          virtiofs = lib.mkOption {
-            type = lib.types.attrsOf lib.types.path;
-            default = { };
-            description = "The sockets where virtiofsd serves it folders, by tag.";
+          takesFolders = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = ''
+              Whether it is handed folders while it runs, each from a
+              virtiofsd (src/losos-vm's folder.rs).
+            '';
           };
           xhci = lib.mkOption {
             type = lib.types.bool;

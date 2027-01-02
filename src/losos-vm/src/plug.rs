@@ -52,8 +52,8 @@ impl UsbDevice {
     }
 }
 
-/// How many empty PCI Express ports a machine that takes cards while it runs
-/// has: `free0` and on, as its unit names them.
+/// How many empty PCI Express ports a machine that is given cards or folders
+/// while it runs has: `free0` and on, as its unit names them.
 enum Ports {}
 
 impl Ports {
@@ -81,24 +81,29 @@ impl Monitor {
                 "script": "no", "downscript": "no",
             }),
         )?;
+        let plugged = self.plug_into_free_port(&json!({
+            "driver": "virtio-net-pci", "id": card.port, "netdev": net,
+            "mac": card.mac, "romfile": "",
+        }));
+        if plugged.is_err() {
+            self.run("netdev_del", &json!({ "id": net }))?;
+        }
+        plugged
+    }
+
+    /// Plugs `device` into the first of the machine's empty ports.
+    pub(crate) fn plug_into_free_port(&mut self, device: &Value) -> Result<()> {
         for port in Ports::names() {
-            let device = json!({
-                "driver": "virtio-net-pci", "id": card.port, "netdev": net,
-                "mac": card.mac, "bus": port, "romfile": "",
-            });
+            let mut device = device.clone();
+            device["bus"] = Value::from(port);
             match self.run("device_add", &device) {
-                Ok(_) => return Ok(()),
                 Err(Error::Refused { description, .. })
                     if description.contains("already in use")
                         || description.contains("not available")
                         || description.contains("already occupied") => {}
-                Err(error) => {
-                    self.run("netdev_del", &json!({ "id": net }))?;
-                    return Err(error);
-                }
+                plugged => return plugged.map(drop),
             }
         }
-        self.run("netdev_del", &json!({ "id": net }))?;
         Err(Error::NoPort)
     }
 
@@ -170,7 +175,7 @@ impl Monitor {
         })
     }
 
-    fn has(&mut self, id: &str) -> Result<bool> {
+    pub(crate) fn has(&mut self, id: &str) -> Result<bool> {
         let devices = self.run("qom-list", &json!({ "path": "/machine/peripheral" }))?;
         Ok(devices
             .as_array()

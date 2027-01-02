@@ -63,11 +63,11 @@ sys-bluetooth, the Tor gateway and the eID machine. A
   killed. The definition is written the way libvirt writes one.
 - QEMU's monitor is a socket in `/run/losos-vm/<name>`, which only root and that
   QEMU reach. `losos-vm` (`src/losos-vm`) uses it to ask the machine to shut
-  down, and to plug in network cards and USB devices. It opens a USB device and
+  down, and to plug in network cards, folders and USB devices. It opens a USB device and
   hands it to QEMU open, so QEMU needs no right to it.
 - A folder the machine may write as a person comes from virtiofsd, over a socket
-  that only `losos-vm-<name>` may open. For sys-portal, virtiofsd runs as the
-  person.
+  that only `losos-vm-<name>` may open. sys-portal is handed such folders while
+  it runs, when the person signs in, and its virtiofsd runs as them.
 - What a machine says on its console is in its unit's journal.
 
 Stopping the unit asks the machine to shut down and ends QEMU after a minute.
