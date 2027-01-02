@@ -207,19 +207,21 @@ emulated Neoverse V1 running Linux with KVM, all 28 checks pass.
 
 ## What is not done
 
-- **Booting macOS on it.** Nobody has booted a macOS guest on these
+The change that finishes one of these ticks it and leaves it here.
+
+- [ ] **Booting macOS on it.** Nobody has booted a macOS guest on these
   patches yet. The next steps are 27on86's macOS 13 guest with
   authentication on, then macOS 26, then the same under KVM on a Mac.
-- **Installing macOS without a Mac.** The restore needs Virtualization.framework.
-- **Metal from a guest.** Reims and the device are built, and Reims' own
+- [ ] **Installing macOS without a Mac.** The restore needs Virtualization.framework.
+- [ ] **Metal from a guest.** Reims and the device are built, and Reims' own
   Vulkan suites pass on lavapipe, but no macOS guest has drawn through
   them in this build. Under TCG on a PC the device and the backend
   connect and map guest RAM, but nothing has drawn through them yet.
-- **The host-kernel patches.** LosOS does not boot on an Apple silicon Mac
+- [ ] **The host-kernel patches.** LosOS does not boot on an Apple silicon Mac
   yet, so it carries no kernel for one.
-- **Speed.** TCG translates every instruction, so expect a guest many
+- [ ] **Speed.** TCG translates every instruction, so expect a guest many
   times slower than on a Mac.
-- **A machine in derisk.** Nothing creates or starts this guest from the
+- [ ] **A machine in derisk.** Nothing creates or starts this guest from the
   desktop. Once it boots, `macos-app-server` inside it and `app-windows`
   on the host would show its apps as desktop windows, over TCP port 7180
   with a shared token. Intel macOS on a PC takes the other route, dockur's

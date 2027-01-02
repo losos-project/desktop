@@ -100,6 +100,22 @@ These are LosOS's (dasmatus/losos), and CI holds every one of them: the
    names: `docs/design-rules.md` has the rules, and
    `just check-rules --design` checks them.
 
+# Unfinished work
+
+`docs/not-done.md` is the checklist of what is missing, for this repository and
+for derisk, mcsapi, common and connect. Some pages of `docs/` keep a shorter one
+of their own.
+
+1. A pull request that finishes a point ticks its box (`- [x]`) in the same
+   change, in every list that has it, and corrects the words after it. The point
+   stays on the page.
+2. Tick only what a test, a CI run or an installed system has shown to work, and
+   say in the pull request which one. Code that nobody has run stays open.
+3. A point that is done in part becomes two: one ticked, one open.
+4. A pull request that leaves something undone adds an open box for it.
+5. When the work is in another repository, the pull request here that takes it
+   in, such as the new pin in `flake.lock`, ticks the box.
+
 # Before pushing
 
 Run `just lint`, `just check-code` and `nix flake check` before pushing. CI

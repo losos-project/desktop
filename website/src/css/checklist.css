@@ -1,0 +1,42 @@
+/* A list of points that are done or open, as docs/not-done.md has. The box
+   stands left of its point, and one that is ticked takes the accent, so that
+   the two can be told apart. Nobody can press it: the page's text says what
+   is done. */
+
+.markdown .contains-task-list { list-style: none; padding-left: 0; }
+
+.markdown .task-list-item { padding-left: 1.9rem; position: relative; }
+.markdown .task-list-item + .task-list-item { margin-top: 0.5rem; }
+
+.markdown .task-list-item input[type='checkbox'] {
+  appearance: none;
+  background: var(--field);
+  border: 1.5px solid var(--foreground);
+  border-radius: 5px;
+  height: 1.15rem;
+  left: 0;
+  margin: 0;
+  position: absolute;
+  top: 0.25rem;
+  width: 1.15rem;
+}
+
+.markdown .task-list-item input[type='checkbox']:checked { background: var(--primary); border-color: var(--primary); }
+
+.markdown .task-list-item input[type='checkbox']:checked::after {
+  border: solid var(--primary-foreground);
+  border-width: 0 2px 2px 0;
+  content: '';
+  height: 0.6rem;
+  left: 0.32rem;
+  position: absolute;
+  top: 0.08rem;
+  transform: rotate(45deg);
+  width: 0.28rem;
+}
+
+/* High contrast leaves out backgrounds, so the browser draws its own box. */
+@media (forced-colors: active) {
+  .markdown .task-list-item input[type='checkbox'] { appearance: auto; }
+  .markdown .task-list-item input[type='checkbox']:checked::after { content: none; }
+}

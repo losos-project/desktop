@@ -322,13 +322,26 @@ FileChooser rules to keep when changing the copy step:
 These come from reading the code and have not been reproduced in a running
 system.
 
-1. **No backend on the host** for GlobalShortcuts, RemoteDesktop, InputCapture,
-   Clipboard, Usb and experimental.Credential.
-2. **Fewer in a machine.** `guest/common.nix` has `losos`, derisk's for the
-   dialogs that need the machine's own apps and files, and GTK's. There is no
-   ScreenCast, Background or Secret there either, and Inhibit does nothing:
-   GTK's backend passes it to a session service no guest has. The Agent machine
-   has only `losos`, on purpose.
+The change that adds one ticks it and leaves it here.
+
+On the host, a backend for:
+
+- [ ] GlobalShortcuts
+- [ ] RemoteDesktop
+- [ ] InputCapture
+- [ ] Clipboard
+- [ ] Usb
+- [ ] experimental.Credential
+
+In a machine, `guest/common.nix` has `losos`, derisk's for the dialogs that need
+the machine's own apps and files, and GTK's. The Agent machine has only `losos`,
+on purpose. Missing besides those above:
+
+- [ ] ScreenCast
+- [ ] Background
+- [ ] Secret
+- [ ] Inhibit. GTK's backend passes it to a session service no guest has, so it
+      does nothing.
 
 ## Adding a portal to sys-portal
 

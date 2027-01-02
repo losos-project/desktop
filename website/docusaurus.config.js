@@ -111,7 +111,7 @@ module.exports = {
         },
         blog: false,
         theme: {
-          customCss: ['tokens', 'infima', 'shell', 'sidebar', 'page', 'callouts', 'lander-page'].map((name) =>
+          customCss: ['tokens', 'infima', 'shell', 'sidebar', 'page', 'checklist', 'callouts', 'lander-page'].map((name) =>
             require.resolve(`./src/css/${name}.css`),
           ),
         },

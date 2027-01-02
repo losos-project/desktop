@@ -1,420 +1,658 @@
 # What is not done
 
-The known gaps, grouped by area. Each item links to the page that describes the
-working part.
+The known gaps, grouped by area, as a checklist. An empty box is something that
+is still missing or has never been tried. A ticked box is done. Each topic links
+to the page that describes the working part.
+
+The change that finishes a point ticks its box here and leaves the point on the
+page. A point is done when a test, a CI run or a person has shown that it works,
+not when its code is written. A new gap gets a box of its own.
 
 ## Boot, install and updates
 
-- Testing. Every CI run boots the x86_64 image in QEMU with `nix flake check`,
-  under UEFI and SeaBIOS ("Tested" in [Boot loader](boot-loaders.md)). That
-  covers first-boot partitioning, finding root, dm-verity `/usr`, boot counting
-  and blessing a new UKI, laptop hibernate and resume with a TPM, and the
-  installer ISO under both firmwares, including its disk layout and the
-  encrypted root. Not yet seen: an install that runs from the ISO's release
-  through to the installed disk's first boot (the installer test stops at the
-  download, so the menu `losos-limine-menu` writes after it is only checked on
-  synthetic disks), a running system taking an update from the channel and
-  booting it (the tests rename a UKI to fake one), and any of it on a real PC.
-- A complete image build. CI builds release images within its runner time
-  budget. Local builds may take longer.
-- A recovery shell under UEFI. The root shell from
-  [When something goes wrong](troubleshooting.md#no-one-can-administer-the-machine)
-  edits a BIOS entry's command line in Limine. A UEFI entry chainloads the UKI
-  and has no command line, and a UKI only takes kernel arguments as a
-  replacement for its whole command line. So PCs under UEFI have no way to
-  the shell since the switch from GRUB to Limine.
-- A PIN at startup. Only [the installer](installer.md#asking-for-a-pin-at-startup)
-  encrypts root with a TPM and PIN. A written image, first-boot setup and the
-  Windows installer leave root plain, and a factory reset recreates root plain
-  from `disk.nix`. The TPM slot is bound to no PCRs until the UKIs are signed.
-  The VM test unlocks the installed root with `systemd-cryptsetup` next to the
-  installer, but no test boots an installed system through the PIN prompt yet,
-  because that needs a release to install. Settings can't change the PIN.
-  Use `systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-with-pin=yes --tpm2-pcrs=`
-  with the recovery key.
-- [Several disks](layout.md#more-than-one-disk). They are joined, not
-  mirrored, and only when installing: Settings cannot add a disk, take one out
-  or replace one that failed. With one missing the
-  system [stops at a text screen](layout.md#when-a-disk-is-missing) that lists
-  the disks it did find; it cannot name the missing one, and a system whose
-  disk broke for good can only be installed again. The
-  [Windows installer](windows-installer.md) and
-  [LosOS's layout](installer.md#installing-lososs-layout) take one disk. No
-  real PC has been installed this way yet.
-- Signing keys. There is no key rotation. A new key needs an update signed by
-  the old key that carries both. As in the pm tree, a key belongs to whoever
-  owns the machine.
-- A shim of LosOS's own. [Secure Boot](secure-boot.md) uses Fedora's
-  Microsoft-signed shim, because LosOS's shim has not been through
-  shim-review. Each PC enrolls LosOS's key in MokManager once. Releases are signed only once the `SECURE_BOOT_KEY` secret and
-  `nixos/keys/secure-boot.crt` are both in place.
-- The installer's own programs under Secure Boot. The signature on the ISO
-  covers its kernel and initrd, not the squashfs its programs are in, which is
-  found by volume label and mounted without a hash. An altered stick can run
-  altered programs under the signed kernel
-  ([Secure Boot](secure-boot.md)). The fix is a dm-verity hash of the squashfs
-  on the UKI's command line, as `/usr` has.
-- Refusing an older release at the PC. Someone at the keyboard can start the
-  previous version, which has to work after a bad update, or put an older
-  signed UKI on the ESP. The top bar says so
-  ([Releases](releases.md#knowing-that-a-release-is-the-newest)), and nothing
-  stops it. Only the boot loaders of before 25 December 2026 are refused
-  ([Secure Boot](secure-boot.md#old-boot-loaders-are-refused)).
-- Hibernation. No machine hibernates: the locked-down kernel refuses, and
-  mainline Linux can't authenticate a hibernation image well enough
-  ([Hibernation](hibernation.md)).
-- sysext. Extensions merge into `/usr`, which holds little but the Nix store,
-  so an extension can add a program but not replace one.
-- Counting how many LosOS Desktops are in use, which is [shelved](pings.md).
-- Turning the [choice screens](choice-screens.md) on. derisk has them, but the
-  [pings](pings.md) can't tell how many users the EU has, and nothing else does.
-- Hiding the IP address of a [ping](pings.md#what-the-network-still-sees) from
-  the host of the service.
-- Systems installed from an image built with a proxy URL, which are the
-  releases up to 23 October 2026. They ask that proxy for updates and send it
-  the [pings of that time](pings.md#older-systems), not the one on Render. The nightly of 10 October asks
-  `proxy.losos-desktop.dasmat.us`, which has no DNS record any more. The later
-  ones ask a deployment on Vercel that still answers with the nightly of 17
-  October. They get newer versions when they are reinstalled, or when what
-  they ask passes on to the proxy on Render.
-- Choosing a cadence with a proxy. An image built with `LOSOS_PROXY_URL` names
-  the proxy's `/updates/<cadence>/<arch>/` in its sysupdate transfers in
-  `/usr`. Settings still lists the cadences, but `losos-update-channel` only
-  exists for GitHub Releases updates, so the page says
-  [the choice](releases.md#choosing-a-cadence) is not available.
-- [The Windows installer](windows-installer.md) has not run on Windows. Its
-  install was checked against a disk image laid out like Windows', which then
-  booted. The Windows half (shrinking C:, partition table IOCTLs, mounting the
-  ESP, firmware variables and BitLocker) has only been compiled. Also:
-  - Secure Boot must be off. The installer registers Limine with the firmware
-    directly and does not yet install shim, MokManager and the certificate
-    ([Secure Boot](secure-boot.md)).
-  - The `.exe` has no Authenticode signature, so SmartScreen warns.
-  - Windows updates that grow the recovery partition, as KB5034441 did, shrink
-    C: to make room. With LosOS behind C: they fail, as on any disk with no
-    free space after C:.
-  - Some firmware and Windows updates put Windows Boot Manager first again.
-    LosOS moves its entry back each time it starts. Until then Windows boots by
-    default, and LosOS is in the firmware boot menu.
-- [Updating the installer itself](installer.md#updating-the-installer-itself).
-  The ISO looks for a newer installer and derisk shows no page to take it, so
-  it needs a command in the root shell. No real PC has been updated this way.
-- [Installer reports](installer.md#reporting-a-failed-install) cover only a
-  failed install. The backend writes them, so nothing is reported when the
-  backend itself stops or derisk crashes. A report needs a GitHub account and a
-  second device or browser to approve the sign-in. The GitHub App and
-  `LOSOS_REPORT_CLIENT_ID` are set up, but no report has reached the real
-  GitHub: the tests sign in to a stand-in.
+### [Boot tests](boot-loaders.md)
+
+Every CI run boots the x86_64 image in QEMU with `nix flake check`.
+
+- [x] Boot under UEFI and under SeaBIOS.
+- [x] First-boot partitioning, finding root, and dm-verity on `/usr`.
+- [x] Boot counting, and blessing a new UKI.
+- [x] The installer ISO under both firmwares, with its disk layout and the
+      encrypted root.
+- [x] An install from the ISO's release through to the installed disk's first
+      boot. Done by hand in a VM with the nightlies of 25, 26 and 31 December
+      2026 and 1 January 2027.
+- [ ] The same install in CI. The installer test stops at the download, so the
+      menu `losos-limine-menu` writes after it is only checked on synthetic
+      disks.
+- [ ] A running system that takes an update from the channel and boots it. The
+      `update` test writes one from a channel of its own onto the slots of a
+      second disk, but never boots it.
+- [ ] An install, a boot and an update on a real PC.
+
+### [Image builds](building.md)
+
+- [x] Build the complete image in CI, within the runner's time. Every nightly
+      comes from there. A local build may take longer.
+
+### [Recovery shell](troubleshooting.md#no-one-can-administer-the-machine)
+
+On a BIOS PC, an entry's command line can be edited in Limine for a root shell.
+
+- [ ] A root shell under UEFI. An entry there starts the UKI and has no command
+      line, and a UKI only takes kernel arguments as a replacement for its whole
+      command line. There has been no way to the shell since the switch from
+      GRUB to Limine.
+
+### [A PIN at startup](installer.md#asking-for-a-pin-at-startup)
+
+- [x] Encrypt root with a TPM and a PIN in the installer. The VM test unlocks
+      the installed root with `systemd-cryptsetup`, next to the installer.
+- [ ] Encrypt root in a written image, in first-boot setup and in the Windows
+      installer, and keep it encrypted in a factory reset, which recreates it
+      plain from `disk.nix`.
+- [ ] Bind the TPM slot to PCRs. It is bound to none until the UKIs are signed.
+- [ ] Boot an installed system through the PIN prompt in a test. That needs a
+      release to install.
+- [ ] Change the PIN in Settings. Until then, use
+      `systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-with-pin=yes --tpm2-pcrs=`
+      with the recovery key.
+
+### [Several disks](layout.md#more-than-one-disk)
+
+- [x] Join several disks when installing.
+- [ ] Mirror them, so that one may break.
+- [ ] Add a disk, take one out or replace a failed one in Settings.
+- [ ] Name the missing disk. With one missing, the system
+      [stops at a text screen](layout.md#when-a-disk-is-missing) that lists only
+      the disks it did find.
+- [ ] Repair a system whose disk broke for good. It can only be installed again.
+- [ ] Take several disks in the [Windows installer](windows-installer.md) and in
+      [LosOS's layout](installer.md#installing-lososs-layout).
+- [ ] Install a real PC this way.
+
+### [Signing keys](binary-cache.md#replacing-the-update-key)
+
+As in the pm tree, a key belongs to whoever owns the machine.
+
+- [x] Carry the next update key in a release that the old one signed, so that
+      machines take releases signed by either.
+- [ ] Replace the key on installed machines. Nobody has done it yet.
+
+### [Secure Boot](secure-boot.md)
+
+- [ ] A shim of LosOS's own. The image uses Fedora's Microsoft-signed shim,
+      because LosOS's has not been through shim-review, and each PC enrolls
+      LosOS's key in MokManager once. Releases are signed only with both the
+      `SECURE_BOOT_KEY` secret and `nixos/keys/secure-boot.crt` in place.
+- [ ] Check the installer's own programs. The signature on the ISO covers its
+      kernel and initrd, not the squashfs its programs are in, which is found by
+      volume label and mounted without a hash. An altered stick can run altered
+      programs under the signed kernel. The fix is a dm-verity hash of the
+      squashfs on the UKI's command line, as `/usr` has.
+
+### [Older releases](releases.md#knowing-that-a-release-is-the-newest)
+
+- [x] Say in the top bar that a PC runs an older version than before, or hasn't
+      heard for a week that it has the newest.
+- [x] Refuse the boot loaders of before 25 December 2026
+      ([Secure Boot](secure-boot.md#old-boot-loaders-are-refused)).
+- [ ] Refuse an older release. Someone at the keyboard can start the previous
+      version, which has to work after a bad update, or put an older signed UKI on
+      the ESP.
+
+### [Hibernation](hibernation.md)
+
+- [ ] Hibernate. The image no longer carries the parts that did it. Mainline
+      Linux can't authenticate a hibernation image well enough, and a build with
+      lockdown on refuses in any mode.
+
+### sysext
+
+- [ ] Replace a program of the system with an extension. Extensions merge into
+      `/usr`, which holds little but the Nix store, so one can only add a
+      program.
+
+### [Counting and choice screens](pings.md)
+
+- [ ] Count how many LosOS Desktops are in use. This is shelved.
+- [ ] Hide the IP address of a [ping](pings.md#what-the-network-still-sees) from
+      the host of the service.
+- [ ] Turn the [choice screens](choice-screens.md) on. derisk has them, but
+      nothing tells how many users the EU has.
+
+### Updates through a proxy
+
+- [ ] Update systems installed from the releases up to 23 October 2026, whose
+      image was built with a proxy URL. They ask that proxy for updates and send
+      it the [pings of that time](pings.md#older-systems). The nightly of 10
+      October asks `proxy.losos-desktop.dasmat.us`, which has no DNS record any
+      more. The later ones ask a deployment on Vercel that still answers with
+      the nightly of 17 October. They get newer versions when they are
+      reinstalled, or when what they ask passes on to the proxy on Render.
+- [ ] Choose a cadence with a proxy. An image built with `LOSOS_PROXY_URL` names
+      the proxy's `/updates/<cadence>/<arch>/` in its transfers in `/usr`.
+      `losos-update-channel` only exists for updates from GitHub Releases, so
+      Settings lists the cadences and says that
+      [the choice](releases.md#choosing-a-cadence) is not available.
+
+### [The Windows installer](windows-installer.md)
+
+- [x] Install onto a disk image laid out like Windows', and boot it.
+- [ ] Run on Windows. Shrinking C:, the partition table calls, mounting the ESP,
+      the firmware variables and BitLocker have only been compiled.
+- [ ] Install with Secure Boot on. It registers Limine with the firmware
+      directly and doesn't install shim, MokManager and the certificate.
+- [ ] Sign the `.exe` with Authenticode, so that SmartScreen doesn't warn.
+- [ ] Leave room for Windows updates that grow the recovery partition, as
+      KB5034441 did. They shrink C: for it, and fail with LosOS behind C:, as on
+      any disk with no free space there.
+- [ ] Stay first in the boot order. Some firmware and Windows updates put
+      Windows Boot Manager first again. LosOS moves its entry back each time it
+      starts. Until then it is in the firmware's boot menu.
+
+### [The installer's own updates and reports](installer.md)
+
+- [ ] A page in derisk to take
+      [a newer installer](installer.md#updating-the-installer-itself). The ISO
+      looks for one, but taking it needs a command in the root shell.
+- [ ] Update the installer on a real PC.
+- [x] [Report](installer.md#reporting-a-failed-install) a failed install. The
+      tests sign in to a stand-in for GitHub.
+- [ ] Get a report to the real GitHub. The GitHub App and
+      `LOSOS_REPORT_CLIENT_ID` are set up, but none has arrived.
+- [ ] Report when the backend itself stops or derisk crashes.
+- [ ] Report without a GitHub account and a second device or browser.
 
 ## Hardware
 
-- NVIDIA. The [driver choice](drivers.md) was tested in a VM with a report
-  naming an RTX 4090. No NVIDIA card has run the image. Untested: the open
-  module taking a card, derisk's compositor on it, explicit sync, suspend,
-  VA-API, hardened_malloc under NVIDIA's libraries, those libraries in apps
-  that [may make no machine code](jit.md), and dual-GPU laptops. With
-  an NVIDIA card and another GPU, derisk draws on the boot display, and nothing
-  offloads apps to the other.
-- More than one display. `derisk display-manager` starts `derisk greeter` (the
-  lock screen as login screen) and, after login, `derisk session --execute`
-  (`nixos/modules/display-manager.nix`). Each takes the seat from logind and scans out
-  through DRM/KMS. mcsapi drives every connector on the card it opens and
-  follows displays plugged in or out of that card, but all of them show the
-  same frame: there is no extended desktop, and a display on another card
-  stays dark. `losos-kms` picks the card that actually has a display on it at
-  each greeter and session start (`nixos/modules/kms.nix`); the choice has not
-  been tried on a real dual-GPU machine. There is no separate CPU compositor
-  renderer in pinned derisk/mcsapi: the processor draws by default, which is
-  Mesa llvmpipe under the existing EGL/GBM path ([rendering](rendering.md)),
-  and no real card has run it yet; the VM tests are llvmpipe all the way. Apps
-  drawing on the card meanwhile have run only with QEMU's virtual 3D card.
-  With NVIDIA's own OpenGL, that an app switched off in Settings > Graphics
-  card stays off it is untried, and so is that the desktop's own windows do.
-  X11 apps run through xwayland-satellite, a user unit started with the session. It has served an X11 client under headless weston,
-  not yet under derisk's compositor.
-- Wi-Fi, Bluetooth and power modes in Settings. The **Network** page uses
-  NetworkManager, which lets the `networkmanager` group change networks.
-  First-boot setup adds its account to that group. An older account isn't in
-  it, and its Network page says so until an administrator runs
-  `losos-admin-call call losos-account administrator <user> < /dev/null`, or
-  `standard` for someone who isn't one, which adds it. The
-  **Bluetooth** page pairs without prompting, so devices that need a passkey
-  typed or compared don't pair. None of the three pages has run against a real
-  adapter or `power-profiles-daemon` on hardware. The palette's Power Mode rows
-  ran against the daemon's placeholder driver on a private bus, which has no
-  Performance profile.
-- The [notch lookup](notch.md) has never run on a real laptop with a notch. It
-  was tried with the names of nine laptops, and missed the notch of one.
-- [Battery](battery.md) saving has never run on real hardware: not the
-  `powertop --auto-tune` and ASPM changes and their undo, not the Intel,
-  Ryzen or AMD GPU undervolts. The offsets are guesses small enough to be safe
-  on most chips, and a CPU that locks the interface is only logged. Settings
-  has no page for it, so the options live in the configuration. Lockdown is
-  off by default for the Intel undervolt's sake.
-- gnome-control-center is gone, with its two patches. What they added, the
-  security report and factory reset, is on the **System** page of derisk
-  Settings. Only UEFI machines offer factory reset, because systemd's reset
-  request needs UEFI. Neither has been tried on hardware.
-- [Peripherals](peripherals.md) in their machines:
-  - Bluetooth headphones pair and connect in sys-bluetooth, but there is no
-    PipeWire there and no path for their sound to the host.
-  - Cameras reach host apps at 1280x720 only, and a camera's microphone goes to
-    its machine, where nothing carries the sound to the host.
-  - A printer's scanner goes to its machine, and nothing there scans. A printer
-    with no Gutenprint or CUPS driver that speaks neither IPP over USB,
-    PostScript nor PCL gets no queue.
-  - A keyboard or mouse on a port a USB machine holds reaches the host over USB/IP,
-    so the host parses its HID descriptors. Qubes's input proxy, which passes
-    only key and pointer events, is not done.
-  - A Bluetooth radio on UART or SDIO, as in some tablets, stays on the
-    host, and Settings doesn't see it.
-  - All of it has run only in VMs: the router, the USB machines and a receiving
-    machine nested in QEMU, and controller passthrough through QEMU's emulated IOMMU
-    (`nixos/tests/peripherals.nix`). None of it has met real USB controllers or
-    a real Bluetooth radio.
+### [NVIDIA](drivers.md#nvidia)
+
+No NVIDIA card has run the image.
+
+- [x] Choose the driver, in a VM with a report naming an RTX 4090.
+- [ ] The open kernel module taking a card.
+- [ ] derisk's compositor on it, with explicit sync.
+- [ ] Suspend.
+- [ ] VA-API.
+- [ ] hardened_malloc under NVIDIA's libraries.
+- [ ] NVIDIA's libraries in apps that [may make no machine code](jit.md).
+- [ ] Laptops with two graphics cards.
+- [ ] Draw an app on the other card. With an NVIDIA card and another GPU, derisk
+      draws on the boot display, and nothing offloads apps.
+
+### [Displays](derisk-session.md#monitors)
+
+- [x] Drive every display of a card, and follow those plugged in or out.
+- [x] Extend the desktop over several displays. Settings has a map of them.
+- [ ] Use a display on another card. It stays dark.
+- [ ] `losos-kms` choosing the card on a real PC with two. It takes the one that
+      has a display on it, each time the login screen or a session starts
+      (`nixos/modules/kms.nix`).
+
+### [Drawing](rendering.md)
+
+The processor draws the desktop, with Mesa's llvmpipe under the same EGL and GBM
+path that a card takes.
+
+- [x] Apps that draw on a card, with QEMU's virtual 3D card.
+- [ ] The desktop and its apps on a real card.
+- [ ] An app kept off the card staying off it with NVIDIA's own OpenGL, and so
+      the desktop's own windows.
+- [ ] An X11 app under derisk's compositor. xwayland-satellite has served one
+      under headless weston.
+
+### Wi-Fi, Bluetooth and power modes
+
+- [x] Settings has all three.
+- [x] Add the account of first-boot setup to the `networkmanager` group, which
+      may change networks.
+- [ ] Add an older account to it. Its Network page says what is missing until an
+      administrator runs
+      `losos-admin-call call losos-account administrator <user> < /dev/null`, or
+      `standard` for someone who isn't one.
+- [ ] Pair a Bluetooth device that needs a passkey typed or compared. The page
+      pairs without asking.
+- [ ] The three pages with a real adapter, and with `power-profiles-daemon` on
+      hardware. The palette's Power Mode rows ran with the daemon's placeholder
+      driver, which has no Performance profile.
+
+### [Notch](notch.md)
+
+- [ ] Look up the notch on a real laptop that has one.
+- [ ] Know every model. It was tried with the names of nine laptops, and missed
+      the notch of one.
+
+### [Battery](battery.md)
+
+- [ ] `powertop --auto-tune`, the ASPM changes and their undo on real hardware.
+- [ ] The undervolts of Intel, Ryzen and AMD GPUs on real hardware. The offsets
+      are guesses small enough to be safe on most chips, and a CPU that locks
+      the interface is only logged.
+- [ ] A page in Settings. The options live in the configuration.
+- [ ] Keep lockdown on. It is off by default for the Intel undervolt's sake.
+
+### Security report and factory reset
+
+- [x] Both on the **System** page of Settings, in place of gnome-control-center.
+- [ ] Factory reset on a BIOS PC. systemd's reset request needs UEFI.
+- [ ] Both on real hardware.
+
+### [Peripherals](peripherals.md)
+
+- [x] The router, the USB machines and a receiving machine in VMs, nested in
+      QEMU, with controllers handed over through its emulated IOMMU
+      (`nixos/tests/peripherals.nix`).
+- [ ] The same with real USB controllers and a real Bluetooth radio.
+- [x] Pair and connect Bluetooth headphones in sys-bluetooth.
+- [ ] Their sound. sys-bluetooth has no PipeWire and no path to the host for it.
+- [x] Cameras in the host's apps, at 1280x720.
+- [ ] Other sizes of a camera's picture.
+- [ ] A camera's microphone. Nothing carries its sound out of its machine.
+- [ ] Scan with a printer's scanner.
+- [ ] Print on a printer that has no Gutenprint or CUPS driver and speaks
+      neither IPP over USB, PostScript nor PCL. It gets no queue.
+- [ ] Pass only key and pointer events from a USB machine, as Qubes's input
+      proxy does. A keyboard or mouse there reaches the host over USB/IP, so the
+      host parses its HID descriptors.
+- [ ] A Bluetooth radio on UART or SDIO, as in some tablets. It stays on the
+      host, and Settings doesn't see it.
 
 ## Machines
 
-- The guest template. Only a reduced [guest](hypervisor.md), without Danube,
-  Flatpak and the Calculator, has booted, and no machine window has reached a
-  desktop through it yet. It is a second NixOS in `/usr` with its own copies of
-  store paths the host also has (Mesa, Danube, fonts), taking room from the
-  8 GiB `/usr` slot. Sharing the host's store over virtiofs would save that.
-  A machine's disk grows once, to its creation size, and nothing enlarges an
-  existing disk. Portal dialogs in a machine now come from the
-  [portal machine](portal-machine.md), untried with a real app.
-- Labels on the network cover `virbr0` only. A machine that was given
-  another network is not filtered there, and on a PC with a public address a red
-  machine is not kept from it. A new label applies at the machine's next start
-  ([Labels on the network](hypervisor.md#labels-on-the-network)).
-- [Flatpak apps](flatpak-apps.md). The X server and waypipe of an app that
-  uses X11 run outside of Flatpak's sandbox.
-- [Containers for downloaded files](app-machines.md). derisk's own apps open
-  downloaded files without one. Apps in one find no devices on the local
-  network by themselves ([Finding
-  devices](flatpak-apps.md#finding-devices-on-the-network)). They draw on an
-  AMD or Intel graphics card, which no test does with a real one, and on the
-  processor with NVIDIA's own driver. Their windows are copied to the desktop,
-  so Flathub games run slower than they would without a machine, and they
-  decode video on the processor. Screen sharing and the camera don't work in
-  them, because an open file cannot cross into a machine. Apps leave the old
-  Flatpak machine by themselves only for administrators, because anyone else
-  would get an unexpected password dialog.
-- [Folders for Flatpak apps](flatpak-folders.md). The question has been seen
-  with the GTK portal backend itself, and a VM test sends one through the
-  portal machine, but nobody has seen it on a real PC. An app cannot hand a file from such a folder to a portal. The
-  screen, the graphics card, the network and PulseAudio have no question.
-- [The terminal's container](terminal-container.md). Programs in it draw their
-  windows on the processor and have no sound. It has no drives or memory cards,
-  and a folder made after it started is missing until it starts again.
-- [Packages](packages.md). Nothing has been handed to a real macOS or iOS
-  through the portal. An Android app in several files (`.xapk`, `.apks`,
-  `.apkm`) is refused, though the Store installs such apps. PureDarwin takes no
-  packages. An app in [a container](app-machines.md) can't ask, because
-  an open file cannot cross into a machine.
-- Windows and other distributions. No Windows has been installed from the
-  Windows tools CD, so its answer file, drivers and first sign-in have only
-  been read. The Linux tools CD's `setup.sh` has not run in any distribution.
-  The desktop's window with a machine's own screen has not been tried with a
-  real installer
-  ([Machines from an installer CD](hypervisor.md#machines-from-an-installer-cd)).
-- [The network machine](network-machine.md) and [the files machine](files-machine.md):
-  - VFIO card handover has only run in QEMU. The VM test runs the no-IOMMU
-    fallback.
-  - sys-net forwards IPv4 only, so the host has no IPv6 through it. The edge
-    tunnel is IPv4 only too.
-  - The keyboard's Wi-Fi and airplane keys reach the host's rfkill, not the
-    machine's. The Wi-Fi switch in Settings works.
-  - The edge exit has a command, `losos-edge`, but no row in Settings. sys-net
-    checks no gateway's passport, so an edge on the network is a gateway on its
-    own word. It is only ever the way to the official edges it lists, never the
-    exit.
-  - The [VPN](vpn.md) has a command, `losos-vpn`, but no row in Settings, and
-    the host learns only whether sys-vpn runs, not whether its tunnel is up.
-  - In schizo mode with a VPN, the provider's endpoint must be an address, not
-    a name: sys-vpn would ask Tor for the name, and Tor goes out through
-    sys-vpn. Windscribe's files use names.
-  - Without an IOMMU, the host's NetworkManager keeps the saved networks and
-    sys-net keeps none.
-  - Network shares have a command, `losos-shares`, but no page in Settings or
-    Files. WebDAV has not been tried against a server.
-  - An encrypted drive opens with a password or a recovery key only. A drive
-    that needs a TPM, a smart card or a key file, or that has LVM inside, does
-    not open.
-  - `sftp-server` in sys-files is not chrooted to the volume it serves. Only
-    the host can ask for a volume.
-- [Schizo mode](schizo-mode.md) doesn't follow a company's box. The code that
-  asks the box is there (`src/losos-login-bridge/src/schizo.rs`), but nothing
-  runs it. Before anything does, it has to leave alone a mode the person turned
-  on themselves, which today it would turn off.
-- [The portal machine](portal-machine.md):
-  - Its dialogs open as separate windows, not attached to the app's window,
-    which is on another machine's display.
-  - Write-back permissions last until the host restarts. After that, saving a
-    copy a machine got earlier changes only the copy.
-  - A folder picked for a machine syncs back file by file. An empty folder
-    reaches the host only once it has a file, and links made in the copy stay
-    in the machine.
-  - Changes on the host to a picked folder after the copy don't reach the
-    machine.
-  - A machine's app that asks to keep the screen on through the Inhibit
-    portal is not heard, and some portals have no backend. [Portal backends](portal-backends.md#gaps)
-    lists each gap.
-- The LosOS boxes machine routes other machines' connections to a box only on
-  ports 80 and 443, by name. An app's own port on a box is reached directly,
-  and a machine that knows a box's address can bypass the
-  [LosOS boxes](losos-boxes.md) machine. Its keyring has no sign-in to unlock
-  it, so the first `losos` command that stores a key or token asks for a
-  keyring password in a machine window. Nothing creates the machine
-  automatically: you create it from the template. It has not met a real box on
-  a real LAN: the machines test boots a stand-in box, and the real box in
-  `nixos/tests/losos-box.nix` is found by a desktop with no machine. Away from
-  home only `losos`, palette search and LosOS Cloud's link reach a box, through
-  its edge. Backups and other machines' connections need the box's own network.
-- [The LosOS app](losos-boxes.md#the-losos-app) 0.9.1 ends with its window. The
-  release after it goes on syncing without one, behind an icon in the top bar.
-- [Backups to a LosOS box](backup.md) keep one copy of repositories. LosOS
-  cloud keeps old versions and the trash, but LosOS Repos keeps only each
-  branch's latest state, and only the configs repository has history. A
-  repository deleted at home stays on the box. Symbolic links are recorded for
-  restore, and Git LFS objects are uploaded. A box with HTTPS turned off
-  (`losos.tls.enable`) can't be backed up to. Only an administrator's run can
-  start a stopped LosOS boxes machine. A box older than LosOS Login's backup
-  sign-in offers password sign-in to LosOS cloud, and without a LosOS Repos token
-  repositories go to LosOS cloud as files. The test uses both a stand-in and a
-  real box.
-- [The gaming machine](gaming-machine.md) needs a second graphics card:
-  - A PC with one card can't hand it over and take it back while the desktop
-    waits on the processor.
-  - Settings has no page yet. Use `losos-gaming` and
-    `losos-system start losos-gaming-reserve@<address>`.
-  - It hasn't run with a real card: the VM test defines the machine and checks
-    the boot unit without a card to move.
-  - Disks and other devices still carry QEMU's names, which some anti-cheats
-    look for.
-- [The Fortnite machine](games-machine.md#the-fortnite-machine) has not run:
-  - Nobody has started it against Epic's anti-cheat, so whether Easy Anti-Cheat
-    Linux v2 accepts an emulated TPM and IOMMU is not known.
-  - The provisioning script is checked only for shell syntax and for package
-    names that exist in Ubuntu 26.04, not by booting it. The VM test checks
-    that the machines' keeper takes its definition.
-  - It is pinned to one dated Ubuntu image. A new image needs a new hash in
-    `src/losos-gaming/src/linux.rs`.
-  - Its picture is on the card's screen only. Looking Glass needs its host
-    program for Linux built, which Ubuntu does not package.
+### [The guest template](hypervisor.md#the-guest-template)
+
+- [x] Boot the whole template, grow its disk to its creation size, and bring an
+      app's window to the host, in the `machines` test.
+- [ ] See a machine's window on the desktop of an installed system.
+- [ ] Share the host's store over virtiofs. The template is a second NixOS in
+      `/usr` with its own copies of store paths that the host also has, such as
+      Mesa and the fonts, and they take room from the 16 GiB `/usr` slot.
+- [ ] Enlarge the disk of a machine that exists.
+- [ ] Portal dialogs through the [portal machine](portal-machine.md) with a real
+      app.
+
+### [Labels on the network](hypervisor.md#labels-on-the-network)
+
+- [x] Filter machines on `virbr0` by their label.
+- [ ] Filter a machine that was given another network.
+- [ ] Keep a red machine from a PC with a public address.
+- [ ] Apply a new label at once. It waits for the machine's next start.
+
+### [Flatpak apps](flatpak-apps.md)
+
+- [ ] Run the X server and waypipe of an X11 app inside Flatpak's sandbox.
+
+### [Containers for downloaded files](app-machines.md)
+
+- [ ] Use one for derisk's own apps when they open a downloaded file.
+- [ ] Let an app in one
+      [find devices](flatpak-apps.md#finding-devices-on-the-network) on the
+      local network by itself.
+- [ ] Draw on a real AMD or Intel card. The tests have none.
+- [ ] Draw on the card with NVIDIA's own driver. The processor does it.
+- [ ] Hand windows to the desktop without a copy, so that games run as fast as
+      without a machine.
+- [ ] Decode video on the card.
+- [ ] Screen sharing and the camera. An open file cannot cross into a machine.
+- [ ] Move the apps of someone who isn't an administrator out of the old Flatpak
+      machine. They would get an unexpected password dialog, so nothing does it
+      by itself.
+
+### [Folders for Flatpak apps](flatpak-folders.md)
+
+- [x] Ask for a folder, with the GTK portal backend and through the portal
+      machine in a VM test.
+- [ ] The same on a real PC.
+- [ ] Let an app hand a file from such a folder to a portal.
+- [ ] Ask for the screen, the graphics card, the network and PulseAudio.
+
+### [The terminal's container](terminal-container.md)
+
+- [ ] Draw windows on the card.
+- [ ] Sound.
+- [ ] Drives and memory cards.
+- [ ] Folders made after it started, without starting it again.
+
+### [Packages](packages.md)
+
+- [ ] Hand a package to a real macOS or iOS through the portal.
+- [ ] Open an Android app in several files (`.xapk`, `.apks`, `.apkm`). The
+      Store installs such apps.
+- [ ] Packages for PureDarwin.
+- [ ] Let an app in [a container](app-machines.md) ask. An open file cannot
+      cross into a machine.
+
+### [Machines from an installer CD](hypervisor.md#machines-from-an-installer-cd)
+
+- [ ] Install Windows with the Windows tools CD. Its answer file, drivers and
+      first sign-in have only been read.
+- [ ] Run the Linux tools CD's `setup.sh` in a distribution.
+- [ ] Use the desktop's window with a machine's own screen for a real installer.
+
+### [The network machine](network-machine.md)
+
+- [x] The fallback for a PC without an IOMMU, in a VM test.
+- [ ] Hand a network card over with VFIO on a real PC. It has only run in QEMU.
+- [ ] IPv6. sys-net and the edge tunnel forward IPv4 only.
+- [ ] The keyboard's Wi-Fi and airplane keys. They reach the host's rfkill, not
+      the machine's. The switch in Settings works.
+- [ ] Keep the saved networks in sys-net without an IOMMU. The host's
+      NetworkManager keeps them.
+- [ ] A row for the edge exit in Settings. It has a command, `losos-edge`.
+- [ ] Check a gateway's passport. An edge on the network is a gateway on its own
+      word, though only ever the way to the official edges it lists, never the
+      exit.
+
+### [VPN](vpn.md)
+
+- [ ] A row in Settings. It has a command, `losos-vpn`.
+- [ ] Tell the host whether the tunnel is up. It learns only whether sys-vpn
+      runs.
+- [ ] A provider's endpoint given by name in schizo mode, as Windscribe's files
+      have it. sys-vpn would ask Tor for the name, and Tor goes out through
+      sys-vpn.
+
+### [The files machine](files-machine.md)
+
+- [ ] A page for network shares in Settings or Files. They have a command,
+      `losos-shares`.
+- [ ] Try WebDAV against a server.
+- [x] Open an encrypted drive with a password or a recovery key.
+- [ ] Open one that needs a TPM, a smart card or a key file, or that has LVM
+      inside.
+- [ ] Keep `sftp-server` inside the volume it serves. Only the host can ask for
+      a volume.
+
+### [Schizo mode](schizo-mode.md)
+
+- [ ] Follow a company's box. The code that asks the box is there
+      (`src/losos-login-bridge/src/schizo.rs`), but nothing runs it. Before
+      anything does, it has to leave alone a mode the person turned on
+      themselves, which today it would turn off.
+
+### [A company's computers](company.md)
+
+- [ ] Lock a computer out of a removed person's account away from the office. It
+      learns of it only when it next sees the office network.
+- [ ] Take Mesh CI jobs away from the office network.
+- [ ] A page in Settings for joining.
+- [ ] Log in to an account whose only second factor is a passkey.
+
+### [The portal machine](portal-machine.md)
+
+- [ ] Attach its dialogs to the app's window, which is on another machine's
+      display. They open as windows of their own.
+- [ ] Keep write-back permissions after the host restarts. Without them, saving
+      a copy a machine got earlier changes only the copy.
+- [ ] Bring an empty folder and links from a picked folder back to the host. It
+      syncs file by file.
+- [ ] Bring the host's later changes in a picked folder to the machine.
+- [ ] Hear a machine's app that asks to keep the screen on.
+- [ ] A backend for every portal. [Portal backends](portal-backends.md#gaps)
+      lists each gap.
+
+### [LosOS boxes](losos-boxes.md)
+
+- [x] Make the machine for them by itself, at the first start.
+- [x] Unlock its keyring without a question, with a password the host keeps.
+- [ ] Route an app's own port on a box. Other machines' connections go through
+      it only on ports 80 and 443, by name.
+- [ ] Stop a machine that knows a box's address from going around it.
+- [ ] Meet a real box on a real network. The `machines` test has a stand-in, and
+      `nixos/tests/losos-box.nix` finds a real box from a desktop with no
+      machine.
+- [ ] Backups and other machines' connections away from home. Only `losos`, the
+      palette's search and LosOS Cloud's link reach a box there, through its
+      edge.
+
+### [The LosOS app](losos-boxes.md#the-losos-app)
+
+- [ ] Go on syncing without a window. Version 0.9.1 ends with its window. The
+      release after it has an icon in the top bar.
+
+### [Backups to a LosOS box](backup.md)
+
+- [x] Back up to a stand-in and to a real box, in the test.
+- [ ] Keep old versions of repositories. LosOS cloud keeps old versions and the
+      trash, but LosOS Repos keeps only each branch's latest state, and only the
+      configs repository has history.
+- [ ] Remove a repository from the box when it was deleted at home.
+- [ ] Back up to a box with HTTPS turned off (`losos.tls.enable`).
+- [ ] Start a stopped LosOS boxes machine in a run that isn't an
+      administrator's.
+- [ ] Sign in to an older box without a password, and keep repositories as
+      repositories there without a LosOS Repos token. They go to LosOS cloud as
+      files.
+
+### [The gaming machine](gaming-machine.md)
+
+It needs a second graphics card.
+
+- [x] Define the machine and its boot unit, in a VM test with no card to move.
+- [ ] Run it with a real card.
+- [ ] Hand over the only card of a PC and take it back.
+- [ ] A page in Settings. Until then, use `losos-gaming` and
+      `losos-system start losos-gaming-reserve@<address>`.
+- [ ] Replace QEMU's names on disks and other devices, which some anti-cheats
+      look for.
+
+### [The Fortnite machine](games-machine.md#the-fortnite-machine)
+
+- [x] The machines' keeper takes its definition, in a VM test.
+- [ ] Boot its provisioning script. It is checked only for shell syntax and for
+      package names that exist in Ubuntu 26.04.
+- [ ] Start it against Epic's anti-cheat. Whether Easy Anti-Cheat Linux v2
+      accepts an emulated TPM and IOMMU is not known.
+- [ ] Follow Ubuntu's images by itself. It is pinned to a dated one, and a new
+      one needs a new hash in `src/losos-gaming/src/linux.rs`.
+- [ ] Show its picture on the desktop. Looking Glass needs its host program for
+      Linux built, which Ubuntu does not package.
 
 ## Apps
 
-- Typing Chinese, Japanese and Korean. The text shows everywhere, and
-  derisk's compositor passes on what an input method types, but the image has
-  no input method, so there is nothing that turns keys into those characters.
-- [Danube](danube.md) extensions can't see requests through `webRequest`, talk
-  to native programs, or use cookies, context menus, history, bookmarks or the
-  side panel (see its "Extensions" section). Stopped downloads can't resume.
-  Its GPUI window gets no touch events at the
-  pinned revision, so a touchscreen can't scroll or tap a page yet.
-- [Ad blocking](adblock.md) applies a filter list's URL and element rules in
-  Danube only. Other apps get only blocked domains, and a program with its own
-  DNS over HTTPS skips it.
-- [Encrypted DNS](adblock.md#encrypted-dns) hides names from the network but
-  not from the resolver (Quad9 or Mullvad by default). Queries are not padded
-  (RFC 8467), so their sizes hint at the names, and the TLS fingerprint is
-  rustls', not a browser's. Only Tor hides names from both.
-- Slovak eID beyond signing in. The eID klient runs in a machine and signs in
-  to slovensko.sk ([The Slovak eID](tokens.md#the-slovak-eid)). D.Signer, in
-  the same download, is not set up, and the klient is x86_64 only. Nobody has
-  signed in with a real card through a machine, or to the computer itself
-  ([Signing in with the eID](tokens.md#signing-in-with-the-eid)). Settings has
-  no row for eID sign-in. `losos-eid-signin` sets it up.
-- [The Agent](agent.md). The image carries neither Claude Code (unfree in
-  nixpkgs) nor the Rust toolchain for previews. You install `claude`, and
-  `cargo`, first. The Agent works on a copy of
-  the folder you pick, so host changes appear only when you pick the folder
-  again. The machine has no Nix, so `nix_build` fails
-  there. Files the Agent opens, such as an artifact, stay in the machine,
-  because only web links open on the desktop. The machine draws in software.
-  Nothing shows it running or stops it, except closing the Agent and waiting
-  ten minutes.
-- File content search. `derisk-index` reads plain text, PDFs, OpenDocument and
-  Office Open XML. It can't read text in pictures or scanned PDFs (that needs
-  OCR) or old binary `.doc`, `.xls` and `.ppt`. Those are found by name only.
-  It indexes the first MiB of each file's text, and skips hidden files and
-  anything `.gitignore` excludes unless Settings names their folder.
-- [Router](router.md) hasn't opened a document in a real Word. Android's apps
-  and those of iOS and Apple's other systems can't be handed a file yet. What
-  you save in Windows outside your home, in macOS or in PureDarwin is watched
-  until you sign out, because those systems don't tell when an app ends.
-- [Discs and archives](packages.md#discs-and-archives) with an installer have
-  only been handed to a stand-in for Windows, so no Office disc has been
-  installed yet. A disc file
-  without an installer, such as one with pictures, opens in nothing.
-- [Windows app support](windows-apps.md) hasn't set up Windows on a real PC.
-  The setup and rootless Podman ran, but dockur's Windows needs
-  KVM, which the build sessions lacked. `windows-app-server` has run on GitHub's
-  Windows runner, not yet inside a dockur Windows. Windows encodes H.264 on the
-  processor, on every PC. USB passthrough is not offered, the
-  pointer is always the arrow, and only text crosses the clipboard. Apps that
-  draw their own menus (browsers, Office, Store apps) have none to show in the
-  global menu. Windows is not activated.
-- [Windows apps on the graphics card](windows-graphics.md) has drawn with
-  Mesa's software driver in place of a card, never yet with a real one. Apps
-  from the Store draw on the processor. So does everything on a PC with
-  NVIDIA's own driver.
-- [App windows](app-windows.md) has run on GitHub's Macs, from scripts and from
-  LosOS booted in a VM on them. Pictures go to the compositor through shared
-  memory, not GPU buffers. The pointer is always the arrow, only text crosses
-  the clipboard, and drag and drop and sound stay in the guest. A Mac package
-  downloaded in another machine stays there. Only this desktop hands packages
-  to macOS.
-- [macOS app support](macos-apps.md) hasn't set up macOS. The project
-  tests macOS only on Apple hardware, because Apple's licence allows it
-  nowhere else, and CI's Macs run macOS. The installer inside macOS builds
-  the app server with Rust and Apple's command line tools instead of
-  installing a prebuilt one. macOS draws without the graphics card until
-  dockur/macos releases an image with Reims vGPU.
-- [PureDarwin](macos-apps.md#puredarwin) has only run emulated, with a
-  software driver in place of a graphics card. Nobody has tried it here on a
-  real card or with KVM. Its apps' pictures come through shared memory. Sound
-  doesn't cross between them and this desktop: it plays only while
-  PureDarwin's own screen is open. An app that a Mac keeps running after its
-  last window has closed does so here too, unseen. A new release needs a new version and
-  checksum in `nixos/pkgs/puredarwin.nix`, and its kernel extension checked
-  against it.
-- [App support for iOS and Apple's other systems](apple-systems.md) hasn't
-  started a system of Apple's. The project doesn't start them on hardware that
-  Apple didn't make, so its tests download and unpack iOS and watchOS, and run
-  a program of our own the same way. tvOS, HomeView and macOS for Apple silicon
-  haven't been downloaded either, and their graphics host has only started with
-  lavapipe, for a program that draws without Metal. iDroid calls its macOS
-  experimental. Sound, the camera and the battery's level don't
-  reach the system. Files and the clipboard don't cross between it and this
-  desktop, and its apps don't open in windows of their own. A new release of
-  Apple's needs new addresses and sizes in `src/apple-systems/src/firmware.rs`.
-- [App support for Ubuntu and Fedora](linux-apps.md) has only run emulated,
-  without KVM and without a graphics card. An app's notifications, its
-  tray icon and links it opens stay in the machine, and so does the language:
-  apps are in English until you install yours there. The camera doesn't
-  reach it. AppImages and Snap packages don't open from Files.
-  The Store doesn't list Ubuntu's or Fedora's apps.
-- arm64 macOS. The image doesn't build `qemu-vmapple` or Reims, and stock QEMU
-  has no `vmapple` machine. Nobody has booted macOS on the old port, and
-  nothing in derisk starts it ([arm64 macOS machines](macos-arm64.md)).
-- [Android app support](android-apps.md) boots its Pixel and opens an app's
-  display in CI, on a KVM runner with no GPU, drawing with `-gpu host` through
-  Mesa's llvmpipe. No CI run has had a real GPU, and Vulkan through gfxstream
-  is only on with one ([The GPU](android-apps.md#the-gpu)). Google Play needs
-  you to sign in to a Google account on the Pixel first. The Pixel has no
-  camera and no USB passthrough. Its windows have no colour, because they come
-  from scrcpy on the desktop, not from a machine.
-- [Focus mode](focus-mode.md) pauses background work, but the desktop's bar
-  and dock stay visible: a program's full-screen request doesn't hide them yet.
-- [Desktop reports](reporting.md) see only some problems. A window counts as
-  hung only when it misses the ping a click or key sends, so an untouched hung
-  window goes unnoticed. Only Settings reports an action that never finished,
-  and only for Bluetooth pairing, a backup and a factory reset request. Nothing
-  is reported when derisk itself crashes.
-- derisk's portal. Screen sharing through xdg-desktop-portal-wlr copies frames
-  to shared memory, not dma-bufs. A shared window is cut out of the screen, so
-  anything covering it is shared too. The colour and area pickers show a frozen
-  screenshot. They were tried under X11, not in a derisk session, and neither
-  was the lock screen's picture.
+### Typing Chinese, Japanese and Korean
+
+- [x] Show the text everywhere.
+- [x] Pass on what an input method types, in derisk's compositor.
+- [ ] An input method in the image, which turns keys into those characters.
+
+### [Danube](danube.md)
+
+- [ ] Extensions that see requests through `webRequest`.
+- [ ] Extensions that talk to native programs.
+- [ ] Extensions that use cookies, context menus, history, bookmarks or the side
+      panel.
+- [ ] Resume a stopped download.
+- [ ] Scroll a page with a finger. Its window takes a touch as the mouse.
+
+### [Ad blocking and encrypted DNS](adblock.md)
+
+- [x] A filter list's URL and element rules in Danube.
+- [ ] The same in other apps. They get only blocked domains.
+- [ ] Programs with their own DNS over HTTPS. They skip it.
+- [x] Hide names from the network with
+      [encrypted DNS](adblock.md#encrypted-dns).
+- [ ] Hide them from the resolver too (Quad9 or Mullvad by default). Only Tor
+      does.
+- [ ] Pad queries (RFC 8467). Their sizes hint at the names.
+- [ ] A TLS fingerprint like a browser's. It is rustls'.
+
+### [Slovak eID](tokens.md#the-slovak-eid)
+
+The eID klient runs in a machine, for slovensko.sk.
+
+- [ ] Set up D.Signer, which is in the same download.
+- [ ] Sign in with a real card through a machine.
+- [ ] [Sign in to the computer](tokens.md#signing-in-with-the-eid) with a real
+      card.
+- [ ] A row for eID sign-in in Settings. `losos-eid-signin` sets it up.
+
+### [The Agent](agent.md)
+
+- [ ] Carry Claude Code, which is unfree in nixpkgs, and the Rust toolchain for
+      previews. You install `claude` and `cargo` first.
+- [ ] Follow changes on the host in the folder you picked. The Agent works on a
+      copy until you pick the folder again.
+- [ ] Nix in the machine. `nix_build` fails there.
+- [ ] Open the Agent's files on the desktop, such as an artifact. Only web links
+      do.
+- [ ] Draw on the card.
+- [ ] Show that the machine runs, and stop it. Today you close the Agent and
+      wait ten minutes.
+
+### File content search
+
+- [x] Read plain text, PDFs, OpenDocument and Office Open XML.
+- [ ] Read text in pictures and scanned PDFs, which needs OCR. They are found by
+      name only.
+- [ ] Read the old `.doc`, `.xls` and `.ppt`.
+- [ ] Read past the first MiB of a file's text.
+
+Hidden files and what `.gitignore` excludes are left out on purpose, unless
+Settings names their folder.
+
+### [Router](router.md)
+
+- [ ] Open a document in a real Word.
+- [ ] Hand a file to an app of Android, iOS or Apple's other systems.
+- [x] Watch a document until its app ends, in Ubuntu and Fedora.
+- [ ] The same in Windows outside your home, in macOS and in PureDarwin. Those
+      systems don't tell when an app ends, so it is watched until you sign out.
+
+### [Discs and archives](packages.md#discs-and-archives)
+
+- [x] Hand a disc with an installer to a stand-in for Windows.
+- [ ] Install from a real disc, such as Office's.
+- [ ] Open a disc file without an installer, such as one with pictures.
+
+### [Windows app support](windows-apps.md)
+
+- [x] Set up Windows with KVM, to the point where `windows-app-server` answers
+      from inside dockur's Windows, in `windows-install.yml`. That installs
+      Microsoft's 90-day evaluation edition.
+- [x] Open Windows' apps, on GitHub's own Windows
+      ([the trial](guest-app-trial.md)).
+- [ ] Set up Windows on a real PC.
+- [ ] Encode H.264 on the card. The processor does it on every PC.
+- [ ] USB passthrough.
+- [ ] The pointer's shape. It is always the arrow.
+- [ ] Pictures and files on the clipboard. Only text crosses.
+- [ ] Menus in the global menu for apps that draw their own (browsers, Office,
+      Store apps).
+- [ ] Activate Windows. It runs as it does before a product key is entered.
+
+### [Windows apps on the graphics card](windows-graphics.md)
+
+- [x] Draw with Mesa's software driver in place of a card.
+- [ ] Draw with a real card.
+- [ ] Apps from the Store. They draw on the processor.
+- [ ] A PC with NVIDIA's own driver. Everything draws on the processor there.
+
+### [App windows](app-windows.md)
+
+- [x] Run on GitHub's Macs, from scripts and from LosOS in a VM on them.
+- [ ] Hand pictures to the compositor as GPU buffers. They go through shared
+      memory.
+- [ ] The pointer's shape. It is always the arrow.
+- [ ] Pictures and files on the clipboard. Only text crosses.
+- [ ] Drag and drop between the guest and this desktop.
+- [ ] The guest's sound.
+- [ ] Open a Mac package that was downloaded in another machine. Only this
+      desktop hands packages to macOS.
+
+### [macOS app support](macos-apps.md)
+
+- [ ] Set up macOS. The project tests macOS only on Apple hardware, because
+      Apple's licence allows it nowhere else, and CI's Macs run macOS already.
+- [ ] Install a prebuilt app server. The installer inside macOS builds it with
+      Rust and Apple's command line tools.
+- [ ] Draw on the graphics card. That waits for a release of dockur/macos with
+      Reims vGPU.
+
+### [PureDarwin](macos-apps.md#puredarwin)
+
+- [x] Run it emulated, with a software driver in place of a card.
+- [ ] Run it with KVM.
+- [ ] Run it on a real card.
+- [ ] Hand its apps' pictures over without shared memory.
+- [ ] Sound. It plays only while PureDarwin's own screen is open.
+- [ ] End an app that has closed its last window. It goes on unseen, as a Mac
+      keeps it running.
+- [ ] Follow its releases by itself. A new one needs a new version and checksum
+      in `nixos/pkgs/puredarwin.nix`, and its kernel extension checked against
+      it.
+
+### [iOS and Apple's other systems](apple-systems.md)
+
+The project doesn't start them on hardware that Apple didn't make. Its tests
+download and unpack iOS and watchOS, and run a program of our own the same way.
+
+- [x] Download and unpack iOS, iPadOS, watchOS, tvOS and HomeView.
+- [ ] Download and unpack macOS for Apple silicon.
+- [ ] Start one of the systems. iDroid calls its macOS experimental.
+- [ ] Draw Metal. The graphics host for tvOS, HomeView and macOS has only
+      started with lavapipe, for a program that draws without Metal.
+- [ ] Sound, the camera and the battery's level.
+- [ ] Files and the clipboard between it and this desktop.
+- [ ] Apps in windows of their own.
+- [ ] Follow Apple's releases by itself. A new one needs new addresses and sizes
+      in `src/apple-systems/src/firmware.rs`.
+
+### [Ubuntu and Fedora](linux-apps.md)
+
+- [x] Set both up with KVM and open apps in them, in the
+      [weekly trial](linux-app-trial.md).
+- [ ] Draw on a graphics card.
+- [ ] An app's notifications, its tray icon and the links it opens. They stay in
+      the machine.
+- [ ] Your language. Apps are in English until you install yours there.
+- [ ] The camera.
+- [ ] AppImages and Snap packages from Files.
+- [ ] Ubuntu's and Fedora's apps in the Store.
+
+### [arm64 macOS](macos-arm64.md)
+
+- [ ] Build `qemu-vmapple` and Reims for the image. Stock QEMU has no `vmapple`
+      machine.
+- [ ] Boot macOS on the old port.
+- [ ] Start it from derisk.
+
+### [Android app support](android-apps.md)
+
+- [x] Boot its Pixel and open an app's display in CI with KVM, drawing with
+      Mesa's llvmpipe.
+- [ ] Draw with a real GPU. Vulkan through gfxstream is only on with one
+      ([The GPU](android-apps.md#the-gpu)).
+- [ ] Google Play without signing in to a Google account on the Pixel first.
+- [ ] The camera.
+- [ ] USB passthrough.
+- [ ] A label's colour on its windows. They come from scrcpy on the desktop, not
+      from a machine.
+
+### [Focus mode](focus-mode.md)
+
+- [x] Pause background work.
+- [ ] Hide the desktop's bar and dock when a program asks for the full screen.
+
+### [Desktop reports](reporting.md)
+
+- [x] Report a window that misses the ping a click or key sends.
+- [ ] Notice a hung window that nobody touches.
+- [x] Report an action in Settings that never finished: Bluetooth pairing, a
+      backup and a factory reset request.
+- [ ] Report other actions, and those of other apps.
+- [ ] Report when derisk itself crashes.
+
+### derisk's portal
+
+- [x] Share a window alone. Nothing that covers it is shared.
+- [ ] Share the screen without a copy in shared memory. The compositor hands out
+      GPU buffers only when a card draws the desktop, and the processor does.
+- [x] Pick a colour or an area in a derisk session. Done in an installed OS, and
+      the `portal-picker` test picks an area.
+- [ ] Pick from the live screen. The pickers show a frozen screenshot.
+- [ ] Popup grabs, which the compositor ignores
+      ([What is missing](derisk.md#what-is-missing)).
+- [ ] Set the lock screen's picture from an app in a derisk session. It was tried
+      under X11.
