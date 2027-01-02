@@ -123,6 +123,12 @@ These programs carry root or one of its capabilities whoever starts them:
 `qemu-bridge-helper` run as root, and `newuidmap`, `newgidmap`, `gamemoded` and
 `gnome-keyring-daemon` have a capability each.
 
+All of them start through NixOS's wrapper, which first removes the environment
+variables that could change what such a program does. One is `OUTPUT_CHARSET`,
+with which glibc before 2.45 let whoever started the program become root
+(CVE-2026-136270). `checks.setuid-environment` fails when a wrapper passes it
+on.
+
 ## Adding something that needs root
 
 1. If starting a unit can do it, write a unit that takes at most an instance
