@@ -54,9 +54,10 @@ case $platform in
   *) echo "there is no platform $platform" >&2; exit 2 ;;
 esac
 
-# Only today's first run for a platform counts, however it was started.
+# Only today's first run for a platform counts, however it was started. Runs
+# wait for hours together, and a later one must not stop the first.
 runs=$(gh api "repos/$GH_REPO/actions/workflows/app-fixes.yml/runs?created=$(date -u +%F)&per_page=100" |
-  jq --arg title "app-fixes $platform" '[.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber)
+  jq --arg title "app-fixes $platform" '[.workflow_runs[] | select(.id < (env.GITHUB_RUN_ID | tonumber)
     and .display_title == $title and .conclusion != "skipped")] | length')
 [ "$runs" -eq 0 ] || skip "it ran today already"
 if [ "$platform" = jit ]; then
