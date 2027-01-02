@@ -55,7 +55,7 @@ with subtest("with nothing plugged in, sys-usb stops and sys-usb-online does not
     assert controller_driver(on) == "vfio-pci", controller_driver(on)
 
 with subtest("sys-usb-online comes back by itself, and a device in it too"):
-    plug("usb-serial", controller="on", chardev="line")
+    plug("usb-serial", controller="on", chardev="line", **{"always-plugged": "on"})
     wait(adapters, "the adapter plugged in again")
     crash(online)
     wait(adapters, "the adapter after sys-usb-online came back")
