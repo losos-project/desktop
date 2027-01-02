@@ -60,7 +60,7 @@ let
   inherit (config.environment) etc;
   encryptedDns = etc ? "losos-adblock/encrypted-dns";
 
-  netdConfig = import ./network-machine-netd.nix { inherit pkgs hostShare; };
+  netdConfig = import ./network-machine-netd.nix { inherit lib pkgs hostShare; };
 in
 {
   imports = [
