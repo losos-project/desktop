@@ -10,6 +10,7 @@
     ./limine.nix
     ./limine-release.nix
     ./uki.nix
+    ./uki-sbat.nix
     ./uki-files.nix
     ./secure-boot.nix
     ./bios.nix

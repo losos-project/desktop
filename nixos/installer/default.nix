@@ -29,6 +29,8 @@
     # The installed system's boot screen, which reads "LosOS Desktop
     # installer is starting" here.
     ../modules/splash.nix
+    # Its generation, so that an old stick can be refused later.
+    ../modules/uki-sbat.nix
     ../modules/branding.nix
     # NVIDIA open and the rest of losos-hardware's rules, as on the
     # installed system (docs/drivers.md).
