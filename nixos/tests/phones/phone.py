@@ -68,7 +68,7 @@ def tls(server):
 
 def send_file(link):
     """Offers a file, and gives it to whoever fetches it."""
-    with socket.create_server(("", FILE_PORT)) as door:
+    with socket.create_server(("", FILE_PORT), family=socket.AF_INET6, dualstack_ipv6=True) as door:
         offer = {"payloadSize": len(FILE), "payloadTransferInfo": {"port": FILE_PORT}}
         link.sendall(packet("kdeconnect.share.request", {"filename": "hello.txt"}, **offer))
         caller, _ = door.accept()
@@ -117,7 +117,9 @@ def main():
         os.mkfifo(DO)
     links = []
     threading.Thread(target=obey, args=(links,), daemon=True).start()
-    with socket.create_server(("", PORT)) as door:
+    # The computer may have found no address but an IPv6 one yet.
+    both = {"family": socket.AF_INET6, "dualstack_ipv6": True}
+    with socket.create_server(("", PORT), **both) as door:
         while True:
             caller, _ = door.accept()
             hello = caller.makefile("rb", buffering=0).readline()
