@@ -3,33 +3,48 @@
 #
 #   tools/history-scrub/push REPOSITORY.git MOVED
 #
-# First every commit that a branch leaves gets a ref of its own,
-# refs/kept/COMMIT. Cargo.lock and flake.lock name such commits, and so do
-# pictures in pull requests; GitHub may drop a commit that no ref holds.
+# Five branches at a time, in the order of MOVED, as desktop's settings allow
+# no more in one push. First every commit that a branch leaves gets a ref of
+# its own, refs/kept/COMMIT. Cargo.lock and flake.lock name such commits, and
+# so do pictures in pull requests; GitHub may drop a commit that no ref holds.
+# One that shows an address its owner keeps private is not kept, as GitHub
+# refuses that (GH007).
 #
-# Then the branches that were written again move at once, each only from where
-# it was when it was read, so no commit is lost that came in meanwhile. Where
-# that is refused, each moves by itself. That is safe too: a commit is always
-# written again in the same way, so the next attempt fits what moved.
-#
-# The old branches go last.
+# Then the branches move, and the old ones go last. Each five move at once or
+# not at all, and only from where they were when they were read, so no commit is
+# lost that came in meanwhile. What did not move does so in the next attempt: a
+# commit is always written again in the same way, so it fits what did.
 set -euo pipefail
 
-declare -A kept=()
-leases=() moves=() old_ones=()
+repository=$1
+said=$(mktemp)
+trap 'rm -f "$said"' EXIT
+keep() {
+  if git -C "$repository" push --quiet origin "$@" 2> "$said"; then return; fi
+  if [ $# -gt 1 ]; then
+    for ref in "$@"; do keep "$ref"; done
+  elif grep -q GH007 "$said"; then
+    echo "::notice::${GH_REPO:-origin}: ${1%%:*} is not kept, as it shows a private address."
+  else
+    cat "$said" >&2
+    exit 1
+  fi
+}
+
+there=$(git -C "$repository" ls-remote origin 'refs/kept/*')
+kept=() leases=() moves=() old_ones=()
 while read -r old new ref; do
-  kept[$old]=$old:refs/kept/$old
+  if ! [[ $there$'\n'${kept[*]:-} == *"refs/kept/$old"* ]]; then kept+=("$old:refs/kept/$old"); fi
   leases+=("--force-with-lease=$ref:$old")
   if [ "${new//0/}" ]; then moves+=("$new:$ref"); else old_ones+=(":$ref"); fi
 done < "$2"
-if [ "${#kept[@]}" -gt 0 ]; then git -C "$1" push --quiet origin "${kept[@]}"; fi
 
-said=$(mktemp)
-trap 'rm -f "$said"' EXIT
-if [ "${#moves[@]}" -gt 0 ] && ! git -C "$1" push --quiet --atomic "${leases[@]}" origin "${moves[@]}" 2> "$said"; then
-  cat "$said" >&2
-  if grep -q 'stale info' "$said"; then exit 1; fi
-  echo "::notice::${GH_REPO:-It} refused to move the branches at once, so each moves by itself."
-  git -C "$1" push --quiet "${leases[@]}" origin "${moves[@]}"
-fi
-if [ "${#old_ones[@]}" -gt 0 ]; then git -C "$1" push --quiet "${leases[@]}" origin "${old_ones[@]}"; fi
+for ((at = 0; at < ${#kept[@]}; at += 5)); do keep "${kept[@]:at:5}"; done
+failed=0
+for ((at = 0; at < ${#moves[@]}; at += 5)); do
+  git -C "$repository" push --quiet --atomic "${leases[@]}" origin "${moves[@]:at:5}" || failed=1
+done
+for ((at = 0; at < ${#old_ones[@]}; at += 5)); do
+  git -C "$repository" push --quiet --atomic "${leases[@]}" origin "${old_ones[@]:at:5}" || failed=1
+done
+exit "$failed"
