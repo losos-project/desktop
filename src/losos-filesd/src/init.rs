@@ -25,7 +25,14 @@ pub fn power_off() -> ! {
 /// it, and a daemon that exits is started again after what it left is gone.
 pub fn init(config: &str) -> Result<()> {
     let exe = std::env::current_exe().into_diagnostic()?;
+    let mut pause = Duration::ZERO;
     loop {
+        // In the background, until the next round ends it with the rest.
+        if !run("acpid", &["-l", "/dev/console"]) {
+            warn!("nothing hears the power button");
+        }
+        std::thread::sleep(pause);
+        pause = Duration::from_secs(2);
         let daemon = Command::new(&exe)
             .args(["daemon", config])
             .spawn()
@@ -54,6 +61,5 @@ pub fn init(config: &str) -> Result<()> {
         if let Err(e) = Command::new("mdev").arg("-d").status() {
             warn!(error = %e, "cannot start mdev");
         }
-        std::thread::sleep(Duration::from_secs(2));
     }
 }

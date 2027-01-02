@@ -54,7 +54,10 @@ let
   guest =
     { name, config, ... }:
     {
-      imports = [ ./busybox-guest-options.nix ];
+      imports = [
+        ./busybox-guest-options.nix
+        (import ./busybox-power-button.nix { inherit pkgs; })
+      ];
 
       config.build =
         let
