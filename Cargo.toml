@@ -41,6 +41,8 @@ members = [
     "src/losos-app-machine",
     "src/losos-app-support",
     "src/losos-asking",
+    "src/losos-attestation",
+    "src/losos-attestation-check",
     "src/losos-avahi",
     "src/losos-backup",
     "src/losos-boxes",

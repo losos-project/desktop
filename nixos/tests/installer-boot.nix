@@ -12,11 +12,12 @@ let
   releaseDisk = import ./release-disk.nix {
     inherit (desktop) pkgs;
     inherit (desktop.config.system.build) updateImages;
+    inherit (desktop.pkgs) losos-attestation-check;
   };
   # It trusts the keys the release disk is signed with, in place of LosOS's.
   installerSystem = import ./installer-medium.nix {
     inherit self;
-    losos = { inherit (releaseDisk) pubring releaseSigned; };
+    losos = { inherit (releaseDisk) pubring releaseSigned releaseAttested; };
   };
   installerIso = installerSystem.config.system.build.isoImage;
 

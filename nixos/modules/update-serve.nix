@@ -12,10 +12,16 @@ let
   # Sets `index` to the newest signed release's.
   newest = import ./update-newest.nix { inherit lib; } cfg;
 
+  # GitHub's word that the release is this repository's, asked for last: the
+  # signatures need no further connection.
+  attested = lib.optionalString (
+    cfg.releaseAttested != null
+  ) ''${lib.getExe cfg.releaseAttested} /tmp/manifest || answer "502 Bad Gateway"'';
+
   # The manifest is what every other file is checked against, so it is handed
-  # on only when the release key signed it, and as the bytes that were
-  # checked. A release that is not signed is refused like one that is not
-  # there; the reason goes to the journal.
+  # on only when the release key signed it and GitHub attested it, and as the
+  # bytes that were checked. A release that fails either is refused like one
+  # that is not there; the reason goes to the journal.
   manifest = ''
     if [ "$name" = SHA256SUMS ]; then
       # One URL, whatever the index says: curl gives --output to the first
@@ -33,6 +39,7 @@ let
       fi
       fetch /tmp/signature
       ${lib.getExe cfg.releaseSigned} /tmp/manifest /tmp/signature || answer "502 Bad Gateway"
+      ${attested}
       printf 'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' \
         "$(stat --format=%s /tmp/manifest)"
       cat /tmp/manifest

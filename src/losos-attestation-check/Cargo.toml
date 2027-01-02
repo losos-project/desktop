@@ -1,0 +1,15 @@
+[package]
+name = "losos-attestation-check"
+version = "0.1.0"
+edition = "2024"
+description = "Says whether GitHub attested a release's manifest (docs/releases.md)"
+
+[package.metadata.losos]
+std = "it reads files and its command line"
+
+[dependencies]
+losos-attestation = { path = "../losos-attestation" }
+miette = { version = "7.6.0", features = ["fancy"] }
+
+[lints]
+workspace = true

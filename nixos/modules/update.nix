@@ -115,6 +115,7 @@ in
     inherit (cfg) channel channels;
     index = lib.mkIf local cfg.update.index;
     releaseSigned = lib.mkIf local cfg.update.releaseSigned;
+    releaseAttested = lib.mkIf local cfg.update.releaseAttested;
     list = lib.mkIf (local && cfg.release.repository != null) cfg.update.list;
     downloads = "https://github.com/${toString cfg.release.repository}/releases/download/{channel}-";
   };

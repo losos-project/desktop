@@ -27,9 +27,12 @@ without it. Then it:
    `SHA256SUMS.gpg` against the update keys in `nixos/keys/`. An installer
    built with the [release key](provisioning/release-key/README.md) also
    refuses a release without that key's `SHA256SUMS.sig`, and no flag turns
-   that off.
+   that off. The same goes for
+   [GitHub's attestation](releases.md#what-a-pc-checks) of the release.
    `--release DIR` takes a release from a folder instead, such as a
-   `LOSOS-RELEASE` disk.
+   `LOSOS-RELEASE` disk. A PC without a network needs the release's
+   `attestation.json` there too, as
+   [The installer](installer.md#installing-without-a-network) explains.
 3. Asks how much space LosOS gets, 64 GB unless the user types another
    number. The minimum is what first boot needs: the boot partition, two
    `/usr` slots, root's and `/home`'s minimums from `disk.nix`, and swap the

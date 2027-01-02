@@ -91,6 +91,17 @@ As in the pm tree, a key belongs to whoever owns the machine.
       programs under the signed kernel. The fix is a dm-verity hash of the
       squashfs on the UKI's command line, as `/usr` has.
 
+### [Attestations](releases.md#attestations)
+
+- [x] Refuse a release that GitHub has not attested, on an installed system and
+      in both installers.
+- [ ] A release with LosOS's own attestation of each file. The step that makes
+      it is in `ci.yml`, and no release has come out of it yet.
+- [ ] Check LosOS's own attestation on the PC as well. It would refuse a file
+      that CI did not build, even when it was released here. Its certificates
+      and its log are the public Sigstore's, which `src/losos-attestation` does
+      not read, and a release without one could then not go out.
+
 ### [Older releases](releases.md#knowing-that-a-release-is-the-newest)
 
 - [x] Say in the top bar that a PC runs an older version than before, or hasn't

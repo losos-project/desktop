@@ -5,6 +5,11 @@
         "why": "addresses an agent's container must not reach"
       }
     },
+    "website/github-certificates.js": {
+      "hardcoded-address": {
+        "why": "GitHub publishes its certificates at this one address, which gh has built in too"
+      }
+    },
     "website/src/lander/palette.js": {
       "fixed-color": {
         "why": "the landing page's palette is defined here"

@@ -71,8 +71,8 @@ impl ReleaseKey<'_> {
         Ok(())
     }
 
-    /// The same check on the release an index lists, before the disk is erased:
-    /// only the manifest and the signature are fetched.
+    /// The same check on the release an index lists, before the disk is erased.
+    /// Returns the two files it fetched, or `None` on an ISO without a key.
     ///
     /// # Errors
     /// As [`Self::check`] fails, or when either file cannot be fetched.
@@ -81,9 +81,9 @@ impl ReleaseKey<'_> {
         files: &BTreeMap<String, File>,
         work: &Path,
         events: &Sender<Event>,
-    ) -> Result<(), String> {
+    ) -> Result<Option<BTreeMap<String, Staged>>, String> {
         if !self.carried() {
-            return Ok(());
+            return Ok(None);
         }
         let mut signed = BTreeMap::new();
         for name in [MANIFEST, SIGNATURE] {
@@ -94,11 +94,9 @@ impl ReleaseKey<'_> {
         let dir = work.join("offered");
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        self.check(
-            &mut stage::fetch(&signed, &dir, work, events)?,
-            work,
-            events,
-        )
+        let mut files = stage::fetch(&signed, &dir, work, events)?;
+        self.check(&mut files, work, events)?;
+        Ok(Some(files))
     }
 
     /// Whether this ISO carries a key. A program that is there and cannot be

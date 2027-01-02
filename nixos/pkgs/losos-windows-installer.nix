@@ -21,6 +21,7 @@
   updateIndex ? null,
   pubring ? null,
   releaseKeys ? null,
+  attestation ? null,
   imageId ? null,
   arch ? null,
   usrSize ? null,
@@ -64,6 +65,7 @@ rustPlatform.buildRustPackage (
   // set "LOSOS_UPDATE_INDEX" updateIndex
   // set "LOSOS_PUBRING" pubring
   // set "LOSOS_RELEASE_KEYS" releaseKeys
+  // set "LOSOS_ATTESTATION" attestation
   // set "LOSOS_IMAGE_ID" imageId
   // set "LOSOS_ARCH" arch
   // set "LOSOS_USR_SIZE" usrSize

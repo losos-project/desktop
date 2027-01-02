@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::mpsc::Sender;
 
 use super::{Event, Plan, command};
+use crate::attestation::Attestation;
 use crate::github;
 use crate::signature::ReleaseKey;
 use crate::stage::Staged;
@@ -89,8 +90,8 @@ pub(super) fn sysupdate(plan: &Plan, events: &Sender<Event>) -> Result<(), Strin
 
 /// Runs sysupdate against `files` served from [`github::Mirror`] in place of
 /// the channel at `url`: a download, so sysupdate checks the GPG signature
-/// and every hash on the bytes it writes. The release key's signature is
-/// checked here first, which sysupdate cannot do.
+/// and every hash on the bytes it writes. The release key's signature and
+/// GitHub's attestation are checked here first, which sysupdate cannot do.
 pub(super) fn from_mirror(
     plan: &Plan,
     disk: &str,
@@ -99,6 +100,7 @@ pub(super) fn from_mirror(
     events: &Sender<Event>,
 ) -> Result<(), String> {
     ReleaseKey::on_this_iso().check(&mut files, &plan.work, events)?;
+    Attestation::on_this_iso().check(&files, events)?;
     let mirror =
         github::Mirror::new(files).map_err(|e| format!("serving the release to sysupdate: {e}"))?;
     let local = mirror.url().map_err(|e| format!("{e}"))?;

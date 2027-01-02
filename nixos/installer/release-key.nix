@@ -1,10 +1,18 @@
-# The release key's check on the installer ISO (modules/release-key.nix), at
-# the path losos-installer looks for it (src/losos-installer/src/signature.rs).
-# Without a key there is no program, and the GPG signature is checked alone.
+# The checks of a release that sysupdate cannot make, on the installer ISO, at
+# the paths losos-installer looks for them: the release key's signature
+# (modules/release-key.nix, src/losos-installer/src/signature.rs) and GitHub's
+# attestation (modules/release-attestation.nix, attestation.rs there). Without
+# a key, or a repository whose releases are attested, there is no program, and
+# that check is left out.
 { lib, losos, ... }:
 
 {
-  environment.etc = lib.mkIf (losos.releaseSigned != null) {
-    "losos/release-signed".source = lib.getExe losos.releaseSigned;
+  environment.etc = {
+    "losos/release-signed" = lib.mkIf (losos.releaseSigned != null) {
+      source = lib.getExe losos.releaseSigned;
+    };
+    "losos/release-attested" = lib.mkIf (losos.releaseAttested != null) {
+      source = lib.getExe losos.releaseAttested;
+    };
   };
 }

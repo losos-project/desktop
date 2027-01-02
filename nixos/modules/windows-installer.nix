@@ -36,6 +36,24 @@ in
             null
           else
             pkgs.concatText "release-keys.pem" cfg.update.releaseKeys;
+        # What GitHub's attestation is checked against, where the OS checks it.
+        attestation =
+          if config.services.losos-update-source.releaseAttested == null then
+            null
+          else
+            pkgs.writeText "release-attestation.json" (
+              builtins.toJSON {
+                inherit (cfg.release.attestation)
+                  addresses
+                  signer
+                  kind
+                  manifest
+                  ;
+                repository = cfg.release.attestation.repositoryId;
+                roots = builtins.readFile cfg.release.attestation.roots;
+                certificates = builtins.readFile cfg.release.attestation.certificates;
+              }
+            );
         imageId = config.system.image.id;
         arch = cfg.arch.name;
         inherit (cfg) usrSize;

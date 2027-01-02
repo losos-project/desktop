@@ -1,0 +1,19 @@
+[package]
+name = "losos-attestation"
+version = "0.1.0"
+edition = "2024"
+description = "Checks GitHub's attestation of a release against one pinned root certificate"
+
+[dependencies]
+base64 = { version = "0.22.1", default-features = false, features = ["alloc"] }
+# The timestamp is a CMS message, and a certificate's names are X.509's.
+cms = { version = "0.2.3", default-features = false, features = ["alloc"] }
+serde = { version = "1.0.229", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1.0.151", default-features = false, features = ["alloc"] }
+sha2 = { version = "0.11.0", default-features = false }
+rustls-pki-types = { version = "1.14.0", default-features = false, features = ["alloc"] }
+# Certificate chains and signatures, as rustls checks a server's.
+webpki = { package = "rustls-webpki", version = "0.103.13", default-features = false, features = ["alloc", "ring"] }
+
+[lints]
+workspace = true

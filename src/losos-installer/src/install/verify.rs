@@ -5,10 +5,16 @@ use std::path::Path;
 use std::sync::mpsc::Sender;
 
 use super::{Event, command};
+use crate::attestation::Attestation;
 use crate::signature::SIGNATURE;
 
-/// The manifest and its signatures, which it does not list itself.
-pub(super) const MANIFEST: [&str; 3] = ["SHA256SUMS", "SHA256SUMS.gpg", SIGNATURE];
+/// The manifest and what vouches for it, which it does not list itself.
+pub(super) const MANIFEST: [&str; 4] = [
+    "SHA256SUMS",
+    "SHA256SUMS.gpg",
+    SIGNATURE,
+    Attestation::file_name(),
+];
 
 /// Where the release signing key is, as sysupdate itself reads it.
 pub(super) const PUBRING: &str = "/etc/systemd/import-pubring.pgp";

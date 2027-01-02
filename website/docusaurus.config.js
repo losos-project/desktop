@@ -89,6 +89,8 @@ module.exports = {
     // Each channel's newest release, as the index losos-update-source reads
     // (release-index.js says why it is here).
     require('./release-index.js'),
+    // GitHub's attestations of those (release-attestation.js).
+    require('./release-attestation.js'),
     // The LosOS Flatpak remote (flatpak-index.js).
     require('./flatpak-index.js'),
     // derisk's own apps, to try in the page.

@@ -1,5 +1,9 @@
 {
-  "why": {},
+  "why": {
+    "cargo:cms": "A release's attestation carries its time as a CMS message, and CMS names its signer's fields. It brings the X.509 types that the certificates' names are read with.",
+    "cargo:rustls-pki-types": "rustls-webpki's own types for certificates and times, which it does not export again.",
+    "cargo:rustls-webpki": "Checks the certificate chain and the signatures of a release's attestation. reqwest already brings it."
+  },
   "exclude": [],
   "baseline": {
     "bun:@docusaurus/core": {

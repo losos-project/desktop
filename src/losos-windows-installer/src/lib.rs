@@ -1,6 +1,7 @@
 //! LosOS's installer for a machine that runs Windows: it shrinks the
 //! Windows partition and installs LosOS beside it, so both boot.
 //! docs/windows-installer.md is the whole story; main.rs is the program.
+pub mod attestation;
 pub mod disk;
 pub mod efi;
 pub mod fat;

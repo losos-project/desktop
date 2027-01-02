@@ -114,9 +114,10 @@ each version as `images:<channel>-<version>-<arch>` and moves
 prefers the ISO's exact version and falls back to the current channel artifact
 when that version is not published (as with branch builds). It checks the
 [release key's](provisioning/release-key/README.md) signature on the artifact
-once it is pulled, which is after the disk is partitioned. The OCI artifact
-contains both the individual release layers used by the update proxy and an
-`initial-update.tar.xz` layer for a fresh installation.
+and GitHub's attestation once it is pulled, which is after the disk is
+partitioned. The OCI artifact contains both the individual release layers used
+by the update proxy and an `initial-update.tar.xz` layer for a fresh
+installation.
 
 The initial archive carries the architecture-specific `SHA256SUMS` and
 `SHA256SUMS.gpg`, plus only the files selected by the sysupdate transfer
@@ -271,7 +272,15 @@ with it: `SHA256SUMS` against the signing key with `gpg`, as `systemd-pull`
 does, then every file against its line there, refusing any file not listed. An
 ISO that carries the release key also checks that key's signature, which
 sysupdate cannot: before it erases anything, and again on the files it hands
-sysupdate. The release disk is for a VM on a network that re-signs TLS with
+sysupdate. [GitHub's attestation](releases.md#what-a-pc-checks) is asked for at
+the same two moments. Without a network it has to be on the disk as
+`attestation.json`, or the release is refused:
+
+```bash
+curl --output attestation.json "https://losos-project.github.io/desktop/updates/attestations/$(sha256sum SHA256SUMS | cut -d ' ' -f 1).json"
+```
+
+The release disk is for a VM on a network that re-signs TLS with
 its own authority, where the channel's certificate never verifies. With the
 disk attached, the installer does not need the network at all. The backend's
 `hello` names the disk as `release`, and derisk then skips its Network page.
