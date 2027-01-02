@@ -17,7 +17,13 @@
 { pkgs }:
 
 let
-  inherit (import ./relocate.nix { inherit pkgs; }) relocate;
+  inherit
+    (import ./relocate.nix {
+      inherit pkgs;
+      inherit (pkgs.callPackage ../glibc-fixed.nix { glibcs = [ pkgs.glibc ]; }) inPlace;
+    })
+    relocate
+    ;
 
   malloc = pkgs.callPackage ./hardened-malloc.nix { };
   noJit = pkgs.callPackage ./no-jit.nix { };

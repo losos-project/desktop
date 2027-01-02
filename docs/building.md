@@ -204,9 +204,11 @@ A new glibc in nixpkgs rebuilds every package, so a fix waits weeks in nixpkgs'
 - Once the channel has the same patch level or a newer one, nothing is replaced.
 
 The machines that run from the computer's store have the fixed glibc too, and so
-do the machine templates. Not covered are the initrd, the installer ISO, and
-Flatpak runtimes, which have their own glibc. derisk started from its
-[Flatpak](derisk-from-flatpak.md) uses that one as well.
+do the machine templates. [derisk's Flatpaks](flatpak-remote.md#derisk) bring a
+glibc of their own, and so do QEMU and its helpers in the hardened runtimes. They
+take the same one when they are built: derisk's repository has a copy of
+`glibc-fixed.nix` and `tools/update-glibc`. Not covered are the initrd, the
+installer ISO, and the glibc that Flathub's runtimes come with.
 
 `tools/update-glibc` moves the patch to the newest one in `staging`. It runs
 every Monday with [the other pins](trust.md#keeping-the-pins-current). When a

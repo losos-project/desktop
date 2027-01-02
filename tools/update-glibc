@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Move nixos/pkgs/glibc-fixed.nix to the glibc that nixpkgs' `staging` branch
-# has, weeks before a release channel does (docs/building.md, "glibc fixes
-# before nixpkgs"). tools/update-packages runs this every Monday; run it by
-# hand when a flaw cannot wait.
+# Move glibc-fixed.nix to the glibc that nixpkgs' `staging` branch has, weeks
+# before a release channel does (losos-project/desktop's docs/building.md,
+# "glibc fixes before nixpkgs"). The `lockfiles` workflow runs this every
+# Monday; run it by hand when a flaw cannot wait. desktop and derisk have the
+# same copy of both files.
 #
 #   tools/update-glibc > change.md
 #
@@ -12,7 +13,7 @@ set -euo pipefail
 [ $# = 0 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
 cd "$(git rev-parse --show-toplevel)"
 
-file=nixos/pkgs/glibc-fixed.nix
+file=$(git ls-files '*/glibc-fixed.nix')
 pinned() { sed -n "s/^  $1 = \"\(.*\)\";\$/\1/p" "$file"; }
 stays() {
   echo "$1; glibc's fixes stay at $(pinned level)" >&2
