@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Publish the files in pulled/ as the GitHub release $TAG, for publish.yml.
+#
+# SHA256SUMS goes up as SHA256SUMS-x86_64 with its signature, the name the
+# installers and installed systems look for; the signature covers the bytes,
+# not the name. GitHub rejects an asset of 2 GiB or more, and /usr and the
+# disk image are already past it, so such a file goes up in 2000 MiB parts
+# named <file>.part-00 on, which `cat` joins back into the file its line of
+# SHA256SUMS names.
+set -e
+
+# A tag is published once. A re-run of this commit and cadence
+# finds its release there and stops; only a draft, which an upload
+# that died half-way leaves behind and which is not yet immutable,
+# is replaced.
+if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
+  if [ "$draft" != true ]; then
+    echo "::notice::$TAG is already published, and a release is never edited."
+    exit 0
+  fi
+  gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+fi
+shopt -s nullglob
+mkdir assets
+mv pulled/SHA256SUMS assets/SHA256SUMS-x86_64
+mv pulled/SHA256SUMS.gpg assets/SHA256SUMS-x86_64.gpg
+key_check=""
+if [ -f pulled/SHA256SUMS.sig ]; then
+  mv pulled/SHA256SUMS.sig assets/SHA256SUMS-x86_64.sig
+  key_check=" \`SHA256SUMS-x86_64.sig\` signs it with the [release key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/nixos/keys) as well: \`openssl pkeyutl -verify -pubin -inkey release-signing.pem -rawin -in SHA256SUMS-x86_64 -sigfile SHA256SUMS-x86_64.sig\`."
+fi
+mv -t assets pulled/*
+limit=$((2 * 1024 * 1024 * 1024))
+for file in assets/*; do
+  if [ "$(stat -c %s "$file")" -ge "$limit" ]; then
+    split --bytes=2000MiB --numeric-suffixes --suffix-length=2 "$file" "$file.part-"
+    rm "$file"
+    parts=("$file".part-*)
+    echo "Split $(basename "$file") into ${#parts[@]} parts."
+  fi
+done
+ls -l assets
+if [ -n "$PROXY_URL" ]; then
+  fetched="fetch them from \`${PROXY_URL%/}/updates/$LOSOS_CHANNEL/x86_64/\`, which serves its newest release"
+else
+  fetched="fetch them from its newest release, which the documentation site lists"
+fi
+{
+  if [ "$LOSOS_CHANNEL" = nightly ]; then
+    cat <<NIGHTLY
+**Nightly build** of commit \`$GITHUB_SHA\`.
+
+Version \`$VERSION\` is that commit's time, $BUILT. Published $PROMOTED. This is a prerelease. A weekly, monthly or yearly release cut from it is this nightly promoted, and its title says so.
+NIGHTLY
+  else
+    cat <<PROMO
+**$LOSOS_CHANNEL release of nightly \`$NIGHTLY_TAG\`**, promoted $PROMOTED. Same commit as that nightly.
+PROMO
+    echo
+    if [ "$HAS_NIGHTLY" = true ]; then
+      echo "- **Source nightly:** [$NIGHTLY_TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$NIGHTLY_TAG)"
+    else
+      echo "- **Source nightly:** \`$NIGHTLY_TAG\` was never published on GitHub."
+    fi
+    cat <<PROMO
+- **Built:** $BUILT, from commit [\`$GITHUB_SHA\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA). Version \`$VERSION\` is that time. Tag \`$TAG\` uses the same stamp, so the date in the tag is the nightly's build, not this promotion.
+- **Rebuilt for this channel:** \`/usr\` and the UKI, from that commit, with $LOSOS_CHANNEL as the channel a system installed from this release follows. The packages are the nightly's.
+PROMO
+    echo
+    if [ "$LOSOS_CHANNEL" = yearly ]; then
+      echo "Marked as GitHub's latest release. A weekly or monthly is a full release and is not marked latest."
+    else
+      echo "A full release, not a prerelease, and not GitHub's latest. Only a yearly release is marked latest."
+    fi
+  fi
+  cat <<NOTES
+
+The files are for x86_64 PCs, version \`$VERSION\`.
+
+- **Install:** write \`*-installer.iso\` to a USB stick and boot it, or run the Windows installer on a PC that keeps Windows. Both install the newest $LOSOS_CHANNEL release over the network, which may be newer than this one.
+- **Update images:** the UKI (\`.efi\`) and the two halves of \`/usr\` (\`_usr-*.raw.xz\`) are what systemd-sysupdate installs. Systems installed from this release follow the $LOSOS_CHANNEL releases, until another cadence is picked in Settings, System, and $fetched; these are the same files, pinned to this version.
+- **Disk image:** \`*_x86_64.raw.xz\`. Unpack it and write it to a disk, or convert it for a VM with \`qemu-img convert -O qcow2\`.
+- **Files of 2 GiB or more** are split into \`.part-00\`, \`.part-01\` and on, because GitHub rejects larger assets. \`cat <file>.part-* > <file>\` joins one.
+- **Checking:** \`SHA256SUMS-x86_64\` lists the files and \`SHA256SUMS-x86_64.gpg\` signs it with the [update signing key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/nixos/keys/update-signing.asc). \`gpg --verify SHA256SUMS-x86_64.gpg SHA256SUMS-x86_64\`, then \`sha256sum --check --ignore-missing SHA256SUMS-x86_64\`.$key_check
+NOTES
+} > notes.md
+# gh creates the release as a draft, uploads every asset and only
+# then publishes it, so an immutable release is never published
+# with files still missing.
+# A nightly is a prerelease, which GitHub never shows as latest.
+# The others are full releases, and only a yearly one is the
+# repository's latest: gh would otherwise mark every weekly and
+# monthly latest as it came out.
+case $LOSOS_CHANNEL in
+  nightly) kind=(--prerelease) ;;
+  yearly) kind=(--latest) ;;
+  *) kind=(--latest=false) ;;
+esac
+# The runner's connection to the API can drop for a moment (a
+# nightly was lost to one "dial tcp ... i/o timeout"), and this
+# step comes hours into the run, so a failed attempt is tried
+# again. What it left behind decides how: a draft is deleted and
+# started over, and a published release means only the answer was
+# lost.
+for attempt in 1 2 3; do
+  if gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+    --title "$TITLE" "${kind[@]}" --notes-file notes.md \
+    assets/*; then
+    exit 0
+  fi
+  [ "$attempt" = 3 ] && break
+  echo "::warning::Publishing $TAG failed (attempt $attempt of 3); trying again in a minute."
+  sleep 60
+  if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
+    if [ "$draft" != true ]; then
+      echo "::notice::$TAG was published by the attempt that failed."
+      exit 0
+    fi
+    gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+  fi
+done
+echo "::error::Publishing $TAG failed three times. If GitHub answered 403, RELEASE_TOKEN is missing or has expired (docs/releases.md)."
+exit 1

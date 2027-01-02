@@ -1,0 +1,200 @@
+# Moves the channel's tag in GHCR and publishes ci.yml's run as its own GitHub
+# release, tagged `<cadence>-<YYYYMMDD>T<HHMM>` from the commit's time (the
+# version every file name carries, flake.nix). The prefix is the release's
+# cadence, which is how cadence.yml and the site's index
+# (website/release-index.js) tell the channels apart. A nightly is a
+# prerelease; a weekly, monthly or yearly release is a full one, and only a
+# yearly is marked GitHub's latest release.
+#
+# sysupdate keeps reading the channel tag through proxy/; the release is the
+# same artifacts for a person to download, pinned to the commit. Only a build
+# that finished, passed its flake check and started (`start`) reached GHCR, so
+# that is the gate. The other VM tests are not part of it (`vm-tests`).
+#
+# Each release is created once and never edited afterwards, which is what lets
+# the repository make releases immutable. That is also why there is no moving
+# `nightly` release any more: GitHub refuses to reuse the tag of a deleted
+# immutable release, so one could not be replaced.
+#
+# A weekly, monthly or yearly run's images were built for that cadence
+# (LOSOS_CHANNEL), so systems installed from it follow that cadence's releases
+# while those installed from a nightly keep following the nightlies.
+#
+# ci.yml calls this, one release at a time. The rule for the releases' tags
+# wants the commit to have an active deployment to `secure-boot`, and GitHub
+# ends a deployment as soon as another commit's succeeds. When each run
+# deployed before it waited for its turn here, the next run's deployment came
+# first: nightly-20270101T0651 was built, tested and signed, and then refused.
+# So the deployment and the release are two jobs of one turn.
+name: publish
+
+on:
+  workflow_call:
+    inputs:
+      cadence: { type: string, required: true, description: "The cadence to release for" }
+      title: { type: string, default: "", description: "The release's title. Empty names the cadence and version" }
+      image: { type: string, required: true, description: "The container image to run in" }
+
+permissions: {}
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+env:
+  LOSOS_CHANNEL: ${{ inputs.cadence }}
+
+jobs:
+  # Only says that this commit is the one being released.
+  deploy:
+    environment: secure-boot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "Releasing $GITHUB_SHA for $LOSOS_CHANNEL."
+        shell: bash
+
+  publish:
+    needs: [deploy]
+    # For RELEASE_TOKEN alone, which only main and the nightlies' tags may
+    # read. No deployment of its own: the newest one has to have ended well,
+    # and this one would still be running.
+    environment:
+      name: secure-boot
+      deployment: false
+    runs-on: ubuntu-24.04
+    container: ${{ inputs.image }}
+    timeout-minutes: 90
+    # actions: write starts docs.yml at the end, for the site's release index.
+    permissions:
+      actions: write
+      contents: write
+      packages: write
+    steps:
+      # First: it empties a folder that is not a checkout yet.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - run: nix profile add nixpkgs#oras nixpkgs#gh nixpkgs#jq
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with: { name: release-refs, path: refs }
+
+      - name: Pull the releases from GHCR
+        id: pulled
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          if ! [ -f refs/release-ref.txt ]; then
+            echo "any=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No release reached GHCR, so nothing is published."
+            exit 0
+          fi
+          printf '%s' "$GHCR_TOKEN" \
+            | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          tools/release-pull "$(cat refs/release-ref.txt)"
+          # The UKI's name is <id>_<version>_x86_64.efi.
+          versions=$(sed -En 's/^[0-9a-f]+  .*_([0-9]{8}\.[0-9]{6})_x86_64\.efi$/\1/p' \
+            pulled/SHA256SUMS | sort -u)
+          if [ "$(printf '%s\n' "$versions" | grep -c .)" != 1 ]; then
+            echo "::error::Expected one version in SHA256SUMS, found: ${versions:-none}"
+            exit 1
+          fi
+          # 20261010.175322 is tagged nightly-20261010T1753. A weekly of that
+          # commit is weekly-20261010T1753. The stamp stays the nightly's
+          # build: cadence.yml and the site index match on it, and the files
+          # are already named with it. A slower cadence is that nightly
+          # promoted, so its title says so. The date after "promoted" is the
+          # day this job publishes, and the version date stays the nightly's.
+          tag=$LOSOS_CHANNEL-${versions:0:8}T${versions:9:4}
+          nightly_tag=nightly-${versions:0:8}T${versions:9:4}
+          built=$(date -u -d "${versions:0:8} ${versions:9:2}:${versions:11:2}:${versions:13:2}" '+%Y-%m-%d %H:%M:%S UTC')
+          promoted=$(date -u '+%Y-%m-%d %H:%M UTC')
+          promoted_day=$(date -u '+%Y-%m-%d')
+          if gh release view "$nightly_tag" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName > /dev/null 2>&1; then
+            has_nightly=true
+          else
+            has_nightly=false
+          fi
+          if [ -n "$TITLE" ]; then
+            title=$TITLE
+          elif [ "$LOSOS_CHANNEL" = nightly ]; then
+            title="LosOS nightly $versions"
+          else
+            title="LosOS $LOSOS_CHANNEL of nightly $versions, promoted $promoted_day"
+          fi
+          # A title passed in by hand is used as given.
+          if [ -z "$TITLE" ]; then
+            name=$(tools/release-name)
+            title=$title${name:+ · $name}
+          fi
+          # The day's nightly and a push's run build at the same time, so an
+          # older commit can finish last. It is still released, but the
+          # channel's tag stays on the newer one. Stamps sort by time.
+          newest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100000 --exclude-drafts \
+            --json tagName --jq '.[].tagName' | grep -E "^$LOSOS_CHANNEL-[0-9]{8}T[0-9]{4}$" | sort | tail -n 1 || true)
+          superseded=false
+          if [[ "$newest" > "$tag" ]]; then
+            echo "::notice::$newest is newer than $tag, so the $LOSOS_CHANNEL tags in GHCR stay on it."
+            superseded=true
+          fi
+          # A title is one line, so it cannot add outputs of its own.
+          title=${title//[$'\r\n']/ }
+          {
+            echo "version=$versions"
+            echo "tag=$tag"
+            echo "title=$title"
+            echo "any=true"
+            echo "built=$built"
+            echo "promoted=$promoted"
+            echo "nightly_tag=$nightly_tag"
+            echo "has_nightly=$has_nightly"
+            echo "superseded=$superseded"
+          } >> "$GITHUB_OUTPUT"
+
+      # proxy/ serves `images:<channel>-x86_64` at /updates/<channel>/x86_64/,
+      # so the tag moves only here, to the artifact the release below is made
+      # of: `nightly-x86_64` for a nightly, `weekly-x86_64` for a weekly
+      # release, and so on.
+      - name: Move the channel tags in GHCR
+        if: steps.pulled.outputs.any == 'true' && steps.pulled.outputs.superseded == 'false'
+        run: |
+          tools/again oras tag "$(cat refs/release-ref.txt)" "$LOSOS_CHANNEL-x86_64"
+          if [ -f refs/installer-live-ref.txt ]; then
+            tools/again oras tag "$(cat refs/installer-live-ref.txt)" "$LOSOS_CHANNEL-x86_64"
+          fi
+
+      - name: Publish the release
+        if: steps.pulled.outputs.any == 'true'
+        env:
+          # The job's own token may release a commit only while every
+          # workflow file of it is still the same on some branch, and a
+          # build takes hours: main has often changed one since
+          # (docs/releases.md).
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          TAG: ${{ steps.pulled.outputs.tag }}
+          TITLE: ${{ steps.pulled.outputs.title }}
+          VERSION: ${{ steps.pulled.outputs.version }}
+          BUILT: ${{ steps.pulled.outputs.built }}
+          PROMOTED: ${{ steps.pulled.outputs.promoted }}
+          NIGHTLY_TAG: ${{ steps.pulled.outputs.nightly_tag }}
+          HAS_NIGHTLY: ${{ steps.pulled.outputs.has_nightly }}
+          PROXY_URL: ${{ vars.LOSOS_PROXY_URL }}
+        run: tools/release-publish
+
+      # The documentation site carries each channel's newest release as the
+      # index installed systems update from (website/release-index.js), so
+      # it is built again once this one is up. A run started with the job's
+      # own token would start no workflow, but workflow_dispatch is the
+      # exception GitHub makes.
+      - name: Rebuild the site's release index
+        if: steps.pulled.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
