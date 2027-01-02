@@ -41,7 +41,8 @@ function channel(release) {
 // Code point order, as `sort` would give strings, whatever the locale.
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// A release's index, or null when it has no signed manifest. A release from
+// A release's index, or null when it has no signed manifest. tools/release-list
+// keeps the same files in the list of signed releases. A release from
 // before ARM support was dropped also carries aarch64's files. Mirrors
 // src/losos-installer/src/github.rs's `files`, which serves a release to the
 // installer the same way.
@@ -127,5 +128,6 @@ module.exports = () => ({
 });
 
 module.exports.pick = pick;
+module.exports.index = index;
 module.exports.channel = channel;
 module.exports.CHANNELS = CHANNELS;

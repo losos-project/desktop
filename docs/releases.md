@@ -211,6 +211,57 @@ the index lists URLs instead of redirecting to them. Nothing in it is
 trusted. Whatever reads it still checks `SHA256SUMS`'s signatures and each
 file's hash.
 
+## The list of signed releases
+
+The site's index moves only when the site is built again. That build waits for
+a runner and can fail, and until it is done every machine that asks the site
+misses the release. So the publish job also adds each release to a list in a
+database at [Neon](https://neon.com), and a machine asks both and takes the
+newer release of the two. Each does without the other when it is down.
+
+The list holds only releases that the [release
+key](provisioning/release-key/README.md) signed: the tag, the version and, for
+each file, the name, the size and the addresses on GitHub.
+
+| Address | Answer |
+| ------- | ------ |
+| `/` | The newest 100 releases, as JSON |
+| `/<channel>` | The same for one channel |
+| `/<channel>/index` | The channel's newest release, in the lines of the site's index |
+
+Anyone may read it at the address in `nixos/modules/release-list.txt`. A
+[Neon Function](https://neon.com/docs/compute/functions/overview) answers
+there (`tools/release-list/function/`). It reads the database through Neon's
+Data API, whose own address it keeps to itself. It keeps an answer for an
+hour, because the free plan does not let the database run all day, and stops a
+caller after 120 requests in a minute. It writes down no caller's address,
+though Neon sees it, as GitHub does.
+
+The function cannot change the list, and neither can anyone who breaks into
+it. To add a release, the publish job sends a token that GitHub signs for that
+job alone. The function passes it on, and the database itself checks that it
+is for `publish.yml`, in this repository, on main or a nightly's tag
+(`tools/release-list/schema.sql`). So nobody keeps a password, and CI needs no
+secret. Nobody can change or remove a release on the list, except through the
+project's account at Neon. If that account were taken over, machines would
+still install only what the release key and the update key signed.
+
+`tools/release-list/publish.ts` does the adding. It compares the list with the
+newest 100 releases on GitHub and adds every signed one that is missing, so
+what one job could not add comes with the next. `--dry-run` prints them
+instead. When it fails, the release is out all the same.
+
+Nothing deploys the function by itself. After a change to it,
+`tools/release-list/build function.zip` makes the file that is deployed as
+`releases` on the main branch of the Neon project `losos-desktop-releases`.
+The database's password that Neon gives every function is replaced there with
+a word of no use, in `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PGHOST`,
+`PGHOST_UNPOOLED`, `PGUSER`, `PGPASSWORD` and `PGDATABASE`.
+
+A fork's releases are on no list, so its machines ask its own site. To keep a
+list of its own, a fork runs `schema.sql` with its repository's ID and sets
+`losos.update.list`. `null` turns the list off.
+
 ## Updating from GitHub Releases
 
 An image built without `LOSOS_PROXY_URL` updates from the newest GitHub
@@ -218,14 +269,18 @@ release of the cadence it follows. Its sysupdate transfers read
 `http://127.0.0.1:8485/`, set as `losos.update.baseUrl`. There a socket,
 `losos-update-source.socket` from `nixos/modules/update-source.nix`, starts a
 short script for each request. The script reads the channel's index from
-`losos.update.index`, with the machine's cadence in place of `{channel}`,
-finds the name asked for, and streams the release assets listed for it one
+`losos.update.index`, with the machine's cadence in place of `{channel}`, and
+from the list above, `losos.update.list`. When they name different releases,
+it takes the newer one, by the version in the manifest that the release key
+signed and not by what the list says (`nixos/modules/update-newest.nix`). It
+also refuses an address on the list that is no release of that cadence in
+`losos.release.repository`. Then it finds the name asked for, and streams the release assets listed for it one
 after the other with curl. A connection that breaks is resumed from the byte
 where it stopped, up to ten times per part. sysupdate gets `SHA256SUMS`, its
 signature and whole files under one URL, as from any channel. It checks the
 signature against the image's key in `/etc/systemd/import-pubring.pgp`, the
-only one it accepts, and checks every file against its line. No
-service outside GitHub is involved.
+only one it accepts, and checks every file against its line. Every file comes
+from GitHub.
 
 sysupdate knows nothing of the
 [release key](provisioning/release-key/README.md), so the script checks that
@@ -242,7 +297,7 @@ start, unless the other one is running, so the next try downloads that version
 again. `losos-system update` returns when the update has ended, with an error
 if it failed.
 
-[The installer ISO](installer.md) reads the same index itself when it installs
+[The installer ISO](installer.md) reads the site's index itself when it installs
 from the channel, which it does when the backend finds no release of the ISO's
 own version. It fetches the parts listed there with aria2, as it does for a
 release. The [Windows installer](windows-installer.md) also reads the index

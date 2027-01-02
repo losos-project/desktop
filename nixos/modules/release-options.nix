@@ -89,6 +89,17 @@ in
         '';
       };
 
+      list = mkOption {
+        type = types.nullOr types.str;
+        default = lib.trim (builtins.readFile ./release-list.txt);
+        defaultText = lib.literalMD "the address in `nixos/modules/release-list.txt`";
+        description = ''
+          The list of signed releases (docs/releases.md), which
+          losos-update-source asks beside `index`, and takes the newer of the
+          two releases. `null` asks the documentation site alone.
+        '';
+      };
+
       pubring = mkOption {
         type = types.path;
         # The release key's public half is committed armored, so a change to

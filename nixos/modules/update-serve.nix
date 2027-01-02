@@ -9,6 +9,9 @@
 cfg:
 
 let
+  # Sets `index` to the newest signed release's.
+  newest = import ./update-newest.nix { inherit lib; } cfg;
+
   # The manifest is what every other file is checked against, so it is handed
   # on only when the release key signed it, and as the bytes that were
   # checked. A release that is not signed is refused like one that is not
@@ -64,10 +67,7 @@ pkgs.writeShellApplication {
     esac
 
     ${current}
-    url=${lib.escapeShellArg cfg.index}
-    index=$(curl --silent --show-error --fail --location --proto '=https' \
-      --retry 3 --max-time 60 "''${url//\{channel\}/$channel}") ||
-      answer "502 Bad Gateway"
+    ${newest}
     # Sets `size` and `urls` to those of the index's line for $1.
     look_up() {
       size="" urls=""

@@ -1,0 +1,38 @@
+# Tries what puts releases on the list of signed releases, and the function
+# that answers for it (docs/releases.md). Neither Neon nor GitHub is asked.
+name: release-list
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release-list.yml
+      - tools/release-list/**
+      - website/release-index.js
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-list-${{ github.head_ref }}
+  cancel-in-progress: true
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup bun zip
+      - name: Try the publisher and the function
+        run: bun test tools/release-list
+      - name: Build the function
+        run: tools/release-list/build function.zip
