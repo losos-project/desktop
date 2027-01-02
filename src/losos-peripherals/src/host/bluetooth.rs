@@ -32,8 +32,7 @@ impl Router {
         if on {
             info!("Bluetooth on");
             Self::start(&unit);
-            // A laptop's radio is on its own USB controller, inside.
-            self.start_usb();
+            self.start_usb_for_radio();
             let parked: Vec<_> = self
                 .placed
                 .iter()

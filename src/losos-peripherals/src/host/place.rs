@@ -2,7 +2,6 @@
 //! not up, and clearing up after it is pulled out.
 
 use std::thread;
-use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
@@ -29,18 +28,19 @@ impl Router {
             }
         }
         if route == Route::Host {
-            // From the USB machine to the host's own virtual controller.
-            let usb = self.config.usb.as_ref().map(|m| m.machine.cid);
+            // From a USB machine to the host's own virtual controller.
             let device = placed.device.clone();
             let events = self.events.clone();
             thread::spawn(move || {
-                let Some(usb) = usb else { return };
+                let Source::UsbMachine(usb) = source else {
+                    return;
+                };
                 match export(usb, &device.busid)
                     .and_then(|(conn, devid, speed)| usbip::attach(&conn, devid, speed))
                 {
                     Ok(port) => {
                         info!(busid = %device.busid, name = %device.name, port, "plugged into the host");
-                        let _ = events.send(Msg::Relayed(device.busid.clone()));
+                        let _ = events.send(Msg::Relayed(source, device.busid.clone()));
                     }
                     Err(e) => {
                         warn!(busid = %device.busid, error = %e, "cannot plug a device into the host");
@@ -86,10 +86,7 @@ impl Router {
                     false
                 }
             },
-            Source::UsbMachine => {
-                let Some(usb) = self.config.usb.as_ref().map(|m| m.machine.cid) else {
-                    return true;
-                };
+            Source::UsbMachine(usb) => {
                 let device = device.clone();
                 let machine = machine.to_owned();
                 let events = self.events.clone();
@@ -100,16 +97,7 @@ impl Router {
     }
 
     pub(super) fn retry(&mut self) {
-        // A start that failed, such as one that came while the
-        // machine was still being let go, is asked for again. Starting a
-        // machine that is starting or up does nothing.
-        if let (Some(since), Some(usb)) = (self.usb_starting, &self.config.usb) {
-            if since.elapsed() >= Duration::from_secs(30) {
-                let unit = usb.machine.unit.clone();
-                self.usb_starting = Some(Instant::now());
-                Self::start(&unit);
-            }
-        }
+        self.start_usb_again();
         let pending: Vec<(Source, String)> = self
             .placed
             .iter()

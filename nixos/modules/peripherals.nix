@@ -3,7 +3,9 @@
 # to be used, and no Bluetooth radio at all.
 #
 # - sys-usb holds every USB controller the host can spare (keep, below),
-#   passed through whole, and says what is plugged into them.
+#   passed through whole, and says what is plugged into them; sys-usb-online
+#   is the same for those with a camera, a radio or the like in them when
+#   the PC starts (peripherals-usb.nix).
 # - sys-bluetooth runs BlueZ and is given the Bluetooth radio.
 # - Network cards go to sys-net and drives, card readers and phones to
 #   sys-files, the network and files machines (network-machines.nix).
@@ -23,8 +25,9 @@
 # device. Every other one of these machines is BusyBox and that program on
 # the host's own kernel (busybox-guests.nix). All are hidden from the Machines app, and
 # lazy: none runs before a device needs it, and sys-usb stops a minute
-# after its last device is gone. Settings' Bluetooth page keeps working
-# through the host's bluetoothctl, which is the router's.
+# after its last device is gone; only sys-usb-online stays. Settings'
+# Bluetooth page keeps working through the host's bluetoothctl, which is the
+# router's.
 {
   config,
   lib,
@@ -37,6 +40,7 @@ let
 in
 {
   imports = [
+    ./peripherals-usb.nix
     ./peripherals-router.nix
     ./peripherals-disposables.nix
     ./peripherals-bluetooth.nix
@@ -47,23 +51,6 @@ in
   ];
 
   losos.busyboxGuests = {
-    # Host controllers' drivers and usbip-host, and no class driver: what
-    # is plugged in is enumerated here and goes on as it is.
-    sys-usb = {
-      init = "${peripherals} usb-machine";
-      packages = [ pkgs.losos-peripherals ];
-      # Its modules from the host's tree, and an initrd of a few MiB.
-      fromHostStore = true;
-      modules = [
-        "xhci_pci"
-        "ehci_pci"
-        "ohci_pci"
-        "uhci_hcd"
-        "usbip_host"
-        "virtio_balloon"
-      ];
-    };
-
     disposable = {
       init = "${peripherals} receiver";
       packages = [ pkgs.losos-peripherals ];
@@ -75,54 +62,6 @@ in
       # (busybox-host-kernel.nix).
       hostKernelTree = true;
     };
-  };
-
-  losos.serviceMachines.sys-usb = {
-    busybox = "sys-usb";
-    title = "The USB machine";
-    memory = 128;
-    cid = 4110;
-    # USB controllers: UHCI, OHCI, EHCI and xHCI, and USB4's.
-    passthrough.pciClasses = [ "0x0c03" ];
-    # The host's while the machine is stopped, ports held by the router; its
-    # unit takes them as it starts.
-    passthrough.bindAtBoot = false;
-  };
-
-  # Which controllers stay, worked out before any is passed through, from
-  # what is plugged in by then: the boot disk, keyboards and pointers.
-  # USB enumerates behind udev's coldplug, so this waits for the device
-  # list to stop growing, a second at a time, up to ten.
-  systemd.services.losos-peripherals-keep = {
-    description = "Decide which USB controllers the host keeps";
-    after = [
-      "systemd-udev-trigger.service"
-      # Mounted, so that its disks are known.
-      "home.mount"
-    ];
-    # Early, as the passthrough units are (passthrough.nix).
-    unitConfig.DefaultDependencies = false;
-    wantedBy = [ "sysinit.target" ];
-    before = [
-      "sysinit.target"
-    ]
-    ++ map (name: "losos-passthrough-${name}.service") (lib.attrNames config.losos.serviceMachines);
-    requiredBy = [ "losos-passthrough-sys-usb.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      last=-1
-      for _ in 1 2 3 4 5 6 7 8 9 10; do
-        now=$(ls /sys/bus/usb/devices | wc -l)
-        [ "$now" = "$last" ] && break
-        last=$now
-        sleep 1
-      done
-      exec ${peripherals} keep
-    '';
-    path = [ pkgs.coreutils ];
   };
 
   # For devices the host keeps that sys-usb holds: they come to the host's

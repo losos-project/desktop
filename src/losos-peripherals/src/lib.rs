@@ -23,6 +23,7 @@ pub mod bridge;
 pub mod camera;
 pub mod control;
 pub mod descriptors;
+pub mod drivers;
 pub mod guest;
 pub mod host;
 pub mod keep;

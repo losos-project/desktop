@@ -1,6 +1,6 @@
 //! The router: where each USB device goes, and getting it there.
 //!
-//! Devices come from two places. The USB machine holds the USB controllers
+//! Devices come from two places. A USB machine holds the USB controllers
 //! it is given and reports what is plugged into them (guest.rs); a device
 //! there reaches its machine as a USB/IP stream the router relays between
 //! two vsock connections, one to the USB machine and one to the machine it
@@ -13,7 +13,9 @@
 //! controllers are the host's while it is stopped, ports claimed like the
 //! rest, and the first device plugged into one starts it; its unit takes the
 //! controllers from the host as it starts, and gives them back when the
-//! router stops it again, a minute after its last device went. The
+//! router stops it again, a minute after its last device went. Controllers
+//! that had a device other than a drive when the PC started are a second USB
+//! machine's, which has them from then on and never stops. The
 //! Bluetooth machine runs while Bluetooth is on, which Settings' Bluetooth
 //! page turns on and off through `losos-peripherals bluetoothctl`; while it
 //! is off the radio waits where it is. A disposable machine is made for a
@@ -32,18 +34,17 @@
 //! What goes where is route.rs's. /run/losos-peripherals/devices.json says
 //! where every device is, for Settings.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use crossbeam_channel::Sender;
-use serde::Serialize;
 use tracing::warn;
 
 use crate::bridge::Bridged;
+use crate::drivers::Drivers;
 use crate::guest::Report;
 use crate::ports::Ports;
 use crate::uevent;
@@ -59,36 +60,49 @@ mod placed;
 mod relay;
 mod serve;
 mod usb_machine;
+mod usb_state;
 
 pub use bluetoothctl::bluetoothctl_client;
 pub use config::{Config, Disposable, Machine, UsbMachine};
 use placed::{Delivery, Placed};
 pub(crate) use relay::connect_when_up;
 pub use serve::serve;
+use usb_state::UsbState;
 
 /// Where a device is.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 enum Source {
     /// On one of the host's own ports.
     Host,
-    /// On a controller the USB machine holds.
-    UsbMachine,
+    /// On a controller the USB machine at this vsock address holds.
+    UsbMachine(u32),
+}
+
+impl Source {
+    /// What devices.json calls it.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::UsbMachine(_) => "usb-machine",
+        }
+    }
 }
 
 enum Msg {
     Kernel(uevent::Event),
     /// Some of the kernel's events were lost.
     KernelLost,
-    Usb(Report),
-    UsbUp,
-    UsbGone,
+    /// What the USB machine at this vsock address says, and that it came and
+    /// went.
+    Usb(u32, Report),
+    UsbUp(u32),
+    UsbGone(u32),
     SetBluetooth(bool),
-    /// A device from the USB machine is in its machine now.
-    Relayed(String),
+    /// A device from a USB machine is in its machine now.
+    Relayed(Source, String),
     /// A device's relay ended: pulled out, or its machine went away or
     /// never listened, so it is tried again while it is still plugged in.
-    RelayEnded(String),
+    RelayEnded(Source, String),
 }
 
 struct Router {
@@ -99,14 +113,9 @@ struct Router {
     disks: Vec<PathBuf>,
     placed: HashMap<(Source, String), Placed>,
     free_cids: BTreeSet<u32>,
-    modules: HashMap<String, Vec<String>>,
-    /// The USB machine's controllers, and whether it is up and since when
-    /// it has had nothing on it.
-    usb_controllers: BTreeSet<String>,
-    usb_up: bool,
-    /// Since when it has been asked to start, until it listens.
-    usb_starting: Option<Instant>,
-    usb_idle: Option<Instant>,
+    drivers: Drivers,
+    /// The USB machines, by their vsock addresses.
+    usb: BTreeMap<u32, UsbState>,
     bluetooth: Arc<Mutex<Bluetooth>>,
     /// Each disposable machine's bridges, by its vsock address; dropping
     /// them closes their sockets.
@@ -115,8 +124,6 @@ struct Router {
 
 const STATE: &str = "/run/losos-peripherals/devices.json";
 const DISPOSABLE: &str = "disposable-";
-/// How long the USB machine runs with nothing plugged into it.
-const IDLE: Duration = Duration::from_mins(1);
 
 impl Router {
     fn save(&self) {
@@ -125,7 +132,7 @@ impl Router {
             .iter()
             .map(|((source, _), p)| {
                 serde_json::json!({
-                    "source": source,
+                    "source": source.name(),
                     "busid": p.device.busid,
                     "name": p.device.name,
                     "vendor": format!("{:04x}", p.device.vendor),

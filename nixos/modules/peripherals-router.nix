@@ -18,16 +18,22 @@ let
     inherit port user;
   };
 
+  # A USB machine (peripherals-usb.nix), and whether it is never stopped.
+  usbMachine = name: stays: {
+    inherit name stays;
+    inherit (config.losos.serviceMachines.${name}) cid;
+    unit = "losos-service-machine-${name}.service";
+    devices = "/run/losos-service-machines/${name}/devices";
+  };
+
   # The router's view of the machines: the units that start them, their
   # vsock addresses, and where Bluetooth's state is kept.
   routerConfig = pkgs.writeText "losos-peripherals.json" (
     builtins.toJSON {
-      usb = {
-        name = "sys-usb";
-        cid = 4110;
-        unit = "losos-service-machine-sys-usb.service";
-        devices = "/run/losos-service-machines/sys-usb/devices";
-      };
+      usb = [
+        (usbMachine "sys-usb" false)
+        (usbMachine "sys-usb-online" true)
+      ];
       network = {
         name = "sys-net";
         cid = 4100;
@@ -72,6 +78,7 @@ in
     wantedBy = [ "multi-user.target" ];
     after = [
       "losos-passthrough-sys-usb.service"
+      "losos-passthrough-sys-usb-online.service"
       # What it adds to /home stays the host's (home-disks.nix).
       "losos-home-disks.service"
     ];
