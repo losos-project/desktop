@@ -23,10 +23,10 @@ fn main() -> Result<()> {
             Err(Error::Monitor(_)) => Ok(()),
             monitor => {
                 let off = monitor
-                    .and_then(|monitor| monitor.power_down(Duration::from_secs(30)))
+                    .and_then(|monitor| monitor.power_down(Duration::from_secs(60)))
                     .into_diagnostic()?;
                 if !off {
-                    eprintln!("{machine} has not shut down within half a minute");
+                    eprintln!("{machine} has not shut down within a minute");
                 }
                 Ok(())
             }

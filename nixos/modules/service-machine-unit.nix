@@ -98,10 +98,10 @@ in
         import ./service-machine-qemu-args.nix { inherit lib pkgs card; } machine
       )
     );
-    # Asked to shut down, then ended if it has not within half a minute.
+    # Asked to shut down, then ended if it has not within a minute.
     ExecStop = lib.mkIf machine.asksToStop "+${lib.getExe pkgs.losos-vm} stop ${machine.name}";
     ExecStopPost = [ "+${coreutils "rm"} -f ${record}" ] ++ lib.optional hasCards "+${noCards}";
-    TimeoutStopSec = 40;
+    TimeoutStopSec = 70;
     Restart = lib.mkIf (machine.whenStopped == "restart") "always";
     RestartSec = 1;
 
