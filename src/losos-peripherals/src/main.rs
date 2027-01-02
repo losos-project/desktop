@@ -1,6 +1,6 @@
 //! Moves USB devices into the machines that drive them.
 //!
-//!     losos-peripherals keep [--out /run/losos-passthrough/keep]
+//!     losos-peripherals keep [--out /run/losos-passthrough/keep] [--online <file>]
 //!     losos-peripherals serve --config <file>
 //!     losos-peripherals usb-machine
 //!     losos-peripherals receiver
@@ -11,7 +11,8 @@
 //!     losos-peripherals bluetoothctl [<argument>...]
 //!
 //! `keep` runs at every boot before any controller is passed through and
-//! writes the PCI functions the host must keep. `serve` is the host's
+//! writes the PCI functions the host must keep, and with `--online` those of
+//! the USB machine that stays on. `serve` is the host's
 //! router. `usb-machine`, `receiver` and `bluetooth-machine` are the
 //! machines' halves, each a machine's PID 1 (lib.rs). `bluetoothctl` is
 //! the host's bluetoothctl, which asks the router to run it in the
@@ -25,6 +26,8 @@ use std::path::{Path, PathBuf};
 use losos_trace::Stderr;
 use miette::{bail, IntoDiagnostic, WrapErr};
 
+use losos_peripherals::drivers::Drivers;
+use losos_peripherals::keep::{List, Online};
 use losos_peripherals::{camera, guest, host, keep};
 
 fn main() -> miette::Result<()> {
@@ -47,11 +50,19 @@ fn main() -> miette::Result<()> {
             for function in &kept {
                 tracing::info!(function, "kept on the host");
             }
-            if let Some(dir) = out.parent() {
-                std::fs::create_dir_all(dir).into_diagnostic()?;
+            if let Some(online) = flag("--online") {
+                let mut drivers = Drivers::default();
+                let stays = Online::find(Path::new("/sys"), &kept, |device| drivers.route(device));
+                for function in stays.controllers() {
+                    tracing::info!(function, "for the USB machine that stays on");
+                }
+                List::new(stays.controllers())
+                    .write(&online)
+                    .into_diagnostic()
+                    .wrap_err_with(|| format!("cannot write {}", online.display()))?;
             }
-            let text: String = kept.iter().flat_map(|f| [f, "\n"]).collect();
-            std::fs::write(&out, text)
+            List::new(&kept)
+                .write(&out)
                 .into_diagnostic()
                 .wrap_err_with(|| format!("cannot write {}", out.display()))
         }

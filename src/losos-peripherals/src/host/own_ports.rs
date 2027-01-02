@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
-use super::{Delivery, Placed, Router, Source};
+use super::{Delivery, Placed, Router, Source, UsbState};
 use crate::ports::Ports;
 use crate::route::Route;
 use crate::uevent;
@@ -103,10 +103,10 @@ impl Router {
         } else {
             self.route(&device)
         };
-        let on_usb_machine = device
-            .controller
-            .as_ref()
-            .is_some_and(|c| self.usb_controllers.contains(c));
+        let usb_machine = device.controller.as_ref().and_then(|controller| {
+            let holds = |(_, usb): &(&u32, &UsbState)| usb.holds(controller);
+            self.usb.iter().find(holds).map(|(cid, _)| *cid)
+        });
         if let Err(e) = device.allow(dir) {
             warn!(busid = %name, error = %e, "cannot allow a device");
             return;
@@ -128,11 +128,11 @@ impl Router {
             self.ports.claim(dir, &name);
             return;
         }
-        if on_usb_machine && route != Route::Host {
+        if let (Some(cid), true) = (usb_machine, route != Route::Host) {
             // Its controller is the USB machine's, which takes it, and the
             // device with it, as it starts.
             info!(busid = %name, name = %device.name, "waking the USB machine for a device");
-            self.start_usb();
+            self.start_usb(cid);
             self.placed.insert(
                 (Source::Host, name),
                 Placed {

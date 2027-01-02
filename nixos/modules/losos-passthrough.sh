@@ -20,22 +20,34 @@
 # that holds more, the device stays on the host and the caller's fallback
 # applies. /run/losos-passthrough/keep lists addresses that never go,
 # whichever machine asks: the peripherals' USB machine writes the
-# controller with the boot disk or the only keyboard there.
+# controller with the boot disk or the only keyboard there. A machine with a
+# list of its own in /run/losos-passthrough/for, by its name, is given what is
+# on it and nothing else, and no other machine gets that.
 
 command=$1
 name=$2
 shift 2
 out=/run/losos-service-machines/$name
 keep=/run/losos-passthrough/keep
+reserved=/run/losos-passthrough/for
 pci=/sys/bus/pci/devices
 
 wanted() {
   local class want
   class=$(cat "$1/class")
   for want in "${classes[@]}"; do
-    case $class in "$want"*) return 0 ;; esac
+    case $class in "$want"*) mine "${1##*/}" && return 0 ;; esac
   done
   return 1
+}
+
+# Whether the lists leave the device $1 to this machine.
+mine() {
+  if [ -e "$reserved/$name" ]; then
+    grep -qxF "$1" "$reserved/$name"
+  elif grep -rqsxF "$1" "$reserved"; then
+    return 1
+  fi
 }
 
 kept() {
