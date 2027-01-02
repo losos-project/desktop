@@ -1321,8 +1321,7 @@ jobs:
           need "$DOCS" docs
           exit "$status"
 
-  # Publishes what `push` left in GHCR (publish.yml), one release at a time,
-  # whatever its cadence: see there for why.
+  # Publishes what `push` left in GHCR, one release at a time (publish.yml).
   publish:
     concurrency:
       group: ci-publish
@@ -1333,6 +1332,7 @@ jobs:
     permissions:
       actions: write
       contents: write
+      id-token: write
       packages: write
     uses: ./.github/workflows/publish.yml
     # RELEASE_TOKEN is the environment's, which only a job in it can read.

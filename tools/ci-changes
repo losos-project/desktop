@@ -50,7 +50,7 @@ else
         ;;
       # Publishing runs after every build and has no part in one. No pull
       # request can try it, so none has to build the image for it.
-      .github/workflows/publish.yml | tools/again | tools/release-name | tools/release-publish | tools/release-pull)
+      .github/workflows/publish.yml | tools/again | tools/release-name | tools/release-publish | tools/release-pull | tools/release-announce | tools/release-list/*)
         why "$path: no build"
         ;;
       # Android app support: the package and units the runner test drives,

@@ -9,7 +9,8 @@
 # only serve files, so it carries an index instead: per
 # channel, which assets make up which file (website/release-index.js).
 #
-# This socket answers sysupdate for that index. Each connection is one
+# This socket answers sysupdate for that index, or for the list of signed
+# releases when that has a newer one (update-newest.nix). Each connection is one
 # instance of a short script (update-serve.nix): it reads the request line,
 # looks the name up in the index and streams the asset URLs one after the
 # other with curl, so a split file reaches sysupdate whole and nothing but
@@ -75,6 +76,18 @@ in
         GitHub release assets each file is made of, with `{channel}` where
         the channel's name goes. `null` serves nothing.
       '';
+    };
+
+    list = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      description = "`losos.update.list`, asked beside `index`. Needs `releaseSigned`.";
+    };
+
+    downloads = mkOption {
+      type = types.str;
+      default = "";
+      description = "What each address on `list` starts with, `{channel}` being the channel's name.";
     };
 
     channel = mkOption {
