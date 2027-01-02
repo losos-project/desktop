@@ -51,11 +51,11 @@ pkgs.runCommand "update-confirmed-check"
     ];
   }
   ''
-    export HOME=$PWD STATE_DIRECTORY=$PWD/state
+    export HOME=$PWD STATE_DIRECTORY=$PWD/state RUNTIME_DIRECTORY=$PWD/run
     openssl req -x509 -newkey ed25519 -nodes -subj /CN=localhost \
       -addext subjectAltName=DNS:localhost -keyout tls.key -out tls.crt 2> /dev/null
     export CURL_CA_BUNDLE=$PWD/tls.crt NODE_EXTRA_CA_CERTS=$PWD/tls.crt
-    mkdir -p www/repos/o/r www/updates state
+    mkdir -p www/repos/o/r www/updates state run
     python3 ${./update-confirmed/serve.py} 2> server.log &
     curl --silent --retry 20 --retry-connrefused --retry-delay 1 https://localhost:8443/ > /dev/null
 
@@ -72,9 +72,10 @@ pkgs.runCommand "update-confirmed-check"
         bun ${source}/tools/sign-newest.ts ${keys}/public signed
     }
     site() { rm -rf www/updates && cp -r signed www/updates; }
-    # says PROGRAM DAYS TEXT: what the program says that many days from now.
+    # says PROGRAM DAYS TEXT: what the program says that many days from now. It
+    # may not write to /tmp on a machine.
     says() {
-      faketime -f "+$2d" "$1" once > said 2> why || { cat said why; exit 1; }
+      TMPDIR=/nowhere faketime -f "+$2d" "$1" once > said 2> why || { cat said why; exit 1; }
       grep -q "^$3" said || { cat said why; echo "expected: $3" >&2; exit 1; }
     }
     day() { date --utc --date="$1 days ago" +%Y%m%d; }
@@ -99,6 +100,9 @@ pkgs.runCommand "update-confirmed-check"
     says ./older 8 "Not confirmed to be the newest"
     rm -r www/updates
     says ./older 8 "Not confirmed to be the newest"
+
+    # As the service runs it, it waits after a failed check and does not end.
+    if timeout 5 ./older; then exit 1; else [ $? = 124 ]; fi
 
     # A newer one is out. What the site says counts once it is installed, be it
     # before or after the restart into it.

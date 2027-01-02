@@ -67,6 +67,7 @@ in
             Restart = "on-failure";
             RestartSec = "15min";
             StateDirectory = "losos-update-confirmed";
+            RuntimeDirectory = "losos-update-confirmed";
             DynamicUser = true;
             ProtectSystem = "strict";
             ProtectHome = true;
