@@ -14,8 +14,8 @@ use tracing::warn;
 
 use super::bluetooth::Bluetooth;
 use super::bluetoothctl::{bluetoothctl, control_socket};
-use super::usb_machine::{bound_to_vfio, controllers, listen_to_usb_machine};
-use super::{Config, Msg, Router, Source};
+use super::usb_machine::listen_to_usb_machine;
+use super::{Config, Drivers, Msg, Router, Source, UsbState};
 use crate::control::Callers;
 use crate::guest::Report;
 use crate::keep::mounted_disks;
@@ -46,14 +46,13 @@ pub fn serve(config: Config) -> io::Result<()> {
     }
     // Controllers bound for passthrough at boot are no use to the host:
     // their machine runs from the start.
-    if router.usb_controllers.iter().any(|f| bound_to_vfio(f)) || on {
-        router.start_usb();
-    }
+    router.start_usb_at_boot();
     if on {
+        router.start_usb_for_radio();
         Router::start(&router.config.bluetooth.unit);
     }
 
-    if let Some(cid) = router.config.usb.as_ref().map(|usb| usb.machine.cid) {
+    for &cid in router.usb.keys() {
         let to = router.events.clone();
         thread::spawn(move || listen_to_usb_machine(cid, &to));
     }
@@ -67,7 +66,7 @@ pub fn serve(config: Config) -> io::Result<()> {
             recv(received) -> msg => msg,
             recv(every) -> _ => {
                 router.retry();
-                router.stop_usb_if_idle();
+                router.stop_idle_usb();
                 router.save();
                 continue;
             }
@@ -121,14 +120,8 @@ impl Router {
             ports: Ports::default(),
             placed: HashMap::new(),
             free_cids: (first..=last).collect(),
-            modules: HashMap::new(),
-            usb_controllers: config
-                .usb
-                .as_ref()
-                .map_or_default(|u| controllers(&u.devices)),
-            usb_up: false,
-            usb_starting: None,
-            usb_idle: None,
+            drivers: Drivers::default(),
+            usb: UsbState::of(&config.usb),
             bluetooth: Arc::new(Mutex::new(Bluetooth { on, radio: None })),
             bridges: HashMap::new(),
             config,
@@ -177,13 +170,13 @@ impl Router {
         match msg {
             Msg::Kernel(ev) => self.kernel(&ev),
             Msg::KernelLost => self.look_again(),
-            Msg::Usb(Report::Add(device)) => self.usb_add(device),
-            Msg::Usb(Report::Remove(busid)) => self.remove(Source::UsbMachine, &busid),
-            Msg::UsbUp => self.usb_up(),
-            Msg::UsbGone => self.usb_gone(),
+            Msg::Usb(cid, Report::Add(device)) => self.usb_add(cid, device),
+            Msg::Usb(cid, Report::Remove(busid)) => self.remove(Source::UsbMachine(cid), &busid),
+            Msg::UsbUp(cid) => self.usb_up(cid),
+            Msg::UsbGone(cid) => self.usb_gone(cid),
             Msg::SetBluetooth(on) => self.set_bluetooth(on),
-            Msg::Relayed(busid) => self.relayed(&busid),
-            Msg::RelayEnded(busid) => self.relay_ended(&busid),
+            Msg::Relayed(source, busid) => self.relayed(source, busid),
+            Msg::RelayEnded(source, busid) => self.relay_ended(source, busid),
         }
     }
 }
