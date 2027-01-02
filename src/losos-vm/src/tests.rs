@@ -8,12 +8,13 @@ use std::{
     },
     path::{Path, PathBuf},
     thread::{self, JoinHandle},
-    time::Duration,
 };
 
 use serde_json::{Value, json};
 
 use crate::{Card, Disk, Error, Image, Monitor};
+
+mod power;
 
 /// A stand-in for QEMU: what it answers each command with, in order, and the
 /// commands it was given once it is done.
@@ -140,18 +141,6 @@ fn a_card_that_is_gone_is_out() {
     let qemu = Qemu::that_says("gone", vec![missing(), missing()]);
     let mut monitor = Monitor::at(&qemu.socket).expect("it answers");
     monitor.unplug_card(port()).expect("nothing to do");
-}
-
-#[test]
-fn powered_down_is_when_qemu_has_ended() {
-    let off = json!({ "event": "SHUTDOWN", "data": { "guest": true } });
-    let qemu = Qemu::that_says("off", vec![vec![json!({ "return": {} }), off]]);
-    let monitor = Monitor::at(&qemu.socket).expect("it answers");
-    assert!(
-        monitor
-            .power_down(Duration::from_secs(10))
-            .expect("no refusal")
-    );
 }
 
 #[test]
