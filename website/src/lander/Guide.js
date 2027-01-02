@@ -38,8 +38,8 @@ export default function Guide() {
         ))}
       </div>
       <p className={styles.credit}>
-        The desktop shown is an installed build from 15 December 2026. The evening, its log, the
-        secrets and the game are made up. Salmon photo: NOAA Fisheries, which does not endorse LosOS.
+        The desktop shown is the nightly build of 1 January 2027, with made-up files and secrets.
+        The evening, its log and the game are made up too. Salmon photo: NOAA Fisheries, which does not endorse LosOS.
       </p>
     </div>
   );

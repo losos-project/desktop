@@ -94,9 +94,9 @@ function Room() {
     <div className={monitor.room} data-draw="room">
       <Drawing svg={far} />
       <div className={monitor.monitor}>
-        <div className={monitor.tiled} data-draw="screen-tiled" style={desktop} />
-        <div className={monitor.palette} data-draw="screen-palette" style={search} />
-        <div className={monitor.store} data-draw="screen-store" style={apps} />
+        <div data-draw="screen-tiled" style={desktop} />
+        <div data-draw="screen-palette" style={search} />
+        <div data-draw="screen-store" style={apps} />
         <Terminal />
         <div className={monitor.game} data-draw="screen-game"><u data-draw="game-sea" /><i className={swim.stroke} data-draw="game-fish" style={salmon} /><b>1 280 m</b></div>
       </div>
