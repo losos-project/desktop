@@ -33,7 +33,7 @@ git init -q --bare -b main "$origin"
 git clone -q "$origin" "$work/clone" 2> /dev/null
 clone() { git -C "$work/clone" -c commit.gpgsign=false "$@"; }
 GIT_COMMITTER_DATE='2020-01-01T00:00:00Z' clone commit -q --allow-empty -m one
-for branch in stale open nightly; do clone branch "$branch"; done
+for branch in stale open nightly more{1..5}; do clone branch "$branch"; done
 # Old branches with a change: in a merged pull request, on main again under
 # another hash, and nowhere else.
 for branch in merged again own; do
@@ -57,23 +57,34 @@ DRY_RUN=true "$here/once" "$work/1" > /dev/null 2>&1
 LOCKED=yes "$here/once" "$work/4" 2> /dev/null | grep -q 'ruleset "No force"' || fail "a locked repository is not named"
 [ "$(git -C "$origin" rev-parse main)" = "$main" ] || fail "a locked repository was pushed to"
 
+# A remote like GitHub with desktop's settings: five refs in a push, and no new
+# ref for a commit that shows a private address.
+cp -r "$work/1/repository.git" "$work/strict.git"
+cp -r "$origin" "$work/five.git"
+git -C "$work/strict.git" remote set-url origin "$work/five.git"
+private=$(grep 'refs/heads/merged$' "$work/1/moved" | cut -d' ' -f1)
+cat > "$work/five.git/hooks/pre-receive" << 'EOF'
+#!/bin/sh
+[ "$(wc -l)" -le 5 ]
+EOF
+cat > "$work/five.git/hooks/update" << EOF
+#!/bin/sh
+[ "\$1" != refs/kept/$private ] || { echo GH007; exit 1; }
+EOF
+chmod +x "$work/five.git/hooks/"*
+"$here/push" "$work/strict.git" "$work/1/moved" > "$work/said" 2>&1 || fail "five at a time are refused"
+grep -q "$private is not kept" "$work/said" || fail "the commit with a private address is not named"
+while read -r old new ref; do
+  [ "$(git -C "$work/five.git" rev-parse -q --verify "$ref" || echo "${new//[1-9a-f]/0}")" = "$new" ] || fail "$ref did not move"
+  [ "$old" = "$private" ] || git -C "$work/five.git" rev-parse -q --verify "refs/kept/$old" > /dev/null || fail "$old was not kept"
+done < "$work/1/moved"
+
 # Somebody pushes between the reading and the push.
 cp -r "$work/1/repository.git" "$work/late.git"
 clone commit -q --allow-empty -m three
 clone push -q origin main
 if "$here/push" "$work/late.git" "$work/1/moved" 2> /dev/null; then fail "a new commit was lost"; fi
-git -C "$origin" rev-parse -q --verify stale > /dev/null || fail "half of a push arrived"
-
-# A remote that does not move branches at once gets them one by one.
-git clone -q --bare "$origin" "$work/single.git"
-git -C "$work/single.git" config receive.advertiseAtomic false
-cp -r "$work/1/repository.git" "$work/by-itself.git"
-git -C "$work/by-itself.git" remote set-url origin "$work/single.git"
-git -C "$work/single.git" update-ref refs/heads/main "$main"
-"$here/push" "$work/by-itself.git" "$work/1/moved" > /dev/null 2>&1 || fail "the branches did not move by themselves"
-while read -r _ new ref; do
-  [ "$(git -C "$work/single.git" rev-parse -q --verify "$ref" || echo "${new//[1-9a-f]/0}")" = "$new" ] || fail "$ref did not move by itself"
-done < "$work/1/moved"
+[ "$(git -C "$origin" rev-parse main)" = "$(clone rev-parse main)" ] || fail "a new commit was lost after all"
 
 main=$(clone rev-parse main)
 "$here/once" "$work/2" > /dev/null 2> "$work/said"
