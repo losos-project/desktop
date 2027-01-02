@@ -108,7 +108,7 @@ sys-usb stops when nothing is plugged into it, and a stick that crashes it takes
 every device in it along until it is back. A camera, a Bluetooth radio, a headset
 or a network card shouldn't depend on either, so the controllers that have one go
 to a second machine, sys-usb-online. It is the same as sys-usb, but it starts with
-the PC and never stops, and takes 128 MB for that. If it crashes, the router
+the PC and never stops, and takes 160 MB for that. If it crashes, the router
 starts it again.
 
 `losos-peripherals-keep.service` picks its controllers at every boot, after those
