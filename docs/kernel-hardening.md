@@ -124,7 +124,9 @@ Linux privilege escalation bugs have gone through it.
 
 ## Not done
 
-- **Secure Boot off.** Lockdown protects the kernel that is running, not the
+The change that finishes one of these ticks it and leaves it here.
+
+- [ ] **Secure Boot off.** Lockdown protects the kernel that is running, not the
   next one. With Secure Boot off, or on an image built without LosOS's key,
   root can still write a kernel of its choosing to the ESP and reboot into
   it. The same machines have Limine's menu editor, and a kernel started
@@ -137,7 +139,7 @@ Linux privilege escalation bugs have gone through it.
   refuse a boot loader or UKI that no trusted key signed, and
   [Limine](secure-boot.md#while-secure-boot-is-on) has no editor and starts
   nothing but EFI programs, which they check.
-- **The pre-boot DMA window, outside schizo mode.**
+- [ ] **The pre-boot DMA window, outside schizo mode.**
   `efi=disable_early_pci_dma` clears bus mastering on PCI bridges before the
   kernel's IOMMU takes over. The kernel's own help for it warns that it
   breaks some machines, so only [schizo mode](schizo-mode.md#the-kernel)

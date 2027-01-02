@@ -17,5 +17,6 @@ When nothing on screen changes, replace the table with "No visible change."
 
 <!--
 Where to start reading, how you tested it and on what, what to look at
-closely, and anything left out on purpose.
+closely, and anything left out on purpose. Which boxes of docs/not-done.md this
+ticks, and what showed that they are done.
 -->

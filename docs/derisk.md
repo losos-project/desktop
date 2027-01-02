@@ -52,8 +52,11 @@ promote, close, float, tile, layouts) or turns them off; the families
 
 ## What is missing
 
-- Popup grabs: a client's request for one is ignored.
-- A bridge from D-Bus menus (`com.canonical.AppMenu.Registrar`) to the menu in
-  the top bar. Apps register theirs
-  [over the agent protocol](agent-protocol.md#menus) instead.
-- Apps that insist on drawing their own header bar, such as GTK's, still do.
+The change that finishes one of these ticks it and leaves it here.
+
+- [ ] Popup grabs. A client's request for one is ignored.
+- [x] A bridge from D-Bus menus (`com.canonical.AppMenu.Registrar`) to
+      [the menu in the top bar](derisk-session.md#menus). Apps can also register
+      theirs [over the agent protocol](agent-protocol.md#menus).
+- [ ] The desktop's own title bar for apps that insist on drawing their own, such
+      as GTK's.

@@ -80,10 +80,10 @@ and both go on to the password. The reader list is the one NixOS's
 thermald keeps an Intel CPU under its thermal limits with gentler steps than
 the firmware's emergency throttling.
 
-Bluetooth and power profiles are not in the table, because the image leaves
-them off everywhere for now. derisk has no UI for either yet, one of the
-things [not done](not-done.md). When it does, each one becomes a rule
-and a condition here.
+Bluetooth and power profiles are not in the table. `bluetooth.service` starts
+only where the kernel has an adapter, and `power-profiles-daemon` runs on every
+machine (`nixos/modules/desktop-services.nix`). derisk's Settings has a
+**Bluetooth** page and the power mode.
 
 ## NVIDIA
 

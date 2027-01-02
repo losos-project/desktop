@@ -181,10 +181,11 @@ leave.
 
 ## Limits
 
-[What is not done](not-done.md) lists them too. In short:
+The change that finishes one of these ticks it, here and in
+[What is not done](not-done.md#a-companys-computers), and leaves it there.
 
-- A computer away from the office network is locked out of a removed
-  person's account only when it next sees that network, and takes Mesh CI
-  jobs only there.
-- There is no page in Settings for joining yet.
-- An account whose only second factor is a passkey cannot log in here.
+- [ ] Lock a computer out of a removed person's account away from the office. It
+      learns of it only when it next sees the office network.
+- [ ] Take Mesh CI jobs away from the office network.
+- [ ] A page in Settings for joining.
+- [ ] Log in to an account whose only second factor is a passkey.

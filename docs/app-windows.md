@@ -264,12 +264,16 @@ server see the same network connection either way.
 
 ## What it does not do yet
 
-- Pictures reach the compositor through shared memory, copied once from
-  the decoder. Handing over the GPU's own buffers would skip that copy.
-- The pointer is always the arrow here, whatever macOS shows over a link
-  or a text field.
-- Only text crosses the clipboard, not pictures or files.
-- Drag and drop between the guest and this desktop does not work.
-- A package downloaded inside another machine stays in that machine; only
-  this desktop's own Files and Downloads hand packages to macOS.
-- Sound stays in the guest.
+The change that finishes one of these ticks it, here and in
+[What is not done](not-done.md), and leaves it there.
+
+- [ ] Hand the GPU's own buffers to the compositor. Pictures reach it through
+      shared memory, copied once from the decoder.
+- [ ] Show the guest's pointer. It is always the arrow here, whatever macOS
+      shows over a link or a text field.
+- [ ] Pictures and files on the clipboard. Only text crosses.
+- [ ] Drag and drop between the guest and this desktop.
+- [ ] Open a package that was downloaded inside another machine. It stays in that
+      machine, because only this desktop's own Files and Downloads hand packages
+      to macOS.
+- [ ] The guest's sound.
