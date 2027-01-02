@@ -148,9 +148,10 @@ limine.losos,2,LosOS Desktop,limine,<limine version>,https://github.com/losos-pr
 ```
 
 `limine.losos` is LosOS's own generation. Generation 2 is the
-first that keeps to Secure Boot by itself, see [below](#while-secure-boot-is-on).
-The signature is over the program with that section in it. A UKI has a line of
-LosOS's too, `losos,1`, from `nixos/modules/uki-sbat.nix`.
+first that keeps to Secure Boot by itself, see [below](#while-secure-boot-is-on). Shim's
+revocation list does not name `limine`, so neither generation is refused.
+Raising `limine.losos` is how a later LosOS build would retire this one
+without retiring every Limine. The signature is over the program with that section in it.
 
 shim is BSD-licensed, and redistributing it in binary form needs this
 notice:
@@ -187,33 +188,6 @@ Significant portions of this code are derived from Tianocore
 (http://tianocore.sf.net) and are Copyright 2009-2012 Intel
 Corporation.
 ```
-
-### Old boot loaders are refused
-
-A signature never ends, so a generation 1 Limine, which starts kernels nobody
-signed, would pass shim for good. Someone at the PC could put it back from a
-release of before 25 December 2026. So with Secure Boot on, Limine writes
-`limine.losos,2` into `SbatLevel`, shim's revocation list in the firmware
-(`nixos/patches/limine-retire-old.patch`). Only a program that runs before the
-OS can write there. From the next start on, shim stops a generation 1 Limine with
-"Security Violation".
-
-- Every release can still be gone back to: the menu's older entry is started
-  by the Limine on the ESP, and `losos-limine-update` never puts an older one
-  there.
-- A PC that has started a newer LosOS or its installer once refuses installer
-  sticks, and other disks with LosOS, whose Limine is from before 25 December.
-  Write the stick again from a current release.
-- shim empties the list at a start with Secure Boot off. To start such a stick
-  anyway, turn Secure Boot off once. The next start of a current LosOS with
-  Secure Boot on writes the list again.
-
-UKIs carry their generation so that a later release can refuse today's the same
-way, if one turns out to have a hole. None is refused now. To retire a
-generation, raise it where it is written and have the patch write the new one,
-but only in a release after every version a PC may fall back to has it.
-The OS sees shim's copy of the list in
-`/sys/firmware/efi/efivars/SbatLevelRT-605dab50-e046-4300-abb6-3dd810dd8b23`.
 
 ## The key
 
@@ -268,11 +242,7 @@ hash would need a new signature, and the key is not on the machine. So
 without the hash, and to refuse those protocols even where the menu gives a
 kernel's hash, since anyone who can write to the ESP can write that too.
 `limine.conf` itself is still unsigned: it can be changed to start another
-signed program, an earlier release's UKI among them, or none. The OS says so
-once an older version than the newest that has run here
-[is started](releases.md#knowing-that-a-release-is-the-newest). Anyone who can
-turn Secure Boot off in the firmware's settings needs none of this, so set a
-firmware password if others can get at the PC.
+signed program, an earlier release's Limine or UKI among them, or none.
 
 ## Tested
 
@@ -284,8 +254,7 @@ certificate from the MOK list, that `LoaderInfo` names Limine, that `/usr`
 is under dm-verity, and that the security report passes its Secure Boot
 check. Then it writes a menu whose first entry is the unsigned kernel beside
 the UKI, hash and all, and checks that Limine refuses it, offers no editor
-and still starts the UKI. At the end it puts a Limine signed as generation 1
-on the ESP, which shim has to refuse by then.
+and still starts the UKI.
 The other boot tests use the same layout, unsigned, with Secure Boot off,
 so `boot` also checks that an update puts shim, Limine and MokManager in
 place of an older boot loader.

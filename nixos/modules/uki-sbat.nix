@@ -5,9 +5,9 @@
 # without naming every distribution's.
 #
 # Raise the generation in the release that closes a hole an earlier UKI can
-# be started for. To refuse the earlier ones, limine-retire-old.patch then
-# has to write `losos,<generation>` too, and that only once no release a PC
-# may fall back to has the lower one.
+# be started for. Nothing refuses the earlier ones yet: that takes a program
+# that writes `losos,<generation>` into shim's list, and only once no release a
+# PC may fall back to has the lower one.
 #
 # The installed system and the installer medium both import this. ukify adds
 # the stub's lines and leaves out its own default, which is the `uki` line.

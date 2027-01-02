@@ -6,10 +6,6 @@
 # this file. limine.losos is LosOS's own generation, the way a
 # distributor's line is, so a later revocation can name this build without
 # naming every Limine. Generation 1 had no limine-secure-boot.patch.
-# limine-retire-old.patch has this build revoke it: with Secure Boot on, it
-# writes the oldest generation that may still start into shim's list in the
-# firmware. Raise both numbers together, and the one in the patch only once
-# no release a machine may fall back to has the older Limine.
 #
 # Limine ignores Secure Boot unless the hash of limine.conf is written into
 # its program, and that menu is rewritten at every boot, on a machine without
@@ -29,10 +25,7 @@
 
 let
   limine = pkgs.limine.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [
-      ../patches/limine-secure-boot.patch
-      ../patches/limine-retire-old.patch
-    ];
+    patches = (old.patches or [ ]) ++ [ ../patches/limine-secure-boot.patch ];
   });
   limineEfi = "${limine}/share/limine/BOOT${pkgs.lib.toUpper efiArch}.EFI";
   sbatCsv = pkgs.writeText "limine.sbat.csv" ''
