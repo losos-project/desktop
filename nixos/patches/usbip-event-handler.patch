@@ -1,0 +1,42 @@
+Let usbip's event handler end before the device it handles is freed. It clears
+a device's events before its last use of the device, and usbip_stop_eh() waits
+only for the events, so a device pulled out at that moment was freed under it
+and the handler died, and with it every later event.
+
+From João Moreira Fernandes, "usbip: flush the event handler in usbip_stop_eh()
+to fix use-after-free", 15 July 2026, sent to linux-usb and not in Linux 7.4:
+https://lore.kernel.org/linux-usb/20260715133855.2312018-1-joao.fernandes@ist.utl.pt/
+--- a/drivers/usb/usbip/usbip_event.c
++++ b/drivers/usb/usbip/usbip_event.c
+@@ -97,6 +97,8 @@
+ 	}
+ }
+ 
++static DECLARE_WORK(usbip_work, event_handler);
++
+ int usbip_start_eh(struct usbip_device *ud)
+ {
+ 	init_waitqueue_head(&ud->eh_waitq);
+@@ -116,6 +118,14 @@
+ 		usbip_dbg_eh("usbip_eh waiting completion %lx\n", pending);
+ 
+ 	wait_event_interruptible(ud->eh_waitq, !(ud->event & ~USBIP_EH_BYE));
++
++	/*
++	 * The wait only tracks ud->event, which event_handler() clears before
++	 * its last dereferences of ud; flush so it cannot touch freed memory.
++	 */
++	if (!usbip_in_eh(current))
++		flush_work(&usbip_work);
++
+ 	usbip_dbg_eh("usbip_eh has stopped\n");
+ }
+ EXPORT_SYMBOL_GPL(usbip_stop_eh);
+@@ -123,7 +133,6 @@
+ #define WORK_QUEUE_NAME "usbip_event"
+ 
+ static struct workqueue_struct *usbip_queue;
+-static DECLARE_WORK(usbip_work, event_handler);
+ 
+ int usbip_init_eh(void)
+ {
