@@ -31,6 +31,8 @@ def phone_got(text, timeout=60):
 start_all()
 phone.wait_for_unit("avahi-daemon.service")
 phone.wait_for_unit("phone.service")
+# It makes its key before it listens, and a computer it turns away gives up.
+phone.wait_until_succeeds("ss -Hltnp | grep python")
 desktop.wait_for_unit("systemd-resolved.service")
 desktop.wait_for_unit("user@1000.service")
 desktop.wait_until_succeeds("loginctl list-sessions --no-legend | grep -q alice")
