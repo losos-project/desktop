@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Whether CI signs updates with the key the images trust.
+#
+#   tools/update-keys .github/workflows/ci.yml nixos/keys
+#
+# `push` signs with the key UPDATE_SIGNING_FPR names, and the images trust
+# nixos/keys/update-signing.asc. `push` does not check that file out, so the
+# two are compared here, where a pull request that changes one without the
+# other fails before a release is signed with a key nothing trusts. While a
+# replacement is under way (docs/binary-cache.md), the next key is in
+# update-signing-next.asc and the current one still signs.
+set -euo pipefail
+
+fingerprint() {
+  gpg --batch --show-keys --with-colons "$1" |
+    awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }'
+}
+
+fpr=$(sed -n 's/^ *UPDATE_SIGNING_FPR: "\([0-9A-F]*\)".*/\1/p' "$1")
+trusted=$(fingerprint "$2/update-signing.asc")
+if [ -z "$fpr" ] || ! printf '%s\n' "$trusted" | grep -qx "$fpr"; then
+  echo "::error::UPDATE_SIGNING_FPR is ${fpr:-unset}, but $2/update-signing.asc holds ${trusted:-no key}."
+  exit 1
+fi
+if [ -f "$2/update-signing-next.asc" ]; then
+  echo "::notice::Replacing the update key: releases carry $(fingerprint "$2/update-signing-next.asc") beside $fpr, which still signs them."
+fi

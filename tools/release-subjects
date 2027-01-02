@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# List what a release's attestation is about, as `sha256sum` prints it: every
+# file in FOLDER, under the names and in the parts that tools/release-publish
+# uploads (docs/releases.md, "Attestations").
+#
+#   tools/release-subjects built/release > subjects.txt
+#
+# SHA256SUMS has the hash of each whole file already, so only the parts and
+# the manifest with its signatures are read.
+set -euo pipefail
+
+split=$(realpath "$(dirname "$0")")/release-split
+cd "$1"
+cat SHA256SUMS
+for file in SHA256SUMS*; do
+  sha256sum -- "$file" | sed "s/  SHA256SUMS/  SHA256SUMS-x86_64/"
+done
+while read -r _ name; do
+  # shellcheck disable=SC2016 # split sets FILE for each part
+  "$split" "$name" --filter='printf "%s  %s\n" "$(sha256sum | cut -d " " -f 1)" "$FILE"'
+done < SHA256SUMS

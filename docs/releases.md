@@ -80,6 +80,31 @@ installer](installer.md) has the details.
 > re-run `deploy`, which runs `publish` after it. A re-run of `publish` alone
 > can be refused if another release went out in between.
 
+## Attestations
+
+Two attestations say where a release's files come from. Both are public, and
+neither needs a key that someone could steal.
+
+| Attestation | Made by | What it says |
+| ----------- | ------- | ------------ |
+| Build provenance | `push` in `ci.yml`, with [actions/attest](https://github.com/actions/attest) | The commit, the workflow and the run that made the file |
+| Release | GitHub, when a release is published | The file belongs to this release, which nobody can change any more |
+
+The first covers every file of a release, split files part by part, and the
+manifest with its signatures. It is made in the job that signs the files, so it
+covers them as they are released. `tools/release-subjects` lists them. The
+certificate behind it is for that run alone and lasts ten minutes. The second
+comes with immutable releases, and GitHub lists it among the release's files.
+
+```bash
+gh attestation verify <file> --repo losos-project/desktop
+gh release verify-asset <tag> <file> --repo losos-project/desktop
+```
+
+Attesting is tried three times. If it still fails, the release goes out
+without build provenance, the run has a warning, and the release's notes leave
+out the first command. Releases from before January 2027 have none either.
+
 ## Release cadences
 
 Every release belongs to one of four cadences, and its tag says which:

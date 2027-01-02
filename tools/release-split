@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Split a file as a GitHub release takes it: one of 2 GiB or more into parts
+# of 2000 MiB, FILE.part-00 on, which `cat` joins again. Does nothing to a
+# smaller file.
+#
+#   tools/release-split FILE [OPTION...]   the options go to `split`
+#
+# tools/release-publish uploads the parts and tools/release-subjects names
+# them in the attestation, so both have to cut a file in the same places.
+set -euo pipefail
+
+file=$1
+shift
+if [ "$(stat -c %s "$file")" -ge $((2 * 1024 * 1024 * 1024)) ]; then
+  split --bytes=2000MiB --numeric-suffixes --suffix-length=2 "$@" "$file" "$file.part-"
+fi
