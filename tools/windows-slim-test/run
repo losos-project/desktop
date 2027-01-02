@@ -82,6 +82,9 @@ has 'app Microsoft.WindowsStore' "The Store is gone."
 ! grep -qE '^app (Clipchamp|Microsoft\.(Bing|Copilot|GamingApp|OutlookForWindows|Todos))' "$out/report.txt" ||
   fail "Apps that nobody asked for are still there."
 ! grep -q '^runs OneDrive' "$out/report.txt" || fail "OneDrive still runs."
+# Nobody has opened an app since the restart, so the app server had nothing to do.
+awk '$1 == "started" { most = $2 / 40 } $4 == "windows-app-server.exe" && $2 > most { exit 1 }' "$out/report.txt" ||
+  fail "The app server keeps Windows busy while nobody uses it."
 
 cgroup=/sys/fs/cgroup$(podman inspect --format '{{.State.CgroupPath}}' Windows)
 memory() { awk '$1 == "anon" || $1 == "shmem" { sum += $2 } END { print int(sum / 1000000) }' "$cgroup/memory.stat"; }
@@ -104,8 +107,9 @@ echo "Windows took $before MB of memory, and $after MB once this PC ran short of
 echo "Waiting for Windows to sleep"
 before=$(memory)
 systemd-run --user --quiet --unit=slim-test-sleep --setenv=PATH="$PATH" losos-guest-sleep watch
-# An update that Windows found as it started may still be on its way.
-for _ in $(seq 60); do
+# The updates that Windows found as it started are installed first, which is
+# work and took 22 to over 30 minutes here.
+for _ in $(seq 120); do
   [ "$(cat "$cgroup/cgroup.freeze")" != 1 ] || break
   sleep 30
 done
@@ -115,7 +119,7 @@ if [ "$(cat "$cgroup/cgroup.freeze")" != 1 ]; then
   podman top Windows pcpu,time,args | cut -c1-100 || true
   report 15
   grep -E '^(started|worked)' "$out/report.txt" || true
-  fail "Nobody used Windows for 30 minutes, and it did not sleep."
+  fail "Nobody used Windows for an hour, and it did not sleep."
 fi
 sleep 150
 after=$(memory)

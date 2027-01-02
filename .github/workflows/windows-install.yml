@@ -103,7 +103,7 @@ jobs:
       # A step apart too, and also when the card's failed.
       - name: See Windows slim, asleep and awake again
         if: ${{ !cancelled() && steps.setup.outputs.status == '0' }}
-        timeout-minutes: 120
+        timeout-minutes: 150
         run: tools/ci-session tools/windows-slim-test/run "$RUNNER_TEMP/windows-install/slim"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
