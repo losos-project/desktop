@@ -2,6 +2,8 @@
 
 ## Themes
 
+![The Appearance page of Settings in the light style: theme, style, accent colour, text size, motion, blur and opacity](images/themes-light.png)
+
 Everything derisk draws, and every app it can reach, follows one theme from
 mcsapi's theming engine (`mcsapi-theme`). Settings → Appearance picks it:
 **Automatic** is the built-in dark or light theme with your accent, kept at 3:1
@@ -108,6 +110,8 @@ the video would (derisk writes `hide` and `show` on its stdin). Anything that
 fails to load falls back to the gradient and is logged. The page previews the
 choice and shows thumbnails of what it finds in Pictures, Videos and the system
 backgrounds.
+
+![The Wallpaper page of Settings: a preview, the background and the lock screen's picture](images/wallpaper-settings.png)
 
 ### Wallpapers from Wallhaven
 

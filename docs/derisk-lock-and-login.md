@@ -6,6 +6,8 @@ that LosOS sets up behind them.
 
 ## The lock screen
 
+![The lock screen: the time, the date, the user's name, a password field and a button that switches to another user](images/lock-screen.png)
+
 Locking hides every window and sends every key to a field that answers PAM (the
 `derisk` service, `crates/derisk/data/pam.d/derisk`) through a `derisk auth`
 child process speaking greetd's protocol, so it asks for whatever the stack
@@ -42,6 +44,8 @@ swaylock or any `ext_session_lock_v1` locker can lock the session; derisk sets
 logind's `LockedHint` for it and does not lock again underneath.
 
 ## The polkit dialog
+
+![The polkit dialog over Settings. It says that authentication is required to add or change an account and asks for Ada's password](images/polkit-dialog.png)
 
 With `--execute` the session registers as polkit's authentication agent for its
 logind session, so run0, system-wide app installs and fingerprint enrolment can

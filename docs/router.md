@@ -11,6 +11,8 @@ desktop to open a file.
 
 ## Which app opens a file
 
+![The Open with dialog in Files for Trip to the Skagit.md: Text Editor, and a switch that says "Always open such files with it"](images/open-with.png)
+
 1. The one you chose. In Files, select a file, press **Open with**, and turn
    on **Always open such files with it**.
 2. The one LosOS comes with. Markdown and text open in the Text Editor.

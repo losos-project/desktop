@@ -13,6 +13,8 @@ instructions, folders and MCP servers, like a Claude project. A routine is a
 prompt that runs on a schedule as one of your own systemd timers. Artifacts are
 the apps and files the agent made.
 
+![The Agent: projects, chats, routines and artifacts on the left, a new chat in the middle with a few suggestions, and the preview on the right](images/agent-window.png)
+
 The right column shows previews. Ask for an app and the agent writes a Rust
 app that draws with GPUI, builds it, and runs it. The app opens as a window of
 its own, and the Preview tab shows its status and what it prints to stderr,

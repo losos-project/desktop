@@ -35,6 +35,8 @@ drives that are not open, such as a second disk or another system's partition,
 are listed below them there, and a click opens one (`losos-files open`). An
 encrypted one asks for its password first.
 
+![Files in the Documents folder, with the menu of one file open: Open with, Rename, Cut, Copy, Paste and Move to trash](images/files.png)
+
 ## Settings
 
 `derisk-settings`. Dark/light, accent, text size, reduced motion, window corners
@@ -76,6 +78,8 @@ filterable process table with End process (Delete) for your own processes, from 
 
 `derisk-calculator`. Expressions with precedence, `^`, `%`, functions, `pi`,
 `e`, `ans`, and history.
+
+![Calculator, with the keys on the left and the history on the right, where 128*3.5 gave 448](images/calculator.png)
 
 ## Machines
 

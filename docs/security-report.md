@@ -74,6 +74,8 @@ answer.
 
 ## The panel
 
+![The System page of Settings with the security report open. In this virtual machine 5 of 12 checks did not pass, among them Secure Boot and disk encryption](images/security-report.png)
+
 derisk's System page shows the same checks. The old gnome-control-center
 patch is gone. It did three things:
 

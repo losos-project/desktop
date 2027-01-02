@@ -8,12 +8,16 @@ the request out through the desktop's tools and answers in a sentence. It
 handles requests like "put Firefox on the left and Files on the right",
 "switch to the light theme" and "what do I have open on workspace 2?".
 
+!["open files and snap it left" typed in the command palette. The first row asks the assistant and says that it takes 2 steps](images/assistant-ask.png)
+
 The palette's row says which will answer: "1 step" for the rules, "Press
 Enter to ask qwen3:4b-instruct" for the model. The request then runs in the
 palette's conversation, which typing `?` opens directly. It shows a line for
 each step the model takes and a Stop button while it works.
 
 ## The model
+
+![The Assistant page of Settings: the switch for the language model, its server and its name, and below them the speed, the instructions and the shortcut of Enhanced Assistance](images/assistant-settings.png)
 
 LosOS runs [Ollama](https://ollama.com) as a system service, set up in
 `nixos/modules/assistant.nix` and reached at `127.0.0.1:11434` and

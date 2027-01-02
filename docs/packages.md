@@ -5,6 +5,8 @@ program, and the [Store](store.md) shows what it is and which system it is for.
 It goes there when you press the button. It is never opened on this desktop
 itself.
 
+![The Store showing trail-notes.deb. It says that this is a package for Debian or Ubuntu, that it stays in Ubuntu, and has a button that sets Ubuntu up](images/packages-store.png)
+
 | Package | Opens in | What happens there |
 | ------- | -------- | ------------------ |
 | `.exe`, `.msi`, `.msix`, `.appx` and their bundles | [Windows](windows-apps.md) | it opens, as with a double click |

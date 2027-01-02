@@ -4,6 +4,8 @@ Schizo mode sends every connection the PC and its machines make through Tor.
 It works like Whonix: a small gateway machine runs Tor, everything else can
 reach the internet only through it, and if the gateway is down nothing goes out.
 
+![The Network page of Settings. Schizo mode is at the top, with a switch that is off and the words "Connections go straight to the network"](images/schizo-mode-settings.png)
+
 It is off until you turn it on, at the top of the **Network** page in Settings
 or from a terminal:
 

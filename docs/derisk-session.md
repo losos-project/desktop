@@ -13,6 +13,8 @@ the next. The top bar, menus, dialogs and the command palette are on the main
 monitor: the computer's own screen until another is chosen. A window dragged
 over the edge moves to the other monitor.
 
+![The Desktop page of Settings: a map of the monitors, the resolution, the layout, the gaps and the number of workspaces](images/monitors-settings.png)
+
 Settings › Desktop has a map of the monitors at the top. Dragging one, or moving
 it with the arrow keys, puts it where the real one stands; monitors always
 touch, so one dropped elsewhere goes to the nearest place that does. A click
@@ -135,6 +137,8 @@ notch, so LosOS Desktop [looks it up](notch.md) once. derisk reads its width fro
 the file that `$DERISK_NOTCH` names, unless one is set under Settings, Top bar,
 Notch (`top_bar.notch`).
 
+![The top bar over Files with its menus shown. The Window menu is open, with the shortcut of each entry](images/top-bar-menus.png)
+
 They come from three places:
 
 - **Apps on mcsapi**, which are all of derisk's, send them over Wayland
@@ -163,6 +167,8 @@ A click on the date and time opens a month. A dot under a day stands for a
 calendar with an event on it, and below the month are the chosen day's events,
 in the computer's time zone. The arrow keys choose a day, Page Up and Page Down
 a month, and Home goes back to today.
+
+![The calendar under the date and time: January 2027, with the 2nd marked as today, and Add calendar below it](images/top-bar-calendar.png)
 
 The calendars are `.ics` files and iCal links, which most calendar services
 give for each calendar. Add them in Settings, under Calendars, or open an

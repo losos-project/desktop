@@ -22,6 +22,8 @@ Backups page in derisk Settings sets it up.
 
 The Backups page is under System in Settings. It has three steps.
 
+![The Backups page of Settings before a box is chosen: a field for the box's name, and the switch for automatic backups, which is off](images/backup-settings.png)
+
 1. **Box.** The page lists the boxes it can reach. Pick one, or type its
    name, such as `mattbox.local`. The page fetches the box's certificate
    from `/setup/losos-ca.crt` and shows its SHA-256 fingerprint, spelled the
