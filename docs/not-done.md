@@ -173,6 +173,8 @@ No NVIDIA card has run the image.
 - [x] Choose the driver, in a VM with a report naming an RTX 4090.
 - [ ] The open kernel module taking a card.
 - [ ] derisk's compositor on it, with explicit sync.
+- [ ] Machines [drawing on it](drivers.md#one-nvidia-card-for-the-desktop-and-the-machines)
+      beside the desktop. That was built from what Mesa, QEMU and others report.
 - [ ] Suspend.
 - [ ] VA-API.
 - [ ] hardened_malloc under NVIDIA's libraries.
@@ -289,8 +291,7 @@ path that a card takes.
 - [ ] Let an app in one
       [find devices](flatpak-apps.md#finding-devices-on-the-network) on the
       local network by itself.
-- [ ] Draw on a real AMD or Intel card. The tests have none.
-- [ ] Draw on the card with NVIDIA's own driver. The processor does it.
+- [ ] Draw on a real AMD, Intel or NVIDIA card. The tests have none.
 - [ ] Hand windows to the desktop without a copy, so that games run as fast as
       without a machine.
 - [ ] Decode video on the card.
@@ -547,7 +548,7 @@ Settings names their folder.
 - [x] Draw with Mesa's software driver in place of a card.
 - [ ] Draw with a real card.
 - [ ] Apps from the Store. They draw on the processor.
-- [ ] A PC with NVIDIA's own driver. Everything draws on the processor there.
+- [ ] A PC with NVIDIA's own driver, and whether it takes Windows' memory.
 
 ### [App windows](app-windows.md)
 
