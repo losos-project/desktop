@@ -1,5 +1,6 @@
 /* The frame around a page, drawn as derisk draws its apps (derisk-gpui's
-   frame/): the top bar, the sidebar and the bar along the bottom. */
+   frame/): the top bar and the bar along the bottom.
+   sidebar.css has the sidebar. */
 
 /* The desktop's top bar. */
 .navbar { border-bottom: 1px solid var(--border); font-size: 14px; }
@@ -18,33 +19,6 @@
 .navbar__toggle:hover { background: var(--hover); }
 .navbar__link--active { background: var(--tint); }
 .navbar__link svg { opacity: 0.6; }
-
-/* The sidebar: a small grey name over each group, a tint on the open page. */
-.menu { font-size: 14px; font-weight: 400; }
-.theme-doc-sidebar-container { border-right-color: var(--border) !important; }
-.theme-doc-sidebar-menu.menu__list { padding: 4px; }
-.menu__link { border-radius: var(--radius-control); line-height: 1.35; }
-.menu__link--active:hover { background: var(--tint); }
-
-.theme-doc-sidebar-item-category-level-1 { margin-top: 14px; }
-.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible:hover { background: none; }
-
-.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link {
-  color: var(--foreground);
-  cursor: default;
-  font-size: 12px;
-  font-weight: 600;
-  padding-block: 4px;
-}
-
-.theme-doc-sidebar-item-category-level-1 > .menu__list-item-collapsible > .menu__link:hover { background: none; }
-.theme-doc-sidebar-item-category-level-1 > .menu__list { margin-top: 2px; padding-left: 0; }
-
-/* The sidebar as a drawer, on a phone. */
-.navbar-sidebar { background: var(--background); box-shadow: none; border-right: 1px solid var(--border); }
-.navbar-sidebar__brand { background: var(--card); border-bottom: 1px solid var(--border); box-shadow: none; }
-.navbar-sidebar__backdrop { background: var(--overlay); opacity: 1; }
-.navbar-sidebar__back { background: var(--card); border-radius: var(--radius-control); font-size: 13px; margin: 0 0 8px; width: 100%; }
 
 /* This page's headings, beside it. */
 .table-of-contents { font-size: 13px; padding-block: 4px; }

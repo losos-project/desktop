@@ -23,11 +23,7 @@ module.exports = () => ({
   name: 'landing-data',
   async contentLoaded({ actions }) {
     const { docs: sidebar } = require('./sidebars.js');
-    const groups = [{ label: 'Start here', pages: [] }];
-    for (const item of sidebar) {
-      if (typeof item === 'string') groups[0].pages.push(page(item));
-      else groups.push({ label: item.label, pages: item.items.map(page) });
-    }
+    const groups = sidebar.map(({ label, items }) => ({ label, pages: items.map(page) }));
     actions.setGlobalData({ groups });
   },
 });
