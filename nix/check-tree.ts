@@ -9,6 +9,7 @@
 // shrink) and, under "why", the reason for each dependency added since:
 // "cargo:NAME" or "bun:NAME" with one sentence on why neither the standard
 // library nor what is already here does the job.
+import { Members } from "./code-rules/members.ts";
 import { type TreeFinding, TreeRule, TreeRules } from "./code-rules/tree.ts";
 
 type Config = {
@@ -52,6 +53,18 @@ class TreeGate {
       .map((subject) => ({ subject, rule: TreeRule.Dependency }));
   }
 
+  /** The crates of the workspace that another one lists and does not use. */
+  private async unused(paths: string[]): Promise<TreeFinding[]> {
+    const text = (path: string) => Bun.file(`${this.root}${path}`).text();
+    const manifests = new Map<string, Record<string, unknown>>();
+    const code = new Map<string, string>();
+    for (const path of paths) {
+      if (/(^|\/)Cargo\.toml$/.test(path)) manifests.set(path, Bun.TOML.parse(await text(path)) as Record<string, unknown>);
+      if (path.endsWith(".rs")) code.set(path, await text(path));
+    }
+    return new Members(manifests, code).unused();
+  }
+
   /** The Bun workspace's members; none in a repository without one. */
   private async members(): Promise<string[]> {
     const manifest = Bun.file(`${this.root}package.json`);
@@ -72,6 +85,7 @@ class TreeGate {
       ...TreeRules.workspaces(paths, members),
       ...(await this.linters(paths)),
       ...(await this.dependencies(paths, config.why)),
+      ...(await this.unused(paths)),
     ];
   }
 
