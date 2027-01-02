@@ -35,7 +35,7 @@ in
       print(machine.execute("ls /run/losos-machines; cat /run/losos-peripherals/devices.json")[1])
       # Whatever is still being waited for.
       print(machine.execute("ps -eo pid,etime,args | grep -E '[s]ystemctl|[q]emu-system|[m]odprobe'")[1])
-      print(machine.execute("journalctl -b --no-pager -n 150 -u losos-peripherals -u losos-peripherals-keep -u losos-passthrough-sys-usb -u losos-service-machine-sys-usb")[1])
+      print(machine.execute("journalctl -b --no-pager -n 150 -u losos-peripherals -u losos-peripherals-keep -u 'losos-passthrough-sys-usb*' -u 'losos-service-machine-sys-usb*'")[1])
 
   def devices():
       return json.loads(machine.succeed("cat /run/losos-peripherals/devices.json"))
@@ -57,8 +57,9 @@ in
               f"drive_add 0 if=none,id=d{name},file=${stick},format=raw,readonly=on"
           )
           props["drive"] = f"d{name}"
+      bus = props.pop("controller", "pt")
       extra = "".join(f",{k}={v}" for k, v in props.items())
-      out = machine.send_monitor_command(f"device_add {driver},bus=pt.0,id={name}{extra}")
+      out = machine.send_monitor_command(f"device_add {driver},bus={bus}.0,id={name}{extra}")
       # QEMU's monitor answers a device it cannot plug in with a line
       # saying why, and nothing at all otherwise.
       assert "rror" not in out and "arning" not in out, out
@@ -76,8 +77,8 @@ in
   def nothing_plugged(ds):
       return all(d["route"] in ("hub", "host") for d in ds)
 
-  def controller_driver():
-      return machine.succeed(f"basename $(readlink /sys/bus/pci/devices/{pt}/driver)").strip()
+  def controller_driver(controller=pt):
+      return machine.succeed(f"basename $(readlink /sys/bus/pci/devices/{controller}/driver)").strip()
 
   def sys_usb_stopped():
       retry(
