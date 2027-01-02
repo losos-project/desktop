@@ -1,9 +1,9 @@
 // The desk's scroll: the desktop is lifted apart sheet by sheet, put back
 // together onto the monitor, and the day goes by around it. The scene is
-// drawn from two numbers desk.module.css works out: `--hour`, the hour being
-// rested at and how far time has run on to the next, and `--minute`, the
-// minute of the day that makes it. Sizes that depend on the window are the
-// custom properties there.
+// drawn from numbers desk.module.css works out: `--hour`, the hour being
+// rested at and how far time has run on to the next, `--minute`, the minute of
+// the day that makes it, and `--spot`, how far the page has been scrolled.
+// Sizes that depend on the window are the custom properties there.
 import { bake, forStill } from '../bake';
 import { clamp, mix, ramp, step } from '../ease';
 import { hours, light, minuteAt, seated, wordsAt } from './hours';
@@ -84,15 +84,13 @@ function minutesAt(minute) {
   };
 }
 
+/** The screenshot that was shared covers the terminal from the top down, while its hour rests. */
+const sharedAt = (spot) => ({ covered: { 'clip-path': `inset(0 0 ${100 - 100 * ramp(spot, 8.02, 8.32)}% 0)` } });
+
 export const deskMoves = [
   bake(hourAt, '--hour', [0, hours.length - 1]),
   bake(minutesAt, '--minute', [hours[0].at, hours.at(-1).at]),
+  bake(sharedAt, '--spot', [0, hours.length - 1]),
   // The game stands still in the middle of a leap.
-  forStill('[data-draw=game-fish]{transform:translate(190px,63px) rotate(6deg)}[data-draw=game-sea]{transform:translateX(-240px)}[data-draw=tail]{transform:none}'),
+  forStill('[data-draw=game-fish]{transform:translate(190px,63px) rotate(6deg)}[data-draw=game-sea]{transform:translateX(-240px)}[data-draw=tail]{transform:none}[data-draw=covered]{clip-path:none}'),
 ].join('\n');
-
-/** When the screenshot's bar covers its `i`th word of `count`. */
-export const coverAt = (count) => (i) => ({
-  '--cover': (7.86 + 0.44 * (i / count)) / 10,
-  '--covering': 0.006,
-});

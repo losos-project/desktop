@@ -32,23 +32,11 @@
   overflow: hidden;
 }
 
-.monitor > div {
+.monitor div {
   position: absolute;
   inset: 0;
   background-size: cover;
 }
-
-.shot {
-  padding: 20px 24px;
-  background: var(--sunk);
-  color: var(--ink);
-  font: 500 17px/1.82 var(--mono);
-  white-space: nowrap;
-  isolation: isolate;
-  --bar: #000;
-}
-
-.shot em { color: var(--accent); font-style: normal; }
 
 .game { background: linear-gradient(var(--stripe) 0 58%, var(--deep) 58%); }
 
