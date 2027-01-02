@@ -6,6 +6,8 @@
 # A new Pixel that refuses this computer's key is started again too, with an
 # empty disk. That is bob's; alice's has been used.
 #
+# A stop saves the Pixel first, and only the start after it goes on from there.
+#
 # The command and its units are the image's own. The emulator and adb are
 # stand-ins: a Pixel's first start does not answer, and its second one does.
 { ... }:
@@ -27,6 +29,7 @@
             if [ -e "$HOME/.local/share/android-app-support/avd/pixel.avd/new" ]; then
               printf 'emulator-5572\tunauthorized\n'
             fi ;;
+          *"emu avd snapshot save default_boot") echo saved >> "$HOME/stops"; echo OK ;;
           *"emu kill") echo clean >> "$HOME/stops" ;;
           *"getprop sys.boot_completed")
             [ "$(wc -l < "$HOME/starts")" -gt 1 ] && echo 1 ;;
@@ -128,6 +131,16 @@
 
     with subtest("stopping it saves it"):
         machine.succeed(alice("stop android-app-support.service"))
-        machine.succeed("grep -qx clean /home/alice/stops")
+        machine.succeed("printf 'saved\\nclean\\n' | cmp - /home/alice/stops")
+
+    with subtest("the next start goes on from there, and only that one"):
+        machine.succeed(alice("start android-app-support.service"))
+        machine.wait_until_succeeds("grep -c . /home/alice/starts | grep -qx 3")
+        machine.fail("tail -n 1 /home/alice/starts | grep -q -e -no-snapshot-load")
+        machine.succeed(alice("kill --signal=KILL android-app-support.service"))
+        machine.wait_until_fails(alice("is-active android-app-support.service"))
+        machine.succeed(alice("start android-app-support.service"))
+        machine.wait_until_succeeds("grep -c . /home/alice/starts | grep -qx 4")
+        machine.succeed("tail -n 1 /home/alice/starts | grep -q -e -no-snapshot-load")
   '';
 }

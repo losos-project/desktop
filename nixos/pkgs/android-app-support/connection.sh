@@ -54,7 +54,7 @@ wait_booted() {
     register
     if booted; then
       touch "$state/booted"
-      rm -f "$new"
+      rm -f "$new" "$state/resumed"
       return 0
     fi
     if [ "$restarts" -lt 2 ] && { refused || { [ $((SECONDS - start)) -ge 240 ] && silent 240; }; }; then
@@ -71,13 +71,17 @@ wait_booted() {
 }
 
 # Passes on what the emulator prints, and notes when it says that Android has
-# started. adb can lose the Pixel within seconds of that, before it has
-# answered even once (CI, 12-23), so booted alone would miss the start.
+# started, or goes on from a snapshot. adb can lose the Pixel within seconds
+# of that, before it has answered even once (CI, 12-23), so booted alone would
+# miss the start.
 note_boot() {
   local line
   while IFS= read -r line; do
     printf '%s\n' "$line"
-    case $line in *'Boot completed in'*) touch "$state/booted" ;; esac
+    case $line in
+      *'Boot completed in'*) touch "$state/booted" ;;
+      *'Successfully loaded snapshot'*) touch "$state/booted" "$state/resumed" ;;
+    esac
   done
 }
 
@@ -97,8 +101,7 @@ refused() {
 # unanswered too (CI, 12-22 and 12-23: up to a minute after the first boot,
 # and for the hour the test still waited). $state/frozen has its stop kill it
 # (cmd_shutdown), as a clean one would save the frozen Pixel as the snapshot
-# the next start resumes, and keeps that start from an older snapshot too,
-# which would take the Pixel's apps and data back to when it was saved.
+# the next start resumes.
 #
 # Stop and start are one job of systemd's. The unit that lists the apps ends
 # with the Pixel, so when it did both itself, it ended in between, and
@@ -117,7 +120,9 @@ restart_frozen() {
 # seconds: register can reach adbd before Android has copied the emulator's
 # key into adbd's list. "offline" gets ten minutes while Android starts, as
 # adbd is slow then and drops every twenty seconds kept a first start from
-# ending (CI, 12-15), and one minute after.
+# ending (CI, 12-15), and one minute after. A Pixel that goes on from its
+# snapshot knows nothing of a connection made before that, and stays "offline"
+# for good, so it gets two seconds.
 reconnect_stuck() {
   local seen limit=20
   seen=$(adb devices 2> /dev/null | awk -v s="$serial" '$1 == s { print $2 }') || true
@@ -127,7 +132,11 @@ reconnect_stuck() {
   fi
   case $seen in
     unauthorized) ;;
-    offline) if [ -e "$state/booted" ]; then limit=60; else limit=600; fi ;;
+    offline)
+      limit=600
+      if [ -e "$state/booted" ]; then limit=60; fi
+      if [ -e "$state/resumed" ]; then limit=2; fi
+      ;;
     *) return 0 ;;
   esac
   [ $((SECONDS - since)) -ge "$limit" ] || return 0
