@@ -257,6 +257,11 @@ the machine's program, which becomes PID 1.
 
 The kernel is the one the host booted, so an update moves both.
 
+Its `usbip` modules are built again with two patches
+(`nixos/pkgs/usbip-modules.nix`). Linux 7.4's own can read memory they already
+freed when a device is unplugged while it is in use, and sys-usb's kernel then
+handles no device until the machine starts again.
+
 Each machine gets Kicksecure's hardening, the same settings as the NixOS
 service machines (`nixos/guest/kicksecure-settings.nix`,
 [Service machines](schizo-mode.md#service-machines)). A BusyBox machine has no
