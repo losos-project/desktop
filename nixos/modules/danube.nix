@@ -1,6 +1,5 @@
-# MIME defaults for Danube. The browser itself runs in the Danube machine
-# and links that distribution's WPE WebKit (danube-machine.nix). This
-# module does not build Danube or WebKit.
+# MIME defaults for Danube, in the image and in the guests that open their links
+# on the desktop. The browser itself is a Flatpak (danube-flatpak.nix).
 #
 # Uranium, Chromium under the OS's name with a Flatpak build, was here
 # before; Danube replaced it, and its options went with it
@@ -20,19 +19,13 @@
       type = lib.types.bool;
       default = true;
       description = ''
-        Kept so a configuration can still set it. The host no longer runs
-        a captive-portal watcher: that binary was Danube linked against a
-        WebKit this repository compiled itself.
+        Kept so a configuration can still set it. Nothing watches for
+        captive portals: Danube opens their page when its menu is asked to.
       '';
     };
   };
 
   config = {
-    # The browser is the Danube machine (danube-machine.nix), built there
-    # against Arch's WPE WebKit. This module does not install a host
-    # binary: that build compiled WebKit, which is not a losos-project
-    # package and does not substitute from cache.nixos.org.
-
     # The default for web pages and links, which xdg-open, the portal's
     # OpenURI and derisk's own launcher all read from mimeapps.list.
     xdg.mime.defaultApplications = lib.genAttrs [

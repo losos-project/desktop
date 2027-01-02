@@ -1,8 +1,7 @@
 //! Captive portals: the sign-in page a hotel or train network shows before
 //! it lets anything through.
 //!
-//! `danube captive-watch` runs in each session (a user service from
-//! nixos/modules/danube.nix). Whenever NetworkManager reports a change and
+//! `danube captive-watch` is for a service of the session. Whenever NetworkManager reports a change and
 //! says the machine is connected, it fetches [`CHECK_URL`] over plain HTTP, which a portal intercepts. An
 //! answer other than [`check::EXPECT`] means a portal is in the way, and it opens
 //! `danube --captive-portal`: one window, no tabs, a throwaway profile and

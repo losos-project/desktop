@@ -3,9 +3,10 @@
 # derivation, and each program on top of it. Without this, every program
 # compiled its own copy of tokio, rustls, zbus and the rest.
 #
-# Danube, plugins/, proxy/ and tools/ are left out (workspace-part.nix): GPUI
-# and its crates would otherwise be fetched for every program, plugins are
-# WebAssembly (lososd-plugins.nix), and only CI runs tools/.
+# Danube, plugins/, proxy/ and tools/ are left out (workspace-part.nix): CI
+# builds the browser against Arch's WebKit (src/danube/flatpak), plugins are
+# WebAssembly (lososd-plugins.nix), and only CI runs tools/. What asks the
+# security keys for Danube is here, as it runs outside its Flatpak.
 #
 #   losos-workspace.member { pname = "losos-netd"; ... }
 #
@@ -25,7 +26,11 @@ let
 
   part = import ./workspace-part.nix { inherit (pkgs) lib runCommand; } (
     path:
-    !lib.any (folder: lib.hasPrefix folder path) [
+    lib.elem path [
+      "src/danube/crates/danube-keys"
+      "src/danube/crates/danube-webauthn"
+    ]
+    || !lib.any (folder: lib.hasPrefix folder path) [
       "plugins/"
       "proxy"
       "src/danube/"
@@ -33,34 +38,7 @@ let
     ]
   );
 
-  # LosOS's edge path rule (src/losos-netd/src/edge.rs), from git.
-  edgePathHash = "sha256-cDHVnD8JdAODLlzhR/4l3OEFtY6VawyEH52spAhrhS8=";
-
-  # losos-project/common's crates (src/*/Cargo.toml), from the revision its
-  # modules come from, whose hash flake.lock has. A crate left at another one
-  # would bring a second copy of the shared code, so it stops the build.
-  commonLock = (lib.importJSON ../../flake.lock).nodes.common.locked;
-  commonRev = commonLock.rev;
-  commonHash = commonLock.narHash;
-  commonSource =
-    let
-      source = "git+https://github.com/losos-project/common?rev=${commonRev}#${commonRev}";
-      isCommon = lib.hasInfix "github.com/losos-project/common";
-      others = lib.filter (p: isCommon (p.source or "") && p.source != source) (
-        (lib.importTOML ../../Cargo.lock).package
-      );
-    in
-    assert lib.assertMsg (others == [ ])
-      "Cargo.lock has losos-project/common at another revision than flake.lock's ${commonRev}: ${
-        lib.concatMapStringsSep ", " (p: p.name) others
-      }. Move every `rev` in src/*/Cargo.toml with it.";
-    source;
-
-  outputHashes = {
-    "git+https://github.com/dasmatus/losos?rev=e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b#e9e0c30ff1123ba114eb43c0f6a4ec4ac33a658b" =
-      edgePathHash;
-    ${commonSource} = commonHash;
-  };
+  hashes = import ./workspace-hashes.nix { inherit lib; };
 
   common = {
     # crane reads these while Nix evaluates, when the part's `src` is not
@@ -69,14 +47,17 @@ let
     # --locked cannot, as Cargo tidies the part's lock (workspace-part.nix).
     cargoVendorDir = craneLib.vendorCargoDeps {
       inherit (part) cargoLock;
-      inherit outputHashes;
+      inherit (hashes) outputHashes;
     };
     inherit (part) cargoToml;
     version = "0.1.0";
     strictDeps = true;
-    # app-windows' Wayland client links libxkbcommon.
+    # app-windows' Wayland client links libxkbcommon, and danube-keys libudev.
     nativeBuildInputs = [ pkgs.pkg-config ];
-    buildInputs = [ pkgs.libxkbcommon ];
+    buildInputs = [
+      pkgs.libxkbcommon
+      pkgs.udev
+    ];
     cargoExtraArgs = "--offline";
     # One job, as for most Cargo builds in this overlay (default.nix): the
     # builds and the tests can saturate all cores and OOM the host.
@@ -98,6 +79,7 @@ let
     "app-windows-files"
     "app-windows-machine"
     "app-windows-protocol"
+    "danube-webauthn"
     "losos-asking"
     "losos-device-calls"
     "losos-machine-leases"
@@ -169,13 +151,13 @@ in
     craneLib
     cargoArtifacts
     sourceOf
-    commonHash
     ;
+  inherit (hashes) commonHash;
   cargoLock = {
     lockFile = part.cargoLock;
     outputHashes = {
-      "losos-edge-path-0.1.0" = edgePathHash;
-      "losos-libvirt-0.1.0" = commonHash;
+      "losos-edge-path-0.1.0" = hashes.edgePathHash;
+      "losos-libvirt-0.1.0" = hashes.commonHash;
     };
   };
 

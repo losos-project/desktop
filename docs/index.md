@@ -18,8 +18,8 @@ machines.
 [What it looks like](tour.md) has more screenshots.
 
 These pages are on the computer too. Search for **handbook** to open them in
-[Danube](danube.md), also without internet. Danube is set up the first time it
-starts, which needs the internet once.
+[Danube](danube.md), also without internet. The system downloads Danube once,
+after the installation.
 
 ## What you get
 

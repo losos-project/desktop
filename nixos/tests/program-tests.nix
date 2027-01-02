@@ -69,9 +69,11 @@ in
   losos-login-health = (pkgs.callPackage ../pkgs/losos-login-health.nix { }).tests.verdicts;
   # A Limine menu rewrite that would leave zero boot entries fails this check instead of shipping "config file contains no valid entries".
   limine-menu = import ./limine-menu.nix { inherit pkgs; };
-  # The Danube machine's guest agent starts only after losos-guest-run is in
-  # place (danube-machine-cd.nix).
-  danube-machine-cd = import ./danube-machine-cd.nix { inherit pkgs; };
+  # What `danube` tells Flatpak, and what becomes of the browser's old machine.
+  danube-flatpak = import ./danube.nix {
+    inherit pkgs;
+    inherit (self.legacyPackages.${system}) losos-docs;
+  };
   # A release the release key did not sign never reaches sysupdate.
   update-source = import ./update-source.nix { inherit pkgs; };
   # A machine that newer releases are kept from says so (update-confirmed.nix).

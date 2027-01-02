@@ -1,12 +1,14 @@
 # The LosOS Flatpak remote
 
-LosOS has a Flatpak remote of its own. It carries two things:
+LosOS has a Flatpak remote of its own. It carries three things:
 
 - **The runtimes of Flathub's apps, hardened.** Flatpak apps can run directly
   on the system, with no machine around them, so the runtime is part of what
   protects the system from an app.
 - **derisk**, its apps and the whole desktop, so they can be updated without a
   new image and used on other distributions.
+- **[Danube](danube.md#the-flatpak)**, the browser, built every day against the
+  newest WebKit.
 
 ## The hardened runtimes
 
@@ -152,6 +154,13 @@ LosOS takes both from every other app, and
 - LosOS starts its session, lock screen, login screen, portal and display manager
   from `org.derisk.Shell` too, [outside the sandbox](derisk-from-flatpak.md).
 
+## Danube
+
+`org.losos.Danube` is installed and updated with derisk's apps, and nobody can
+remove it either. Every channel has the same one, because a slow channel must not
+delay a browser's security updates. Flatpak's sandbox holds it as it holds other
+apps, and [nothing of derisk's rights](danube.md#sandbox-and-hardening) is its.
+
 ## Channels
 
 There is a remote for each [update channel](releases.md#choosing-a-cadence):
@@ -163,8 +172,8 @@ There is a remote for each [update channel](releases.md#choosing-a-cadence):
 | `…/flatpak/monthly/` | Of its newest monthly release |
 | `…/flatpak/yearly/` | Of its newest yearly release |
 
-The hardened runtimes are the same in all of them and follow Flathub every day,
-so that a slow channel does not delay their security updates.
+The hardened runtimes and Danube are the same in all of them and are made anew
+every day, so that a slow channel does not delay their security updates.
 
 On LosOS, the remote `losos` is the one of the channel chosen in Settings ›
 System (`nixos/modules/flatpak-losos-remote.nix`). When you choose a faster one,
@@ -191,7 +200,8 @@ them and are protected on either.
 
 The images are OCI images on GHCR: this repository's `flatpak.yml` uploads the
 runtimes to `losos-project/desktop/flatpak`, every day if Flathub has
-updated them. derisk's nightly releases on GitHub hold its Flatpaks, and its
+updated them, and `danube.yml` Danube, every day if something in it has
+changed. derisk's nightly releases on GitHub hold its Flatpaks, and its
 slower releases copy them. After a release, derisk's `release.yml` signs those
 files and uploads them to `losos-project/derisk/flatpak`, with the channel in
 front of the image's tag. A pull request builds the images and uploads nothing.

@@ -44,6 +44,25 @@ does not exist is refused. When the owner disconnects its menus go away. Menus
 registered through a headless `derisk agent` have no owner: picks from them show
 only as `menu_activated` effects.
 
+## Apps in a sandbox
+
+An app may ask on the whole socket for anything above, so one that a sandbox
+holds must not have it. `$XDG_RUNTIME_DIR/derisk-apps` is for those: it has a
+copy of `theme.json` and another `agent.sock`, which answers only this:
+
+- `state` lists the windows of the app that asks, and nothing else of the
+  desktop.
+- `register_menu` takes the app's own windows, and the picks of its menus come
+  back as above.
+- `register_palette` and `remove_palette` take the source that the app is named
+  after, such as `danube` for
+  [`org.losos.Danube`](danube.md#the-palette-as-address-bar).
+- `dispatch` takes one action: to show the palette, while the app's own window
+  has the focus.
+
+derisk knows the app by its sandbox, which Flatpak describes to everyone outside
+it, and not by what it says. A program that is in no sandbox is refused.
+
 ## Limits
 
 Apps can only be launched by plain command or desktop-file name (no paths or

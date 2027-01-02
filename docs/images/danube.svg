@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img">
 <title>How Danube is put together</title>
-<desc>WebKit runs on the main thread under GLib's loop, the window on a second thread under GPUI's; two bounded crossbeam channels join them, commands one way and events and frames the other. Each web process runs in its own sandbox from danube-sandbox. Danube registers its tabs and menus with derisk over the agent socket, and derisk's palette and top bar send picked commands back. The whole browser runs in a Hakoniwa container.</desc>
+<desc>WebKit runs on the main thread under GLib's loop, the window on a second thread under GPUI's; two bounded crossbeam channels join them, commands one way and events and frames the other. Each web process runs in its own sandbox from Flatpak, without a network. Danube registers its tabs and menus with derisk over the agent socket, and derisk's palette and top bar send picked commands back. The whole browser runs in Flatpak's sandbox.</desc>
 <style>
 text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 14px; fill: #e2e8f0; }
 .b { font-weight: 600; }
@@ -14,7 +14,7 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <text x="25" y="34" class="t">A web view, and derisk around it</text>
 <text x="25" y="55" class="s">Nothing is locked: the two threads only pass messages.</text>
 <rect x="25" y="80" width="520" height="300" rx="8" fill="#0a0e12" stroke="#3a4853" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="40" y="102" class="s">danube, inside its Hakoniwa sandbox</text>
+<text x="40" y="102" class="s">danube, inside Flatpak's sandbox</text>
 <rect x="45" y="120" width="200" height="110" rx="8" fill="#263518" stroke="#a3e635" stroke-width="1.5"/>
 <text x="145.0" y="154.0" class="b" text-anchor="middle">Main thread</text>
 <text x="145.0" y="171.0" class="s" text-anchor="middle">GLib main loop</text>
@@ -40,8 +40,8 @@ text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 <text x="227.5" y="317.0" class="s" text-anchor="middle">web</text>
 <text x="227.5" y="332.0" class="s" text-anchor="middle">process</text>
 <text x="270" y="312" class="s">one sandbox each,</text>
-<text x="270" y="328" class="s">built by danube-sandbox</text>
-<text x="270" y="344" class="s">from WebKit's bwrap arguments</text>
+<text x="270" y="328" class="s">made by Flatpak,</text>
+<text x="270" y="344" class="s">without a network</text>
 <path d="M150,232 L150,283" fill="none" stroke="#a78bfa" stroke-width="1.6" marker-end="url(#ha78bfa)"/>
 <rect x="665" y="120" width="210" height="110" rx="8" fill="#2d2614" stroke="#fbbf24" stroke-width="1.5"/>
 <text x="770.0" y="154.0" class="b" text-anchor="middle">derisk</text>

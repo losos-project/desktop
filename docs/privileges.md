@@ -107,7 +107,7 @@ and `losos-system` itself.
 | `flatpak-losos`, `flatpak-losos-app`, `flatpak-losos-install`, `flatpak-losos-app-install`, `flatpak-losos-runtimes`, `flatpak-losos-clean` | add the LosOS remote and the LosOS app's with this tree's keys, install derisk's Flatpaks and the LosOS app for everyone, replace Flathub's runtimes with the hardened ones, and remove runtimes no app uses, in `/var/lib/flatpak`; NVIDIA's driver is unpacked in a sandbox while it installs, so all but the first two have fewer limits than the catalogue units |
 | `losos-hardware*`, `losos-kms`, `losos-power`, `losos-gaming-*`, `losos-passthrough-*` | load drivers, move devices between them and set the processor's power limits |
 | `losos-peripherals*`, `losos-files-*`, `losos-shares-*` | hand devices to machines, and mount what the machines share back |
-| `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-cd` | make and start the system's machines |
+| `losos-service-machine-*`, `losos-system-machines`, `losos-agent-machine*`, `losos-boxes-wake`, `losos-danube-old-machine` | make and start the system's machines, and leave the one Danube was in to its owner |
 | `losos-schizo*`, `losos-net-*`, `losos-network-links`, `losos-vpn-*`, `losos-edge-*`, `losos-machine-labels*`, `losos-boxes-dns` | change routes, firewall rules and bridges |
 | `losos-vm-call-relay`, `losos-portal-relay` | call the machines from ports only root may use |
 | `losos-machine-windows@` | passes a machine's window on as the person whose desktop shows it |

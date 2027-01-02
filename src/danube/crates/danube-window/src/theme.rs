@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use mcsapi_theme::{Library, Theme};
 use serde_json::Value;
 
+use crate::published::Folder;
+
 /// The theme derisk last published, read again whenever it changes.
 #[derive(Default)]
 pub struct ThemeWatch {
@@ -13,7 +15,7 @@ pub struct ThemeWatch {
     published: Option<Published>,
 }
 
-/// What derisk says of its theme in `$XDG_RUNTIME_DIR/derisk/theme.json`.
+/// What derisk says of its theme in its file `theme.json` (published.rs).
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Published {
     /// A built-in theme's, or that of a file in derisk's theme library.
@@ -53,7 +55,9 @@ impl ThemeWatch {
 impl Published {
     /// What the session whose runtime directory is `runtime` published.
     fn read(runtime: &Path) -> Option<Self> {
-        let text = std::fs::read_to_string(runtime.join("derisk/theme.json")).ok()?;
+        let text = Folder::places(runtime, "theme.json")
+            .iter()
+            .find_map(|file| std::fs::read_to_string(file).ok())?;
         Self::parse(&text)
     }
 
@@ -69,7 +73,7 @@ impl Published {
     }
 
     /// The theme, or the built-in one as light or dark where its file is
-    /// not: the files stay on the host, and Danube is in its machine.
+    /// not: the files stay on the host, out of Danube's sandbox.
     fn theme(&self) -> Theme {
         let theme = Theme::builtin(&self.id)
             .or_else(|| {

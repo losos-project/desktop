@@ -81,6 +81,18 @@ test("a signed image is listed under its digest, with its signature", async () =
   assert.equal(await readFile(signature, "utf8"), "signed");
 });
 
+test("an app named by its ID alone is in every channel", async () => {
+  objects.clear();
+  const labels = { "org.flatpak.ref": "app/org.example.Browser/x86_64/stable" };
+  push("org.example.Browser-x86_64", labels, "signed");
+  push("browser-x86_64", labels, "signed too");
+  const { indexes } = await remote([NAME], registry);
+  for (const index of indexes.values()) {
+    const tags = index.Results.flatMap(({ Images }) => Images.flatMap(({ Tags }) => Tags));
+    assert.deepEqual(tags, ["org.example.Browser-x86_64"]);
+  }
+});
+
 test("a channel has its own images, and every runtime", async () => {
   objects.clear();
   const kinds = { runtime: "runtime", app: "app", "nightly-app": "app", "weekly-app": "app" };

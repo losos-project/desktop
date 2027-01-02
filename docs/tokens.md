@@ -79,8 +79,10 @@ is the one the person just opened the app in. If no machine serves it, the
 host closes the connection, as a computer with nothing listening would. A
 machine reaches only the ports it serves, and only from the host.
 
-The hand-off works the other way without help. Danube in a machine reaches
-the eID klient on that machine's own localhost.
+> [!WARNING]
+> [Danube](danube.md) cannot hand off yet. Its sandbox has a network of its own,
+> and this computer's localhost is not in it
+> ([What the app does not get](flatpak-apps.md#what-the-app-does-not-get)).
 
 ## The Slovak eID
 
@@ -127,7 +129,7 @@ store, the Machines app does not show it, and it has no network card. `nixos/mod
 - homed loads a PKCS#11 module called `losos-eid`. It is p11-kit's remote
   mode, not a library: every call goes as p11-kit's RPC to
   `/run/losos-eid/pkcs11.sock`. Only homed, its helper and homectl load it.
-  Danube and the machines still use the readers through pcscd.
+  The machines still use the readers through pcscd.
 - systemd hands each connection on that socket to
   `losos-tokens pkcs11-relay`. The relay lets in root, which is homed, and
   the person at the seat, and refuses everyone else. It then connects to

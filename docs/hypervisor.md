@@ -86,7 +86,7 @@ confined, and that each machine can read the folders it is given.
 
 `losos-machine-keeper` (`src/losos-machine-keeper`) keeps the machines you make
 and runs QEMU for each: yours, the [Agent's](agent.md), the
-[LosOS boxes machine](losos-boxes.md), Danube's, the games and the
+[LosOS boxes machine](losos-boxes.md), the games and the
 [gaming machine](gaming-machine.md).
 
 - A machine's definition is `/var/lib/losos-machine-definitions/<name>/machine.xml`,
@@ -188,7 +188,7 @@ it on.
 
 With **Virtual machines › Show them** off, which is the default:
 
-- The palette offers the apps of the OS's own machines, such as Danube's,
+- The palette offers the apps of the OS's own machines, such as the games',
   under their plain names. It offers nothing about starting,
   shutting down or showing a machine, and no other machine's apps.
 - Windows from a machine still carry the machine's label colour and name, so
@@ -338,8 +338,8 @@ came in, never by anything the guest says:
 To start an app, derisk asks the keeper to run the guest's `losos-guest-run` with
 the app's desktop file ID through the QEMU guest agent. That starts the app as
 the guest's user under waypipe. It also gets your language, and the desktop's
-`theme.json`, which it puts in the guest's `$XDG_RUNTIME_DIR/derisk`. So Danube and
-the terminal there are light or dark, and compact or not, as the desktop was when you
+`theme.json`, which it puts in the guest's `$XDG_RUNTIME_DIR/derisk`. So the
+terminal there is light or dark, and compact or not, as the desktop was when you
 last opened one of the machine's apps.
 
 ## On the desktop
@@ -354,8 +354,8 @@ desktop starts things:
   machine's apps come from the list it last reported, or from its
   [template's app list](#the-guest-template) if it never started. Picking one
   starts the machine and opens the app once the guest agent answers, waiting
-  up to two minutes. A machine that is still provisioning, such as
-  [Danube's first boot](#the-danube-machine), is still starting then, and a
+  up to two minutes. A machine that sets itself up at its first start may need
+  longer. Then a
   notification says the guest agent did not answer; open the app again in a
   few minutes. The label colour is a search word, so "blue" finds the
   machine whose windows are blue. The rows come from a palette plugin fed by
@@ -468,44 +468,6 @@ answered the agent within two minutes, with its root grown from 3.3 GiB to fill
 an 8 GiB disk. `--list` showed foot's three desktop entries, and
 `losos-guest-run foot` started foot, which connected to the waypipe server.
 waypipe then failed to reach the host, because there was no vsock device.
-
-### The Danube machine
-
-The browser runs in its own machine, `danube`, labelled green, made from
-Arch's cloud image (`nixos/modules/danube-machine.nix`). The host creates it
-at first boot and does not start it. Opening Danube from the palette starts
-it. At that first boot, cloud-init provisions it from a CD
-(`nixos/modules/danube-machine-cd.nix`) the way the Linux tools CD's
-`setup.sh` does by hand, and builds the browser from the CD's vendored
-sources against Arch's WPE WebKit, which takes several minutes. The sources and
-the compilers go again afterwards: 1.7 GB, and what Cargo built.
-
-The QEMU guest agent stays down until that is done: `danube`,
-`losos-guest-run`, `/etc/losos-guest-user`, the waypipe server and lingering
-for `user` are all in place first. Arch's `qemu-guest-agent` package does
-not enable the unit on install, but its udev rule would start it as soon as
-the virtio serial port is there, so the CD's script masks the unit before
-`pacman` and unmasks it only at the end. Until then derisk calls the
-machine **starting**. Opening Danube waits up to two minutes for the guest
-agent; if the first-boot build is still going, a notification says Danube
-could not start because the guest agent did not answer. Open it again once
-the build has finished.
-
-The packages come from Arch, so the script waits until there is a network. If
-the machine is turned off before the script is through, it runs again at the
-next boot. Another `instance-id` in `danube-machine-cd.nix` has machines that
-were set up already do it once more, which is how they get a repaired Danube.
-
-#### The handbook
-
-The CD also has this documentation (`nixos/pkgs/danube-handbook.nix`), always
-that of the LosOS that runs, because an update brings its own CD. The
-**handbook** entry (`nixos/modules/handbook.nix`) starts the machine and sends
-`nixos/guest/losos-handbook.sh` to the guest agent. That script copies the
-pages from the CD to `/usr/local/share/doc/losos-handbook`, unless the same
-ones are there, and opens them with `losos-guest-run`. The pages and their entry
-have a folder of their own, so the search lists the handbook once. None of this
-needs a network.
 
 ## Peripherals
 

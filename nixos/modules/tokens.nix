@@ -26,7 +26,7 @@
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       # 24727 is where an eID client listens for the page that hands it a
-      # sign-in (BSI TR-03124), as slovensko.sk does: Danube on the host
+      # sign-in (BSI TR-03124), as slovensko.sk does: a browser on the host
       # reaches the eID klient in whichever machine runs it
       # (docs/tokens.md, "Hand-offs between apps").
       ExecStart = "${lib.getExe pkgs.losos-tokens} host --forward 24727";

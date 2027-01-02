@@ -7,7 +7,7 @@ view: derisk's command palette is its address bar, tab switcher and extension
 list, and derisk's top bar holds its menus. It runs Chrome extensions
 unmodified, opens captive portal sign-in pages, and loads the content blockers
 that [system-wide ad blocking](adblock.md) compiles. The module is
-`nixos/modules/danube.nix` and the code is in `src/danube`.
+`nixos/modules/danube-flatpak.nix` and the code is in `src/danube`.
 
 ## How it is put together
 
@@ -16,8 +16,8 @@ screen. Danube copies the active tab's frame into a GPUI image and draws it.
 The rest of the window is small: a progress line, permission and security key
 bars, a find bar, a crashed-page notice and toasts. It is ordinary mcsapi
 GPUI code, recoloured and resized whenever `$XDG_RUNTIME_DIR/derisk/theme.json`
-changes. In the Danube machine, derisk's theme arrives there each time you open
-Danube ([A machine's windows](hypervisor.md#a-machines-windows)). Pointer, wheel and key input goes back
+changes. In its Flatpak it reads the copy in `$XDG_RUNTIME_DIR/derisk-apps`
+([Menus](#menus)). Pointer, wheel and key input goes back
 to WebKit as WPE events (GPUI has no touch events at the revision derisk and Danube pin, so
 touch does not reach the page yet). Typed
 text goes as one key press per character, and Ctrl+C, Ctrl+X and Ctrl+V move
@@ -50,23 +50,49 @@ The crates are in `src/danube/crates/`:
 | `danube-engine` | WebKit's thread: tabs, downloads, permissions, notifications, uploads and the extension runtime |
 | `danube-extensions` | Extensions on disk: signed packages, manifests, the store, and what each may reach |
 | `danube-webauthn` | Security keys |
+| `danube-keys` | The service outside the Flatpak that asks them |
 | `danube-shared` | What the window and the engine send each other, the settings, the library and aria2 |
 | `danube-webkit` | WebKit, GLib and D-Bus as safe Rust types |
 | `danube-sandbox` | The launcher that sandboxes the browser and WebKit's web processes |
 | `danube-kernel` | The launcher's calls into Linux that no library offers safely |
 | `danube-gpc` | The library in each web process that sends Global Privacy Control |
 
-The browser runs in the Danube machine and links Arch's `wpewebkit` package.
-This repository doesn't compile WebKit: nixpkgs packages only WebKitGTK, and a
-WPE build here would recompile on every nixpkgs bump. The host creates the
-machine at first boot and starts it when you open Danube. That first boot
-builds the browser in the machine, which takes several minutes; a too-early
-open says Danube could not start, and opening it again after a few minutes
-works ([The Danube machine](hypervisor.md#the-danube-machine)).
+## The Flatpak
 
-The computer's **handbook** entry opens this documentation in Danube. The
-machine has no files of the computer, so the
-[machine's disc](hypervisor.md#the-handbook) carries the pages.
+Danube is the Flatpak `org.losos.Danube` in the
+[LosOS remote](flatpak-remote.md). The system installs it with derisk's apps,
+in its first hour with an internet connection, and updates it like them. Until
+it is there, opening Danube says so.
+
+It links Arch's `wpewebkit` package. This repository doesn't compile WebKit:
+nixpkgs packages only WebKitGTK, and Arch has each WPE release within days. So
+Nix doesn't build Danube either. `.github/workflows/danube.yml` does, in an Arch
+container, on every change and once a day, so a fix in WebKit, GStreamer or
+GnuTLS reaches you without a new image of the system. An image in which nothing
+changed has the same content as the day before, and nobody downloads it again.
+
+`src/danube/flatpak/build` compiles the browser and collects what it needs from
+Arch: WebKit, its processes, GStreamer's plugins, aria2, and every library they
+link to, the C library included. They are in `/app/lib/arch` and find each other
+there by their run path. `/app/lib` stays empty of them, because the runtime's
+own programs look there too. The graphics drivers and the fonts are the
+runtime's. `/app/share/licenses` has the list of Arch's packages and their
+licences.
+
+To build and run it yourself, in Arch with the packages that
+`src/danube/flatpak/packages` lists and Flathub's runtime:
+
+```sh
+src/danube/flatpak/build repo
+flatpak --user remote-add --no-gpg-verify danube repo
+flatpak --user install danube org.losos.Danube
+flatpak run org.losos.Danube https://example.com
+```
+
+`danube` is also a command of the system (`nixos/modules/danube.sh`). It starts
+the Flatpak and gives its sandbox the files it is told to open. derisk uses it
+for [the desktop background](#the-desktop-background), and the computer's
+**handbook** entry to open this documentation.
 
 ![Danube's main thread runs WebKit under GLib's loop and its window thread runs GPUI; two bounded channels carry commands one way and events and frames the other; each web process has its own sandbox; tabs and menus go to derisk over the agent socket and picked commands come back](images/danube.svg)
 
@@ -118,7 +144,8 @@ The menus are derisk global menus, in the top bar and in the palette, where
 | Close Tab | Each tab by title |
 | Extensions | Each extension's button (its popup or click action), its options page, and Enable or Disable |
 
-Danube registers them over `$XDG_RUNTIME_DIR/derisk/agent.sock`, finds its
+Danube registers them over `$XDG_RUNTIME_DIR/derisk-apps/agent.sock`, the
+socket for [apps in a sandbox](agent-protocol.md#apps-in-a-sandbox), finds its
 window by app id `org.losos.Danube` and title, and re-sends them whenever a tab
 opens, closes, or changes title, address or security state. Outside a derisk
 session there are no palette or menus, and only the keyboard reaches the tabs.
@@ -155,7 +182,7 @@ Every page a tab finishes loading goes into the history once per address,
 newest first, up to 1000 pages. The title is recorded when it arrives, often
 after the load. Only web pages and local files count, not new tabs, extension
 pages or the captive portal sign-in. Bookmarks keep the order you added them.
-Both live in `~/.local/share/danube` as `history.json` and `bookmarks.json`,
+Both live in `~/.local/share/danube` ([in Danube's home](#settings)) as `history.json` and `bookmarks.json`,
 rewritten through a replacement file on each change.
 
 The History and Bookmarks menus show them, so the palette searches them like
@@ -176,8 +203,8 @@ elsewhere is handed in through the document portal. It appears under
 for `org.losos.Danube` and holds only files you chose. The web processes read
 them from there too.
 
-The portals recognise Danube the way they recognise a Flatpak. Its
-xdg-dbus-proxy has a `/.flatpak-info` at its root naming the app and an
+The portals recognise it as the Flatpak it is. A Danube started without Flatpak
+makes itself known the same way: its xdg-dbus-proxy has a `/.flatpak-info` at its root naming the app and an
 instance, and `$XDG_RUNTIME_DIR/.flatpak/<instance>/bwrapinfo.json` names the
 sandbox process. Danube runs the proxy in a small sandbox with that file,
 writes `bwrapinfo.json` when its sandbox starts, and removes it at the end.
@@ -207,8 +234,8 @@ User-Agent. It splits the file over one connection per hardware thread, up to
 A server without range support gets one connection.
 
 One aria2c runs per browser, started with the first download inside Danube's
-sandbox, so it reaches the network and `~/Downloads` and nothing else in your
-home. Danube talks to it over JSON-RPC on a loopback port with a random secret.
+sandbox, so it reaches the network and your downloads folder and nothing else in
+your home. Danube talks to it over JSON-RPC on a loopback port with a random secret.
 aria2 reads the secret from a user-only file in the sandbox's private `/tmp`,
 removed once aria2 answers, so it never appears on the command line.
 
@@ -380,30 +407,31 @@ only if it asks for attestation. Otherwise Danube strips them, as the
 specification allows. Danube has no built-in key and no passkey autofill, so a
 site asking for a platform authenticator is told there is none.
 
-The browser sandbox has no host `/dev`. A key's device node appears only when
-plugged in, which a bind made at sandbox start can't follow, and binding all of
-`/dev` would expose every device you can open. So the launcher, the `danube`
-process outside the sandbox, talks to the keys. The sandbox gets one socket,
-`$XDG_RUNTIME_DIR/danube-keys`, over which the browser sends each request with
-the tab's address, then your PIN and Cancel. The launcher checks the request
-again before any key sees it.
-
-In a machine, the keys are the host's, lent by
-[losos-tokens](tokens.md).
+The browser sandbox has no key in it. A key's device node appears only when
+plugged in, which a sandbox made earlier can't follow, and all of `/dev` would
+expose every device you can open. So `danube-keys`, a service of your session
+outside the sandbox, talks to the keys. It starts when Danube first asks. The
+sandbox gets one socket, `$XDG_RUNTIME_DIR/danube-keys/socket`, over which the
+browser sends each request with the tab's address, then your PIN and Cancel. The
+service checks the request again before any key sees it. Started without
+Flatpak, the `danube` process outside its sandbox does the same.
 
 ## Captive portals
 
-`danube captive-watch` is a user service in every session. It reads
-`nmcli monitor` and rechecks whenever NetworkManager reports a change and says
-the machine is connected. The check fetches
+`danube --captive-portal`, which the desktop entry's **Sign in to network** action
+runs, opens the sign-in page of a hotel's or a train's network: one "Sign in to
+network" window with no tabs, a throwaway profile, and no content blockers,
+because portal pages are often built from what they block. To see whether there
+is such a page, it fetches
 `http://nmcheck.gnome.org/check_network_status.txt` over plain HTTP, which a
 portal intercepts, sending only the request line, the host and "Danube" as
 User-Agent. Anything but a 200 saying "NetworkManager is online" means a
-portal. Then it opens `danube --captive-portal`: one "Sign in to network"
-window with no tabs, a throwaway profile, and no content blockers, because
-portal pages are often built from what they block. The window rechecks every
-three seconds and closes once traffic flows. The desktop entry's **Sign in to
-network** action opens it by hand.
+portal. The window checks again every three seconds and closes once traffic
+flows.
+
+`danube captive-watch` opens the window by itself: it reads `nmcli monitor` and
+checks whenever NetworkManager reports a change and says the machine is
+connected. Nothing starts it on LosOS yet.
 
 ## The desktop background
 
@@ -439,8 +467,8 @@ It is on by default. `privacy.gpc = false` in the [settings](#settings) stops
 sending it and stops showing it, together.
 
 WPE WebKit 2.54 has no setting for it. (2.56 adds
-`WebKitWebsitePolicies:global-privacy-control`, and this can go when the
-machine's WebKit has it.) So the work is a web process extension, `danube-gpc`
+`WebKitWebsitePolicies:global-privacy-control`, and this can go when Arch's
+WebKit has it.) So the work is a web process extension, `danube-gpc`
 in `src/danube/crates/danube-gpc`, a shared library WebKit loads into each web
 process. It signs each request in the page's `send-request` signal and defines
 the property when WebKit clears a frame's window object. The browser points
@@ -449,65 +477,53 @@ WebKit at the directory that holds it, `lib/danube` beside its `bin`, or
 WebKit loads every library in the directory, so nothing else goes there. If the
 library is missing, Danube logs it and sends nothing, rather than claim to.
 
-It doesn't reach web workers, which have their own `navigator`, and a Danube
-machine made before this existed has no extension until it is set up again.
+It doesn't reach web workers, which have their own `navigator`.
 
 ## Sandbox and hardening
 
-Danube uses two sandboxes, both built with the
-[Hakoniwa](https://github.com/souk4711/hakoniwa) crate in
-`src/danube/crates/danube-sandbox`.
-
 ### The browser
 
-Started outside the sandbox, `danube` builds a container and runs itself again
-inside it. The container has:
+Danube runs in Flatpak's sandbox, as [every other app](flatpak-apps.md) does, with what
+`src/danube/flatpak/metadata` and `nixos/modules/danube-flatpak.nix` let it have:
 
-- Its own user, mount, PID, IPC and UTS namespaces.
-- The Nix store, `/usr` (Arch's programs are there, in the Danube machine),
-  `/etc`, the GPU driver and sysfs read-only, and `/dev/dri`.
-- An empty home where only `~/.local/share/danube`, `~/.cache/danube`,
-  `~/.config/danube` and `~/Downloads` are writable, with your fonts, icons and
-  derisk settings visible read-only where they exist.
-- An empty runtime directory with only the Wayland, PipeWire and PulseAudio
-  sockets, the accessibility bus, which WebKit hands on to each page's sandbox,
-  derisk's directory, the document portal's view as `doc`, and the
-  launcher's socket for [security keys](#security-keys).
-- The session bus through xdg-dbus-proxy, which passes only the desktop
-  portals, notifications and the accessibility bus. The proxy runs in its own
-  small sandbox with the Nix store, `/usr`, `/etc`, the runtime directory and the
-  `/.flatpak-info` that identifies Danube to the portals
-  ([Uploading files](#uploading-files)).
+- The network, sound, the graphics card, and windows and notifications on the
+  desktop.
+- Your downloads folder, to write in, and in your home only its own settings,
+  cache and data (`~/.var/app/org.losos.Danube`).
+- derisk's [socket for apps in a sandbox](agent-protocol.md#apps-in-a-sandbox),
+  on which it reaches its own windows and menus only, and the theme.
+- The content blockers of [ad blocking](adblock.md), to read, and the socket for
+  [security keys](#security-keys).
+- The desktop portals, for files you choose elsewhere.
 
-A seccomp filter denies what Flatpak denies, such as keyctl, ptrace's
-relatives, kexec and bpf, except the namespace calls the inner sandbox needs.
-There is no Landlock ruleset at this level, because a process under Landlock
-can neither mount nor write its user namespace's uid map, and the inner sandbox
-needs both. The network is the host's, because WebKit's network process needs
-it.
+Like the other Flatpaks it runs on the computer's own kernel, on the
+[hardened runtime](flatpak-remote.md#the-hardened-runtimes), and with a network
+of its own, where this computer's own servers (`localhost`) are out of reach.
+
+Started without Flatpak, as in development, `danube` builds the sandbox itself
+with the [Hakoniwa](https://github.com/souk4711/hakoniwa) crate
+(`src/danube/crates/danube-sandbox`): its own user, mount, PID, IPC and UTS
+namespaces, a home with only its folders and Downloads, a session bus through
+xdg-dbus-proxy that passes only the portals, notifications and the accessibility
+bus, and a seccomp filter that denies what Flatpak denies. The network there is
+the computer's.
 
 ### Each web process
 
-WebKit puts every web process in its own bwrap sandbox. Arch's package doesn't
-accept a replacement launcher, so the machine runs that bwrap sandbox inside
-its own. `danube-sandbox` can still read bwrap's arguments and build the same
-sandbox with Hakoniwa for a WebKit that honours `WEBKIT_SANDBOX_LAUNCHER`. It
-uses WebKit's filesystem layout and seccomp filter (loaded last) and carries in
-WebKit's file descriptors. Landlock then lets the web process read what the
-layout shows and write only where WebKit made it writable. Missing paths are
-left out of the rules, because Hakoniwa refuses rules for missing paths and a
-machine may lack `/dev/dri`. A bind already covered by an earlier one, such as
-the D-Bus proxy binary inside the Nix store, is skipped too, because Hakoniwa
-can't place a file bind over a file it may not write. An unrecognised argument
-is an error, so if a WebKit update asks for more, its web processes fail to
-start rather than run with less protection.
+WebKit puts every web process in a sandbox of its own. In the Flatpak it asks
+Flatpak for it (`flatpak-spawn --sandbox --no-network`): the process sees none of
+your files, not even Danube's, and has no network. WebKit's network process
+fetches for it, and a file you upload is handed in on its own.
+
+Elsewhere WebKit runs bwrap for this. `danube-sandbox` can read bwrap's arguments
+and build the same sandbox with Hakoniwa, with Landlock on top, for a WebKit that
+honours `WEBKIT_SANDBOX_LAUNCHER`, which Arch's package does not.
 
 ### WebKit itself
 
-WebKit is built with level-3 fortify, stack clash protection, zeroed automatic
-variables, eager binding (a read-only GOT), and control-flow protection where
-the CPU has it (CET). WebDriver, the remote
-inspector and unshipped experimental features such as WebXR are not built.
+WebKit is Arch's package, with the protections Arch compiles everything with:
+level-3 fortify, stack clash protection, eager binding (a read-only GOT), and
+control-flow protection where the CPU has it (CET).
 
 JavaScriptCore's JIT compilers are off by default (`JSC_useJIT=false`).
 Scripts and WebAssembly run in the interpreters, which is slower, but a page
@@ -524,7 +540,9 @@ passwords in.
 
 ## Settings
 
-Settings live in `~/.config/danube/settings.conf`, one `key = value` per line.
+Danube's home folder is `~/.var/app/org.losos.Danube`, as every Flatpak has one,
+so a path on this page that starts with `~/.config`, `~/.local` or `~/.cache` is
+in there. Settings live in `~/.config/danube/settings.conf`, one `key = value` per line.
 A missing key keeps its default. There are no NixOS options: `losos.danube.home`
 and `losos.danube.jit` were removed because nothing set them.
 
@@ -540,6 +558,13 @@ There is no `search` key. `losos.danube.search` went away with the address bar,
 and the palette uses the desktop's engine.
 
 ## What it replaced
+
+Until January 2027 Danube ran in a virtual machine of its own, made from Arch's
+cloud image, which built the browser at its first start and never updated WebKit
+after that. The Flatpak starts anew: logins, bookmarks and extensions of the
+machine are not carried over. A computer that had the machine keeps it, with its
+disk. It no longer offers Danube on the desktop, and you can start or delete it
+in the [Machines app](hypervisor.md#on-the-desktop).
 
 Danube replaced Uranium, ungoogled-chromium under the OS's name. Uranium needed
 a launcher that turned it into Chrome for Android on phones, five patches, a

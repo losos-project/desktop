@@ -1,8 +1,7 @@
 # Hold every Rust crate to the rules and Clippy lints of cargo-losos-rules,
 # which LosOS has too (tools/losos-rules). It runs in Arch, because Danube
-# builds against Arch's WebKit (nixos/modules/danube-machine-cd.nix), so this is
-# also the one place where Danube is compiled and tested before a person starts
-# it.
+# builds against Arch's WebKit (danube.yml), so this is also where Danube's tests
+# run.
 #
 # app-windows.yml lints the Windows and macOS code on those systems.
 name: clippy
