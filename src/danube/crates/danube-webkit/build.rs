@@ -29,7 +29,7 @@ fn main() {
         // the whole of GLib, which would be most of the output.
         .allowlist_function("(webkit|wpe)_.*")
         .allowlist_function(
-            "g_(main_loop_(new|run|quit|ref|unref)|main_context_(acquire|is_owner)|idle_add_full|timeout_add_full|source_remove|free|memdup2|strfreev|error_(free|new_literal)|io_error_quark|bytes_(get_data|unref)|object_(new|ref|unref)|signal_connect_data|type_name_from_instance|file_new_for_path|memory_input_stream_new_from_data|cancellable_new)",
+            "g_(application_(new|set_default)|main_loop_(new|run|quit|ref|unref)|main_context_(acquire|is_owner)|idle_add_full|timeout_add_full|source_remove|free|memdup2|strfreev|error_(free|new_literal)|io_error_quark|bytes_(get_data|unref)|object_(new|ref|unref)|signal_connect_data|type_name_from_instance|get_user_special_dir|file_new_for_path|memory_input_stream_new_from_data|cancellable_new)",
         )
         // libsoup's header objects, for the headers an extension's page is
         // served with (its content security policy) and the Referer it is
@@ -49,7 +49,7 @@ fn main() {
         .allowlist_type("(JSC|Soup).*")
         .allowlist_type("(WebKit|WPE).*")
         .allowlist_var("(WEBKIT|WPE|SOUP)_.*")
-        .allowlist_var("G_(BUS_TYPE|DBUS_CALL_FLAGS|DBUS_SIGNAL_FLAGS)_.*")
+        .allowlist_var("G_(APPLICATION_NON_UNIQUE|USER_DIRECTORY_DOWNLOAD|(BUS_TYPE|DBUS_CALL_FLAGS|DBUS_SIGNAL_FLAGS)_.*)")
         // C enums as plain integer constants, as GLib's API takes them: a
         // Rust enum would be undefined behaviour for a value WebKit adds
         // in a later release.

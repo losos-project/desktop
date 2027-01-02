@@ -14,9 +14,8 @@
 //! - This module checks the request against the address WebKit has for the
 //!   tab, never against anything the page says, builds the client data the
 //!   key signs, and talks CTAP2 (or CTAP1, for an old U2F key) to every
-//!   key on USB through Mozilla's authenticator crate, Firefox's own. In a
-//!   machine those keys are the host's, which losos-tokens lends it
-//!   (docs/tokens.md).
+//!   key on USB through Mozilla's authenticator crate, Firefox's own.
+//!   Danube's sandbox has no keys, so danube-keys does this outside it.
 //!
 //! The person sees a bar over the page naming the site, touches the key,
 //! and types its PIN in the bar when the key asks for one.

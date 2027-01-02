@@ -476,6 +476,10 @@ It needs a second graphics card.
       panel.
 - [ ] Resume a stopped download.
 - [ ] Scroll a page with a finger. Its window takes a touch as the mouse.
+- [ ] Sign in with the eID klient (slovensko.sk). The page hands over to this
+      computer's localhost, which Danube's sandbox cannot reach.
+- [ ] Open the sign-in page of a hotel's network by itself. Today **Sign in to
+      network** in Danube's menu does it.
 
 ### [Ad blocking and encrypted DNS](adblock.md)
 

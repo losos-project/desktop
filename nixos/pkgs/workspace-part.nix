@@ -1,8 +1,7 @@
 # A part of the root Cargo workspace as a workspace of its own: the same
 # Cargo.toml with fewer members, and the packages of Cargo.lock that those
 # reach. One workspace holds every crate (Cargo.toml), but a build that took
-# all of Cargo.lock would fetch Danube's GPUI for every program, and carry
-# every program's crates on Danube's CD.
+# all of Cargo.lock would fetch Danube's GPUI for every program.
 #
 #   workspacePart (path: lib.hasPrefix "src/danube/" path)
 #

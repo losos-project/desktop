@@ -46,10 +46,6 @@ fetches a dependency's history:
 - The `derisk` and `mcsapi` inputs in `flake.nix` are `shallow=1`, and
   `nixos/pkgs/sources.nix` fetches them shallow too, so both resolve to the
   same store path.
-- Danube's vendored crates (`nixos/pkgs/danube-source.nix`) take Zed
-  through `outputHashes`, which makes nixpkgs fetch the one pinned commit with
-  depth 1. A new Zed revision in `Cargo.lock` needs the new hash,
-  which the build prints when it fails.
 - `.cargo/config.toml` asks a nightly Cargo to fetch git
   dependencies with depth 1. A stable Cargo ignores it and clones in full.
   derisk and mcsapi carry the same file, and take Zed in Nix through the same
@@ -123,8 +119,8 @@ rest. They work in that image only.
 
 These jobs run somewhere else:
 
-- `clippy.yml` runs in Arch Linux, because it compiles Danube against the
-  WebKit that Danube's machine has, which is Arch's.
+- `clippy.yml` and `danube.yml` run in Arch Linux, because they compile
+  [Danube](danube.md#the-flatpak) against Arch's WebKit.
 - The macOS and Windows jobs of `app-windows.yml` need those systems.
 
 ## The Rust programs
@@ -160,8 +156,10 @@ cuts out some members with the packages of `Cargo.lock` that they reach:
   cross-compiling `buildRustPackage`.
 - `nixos/pkgs/lososd-plugins.nix` takes [the plugins](lososd-plugins.md) in
   `plugins/` and builds them as WebAssembly.
-- `nixos/pkgs/danube-source.nix` takes Danube's crates, which its machine
-  compiles from the CD ([Danube](danube.md)) with `--profile danube`.
+
+Danube's other crates are in none of them. CI compiles the browser in Arch, with
+`--profile danube` ([Danube](danube.md#the-flatpak)). Only `danube-keys`, which
+runs outside the browser's sandbox, is among the programs of `workspace.nix`.
 
 `proxy/` is WebAssembly and not part of the image. `proxy/build.sh` builds it
 alone, with `[profile.proxy]`, and fetches nothing.

@@ -62,9 +62,6 @@ in
   # The same app with no machine around it: what Flatpak's sandbox refuses
   # (flatpak-sandbox.nix).
   flatpak-sandbox = run ./flatpak-sandbox.nix;
-  # The handbook opens in Danube, in Danube's machine, from the pages on that
-  # machine's disc (handbook.nix).
-  handbook = run ./handbook.nix;
   # The question before it opens one of the person's folders
   # (flatpak-folders.nix).
   flatpak-folders = run ./flatpak-folders.nix;

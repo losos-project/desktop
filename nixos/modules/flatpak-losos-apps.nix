@@ -1,5 +1,5 @@
-# The Flatpaks that come with the system: derisk's apps from the LosOS remote
-# (flatpak-losos.nix) and the LosOS app from its own (losos-app.nix). They are
+# The Flatpaks that come with the system: derisk's apps and Danube from the
+# LosOS remote (flatpak-losos.nix) and the LosOS app from its own (losos-app.nix). They are
 # installed for everyone, updated at every start and once a day, and nobody
 # can remove them (flatpak-losos-rules.nix).
 {
@@ -80,6 +80,7 @@ in
         "terminal"
         "viewer"
       ]
+      ++ [ "org.losos.Danube" ]
     );
 
     # The Store has the same icon for the updates it makes itself.

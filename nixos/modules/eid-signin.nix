@@ -78,7 +78,7 @@ in
   config = lib.mkIf cfg.enable {
     # homed's helper reads the card at login, and homed and homectl
     # when a person enrols it. No other program sees the card this way;
-    # Danube and the machines use the readers as they always have.
+    # The machines use the readers as they always have.
     environment.etc."pkcs11/modules/${name}.module".text = ''
       remote: unix:path=${socket}
       enable-in: systemd-homed, systemd-homework, homectl

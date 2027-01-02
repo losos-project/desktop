@@ -1,0 +1,24 @@
+[Application]
+name=org.losos.Danube
+runtime=org.freedesktop.Platform/x86_64/26.08
+sdk=org.freedesktop.Sdk/x86_64/26.08
+command=danube
+
+[Context]
+shared=network;ipc;
+sockets=wayland;fallback-x11;pulseaudio;
+devices=dri;
+filesystems=xdg-download:create;
+persistent=.cache/danube;.config/danube;.local/share/danube;
+
+[Session Bus Policy]
+org.freedesktop.Notifications=talk
+
+[Environment]
+GIO_MODULE_DIR=/app/lib/gio/modules
+GST_PLUGIN_SCANNER=/app/libexec/gstreamer-1.0/gst-plugin-scanner
+GST_PLUGIN_SYSTEM_PATH=/app/lib/gstreamer-1.0
+__EGL_VENDOR_LIBRARY_DIRS=/usr/lib/x86_64-linux-gnu/GL/glvnd/egl_vendor.d
+LIBGL_DRIVERS_PATH=/usr/lib/x86_64-linux-gnu/GL/lib/dri
+GBM_BACKENDS_PATH=/usr/lib/x86_64-linux-gnu/GL/lib/gbm
+VK_DRIVER_FILES=/usr/lib/x86_64-linux-gnu/GL/vulkan/icd.d

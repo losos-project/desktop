@@ -1,7 +1,7 @@
 //! Danube's page, tabs and navigation as derisk global menus, the way
 //! every derisk app puts its menus in the top bar and the command palette:
-//! one line of JSON per request on derisk's agent socket
-//! (`$XDG_RUNTIME_DIR/derisk/agent.sock`), `register_menu` for the window,
+//! one line of JSON per request on derisk's agent socket (`agent.sock`,
+//! published.rs), `register_menu` for the window,
 //! and `{"event":"menu","item":...}` lines back when one is picked. The
 //! window has no toolbar of its own: what a browser's would show (the
 //! address, whether the page is secure, the ad blocking in force) is the
@@ -41,6 +41,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError};
 
 pub use commands::neighbour;
 
+use crate::published::Folder;
 use connection::session;
 use danube_shared::{library::Page, Commands, ExtensionInfo, Tab, TabId};
 
@@ -65,15 +66,18 @@ pub struct Update {
     pub bookmarks: Vec<Page>,
 }
 
-fn socket() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?).join("derisk/agent.sock"))
+fn connect() -> Option<UnixStream> {
+    let runtime = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+    Folder::places(&runtime, "agent.sock")
+        .iter()
+        .find_map(|socket| UnixStream::connect(socket).ok())
 }
 
 /// Keeps derisk's menus in step with the tabs until the window is gone.
 pub fn run(commands: &Commands, updates: &Receiver<Update>) {
     let mut current = Update::default();
     loop {
-        if let Some(stream) = socket().and_then(|path| UnixStream::connect(path).ok()) {
+        if let Some(stream) = connect() {
             if session(commands, updates, &mut current, stream).is_err() {
                 return;
             }

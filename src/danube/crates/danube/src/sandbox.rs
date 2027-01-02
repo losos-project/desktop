@@ -2,6 +2,7 @@
 //! there: the filtered session bus, the security keys and the document
 //! portal.
 
+mod around;
 mod service;
 
 use std::os::unix::net::UnixListener;
@@ -13,6 +14,7 @@ use std::time::Duration;
 use tracing::{debug, warn};
 
 use crate::{Error, ADBLOCK_STATE};
+pub(super) use around::Sandbox;
 use danube_webauthn as webauthn;
 use danube_window::derisk;
 use service::Service;

@@ -10,7 +10,7 @@
 //!
 //! Started outside its sandbox, Danube builds it (danube-sandbox's
 //! `browser` plan) and runs itself again inside; `--no-sandbox` skips that
-//! for debugging. Inside, WebKit runs on this thread under GLib's main
+//! for debugging, and so does a Flatpak, whose sandbox takes its place. Inside, WebKit runs on this thread under GLib's main
 //! loop (danube-engine) and the window on a second thread under winit's
 //! (danube-window), with the threads that feed WebKit commands (derisk's menus,
 //! later `danube` runs, the captive portal's recheck) beside them in one
@@ -35,6 +35,7 @@ use tracing_subscriber::EnvFilter;
 
 use args::Args;
 use instance::{hand_over, tell_instance};
+use sandbox::Sandbox;
 
 /// Where losos-adblock compiles its lists (nixos/modules/adblock.nix).
 const ADBLOCK_STATE: &str = "/var/lib/losos-adblock";
@@ -114,7 +115,7 @@ fn run(args: Args) -> Result<ExitCode, Error> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    if args.sandbox && std::env::var_os("DANUBE_SANDBOXED").is_none() {
+    if args.sandbox && Sandbox::around().is_none() {
         let shown = background.as_ref().and_then(|p| background::folder(&p.uri));
         return sandbox::sandboxed(&exe, &home, shown);
     }
@@ -122,7 +123,9 @@ fn run(args: Args) -> Result<ExitCode, Error> {
     let settings = danube_shared::config::Settings::load(&home);
     // The environment is changed here, before any other thread starts: one
     // that read it meanwhile could read freed memory.
-    //
+    if let Some(socket) = Sandbox::keys() {
+        std::env::set_var(danube_webauthn::KEYS_ENV, socket);
+    }
     // JavaScriptCore reads its options from JSC_ variables in every
     // process, the web processes WebKit starts included.
     if !settings.jit {
@@ -140,6 +143,7 @@ fn run(args: Args) -> Result<ExitCode, Error> {
         }
     }
 
+    let _application = danube_webkit::Application::named(danube_window::derisk::APP_ID);
     match background {
         Some(page) => start::show_page(&page, &home, settings),
         None => start::open_window(&args, &home, &instance, settings),

@@ -43,7 +43,7 @@
       machines by losos.machines.system the same way. What the guest needs to
       fit the desktop is installed in the machine at its first boot, as the
       machines from an installer CD have it run by hand — the Linux tools CD's
-      setup.sh, unattended (danube-machine.nix does it with cloud-init).
+      setup.sh, unattended, such as by cloud-init.
     '';
   };
 
@@ -94,7 +94,7 @@
     description = ''
       Machines the host makes by itself, by name, for a part of the OS that
       runs in a machine of its own rather than on the host, such as
-      danube-machine.nix's browser machine. Each is made once, at the first
+      games-machine.nix's. Each is made once, at the first
       boot that declares it, the way a person would make it with
       `losos-machine create`; one its owner has removed since is not made again.
     '';

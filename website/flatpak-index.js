@@ -99,10 +99,13 @@ class Repository {
   }
 }
 
-// Whether a channel has an image. The apps are derisk's, and their tags start
-// with the channel's name; the runtimes are the same in all of them.
-const has = (channel, { Tags, Labels }) =>
-  Labels['org.flatpak.ref'].startsWith('runtime/') || Tags[0].startsWith(`${channel}-`);
+// Whether a channel has an image. derisk's apps have one for each channel, with
+// the channel's name before the app's in the tag. The runtimes are the same in
+// all of them, and so is an app whose tag starts with its own ID, as Danube's.
+const has = (channel, { Tags, Labels }) => {
+  const [kind, id] = Labels['org.flatpak.ref'].split('/');
+  return kind === 'runtime' || [channel, id].some((name) => Tags[0].startsWith(`${name}-`));
+};
 
 // Each channel's index, and the signatures of the images in them.
 async function remote(repositories = REPOSITORIES, registry = REGISTRY) {

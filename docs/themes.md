@@ -25,7 +25,8 @@ theme = "Papirus"
 The session publishes the active theme under `$XDG_RUNTIME_DIR/derisk` whenever
 settings change, each file replaced atomically: `theme.json` (colors, tokens,
 fonts, icons, the freedesktop appearance values, and whether sizes are `compact` or
-`roomy`) for any consumer,
+`roomy`) for any consumer (an app in a sandbox reads a copy under
+`$XDG_RUNTIME_DIR/derisk-apps`),
 `android/values/colors.xml` for the Android translation layer, and GTK
 `settings.ini` files. Apps launched from the shell get `XDG_CONFIG_DIRS` with
 those GTK settings first (your own `~/.config/gtk-*` still wins) and

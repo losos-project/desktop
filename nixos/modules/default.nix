@@ -63,7 +63,7 @@
     ./derisk-files.nix
     ./flatpak-app-results.nix
     ./games-machine.nix
-    ./danube-machine.nix
+    ./danube-flatpak.nix
     # Security keys and smart card readers, lent to the machines.
     ./tokens.nix
     # Signing in with the Slovak eID card, through the eID machine.

@@ -29,6 +29,7 @@ members = [
     "src/danube/crates/danube-extensions",
     "src/danube/crates/danube-gpc",
     "src/danube/crates/danube-kernel",
+    "src/danube/crates/danube-keys",
     "src/danube/crates/danube-sandbox",
     "src/danube/crates/danube-shared",
     "src/danube/crates/danube-webauthn",
@@ -139,7 +140,7 @@ opt-level = 3
 [profile.release.package.openh264-sys2]
 opt-level = 3
 
-# Danube, built for speed with all its crates (nixos/modules/danube-machine.nix).
+# Danube, built for speed with all its crates (src/danube/flatpak/build).
 [profile.danube]
 inherits = "release"
 opt-level = 3

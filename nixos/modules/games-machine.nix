@@ -7,9 +7,8 @@
 #
 # modules/machines.nix evaluates the guest (nixos/guest/games.nix) into a
 # template, losos-games, and has the host make the machine `games` from it
-# at the first boot, as danube-machine.nix does for Danube. Both
-# launchers and the Windows games they run are x86-64 only, so an Arm
-# image has neither the template nor the machine.
+# at the first boot. Both launchers and the Windows games they run are
+# x86-64 only, so an Arm image has neither the template nor the machine.
 {
   lib,
   pkgs,

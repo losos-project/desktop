@@ -125,6 +125,7 @@ in
   # The host's security keys and smart card readers, lent to its machines
   # (docs/tokens.md).
   losos-tokens = callWithMold ./losos-tokens.nix { };
+  danube-keys = callWithMold ./danube-keys.nix { };
   # Keeps machines apart on their network by their label
   # (machine-labels.nix).
   losos-machine-labels = callWithMold ./losos-machine-labels.nix { };

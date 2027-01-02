@@ -15,6 +15,7 @@ pub mod ffi;
 
 mod cstrings;
 mod finish;
+mod folders;
 mod object;
 mod thread;
 
@@ -28,6 +29,7 @@ mod view;
 
 // WPE WebKit.
 mod address;
+mod application;
 mod download;
 mod filter_store;
 mod network_session;
@@ -53,6 +55,7 @@ mod bus;
 mod find;
 mod notification;
 
+pub use application::Application;
 pub use bus::{Arg, Bus, Method, Var};
 pub use context::WebContext;
 pub use display::Display;
@@ -60,6 +63,7 @@ pub use download::Download;
 pub use event::{Event, Pointer};
 pub use filter_store::{Filter, FilterStore};
 pub use find::FindController;
+pub use folders::Folders;
 pub use main_loop::{idle_add, source_remove, timeout_add, MainLoop};
 pub use network_session::NetworkSession;
 pub use notification::Notification;

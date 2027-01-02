@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# build REPO: Danube as the Flatpak org.losos.Danube (docs/danube.md), in the
+# ostree repository REPO, for losos-flatpak-publish. It runs in Arch, with the
+# packages that the file `packages` beside it lists: Arch is the distribution
+# that builds the newest WPE WebKit, and a Danube built every day has its fixes.
+#
+# Danube keeps the libraries of Arch that it needs in /app/lib/arch, the C
+# library among them, apart from /app/lib, where the runtime's own programs
+# would find them. What only the runtime can have, the graphics drivers above
+# all, it finds through the sandbox's ld.so.cache, which the loader reads last.
+set -euo pipefail
+
+repo=${1:?the repository to write to}
+here=$(dirname "$(realpath "$0")")
+source=$(realpath "$here/../../..")
+icons=$source/nixos/pkgs/danube
+id=org.losos.Danube
+target=${CARGO_TARGET_DIR:-$source/target}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+app=$work/app/files
+own=/app/lib/arch
+
+cargo build --manifest-path "$source/Cargo.toml" --locked --profile danube \
+  -p danube -p danube-gpc
+
+# Programs, and what is opened by name while they run, which ldd cannot see.
+install -Dm755 -t "$app/bin" "$target/danube/danube" /usr/bin/aria2c
+install -Dm755 -t "$app/lib/danube" "$target/danube/libdanube_gpc.so"
+install -Dm755 -t "$app/lib/wpe-webkit-2.0" /usr/lib/wpe-webkit-2.0/WPE*Process
+install -Dm755 -t "$app/lib/wpe-webkit-2.0/injected-bundle" /usr/lib/wpe-webkit-2.0/injected-bundle/*
+install -Dm755 -t "$app/lib/gio/modules" /usr/lib/gio/modules/libgiognutls.so
+install -Dm755 -t "$app/lib/pkcs11" /usr/lib/pkcs11/p11-kit-{client,trust}.so
+install -Dm755 -t "$app/libexec/gstreamer-1.0" /usr/lib/gstreamer-1.0/gst-plugin-scanner
+while read -r plugin; do
+  install -Dm755 -t "$app/lib/gstreamer-1.0" "/usr/lib/gstreamer-1.0/libgst$plugin.so"
+done < "$here/plugins"
+opened=(
+  libEGL.so.1 libGL.so.1 libGLESv2.so.2 libgbm.so.1 libvulkan.so.1
+  libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1
+  libxkbcommon.so.0 libxkbcommon-x11.so.0 libX11.so.6 libX11-xcb.so.1
+  libXcursor.so.1 libXi.so.6 libXrandr.so.2
+)
+for library in "${opened[@]}"; do
+  install -Dm755 -t "$app/lib/arch" "/usr/lib/$library"
+done
+
+# Everything those link to. ldd's second word is a library's name, and its
+# fourth the file, except for the loader, which has only a file.
+find "$app" -type f -print0 | xargs -0 ldd > "$work/linked"
+if grep -q 'not found' "$work/linked"; then
+  grep 'not found' "$work/linked" | sort -u >&2
+  exit 1
+fi
+awk '$2 == "=>" { print $3 } $1 ~ /^\/.*ld-linux/ { print $1 }' "$work/linked" |
+  grep -v "^$work" | sed 's|^/usr/lib64/|/usr/lib/|;s|^/lib64/|/usr/lib/|' |
+  sort -u > "$work/libraries"
+xargs -a "$work/libraries" install -Dm755 -t "$app/lib/arch"
+
+# glibc's own files only need each other, and the loader cannot be changed.
+mapfile -t glibc < <(pacman -Qlq glibc | sed -n 's|^/usr/lib/\([^/]*\.so[^/]*\)$|\1|p')
+find "$app" -type f > "$work/files"
+for file in "${glibc[@]}"; do
+  sed -i "\|/lib/arch/$file\$|d" "$work/files"
+done
+while read -r file; do
+  patchelf --set-rpath "$own" "$file"
+  ! patchelf --print-interpreter "$file" > /dev/null 2>&1 ||
+    patchelf --set-interpreter "$own/ld-linux-x86-64.so.2" "$file"
+done < "$work/files"
+
+# Arch's folders, written into the libraries, as the same number of letters.
+folders=(
+  lib/wpe-webkit-2.0 share/wpe-webkit-2.0 lib/pkcs11 share/p11-kit
+  share/ca-certificates
+)
+for folder in "${folders[@]}"; do
+  xargs -a "$work/files" sed -i "s|/usr/$folder|/app/$folder|g"
+done
+cp -rL --parents -t "$work" /usr/share/{wpe-webkit-2.0,p11-kit/modules,ca-certificates/trust-source}
+mkdir -p "$app/share"
+mv "$work"/usr/share/* "$app/share"
+
+# What is in it, and under which licences.
+for file in /usr/bin/aria2c /usr/lib/gstreamer-1.0/libgstlibav.so /usr/lib/gio/modules/libgiognutls.so \
+  $(cat "$work/libraries"); do
+  realpath "$file"
+done | xargs pacman -Qqo | sort -u > "$work/packages"
+mkdir -p "$app/share/licenses"
+xargs -a "$work/packages" pacman -Q > "$app/share/licenses/packages"
+# Arch keeps the text of a common licence once, in spdx.
+for folder in spdx $(cat "$work/packages"); do
+  [ ! -d "/usr/share/licenses/$folder" ] || (cd /usr/share/licenses &&
+    find -L "$folder" -type f -exec cp -L --parents -t "$app/share/licenses" {} +)
+done
+
+# No AppStream data, as derisk's Flatpaks (packaging/flatpak/app.nix there).
+install -Dm644 -t "$app/share/applications" "$icons/$id.desktop"
+install -Dm644 "$icons/danube.svg" "$app/share/icons/hicolor/scalable/apps/$id.svg"
+mkdir -p "$work/app/export/share"
+cp -r "$app/share/applications" "$app/share/icons" "$work/app/export/share"
+cp "$here/metadata" "$work/app/metadata"
+
+# The time of the newest thing in it: the image of a day without changes is
+# the image of the day before, which nobody downloads again.
+time=$(git -c safe.directory="$source" -C "$source" log -1 --format=%ct -- src/danube Cargo.lock nixos/pkgs/danube)
+while read -r package version; do
+  built=$(sed -n '/^%BUILDDATE%$/{n;p}' "/var/lib/pacman/local/$package-$version/desc")
+  [ "$built" -le "$time" ] || time=$built
+done < "$app/share/licenses/packages"
+find "$work/app" -exec touch --no-dereference --date="@$time" {} +
+
+[ -d "$repo" ] || ostree init --mode=archive --repo="$repo"
+flatpak build-export --disable-sandbox --timestamp="$(date --iso-8601=seconds --utc --date="@$time")" \
+  "$repo" "$work/app" stable
+du -sh "$app"

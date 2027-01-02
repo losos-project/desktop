@@ -24,6 +24,7 @@ mod events;
 mod find;
 mod open;
 mod page;
+mod published;
 mod render;
 mod shortcuts;
 mod state;

@@ -2,7 +2,7 @@
 //!
 //! WPE WebKit 2.54 has no setting for Global Privacy Control (2.56 adds
 //! `WebKitWebsitePolicies:global-privacy-control`, and this extension can
-//! go when the Danube machine's WebKit has it). So each web process loads
+//! go when Arch's WebKit has it). So each web process loads
 //! this library, which does the two halves of the signal itself:
 //!
 //! - `Sec-GPC: 1` goes into every request the page sends, subresources and

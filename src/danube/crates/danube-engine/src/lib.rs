@@ -62,6 +62,8 @@ use keys::Asking;
 pub use options::Options;
 pub use run::run;
 
+pub use danube_webkit::Folders;
+
 /// One tab: its page and the WPE view drawing it.
 pub(crate) struct Entry {
     pub(crate) id: TabId,
