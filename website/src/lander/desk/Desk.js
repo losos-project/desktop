@@ -3,12 +3,10 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
 
-import Secret from '../Secret';
-import { apps, desktop, salmon, search } from '../pictures';
+import { apps, covered, desktop, salmon, search, secrets } from '../pictures';
 import motion from '../motion.module.css';
 import { hours } from './hours';
 import { far, near } from './room';
-import { coverAt } from './scene';
 import styles from './desk.module.css';
 import monitor from './monitor.module.css';
 import slab from './sheets.module.css';
@@ -59,34 +57,6 @@ function Sheets() {
   );
 }
 
-// What is on the screen that gets shared: a line's words, and its secret.
-const terminal = [
-  ['$', 'cat notes.txt'],
-  ['', 'Call the bank before Friday.'],
-  ['', 'Card: ', '4000 0012 3456 7899'],
-  ['', 'IBAN: ', 'SK89 7500 0000 1234 5671'],
-  ['', 'Mail Anna: ', 'anna@post.example'],
-  ['$', "grep -E 'TOKEN|PASS' .env"],
-  ['', 'TOKEN=', 'ghp_x7Qm2VbT9sLk4RwZ1nYe'],
-  ['', 'PASSWORD=', 'correct-horse-battery'],
-  ['$', 'git log --oneline -1'],
-];
-const secrets = (lines) => lines.flatMap(([, , secret]) => (secret ? secret.split(' ') : [])).length;
-const covered = coverAt(secrets(terminal));
-
-function Terminal() {
-  return (
-    <div className={monitor.shot} data-draw="screen-shot">
-      {terminal.map(([prompt, text, secret], n) => (
-        <div key={text}>
-          {prompt && <><em>{prompt}</em> </>}{text}
-          {secret && <Secret when={(i) => covered(secrets(terminal.slice(0, n)) + i)}>{secret}</Secret>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const Drawing = ({ svg }) => <svg viewBox="0 0 900 760" dangerouslySetInnerHTML={{ __html: svg }} />;
 
 function Room() {
@@ -94,10 +64,10 @@ function Room() {
     <div className={monitor.room} data-draw="room">
       <Drawing svg={far} />
       <div className={monitor.monitor}>
-        <div className={monitor.tiled} data-draw="screen-tiled" style={desktop} />
-        <div className={monitor.palette} data-draw="screen-palette" style={search} />
-        <div className={monitor.store} data-draw="screen-store" style={apps} />
-        <Terminal />
+        <div data-draw="screen-tiled" style={desktop} />
+        <div data-draw="screen-palette" style={search} />
+        <div data-draw="screen-store" style={apps} />
+        <div data-draw="screen-shot" style={secrets}><div data-draw="covered" style={covered} /></div>
         <div className={monitor.game} data-draw="screen-game"><u data-draw="game-sea" /><i className={swim.stroke} data-draw="game-fish" style={salmon} /><b>1 280 m</b></div>
       </div>
       <Drawing svg={near} />
