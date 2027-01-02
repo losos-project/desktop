@@ -159,15 +159,23 @@ They come from three places:
 - **Windows of other systems** send theirs through the [agent
   socket](agent-protocol.md), see [app windows](app-windows.md).
 
-An app that publishes no menus keeps its own in its window. These are GTK apps
-with a menu button in their header bar, Java apps, Chromium and Electron on
-Wayland, and apps that run in a Linux microVM. A few apps need help:
+Apps on Firefox's engine, such as LibreWolf, Firefox and Thunderbird, hide their
+menus until Alt is pressed. They publish them like Qt's apps do, but only with
+two settings on and a library that their Flatpaks lack. LosOS Desktop's
+[launcher](flatpak-apps.md#menus-hidden-behind-alt) adds both, so the menus are
+in the top bar from the app's first start, and Alt shows no second bar in the
+window.
 
-- Firefox publishes its menus once `widget.gtk.global-menu.enabled` and
-  `widget.gtk.global-menu.wayland.enabled` are on in `about:config`.
-- A Flatpak of a Qt app or of LibreOffice needs
-  `--talk-name=com.canonical.AppMenu.Registrar`. LosOS Desktop gives it to every
-  Flatpak.
+Chromium and Chrome publish theirs by themselves when they run on Wayland.
+
+An app that publishes no menus keeps its own in its window. These are GTK apps
+with a menu button in their header bar, GTK 3 apps that hide a menu bar of their
+own until Alt is pressed, Java apps, Electron apps on Wayland, and apps that run
+in a Linux microVM.
+
+A Flatpak of a Qt app, of LibreOffice or of an app on Firefox's engine needs
+`--talk-name=com.canonical.AppMenu.Registrar`. LosOS Desktop gives it to every
+Flatpak.
 
 ## Calendar
 

@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use crate::engine::Engine;
 use crate::permissions::Permissions;
 use crate::request::Request;
 
@@ -35,7 +36,7 @@ impl Jit {
         let app = permissions.location();
         let entries = app.join("export/share/applications");
         let excepted = permissions.excepted("features", "jit");
-        if excepted || Self::browser(&entries) || Self::engine(app) {
+        if excepted || Self::browser(&entries) || Engine::of(app).is_some() {
             Self::Allowed
         } else {
             Self::Refused
@@ -107,30 +108,6 @@ impl Jit {
                 let categories = lines.find_map(|line| line.strip_prefix("Categories="));
                 categories.is_some_and(|all| all.split(';').any(|one| one == "WebBrowser"))
             })
-    }
-
-    /// Whether the app ships Java, Chromium as Electron has it, or Firefox's
-    /// engine, anywhere in `folder`.
-    fn engine(folder: &Path) -> bool {
-        let mut folders = vec![folder.to_owned()];
-        while let Some(folder) = folders.pop() {
-            for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
-                match entry.file_name().to_str() {
-                    Some("libjvm.so" | "libxul.so") => return true,
-                    // Qt's WebEngine has them too, and can do without.
-                    Some("v8_context_snapshot.bin" | "snapshot_blob.bin")
-                        if !folder.join("qtwebengine_resources.pak").exists() =>
-                    {
-                        return true;
-                    }
-                    _ if entry.file_type().is_ok_and(|kind| kind.is_dir()) => {
-                        folders.push(entry.path());
-                    }
-                    _ => {}
-                }
-            }
-        }
-        false
     }
 }
 

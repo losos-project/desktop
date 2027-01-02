@@ -12,6 +12,7 @@ use rustix::process::setpgid;
 
 use crate::direct::Sibling;
 use crate::environment::Environment;
+use crate::graft::Graft;
 use crate::keeper::Keeper;
 use crate::nearby::Nearby;
 use crate::network::Network;
@@ -39,15 +40,15 @@ impl Inside {
         })
     }
 
-    /// `inside <folder> waits|opens x11|wayland pads|none <flatpak's
-    /// arguments>`.
+    /// `inside <folder> waits|opens x11|wayland pads|none <settings>|none
+    /// <flatpak's arguments>`. The settings are those of [`crate::menus`].
     ///
     /// # Errors
     /// When something cannot be hidden, or Flatpak does not start.
     pub fn main(&self, arguments: &[String]) -> Result<ExitCode> {
-        let [folder, start, windows, devices, flatpak @ ..] = arguments else {
+        let [folder, start, windows, devices, menus, flatpak @ ..] = arguments else {
             bail!(
-                "usage: losos-app-machine inside <folder> <start> <windows> <devices> <arguments>"
+                "usage: losos-app-machine inside <folder> <start> <windows> <devices> <menus> <arguments>"
             );
         };
         let folder = Path::new(folder);
@@ -58,6 +59,11 @@ impl Inside {
         self.hide(folder)?;
         if devices != "pads" {
             Self::empty(Path::new("/dev/input"), c"mode=0755")?;
+        }
+        if menus != "none"
+            && let Err(error) = Graft::put(&self.tools.menus(), Path::new(menus))
+        {
+            tracing::warn!("the app's menus stay in its window: {error:#}");
         }
         std::fs::write(folder.join("inside"), std::process::id().to_string()).into_diagnostic()?;
         let Some(launcher) = Self::knock(&folder.join("door"))? else {

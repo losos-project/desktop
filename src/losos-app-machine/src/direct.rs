@@ -11,6 +11,7 @@ use crate::hold::Hold;
 use crate::home::Home;
 use crate::instance::Instance;
 use crate::jit::Jit;
+use crate::menus::Menus;
 use crate::nearby::Nearby;
 use crate::network::Network;
 use crate::permissions::Permissions;
@@ -101,6 +102,10 @@ impl<'a> Direct<'a> {
     /// `flatpak run` in new namespaces, where it waits until the door is
     /// open. The person has every right over those namespaces and no other.
     fn start(&self, instance: &Instance, ready: bool, x11: bool) -> Result<Child> {
+        let jit = Jit::of(self.permissions, self.request);
+        // Without machine code of its own, no app has such an engine.
+        let menus = (jit == Jit::Allowed).then(|| Menus::of(self.permissions.location()));
+        let menus = menus.flatten();
         let mut program = self.tools.command(Tool::Unshare);
         program
             .args(["--user", "--keep-caps", "--net", "--mount", "--ipc"])
@@ -115,9 +120,11 @@ impl<'a> Direct<'a> {
             .arg(if ready { "waits" } else { "opens" })
             .arg(if x11 { "x11" } else { "wayland" })
             .arg(if self.pads() { "pads" } else { "none" })
+            .arg(menus.as_ref().map_or("none".into(), Menus::settings))
             .arg("run")
             .args(self.permissions.limits(&self.request.app))
-            .args(Jit::of(self.permissions, self.request).options(self.permissions))
+            .args(jit.options(self.permissions))
+            .args(menus.map(|menus| menus.option(self.permissions)))
             .args(self.request.for_flatpak());
         let card = self.permissions.graphics() && Drawing::has_card();
         if !card && std::env::var_os(Drawing::variable()).is_none() {
