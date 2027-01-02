@@ -132,7 +132,11 @@ in
     "vhci_hcd"
     "v4l2loopback"
   ];
-  boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
+  boot.extraModulePackages = [
+    config.boot.kernelPackages.v4l2loopback
+    # For sys-usb above all, which runs on the host's kernel and modules.
+    (config.boot.kernelPackages.callPackage ../pkgs/usbip-modules.nix { })
+  ];
   boot.extraModprobeConfig = "options v4l2loopback devices=0";
 
   # Settings' Bluetooth page runs bluetoothctl, which is the router's here
