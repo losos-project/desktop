@@ -48,6 +48,11 @@ else
         why "$path: every job"
         all
         ;;
+      # Publishing runs after every build and has no part in one. No pull
+      # request can try it, so none has to build the image for it.
+      .github/workflows/publish.yml | tools/again | tools/release-name | tools/release-publish | tools/release-pull)
+        why "$path: no build"
+        ;;
       # Android app support: the package and units the runner test drives,
       # and the image test that boots them.
       tools/android-app-support-test | tools/android-pixel.sh | tools/ci-session)
