@@ -80,6 +80,27 @@ the system installed from [the LosOS remote](flatpak-remote.md) run by
 Flatpak's rules alone. The launcher goes by where an app came from, not by its
 name.
 
+## Menus hidden behind Alt
+
+Firefox, LibreWolf, Thunderbird and other apps on Firefox's engine hide their
+menu bar until Alt is pressed. The launcher moves it to
+[the top bar](derisk-session.md#menus), from the app's first start on:
+
+1. It knows the engine by `libxul.so`, and the app's name for itself by
+   `application.ini` beside it (`src/losos-app-machine/src/menus.rs`).
+2. It shows the app a folder of LosOS's at `/app/etc/<name>`, where the engine
+   looks for the computer's settings (`src/losos-app-machine/src/graft.rs`).
+   Only this run of the app has it. The installed app stays as it is.
+3. In the folder are the two settings that hand the menus over, and the library
+   that the engine does it with, `libdbusmenu` (`nixos/pkgs/app-menus.nix`).
+   `LD_LIBRARY_PATH` tells the app where that is.
+
+To have the menus in the window again, turn off
+`widget.gtk.global-menu.wayland.enabled` in the app's `about:config` and start
+it again. An app that came with settings in that folder keeps those, and its
+menus stay in its window. So they do on a runtime older than freedesktop's
+24.08, which is too old for the library.
+
 ## Finding devices on the network
 
 An app that looks for a printer, a TV or a [LosOS box](losos-boxes.md) asks

@@ -283,6 +283,12 @@ path that a card takes.
 
 ### [Flatpak apps](flatpak-apps.md)
 
+- [x] Move the menus that LibreWolf, Firefox and Thunderbird
+      [hide behind Alt](flatpak-apps.md#menus-hidden-behind-alt) to the top bar,
+      from their first start on.
+- [ ] The same for Electron apps. Electron publishes its menus only on X11.
+- [ ] The same for GTK 3 apps that hide a menu bar of their own. GTK publishes
+      only the menus an app hands to it.
 - [ ] Run the X server and waypipe of an X11 app inside Flatpak's sandbox.
 
 ### [Containers for downloaded files](app-machines.md)

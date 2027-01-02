@@ -77,6 +77,9 @@ let
       (linkFarm "app-machine-system-calls" {
         "share/losos-app-machine/system-calls.json" = callPackage ./app-machine-system-calls.nix { };
       })
+      (linkFarm "app-menus" {
+        "share/losos-app-machine/menus" = callPackage ./app-menus.nix { };
+      })
       (writeShellScriptBin "flatpak-portal-bus" ''
         exec ${lib.getExe' dbus "dbus-daemon"} --config-file=${portalBus} --nofork --nopidfile "$@"
       '')

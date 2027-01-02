@@ -71,6 +71,12 @@ impl Tools {
             .with_file_name("share/losos-app-machine/system-calls.json")
     }
 
+    /// What gives an app on Firefox's engine its menus in the top bar
+    /// (nixos/pkgs/app-menus.nix).
+    pub fn menus(&self) -> PathBuf {
+        self.0.with_file_name("share/losos-app-machine/menus")
+    }
+
     pub fn command(&self, tool: Tool) -> Command {
         Command::new(self.path(tool))
     }
