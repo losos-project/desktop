@@ -17,8 +17,9 @@ let
     done
   '';
 
-  serve =
-    releaseKeys:
+  serve = serveWith null;
+  serveWith =
+    list: releaseKeys:
     lib.getExe (
       import ../modules/update-serve.nix
         {
@@ -26,6 +27,8 @@ let
           current = "channel=nightly";
         }
         {
+          inherit list;
+          downloads = "https://localhost:8443/{channel}-";
           index = "https://localhost:8443/{channel}/index";
           releaseSigned =
             if releaseKeys == [ ] then
@@ -34,10 +37,13 @@ let
               pkgs.callPackage ../pkgs/losos-release-signed.nix { keys = releaseKeys; };
         }
     );
-  signed = serve [
+  trusted = [
     "${keys}/release.pem"
     "${keys}/next.pem"
   ];
+  signed = serve trusted;
+  # Beside the site, the list of signed releases (update-newest.nix).
+  both = serveWith "https://localhost:8443/list" trusted;
 in
 pkgs.runCommand "update-source-check"
   {
@@ -109,6 +115,45 @@ pkgs.runCommand "update-source-check"
       refused ${signed} SHA256SUMS "with a second URL for $name"
     done
 
+    # The list's newest release is VERSION, signed with KEY, in CHANNEL.
+    listed() {
+      mkdir -p www/list/nightly "www/$3-$1"
+      base=https://localhost:8443/$3-$1
+      echo "0123  os_$1_x86_64.efi" > "www/$3-$1/SHA256SUMS-x86_64"
+      openssl pkeyutl -sign -inkey "$2" -rawin \
+        -in "www/$3-$1/SHA256SUMS-x86_64" -out "www/$3-$1/SHA256SUMS-x86_64.sig"
+      {
+        echo "SHA256SUMS 22 $base/SHA256SUMS-x86_64"
+        echo "SHA256SUMS.sig 64 $base/SHA256SUMS-x86_64.sig"
+      } > www/list/nightly/index
+    }
+    serves() {
+      served ${both} SHA256SUMS "$2"
+      grep -q "os_$1_x86_64.efi" answer || { cat answer; echo "not version $1: $2" >&2; exit 1; }
+    }
+    release ${keys}/release.key
+    serves 1 "the list is down"
+    listed 2 ${keys}/release.key nightly
+    serves 2 "the list has a newer release"
+    listed 10 ${keys}/next.key nightly
+    serves 10 "the newer version has more digits"
+    listed 0 ${keys}/release.key nightly
+    serves 1 "the list is behind"
+    listed 2 ${keys}/stranger.key nightly
+    serves 1 "the list's release is a stranger's"
+    listed 2 ${keys}/release.key weekly
+    serves 1 "the list's release is another channel's"
+    listed 2 ${keys}/release.key nightly
+    release ""
+    serves 2 "the site's release is not signed"
+    rm www/nightly/index
+    serves 2 "the site is down"
+    listed 2 ${keys}/stranger.key nightly
+    refused ${both} SHA256SUMS "a stranger's, with the site down"
+    rm www/list/nightly/index
+    refused ${both} SHA256SUMS "both are down"
+
+    release ${keys}/release.key
     # An image without a release key leaves it to sysupdate's GPG check.
     served ${serve [ ]} SHA256SUMS "to an image without a key"
     touch $out

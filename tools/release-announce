@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Put a release that is out where machines look for updates, for publish.yml:
+# on the list of signed releases, and in the site's index (docs/releases.md).
+set -euo pipefail
+
+# Machines read the site too, so a list that is down fails nothing. The next
+# release's job adds what this one could not.
+timeout 300 tools/release-list/publish.ts "$(cat nixos/modules/release-list.txt)" ||
+  echo "::warning::The list of signed releases was not brought up to date. The next release does it."
+
+# The documentation site carries each channel's newest release as the index
+# installed systems update from (website/release-index.js), so it is built
+# again once this one is up. A run started with the job's own token would
+# start no workflow, but workflow_dispatch is the exception GitHub makes.
+gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"

@@ -115,6 +115,8 @@ in
     inherit (cfg) channel channels;
     index = lib.mkIf local cfg.update.index;
     releaseSigned = lib.mkIf local cfg.update.releaseSigned;
+    list = lib.mkIf (local && cfg.release.repository != null) cfg.update.list;
+    downloads = "https://github.com/${toString cfg.release.repository}/releases/download/{channel}-";
   };
 
   assertions = [
@@ -131,7 +133,12 @@ in
     "github.com"
     "githubusercontent.com"
   ]
-  ++ lib.optionals (origin != null) (builtins.match "https?://([^/:]+).*" origin);
+  ++ lib.concatMap (builtins.match "https?://([^/:]+).*") (
+    lib.filter (address: address != null) [
+      origin
+      config.services.losos-update-source.list
+    ]
+  );
 
   systemd.sysupdate = {
     enable = true;

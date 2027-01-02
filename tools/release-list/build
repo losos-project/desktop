@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Make the function's zip, as Neon takes it: `tools/release-list/build OUT.zip`.
+# docs/releases.md says how it is deployed.
+set -euo pipefail
+
+out=$(realpath "$1")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+bun build "$(dirname "$(realpath "$0")")/function/index.ts" --target=node --format=esm --minify --outfile="$work/index.mjs"
+cd "$work"
+zip -q "$out" index.mjs
