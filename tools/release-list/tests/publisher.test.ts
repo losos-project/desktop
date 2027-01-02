@@ -14,12 +14,14 @@ const sign = (text: string) => crypto.subtle.sign("Ed25519", pair.privateKey, ne
 const served = new Map<string, string | ArrayBuffer>();
 let onGitHub: object[] = [];
 let onList: Release[] = [];
+let failures = 0;
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/repos/o/r/releases") return Response.json(onGitHub);
     if (pathname === "/identity") return Response.json({ value: searchParams.get("audience") });
+    if (pathname.startsWith("/list/") && failures-- > 0) return new Response("no fn-node available", { status: 503 });
     if (pathname === "/list/nightly" || pathname === "/list/yearly") {
       return Response.json(onList.filter(({ tag }) => pathname.endsWith(tag.split("-")[0])));
     }
@@ -46,11 +48,12 @@ function release(tag: string, text: string, signature: ArrayBuffer | null): obje
 
 const publisher = async () => {
   const environment = { GITHUB_API_URL: server.url.origin, GITHUB_REPOSITORY: "o/r", ACTIONS_ID_TOKEN_REQUEST_URL: `${server.url}identity?a=b` };
-  return new Publisher(new GitHub(environment), await Manifests.withKeys([pem]), `${server.url}list/`, ["nightly", "yearly"]);
+  return new Publisher(new GitHub(environment), await Manifests.withKeys([pem]), `${server.url}list/`, ["nightly", "yearly"], 1);
 };
 
 beforeEach(() => {
   onList = [];
+  failures = 0;
 });
 
 test("signed releases the list lacks are added once, oldest first", async () => {
@@ -77,4 +80,17 @@ test("a refused release is named", async () => {
   onGitHub = [release("nightly-20270102T0815", text, await sign(text))];
   const adds = await publisher();
   expect(await adds.add(await adds.missing(), "them")).toEqual(["nightly-20270102T0815: 403 no"]);
+});
+
+test("a list that is not up yet is asked again, but not for ever", async () => {
+  const text = manifest("20270102.081516");
+  onGitHub = [release("nightly-20270102T0815", text, await sign(text))];
+  const adds = await publisher();
+  failures = 3;
+  const missing = await adds.missing();
+  failures = 3;
+  expect(await adds.add(missing, "us")).toEqual([]);
+  expect(onList.length).toBe(1);
+  failures = 4;
+  expect(adds.missing()).rejects.toThrow("503");
 });
