@@ -41,7 +41,7 @@ in
         Every release cadence, fastest first: the prefix of its releases'
         tags, which is how website/release-index.js and
         .github/workflows/cadence.yml tell them apart. A system can move to a
-        cadence before its own in this list (update-source.nix).
+        cadence before its own in this list (update-followed.nix).
       '';
     };
 
