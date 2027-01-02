@@ -149,7 +149,6 @@ dockur's own source has [Reims vGPU](https://github.com/steelbrain/reims-vgpu)
 since: macOS's own `AppleParavirtGPU` driver sends Metal, which the host runs
 on its GPU through Vulkan. Once a release brings it,
 `nixos/pkgs/macos-app-support-card.nix` switches it on with `reims = true`.
-The switch in **Settings > Graphics card** then stands for all of macOS.
 Podman cannot change the devices of a container that is made, so a stopped
 one is made again before it next starts, with macOS's disk kept. A container
 that an earlier image made with the card loses it that way.
@@ -238,8 +237,7 @@ in their windows, because they look for that desktop's menu bar.
 ### Its graphics
 
 PureDarwin has a driver for QEMU's virtual graphics card, with OpenGL, Vulkan
-and Metal that this PC's card runs. It gets one unless macOS is switched off in
-**Settings > Graphics card**, from its next start. If the PC's driver can't do
+and Metal that this PC's card runs. If the PC has no card, or its driver can't do
 that, PureDarwin starts without it and draws on the processor.
 
 ## Apple silicon

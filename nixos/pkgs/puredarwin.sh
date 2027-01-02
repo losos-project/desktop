@@ -143,7 +143,7 @@ run() {
   # This PC's graphics card, as a virtual one that PureDarwin has a driver
   # for: its OpenGL and Vulkan are run here by virglrenderer.
   local nodes=(/dev/dri/renderD*) began=$SECONDS
-  if losos-draws-with-card org.derisk.macos; then
+  if losos-has-card; then
     LD_LIBRARY_PATH=$vulkan "${machine[@]}" -vga none \
       -device virtio-gpu-gl-pci,venus=on,blob=on,hostmem=1G \
       -display egl-headless,rendernode="${nodes[0]}" && return

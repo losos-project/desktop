@@ -15,9 +15,7 @@ let
       # A driver without what it takes.
       ! [[ -e $HOME/broken && $* == *virtio-gpu-gl-pci* ]]
     '';
-    losos-draws-with-card = standIn "losos-draws-with-card" ''
-      [ "$1" = org.derisk.macos ] && [ -e "$HOME/card" ]
-    '';
+    losos-has-card = standIn "losos-has-card" ''[ -e "$HOME/card" ]'';
     puredarwin-predeploy = standIn "puredarwin-predeploy" ''echo "$1" >> "$HOME/predeployed"'';
     puredarwin-apps = standIn "puredarwin-apps" "";
     losos-guest-sleep = standIn "losos-guest-sleep" "";

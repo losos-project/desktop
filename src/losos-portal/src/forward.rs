@@ -111,9 +111,7 @@ impl Backend {
         let (Some(path), Some(member)) = (header.path(), header.member()) else {
             return Ok(());
         };
-        let interface = header
-            .interface()
-            .map_or_default(ToString::to_string);
+        let interface = header.interface().map_or_default(ToString::to_string);
         // The frontend asks for a request's properties to learn whether it
         // can close it yet.
         let exists = path == PATH || self.running.has(path);

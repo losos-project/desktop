@@ -32,10 +32,7 @@ pub(crate) fn undervolt_ryzen(ryzenadj: &Path, offset: i32) -> Vec<Saved> {
             vec![Saved::Ryzenadj(ryzenadj.to_owned())]
         }
         Ok(out) => {
-            warn!(
-                "ryzenadj: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            );
+            warn!("ryzenadj: {}", String::from_utf8_lossy(&out.stderr).trim());
             vec![]
         }
         Err(e) => {

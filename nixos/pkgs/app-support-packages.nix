@@ -18,7 +18,7 @@
   losos-guest-sleep = callWithMold ./losos-guest-sleep.nix { };
   losos-container-pull = final.callPackage ./container-pull.nix { };
   losos-container-close = final.callPackage ./container-close.nix { };
-  losos-draws-with-card = final.callPackage ./draws-with-card.nix { };
+  losos-has-card = final.callPackage ./has-card.nix { };
   macos-app-support-card = final.callPackage ./macos-app-support-card.nix { };
   losos-container-download = final.callPackage ./container-download.nix { };
   # Windows app support (windows-apps.nix), set up without asking anything.

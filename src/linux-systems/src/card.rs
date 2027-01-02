@@ -7,19 +7,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use app_support_common::tool::Tool;
-
-use crate::system::System;
-
 /// A card's device for programs that only draw.
 pub struct Card(PathBuf);
 
 impl Card {
-    /// The first one, unless the person switched it off for the system.
-    pub fn of(system: System) -> Option<Self> {
-        Tool::new("losos-draws-with-card", [system.app()])
-            .run()
-            .ok()?;
+    /// The first one of this PC.
+    pub fn here() -> Option<Self> {
         Self::first(Path::new("/dev/dri"))
     }
 

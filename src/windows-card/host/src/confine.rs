@@ -6,7 +6,6 @@ use landlock::{
     RulesetCreatedAttr, Scope,
 };
 use miette::{IntoDiagnostic, Result};
-use tracing::warn;
 
 /// What this process and the renderer's processes can still open once
 /// Windows is connected: its programs' commands reach the card's driver, and
@@ -15,13 +14,11 @@ use tracing::warn;
 pub struct Confine {
     read: Vec<PathBuf>,
     write: Vec<PathBuf>,
-    /// The folder of derisk's settings, with the person's choice.
-    settings: Option<PathBuf>,
 }
 
 impl Confine {
-    /// The programs, the drivers and what they ask of the kernel; the card,
-    /// the driver's own cache, and the person's choice.
+    /// The programs, the drivers and what they ask of the kernel; the card
+    /// and the driver's own cache.
     pub fn new(driver: Option<OsString>) -> Self {
         let mut read: Vec<PathBuf> = ["/nix/store", "/run/opengl-driver", "/etc", "/proc", "/sys"]
             .map(Into::into)
@@ -30,18 +27,7 @@ impl Confine {
         read.extend(driver.map(PathBuf::from));
         let mut write: Vec<PathBuf> = ["/dev/dri", "/dev/null"].map(Into::into).into();
         write.extend(std::env::var_os("CACHE_DIRECTORY").map(PathBuf::from));
-        let settings = Self::home("XDG_CONFIG_HOME", ".config").map(|home| home.join("derisk"));
-        Self {
-            read,
-            write,
-            settings,
-        }
-    }
-
-    fn home(name: &str, otherwise: &str) -> Option<PathBuf> {
-        std::env::var_os(name)
-            .map(PathBuf::from)
-            .or_else(|| Some(std::env::home_dir()?.join(otherwise)))
+        Self { read, write }
     }
 
     /// Nothing else can be opened from here on. A path that is not there is
@@ -53,13 +39,6 @@ impl Confine {
         // Not a unit's `ProtectHome=`: that makes a user namespace, from which
         // QEMU's memory cannot be opened.
         let abi = ABI::V6;
-        // A rule needs the folder to be there, and the person may choose for
-        // the first time while Windows runs.
-        if let Some(settings) = &self.settings
-            && let Err(error) = std::fs::create_dir_all(settings)
-        {
-            warn!(%error, "no folder for the settings, so a new choice is not seen");
-        }
         let mut rules = Ruleset::default()
             .set_compatibility(CompatLevel::BestEffort)
             .handle_access(AccessFs::from_all(abi))
@@ -71,7 +50,6 @@ impl Confine {
         let read = self
             .read
             .iter()
-            .chain(&self.settings)
             .map(|path| (path, AccessFs::from_read(abi)));
         let write = self
             .write

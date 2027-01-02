@@ -7,8 +7,7 @@ the driver sends each app's Vulkan commands to the PC, and a program of
 yours there has the card run them.
 
 Nothing about it is asked. Windows' setup installs it with the app server,
-without a window. **Settings > Graphics card** switches it off for Windows, as
-it does for every other app.
+without a window.
 
 ## The way of a frame
 
@@ -81,9 +80,7 @@ These still draw on the processor:
 ## On the PC
 
 `nixos/modules/windows-card.nix` has the user unit `losos-windows-card`, which
-waits for Windows and ends with it. For every app that asks for the card it runs
-`losos-draws-with-card org.derisk.windows`, so the switch in Settings works
-from an app's next start and Windows is not restarted.
+waits for Windows and ends with it.
 
 The unit does nothing on a PC whose card is not AMD's or Intel's or run by
 nouveau. NVIDIA's own driver is left out, as it is for

@@ -13,7 +13,6 @@ let
   names = [
     "curl"
     "df"
-    "losos-draws-with-card"
     "notify-send"
     "qemu-img"
     "qemu-system-x86_64"

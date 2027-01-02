@@ -39,7 +39,7 @@
     # runs in one of the person's, and only from outside can this program
     # open its memory. It confines itself with Landlock once it has.
     serviceConfig = {
-      ExecStart = "${lib.getExe pkgs.losos-windows-card} %S/windows-app-support/card/port ${lib.getExe pkgs.losos-draws-with-card} org.derisk.windows";
+      ExecStart = "${lib.getExe pkgs.losos-windows-card} %S/windows-app-support/card/port";
       # It ends with each Windows, and is there for the next. 3 is its word
       # for a PC with no card that can draw for Windows.
       Restart = "always";

@@ -50,9 +50,7 @@ impl Asked {
         };
         Asked {
             message: message.clone(),
-            interface: header
-                .interface()
-                .map_or_default(ToString::to_string),
+            interface: header.interface().map_or_default(ToString::to_string),
             method: header.member().map_or_default(ToString::to_string),
             fields,
             progress,

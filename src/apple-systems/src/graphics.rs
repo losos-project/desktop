@@ -37,15 +37,22 @@ impl Graphics {
         ("VK_LOADER_DRIVERS_SELECT", "lvp_icd*")
     }
 
-    /// Lets the host reach the card from the system's sandbox, unless the
-    /// person switched the card off for this app.
-    pub fn allow(app: &str, sandbox: &mut Command) {
+    /// Whether this PC has a card with a 3D engine.
+    fn has_card() -> bool {
+        let nodes = fs::read_dir("/dev/dri").into_iter().flatten().flatten();
+        nodes
+            .map(|node| node.file_name())
+            .any(|name| name.to_string_lossy().starts_with("renderD"))
+    }
+
+    /// Lets the host reach the card, if there is one, from the system's
+    /// sandbox.
+    pub fn allow(sandbox: &mut Command) {
         let see = |sandbox: &mut Command, how: &str, path: &str| {
             sandbox.args([how, path, path]);
         };
         see(sandbox, "--ro-bind-try", "/run/opengl-driver");
-        let wanted = Command::new("losos-draws-with-card").arg(app).status();
-        if !wanted.is_ok_and(|status| status.success()) {
+        if !Self::has_card() {
             let (variable, driver) = Self::processor();
             sandbox.args(["--setenv", variable, driver]);
             return;

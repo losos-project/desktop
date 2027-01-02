@@ -10,11 +10,8 @@
 # picks the card that can actually drive a display, and leaves the choice to
 # mcsapi when none can, so its own fallback still runs.
 #
-# What draws the frame is untouched: mcsapi's KMS backend draws with its GLES
-# renderer over EGL/GBM, on the processor by default (Mesa's llvmpipe, see
-# docs/rendering.md), and this only changes which card's KMS planes it commits
-# through. Software rendering is that same EGL/GBM path, not a separate CPU
-# compositor renderer.
+# The card that is picked also draws its part of the desktop, where it has a 3D
+# engine; the processor draws the other (docs/rendering.md).
 set -euo pipefail
 
 sysfs=${LOSOS_KMS_SYSFS:-/sys}

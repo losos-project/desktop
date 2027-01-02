@@ -72,10 +72,8 @@ apps close at once then:
 AntiMicroX closes at once too. It types and moves the pointer for the whole
 computer, in every app's windows, and no app here may do that.
 
-To take the graphics card away from an app, turn **GPU acceleration** off on
-its page in **Settings > Privacy**, or run
-`flatpak override --user --nodevice=dri <app>`. It holds from the app's next
-start.
+`flatpak override --user --nodevice=dri <app>` takes the graphics card away
+from an app. It holds from the app's next start.
 
 derisk's own apps are left out of this. They manage the computer, so the ones
 the system installed from [the LosOS remote](flatpak-remote.md) run by

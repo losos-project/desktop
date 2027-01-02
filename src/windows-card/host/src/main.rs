@@ -1,13 +1,10 @@
 //! Runs the Vulkan commands of Windows' apps on the PC's graphics card
-//! (docs/windows-graphics.md): `losos-windows-card SOCKET [COMMAND...]`.
-//!
-//! SOCKET is QEMU's end of windows-card-server's serial port. COMMAND says
-//! with its exit code whether Windows' apps may use the card.
+//! (docs/windows-graphics.md): `losos-windows-card SOCKET`, which is
+//! QEMU's end of windows-card-server's serial port.
 
 mod confine;
 mod files;
 mod memory;
-mod permission;
 mod programs;
 mod session;
 
@@ -27,7 +24,6 @@ use windows_card_shared_memory::Maker;
 
 use confine::Confine;
 use memory::Memory;
-use permission::Permission;
 use programs::Programs;
 use session::Session;
 
@@ -38,13 +34,9 @@ fn main() -> Result<ExitCode> {
         )
         .with_writer(std::io::stderr)
         .init();
-    let mut arguments = std::env::args_os().skip(1);
-    let socket = arguments.next().ok_or_else(|| miette!("which socket?"))?;
-    Program {
-        permission: Permission::new(arguments.collect()),
-        socket,
-    }
-    .run()
+    let socket = std::env::args_os().nth(1);
+    let socket = socket.ok_or_else(|| miette!("which socket?"))?;
+    Program { socket }.run()
 }
 
 /// How this program says that there is nothing to do, so that systemd does
@@ -57,7 +49,6 @@ enum End {
 /// What this program was started with.
 struct Program {
     socket: OsString,
-    permission: Permission,
 }
 
 impl Program {
@@ -82,7 +73,7 @@ impl Program {
             .wrap_err("looking for Windows' memory")?;
         Confine::new(Some(driver)).enforce()?;
         let renderer = Renderer::start().into_diagnostic()?;
-        let programs = Programs::new(renderer, maker, memory, self.permission);
+        let programs = Programs::new(renderer, maker, memory);
         info!("Windows is connected");
         if let Err(error) = Session::new(port, programs).serve() {
             warn!(%error, "Windows is gone");
