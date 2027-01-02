@@ -15,18 +15,20 @@ window took neither scrolling nor clicks under derisk.
 
 The front page leads with waiting updates, then what changed in your installed
 apps, then the newest release notes of other apps across the remotes, each
-linking to its app. The categories are in the sidebar.
+linking to its app. The categories are in the sidebar. Press one to open all of
+its apps and unfold its sections, each with its number of apps. Press it again
+to fold it.
 
-![The Store's Productivity page: kinds of apps along the top, such as Finance and Email, and the apps below them in two columns. The sidebar lists the categories, then the other systems](images/store-category.png)
+![The Store's Productivity page with its apps in two columns. In the sidebar Productivity is unfolded: All, then its sections, such as Finance and Email, each with its number of apps. The other categories are folded](images/store-category.png)
 
 Categories come from each app's AppStream data. An app goes in every main
 category it names, such as `Game` or `Office`, and in the main category each of
 its additional categories belongs under in the freedesktop menu specification,
 so `ArcadeGame` lands in Games and `WebBrowser` in Internet. An app that names
 no category goes where its keywords, name and summary point. Utilities, the
-catch-all, comes last whenever an app names something narrower. Each category
-page is split into sections by its apps' additional categories, such as
-Arcade, Strategy and Emulators.
+catch-all, comes last whenever an app names something narrower. The sections of
+a category are its apps' additional categories, such as Arcade, Strategy and
+Emulators. One with fewer than three apps is not listed.
 
 An app's page names its developer, with a check mark beside the name when the
 remote has verified them, and shows the app's categories as labels. Below its
@@ -137,8 +139,9 @@ one too, and through Tor in [schizo mode](schizo-mode.md).
 
 ## Apps for other systems
 
-The Store's sidebar has a page for each system LosOS runs in a guest, with
-its apps from these places:
+The Store's sidebar has a page for each system LosOS runs in a guest. One whose
+apps are listed here unfolds into their categories. The apps come from these
+places:
 
 | System | Listed here | Searched when you ask |
 | --- | --- | --- |
