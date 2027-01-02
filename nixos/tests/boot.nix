@@ -124,6 +124,12 @@ in
                 "${nodes.machine.systemd.package}/lib/systemd/systemd-sysupdate --offline list | grep -q '1'"
             )
 
+        with subtest("the system knows when it was last the newest one"):
+            # No site answers here, which its status says in time.
+            machine.wait_until_succeeds(
+                "systemctl show -P StatusText losos-update-confirmed | grep -E '^(Known|Not confirmed)'"
+            )
+
         with subtest("losos-machine makes the machines and pm is gone"):
             machine.succeed("command -v losos-machine")
             machine.fail("command -v pm")

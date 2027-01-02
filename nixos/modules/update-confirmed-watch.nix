@@ -25,8 +25,9 @@ pkgs.writeShellApplication {
   text = ''
     state=''${STATE_DIRECTORY:?}
     version=${lib.escapeShellArg version}
-    work=$(mktemp -d)
-    trap 'rm -rf "$work"' EXIT
+    # Not in /tmp: systemd keeps it from a user of the service's own where the
+    # service starts this early (DefaultDependencies=no).
+    work=''${RUNTIME_DIRECTORY:?}
 
     newest_of() { printf '%s\n' "$@" | sort --version-sort | tail -n 1; }
     keep() { printf '%s\n' "$2" > "$state/$1.new" && mv "$state/$1.new" "$state/$1"; }
@@ -83,7 +84,7 @@ pkgs.writeShellApplication {
     check() {
       local last started
       pause=6h
-      confirm || pause=15min
+      confirm || pause=15m
       last=$(since)
       started=$(kept started)
       if [ "$(newest_of "$version" "$started")" != "$version" ]; then
