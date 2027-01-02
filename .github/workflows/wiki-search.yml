@@ -1,0 +1,39 @@
+# Tries the function that answers the search of the wiki without JavaScript
+# (docs/wiki.md). Neither Neon nor the wiki is asked.
+name: wiki-search
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/wiki-search.yml
+      - tools/wiki-search/**
+      - tools/release-list/function/callers.ts
+      - website/src/search/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-search-${{ github.head_ref }}
+  cancel-in-progress: true
+
+# The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
+# another nixpkgs built.
+defaults:
+  run:
+    shell: env -u LD_LIBRARY_PATH bash -e {0}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/losos-project/common:latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up the container
+        run: tools/ci-setup bun zip
+      - name: Try the function
+        run: bun test tools/wiki-search
+      - name: Build the function
+        run: tools/wiki-search/build function.zip

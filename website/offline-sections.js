@@ -59,3 +59,4 @@ module.exports = () => ({
 });
 
 module.exports.headings = headings;
+module.exports.text = text;
