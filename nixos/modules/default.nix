@@ -72,6 +72,7 @@
     ./no-jit.nix
     ./flathub-seed.nix
     ./image.nix
+    ./bin-sh.nix
     ./release-artifacts.nix
     ./uki-files.nix
     ./disk.nix
