@@ -99,7 +99,10 @@ where they lead in that system.
   [sleep](guest-sleep.md), and leaves the folder. sshfs connects again when
   somebody looks into it, and that wakes the system.
 - Entries of guest apps that open files run `losos-router in SYSTEM APP FILE`
-  (`src/app-windows/entries`).
+  (`src/app-windows/entries`). Router reaches a system only through its own
+  program, such as `SYSTEM-app-support`. The entries of a guest shown with any
+  other command, such as a Mac elsewhere on the network, run that command and
+  take no file.
 
 ## Testing
 
