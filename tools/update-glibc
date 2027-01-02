@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Move glibc-fixed.nix to the glibc that nixpkgs' `staging` branch has, weeks
+# before a release channel does (losos-project/desktop's docs/building.md,
+# "glibc fixes before nixpkgs"). The `lockfiles` workflow runs this every
+# Monday; run it by hand when a flaw cannot wait. desktop and derisk have the
+# same copy of both files.
+#
+#   tools/update-glibc > change.md
+#
+# Progress goes to stderr; stdout is a Markdown line when the pin moved.
+set -euo pipefail
+
+[ $# = 0 ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
+cd "$(git rev-parse --show-toplevel)"
+
+file=$(git ls-files '*/glibc-fixed.nix')
+pinned() { sed -n "s/^  $1 = \"\(.*\)\";\$/\1/p" "$file"; }
+stays() {
+  echo "$1; glibc's fixes stay at $(pinned level)" >&2
+  exit 0
+}
+
+echo "Checking glibc in nixpkgs' staging" >&2
+revision=$(git ls-remote https://github.com/NixOS/nixpkgs refs/heads/staging | cut -f1)
+[ -n "$revision" ] || stays "::warning::GitHub did not name staging's commit"
+source=https://raw.githubusercontent.com/NixOS/nixpkgs/$revision/pkgs/development/libraries/glibc
+recipe=$(curl -fsSL "$source/common.nix") || stays "::warning::staging's glibc could not be read"
+version=$(sed -n 's/^ *version = "\([0-9.]*\)";$/\1/p' <<<"$recipe")
+level=$version$(sed -n 's/^ *patchSuffix = "\(-[0-9]*\)";$/\1/p' <<<"$recipe")
+
+# The patch is made for one release of glibc, which has to be this flake's.
+ours=$(nix eval --raw --inputs-from . nixpkgs#glibc.version)
+[ "$version" = "$ours" ] || stays "staging has glibc ${version:-of no version}, and this flake $ours"
+[ "$(printf '%s\n' "$(pinned level)" "$level" | sort -V | tail -1)" != "$(pinned level)" ] ||
+  stays "staging has $level"
+
+patch=$(mktemp)
+trap 'rm -f "$patch"' EXIT
+curl -fsSL "$source/$(cut -d. -f1,2 <<<"$version")-master.patch" -o "$patch" ||
+  stays "::warning::staging's patch for $level could not be downloaded"
+before=$(pinned level)
+sed -i "s|^  level = .*|  level = \"$level\";|
+  s|^  revision = .*|  revision = \"$revision\";|
+  s|^  hash = .*|  hash = \"$(nix hash file --sri "$patch")\";|" "$file"
+echo "- \`$file\`: glibc's fixes $before to $level"

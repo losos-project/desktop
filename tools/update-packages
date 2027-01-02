@@ -16,6 +16,7 @@
 #   version changes what runs, and is not a bump.
 # - the image ci.yml's jobs run in, ghcr.io/losos-project/common, to the
 #   digest its `latest` names, which that repository builds from its main.
+# - glibc's fixes, to what nixpkgs' staging has (tools/update-glibc).
 #
 # Pins left deliberate, not touched here: shim-signed's Fedora build,
 # reims' chosen commit, and the losos client, which the losos
@@ -119,6 +120,8 @@ elif [ "$latest" != "$pinned" ]; then
   sed -i "s|$pinned|$latest|" "$file"
   echo "- \`$file\`: ghcr.io/$image ${pinned:0:19} to ${latest:0:19}" >> "$summary"
 fi
+
+tools/update-glibc >> "$summary"
 
 cat "$summary"
 [ -s "$summary" ] || echo "Every custom package's pin is already current."
