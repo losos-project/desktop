@@ -29,9 +29,10 @@ let
       "xdg-download:create"
       # The theme and the top bar's menus, where derisk gives an app in a
       # sandbox only what is the app's.
-      "xdg-run/derisk-apps"
-      # Where danube-keys listens.
-      "xdg-run/danube-keys"
+      "xdg-run/derisk-apps:ro"
+      # Where danube-keys listens. A socket can be used in a folder that is
+      # only to be read, and not replaced.
+      "xdg-run/danube-keys:ro"
       # The content blockers that losos-adblock makes (adblock.nix).
       "/var/lib/losos-adblock:ro"
     ];
