@@ -1957,15 +1957,12 @@
       "free-function": 4
     },
     "src/losos-peripherals/src/host.rs": {
-      "constant": 3,
+      "constant": 2,
       "long-doc-comment": 1
     },
     "src/losos-peripherals/src/host/bluetoothctl.rs": {
       "free-function": 4,
       "long-doc-comment": 1
-    },
-    "src/losos-peripherals/src/host/machine.rs": {
-      "free-function": 1
     },
     "src/losos-peripherals/src/host/relay.rs": {
       "free-function": 3
@@ -1974,7 +1971,7 @@
       "free-function": 2
     },
     "src/losos-peripherals/src/host/usb_machine.rs": {
-      "free-function": 3
+      "free-function": 1
     },
     "src/losos-peripherals/src/keep.rs": {
       "constant": 10,

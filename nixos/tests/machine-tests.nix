@@ -21,6 +21,10 @@ in
   # USB devices plugged into sys-usb's controller wake it and reach
   # their machines, and it sleeps again after (peripherals.nix).
   peripherals = run ./peripherals.nix;
+  # A controller that has a device when the PC starts is a second USB
+  # machine's, which stays on whatever becomes of the first
+  # (peripherals-online.nix).
+  peripherals-online = run ./peripherals-online.nix;
   # The network and files machines under load: downloads, DNS and
   # nmcli through the network machine, schizo mode cutting the host
   # off, the machine destroyed and started again; drives copied to

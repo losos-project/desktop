@@ -3,22 +3,9 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::thread;
 
-use super::usb_machine::controllers;
 use super::Config;
 use crate::route::Route;
 use crate::splice::splice;
-
-#[test]
-fn controllers_come_from_the_passthrough_units_list() {
-    let list = std::env::temp_dir().join(format!("losos-devices-{}", std::process::id()));
-    fs::write(&list, "0000:00:14.0\n0000:05:00.3\n").unwrap();
-    assert_eq!(
-        controllers(&list).into_iter().collect::<Vec<_>>(),
-        ["0000:00:14.0", "0000:05:00.3"]
-    );
-    fs::remove_file(&list).unwrap();
-    assert!(controllers(&list).is_empty());
-}
 
 #[test]
 fn routes_name_their_disposable_machines() {

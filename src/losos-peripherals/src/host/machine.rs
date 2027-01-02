@@ -2,28 +2,18 @@
 //! claim it, and the machine for that route, started if it is not running.
 
 use std::io;
-use std::process::Command;
 
 use tracing::{info, warn};
 
 use super::{Router, DISPOSABLE};
 use crate::bridge::Bridged;
 use crate::machines;
-use crate::route::{route, Route};
+use crate::route::Route;
 use crate::usb::Device;
 
 impl Router {
     pub(super) fn route(&mut self, device: &Device) -> Route {
-        let modules: Vec<String> = device
-            .modaliases()
-            .flat_map(|alias| {
-                self.modules
-                    .entry(alias.clone())
-                    .or_insert_with(|| modules_for(&alias))
-                    .clone()
-            })
-            .collect();
-        route(device, modules.iter().map(String::as_str))
+        self.drivers.route(device)
     }
 
     pub(super) fn start(unit: &str) {
@@ -86,28 +76,4 @@ impl Router {
             .map(|m| m.cid)
             .or_else(|| machine.strip_prefix(DISPOSABLE)?.parse().ok())
     }
-}
-
-/// The kernel-tree paths of the modules that would claim an interface with
-/// this modalias, as modprobe and modinfo find them.
-fn modules_for(alias: &str) -> Vec<String> {
-    let run = |args: &[&str]| -> Vec<String> {
-        Command::new(args[0])
-            .args(&args[1..])
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map_or_default(|o| {
-                String::from_utf8_lossy(&o.stdout)
-                    .lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty())
-                    .map(str::to_owned)
-                    .collect()
-            })
-    };
-    run(&["modprobe", "--resolve-alias", alias])
-        .into_iter()
-        .flat_map(|m| run(&["modinfo", "-n", &m]))
-        .collect()
 }
