@@ -3,19 +3,10 @@
 {
   lib,
   rustPlatform,
-  pkg-config,
-  lld,
   libxkbcommon,
   wayland,
   libGL,
-  libinput,
-  udev,
-  libgbm,
-  seatd,
-  libdrm,
-  linux-pam,
   libpwquality,
-  aws-lc,
   fontconfig,
   libx11,
   libxcb,
@@ -25,9 +16,11 @@
   vulkan-loader,
   graphene-hardened-malloc,
   withHardenedMalloc,
-  # ../derisk.nix's: what every build of derisk shares, the OCR models, and the
-  # packages of their own that go with it.
+  # ../derisk.nix's: what every build of derisk shares and asks Cargo for, the OCR
+  # models, and the packages of their own that go with it.
   build,
+  programs,
+  dependencies,
   ocrModels,
   gpui,
   portal,
@@ -40,59 +33,12 @@
 
 rustPlatform.buildRustPackage (
   build
+  // programs.derisk withHardenedMalloc
   // {
     pname = "derisk";
 
-    # derisk itself. `host` is the compositor; without it the binary has only
-    # the headless commands. It is
-    # named through its package because cargo refuses a bare feature name when
-    # more than one package is built. derisk-faces is the privacy display's
-    # face counter, which the session runs from beside its own executable
-    # while one of the display's conditions holds (docs/sign-in.md).
-    cargoBuildFlags = [
-      "-p"
-      "derisk"
-      "-p"
-      "derisk-faces"
-      "-p"
-      "derisk-plugin"
-    ];
-    buildFeatures = [ "derisk/host" ] ++ lib.optional withHardenedMalloc "derisk/hardened-malloc";
-
-    # build.rs compiles the palette's and the overview's plugins (plugins/ in
-    # the same workspace and Cargo.lock, so the vendored crates cover them) for
-    # wasm32-unknown-unknown. nixpkgs' rustc carries that target's std but links
-    # it with `lld` from PATH rather than a bundled rust-lld.
-    nativeBuildInputs = [
-      pkg-config
-      lld
-      # libfacedetection-sys compiles libfacedetection's vendored C++ and
-      # generates its bindings with bindgen, which needs libclang and the C++
-      # headers' include paths.
-      rustPlatform.bindgenHook
-    ];
-    buildInputs = [
-      libxkbcommon
-      wayland
-      libGL
-      # The top bar is GPUI's, drawn inside the session (smithay-gpui): its
-      # X11 backend links libxcb, and fontconfig lists the fonts.
-      libxcb
-      libx11
-      fontconfig
-      libinput
-      udev
-      libgbm
-      seatd
-      libdrm
-      # The lock screen checks passwords through PAM.
-      linux-pam
-      # tinycode's ureq 2 brings rustls and aws-lc-sys into the shell too; see
-      # the same input in agent.nix.
-      aws-lc
-    ]
-    # Linked, and put on the RUNPATH, by the cc wrapper.
-    ++ lib.optional withHardenedMalloc graphene-hardened-malloc;
+    # hardened_malloc is linked, and put on the RUNPATH, by the cc wrapper.
+    buildInputs = build.buildInputs ++ lib.optional withHardenedMalloc graphene-hardened-malloc;
 
     # winit and glutin dlopen libwayland-client, libxkbcommon and libEGL at run
     # time rather than linking them, so nothing puts them on the RUNPATH and the
@@ -156,6 +102,7 @@ rustPlatform.buildRustPackage (
 
     passthru = {
       inherit
+        dependencies
         ocrModels
         gpui
         portal

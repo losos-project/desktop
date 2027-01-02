@@ -182,11 +182,20 @@ instead of `ld.bfd`: derisk, `losos-installer`,
 built on it, both through `stdenvAdapters.useMoldLinker`, so the C compiler and
 the `cc` that rustc links with both pass `-fuse-ld=mold`. A new package gets
 mold by being called through the helper, with no list to maintain. Each of
-these builds runs one Cargo job, to keep memory down. derisk's five run four
+these builds runs one Cargo job, to keep memory down. derisk's run four
 (`callWithJobs 4`) and need up to 4 GB each, so on a computer with little
-memory build with `--max-jobs 1`, as CI does. Packages
-taken unchanged from nixpkgs keep its linker, because a different stdenv would
-stop them substituting from cache.nixos.org.
+memory build with `--max-jobs 1`, as CI does.
+
+derisk is seven programs, each a build of its own. The crates they are made of
+are compiled once, by `derisk.dependencies`
+(`nixos/pkgs/derisk/dependencies.nix`), and every program starts from them.
+That build is repeated when derisk's `Cargo.lock` or one of its manifests
+changes, and not for a change to its code alone. What each program asks Cargo
+for is in `nixos/pkgs/derisk/programs.nix`, which both read: a flag added in
+one place alone would have the program compile those crates again.
+
+Packages taken unchanged from nixpkgs keep its linker, because a different
+stdenv would stop them substituting from cache.nixos.org.
 
 ## Building on a host running systemd-oomd
 

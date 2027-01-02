@@ -14,20 +14,15 @@
   libxrandr,
   # What every build of derisk shares (../derisk.nix).
   build,
+  # What each asks Cargo for (programs.nix).
+  programs,
 }:
 
 rustPlatform.buildRustPackage (
   build
+  // programs.terminal
   // {
     pname = "derisk-terminal";
-
-    cargoBuildFlags = [
-      "-p"
-      "derisk-terminal"
-    ];
-    # Its tests open ptys and read the system's fonts, which the build
-    # sandbox has neither of; derisk's own CI runs them.
-    doCheck = false;
 
     postInstall = ''
       install -Dm644 -t $out/share/applications crates/derisk-terminal/data/org.derisk.terminal.desktop

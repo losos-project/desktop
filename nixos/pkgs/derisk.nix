@@ -16,12 +16,17 @@
 # step fetches and cargoHash covers.
 #
 # The pins and what the builds share are here; each package is a file of its
-# own in derisk/, with derisk itself in derisk/shell.nix.
+# own in derisk/, with derisk itself in derisk/shell.nix. The crates they are
+# all made of are compiled once, in derisk/dependencies.nix.
 {
   lib,
   rustPlatform,
   fetchurl,
   linkFarm,
+  jq,
+  zstd,
+  # For the crates they share (derisk/dependencies.nix).
+  craneLib,
   pkg-config,
   lld,
   libxkbcommon,
@@ -103,20 +108,34 @@ let
   };
 
   # Hands a file in derisk/ the arguments above and what the builds share.
-  callPackage = lib.callPackageWith (args // { inherit build gpuiRuntimeLibs; });
+  callPackage = lib.callPackageWith (args // { inherit build programs gpuiRuntimeLibs; });
 
-  # What every build here has in common.
-  build = {
+  # What every build here has in common, the one of their crates among them.
+  shared = {
     inherit version src cargoHash;
+    # Without derisk's version, so that the vendored crates are one store path
+    # for every build, and for the next version with the same ones.
+    cargoDepsName = "derisk";
     env = cargoEnv;
     postPatch = import ./derisk/rten-gemm.nix;
+  }
+  // import ./derisk/libraries.nix args;
+
+  # What each of them asks Cargo for, and the crates they all use, compiled.
+  programs = import ./derisk/programs.nix;
+  dependencies = callPackage ./derisk/dependencies.nix {
+    inherit craneLib;
+    build = shared;
   };
-  # A package beside derisk's own vendors the same Cargo.lock under the same
-  # name, so the vendor derivation is one store path.
-  ownPackage = {
-    build = build // {
-      cargoDepsName = "derisk-${version}";
-    };
+
+  # The programs begin with those crates in their target folder. Cargo compares
+  # times, so every file gets one that is later than the sources'.
+  build = shared // {
+    nativeBuildInputs = shared.nativeBuildInputs ++ [ zstd ];
+    preBuild = ''
+      zstd -dc ${dependencies}/target.tar.zst | tar -x
+      find target -exec touch -h -d "@$(date +%s)" {} +
+    '';
   };
 
   # What GPUI dlopens at run time, for derisk-gpui and the Agent: Wayland and
@@ -135,13 +154,18 @@ let
     libxrandr
   ];
 
-  gpui = callPackage ./derisk/gpui.nix ownPackage;
+  gpui = callPackage ./derisk/gpui.nix { };
 in
 callPackage ./derisk/shell.nix {
-  inherit withHardenedMalloc ocrModels gpui;
-  portal = callPackage ./derisk/portal.nix (ownPackage // { inherit gpui; });
-  terminal = callPackage ./derisk/terminal.nix ownPackage;
-  index = callPackage ./derisk/index.nix ownPackage;
-  connect = callPackage ./derisk/connect.nix ownPackage;
-  agent = callPackage ./derisk/agent.nix ownPackage;
+  inherit
+    withHardenedMalloc
+    dependencies
+    ocrModels
+    gpui
+    ;
+  portal = callPackage ./derisk/portal.nix { inherit gpui; };
+  terminal = callPackage ./derisk/terminal.nix { };
+  index = callPackage ./derisk/index.nix { };
+  connect = callPackage ./derisk/connect.nix { };
+  agent = callPackage ./derisk/agent.nix { };
 }

@@ -7,21 +7,15 @@
   rustPlatform,
   # What every build of derisk shares (../derisk.nix).
   build,
+  # What each asks Cargo for (programs.nix).
+  programs,
 }:
 
 rustPlatform.buildRustPackage (
   build
+  // programs.index
   // {
     pname = "derisk-index";
-
-    cargoBuildFlags = [
-      "-p"
-      "derisk-index"
-    ];
-    cargoTestFlags = [
-      "-p"
-      "derisk-index"
-    ];
 
     # derisk-index.socket and derisk-index.service, calling the binary by
     # its store path.
