@@ -1,18 +1,18 @@
 // The order a reader meets the pages in. Every page in ../docs is listed:
-// one left out would still build but be reachable only by a link.
+// one left out would still build but be reachable only by a link. Every page is
+// in a section, which the sidebar folds (src/theme/DocSidebarItem/Category.js).
 
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 module.exports = {
   docs: [
-    'index',
-    'tour',
-    'building',
-    'troubleshooting',
-    'reporting',
+    {
+      type: 'category',
+      label: 'Start here',
+      items: ['index', 'tour', 'building', 'troubleshooting', 'reporting'],
+    },
     {
       type: 'category',
       label: 'The system',
-      collapsible: false,
       items: [
         'systemd',
         'hypervisor',
@@ -45,7 +45,6 @@ module.exports = {
     {
       type: 'category',
       label: 'Desktop and apps',
-      collapsible: false,
       items: [
         'icon-theme',
         'cursor-theme',
@@ -96,7 +95,6 @@ module.exports = {
     {
       type: 'category',
       label: 'derisk',
-      collapsible: false,
       items: [
         'derisk',
         'command-palette',
@@ -117,13 +115,11 @@ module.exports = {
     {
       type: 'category',
       label: 'Building blocks',
-      collapsible: false,
       items: ['trust', 'binary-cache', 'system-control', 'lososd-plugins', 'privileges'],
     },
     {
       type: 'category',
       label: 'History and gaps',
-      collapsible: false,
       items: ['from-the-pm-tree', 'not-done', 'nixos', 'app-trial', 'ci-agents', 'translations', 'design-review'],
     },
   ],
