@@ -85,4 +85,7 @@ for system in ubuntu fedora; do
   server=$(sed -n 's/^exec //p' "$system/serve")
   [ -x "$server" ]
   desktop-file-validate "$system"/applications/*.desktop
+  # Its terminal's window is not called after the program.
+  name=$(sed -n 's/^Name=//p' "$system/applications/foot.desktop")
+  grep -qxF "Exec=foot \"--title=$name\"" "$system/applications/foot.desktop"
 done

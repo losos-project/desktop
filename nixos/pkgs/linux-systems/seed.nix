@@ -39,14 +39,15 @@ let
   '';
 
   # foot is the terminal that comes with Wayland alone. It is here under the
-  # system's name, and its server and client, which nobody opens, are not.
+  # system's name, which its window has too where the shell gives it no other,
+  # and its server and client, which nobody opens, are not.
   terminal =
     name:
     writeTextDir "foot.desktop" ''
       [Desktop Entry]
       Type=Application
       Name=${name} Terminal
-      Exec=foot
+      Exec=foot "--title=${name} Terminal"
       Icon=foot
     '';
   hidden = writeText "hidden.desktop" ''
