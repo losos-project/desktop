@@ -168,7 +168,7 @@ Such a job runs no shell and no other action. Its steps are only these:
 | `losos/desktop-status` | | Says its version, update channel and company accounts |
 | `losos/desktop-update` | | Installs the newest version for the next boot, and fails if that fails |
 | `losos/desktop-reboot` | | Restarts a minute after the job ends |
-| `losos/desktop-channel` | `channel` | Follows another update channel (`losos-update-channel@`) |
+| `losos/desktop-channel` | `channel` | Follows a [faster update channel](releases.md#choosing-a-cadence) (`losos-update-channel@`), and fails for a slower one |
 | `losos/desktop-lock` | `user` | Locks a company account |
 | `losos/desktop-unlock` | `user` | Unlocks a company account |
 

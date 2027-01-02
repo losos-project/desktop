@@ -3,9 +3,9 @@
 # (update-source.nix). There is a list for each channel, with derisk's Flatpaks
 # as of that channel's newest release.
 #
-# When someone picks another channel, derisk's apps become that channel's at
-# once, older ones too. An older app does no harm: the session opens the
-# image's copy while that is the newer one.
+# When someone picks a faster channel, derisk's apps become that channel's at
+# once. An older app does no harm: the session opens the image's copy while
+# that is the newer one.
 {
   config,
   lib,

@@ -13,16 +13,16 @@ in
   name = "losos-desktop-flatpak-losos";
 
   nodes.machine =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     {
       imports = [
         ../modules/flatpak-losos.nix
         ../modules/update-source.nix
       ];
-      services.losos-update-source.channels = [
-        "nightly"
-        "weekly"
-      ];
+      services.losos-update-source = {
+        channel = "weekly";
+        channels = lib.splitString " " "nightly weekly monthly";
+      };
       services.flatpak.enable = true;
       losos.flatpak.url = "https://site.invalid/flatpak";
       losos.flatpak.apps.other = [ "org.example.shipped" ];
@@ -45,14 +45,14 @@ in
     with subtest("the remote is there, before Flathub, with its key and signatures"):
         remotes = machine.succeed("flatpak remotes --system --columns=name,priority,url")
         print(remotes)
-        assert remotes.split()[:3] == ["losos", "2", "oci+https://site.invalid/flatpak/nightly/"], remotes
+        assert remotes.split()[:3] == ["losos", "2", "oci+https://site.invalid/flatpak/weekly/"], remotes
         config = machine.succeed("cat /var/lib/flatpak/repo/config")
         assert "xa.signature-lookaside=https://site.invalid/flatpak/signatures" in config, config
         machine.succeed("test -s /var/lib/flatpak/repo/losos.trustedkeys.gpg")
 
-    with subtest("the remote follows the update channel, if the image knows it"):
+    with subtest("the remote follows the update channel, but none unknown or slower than the image's"):
         machine.wait_for_unit("flatpak-losos-channel.path")
-        for chosen, followed in [("weekly", "weekly"), ("daily", "nightly")]:
+        for chosen, followed in [("nightly",) * 2, ("monthly", "weekly"), ("nightly",) * 2, ("daily", "weekly")]:
             machine.succeed(
                 "mkdir -p /var/lib/losos",
                 f"echo {chosen} > /var/lib/losos/update-channel.new",
@@ -68,14 +68,14 @@ in
         given = "systemctl show -p ActiveState --value flatpak-losos-channel | grep -x inactive"
         machine.wait_until_succeeds(given)
         machine.succeed(
-            "echo weekly > /var/lib/losos/update-channel;"
-            " until grep -q flatpak/weekly/ /var/lib/flatpak/repo/config; do :; done;"
-            " echo nightly > /var/lib/losos/update-channel"
+            "echo nightly > /var/lib/losos/update-channel;"
+            " until grep -q flatpak/nightly/ /var/lib/flatpak/repo/config; do :; done;"
+            " echo weekly > /var/lib/losos/update-channel"
         )
         machine.wait_until_succeeds(given)
         machine.succeed(
             "flatpak remotes --system --columns=url"
-            " | grep -qx 'oci+https://site.invalid/flatpak/nightly/'"
+            " | grep -qx 'oci+https://site.invalid/flatpak/weekly/'"
         )
 
     with subtest("no app has more permissions because of it"):

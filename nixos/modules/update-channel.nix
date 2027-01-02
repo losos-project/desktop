@@ -1,8 +1,8 @@
 # The losos-update-channel command, for update-source.nix. `current` sets
-# `channel` to the one the machine follows and `channels` to those there are;
-# `cfg` is services.losos-update-source.
+# `channel` to the one the machine follows; `cfg` is
+# services.losos-update-source.
 #
-# Which channel this machine updates from, or with `set`, another one, which
+# Which channel this machine updates from, or with `set`, a faster one, which
 # polkit asks an administrator for.
 {
   lib,
@@ -21,10 +21,17 @@ pkgs.writeShellApplication {
         ;;
       set)
         new=''${2-}
-        case " $channels " in
+        channels=${lib.escapeShellArg " ${toString cfg.channels} "}
+        # Fastest first, so the slower ones come after the one it follows.
+        case "''${channels%%" $channel "*} $channel " in
           *" $new "*) ;;
           *)
-            echo "losos-update-channel: '$new' is not a channel; one of: $channels" >&2
+            case "$channels" in
+              *" $new "*)
+                echo "losos-update-channel: this system follows $channel releases and cannot go back to the slower $new ones; installing LosOS again can" >&2
+                ;;
+              *) echo "losos-update-channel: '$new' is not a channel; one of:$channels" >&2 ;;
+            esac
             exit 2
             ;;
         esac

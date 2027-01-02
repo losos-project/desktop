@@ -167,10 +167,9 @@ The hardened runtimes are the same in all of them and follow Flathub every day,
 so that a slow channel does not delay their security updates.
 
 On LosOS, the remote `losos` is the one of the channel chosen in Settings ›
-System (`nixos/modules/flatpak-losos-remote.nix`). When you choose another,
-derisk's apps become that channel's at once. They can be older than before, and
-then the image's copies open until the channel has newer ones. An app that the
-channel does not have yet stays as it is.
+System (`nixos/modules/flatpak-losos-remote.nix`). When you choose a faster one,
+derisk's apps become that channel's at once. An app that the channel does not
+have yet stays as it is.
 
 ## On other distributions
 
