@@ -82,7 +82,10 @@ key, which refuses a file it does not know.
   by itself, not when that job is taken over.
 - A signature does not expire. Whoever controls the index can go on offering
   an old release that was signed properly. An installed system never goes back
-  to an older version by itself, but a new install takes what it is offered.
+  to an older version by itself, and
+  [says so](../../releases.md#knowing-that-a-release-is-the-newest) when it has
+  not heard for a week, signed with this key, that it has the newest. A new
+  install takes what it is offered, and notices the same way.
 
 ## Replacing the key
 

@@ -10,6 +10,7 @@
     ./limine.nix
     ./limine-release.nix
     ./uki.nix
+    ./uki-sbat.nix
     ./uki-files.nix
     ./secure-boot.nix
     ./bios.nix
@@ -90,6 +91,7 @@
     # to the TPM so a laptop could write its memory there and resume from it
     # (docs/hibernation.md).
     ./update.nix
+    ./update-confirmed.nix
     ./update-source.nix
     ./release-key.nix
     ./installer.nix

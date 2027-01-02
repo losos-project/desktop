@@ -74,6 +74,8 @@ in
   danube-machine-cd = import ./danube-machine-cd.nix { inherit pkgs; };
   # A release the release key did not sign never reaches sysupdate.
   update-source = import ./update-source.nix { inherit pkgs; };
+  # A machine that newer releases are kept from says so (update-confirmed.nix).
+  update-confirmed = import ./update-confirmed.nix { inherit pkgs; };
   # LosOS's layout and updates (storage.nix, rebuild.nix), switched on.
   storage = import ./storage.nix { inherit pkgs common self; };
 }
