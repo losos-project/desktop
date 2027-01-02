@@ -124,8 +124,8 @@ the first request (`nixos/modules/packages.nix`).
 
 1. It reads the start of the file, and the names in it if it is an archive or
    a disc, and unpacks nothing.
-2. It calls the portal backend's `AccessDialog`. On a PC that dialog is drawn
-   in [the portal machine](portal-machine.md).
+2. It calls the portal backend's `AccessDialog`, and the session asks you in
+   [its own prompt](portal-backends.md#the-questions).
 3. After a yes it copies the file into a folder of its own in
    `~/.cache/losos-packages`, so that the app can't change it any more, and
    checks that the copy is still the same kind.

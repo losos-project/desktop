@@ -18,6 +18,7 @@
 //! bytes. The first is a JSON [`Request`]; what follows depends on it.
 
 pub mod agent;
+pub mod asking;
 mod body;
 pub mod files;
 pub mod forward;

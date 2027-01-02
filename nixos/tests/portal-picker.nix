@@ -1,10 +1,11 @@
 # Windows of derisk's portal on a machine with no graphics card: an app saves
 # a file, and Files opens as the file picker. Then the app asks for a picture
 # of an area, derisk's picker opens, and the app gets what was picked. Then it
-# asks for the camera, and last GPG's pinentry asks for a passphrase. The
-# portal's service starts all four windows, so what that service may not do they may
-# not either, and they draw on the CPU here as they do in the portal machine
-# (guest/portal.nix).
+# asks for the camera, and last GPG's pinentry asks for a passphrase: those two
+# the session asks in its own prompt, and so it does a question that comes from
+# the portal machine. The portal's service starts the windows, so what that service
+# may not do they may not either, and they draw on the CPU here as they do in the
+# portal machine (guest/portal.nix).
 #
 # cage stands in for a seat and a login, as in enhanced-assistance.nix.
 { lib, ... }:
@@ -59,6 +60,11 @@
           flakeIgnore = [ "E501" ];
         } (builtins.readFile ./portal-picker-app.py)} %i";
       };
+      systemd.user.services.machine.serviceConfig.ExecStart = "${
+        pkgs.writers.writePython3 "machine-asks" { flakeIgnore = [ "E501" ]; } (
+          builtins.readFile ./portal-picker-machine.py
+        )
+      } ${lib.getExe pkgs.losos-portal}";
       # gcr's own prompt is there too, as on a PC (desktop-services.nix).
       services.dbus.packages = [
         pkgs.derisk
@@ -119,15 +125,15 @@
         picture = picked("picture", "org.derisk.picker")
         machine.succeed(f"head -c 4 '{picture}' | grep -q PNG")
 
-    def opened(unit, name):
-        """Waits for the dialog, called name, that the unit opens."""
+    def asked(unit):
+        """Waits for the session's own prompt, where the unit has it ask."""
         machine.succeed(f"systemctl --user --machine=alice@ start --no-block {unit}.service")
-        machine.wait_until_succeeds(f"{DERISK} '{{\"method\": \"state\"}}' | grep -q '{name}'", timeout=600)
+        machine.wait_until_succeeds(f"{DERISK} '{{\"method\": \"find\", \"role\": \"dialog\"}}' | grep -q bounds", timeout=600)
         machine.sleep(20)
         machine.screenshot(unit)
 
     with subtest("Enter alone does not let an app use the camera"):
-        opened("paint@camera", "Permission")
+        asked("paint@camera")
         machine.send_key("ret")
         machine.sleep(10)
         machine.fail("test -e /home/alice/camera.answer")
@@ -135,9 +141,15 @@
             machine.send_key(key)
         machine.wait_until_succeeds("grep -qx '0 ' /home/alice/camera.answer", timeout=300)
 
-    with subtest("GPG gets the passphrase that is typed into derisk's dialog"):
-        opened("passphrase", "Security")
+    with subtest("GPG gets the passphrase that is typed into the session's prompt"):
+        asked("passphrase")
         machine.send_chars("hunter2\n")
         machine.wait_until_succeeds("grep -qx 'D hunter2' /home/alice/passphrase.answer", timeout=300)
+
+    with subtest("a question from the portal machine is answered in the session's prompt"):
+        asked("machine")
+        for key in ["tab", "tab", "ret"]:
+            machine.send_key(key)
+        machine.wait_until_succeeds("grep -q \"'granted': True\" /home/alice/machine.answer", timeout=300)
   '';
 }

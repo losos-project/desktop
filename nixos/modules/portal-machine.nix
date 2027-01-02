@@ -16,7 +16,8 @@
 # It is lazy: the relay starts it at the first request and stops it once
 # none has come for a while (losos.machines.portal.idle). The portals with
 # no dialog (the theme, which apps run, screen sharing's chooser) stay on
-# the host, so an app starting does not start it.
+# the host, so an app starting does not start it. So do plain questions: the
+# session asks those in its own prompt, a machine's as well.
 {
   config,
   lib,
@@ -174,8 +175,8 @@ in
       "org.freedesktop.impl.portal.Print" = [ "derisk" ];
       "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
       "org.freedesktop.impl.portal.FileChooser" = [ "losos" ];
-      "org.freedesktop.impl.portal.Access" = [ "losos" ];
-      "org.freedesktop.impl.portal.Account" = [ "losos" ];
+      "org.freedesktop.impl.portal.Access" = [ "derisk" ];
+      "org.freedesktop.impl.portal.Account" = [ "derisk" ];
       "org.freedesktop.impl.portal.Screenshot" = [ "losos" ];
       "org.freedesktop.impl.portal.Wallpaper" = [ "losos" ];
     };
