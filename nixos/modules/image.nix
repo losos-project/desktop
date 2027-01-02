@@ -35,6 +35,8 @@ in
 {
   imports = [ "${modulesPath}/image/repart.nix" ];
 
+  losos.glibcFixes.partition = partitionIds.store;
+
   system.image = {
     id = "losos-desktop";
     inherit version;

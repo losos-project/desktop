@@ -189,9 +189,11 @@ Every Monday the `lockfiles` workflow (`.github/workflows/lockfiles.yml`) runs
   the release by hand stays until a newer release passes it.
 - Runs `tools/update-packages` to move the custom packages' upstream pins,
   forward only, with the hash each upstream lists, so an unreachable fetch
-  never leaves a stale hash. That is the Android emulator, to Google's stable
+  never leaves a stale hash. Those are the Android emulator, to Google's stable
   channel, downloaded once to hash and checked against Google's SHA-1, and
-  the container of `ci.yml`, to the digest GHCR has for its newest build.
+  the container of `ci.yml`, to the digest GHCR has for its newest build. It
+  also moves [glibc's fixes](building.md#glibc-fixes-before-nixpkgs) to the ones
+  in nixpkgs' `staging` branch.
 
   The emulator's system image, shim-signed's Fedora build and reims' commit
   stay hand decisions. The losos client's pin belongs to the losos

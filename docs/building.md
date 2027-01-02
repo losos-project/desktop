@@ -197,6 +197,51 @@ one place alone would have the program compile those crates again.
 Packages taken unchanged from nixpkgs keep its linker, because a different
 stdenv would stop them substituting from cache.nixos.org.
 
+## glibc fixes before nixpkgs
+
+A new glibc in nixpkgs rebuilds every package, so a fix waits weeks in nixpkgs'
+`staging` branch before `nixos-unstable` has it. LosOS does not wait:
+
+- `nixos/pkgs/glibc-fixed.nix` builds glibc with the patch from `staging`. That
+  is the only package built for it.
+- `nixos/modules/glibc-fixes.nix` puts the result into the image in place of
+  nixpkgs' glibc, under the same store paths. Every other package stays as it is
+  in cache.nixos.org and runs on the fixed glibc. The store path still names the
+  old patch level, such as `glibc-2.44-94`.
+- The build fails when the fixed glibc has other files than the one it replaces,
+  or needs a store path that one did not.
+- Once the channel has the same patch level or a newer one, nothing is replaced.
+
+The machines that run from the computer's store have the fixed glibc too, and so
+do the machine templates. Not covered are the initrd, the installer ISO, and
+Flatpak runtimes, which have their own glibc. derisk started from its
+[Flatpak](derisk-from-flatpak.md) uses that one as well.
+
+`tools/update-glibc` moves the patch to the newest one in `staging`. It runs
+every Monday with [the other pins](trust.md#keeping-the-pins-current). When a
+flaw cannot wait until then, run it by hand and open a pull request.
+
+nixpkgs has an option for the same purpose, `system.replaceDependencies`. It
+copies every package that uses glibc, and it has to build the whole system
+before Nix can evaluate it, which `nix flake check` would do for each test.
+
+## glibc or musl
+
+The OS uses glibc. It was built on musl until 1 October 2026. Most of it would
+work without glibc: in January 2027 systemd, an encrypted account and derisk ran
+on musl. The reasons to stay:
+
+- cache.nixos.org has almost no packages built on musl, so CI would build nearly
+  everything for each update. A security fix would take longer to arrive.
+- NVIDIA makes its driver's libraries for glibc only.
+- systemd calls its musl support incomplete, and lists systemd-homed among what
+  does not work with it. It needs a service that answers account lookups.
+
+The program that starts everything with more rights than its user, NixOS's
+setuid wrapper, is built on musl already. Look at musl again when everything
+that uses an NVIDIA card runs in a runtime with its own glibc, and CI can build
+the whole OS in a day.
+
 ## Building on a host running systemd-oomd
 
 The heavy derivations, such as derisk, image assembly and

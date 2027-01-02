@@ -13,7 +13,12 @@ let
   inherit (config.losos.guest) name;
 in
 {
-  imports = [ "${modulesPath}/image/repart.nix" ];
+  imports = [
+    "${modulesPath}/image/repart.nix"
+    ../../modules/glibc-fixes.nix
+  ];
+
+  losos.glibcFixes.partition = "root";
 
   # The firmware boots the UKI straight from the ESP's fallback path. No boot
   # loader, because a machine never chooses between generations: a new
