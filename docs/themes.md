@@ -113,6 +113,10 @@ backgrounds.
 
 ![The Wallpaper page of Settings: a preview, the background and the lock screen's picture](images/wallpaper-settings.png)
 
+The logo belongs to the default. With any other wallpaper it is gone from the
+desktop and from the [lock screen](derisk-lock-and-login.md), also while the
+gradient shows there, and it comes back with the default.
+
 ### Wallpapers from Wallhaven
 
 With **Picture** chosen, the page also searches
