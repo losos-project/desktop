@@ -11,19 +11,29 @@
 cfg:
 
 let
+  # sysupdate gives up on a server that sends nothing for a minute, so a site
+  # that does not answer has to be given up before that.
   site = ''
     url=${lib.escapeShellArg cfg.index}
     index=$(curl --silent --show-error --fail --location --proto '=https' \
-      --retry 3 --max-time 60 "''${url//\{channel\}/$channel}") || index=""
+      --connect-timeout 10 --max-time 20 --retry 3 --retry-max-time 20 \
+      "''${url//\{channel\}/$channel}") || index=""
   '';
 
-  list = ''
+  # Asked while the site is, so that the two waits do not add up.
+  ask = ''
     url=${lib.escapeShellArg cfg.list}
+    curl --silent --show-error --fail --proto '=https' \
+      --max-time 20 --max-filesize 1048576 --output /tmp/listed \
+      "''${url%/}/$channel/index" >/dev/null &
+    asked=$!
+  '';
+
+  compare = ''
+    listed=""
+    if wait "$asked"; then listed=$(</tmp/listed); fi
     downloads=${lib.escapeShellArg cfg.downloads}
     downloads=''${downloads//\{channel\}/$channel}
-    # Shorter than for the site: sysupdate is waiting, and can do without.
-    listed=$(curl --silent --show-error --fail --proto '=https' \
-      --max-time 20 --max-filesize 1048576 "''${url%/}/$channel/index") || listed=""
     while read -r file length rest; do
       for url in $rest; do
         case $url in
@@ -63,9 +73,11 @@ let
       fi
     fi
   '';
+  both = lib.optionalString (cfg.list != null && cfg.releaseSigned != null);
 in
-site
-+ lib.optionalString (cfg.list != null && cfg.releaseSigned != null) list
+both ask
++ site
++ both compare
 + ''
   [ -n "$index" ] || answer "502 Bad Gateway"
 ''
