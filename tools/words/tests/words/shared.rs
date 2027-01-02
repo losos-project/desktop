@@ -20,7 +20,7 @@ fn a_text_of_two_crates_counts_for_both() {
             ("locales/first/sk.toml", "\"Back\" = \"Späť\"\n"),
         ],
     );
-    let task = repository.task(100).into_items();
+    let task = repository.task(&["sk_SK", "pt_BR"], 100).into_items();
     let texts: Vec<_> = task
         .iter()
         .map(|item| (item.language().tag(), item.english()))
@@ -31,15 +31,12 @@ fn a_text_of_two_crates_counts_for_both() {
             ("pt-BR", "Next"),
             ("pt-BR", "Back"),
             ("pt-BR", "Mine"),
-            ("sk", "Next"),
-            ("sk", "Mine"),
-            ("sk", "Only here"),
             ("pt-BR", "Only here"),
         ]
     );
 
     // "Back" was translated when `first` alone said it.
-    repository.land("4 = \"Ďalej\"\n5 = \"Moje\"\n");
+    repository.land("1 = \"Ďalej\"\n2 = \"Moje\"\n");
     assert_eq!(
         repository.read("locales/first/sk.toml"),
         "\"Back\" = \"Späť\"\n\"Mine\" = \"Moje\"\n"

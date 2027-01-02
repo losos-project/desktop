@@ -49,6 +49,16 @@ is "only the other text is left" '[sk]
 # crates/polkit/src/main.rs:3
 1 = "Close %{name}?"' "$("$words" next "$work/from" 10 "" sk_SK)"
 
+# What `next` tells the guard that the agent may change.
+mkdir -p "$work/from/crates/alone/locales"
+echo '"Close" = "Schließen"' > "$work/from/crates/alone/locales/de.toml"
+at add --all
+is "a folder stands for its files" "crates/alone/locales/
+locales/" "$("$here/folders" "$work/from")"
+mapfile -t folders < <("$here/folders" "$work/from")
+is "the guard takes what is in them" "crates/alone/locales/de.toml
+locales/polkit/sk.toml" "$("$guard" patch "$work/from" "${folders[@]}")"
+
 # A link in its place is no way to another file.
 ln -s /etc/hostname "$work/from/translation.toml"
 at add --all

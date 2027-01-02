@@ -44,9 +44,9 @@ impl Task {
         self.0
     }
 
-    /// The next `most` texts without a translation: the crates named `first`
-    /// before the others, and the language that misses the most of them before
-    /// the next.
+    /// The next `most` texts without a translation, all in one language: a small
+    /// model that gets two mixes them up. It is the one that misses the most
+    /// texts of the crates named `first`, which also come before its others.
     #[must_use]
     pub fn next(
         sources: &Sources,
@@ -55,39 +55,33 @@ impl Task {
         first: &[&str],
         most: usize,
     ) -> Self {
+        let missing = languages.iter().map(|language| {
+            let known = catalogue.known(sources, language);
+            let texts = sources.texts().iter();
+            let (early, late): (Vec<&Text>, Vec<&Text>) = texts
+                .filter(|text| !known.contains(text.english()))
+                .partition(|text| text.is_in(first));
+            (language, early, late)
+        });
+        // Of several that miss as many, the last is the greatest.
+        let chosen = missing
+            .rev()
+            .max_by_key(|(_, early, late)| (early.len(), late.len()));
         let mut task = Self::default();
+        let Some((language, early, late)) = chosen else {
+            return task;
+        };
         let mut files = BTreeSet::new();
-        for early in [true, false] {
-            let among = |text: &&Text| text.is_in(first) == early;
-            let mut missing: Vec<(&Language, Vec<&Text>)> = languages
-                .iter()
-                .map(|language| {
-                    let known = catalogue.known(sources, language);
-                    let texts = sources.texts().iter().filter(among);
-                    (
-                        language,
-                        texts
-                            .filter(|text| !known.contains(text.english()))
-                            .collect(),
-                    )
-                })
-                .collect();
-            missing.sort_by_key(|(_, texts)| std::cmp::Reverse(texts.len()));
-            for (language, texts) in missing {
-                for text in texts {
-                    let file = (language, text.home());
-                    let full = files.len() == Most::Files as usize && !files.contains(&file);
-                    if task.0.len() == most || full {
-                        return task;
-                    }
-                    files.insert(file);
-                    task.0.push(Item {
-                        language: language.clone(),
-                        english: text.english().to_owned(),
-                        place: text.place().to_owned(),
-                    });
-                }
+        for text in early.into_iter().chain(late).take(most) {
+            files.insert(text.home());
+            if files.len() > Most::Files as usize {
+                break;
             }
+            task.0.push(Item {
+                language: language.clone(),
+                english: text.english().to_owned(),
+                place: text.place().to_owned(),
+            });
         }
         task
     }

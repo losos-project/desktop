@@ -24,8 +24,7 @@ for repository in "$@"; do
   read -r number branch <<< "${open:-- $main}"
   rm -rf texts
   git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$branch" "$GITHUB_SERVER_URL/$repository" texts
-  # `locales/`, and in crates that are built by themselves one more.
-  folders=$(git -C texts ls-files -- 'locales/*.toml' '*/locales/*.toml' | sed 's|\(^\|/\)locales/.*|\1locales/|' | sort -u)
+  folders=$("$here/folders" texts)
   if [ -z "$folders" ]; then
     echo "::notice::$repository has no translations"
     continue

@@ -30,8 +30,8 @@ impl Repository {
         Self(folder)
     }
 
-    fn task(&self, most: usize) -> Task {
-        let languages = Language::all(["en_GB.UTF-8", "sk_SK", "pt_BR", "sk_SK"]);
+    fn task(&self, locales: &[&str], most: usize) -> Task {
+        let languages = Language::all(locales.iter().copied());
         let sources = Sources::read(&self.0).expect("sources");
         Task::next(
             &sources,
@@ -42,8 +42,9 @@ impl Repository {
         )
     }
 
+    /// Lands the translations into Slovak.
     fn land(&self, answer: &str) -> String {
-        let answer = Answer::to(self.task(100), answer);
+        let answer = Answer::to(self.task(&["sk_SK"], 100), answer);
         let sources = Sources::read(&self.0).expect("sources");
         answer
             .land(&sources, &Catalogue::of(&self.0))
@@ -111,8 +112,8 @@ fn a_line_has_a_key_and_a_text() {
 }
 
 #[test]
-fn the_first_areas_come_before_the_others() {
-    let task = two_crates("first").task(100);
+fn one_language_is_next_and_its_first_areas_before_the_others() {
+    let task = two_crates("first").task(&["en_GB.UTF-8", "sk_SK", "pt_BR", "sk_SK"], 100);
     let items = task.clone().into_items();
     let texts: Vec<_> = items
         .iter()
@@ -123,22 +124,19 @@ fn the_first_areas_come_before_the_others() {
         [
             ("pt-BR", "One line"),
             ("pt-BR", "Say \"yes\""),
-            ("sk", "Say \"yes\""),
-            ("sk", "Files"),
-            ("sk", "Delete %{name}?"),
             ("pt-BR", "Files"),
             ("pt-BR", "Delete %{name}?"),
         ]
     );
     assert_eq!(Task::of(&task.to_string()), task);
-    assert_eq!(two_crates("few").task(2).into_items().len(), 2);
+    assert_eq!(two_crates("few").task(&["sk_SK"], 2).into_items().len(), 2);
 }
 
 #[test]
 fn good_translations_are_put_in_and_old_ones_taken_out() {
     let repository = two_crates("land");
     let said =
-        repository.land("[pt-BR]\n3 = \"Povedz \\\"áno\\\"\"\n4 = \"Súbory\"\n5 = \"Zmazať?\"\n");
+        repository.land("[pt-BR]\n1 = \"Povedz \\\"áno\\\"\"\n2 = \"Súbory\"\n3 = \"Zmazať?\"\n");
     assert_eq!(
         repository.read("locales/first/sk.toml"),
         "\"One line\" = \"Jeden riadok\"\n\"Say \\\"yes\\\"\" = \"Povedz \\\"áno\\\"\"\n"
@@ -163,10 +161,8 @@ fn a_crate_may_have_its_own_translations() {
     ];
     let repository = Repository::new("own", &files);
     repository.land("1 = \"Zavrieť\"");
-    let sk = "crates/first/locales/sk.toml";
-    let pt = "crates/first/locales/pt-BR.toml";
     assert_eq!(
-        repository.read(sk) + &repository.read(pt),
+        repository.read("crates/first/locales/sk.toml"),
         "\"Close\" = \"Zavrieť\"\n"
     );
 }
