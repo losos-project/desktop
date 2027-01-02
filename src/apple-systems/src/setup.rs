@@ -31,23 +31,28 @@ impl Setup {
         let name = self.0.name();
         let done = self.steps(&places);
         match &done {
-            Ok(()) => Self::tell(&t!("%{name} is ready", name), t!("Start it from its app.")),
+            Ok(true) => Self::tell(&t!("%{name} is ready", name), t!("Start it from its app.")),
+            // Nothing was begun, as the person chose.
+            Ok(false) => {}
             Err(why) => {
                 places.give_up(why);
                 Self::tell(&t!("%{name} could not be set up", name), why);
             }
         }
-        done
+        done.map(drop)
     }
 
-    fn steps(&self, places: &Places) -> Result<(), String> {
+    /// Whether the system is set up now, which the person may not want.
+    fn steps(&self, places: &Places) -> Result<bool, String> {
         if places.is_set_up() {
-            return Ok(());
+            return Ok(true);
         }
-        Licence::agree(self.0, places)?;
+        if !Licence::agree(self.0, places)? {
+            return Ok(false);
+        }
         self.has_room(places)?;
         Fetch::new(Firmware::of(self.0), &places.firmware()).run()?;
-        self.unpack(places)
+        self.unpack(places).map(|()| true)
     }
 
     /// Whether what is left to do fits on the disk.

@@ -1,6 +1,6 @@
 # iOS app support (apple-systems.nix, docs/apple-systems.md) in a real session
 # of derisk's: a card says what Apple's licence allows, and Cancel fetches
-# nothing. A system that is set up starts in its own network and sandbox, its
+# nothing, on the card or on the system's page. A system that is set up starts in its own network and sandbox, its
 # screen opens in a window, and Stop ends it. tvOS and macOS start beside their
 # graphics host, which draws with the processor here.
 #
@@ -29,6 +29,9 @@
           device = "MacBookAir10,1";
         };
       };
+
+      # Says when the session shows cards.
+      environment.systemPackages = [ pkgs.libnotify ];
 
       users.users.alice = {
         isNormalUser = true;
@@ -70,8 +73,18 @@
         return support("ios", *args)
 
 
+    def status(system="ios"):
+        return json.loads(support(system, "status"))
+
+
     def state(system="ios"):
-        return json.loads(support(system, "status"))["state"]
+        return status(system)["state"]
+
+
+    def ask():
+        ios("setup")
+        machine.wait_until_succeeds("pgrep -u alice notify-send", timeout=120)
+        machine.sleep(5)
 
 
     def place(source, data):
@@ -100,14 +113,25 @@
         timeout=900,
     )
 
+    # It answers only once it draws, and notify-send gives up before that.
+    machine.wait_until_succeeds(f"{SESSION} --pipe --wait notify-send ready", timeout=900)
+
     with subtest("Cancel leaves everything as it was"):
         assert state() == "new", state()
-        ios("setup")
-        machine.wait_until_succeeds("pgrep -u alice notify-send", timeout=120)
-        machine.sleep(5)
+        ask()
         machine.screenshot("licence")
         machine.succeed("pkill -u alice notify-send")
-        retry(lambda _: state() == "failed", timeout_seconds=120)
+        retry(lambda _: state() == "new", timeout_seconds=120)
+        machine.fail(f"ls {DATA}/firmware/* {DATA}/root")
+
+    with subtest("Its page asks the same, and its Cancel closes the card"):
+        ask()
+        waiting = status()
+        assert waiting["state"] == "setting-up", waiting
+        assert [answer["id"] for answer in waiting["question"]["answers"]] == ["yes"], waiting
+        ios("answer", "no")
+        machine.wait_until_fails("pgrep -u alice notify-send", timeout=120)
+        retry(lambda _: state() == "new", timeout_seconds=120)
         machine.fail(f"ls {DATA}/firmware/* {DATA}/root")
 
     with subtest("A system starts in a network and a sandbox of its own"):

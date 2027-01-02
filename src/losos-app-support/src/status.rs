@@ -6,7 +6,10 @@ use crate::{
     choice::Choice, guest::Guest, observe::Observed, puredarwin::PureDarwin, stage::Stage,
 };
 
+mod asked;
 mod told;
+
+pub use asked::Asked;
 
 /// Where a guest is, as `android-app-support status` says it for Android.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -99,10 +102,6 @@ impl Status {
         );
         self.choice = idle && choice.is_answer();
         self
-    }
-
-    pub fn json(&self) -> String {
-        serde_json::to_string(self).unwrap_or_default()
     }
 }
 

@@ -21,7 +21,7 @@ impl Observed {
             // PureDarwin, the other answer, needs no KVM.
             (Container::Missing, Unit::Active) if self.choice == Choice::Open => Status::new(
                 State::SettingUp,
-                t!("Waiting for your answer on the notification about Apple's licence"),
+                t!("Waiting for your answer about Apple's licence"),
             ),
             (Container::Missing, _) if self.choice == Choice::Open => Status::new(State::New, ""),
             _ if !self.kvm => Status::new(

@@ -2,8 +2,8 @@
 
 App support runs iOS, iPadOS, watchOS, tvOS, HomeView and macOS for Apple
 silicon on this desktop. Each is a page of
-[Compatibility](android-apps.md#the-first-time), and its screen opens in one window. There is no
-virtual machine: the systems' own programs run as programs of this computer's.
+[Compatibility](android-apps.md#the-first-time), and its screen opens in one
+window. There is no virtual machine: the systems' own programs run as programs of this computer's.
 
 > [!IMPORTANT]
 > Apple's licence lets these systems run only on Apple's own devices, so
@@ -25,31 +25,50 @@ GPL-3.0-or-later. iDroid runs the same systems on arm64 Android phones.
 | macOS 27 | 27.2.1 | MacBook Air (M1) | 13.7 GB | not measured |
 
 macOS 27 is for Apple silicon alone. [macOS app support](macos-apps.md) runs
-the last macOS for Intel in a virtual machine, and has a page of its own.
+the last macOS for Intel in a virtual machine. Both are under **macOS** in
+Compatibility, where **Version** picks one: **15 for Intel** or **27 for Apple
+silicon**. Each is set up, started and stopped by itself.
 
 ## The first time
 
 ![The iOS page of Compatibility before it is set up: how much it downloads, an iPhone 14 as its device, and the Set up button](images/compatibility-ios.png)
 
-**Set up** starts the person's own unit, `apple-system-setup@ios` for iOS,
-through `ios-app-support setup`. The unit goes on while no window is open:
+**Set up** first says on the page what Apple's licence allows, and waits for
+**Set up iOS anyway** or **Cancel**. Nothing has started until then, and Cancel
+leaves the system as it was: not set up. The answer is kept in
+`~/.local/state/ios-app-support`, so it asks once. A computer whose firmware
+says Apple made it is not asked.
 
-1. A card says what Apple's licence allows, and waits for **Set up iOS
-   anyway** or **Cancel**. The answer is kept in
-   `~/.local/state/ios-app-support`, so it asks once. A computer whose
-   firmware says Apple made it is not asked.
-2. It checks that there is room: 40 GB for iOS and iPadOS, 24 GB for watchOS,
+![The iOS page once Set up was pressed: what Apple's licence allows, with the buttons Set up iOS anyway and Cancel](images/compatibility-ios-licence.png)
+
+A setup that begins elsewhere, such as when an `.ipa` is opened in Files, asks
+with a card. The page shows the same question meanwhile, and an answer in either
+place closes both ([how](#the-question)).
+
+The setup itself is the person's own unit, `apple-system-setup@ios` for iOS. It
+goes on while no window is open:
+
+1. It checks that there is room: 40 GB for iOS and iPadOS, 24 GB for watchOS,
    26 GB for tvOS, 29 GB for HomeView and 65 GB for macOS.
    The most iOS took was 33 GB, tvOS 18 GB and HomeView 22 GB, before their
    downloads were removed.
-3. It downloads from `updates.cdn-apple.com` the files it needs of the
+2. It downloads from `updates.cdn-apple.com` the files it needs of the
    device's firmware, not the whole archive, and checks each against the
    archive's checksum. A download that was cut off goes on where it stopped.
    tvOS is one file, which `fwprep` checks block by block as it unpacks it.
-4. `fwprep` decrypts them with the key Apple publishes for each file, and
+3. `fwprep` decrypts them with the key Apple publishes for each file, and
    unpacks the system to `~/.local/share/ios-app-support/root`.
 
 None of Apple's programs runs before the person presses **Start**.
+
+### The question
+
+`ios-app-support status` has the question beside the state, as `question`: a
+`title`, a `text`, and `answers`, each with an `id` and a `label`. Compatibility
+draws it, and hands the answer back with `ios-app-support answer yes` or
+`answer no`. `answer` keeps it, closes the card if there is one, and starts the
+setup after a yes. `macos-app-support` does the same, with the answers `macos`
+and `puredarwin`.
 
 ## How it runs on a PC
 

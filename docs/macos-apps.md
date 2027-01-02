@@ -16,16 +16,20 @@ a window of its own here, beside the desktop's own. It does for macOS what
 
 ## What happens the first time
 
-macOS is a page of [Compatibility](android-apps.md#the-first-time). **Set
-up** there starts the person's own
-`macos-app-support-setup` unit through `macos-app-support`. On a computer
-that is not a Mac, a card says what Apple's licence allows and waits for
-**Use PureDarwin**, **Set up macOS anyway** or **Cancel**. Closing the card
-cancels. The answer is kept in `~/.local/state/macos-app-support`, so it asks
-once. **Choose another system**, on the page while nothing runs,
-asks again. Without KVM the card offers PureDarwin only.
+macOS is a page of [Compatibility](android-apps.md#the-first-time). Its
+**Version** is **15 for Intel**, which this page is about, or [27 for Apple
+silicon](apple-systems.md).
 
-![The macOS page of Compatibility before it is set up, with macOS 15 Sequoia as its version and the Set up button](images/compatibility-macos.png)
+![The macOS page of Compatibility before it is set up, with the versions 15 for Intel and 27 for Apple silicon to pick from and the Set up button](images/compatibility-macos.png)
+
+**Set up** there starts the person's own `macos-app-support-setup` unit through
+`macos-app-support`. On a computer that is not a Mac, the page first says what
+Apple's licence allows and waits for **Use PureDarwin**, **Set up macOS anyway**
+or **Cancel**. The answer is kept in `~/.local/state/macos-app-support`, so it
+asks once. **Choose another system**, on the page while nothing runs, asks
+again. Without KVM there is only PureDarwin to use. macOS that is started for
+the first time elsewhere, such as from a `.dmg`, asks with a card, and closing
+the card cancels ([how both work](apple-systems.md#the-question)).
 
 For macOS, the unit then goes on:
 

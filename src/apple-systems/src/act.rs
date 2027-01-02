@@ -7,11 +7,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use app_support_common::question::Card;
 use losos_words::t;
 
 use crate::{
     installer::Installer,
     kernel::Kernel,
+    licence::Licence,
     mac_apps::MacApps,
     places::Places,
     screen::Screen,
@@ -24,6 +26,9 @@ use crate::{
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Act {
     SetUp,
+    /// The person's answer to what is asked first, which starts the setup
+    /// or leaves everything as it is.
+    Answer(String),
     Start,
     Stop,
     Screen,
@@ -44,6 +49,7 @@ impl Act {
     pub fn named(words: &[&str]) -> Option<Self> {
         match *words {
             ["setup"] => Some(Self::SetUp),
+            ["answer", id] => Some(Self::Answer(id.to_owned())),
             ["start"] => Some(Self::Start),
             ["stop"] => Some(Self::Stop),
             ["screen"] => Some(Self::Screen),
@@ -71,8 +77,15 @@ impl Act {
         };
         match self {
             Self::SetUp => Unit::Setup.start(system),
+            Self::Answer(id) => {
+                if Licence::answer(system, &places, &id)? {
+                    Unit::Setup.start(system)
+                } else {
+                    Ok(())
+                }
+            }
             Self::Start => Self::start(system, &places),
-            Self::Stop => Self::stop(system),
+            Self::Stop => Self::stop(system, &places),
             Self::Screen => Self::screen(system, &places),
             Self::Install(image) if system.is_mac() => MacApps::of(&places).install(&image),
             Self::Install(file) => Installer::of(&places).install(system, &file),
@@ -107,7 +120,9 @@ impl Act {
 
     /// Stops the setup too: the person changed their mind, and what was
     /// downloaded stays for the next time.
-    fn stop(system: System) -> Result<(), String> {
+    fn stop(system: System, places: &Places) -> Result<(), String> {
+        // Or the question would stay on screen, with nothing behind it.
+        Card::at(places.card()).close();
         Unit::Setup.stop(system)?;
         Unit::System.stop(system)
     }

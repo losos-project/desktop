@@ -74,6 +74,11 @@ impl Places {
         self.state.join("not-apple-hardware-accepted")
     }
 
+    /// Which card has the question about the licence, while it is shown.
+    pub fn card(&self) -> PathBuf {
+        self.runtime.join("card")
+    }
+
     /// Where the running system serves its screen.
     pub fn screen(&self) -> PathBuf {
         self.runtime.join("screen")

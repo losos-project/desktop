@@ -95,6 +95,10 @@
         return json.loads(answer)
 
 
+    def button(name):
+        return derisk("find", role="button", name=name)["result"]["elements"]
+
+
     def launch(*args):
         machine.succeed(
             "systemd-run --uid=alice --setenv=XDG_RUNTIME_DIR=/run/user/1000"
@@ -105,13 +109,10 @@
 
 
     def press(name):
-        def button(_last=False):
-            return derisk("find", role="button", name=name)["result"]["elements"]
-
-        retry(lambda last: bool(button()), timeout_seconds=300)
+        retry(lambda _: bool(button(name)), timeout_seconds=300)
         machine.sleep(5)
         machine.screenshot(name.lower().replace(" ", "-"))
-        assert derisk("act", element=button()[0]["id"], action="click")["ok"]
+        assert derisk("act", element=button(name)[0]["id"], action="click")["ok"]
 
 
     # Without KVM everything takes minutes, and cage can start before udev has
@@ -153,7 +154,10 @@
 
     with subtest("macOS is set up once chosen instead"):
         launch("choose")
-        press("Set up macOS anyway")
+        retry(lambda _: bool(button("Set up macOS anyway")), timeout_seconds=300)
+        # As its page in Compatibility answers, which closes the card.
+        launch("answer", "macos")
+        retry(lambda _: not button("Set up macOS anyway"), timeout_seconds=120)
         machine.wait_until_succeeds("grep -q 'up --detach' /tmp/composed", timeout=120)
         machine.succeed(f"test -e {STATE}/not-a-mac-accepted")
         viewer = "^unshare --rootless-netns remote-viewer .*vnc://10.89.0.2:5900$"

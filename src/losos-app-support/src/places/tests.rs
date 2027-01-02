@@ -4,6 +4,17 @@ use std::time::SystemTime;
 
 use super::*;
 
+impl Places {
+    /// macOS's folders, all under `folder`.
+    pub fn under(folder: &Path) -> Self {
+        Self {
+            state: folder.join("state"),
+            runtime: folder.join("runtime"),
+            ..Self::of(Guest::Macos)
+        }
+    }
+}
+
 #[test]
 fn finds_the_disk_where_dockur_puts_it() {
     let data = std::env::temp_dir().join(format!("losos-app-support-{}", std::process::id()));
