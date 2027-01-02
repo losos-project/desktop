@@ -70,9 +70,9 @@ sys-bluetooth, the Tor gateway and the eID machine. A
   person.
 - What a machine says on its console is in its unit's journal.
 
-Stopping the unit asks the machine to shut down and ends QEMU after half a
-minute. A machine the host can't do without, sys-net, is started again whenever
-its QEMU ends.
+Stopping the unit asks the machine to shut down and ends QEMU after a minute.
+One that has nothing to save is ended at once (`asksToStop`). A machine the host
+can't do without, sys-net, is started again whenever its QEMU ends.
 
 The host's services ask one Rust crate, `losos-machines` from
 `losos-project/common`, which machine is calling. It looks in

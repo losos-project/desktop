@@ -86,11 +86,11 @@ let
           virtiofs
           stateSize
           whenStopped
+          asksToStop
           ;
         user = user name;
         uuid = uuid name;
         boot = boot name machine;
-        asksToStop = true;
         disk = lib.mapNullable (_: "/var/lib/losos-service-machines/${name}/state.qcow2") machine.stateSize;
         passthrough = machine.passthrough.pciClasses != [ ];
         folders = {

@@ -21,7 +21,11 @@ let
 
   machine = {
     busybox = "sys-usb";
-    memory = 128;
+    # The kernel reads a certificate for every module the OS installs as it
+    # starts, 7,500 of them, and runs out of memory with 128. A machine with a
+    # controller holds all of this, used or not.
+    memory = 160;
+    asksToStop = false;
     # USB controllers: UHCI, OHCI, EHCI and xHCI, and USB4's.
     passthrough.pciClasses = [ "0x0c03" ];
   };

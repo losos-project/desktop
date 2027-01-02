@@ -78,7 +78,10 @@ in
   losos.serviceMachines.sys-bluetooth = {
     busybox = "sys-bluetooth";
     title = "The Bluetooth machine";
-    memory = 128;
+    # As the USB machines have (peripherals-usb.nix).
+    memory = 160;
+    # Its pairings are on the host as soon as they are written.
+    asksToStop = false;
     cid = 4111;
     # For a radio on one of the host's own ports.
     xhci = true;
