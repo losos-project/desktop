@@ -95,14 +95,23 @@ impl Monitor {
         }
     }
 
-    /// Asks the machine to shut down, as its power button would, and waits
-    /// until its QEMU has ended. False when it has not within `patience`.
+    /// Presses the machine's power button until its QEMU has ended, up to ten
+    /// times: one that still boots misses it. False if not within `patience`.
     ///
     /// # Errors
     /// QEMU refuses.
     pub fn power_down(mut self, patience: Duration) -> Result<bool> {
-        self.run("system_powerdown", &json!({}))?;
-        self.ends(patience)
+        for _ in 0..10 {
+            match self.run("system_powerdown", &json!({})) {
+                // It ended since it was last looked at.
+                Err(Error::Monitor(error)) if !Monitor::late(&error) => return Ok(true),
+                pressed => pressed?,
+            };
+            if self.ends(patience / 10)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Waits until its QEMU has ended. False when it has not within
@@ -110,7 +119,7 @@ impl Monitor {
     ///
     /// # Errors
     /// The monitor is not readable.
-    pub fn ends(mut self, patience: Duration) -> Result<bool> {
+    pub fn ends(&mut self, patience: Duration) -> Result<bool> {
         let end = Instant::now() + patience;
         loop {
             match self.listen(end) {
@@ -144,13 +153,14 @@ impl Monitor {
                 self.events.push(event);
                 Ok(true)
             }
-            Err(Error::Monitor(error))
-                if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
-            {
-                Ok(false)
-            }
+            Err(Error::Monitor(error)) if Monitor::late(&error) => Ok(false),
             Err(error) => Err(error),
         }
+    }
+
+    /// Whether it only took too long to say something.
+    fn late(error: &io::Error) -> bool {
+        matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut)
     }
 
     fn answer(&mut self) -> Result<Value> {

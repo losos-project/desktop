@@ -82,6 +82,12 @@
           CHANNELID    0x8C7B
         ''
       ];
+      # pcscd passes over the links in /etc/reader.conf.d, which NixOS makes of
+      # them, but reads a file it is given.
+      services.pcscd.extraArgs = [
+        "--config"
+        "/etc/reader.conf.d/nixos.conf"
+      ];
       systemd.services.virtual-card.serviceConfig.ExecStart =
         "${pkgs.vsmartcard-vpcd}/bin/vicc --type iso7816";
 

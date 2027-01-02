@@ -81,6 +81,7 @@
       };
       # The test starts it, once the container was tried without a display.
       systemd.targets.graphical.wants = lib.mkForce [ ];
+      systemd.services.cage-tty1.wantedBy = lib.mkForce [ ];
       # A server on the computer, which the container has no way to.
       services.nginx = {
         enable = true;

@@ -126,7 +126,7 @@ in
     script = ''
       password=$(${pkgs.losos-boxes}/bin/losos-boxes keyring-password)
       # Every byte read is the password, so no newline goes with it.
-      exec /run/wrappers/bin/gnome-keyring-daemon --replace --foreground \
+      exec ${pkgs.gnome-keyring}/bin/gnome-keyring-daemon --replace --foreground \
         --components=secrets --unlock < <(printf '%s' "$password")
     '';
     serviceConfig = {

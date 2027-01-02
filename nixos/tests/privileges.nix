@@ -28,15 +28,20 @@
       machine.succeed("systemctl cat wpa_supplicant.service")
       machine.fail("systemctl cat wpa_supplicant.service | grep ^ExecStartPre")
       # pkcheck: 0 authorized, 1 refused, 2 needs authentication. The
-      # service may manage units unasked; alice, an administrator, may not
-      # herself, which is what kept run0 and `systemctl restart` from her,
-      # and must authenticate before the service does it for her. Settings'
-      # Network switches are the exception: the person at the screen may
-      # start those without a password.
-      machine.succeed(
-          "pkcheck --action-id org.freedesktop.systemd1.manage-units"
-          " --process $(pgrep -x losos-systemd | head -1)"
-      )
+      # service may start, stop, restart and reload units unasked, and do
+      # nothing else to them; alice, an administrator, may not herself,
+      # which is what kept run0 and `systemctl restart` from her, and must
+      # authenticate before the service does it for her. Settings' Network
+      # switches are the exception: the person at the screen may start those
+      # without a password.
+      def service_may(verb):
+          return machine.execute(
+              "pkcheck --action-id org.freedesktop.systemd1.manage-units"
+              f" --detail verb {verb} --detail unit sshd.service"
+              " --process $(pgrep -x losos-systemd | head -1)"
+          )[0]
+      assert service_may("restart") == 0
+      assert service_may("set-property") != 0
       alice = "$(pgrep -u alice -f 'derisk session' | head -1)"
       status, _ = machine.execute(
           f"pkcheck --action-id org.freedesktop.systemd1.manage-units --process {alice}"
