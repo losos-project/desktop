@@ -2,7 +2,7 @@
 # request to file. The host's person asks for a file through the host's
 # backend; then an app in another machine asks, gets a copy of the file
 # picked for it, and saves it, which must change the file on the host; and
-# the portal machine stops once nothing has asked for a while.
+# the portal machine starts afresh once the person has signed out.
 #
 # Nobody is at the screen to click, so in the portal machine a stand-in
 # takes derisk's backend's name before it could be started, and picks a
@@ -10,12 +10,10 @@
 # home, which the machine shares with the host. It writes down how a
 # screenshot was asked for, and gives none. Files as the picker, and a
 # question, are tried in portal-picker.nix.
-# Everything else is what a PC runs: the backend, the relay, the machine
-# started on the first request with the person's home over virtiofs, and
-# the copy and write-back for the app machine. The app then picks a folder and changes
-# it as a project is changed: a file edited, one added in a new folder,
-# one removed, each of which must happen to the host's folder. That app's
-# machine is portal-app.nix.
+# Everything else is what a PC runs: the machine started before anyone asks and
+# handed the person's home, and the copy and write-back for the app machine
+# (portal-app.nix). The app then picks a folder, edits a file in it, adds one
+# in a new folder and removes one, which must happen to the host's folder.
 #
 # The machines run under TCG: the test VM's KVM modules are kept out, as
 # in machines.nix.
@@ -62,11 +60,8 @@
         )
       ];
 
-      losos.machines.portal = {
-        idle = 60;
-        # Booted under emulation inside a VM.
-        boot = 1800;
-      };
+      losos.machines.portal.boot = 1800; # Emulated inside a VM.
+      systemd.services.losos-portal-early.unitConfig.ConditionPathExists = lib.mkForce [ ];
       losos.serviceMachines.sys-portal.module = {
         # What went wrong in there, for diagnose() to show.
         services.journald.settings.Journal.ForwardToConsole = true;
@@ -123,8 +118,9 @@
       host.succeed("su alice -c 'mkdir -p ~/Documents/project && echo project notes > ~/Documents/project/notes.txt && echo stale > ~/Documents/project/old.txt'")
       as_alice = "su alice -c 'XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
 
-      with step("nothing runs it until something asks"):
-          host.fail(f"systemctl is-active {portal}")
+      with step("it runs, with alice's folders, before anything asks"):
+          for unit in "losos-portal-home@alice", "losos-portal-media@alice", portal:
+              host.wait_until_succeeds(f"systemctl is-active {unit}", timeout=300)
 
       losos = "org.freedesktop.impl.portal.desktop.losos"
       opens = "/org/freedesktop/portal/desktop org.freedesktop.impl.portal.FileChooser OpenFile osssa{sv}"
@@ -142,7 +138,7 @@
           host.wait_until_succeeds("grep -qx 'Cancelled closed' /home/alice/.portal-test-titles", timeout=2500)
           host.wait_until_succeeds("grep -q '^ua{sv} 2 ' /tmp/cancelled", timeout=60)
 
-      with step("a host app's request starts the portal machine and is answered there"):
+      with step("a host app's request is answered in the portal machine"):
           out = host.succeed(
               as_alice + f"busctl --user --timeout=2400 call {losos} {opens} "
               + "/org/test/1 org.example.App \"\" Open 0'",
@@ -189,11 +185,14 @@
           host.succeed(f"test $(stat -c %U {project}/new/file.txt) = alice")
           app_says("folder done", timeout=120)
 
-      with step("the portal machine stops once nothing asks"):
+      with step("the portal machine starts afresh once alice has signed out"):
           host.succeed("systemctl stop losos-service-machine-app.service")
-          host.wait_until_fails(f"systemctl is-active {portal}", timeout=300)
-          has_ended(host, "sys-portal")
-          # By itself: its folders answered until it was off.
-          host.fail("journalctl -b -o cat | grep 'sys-portal has not shut down'")
+          before = host.succeed(f"systemctl show -P InvocationID {portal}").strip()
+          # Or she is signed in again at once.
+          host.succeed("systemctl mask --runtime --now getty@tty1.service", "loginctl terminate-user alice")
+          gone = "test ! -e /run/losos-portal/person/person"
+          host.wait_until_succeeds(f"{gone} && systemctl is-active {portal}", timeout=300)
+          host.fail(f"systemctl show -P InvocationID {portal} | grep {before}")
+          host.fail("systemctl is-active losos-portal-home@alice")
     '';
 }

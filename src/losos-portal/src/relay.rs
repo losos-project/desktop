@@ -6,9 +6,9 @@
 //! address it was given, the host's apps by their uid, which must be the
 //! person whose session is in front. A machine that belongs to one person,
 //! as pm's per-person machines do (`<pm:person>` in its metadata),
-//! is heard only while that person is in front. It starts the portal machine for that
-//! person when it is not running, with their home and their drives shared
-//! into it, and stops it once nothing has asked for a while. And it keeps
+//! is heard only while that person is in front. It has the portal machine
+//! start with the PC, hands it the home and the drives of whoever signs in,
+//! and starts it afresh once they have signed out (`follow`). And it keeps
 //! the only record of which files each person picked for which machine
 //! ([`Grants`]):
 //! a machine may fetch those and write them back, and nothing else. A
@@ -18,6 +18,7 @@
 mod as_person;
 mod call;
 mod caller;
+mod follow;
 mod identity;
 mod portal;
 mod request;
@@ -28,7 +29,7 @@ use std::path::Path;
 use std::sync::atomic::AtomicUsize;
 use std::sync::Mutex;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use losos_machines::Machines;
 use miette::{Context, IntoDiagnostic, Result};
@@ -52,8 +53,6 @@ pub struct Config {
     /// The portal machine's name, whose unit is
     /// `losos-service-machine-<name>.service`.
     pub machine: String,
-    /// How long it runs with nothing asked of it before it is stopped.
-    pub idle: Duration,
     /// How long it may take to boot, from being started to answering.
     pub boot: Duration,
 }
@@ -61,10 +60,9 @@ pub struct Config {
 struct Relay {
     config: Config,
     grants: Grants,
-    /// Requests the portal machine is answering now; it is never stopped
-    /// under one.
+    /// Requests the portal machine is answering now. Another person who signs
+    /// in does not get it under one.
     busy: AtomicUsize,
-    last: Mutex<Instant>,
     /// One start at a time.
     starting: Mutex<()>,
 }
@@ -78,7 +76,6 @@ pub fn run(config: Config) -> Result<()> {
         config,
         grants: Grants::open(Path::new(GRANTS)),
         busy: AtomicUsize::new(0),
-        last: Mutex::new(Instant::now()),
         starting: Mutex::new(()),
     };
 
@@ -106,7 +103,7 @@ pub fn run(config: Config) -> Result<()> {
     let shares = Shares::new(16);
     thread::scope(|scope| {
         let (relay, own, slots) = (&relay, &own, &slots);
-        scope.spawn(move || relay.idle());
+        scope.spawn(move || relay.follow());
         scope.spawn(move || {
             for stream in local.incoming() {
                 let Ok(stream) = stream else { continue };

@@ -65,6 +65,9 @@
       "9p"
       "9pnet_virtio"
     ];
+    # What gives the host back the memory the machine frees. It is not loaded
+    # without this line, and the machine then keeps all it was given.
+    boot.kernelModules = [ "virtio_balloon" ];
     boot.kernelParams = [
       "console=ttyS0"
       # A machine emulated without KVM, as in a host that is itself a VM or

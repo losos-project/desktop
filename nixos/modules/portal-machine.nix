@@ -6,18 +6,19 @@
 #
 #  - losos-portal-relay.service, the host's relay, is the one way to it: it
 #    takes requests from the host's apps on a socket and from machines over
-#    vsock, knows which machine asks from its vsock address, starts the
-#    portal machine for the person in front, and passes on the files
-#    picked for a machine, only those.
+#    vsock, knows which machine asks from its vsock address, hands the
+#    portal machine the folders of the person in front, and passes on the
+#    files picked for a machine, only those.
 #  - `losos-portal forward`, on the session bus here and in every machine
 #    (guest/common.nix), is xdg-desktop-portal's backend for those portals,
 #    `losos`, and hands each request to the relay.
 #
-# It is lazy: the relay starts it at the first request and stops it once
-# none has come for a while (losos.machines.portal.idle). The portals with
-# no dialog (the theme, which apps run, screen sharing's chooser) stay on
-# the host, so an app starting does not start it. So do plain questions: the
-# session asks those in its own prompt, a machine's as well.
+# It starts with the PC and stays up, so that a dialog never waits for it to
+# boot: an app gives up sooner, or looks broken. Nobody's home is open then, so
+# it starts with nobody's folders, and is handed those of whoever signs in.
+# The portals with no dialog (the theme, which apps run, screen sharing's
+# chooser) stay on the host. So do plain questions: the session asks those in
+# its own prompt, a machine's as well.
 {
   config,
   lib,
@@ -46,11 +47,6 @@ in
       default = true;
       description = "Whether the portals' dialogs run in the portal machine.";
     };
-    idle = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 600;
-      description = "Seconds the portal machine runs with nothing asked of it before it is stopped.";
-    };
     boot = lib.mkOption {
       type = lib.types.ints.positive;
       default = 120;
@@ -69,24 +65,30 @@ in
       inherit cid;
       # Nothing it does needs a network, so it has none, and it keeps nothing.
       folders = {
-        # Who the person is, which the relay writes before it starts it.
+        # Who the person is, which the relay writes before it hands it their
+        # folders.
         person = "/run/losos-portal/person";
         # derisk's Flatpak, and whether it is in use
         # (derisk-from-flatpak.nix).
         derisk-files = "/app";
         derisk-used = "/run/losos-derisk";
       };
-      virtiofs = lib.mapAttrs (tag: _: socket tag) shares;
+      # The person's, from the units below.
+      takesFolders = true;
+      # Or signing out, and shutting down the PC, waits up to a minute for it.
+      asksToStop = false;
     };
 
-    # Both are there without a Flatpak too, and empty: a machine does not
-    # start without the folders it is given.
-    systemd.tmpfiles.settings.losos-derisk = {
+    # All are there when they are empty too, without a Flatpak or a person: a
+    # machine does not start without the folders it is given.
+    systemd.tmpfiles.settings.losos-portal = {
       "/app".d = { };
       "/run/losos-derisk".d = { };
+      "/run/losos-portal".d = { };
+      "/run/losos-portal/person".d = { };
     };
 
-    # virtiofsd runs as the person, for as long as the machine does: what
+    # virtiofsd runs as the person, for as long as the machine is theirs: what
     # the machine asks for, the kernel lets it have as them. The relay starts
     # the sockets, and QEMU's connection starts the rest.
     systemd.sockets = lib.mapAttrs' (
@@ -109,8 +111,7 @@ in
         lib.nameValuePair "losos-portal-${tag}@" {
           description = "Serve ${folder} to the portal machine";
           partOf = [ machineUnit ];
-          # So it stops after the machine, which hangs as it shuts down if its
-          # folders no longer answer.
+          # So it stops after the machine, and answers it until then.
           before = [ machineUnit ];
           serviceConfig = {
             # The unit is its sandbox: it has the folder and what every
@@ -136,6 +137,19 @@ in
         }
       ) shares
       // {
+        # The relay starts this one once it runs. The machine holds up nothing:
+        # it comes after the login screen, with derisk's Flatpak in place.
+        # Without KVM it would take the processor for many minutes, so there
+        # the first request starts it.
+        losos-portal-early = {
+          description = "Start the portal machine before anyone asks for it";
+          after = [ "display-manager.service" ];
+          unitConfig.ConditionPathExists = "/sys/class/misc/kvm";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${config.systemd.package}/bin/systemctl start ${machineUnit}";
+          };
+        };
         losos-portal-relay = {
           description = "Pass portal requests to the portal machine";
           wantedBy = [ "multi-user.target" ];
@@ -144,7 +158,7 @@ in
             pkgs.gnutar
           ];
           serviceConfig = {
-            ExecStart = "${lib.getExe pkgs.losos-portal} relay --machine ${name} --idle ${toString cfg.idle} --boot ${toString cfg.boot}";
+            ExecStart = "${lib.getExe pkgs.losos-portal} relay --machine ${name} --boot ${toString cfg.boot}";
             Restart = "on-failure";
             RuntimeDirectory = "losos-portal";
             RuntimeDirectoryMode = "0755";

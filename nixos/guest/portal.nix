@@ -5,14 +5,13 @@
 # files, names, folders and pictures, and here that happens in a machine
 # with no network card and nothing that lasts past its next start.
 #
-# A service machine (service.nix), booted from the host's store. It runs
-# for the person whose session is in front: the host's relay
-# (losos-portal relay) shares their home and their drives' mount point
-# into it over virtiofs, at the same paths as on the host, so a file
-# picked here is the file the host has, and says who they are on a 9p
-# share, `person`, before it starts it. The machine makes the account to
-# match, with the same uid, and keeps a session for it, whose user
-# manager runs:
+# A service machine (service.nix), booted from the host's store with the PC.
+# It runs for the person whose session is in front. Once they sign in, the
+# host's relay (losos-portal relay) says who they are on a 9p share, `person`,
+# and hands it their home and their drives' mount point over virtiofs. They are
+# at the same paths as on the host, so a file picked here is the file the host
+# has. The machine makes the account to match, with the same uid, and keeps a
+# session for it, whose user manager runs:
 #
 #  - waypipe, which carries the dialogs' windows to the desktop over vsock,
 #    as every machine's;
@@ -31,9 +30,9 @@
 let
   person = "/run/losos-portal-person";
 
-  # The account, made from the host's line `name:uid:gid:gecos:home` once
-  # sysusers has written the machine's own, before logind starts and
-  # starts the person's user manager, which the linger file asks for.
+  # The account, made from the host's line `name:uid:gid:gecos:home` once the
+  # last of the person's folders is here. Logind then starts their user
+  # manager, as for anyone who lingers.
   makePerson = pkgs.writeShellScript "losos-portal-person" ''
     set -eu
     PATH=${
@@ -41,8 +40,12 @@ let
         pkgs.coreutils
         pkgs.util-linux
         pkgs.gnugrep
+        config.systemd.package
       ]
     }
+    # Nothing tells of a folder's coming but the kernel's list. Nobody has
+    # signed in to the PC until then.
+    until grep -qsx media /sys/fs/virtiofs/*/tag; do sleep 0.5; done
     mkdir -p ${person}
     mount -t 9p -o ro,trans=virtio,version=9p2000.L person ${person}
     IFS=: read -r name uid gid gecos home < ${person}/person
@@ -57,8 +60,7 @@ let
     mkdir -p "$home" "/run/media/$name"
     mount -t virtiofs home "$home"
     mount -t virtiofs media "/run/media/$name"
-    mkdir -p /var/lib/systemd/linger
-    touch "/var/lib/systemd/linger/$name"
+    loginctl enable-linger "$name"
   '';
 in
 {
@@ -72,21 +74,13 @@ in
 
   systemd.services.losos-portal-person = {
     description = "Make the account of the person the portals are for";
-    wantedBy = [ "sysinit.target" ];
-    after = [
-      "systemd-sysusers.service"
-      "systemd-modules-load.service"
-      "local-fs.target"
-    ];
-    before = [
-      "systemd-logind.service"
-      "sysinit.target"
-    ];
-    unitConfig.DefaultDependencies = false;
+    wantedBy = [ "multi-user.target" ];
+    after = [ "systemd-logind.service" ];
     serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
+      # The machine has booted without them.
+      Type = "exec";
       ExecStart = makePerson;
+      RemainAfterExit = true;
     };
   };
 

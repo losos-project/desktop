@@ -54,7 +54,7 @@ let
         asksToStop = false;
         interfaces = [ ];
         disk = null;
-        virtiofs = { };
+        takesFolders = false;
         passthrough = false;
         # For a device on the host's own ports.
         xhci = true;

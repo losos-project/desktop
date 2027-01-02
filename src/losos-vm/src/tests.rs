@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::{Card, Disk, Error, Image, Monitor};
 
+mod folder;
 mod power;
 
 /// A stand-in for QEMU: what it answers each command with, in order, and the

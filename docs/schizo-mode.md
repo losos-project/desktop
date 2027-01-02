@@ -244,7 +244,7 @@ So the gateway is what Whonix's Gateway is: Kicksecure with Tor. The settings
 are data in `nixos/guest/kicksecure-settings.nix`, so a BusyBox service machine
 can boot with the same command line and sysctls.
 
-Service machines are lazy. The gateway starts when schizo mode turns on and
+Most service machines are lazy. The gateway starts when schizo mode turns on and
 stops when it turns off, so a PC that never uses the mode never runs it. Its
 state disk is created on first start. Its balloon reports freed pages and the
 host takes them back, so an idle gateway holds little more memory than Tor

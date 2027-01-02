@@ -28,8 +28,8 @@ refuses.
    over vsock from a machine.
 3. The relay, `losos-portal-relay.service`, knows which machine asks from
    its vsock address. On the host it takes requests only
-   from the person whose session is in front. It starts sys-portal if it
-   is not running and passes the request on.
+   from the person whose session is in front. It passes the request on to
+   sys-portal, and starts that first if it is not running.
 4. In sys-portal, `losos-portal serve` puts the request to derisk's
    backend. When a machine asks, every dialog says which one,
    before the app's name or in its title, as in `work: org.example.App`.
@@ -49,13 +49,14 @@ screen sharing. derisk draws those on the host, or in the machine that asks.
 
 ## Files
 
-sys-portal runs for the person in front. The relay shares their home and
-the folder their drives are mounted in into it, at the same paths as on
-the host. A file picked for an app on the host is just that file.
+sys-portal runs for the person in front. When they sign in, the relay hands
+it their home and the folder their drives are mounted in, at the same paths
+as on the host. A file picked for an app on the host is just that file.
 
 Each of the two folders is served by a virtiofsd that runs as the person
 (`losos-portal-home@` and `losos-portal-media@`), and that stops with the
-machine.
+machine. They go into the running machine as a network card would, through
+QEMU's monitor. The machine makes the person's account once it has both.
 
 So sys-portal can read and change everything in that home, and counts as
 the person. What it protects is the host and the other people on it.
@@ -99,14 +100,35 @@ picture of each machine.
 A machine can have 16 requests at the relay at once, which leaves room for
 the host's own and the other machines'.
 
-## Lazy
+## When it runs
 
-sys-portal starts at the first request after it was stopped, which takes
-a few seconds, and stops after ten minutes with no request. Starting an
-app does not start it: the frontend reads the backend's properties from
-`forward`, not from the machine. A screenshot asks the host's session for
-the screen through the relay, so the machine never holds more than the
-one picture.
+sys-portal starts with the PC, right after the login screen, and stays up. A
+dialog doesn't wait for it to boot, and no idle time stops it.
+
+Nobody's home is open before they sign in, so it starts with nobody's folders
+and no account. The relay listens to logind:
+
+- When someone signs in, it hands the machine their folders.
+- When they sign out, it ends the machine at once, as it has nothing to save,
+  and starts it again with nobody's.
+  Their home can be closed then, and nothing of theirs is left in it.
+- When someone else comes to the front while they are still signed in, the
+  machine starts again for the one in front. If a dialog is open then, it waits
+  for that person's first request.
+
+If it has stopped for another reason, it starts again when someone signs in or
+out, or at the next request.
+
+It has 768 MiB at most, and gives the host back what it frees, which leaves about
+250 MiB before anyone signs in.
+
+On a PC without KVM, such as a virtual machine, it is emulated, and booting it
+keeps two processors busy for many minutes. There it starts at the first request
+(`losos-portal-early.service`).
+
+Starting an app asks nothing of it: the frontend reads the backend's properties
+from `forward`. A screenshot asks the host's session for the screen through the
+relay, so the machine never holds more than the one picture.
 
 ## The pieces
 

@@ -1,7 +1,7 @@
 //! `losos-portal`: the portal machine's pieces (docs/portal-machine.md).
 //!
 //!     losos-portal forward [--machine]   the portal backend, on the host or in a machine
-//!     losos-portal relay [--machine NAME] [--idle SECONDS] [--boot SECONDS]
+//!     losos-portal relay [--machine NAME] [--boot SECONDS]
 //!                                        the host's relay, as root
 //!     losos-portal serve                 in the portal machine
 //!     losos-portal agent                 in the portal machine, for derisk's portal
@@ -71,7 +71,7 @@ fn run(args: &[String]) -> Result<()> {
         ["windows"] => Window::from_stdin()?.route(),
         ["window", machine] => Window::from_stdin()?.carry(machine),
         _ => Err(miette!(
-            "usage: losos-portal forward [--machine] | relay [--machine NAME] [--idle SECONDS] [--boot SECONDS] | serve | agent"
+            "usage: losos-portal forward [--machine] | relay [--machine NAME] [--boot SECONDS] | serve | agent"
         )),
     }
 }
@@ -79,7 +79,6 @@ fn run(args: &[String]) -> Result<()> {
 fn relay_config(mut rest: &[&str]) -> Result<relay::Config> {
     let mut config = relay::Config {
         machine: "sys-portal".to_owned(),
-        idle: Duration::from_mins(10),
         boot: Duration::from_mins(2),
     };
     let seconds = |value: &str| -> Result<Duration> {
@@ -91,7 +90,6 @@ fn relay_config(mut rest: &[&str]) -> Result<relay::Config> {
     while let [flag, value, more @ ..] = rest {
         match *flag {
             "--machine" => (*value).clone_into(&mut config.machine),
-            "--idle" => config.idle = seconds(value)?,
             "--boot" => config.boot = seconds(value)?,
             _ => return Err(miette!("unknown option {flag}")),
         }

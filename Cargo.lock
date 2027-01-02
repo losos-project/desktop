@@ -5280,6 +5280,7 @@ dependencies = [
  "crossbeam-channel",
  "losos-machines",
  "losos-trace",
+ "losos-vm",
  "losos-vm-call",
  "miette",
  "nix 0.31.4",

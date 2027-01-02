@@ -2,8 +2,11 @@
 # with the portal machine for one: QEMU is a user of the machine's own, with
 # its folders from virtiofsd, which is the person; no other machine gets its
 # address; and once QEMU has ended, however it did, nothing says that the
-# machine runs. What the portal machine does once it is up is
-# portal-machine.nix's to test: here it only has to be started.
+# machine runs. The portal machine starts with the PC, has nobody's folders
+# before someone signs in, and is rid of them once they sign out. What it does
+# once it is up is portal-machine.nix's to test: here it only has to be started.
+{ lib, ... }:
+
 {
   name = "losos-desktop-unit-machine";
 
@@ -37,7 +40,11 @@
     users.users.alice = {
       isNormalUser = true;
       uid = 1000;
+      password = "alice";
     };
+
+    # The host has no KVM (emulated-guests.nix).
+    systemd.services.losos-portal-early.unitConfig.ConditionPathExists = lib.mkForce [ ];
 
     virtualisation = {
       cores = 4;
@@ -50,6 +57,7 @@
 
     unit = "losos-service-machine-sys-portal.service"
     shares = "losos-portal-home@alice losos-portal-media@alice"
+    person = "/run/losos-portal/person/person"
     keeper = "busctl --timeout=120 call org.losos.Machines /org/losos/Machines org.losos.Machines"
 
     # A machine that is not the OS's own, by default at the portal machine's
@@ -64,17 +72,35 @@
     </domain>
     """
 
-    def starts():
-        sockets = " ".join(f"{share}.socket" for share in shares.split())
+    def says():
+        print(host.execute(f"journalctl -b --no-pager -n 60 -u {unit} -u 'losos-portal-*'")[1])
+
+    # Alice is at the screen, and QEMU has asked for both of her folders.
+    def signs_in():
+        host.wait_until_tty_matches("1", "login: ")
+        host.send_chars("alice\n")
+        host.wait_until_tty_matches("1", "Password: ")
+        host.send_chars("alice\n")
         try:
-            host.succeed(f"systemctl start {sockets} {unit}")
-            # Both have been asked for by then, and QEMU is past its options.
             for share in shares.split():
                 host.wait_until_succeeds(f"systemctl is-active {share}.service", timeout=120)
-            host.succeed(f"systemctl is-active {unit}")
+            host.succeed(f"systemctl is-active {unit}", f"grep -q ^alice:1000: {person}")
         except Exception:
-            print(host.execute(f"journalctl -b --no-pager -n 60 -u {unit} -u 'losos-portal-*'")[1])
+            says()
             raise
+
+    # Hers are let go of, and the machine runs again, for nobody.
+    def signs_out():
+        host.succeed("loginctl terminate-user alice")
+        try:
+            host.wait_until_succeeds(
+                f"test ! -e {person} && systemctl is-active {unit}", timeout=180
+            )
+        except Exception:
+            says()
+            raise
+        for share in shares.split():
+            host.fail(f"systemctl is-active {share}.service {share}.socket")
 
     host.start()
     host.wait_for_unit("losos-machines-resume.service")
@@ -87,15 +113,13 @@
             "test ! -e /var/lib/losos-machine-definitions/sys-portal",
         )
 
-    # What the relay does before it starts the machine.
-    host.succeed(
-        "mkdir -p /run/losos-portal/person",
-        "echo 'alice:1000:100::/home/alice' > /run/losos-portal/person/person",
-        "install -d -m 0750 -g users /run/media/alice",
-    )
+    with subtest("it starts with the PC, with nobody's folders"):
+        host.wait_until_succeeds(f"systemctl is-active {unit}", timeout=120)
+        host.fail(f"test -e {person}")
+        host.fail("systemctl is-active 'losos-portal-home@*' 'losos-portal-media@*'")
 
     with subtest("QEMU is the machine's own user's, and virtiofsd the person's"):
-        starts()
+        signs_in()
         runs_by_itself(host, "sys-portal", 4104)
         for share in shares.split():
             pid = host.succeed(f"systemctl show -P MainPID {share}.service").strip()
@@ -144,11 +168,11 @@
         for share in shares.split():
             host.wait_until_fails(f"systemctl is-active {share}.service")
 
-    with subtest("it starts again, and stops when told"):
-        starts()
+    with subtest("it starts afresh once its person has signed out, and stops when told"):
+        signs_out()
+        signs_in()
+        signs_out()
         host.succeed(f"systemctl stop {unit}")
         has_ended(host, "sys-portal")
-        for share in shares.split():
-            host.wait_until_fails(f"systemctl is-active {share}.socket")
   '';
 }

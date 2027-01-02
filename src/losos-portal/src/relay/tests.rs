@@ -46,12 +46,10 @@ fn an_answered_caller_that_stays_holds_nothing() {
     let relay = Relay {
         config: Config {
             machine: "sys-portal".into(),
-            idle: Duration::ZERO,
             boot: Duration::ZERO,
         },
         grants: Grants::open(Path::new("/nonexistent")),
         busy: AtomicUsize::new(0),
-        last: Mutex::new(Instant::now()),
         starting: Mutex::new(()),
     };
     write_json(&mut machine, &Reply::failed("no")).unwrap();
@@ -62,4 +60,35 @@ fn an_answered_caller_that_stays_holds_nothing() {
     // Both connections are over while the caller still holds its own.
     assert_eq!(caller.read(&mut [0]).unwrap(), 0);
     machine.read_to_end(&mut Vec::new()).unwrap();
+}
+
+#[test]
+fn only_what_changes_who_is_in_front_matters() {
+    let signal = |path: &str, interface: &str, member: &str| {
+        zbus::Message::signal(path, interface, member)
+            .and_then(|signal| signal.build(&()))
+            .unwrap()
+    };
+    let (root, manager) = ("/org/freedesktop/login1", "org.freedesktop.login1.Manager");
+    let properties = "org.freedesktop.DBus.Properties";
+    let seat = format!("{root}/seat/seat0");
+    assert!(Relay::matters(&signal(root, manager, "SessionRemoved")));
+    assert!(Relay::matters(&signal(root, manager, "UserRemoved")));
+    assert!(Relay::matters(&signal(
+        &seat,
+        properties,
+        "PropertiesChanged"
+    )));
+    // A session that locks, or has been idle for a while.
+    let session = format!("{root}/session/_31");
+    for (path, interface, member) in [
+        (root, manager, "SessionNew"),
+        (&session, properties, "PropertiesChanged"),
+        (&seat, manager, "Lock"),
+    ] {
+        assert!(
+            !Relay::matters(&signal(path, interface, member)),
+            "{member}"
+        );
+    }
 }
