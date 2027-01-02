@@ -17,9 +17,10 @@ let
     done
   '';
 
-  serve = serveWith null;
+  site = "https://localhost:8443/{channel}/index";
+  serve = serveWith site null;
   serveWith =
-    list: releaseKeys:
+    index: list: releaseKeys:
     lib.getExe (
       import ../modules/update-serve.nix
         {
@@ -27,9 +28,8 @@ let
           current = "channel=nightly";
         }
         {
-          inherit list;
+          inherit index list;
           downloads = "https://localhost:8443/{channel}-";
-          index = "https://localhost:8443/{channel}/index";
           releaseSigned =
             if releaseKeys == [ ] then
               null
@@ -43,7 +43,9 @@ let
   ];
   signed = serve trusted;
   # Beside the site, the list of signed releases (update-newest.nix).
-  both = serveWith "https://localhost:8443/list" trusted;
+  both = serveWith site "https://localhost:8443/list" trusted;
+  # The same with a site that takes the connection and never answers.
+  silent = serveWith "https://localhost:8444/index" "https://localhost:8443/list" trusted;
 in
 pkgs.runCommand "update-source-check"
   {
@@ -148,6 +150,11 @@ pkgs.runCommand "update-source-check"
     serves 2 "the site's release is not signed"
     rm www/nightly/index
     serves 2 "the site is down"
+    python3 -c 'import signal, socket; quiet = socket.create_server(("127.0.0.1", 8444)); signal.pause()' &
+    until (: < /dev/tcp/127.0.0.1/8444) 2> /dev/null; do sleep 0.1; done
+    SECONDS=0
+    served ${silent} SHA256SUMS "the site does not answer"
+    [ "$SECONDS" -lt 45 ] || { echo "sysupdate gave up: $SECONDS seconds" >&2; exit 1; }
     listed 2 ${keys}/stranger.key nightly
     refused ${both} SHA256SUMS "a stranger's, with the site down"
     rm www/list/nightly/index
