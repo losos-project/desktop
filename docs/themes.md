@@ -33,6 +33,11 @@ those GTK settings first (your own `~/.config/gtk-*` still wins) and
 (`cursor-theme`), which GTK prefers to `settings.ini`, and to the user manager's
 environment, as the icon theme does.
 
+The entries of a sidebar are symbolic icons in the color of the text. An icon
+that the set theme lacks comes from Papirus, and where that is not installed,
+from any other theme that has a symbolic one. Only the logos of other systems
+are pictures, drawn without their colors.
+
 ## Sizes
 
 Everything is compact on a computer without a touchscreen, and has room for a
