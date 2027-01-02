@@ -149,14 +149,27 @@ find_window 60 || fail "F-Droid did not open after its install"
 systemctl --user stop 'run-*.service'
 
 step "Stopping the Pixel and starting it from its snapshot"
+# Linux makes this up anew each time it starts.
+boot_id() { adb -s "$serial" shell cat /proc/sys/kernel/random/boot_id | tr -d '\r'; }
+before=$(boot_id)
 android-app-support stop
 systemctl --user is-active android-app-support.service && fail "the Pixel did not stop"
-ls -la "$data/avd/pixel.avd/snapshots/default_boot" | tee "$out/snapshot.txt" || fail "the Pixel saved no snapshot"
+systemctl --user is-failed android-app-support.service && fail "the Pixel's stop counts as a failure"
+ls -la "$data/avd/pixel.avd/snapshots/default_boot" | tee "$out/snapshot.txt"
+[ -s "$data/avd/pixel.avd/snapshots/default_boot/ram.bin" ] || fail "the Pixel saved no snapshot"
 start=$SECONDS
 android-app-support start
 echo "Started again in $((SECONDS - start)) s" | tee "$out/restart.txt"
 android-app-support status | tee "$out/status.txt"
 [ "$(android-app-support status | jq -r .state)" = running ] || fail "the Pixel is not running after a start"
+[ "$(boot_id)" = "$before" ] || fail "the Pixel started from nothing instead of its snapshot"
+
+step "A Pixel that was killed keeps what was done since its snapshot"
+adb -s "$serial" shell 'echo later > /data/local/tmp/later; sync'
+systemctl --user kill --kill-whom=all --signal=KILL android-app-support.service
+android-app-support start
+[ "$(boot_id)" != "$before" ] || fail "the killed Pixel went back to its snapshot"
+adb -s "$serial" shell cat /data/local/tmp/later | grep -q later || fail "the killed Pixel lost a file"
 android-app-support stop
 kill "$xvfb" 2> /dev/null || true
 echo "Android app support works end to end."
