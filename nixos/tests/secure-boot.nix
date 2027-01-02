@@ -194,5 +194,7 @@ in
           assert "E Edit" not in console()
           machine.wait_for_unit("multi-user.target")
           machine.fail("grep -q losos.test=unsigned /proc/cmdline")
-    '';
+
+    ''
+    + import ./boot/retired-limine.nix { inherit nodes key pkgs; };
 }

@@ -54,6 +54,12 @@ working part.
   altered programs under the signed kernel
   ([Secure Boot](secure-boot.md)). The fix is a dm-verity hash of the squashfs
   on the UKI's command line, as `/usr` has.
+- Refusing an older release at the PC. Someone at the keyboard can start the
+  previous version, which has to work after a bad update, or put an older
+  signed UKI on the ESP. The top bar says so
+  ([Releases](releases.md#knowing-that-a-release-is-the-newest)), and nothing
+  stops it. Only the boot loaders of before 25 December 2026 are refused
+  ([Secure Boot](secure-boot.md#old-boot-loaders-are-refused)).
 - Hibernation. No machine hibernates: the locked-down kernel refuses, and
   mainline Linux can't authenticate a hibernation image well enough
   ([Hibernation](hibernation.md)).
