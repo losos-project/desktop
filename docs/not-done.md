@@ -194,10 +194,14 @@ No NVIDIA card has run the image.
 
 ### [Drawing](rendering.md)
 
-The processor draws the desktop, with Mesa's llvmpipe under the same EGL and GBM
-path that a card takes.
+The processor and the card draw the desktop, and the processor alone where there
+is no card with a 3D engine.
 
 - [x] Apps that draw on a card, with QEMU's virtual 3D card.
+- [x] The desktop drawn by the processor and that card, and by the processor
+      alone without a 3D engine and after a crash.
+- [ ] The work shared evenly beside a fast card. Only the processor draws text
+      and widgets, which took it 71 % to 100 % of the time in a virtual machine.
 - [ ] The desktop and its apps on a real card.
 - [ ] An app kept off the card staying off it with NVIDIA's own OpenGL, and so
       the desktop's own windows.
