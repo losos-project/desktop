@@ -26,6 +26,8 @@
 # Without new nightlies the slower cadences have nothing to release. This
 # workflow stayed green through two months of that, so it now fails once the
 # newest nightly is a week old and main has moved on.
+#
+# It also starts docs.yml, which signs which releases are the newest.
 name: cadence
 
 on:
@@ -147,3 +149,11 @@ jobs:
             echo "- $cadence release of \`$source\` started" >> "$GITHUB_STEP_SUMMARY"
           done
           exit "$failed"
+      # Installed systems ask for a signature of today's that says which
+      # release is the newest (docs.yml, `newest`).
+      - name: Sign which releases are the newest
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"

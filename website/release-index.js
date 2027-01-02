@@ -18,6 +18,10 @@
 // on a change to the docs, and by ci.yml's publish job, which starts docs.yml
 // once a release is up. Without GITHUB_REPOSITORY (a local `bun run build`),
 // or for the offline copy, nothing is written.
+//
+// Beside each index goes `newest`, which says with today's date which version
+// is the channel's newest, and its signature: docs.yml's `newest` job signs
+// them (tools/sign-newest.ts) and names their folder in RELEASES_NEWEST.
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -124,10 +128,13 @@ module.exports = () => ({
       await fs.writeFile(path.join(dir, 'index'), text);
       console.log(`release-index: ${key} is ${tag}`);
     }
+    const newest = process.env.RELEASES_NEWEST;
+    if (newest) await fs.cp(newest, path.join(outDir, 'updates'), { recursive: true });
   },
 });
 
 module.exports.pick = pick;
 module.exports.index = index;
+module.exports.picked = picked;
 module.exports.channel = channel;
 module.exports.CHANNELS = CHANNELS;

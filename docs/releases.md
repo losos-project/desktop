@@ -270,6 +270,43 @@ a word of no use, in `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PGHOST`,
 A fork's releases are on no list, so its machines ask its own site. To keep a
 list of its own, a fork runs `schema.sql` with its repository's ID and sets
 `losos.update.list`. `null` turns the list off.
+## Knowing that a release is the newest
+
+A signature on a release says that it is LosOS's, not that it is the newest.
+The list above helps when the site is behind. Someone who can answer for both,
+or for the site while the list is cut off, could still go on showing a machine
+an old release. sysupdate would find nothing newer and report success, so the
+machine would miss every fix without a word.
+
+So once a day, when `cadence.yml` starts `docs.yml`, `.github/workflows/newest.yml`
+signs which version is each channel's newest, and when it was asked. The site
+carries that beside the index, as `updates/<channel>/<arch>/newest`:
+
+```
+losos-desktop newest
+channel nightly
+version 20270101.174438
+signed 1798880400
+```
+
+`newest.sig` is its signature by the
+[release key](provisioning/release-key/README.md). `tools/sign-newest.ts` makes
+both, and only for a release whose manifest that key signed.
+
+`losos-update-confirmed.service` (`nixos/modules/update-confirmed.nix`) reads it at
+each start and every six hours, or every 15 minutes while that fails. It
+remembers the newest time at which the file named a version that is already
+here. An icon in the top bar says so when
+
+- that was more than `losos.update.confirmedWithin` days ago, seven unless set
+  otherwise: releases that are hidden, a site that stands still, updates that
+  keep failing, or a week without a network. An old file sent again changes nothing, because
+  the time in it is signed too.
+- the system that runs is older than one that has run on this machine before,
+  which is so after going back in the boot menu and after someone else did.
+
+Nothing is stopped or changed by it. `systemctl status losos-update-confirmed`
+says the same in words. An image without the release key has no such check.
 
 ## Updating from GitHub Releases
 
