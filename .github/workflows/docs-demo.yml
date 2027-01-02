@@ -1,0 +1,52 @@
+# Build derisk's own apps for WebAssembly, from the revision flake.lock pins,
+# for the site's "Try it" page. docs.yml calls it, and the site goes out
+# without them when it fails.
+name: docs-demo
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/losos-project/common:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Install build tools
+        run: |
+          zlib_lib=$(nix build --no-link --print-out-paths nixpkgs#zlib.out)/lib
+          echo "LD_LIBRARY_PATH=$zlib_lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          nix profile add nixpkgs#jq nixpkgs#rustup nixpkgs#gcc
+      - id: derisk
+        run: echo "rev=$(jq -er .nodes.derisk.locked.rev flake.lock)" >> "$GITHUB_OUTPUT"
+      # One build per derisk revision: every other run takes it from here.
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: derisk-web
+          key: derisk-web-${{ steps.derisk.outputs.rev }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/derisk
+          ref: ${{ steps.derisk.outputs.rev }}
+          path: derisk
+          persist-credentials: false
+      # wasm-bindgen's tool has to be the version derisk's Cargo.lock pins.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # nixpkgs' rustup comes with no Rust.
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          version=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/[^0-9.]/, ""); print }' derisk/Cargo.lock)
+          cargo install wasm-bindgen-cli --locked --version "$version"
+          PATH=$HOME/.cargo/bin:$PATH derisk/scripts/build-web.sh "$PWD/derisk-web"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: derisk-web
+          path: derisk-web
+          retention-days: 1

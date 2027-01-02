@@ -199,6 +199,7 @@ opens the page about it. These come with the system:
 | Indicator | Shows while | Opens |
 | --------- | ----------- | ----- |
 | `system-update` | a system update downloads, with the percentage | Settings, System |
+| `update-confirmed` | the system that runs is [older than one that ran here before](releases.md#knowing-that-a-release-is-the-newest), or hasn't been confirmed as the newest for a week | Settings, System |
 | `app-updates` | updates of apps download, with the percentage | the Store, Installed |
 | `schizo` | [Schizo mode](schizo-mode.md) is on: connecting with Tor's percentage, connected, or not connected | Settings, Network |
 
