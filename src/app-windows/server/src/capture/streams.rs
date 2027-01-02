@@ -80,7 +80,7 @@ impl Streams {
             };
             let display = match tracked.info.kind {
                 WindowKind::Popup => display_of(shareable.displays(), &tracked.info),
-                WindowKind::Normal => None,
+                WindowKind::Normal | WindowKind::Fullscreen => None,
             };
             match start(hub, window, display, &tracked) {
                 Ok(stream) => {

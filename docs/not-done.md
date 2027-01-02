@@ -634,7 +634,10 @@ download and unpack iOS and watchOS, and run a program of our own the same way.
 ### [Focus mode](focus-mode.md)
 
 - [x] Pause background work.
-- [ ] Hide the desktop's bar and dock when a program asks for the full screen.
+- [x] Hide the desktop's bar and dock when a program asks for the full screen.
+- [x] Pause background work while any app fills the screen.
+- [ ] Notice that in a window of a real Windows or macOS guest. It was only
+      compiled for them.
 
 ### [Desktop reports](reporting.md)
 

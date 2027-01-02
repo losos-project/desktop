@@ -93,6 +93,9 @@ impl App {
             .create_window(surface, WindowDecorations::RequestClient, &self.qh);
         window.set_title(info.title.clone());
         window.set_app_id(entries::app_id(&self.options.prefix, &info.app));
+        if info.kind == WindowKind::Fullscreen {
+            window.set_fullscreen(None);
+        }
         if let Some(Role::Toplevel(parent)) = parent.map(|p| &p.role) {
             window.set_parent(Some(parent));
         }

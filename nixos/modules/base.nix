@@ -30,6 +30,7 @@
     ./kernel-hardening.nix
     ./ping.nix
     ./focus.nix
+    ./fullscreen.nix
     ./notch.nix
     ./phones.nix
     ./connect.nix

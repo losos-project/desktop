@@ -1,17 +1,21 @@
 //! What `losos-focus` decides without running anything: which system unit
 //! holds a person's focus, and which of the units it would stop are running.
 
-/// The system unit that holds `user`'s focus, or `None` for a name systemd
-/// would have to escape. Account names on this OS never need it (homed and
+mod holder;
+
+pub use holder::{Holder, Holders, Turn};
+
+/// The system unit that holds `user`'s focus for `holder`, or `None` for a
+/// name systemd would have to escape. Account names on this OS never need it (homed and
 /// accounts.nix take `[a-z_][a-z0-9_-]*`), and polkit's rule in focus.nix
 /// compares the unit with the caller's name as it is.
 #[must_use]
-pub fn instance(user: &str) -> Option<String> {
+pub fn instance(holder: Holder, user: &str) -> Option<String> {
     let mut chars = user.chars();
     let first = chars.next()?;
     let ok = (first.is_ascii_lowercase() || first == '_')
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
-    ok.then(|| format!("losos-focus@{user}.service"))
+    ok.then(|| format!("{}@{user}.service", holder.template()))
 }
 
 /// The units in `systemctl show -p Id,ActiveState <units>` output that are
@@ -46,19 +50,19 @@ mod tests {
     #[test]
     fn an_account_name_names_its_unit() {
         assert_eq!(
-            instance("matus").as_deref(),
+            instance(Holder::GameMode, "matus").as_deref(),
             Some("losos-focus@matus.service")
         );
         assert_eq!(
-            instance("_build-2").as_deref(),
-            Some("losos-focus@_build-2.service")
+            instance(Holder::Fullscreen, "_build-2").as_deref(),
+            Some("losos-fullscreen@_build-2.service")
         );
     }
 
     #[test]
     fn a_name_systemd_would_escape_or_polkit_could_misread_is_refused() {
         for name in ["", "Matus", "2fast", "a.b", "a/b", "a b", "ä", "x\\x2d"] {
-            assert_eq!(instance(name), None, "{name:?}");
+            assert_eq!(instance(Holder::Hand, name), None, "{name:?}");
         }
     }
 

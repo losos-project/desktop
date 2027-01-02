@@ -74,6 +74,14 @@ window closes. On LosOS, GameMode's start and end scripts freeze the session's
 and the system's background work and thaw it afterwards. Without GameMode on the
 session bus nothing happens. [Focus mode](focus-mode.md) says what waits.
 
+While a window fills the screen, derisk has `derisk-fullscreen.target` up
+(`crates/derisk-session/src/background.rs`), from three seconds after it does
+until no window does, you search, or the screen locks. It tells systemd from a
+thread of its own. What is to be paused meanwhile binds to that target, as
+`losos-fullscreen.service` does ([Focus mode](focus-mode.md#a-fullscreen-window)).
+derisk itself opens no more apps ahead of time then, and does not look for failed
+units or sweep files.
+
 ## Session target
 
 `derisk-session.target` binds `graphical-session.target` and pulls in XDG

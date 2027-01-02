@@ -32,6 +32,8 @@
       ExecStart = "-${lib.getExe pkgs.losos-catalogues} fetch";
       User = "losos-catalogues";
       Group = "losos-catalogues";
+      # Waits while focus mode is on (focus.nix).
+      Slice = "losos-background.slice";
       StateDirectory = "losos-catalogues";
       StateDirectoryMode = "0755";
       UMask = "0022";

@@ -10,6 +10,17 @@ pub enum WindowKind {
     /// A menu, tooltip or panel that belongs over [`WindowInfo::parent`],
     /// at its offset from it.
     Popup,
+    /// A window of its own that covers the guest's whole screen, as a game or
+    /// a film does.
+    Fullscreen,
+}
+
+impl WindowKind {
+    /// Whether it is a window of its own, rather than part of another.
+    #[must_use]
+    pub const fn is_window(self) -> bool {
+        matches!(self, Self::Normal | Self::Fullscreen)
+    }
 }
 
 /// A window as the host sees it: where it is on the guest's screen and how

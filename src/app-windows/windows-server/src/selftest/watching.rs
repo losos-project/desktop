@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use app_windows_protocol::{Message, Text, Video, WindowInfo, WindowKind, WindowRef};
+use app_windows_protocol::{Message, Text, Video, WindowInfo, WindowRef};
 
 use super::client::Client;
 use super::readback::Readback;
@@ -95,9 +95,7 @@ impl<'a> Watching<'a> {
     /// arrive, then finish.
     fn type_when_ready(&mut self, client: &mut Client) -> Result<(), String> {
         let ready = self.windows.values().find(|w| {
-            w.kind == WindowKind::Normal
-                && w.title.contains("Notepad")
-                && self.seen.contains_key(&w.window)
+            w.kind.is_window() && w.title.contains("Notepad") && self.seen.contains_key(&w.window)
         });
         let waited = self
             .first_picture

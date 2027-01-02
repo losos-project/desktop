@@ -42,6 +42,10 @@ fn every_kind_round_trips() {
         kind: WindowKind::Popup,
         parent: Some(3),
     }));
+    let game = r#"{"window":1,"app":"g","title":"","x":0,"y":0,"width":1,"height":1,"scale":1,"kind":"fullscreen"}"#;
+    let game: WindowInfo = serde_json::from_str(game).unwrap();
+    assert!(game.kind.is_window() && game.kind != WindowKind::Normal);
+    round_trip(&Message::WindowChanged(game));
     round_trip(&Message::Video(Video {
         window: 7,
         width: 1200,

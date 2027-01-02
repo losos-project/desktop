@@ -60,6 +60,19 @@ impl Listed {
         self.control == ControlType::Window && !self.title.is_empty() && !self.offscreen
     }
 
+    /// Whether this is the desktop behind the icons, as large as the screen.
+    pub fn is_desktop(&self) -> bool {
+        self.class == "Progman"
+    }
+
+    /// Whether this covers the whole screen, which `desktop` does, and no
+    /// more. A maximized window leaves the taskbar free, or is a border
+    /// larger.
+    pub fn fills(&self, desktop: &Self) -> bool {
+        let place = |w: &Self| (w.x, w.y, w.width, w.height);
+        place(self) == place(desktop)
+    }
+
     /// Normal windows smaller than this are not worth a window of their own
     /// on the host: the guest's own little helpers.
     pub fn big_enough(&self) -> bool {

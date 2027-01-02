@@ -1,6 +1,6 @@
 //! Steps that pick a window, and look at or change its size and title.
 
-use app_windows_protocol::{Message, Resize, WindowKind, WindowRef};
+use app_windows_protocol::{Message, Resize, WindowRef};
 
 use crate::record::arguments::{number, seconds, trailing_seconds};
 use crate::record::world::World;
@@ -12,7 +12,7 @@ impl Run {
         let found = |w: &World| {
             w.windows
                 .values()
-                .filter(|i| i.app == app && i.kind == WindowKind::Normal)
+                .filter(|i| i.app == app && i.kind.is_window())
                 .filter(|i| w.pictures.contains_key(&i.window))
                 // The app's main window, not a palette beside it.
                 .max_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))

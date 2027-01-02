@@ -4,16 +4,27 @@ use std::{collections::HashMap, thread, time::Duration};
 
 use app_support_common::tool::Tool;
 
-use crate::{load::Load, rest::Rest, running::Running, system::System};
+use crate::{
+    focus::Focus,
+    load::Load,
+    rest::Rest,
+    running::Running,
+    system::{System, Way},
+};
 
 /// Since when each system that is awake has not been used.
 #[derive(Debug, Default)]
 pub struct Watch(HashMap<System, Load>);
 
 impl Watch {
-    /// How long a system that nobody uses stays awake.
-    const fn patience() -> Duration {
-        Duration::from_mins(5)
+    /// How long a system that nobody uses stays awake. That is a minute while
+    /// a game or a fullscreen window wants the memory, for one that is back
+    /// in a moment.
+    const fn patience(way: Way, focused: bool) -> Duration {
+        match way {
+            Way::Freeze if focused => Duration::from_mins(1),
+            _ => Duration::from_mins(5),
+        }
     }
 
     /// How often this looks.
@@ -24,14 +35,15 @@ impl Watch {
     pub fn run(mut self) -> ! {
         loop {
             let running = Running::now();
+            let focused = Focus::here().is_on();
             for system in System::all() {
-                self.look_after(system, &running);
+                self.look_after(system, &running, focused);
             }
             thread::sleep(Self::pause());
         }
     }
 
-    fn look_after(&mut self, system: System, running: &Running) {
+    fn look_after(&mut self, system: System, running: &Running, focused: bool) {
         let awake = running
             .cgroup(system)
             .filter(|_| !system.sleep().is_asleep());
@@ -46,7 +58,7 @@ impl Watch {
             return;
         };
         // It may have been used until just before `earlier`'s next look.
-        if earlier.age() < Self::patience() + Self::pause() {
+        if earlier.age() < Self::patience(system.way(), focused) + Self::pause() {
             return;
         }
         let now = Load::of(cgroup);
@@ -66,3 +78,6 @@ impl Watch {
         system.sleep().unused().is_none() || busy.run().is_ok()
     }
 }
+
+#[cfg(test)]
+mod tests;

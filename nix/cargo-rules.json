@@ -1289,13 +1289,10 @@
       "free-function": 2
     },
     "src/losos-focus/src/main.rs": {
-      "constant": 1,
-      "free-function": 5,
       "long-doc-comment": 1
     },
     "src/losos-focus/src/system.rs": {
-      "constant": 2,
-      "free-function": 2
+      "constant": 2
     },
     "src/losos-focus/src/units.rs": {
       "free-function": 5

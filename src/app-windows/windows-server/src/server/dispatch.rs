@@ -71,7 +71,9 @@ impl Windows {
         match w.info.kind {
             // A menu closes the way a person closes one, with Esc.
             protocol::WindowKind::Popup => input.escape(),
-            protocol::WindowKind::Normal => Self::report(session, Panes::close(window)),
+            protocol::WindowKind::Normal | protocol::WindowKind::Fullscreen => {
+                Self::report(session, Panes::close(window));
+            }
         }
     }
 
@@ -79,7 +81,7 @@ impl Windows {
         let Some(w) = hub.window(window) else {
             return;
         };
-        if w.info.kind == protocol::WindowKind::Normal {
+        if w.info.kind.is_window() {
             *hub.focused.locked() = Some(window);
             Self::report(session, Panes::raise(window));
             session.reply(&Message::Menus(protocol::Menus {
@@ -99,7 +101,7 @@ impl Windows {
     /// Raises a window before input meant for it, when another was raised
     /// since: a click goes to whatever is on top where it lands.
     fn raise_if_needed(hub: &Hub, window: &Tracked) {
-        if window.info.kind != protocol::WindowKind::Normal {
+        if !window.info.kind.is_window() {
             return;
         }
         let mut focused = hub.focused.locked();

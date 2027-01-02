@@ -6,7 +6,8 @@
 # stopped, and all of it carries on when the game exits or the person logs
 # out. polkit lets the person on the seat start their own focus unit and
 # nobody else's. Ollama (stand-in-model.py) stops too, and nobody can take
-# its address meanwhile.
+# its address meanwhile. A window that fills the screen pauses the same
+# without GameMode and leaves Ollama running (fullscreen.nix).
 { lib, ... }:
 
 {
@@ -15,59 +16,7 @@
   # losos-focus from the OS's overlay: the derivation the image builds.
   node.pkgsReadOnly = false;
 
-  nodes.machine =
-    { pkgs, ... }:
-    let
-      # Writes the time five times a second, so a frozen one is plain.
-      ticker = file: {
-        script = "while true; do date +%s%N > ${file}; sleep 0.2; done";
-      };
-    in
-    {
-      imports = [
-        ../modules/assistant.nix
-        ../modules/focus.nix
-      ];
-      nixpkgs.overlays = [ (import ../pkgs) ];
-
-      users.users.alice = {
-        isNormalUser = true;
-        uid = 1000;
-      };
-      users.users.bob = {
-        isNormalUser = true;
-        uid = 1001;
-      };
-      # An active session on the seat, as signing in at the desktop gives.
-      services.getty.autologinUser = "alice";
-
-      systemd.services.ticker = ticker "/run/ticker" // {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.Slice = "losos-background.slice";
-      };
-      # The timer of some background work, as the updates' is.
-      systemd.timers.late = {
-        wantedBy = [ "timers.target" ];
-        timerConfig.OnUnitActiveSec = "1d";
-      };
-      systemd.services.late = {
-        serviceConfig = {
-          Type = "oneshot";
-          Slice = "losos-background.slice";
-          ExecStart = "${pkgs.coreutils}/bin/true";
-        };
-      };
-      services.ollama.package = lib.mkForce (
-        pkgs.writers.writePython3Bin "ollama" { } (builtins.readFile ./stand-in-model.py)
-      );
-      environment.systemPackages = [ pkgs.netcat ];
-      systemd.services."losos-focus@".serviceConfig.ExecStartPre =
-        lib.mkForce "${lib.getExe pkgs.losos-focus} system pause ollama.service late.timer";
-      systemd.user.services.ticker = ticker "$XDG_RUNTIME_DIR/ticker" // {
-        wantedBy = [ "default.target" ];
-        serviceConfig.Slice = "background.slice";
-      };
-    };
+  nodes.machine = ./focus-machine.nix;
 
   testScript = ''
     import time
@@ -80,10 +29,18 @@
     def frozen(events):
         return machine.succeed(f"grep '^frozen ' {events}").split()[1] == "1"
 
+    def user(command):
+        return f"su alice -c 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user {command}'"
+
     def user_active(unit):
-        return machine.execute(
-            f"su alice -c 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user is-active {unit}'"
-        )[0] == 0
+        return machine.execute(user(f"is-active {unit}"))[0] == 0
+
+    def fullscreen(verb):
+        machine.succeed(user(f"--no-block {verb} derisk-fullscreen.target"))
+
+    def wait_for_frozen(value):
+        for events in [system, person]:
+            machine.wait_until_succeeds(f"grep -qx 'frozen {value}' {events}", timeout=60)
 
     def moving(file):
         before = machine.succeed(f"cat {file}")
@@ -105,6 +62,8 @@
             )[0] == 0
         assert may("losos-focus@alice.service")
         assert may("losos-focus@alice.service", "stop")
+        assert may("losos-fullscreen@alice.service")
+        assert not may("losos-fullscreen@bob.service")
         assert not may("losos-focus@alice.service", "restart")
         assert not may("losos-focus@bob.service")
         assert not may("ollama.service", "stop")
@@ -153,6 +112,34 @@
         machine.wait_for_unit("ollama.service")
         machine.wait_for_unit("late.timer")
         assert user_active("systemd-tmpfiles-clean.timer")
+        assert moving("/run/ticker") and moving("/run/user/1000/ticker")
+
+    with subtest("a window that fills the screen pauses the same, but not the model"):
+        fullscreen("start")
+        wait_for_frozen(1)
+        machine.succeed("systemctl is-active losos-fullscreen@alice.service ollama.service")
+        machine.fail("systemctl is-active losos-focus@alice.service")
+        machine.fail("systemctl is-active late.timer")
+        assert not user_active("systemd-tmpfiles-clean.timer")
+
+    with subtest("a game in that window keeps focus when the window goes first"):
+        machine.send_chars("gamemoderun sleep 600 &\n")
+        machine.wait_until_succeeds("systemctl is-active losos-focus@alice.service")
+        fullscreen("stop")
+        machine.wait_until_fails("systemctl is-active losos-fullscreen@alice.service")
+        assert frozen(system) and frozen(person)
+        machine.send_chars("kill $!\n")
+        wait_for_frozen(0)
+        machine.wait_for_unit("late.timer")
+        machine.wait_for_unit("ollama.service")
+        assert user_active("systemd-tmpfiles-clean.timer")
+
+    with subtest("a window that fills the screen for a moment leaves nothing paused"):
+        fullscreen("start")
+        fullscreen("stop")
+        machine.wait_until_fails("systemctl is-active losos-fullscreen@alice.service")
+        wait_for_frozen(0)
+        machine.wait_for_unit("late.timer")
         assert moving("/run/ticker") and moving("/run/user/1000/ticker")
 
     with subtest("logging out turns it off too"):

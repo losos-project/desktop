@@ -36,6 +36,7 @@ in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 | Super+Space | Command palette |
 | Super (tap), Super+A | Overview (typing opens the palette) |
 | Super+←/→/↑/↓ | Snap halves and quarters, maximize, restore, minimize |
+| F11 | [Fullscreen](derisk-windows.md#fullscreen) and back, in every app |
 | Super+1…9 / Super+Shift+1…9 | Switch workspace / move the window there (one past the last opens a new workspace) |
 | Super+J / Super+K, Alt+Tab | Focus next / previous |
 | Super+Enter | Promote to the main pane |
@@ -47,7 +48,7 @@ in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 | Escape | Leave the overview |
 
 Settings → Shortcuts rebinds the single-chord ones (palette, overview, focus,
-promote, close, float, tile, layouts) or turns them off; the families
+promote, close, float, tile, fullscreen, layouts) or turns them off; the families
 (Super+digits, Super+arrows, Alt+Tab) stay fixed.
 
 ## What is missing
