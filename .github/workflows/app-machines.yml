@@ -40,7 +40,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  # A merge to main does not stop the run of the merge before it, or none of
+  # them ends while changes come in faster than runners do.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The image's own LD_LIBRARY_PATH is for the runner's node and breaks what
 # another nixpkgs built, as this flake's programs are.
