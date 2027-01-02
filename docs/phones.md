@@ -1,8 +1,9 @@
 # Phones
 
 LosOS Desktop connects to phones that run
-[KDE Connect](https://kdeconnect.kde.org), or LosOS Connect, our fork of it for
-the iPhone. Turn on **Settings › Phones › Connect to phones**, and the phones on
+[KDE Connect](https://kdeconnect.kde.org), or
+[LosOS Connect](https://github.com/losos-project/connect), our own app for
+iPhones and Android phones. Turn on **Settings › Phones › Connect to phones**, and the phones on
 your network that have the app open are listed. Press **Pair** and accept on the
 phone, if it shows the same code.
 
@@ -13,7 +14,7 @@ app, and connects by itself when both are on one network.
 
 ## What a phone can do
 
-| | KDE Connect on Android | LosOS Connect on an iPhone |
+| | KDE Connect on Android | LosOS Connect |
 | --- | --- | --- |
 | Send files, which are saved in Downloads | yes | yes |
 | Lock the computer, and see whether it is locked | no | yes |
@@ -23,7 +24,12 @@ app, and connects by itself when both are on one network.
 
 No phone can unlock the computer. The computer does not send files to a phone
 yet, and it ignores links and texts that a phone sends. LosOS Connect is not in
-the App Store.
+the App Store or on Google Play.
+
+On an iPhone, a Live Activity shows the computer on the lock screen, with a
+button that locks it. On Android, a notification does.
+
+The same app [brings your files over from an old computer](moving.md).
 
 ## How it connects
 

@@ -6,8 +6,9 @@
 #
 #   tools/update-lockfiles > summary.md
 #
-# - flake.lock: nixpkgs and Home Manager (`nix flake update`, named, so the
-#   component inputs below are not touched a second way).
+# - flake.lock: nixpkgs, Home Manager and connect, which has no releases to
+#   follow (`nix flake update`, named, so the component inputs below are not
+#   touched a second way).
 # - Every Cargo.lock: `cargo update`, which stays within the versions each
 #   Cargo.toml allows. The one manifest that changes is Danube's, whose
 #   mcsapi crates are named at the revision flake.lock pins mcsapi at.
@@ -120,7 +121,7 @@ else
   echo "warning: gh is not signed in, so the component pins stay where they are" >&2
 fi
 
-nix flake update nixpkgs home-manager 2>&1 | tee "$work/flake" >&2
+nix flake update nixpkgs home-manager connect 2>&1 | tee "$work/flake" >&2
 
 # `nix shell` evaluates the newly locked nixpkgs, so this runs after the
 # flake update.

@@ -67,6 +67,10 @@
     mcsapi.url = "git+https://github.com/losos-project/mcsapi?shallow=1";
     derisk.flake = false;
     mcsapi.flake = false;
+    # LosOS Connect, the phone app that also brings a person's files over from
+    # their old computer (docs/moving.md).
+    connect.url = "git+https://github.com/losos-project/connect?shallow=1";
+    connect.flake = false;
 
     # crane builds the Rust programs under src/ (nixos/pkgs/workspace.nix):
     # their dependencies once, then each program on top. A source like the
@@ -99,6 +103,7 @@
       # never fetches them a second way.
       derisk,
       mcsapi,
+      connect,
       crane,
     }:
     let

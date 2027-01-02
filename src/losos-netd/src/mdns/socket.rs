@@ -54,12 +54,12 @@ pub(super) fn membership(socket: &UdpSocket, index: u32, join: bool) -> io::Resu
     Ok(())
 }
 
-/// Receives one packet: its bytes and the interface it came in on, which is
-/// 0 if the kernel did not say.
-pub(super) fn receive(socket: &UdpSocket, buf: &mut [u8]) -> io::Result<(usize, u32)> {
+/// Receives one packet: its bytes, the interface it came in on, which is 0 if
+/// the kernel did not say, and who sent it.
+pub(super) fn receive(socket: &UdpSocket, buf: &mut [u8]) -> io::Result<(usize, u32, Ipv4Addr)> {
     let mut parts = [IoSliceMut::new(buf)];
     let mut control = [0u8; 64];
-    let message = recvmsg::<()>(
+    let message = recvmsg::<SockaddrIn>(
         socket.as_raw_fd(),
         &mut parts,
         Some(&mut control),
@@ -71,7 +71,10 @@ pub(super) fn receive(socket: &UdpSocket, buf: &mut [u8]) -> io::Result<(usize, 
             _ => None,
         })
     });
-    Ok((message.bytes, index.unwrap_or(0)))
+    let sender = message
+        .address
+        .map_or(Ipv4Addr::UNSPECIFIED, |address| address.ip());
+    Ok((message.bytes, index.unwrap_or(0), sender))
 }
 
 /// Sends `packet` to the mDNS group from the interface `index`.
@@ -97,7 +100,8 @@ mod tests {
         // The kernel keeps count by interface, so a second time is refused.
         assert!(membership(&receiver, loopback, true).is_err());
         send_on(&sender, loopback, b"an answer").unwrap();
-        assert_eq!(receive(&receiver, &mut buf).unwrap(), (9, loopback));
+        let sent = (9, loopback, Ipv4Addr::LOCALHOST);
+        assert_eq!(receive(&receiver, &mut buf).unwrap(), sent);
         assert_eq!(&buf[..9], b"an answer");
 
         // The reflector takes a second without a packet as a quiet network.

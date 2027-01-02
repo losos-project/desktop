@@ -23,6 +23,23 @@
         "url": "https://github.com/losos-project/common"
       }
     },
+    "connect": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798879326,
+        "narHash": "sha256-cSL9zztRgbe4quFEchE/f+EJ+UYeQ+cSdiSqnjvYEgg=",
+        "ref": "refs/heads/main",
+        "rev": "2e427d8b95167ca739325a0690b033f5c3e32094",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/connect"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/connect"
+      }
+    },
     "crane": {
       "flake": false,
       "locked": {
@@ -137,6 +154,7 @@
     "root": {
       "inputs": {
         "common": "common",
+        "connect": "connect",
         "crane": "crane",
         "derisk": "derisk",
         "mcsapi": "mcsapi",

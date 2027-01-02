@@ -49,6 +49,8 @@ in
   losos-folders = callWithMold ./losos-folders.nix { };
   # Any package, opened in the system it is for (docs/packages.md).
   losos-packages = callWithMold ./losos-packages { };
+  # Copies a person's files from their old computer (docs/moving.md).
+  losos-connect = final.callPackage ./losos-connect.nix { source = sources.connect; };
   # Opens a file in the right app, in whichever system has it
   # (docs/router.md).
   losos-router = callWithMold ./losos-router.nix { };

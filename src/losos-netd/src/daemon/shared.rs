@@ -1,6 +1,7 @@
 //! The daemon's state as its threads share it, the loop that looks at everything,
 //! and what the mDNS and edge threads read from it.
 
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -38,7 +39,7 @@ pub fn run_loop(shared: &Shared) {
 impl Shared {
     /// The host's link and the cards with an address, for mDNS; neither in
     /// schizo mode or before the mode is known.
-    pub fn mdns_links(&self) -> (Option<String>, Vec<String>) {
+    pub fn mdns_links(&self) -> (Option<String>, Vec<(String, Ipv4Addr)>) {
         let state = self.state.lock().unwrap();
         if state.schizo != Some(false) {
             return (None, Vec::new());
@@ -47,8 +48,8 @@ impl Shared {
         let cards = state
             .links
             .iter()
-            .filter(|(_, l)| l.kind != Kind::Static && l.ipv4.is_some())
-            .map(|(name, _)| name.clone())
+            .filter(|(_, l)| l.kind != Kind::Static)
+            .filter_map(|(name, l)| Some((name.clone(), l.ipv4.as_deref()?.parse().ok()?)))
             .collect();
         (up, cards)
     }

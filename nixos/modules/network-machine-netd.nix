@@ -1,7 +1,11 @@
 # What losos-netd in the network machine reads (network-machine.nix): its
 # configuration, and the firewall it loads at boot and changes with schizo
 # mode. `hostShare` is where the machine sees what the host shares with it.
-{ pkgs, hostShare }:
+{
+  lib,
+  pkgs,
+  hostShare,
+}:
 
 let
   addresses = import ./network-addresses.nix;
@@ -14,6 +18,7 @@ let
     torext
     vpn
     vpnext
+    reached
     ;
 
   # The firewall, loaded whole at boot (losos-netd's nft-base). Until
@@ -54,8 +59,15 @@ let
 
     # Everything leaves behind this machine's address on its way out, the
     # gateway's own connections included; nothing going back to the host
-    # is changed.
+    # is changed. And what the networks may reach of the host's, they reach
+    # at this machine's address.
     table ip network-nat {
+      chain prerouting {
+        type nat hook prerouting priority dstnat;
+        iifname != { "lo", "${up.link}", "${tor.link}", "${torext.link}", "${vpn.link}", "${vpnext.link}", "losos-edge" } fib daddr type local ip saddr { ${lib.concatStringsSep ", " reached.from} } tcp dport { ${
+          lib.concatMapStringsSep ", " toString reached.ports
+        } } dnat to ${up.host}
+      }
       chain postrouting {
         type nat hook postrouting priority srcnat;
         oifname != "${up.link}" ip saddr { ${up.network}/${toString up.prefix}, ${schizoAddresses.uplink.network}/${toString schizoAddresses.uplink.prefix}, ${vpnAddresses.uplink.network}/${toString vpnAddresses.uplink.prefix} } masquerade
@@ -71,6 +83,7 @@ let
     add rule inet network mode-forward iifname "${up.link}" oifname != { "${tor.link}", "${torext.link}" } accept
     add rule inet network mode-forward iifname "${torext.link}" oifname != { "${up.link}", "${tor.link}" } accept
     add rule inet network mode-forward iifname "${vpnext.link}" oifname != { "${up.link}", "${tor.link}", "${torext.link}", "${vpn.link}" } accept
+    add rule inet network mode-forward oifname "${up.link}" ct status dnat accept
   '';
   # Whonix's rule, here: the host's and its machines' connections reach the
   # gateway and nothing else, the gateway's own reach the internet, and

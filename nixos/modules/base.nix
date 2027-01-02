@@ -32,6 +32,7 @@
     ./focus.nix
     ./notch.nix
     ./phones.nix
+    ./connect.nix
     ./power.nix
     ./report.nix
     ./backup.nix

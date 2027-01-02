@@ -31,7 +31,8 @@ page and `nmcli` in a terminal work as usual.
   filter lists, and sys-net reads them from a read-only share.
 - mDNS. sys-net passes mDNS between the host and its networks, so `.local`
   names and [LosOS boxes](losos-boxes.md) still resolve. It passes nothing from
-  one network to another.
+  one network to another. What the host says about itself leaves with sys-net's
+  address in place of the host's, which the networks can't reach.
 - Schizo mode. The host plugs sys-net into the Tor gateway's two networks and
   tells it the mode. sys-net then sends everything from the host to the gateway
   and nothing else out, and nothing at all while the gateway's link is missing.
@@ -75,6 +76,19 @@ bridge `losos-wan0`. The host's and machines' connections still go through
 sys-net, its ad blocker and its firewall. The VM tests run this way. In
 [schizo mode](schizo-mode.md#the-network-machine), the only thing that leaves by
 that card is the Tor gateway's own traffic.
+
+## Reached from the network
+
+Nothing on a network can start a connection to the host, with one exception:
+TCP port 1765, where LosOS Connect waits while a person
+[copies their files to a new computer](moving.md). sys-net hands a connection to
+that port on to the host if it comes from a private address on a network that a
+card has joined, so nobody on the internet reaches it, nor anybody through a VPN
+or an edge. `reached` in `nixos/modules/network-addresses.nix` has the port and
+the addresses.
+
+Without an IOMMU the card is the host's, and the connection still goes through
+sys-net and back. In schizo mode nothing is let in.
 
 ## Through an edge
 
@@ -150,7 +164,9 @@ test gives a PC with an IOMMU two of QEMU's cards, one at the start and one whil
 it runs, and looks for both in `nmcli`. The `online` check asks the wrapper
 whether the PC is online, with and without a card in each place. The
 `network-printers` test has a printer on that PC's network: a print dialog's
-programs have to find it, and a page has to reach it.
+programs have to find it, and a page has to reach it. It and `service-machines`
+also call the host from another computer, at the port for LosOS Connect and at
+one that has to stay closed.
 
 ## The pieces
 

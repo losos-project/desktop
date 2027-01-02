@@ -70,6 +70,7 @@ module.exports = {
         'choice-screens',
         'losos-boxes',
         'phones',
+        'moving',
         'windows-apps',
         'windows-graphics',
         'gaming-machine',
