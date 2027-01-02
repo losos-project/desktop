@@ -8,22 +8,16 @@
   # What every build of derisk shares (../derisk.nix), and derisk-gpui, which
   # draws the dialogs.
   build,
+  # What each asks Cargo for (programs.nix).
+  programs,
   gpui,
 }:
 
 rustPlatform.buildRustPackage (
   build
+  // programs.portal
   // {
     pname = "derisk-portal";
-
-    cargoBuildFlags = [
-      "-p"
-      "derisk-portal"
-    ];
-    cargoTestFlags = [
-      "-p"
-      "derisk-portal"
-    ];
 
     postInstall = ''
       # It looks for derisk-gpui beside its own executable.

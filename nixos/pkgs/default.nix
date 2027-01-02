@@ -21,9 +21,12 @@ in
   # (docs/lososd-plugins.md).
   lososd-plugins = final.callPackage ./lososd-plugins.nix { };
   losos-plugin-run = final.callPackage "${sources.common}/nix/plugin-run.nix" { };
-  # Four jobs: the hungriest of its five builds, derisk-gpui, peaked at 4 GB
+  # Four jobs: the hungriest of its builds, derisk-gpui, peaked at 4 GB
   # with four (measured 2026-12-25). CI builds one at a time in 16 GB.
-  derisk = callWithJobs 4 ./derisk.nix { source = sources.derisk; };
+  derisk = callWithJobs 4 ./derisk.nix {
+    source = sources.derisk;
+    inherit (final.losos-workspace) craneLib;
+  };
   losos-installer = callWithMold ./losos-installer.nix { };
   # Reports a problem on the desktop as a GitHub issue (docs/reporting.md).
   losos-report = callWithMold ./losos-report.nix { };

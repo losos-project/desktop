@@ -4,29 +4,17 @@
 {
   lib,
   rustPlatform,
-  pkg-config,
-  aws-lc,
   # What every build of derisk shares (../derisk.nix).
   build,
+  # What each asks Cargo for (programs.nix).
+  programs,
 }:
 
 rustPlatform.buildRustPackage (
   build
+  // programs.connect
   // {
     pname = "derisk-connect";
-
-    cargoBuildFlags = [
-      "-p"
-      "derisk-connect"
-    ];
-    cargoTestFlags = [
-      "-p"
-      "derisk-connect"
-    ];
-
-    # For its rustls, as in agent.nix.
-    nativeBuildInputs = [ pkg-config ];
-    buildInputs = [ aws-lc ];
 
     # Its unit, calling the binary by its store path.
     postInstall = ''
