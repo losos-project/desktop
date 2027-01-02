@@ -8,6 +8,7 @@ export enum TreeRule {
   Workspace = "workspace",
   OutsideLinter = "outside-linter",
   Dependency = "dependency",
+  UnusedMember = "unused-member",
 }
 
 type Manifest = Record<string, unknown>;
@@ -28,6 +29,8 @@ export class TreeRules {
         return "only Bun and Cargo lint this repository";
       case TreeRule.Dependency:
         return 'a new dependency says why it is needed, under "why" in nix/tree-rules.json';
+      case TreeRule.UnusedMember:
+        return "a crate lists another crate of the workspace only when its code uses it; take the line out";
     }
   }
 
