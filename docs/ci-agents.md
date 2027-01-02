@@ -171,8 +171,8 @@ flatkvm, common and pm once a day, as LosOS does.
   name. Their credit lines go, and so do links to an agent's session.
 - Files, dates and the order of the commits stay. So do the name and the credit
   of every person.
-- Branches that were built on main move with it, all at once where GitHub
-  allows it. If somebody pushed in the meantime, it starts over.
+- Branches that were built on main move with it, main and those of open pull
+  requests first. If somebody pushed in the meantime, it starts over.
 - A branch without a commit for 7 days goes, unless an open pull request comes
   from it or goes to it, or it has a change that was never merged into main.
   The run names those. Started by hand with a time in `unmerged-before`, it also
@@ -182,7 +182,8 @@ flatkvm, common and pm once a day, as LosOS does.
 - Release tags stay on the commits they were made of.
 
 Every commit that a branch leaves stays on GitHub as `refs/kept/COMMIT`, for the
-lock files and pictures that name it. That also brings a branch back:
+lock files and pictures that name it, unless it shows an address its owner keeps
+private. That also brings a branch back:
 
 ```bash
 git fetch origin refs/kept/COMMIT
