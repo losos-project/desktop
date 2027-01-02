@@ -18,7 +18,7 @@ let
   settings = (pkgs.formats.json { }).generate "losos-terminal.json" {
     inherit (cfg) shared settings programs;
     tools = "${pkgs.losos-terminal.tools}/bin";
-    # The portal machine's dialog, which asks for Flatpak apps too.
+    # The session's own prompt, which asks for Flatpak apps too.
     backend = "org.freedesktop.impl.portal.desktop.losos";
   };
 

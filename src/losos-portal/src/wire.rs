@@ -41,6 +41,9 @@ pub enum Request {
     /// From the portal machine alone: the screen as the session sees it, a
     /// PNG, as for `fetch`.
     Screenshot,
+    /// From the portal machine alone: something for the person to answer in
+    /// their session's prompt ([`crate::asking`]). A frame with it follows.
+    Question,
 }
 
 /// The answer to a [`Request`].

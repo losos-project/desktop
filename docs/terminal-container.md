@@ -62,8 +62,8 @@ container:
 | `xdg-open` | web pages | files |
 
 Before a command of the last column runs, a dialog shows the whole command
-line. It is the dialog of the [portal machine](portal-machine.md), which a
-program in the terminal can't answer.
+line. It is [the session's own prompt](portal-backends.md#the-questions), which
+a program in the terminal can't answer.
 
 Everything else is refused, `flatpak override` and `flatpak run --command`
 among it: they would let a program out of the container. So is an option that

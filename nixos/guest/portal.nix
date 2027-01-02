@@ -18,8 +18,9 @@
 #    as every machine's;
 #  - `losos-portal serve`, which takes the relay's requests and puts them
 #    to derisk's portal backend on the session bus;
-#  - `losos-portal agent`, the one thing of the derisk session's agent
-#    socket derisk's portal asks for, a screenshot, through the relay.
+#  - `losos-portal agent`, the two things of the derisk session's agent
+#    socket derisk's portal asks for, a screenshot and a question to the
+#    person, through the relay.
 {
   config,
   lib,

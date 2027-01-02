@@ -17,6 +17,8 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::asking::Asking;
+
 pub use replace::write;
 pub(crate) use replace::write_from;
 pub use staging::Staging;
@@ -90,10 +92,7 @@ pub fn remove(path: &Path) -> io::Result<()> {
 /// # Errors
 /// If the session cannot be reached or gives no picture that can be read.
 pub fn screenshot() -> io::Result<()> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-        .ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is not set"))?;
-    let socket = Path::new(&runtime).join("derisk/agent.sock");
-    let mut stream = std::os::unix::net::UnixStream::connect(&socket)?;
+    let mut stream = Asking::session()?;
     stream.write_all(b"{\"method\":\"screenshot\"}\n")?;
     let mut line = String::new();
     BufReader::new(&stream).read_line(&mut line)?;

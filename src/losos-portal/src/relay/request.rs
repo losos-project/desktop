@@ -121,6 +121,7 @@ impl Relay {
             (Caller::Portal, Request::Screenshot) => {
                 Self::fetch(&person, &["screenshot".as_ref()], &mut stream)
             }
+            (Caller::Portal, Request::Question) => Self::question(&person, &stream),
             (caller, request) => {
                 warn!(caller = caller.name(), ?request, "refused");
                 write_json(&mut stream, &Reply::failed("not allowed from here"))

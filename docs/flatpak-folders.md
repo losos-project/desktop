@@ -59,8 +59,8 @@ program the kernel asks for each file.
    the app's home when it starts.
 3. When the app opens one, the kernel's request waits in `losos-folders`,
    which looks for your answer in the desktop's permission store. If there is
-   none, it calls the portal backend's `AccessDialog`. On a PC that dialog is
-   drawn in [the portal machine](portal-machine.md), like a file dialog.
+   none, it calls the portal backend's `AccessDialog`, and the session asks
+   you in [its own prompt](portal-backends.md#the-questions).
 4. After a yes, it opens files for the app, as you. It walks to them one name
    at a time and never through a link, so an app cannot swap a folder for a
    link to somewhere else.
