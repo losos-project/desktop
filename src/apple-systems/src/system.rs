@@ -70,11 +70,6 @@ impl System {
         Sleep::of(self.key())
     }
 
-    /// The desktop's app for it (derisk's core-app-support).
-    pub fn app(self) -> String {
-        format!("org.derisk.{}", self.key())
-    }
-
     /// The device whose firmware it is, which it takes this computer for.
     pub const fn device(self) -> &'static str {
         match self {

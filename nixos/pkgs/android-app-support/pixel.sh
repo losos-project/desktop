@@ -112,7 +112,7 @@ cmd_emulator() {
   local gpu=${ANDROID_APP_SUPPORT_GPU:-}
   if [ -z "$gpu" ]; then
     gpu=swiftshader_indirect
-    if [ -n "${DISPLAY:-}" ] && losos-draws-with-card org.derisk.android; then gpu=host; fi
+    if [ -n "${DISPLAY:-}" ] && losos-has-card; then gpu=host; fi
   fi
   if [ -e "$state/swiftshader" ]; then
     rm -f "$state/swiftshader"

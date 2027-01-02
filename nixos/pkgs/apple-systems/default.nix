@@ -18,7 +18,6 @@
   iproute2,
   libnotify,
   libxkbcommon,
-  losos-draws-with-card,
   passt,
   pkg-config,
   qemu-user,
@@ -66,7 +65,6 @@ losos-workspace.member {
           graphics
           iproute2
           libnotify
-          losos-draws-with-card
           passt
           runKernel
           systemd

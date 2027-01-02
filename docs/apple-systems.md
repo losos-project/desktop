@@ -104,8 +104,7 @@ reims-vgpu and its shader translator, metal2vulkan, are applied when the image
 is built (`nixos/pkgs/apple-systems/graphics.nix`).
 
 A computer without a card draws with the processor, through Mesa's lavapipe,
-and so does one whose person switched the card off for the app in
-**Settings > Graphics card**, or whose driver lacks something Metal needs.
+and so does one whose driver lacks something Metal needs.
 
 ## What it can reach
 

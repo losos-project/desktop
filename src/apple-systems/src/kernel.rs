@@ -53,7 +53,7 @@ impl Kernel {
         }
         let mut sandbox = Self::apart(&places);
         if self.0.metal_display().is_some() {
-            Graphics::allow(&self.0.app(), &mut sandbox);
+            Graphics::allow(&mut sandbox);
             Self::keep_folders(&mut sandbox);
             let this = std::env::current_exe().map_err(|error| error.to_string())?;
             sandbox.arg("--").arg(this).args([self.0.key(), "draw"]);

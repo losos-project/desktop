@@ -138,10 +138,9 @@ gets the person's own.
 
 ## The graphics card
 
-Every app has the graphics card, whether it asks for it or not. To take it
-away, turn **GPU acceleration** off on the app's page in **Settings >
-Privacy**, or run `flatpak override --user --nodevice=dri <app>`. It holds
-from the app's next start.
+Every app has the graphics card, whether it asks for it or not.
+`flatpak override --user --nodevice=dri <app>` takes it away, from the app's
+next start.
 
 The card itself stays with the host. The machine has a virtual one, and Mesa
 in the machine sends what an app draws to it as Vulkan commands (Venus).

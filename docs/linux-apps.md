@@ -88,8 +88,7 @@ files, and none of your other apps. It reaches:
   from the screen, the clipboard's history and other apps' windows,
 - the sound server for sandboxed apps ([App machines](app-machines.md)), for the
   speakers and the microphone,
-- the graphics card, as a virtual one. Switch that off in **Settings >
-  Graphics card**,
+- the graphics card, as a virtual one,
 - LosOS's own programs in `/nix/store`, which it can read and not change. There
   are no secrets in there.
 

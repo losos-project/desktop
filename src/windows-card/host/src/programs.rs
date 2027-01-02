@@ -10,7 +10,6 @@ use windows_card_shared_memory::Maker;
 
 use crate::files::Shared;
 use crate::memory::{Memory, Pages};
-use crate::permission::Permission;
 
 /// The programs in Windows that draw with the card, and the memory that they
 /// share with it.
@@ -19,24 +18,17 @@ pub struct Programs {
     renderer: Renderer,
     maker: Maker,
     memory: Memory,
-    permission: Permission,
     open: BTreeSet<u32>,
     sections: BTreeMap<u32, Pages>,
     shared: BTreeMap<u32, Shared>,
 }
 
 impl Programs {
-    pub const fn new(
-        renderer: Renderer,
-        maker: Maker,
-        memory: Memory,
-        permission: Permission,
-    ) -> Self {
+    pub const fn new(renderer: Renderer, maker: Maker, memory: Memory) -> Self {
         Self {
             renderer,
             maker,
             memory,
-            permission,
             open: BTreeSet::new(),
             sections: BTreeMap::new(),
             shared: BTreeMap::new(),
@@ -104,20 +96,17 @@ impl Programs {
         Ok(())
     }
 
-    /// A program that the person keeps off the card gets no abilities.
+    /// A program that the card cannot draw gets no abilities.
     fn start(&mut self, program: u32, name: &str) -> FromPc {
-        let opened = self.permission.given() && {
-            let opened = self.renderer.open(program, name);
-            if let Err(error) = &opened {
-                warn!(name, %error, "the program draws without the card");
+        let abilities = match self.renderer.open(program, name) {
+            Ok(()) => {
+                self.open.insert(program);
+                self.renderer.abilities()
             }
-            opened.is_ok()
-        };
-        let abilities = if opened {
-            self.open.insert(program);
-            self.renderer.abilities()
-        } else {
-            Vec::new()
+            Err(error) => {
+                warn!(name, %error, "the program draws without the card");
+                Vec::new()
+            }
         };
         FromPc::Opened {
             program,

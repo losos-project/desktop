@@ -1,5 +1,3 @@
-use std::sync::mpsc::channel;
-
 use super::Confine;
 
 #[test]
@@ -12,11 +10,7 @@ fn a_home_is_closed() {
     let read = std::thread::spawn({
         let file = file.clone();
         move || {
-            let confine = Confine {
-                settings: None,
-                ..Confine::new(None)
-            };
-            confine.enforce().unwrap();
+            Confine::new(None).enforce().unwrap();
             (
                 std::fs::read(&file).is_ok(),
                 std::fs::read("/proc/self/stat").is_ok(),
@@ -30,34 +24,4 @@ fn a_home_is_closed() {
     let landlock = std::fs::read_to_string("/sys/kernel/security/lsm")
         .is_ok_and(|modules| modules.contains("landlock"));
     assert!(!(home && landlock));
-}
-
-#[test]
-fn a_first_choice_is_seen() {
-    let home = std::env::temp_dir().join(format!("losos-choice-{}", std::process::id()));
-    let settings = home.join("derisk");
-    let file = settings.join("settings.conf");
-    let (confined, is_confined) = channel();
-    let (chosen, is_chosen) = channel();
-    let read = std::thread::spawn({
-        let file = file.clone();
-        move || {
-            let confine = Confine {
-                settings: Some(settings),
-                ..Confine::new(None)
-            };
-            confine.enforce().unwrap();
-            confined.send(()).unwrap();
-            is_chosen.recv().unwrap();
-            std::fs::read_to_string(file)
-        }
-    });
-    is_confined.recv().unwrap();
-    // As derisk does, which makes its folder with the first setting.
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(&file, "graphics.off = org.derisk.windows").unwrap();
-    chosen.send(()).unwrap();
-    let read = read.join().unwrap();
-    std::fs::remove_dir_all(&home).unwrap();
-    assert_eq!(read.unwrap(), "graphics.off = org.derisk.windows");
 }

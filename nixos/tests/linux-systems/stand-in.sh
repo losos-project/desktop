@@ -22,7 +22,6 @@ case $name in
     ;;
   df) printf 'Avail\n%s\n' "$(cat "$HOME/free")" ;;
   sha256sum) cat "$HOME/sum" ;;
-  losos-draws-with-card) [ -e "$HOME/card" ] ;;
   virtiofsd | vhost-device-vsock)
     # The real one says whether it would take these options.
     "$HELPERS/$name" "$@" --help > /dev/null

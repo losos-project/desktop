@@ -15,7 +15,7 @@
   e2fsprogs,
   gawk,
   libnotify,
-  losos-draws-with-card,
+  losos-has-card,
   losos-guest-sleep,
   passt,
   puredarwin-apps,
@@ -42,7 +42,7 @@ writeShellApplication {
     e2fsprogs
     gawk
     libnotify
-    losos-draws-with-card
+    losos-has-card
     losos-guest-sleep
     # Its network, which QEMU starts by name.
     passt

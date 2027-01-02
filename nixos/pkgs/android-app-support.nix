@@ -27,7 +27,7 @@
   gnugrep,
   jq,
   libnotify,
-  losos-draws-with-card,
+  losos-has-card,
   losos-guest-sleep,
   socat,
   systemd,
@@ -107,7 +107,7 @@ let
       gnugrep
       jq
       libnotify
-      losos-draws-with-card
+      losos-has-card
       losos-guest-sleep
       socat
       systemd

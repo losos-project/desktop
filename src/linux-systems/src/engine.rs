@@ -40,7 +40,7 @@ impl Engine {
         let machine = Act::machine(self.system);
         Places::give_sound(&machine.port(Port::Sound.number()))?;
         self.list_apps();
-        if let Some(card) = Card::of(self.system) {
+        if let Some(card) = Card::here() {
             let began = Instant::now();
             let ended = self.start(Some(&card))?;
             // A driver that cannot do it says so at once.

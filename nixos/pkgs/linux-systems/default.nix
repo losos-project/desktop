@@ -14,7 +14,6 @@
   coreutils,
   curl,
   libnotify,
-  losos-draws-with-card,
   passt,
   qemu_kvm,
   systemd,
@@ -53,7 +52,6 @@ runCommand "linux-systems-${programs.version}"
           coreutils
           curl
           libnotify
-          losos-draws-with-card
           passt
           # The QEMU every machine runs in, already in the image.
           qemu_kvm

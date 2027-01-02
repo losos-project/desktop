@@ -16,7 +16,6 @@ here=$(dirname "$(realpath "$0")")
 cd "$here/../.."
 mkdir -p "$out"
 share=$HOME/.local/state/windows-app-support/card-test
-settings=${XDG_CONFIG_HOME:-$HOME/.config}/derisk/settings.conf
 
 pkgs=.#legacyPackages.x86_64-linux
 PATH=$(nix build --no-link --print-out-paths "$pkgs.app-windows^out" "$pkgs.podman^out" | sed 's|$|/bin|' | paste -sd:):$PATH
@@ -76,11 +75,4 @@ for name in direct3d11-64 direct3d12-64 opengl-64 direct3d11-32 direct3d12-32 op
   draws "$name" "Virtio-GPU Venus" "$name"
 done
 
-# Switched off in Settings > Graphics card, an app starts without it.
-if [ ! -e "$settings" ]; then
-  mkdir -p "$(dirname "$settings")"
-  echo "graphics.off = org.derisk.windows" > "$settings"
-  draws direct3d11-64 "Microsoft Basic Render Driver" switched-off
-  rm "$settings"
-fi
 exit "$failed"

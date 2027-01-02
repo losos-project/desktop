@@ -1,5 +1,5 @@
-# `macos-app-support-card`: gives macOS this PC's graphics card or takes it
-# away, as the person wants (losos-draws-with-card), and tells macOS how fast
+# `macos-app-support-card`: gives macOS this PC's graphics card, where it has one
+# (losos-has-card), and tells macOS how fast
 # the processor's clock runs where QEMU does not by itself. With `wanted`,
 # only says whether it gets the card, Y or N as dockur's GPU takes it, and
 # with `clock`, only what goes into dockur's CPU_FLAGS.
@@ -14,7 +14,7 @@
   coreutils,
   gawk,
   jq,
-  losos-draws-with-card,
+  losos-has-card,
   podman-compose,
   util-linux,
   # Whether dockur's image has Reims vGPU, as its releases after 3.12 will.
@@ -31,7 +31,7 @@ writeShellApplication {
     coreutils
     gawk
     jq
-    losos-draws-with-card
+    losos-has-card
     podman-compose
     util-linux
   ];
@@ -42,7 +42,7 @@ writeShellApplication {
     # drawn by this GPU through Vulkan. Without one, QEMU's VMware adapter,
     # drawn in software.
     gpu=N
-    if ${lib.boolToString reims} && losos-draws-with-card org.derisk.macos; then gpu=Y; fi
+    if ${lib.boolToString reims} && losos-has-card; then gpu=Y; fi
     if [ "''${1:-}" = wanted ]; then
       echo "$gpu"
       exit

@@ -1,9 +1,7 @@
 # `windows-app-support-card`: gives Windows' container what its apps need to
 # draw with the PC's card (docs/windows-graphics.md): a QEMU that shares
 # Windows' memory (windows-card/qemu.nix), and the folder with the port that
-# losos-windows-card here listens to. Whether they draw with it is asked anew
-# for each app, so the container is the same either way, and never has the
-# card itself.
+# losos-windows-card here listens to. The container never has the card itself.
 #
 # Podman cannot change the mounts of a container that is made, so a stopped
 # one is made again from its compose file, as container-close.nix does and

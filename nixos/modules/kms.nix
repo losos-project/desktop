@@ -9,8 +9,8 @@
 # can read it: derisk starts both through PAM, whose environment does not
 # inherit the display manager service's.
 #
-# This only decides which card's KMS planes the compositor commits to. What
-# draws the desktop is the processor, with Mesa's llvmpipe (docs/rendering.md).
+# The same card draws its part of the desktop, and the processor the other
+# (docs/rendering.md).
 {
   config,
   lib,
