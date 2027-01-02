@@ -52,7 +52,7 @@ impl Delivery {
     pub(super) fn of(source: Source) -> Self {
         match source {
             Source::Host => Self::Direct,
-            Source::UsbMachine => Self::Relaying,
+            Source::UsbMachine(_) => Self::Relaying,
         }
     }
 

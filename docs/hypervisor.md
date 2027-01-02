@@ -40,9 +40,10 @@ partition. The verity `/usr` and the [update model](systemd.md) stay the same.
 
 A service machine, one of `losos.serviceMachines`, is run by its systemd unit,
 `losos-service-machine-<name>` (`nixos/modules/service-machine-unit.nix`):
-sys-net, sys-files, sys-shares, sys-portal, sys-vpn, sys-usb, sys-bluetooth, the
-Tor gateway and the eID machine. A [disposable machine](peripherals.md) is an
-instance of a template unit, `losos-disposable-<kind>@<vsock address>`.
+sys-net, sys-files, sys-shares, sys-portal, sys-vpn, sys-usb, sys-usb-online,
+sys-bluetooth, the Tor gateway and the eID machine. A
+[disposable machine](peripherals.md) is an instance of a template unit,
+`losos-disposable-<kind>@<vsock address>`.
 
 - QEMU runs as a user that only this machine has, `losos-vm-<name>`, with no
   capabilities and no sight of a home. It can write only to its own `/tmp`, its
@@ -507,10 +508,10 @@ needs a network.
 ## Peripherals
 
 USB controllers, Bluetooth radios and the devices plugged into them don't
-belong to the host either. sys-usb, sys-bluetooth and a disposable machine per
-device drive them, and the host keeps the keyboard, pointer and security keys.
-The Machines app hides these machines. [Peripherals](peripherals.md) describes
-them.
+belong to the host either. sys-usb, sys-usb-online, sys-bluetooth and a
+disposable machine per device drive them, and the host keeps the keyboard,
+pointer and security keys. The Machines app hides these machines.
+[Peripherals](peripherals.md) describes them.
 
 ## Machines from an installer CD
 

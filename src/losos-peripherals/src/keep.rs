@@ -8,13 +8,21 @@
 //! disk's password at the next boot or use the desktop at all. That is
 //! decided once a boot, before any controller is passed through, from what
 //! is plugged in then, and written as the PCI functions to keep, one per
-//! line, which the passthrough unit skips with their IOMMU groups.
+//! line, which the passthrough unit skips with their IOMMU groups. Which of
+//! the others go to the USB machine that stays on is decided then too
+//! (online.rs).
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::usb::pci_functions;
+
+mod list;
+mod online;
+
+pub use list::List;
+pub use online::Online;
 
 /// Every PCI function above a mounted block device (through device-mapper,
 /// to the disks under it) and above a keyboard or pointer, under `sys`.

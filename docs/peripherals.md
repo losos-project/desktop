@@ -6,13 +6,14 @@ a way in. [Qubes OS](https://www.qubes-os.org) handles this with sys-usb, a
 machine that owns the USB controllers so dom0 never drives a USB device. LosOS
 Desktop does the same and extends it to Bluetooth and to the devices
 themselves. You never see these machines: the Machines app hides them, they
-start when a device needs them, and they stop afterwards.
+start when a device needs them, and all but [one](#the-usb-machine-that-stays-on)
+stop afterwards.
 
 ## Where each device goes
 
 | Device | Where it goes |
 | --- | --- |
-| USB controllers | sys-usb, passed through whole |
+| USB controllers | sys-usb, or sys-usb-online for those in use when the PC starts, passed through whole |
 | Bluetooth radios | sys-bluetooth, which runs BlueZ |
 | Network cards, USB Ethernet and Wi-Fi dongles | sys-net, the network machine |
 | Drives, card readers, phones and cameras' photos (PTP, MTP) | sys-files, the files machine, which hands the host their files |
@@ -65,10 +66,10 @@ before udev acts on them, and moves each device one of two ways:
   kernel goes back to using new devices at once, so a keyboard still works. If
   the kernel had more to say than the router could follow, the router claims
   every port and looks at every device again.
-- A device in sys-usb reaches its machine over USB/IP on vsock. The kernel's
-  `usbip-host` in sys-usb and `vhci-hcd` in the receiving machine each only
+- A device in sys-usb or sys-usb-online reaches its machine over USB/IP on
+  vsock. The kernel's `usbip-host` in the USB machine and `vhci-hcd` in the receiving machine each only
   need a stream socket, which vsock is. The router connects to both and copies
-  between them. A device in sys-usb that the host keeps, such as a USB
+  between them. A device there that the host keeps, such as a USB
   keyboard, reaches the host's own `vhci-hcd` the same way.
 
 Only the host connects. Each machine listens on vsock, which only the host can
@@ -76,8 +77,8 @@ reach, and drops connections that don't come from a port below 1024, which only
 the host's root can bind. A signed-in user can't ask sys-usb for someone else's
 device, and no machine can reach another.
 
-A device may have taken over sys-usb, so the router trusts nothing in its
-reports beyond where a device should go. Names are only logged, and impossible
+A device may have taken over its USB machine, so the router trusts nothing in
+its reports beyond where a device should go. Names are only logged, and impossible
 ports are dropped.
 
 `/run/losos-peripherals/devices.json` lists where every device is now.
@@ -97,13 +98,34 @@ udev's coldplug, so `losos-gaming-bind.service` writes the same list for itself
 first, from what the initrd found.
 
 On a laptop the keyboard and touchpad are usually not USB, so every USB
-controller goes to sys-usb. On a desktop with a USB keyboard, its controller
-stays with the host, and the router holds that controller's other ports.
+controller goes to a USB machine. On a desktop with a USB keyboard, its
+controller stays with the host, and the router holds that controller's other
+ports.
+
+## The USB machine that stays on
+
+sys-usb stops when nothing is plugged into it, and a stick that crashes it takes
+every device in it along until it is back. A camera, a Bluetooth radio, a headset
+or a network card shouldn't depend on either, so the controllers that have one go
+to a second machine, sys-usb-online. It is the same as sys-usb, but it starts with
+the PC and never stops, and takes 128 MB for that. If it crashes, the router
+starts it again.
+
+`losos-peripherals-keep.service` picks its controllers at every boot, after those
+the host keeps: each one with something other than a hub or a drive plugged in by
+then. It writes them to `/run/losos-passthrough/for/sys-usb-online`, which the
+passthrough unit follows. USB controllers of one IOMMU group go together. If no
+controller has such a device, sys-usb-online doesn't run, and sys-usb has them all.
+
+A controller is passed through whole, so the unit of choice is the controller, not
+the port. On a PC with a single one, a stick still shares the machine of whatever
+else is plugged in. A device plugged in later goes to the machine that has its port,
+and the next start takes it into account.
 
 ## Lazy machines
 
-None of these machines runs before a device needs it, and each returns unused
-memory (`virtio-balloon` with free page reporting).
+Apart from sys-usb-online, none of these machines runs before a device needs it,
+and each returns unused memory (`virtio-balloon` with free page reporting).
 
 - sys-usb is stopped while nothing is plugged into its controllers. The host
   owns them then, with the router holding every port. The first device plugged
@@ -251,7 +273,7 @@ the machine's program, which becomes PID 1.
 
 | Machine | PID 1 | What else is in it |
 | --- | --- | --- |
-| sys-usb | `losos-peripherals usb-machine` | USB controller drivers and `usbip-host`, and no class driver: devices are enumerated and sent on |
+| sys-usb, sys-usb-online | `losos-peripherals usb-machine` | USB controller drivers and `usbip-host`, and no class driver: devices are enumerated and sent on |
 | sys-bluetooth | `losos-peripherals bluetooth-machine` | BlueZ and its own system bus, the host's firmware read-only, and its pairings in a share of the host's `/var/lib/losos-peripherals/bluetooth` |
 | disposable | `losos-peripherals receiver` | the host's kernel modules and firmware read-only, so whatever driver the device needs loads |
 
@@ -292,8 +314,8 @@ The **Bluetooth** page in Settings runs `bluetoothctl`. On a PC, the
 arguments to the router over `/run/losos-peripherals/control`, and the router
 runs BlueZ's `bluetoothctl` in sys-bluetooth with them.
 
-- Turning Bluetooth on starts sys-bluetooth, and sys-usb too, because a
-  laptop's radio sits on its internal USB controller. The router hands over the
+- Turning Bluetooth on starts sys-bluetooth, and the USB machine with the
+  laptop's internal controller too, because its radio sits there. The router hands over the
   radio, waits for BlueZ to see it, and turns it on.
 - Turning it off stops sys-bluetooth.
 - While Bluetooth is off, the router answers the page itself: the radio, if
