@@ -59,10 +59,24 @@ fn an_app_that_opens_files_goes_through_router() {
     word.opens = [".DOC", ".rtf", ".xyz", "text/plain", "text/rtf", "a\nb/c;"]
         .map(str::to_owned)
         .to_vec();
-    let text = entry("windows", "Windows", &["x".to_owned()], &word, &types);
+    let own = ["windows-app-support".to_owned()];
+    let text = entry("windows", "Windows", &own, &word, &types);
     assert!(text.contains("Exec=losos-router in windows Word %f\n"));
     assert!(text.ends_with("MimeType=application/msword;text/rtf;text/plain;\n"));
+    let pure = ["puredarwin".to_owned()];
+    let text = entry("puredarwin", "PureDarwin", &pure, &word, &types);
+    assert!(text.contains("Exec=losos-router in puredarwin Word %f\n"));
     word.opens.clear();
-    let text = entry("windows", "Windows", &["x".to_owned()], &word, &types);
-    assert!(text.contains("Exec=x open Word\n"));
+    let text = entry("windows", "Windows", &own, &word, &types);
+    assert!(text.contains("Exec=windows-app-support open Word\n"));
+}
+
+#[test]
+fn an_app_of_a_guest_router_does_not_know_keeps_its_own_command() {
+    let mut chess = app("com.apple.Chess", "Chess");
+    chess.opens = vec!["text/plain".to_owned()];
+    let elsewhere = ["app-windows", "--server", "10.0.2.2:7180"].map(str::to_owned);
+    let text = entry("macos", "macOS", &elsewhere, &chess, &Types::default());
+    assert!(text.contains("Exec=app-windows --server 10.0.2.2:7180 open com.apple.Chess\n"));
+    assert!(text.ends_with("MimeType=\n"));
 }
