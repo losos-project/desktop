@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# The folders that hold a repository's translations, one on a line: `locales/`,
+# and in crates that are built by themselves one more.
+#
+#   tools/agent/words/folders REPOSITORY
+set -euo pipefail
+
+git -C "$1" ls-files -- 'locales/*.toml' '*/locales/*.toml' |
+  sed -E 's#(^|/)locales/.*#\1locales/#' | sort -u
