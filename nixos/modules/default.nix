@@ -96,6 +96,7 @@
     ./update-confirmed.nix
     ./update-source.nix
     ./release-key.nix
+    ./release-attestation.nix
     ./installer.nix
     ./windows-installer.nix
     ./agent.nix

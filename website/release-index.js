@@ -78,6 +78,10 @@ function index(release) {
   return `${lines.join('\n')}\n`;
 }
 
+// The hash GitHub has of each asset, by its URL (release-attestation.js).
+const digests = (release) =>
+  Object.fromEntries(release.assets.map((a) => [a.browser_download_url, a.digest]));
+
 // Each channel's newest release with an index, newest first as the API lists
 // them.
 function pick(releases) {
@@ -88,7 +92,7 @@ function pick(releases) {
     const key = `${name}/${ARCH}`;
     if (out[key]) continue;
     const text = index(release);
-    if (text) out[key] = { tag: release.tag_name, text };
+    if (text) out[key] = { tag: release.tag_name, text, digests: digests(release) };
   }
   return out;
 }
@@ -100,13 +104,18 @@ async function picked() {
   return pick(await releases(repository));
 }
 
+// GitHub's API, and what a question to it carries.
+function github() {
+  const headers = { accept: 'application/vnd.github+json' };
+  if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  return { api: process.env.GITHUB_API_URL || 'https://api.github.com', headers };
+}
+
 // Every release, newest first, a page at a time. Nightlies come several a
 // day, so a yearly release is soon hundreds of releases down the list; the
 // pages stop once every channel has its pick.
 async function releases(repository) {
-  const api = process.env.GITHUB_API_URL || 'https://api.github.com';
-  const headers = { accept: 'application/vnd.github+json' };
-  if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const { api, headers } = github();
   const all = [];
   for (let page = 1; ; page++) {
     const url = `${api}/repos/${repository}/releases?per_page=100&page=${page}`;
@@ -136,5 +145,6 @@ module.exports = () => ({
 module.exports.pick = pick;
 module.exports.index = index;
 module.exports.picked = picked;
+module.exports.github = github;
 module.exports.channel = channel;
 module.exports.CHANNELS = CHANNELS;

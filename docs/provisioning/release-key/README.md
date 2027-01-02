@@ -5,7 +5,10 @@ Every release's `SHA256SUMS` carries two signatures: the
 checks, and an Ed25519 signature by the release key. An installed system, the
 installer ISO and the Windows installer carry the release key's public half
 and refuse a release it did not sign. So whoever gets hold of one of the two
-keys still cannot make a machine install what they put on GitHub. LosOS signs
+keys still cannot make a machine install what they put on GitHub. Somebody
+with both would also need GitHub's
+[attestation](../../releases.md#what-a-pc-checks) of a release in this
+repository. LosOS signs
 its own releases the same way, with a key of its own.
 
 The public half is `nixos/keys/release-signing.pem`. An image built without

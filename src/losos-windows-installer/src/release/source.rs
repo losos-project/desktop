@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use miette::{IntoDiagnostic, Result, WrapErr, bail, miette};
 
 use super::download::download;
+use crate::attestation::Attestation;
 use crate::signature::{self, MISSING, Manifest, ReleaseKeys};
 
 /// Where the release comes from: the channel, the channel's index of its
@@ -120,9 +121,34 @@ impl Source {
     /// manifest would name a release the channel may no longer serve.
     ///
     /// # Errors
-    /// When a file cannot be fetched, or no release key signed the manifest.
+    /// When one cannot be fetched, or a signature or the attestation is missing.
     pub fn manifest(&self, cache: &Path) -> Result<Manifest> {
-        self.manifest_signed_by(cache, ReleaseKeys::built_in()?.as_ref())
+        let manifest = self.manifest_signed_by(cache, ReleaseKeys::built_in()?.as_ref())?;
+        if let Some(attestation) = Attestation::built_in()? {
+            attestation.check(&manifest.0, |address| self.attested(address, cache))?;
+        }
+        Ok(manifest)
+    }
+
+    /// What `address` says about the manifest: a file beside a release in a
+    /// directory, for a PC without a network, or a web address.
+    fn attested(&self, address: &str, cache: &Path) -> Result<Vec<u8>> {
+        let path = match self {
+            Source::Directory(dir) if dir.join(Attestation::file_name()).is_file() => {
+                dir.join(Attestation::file_name())
+            }
+            _ => {
+                fs::create_dir_all(cache).into_diagnostic()?;
+                let path = cache.join(Attestation::file_name());
+                // What an earlier try left is not gone on from.
+                let _ = fs::remove_file(&path);
+                download(address, &path)?;
+                path
+            }
+        };
+        fs::read(&path)
+            .into_diagnostic()
+            .wrap_err_with(|| path.display().to_string())
     }
 
     /// The same, refusing a manifest none of `keys` signed.

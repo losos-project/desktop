@@ -61,6 +61,12 @@ fn main() {
     .unwrap();
     writeln!(
         out,
+        "pub const ATTESTATION: Option<&[u8]> = {};",
+        file("LOSOS_ATTESTATION")
+    )
+    .unwrap();
+    writeln!(
+        out,
         "pub const LOADER: Option<&[u8]> = {};",
         file("LOSOS_LOADER")
     )

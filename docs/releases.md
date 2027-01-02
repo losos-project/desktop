@@ -105,6 +105,54 @@ Attesting is tried three times. If it still fails, the release goes out
 without build provenance, the run has a warning, and the release's notes leave
 out the first command. Releases from before January 2027 have none either.
 
+### What a PC checks
+
+Before anything is installed, an installed system, [the
+installer](installer.md) and the [Windows installer](windows-installer.md) ask
+for GitHub's attestation of the release's `SHA256SUMS`. That file names every
+other file of the release by its hash. The release is refused unless an
+attestation
+
+- was signed by the certificate GitHub uses for releases, which leads to the
+  root in `nixos/keys/attestation-root.pem`,
+- carries a time, signed by GitHub, at which that certificate was valid,
+- is about a release of this repository, by the number GitHub knows it by,
+- and names exactly this `SHA256SUMS-x86_64`.
+
+This comes after the two signatures and does not replace them. Somebody who has
+both signing keys would still have to publish the release here, where everyone
+sees it and nobody can take it back. A missing attestation stops the update
+just as a wrong one does, and the PC tries again with the next check.
+
+The attestation itself is public and not secret, so it may come from anywhere.
+A PC asks the documentation site first, at
+`updates/attestations/<SHA-256 of SHA256SUMS>.json`, and then GitHub, which
+answers 60 questions an hour from one address:
+
+```bash
+curl "https://api.github.com/repos/losos-project/desktop/attestations/sha256:$(sha256sum SHA256SUMS-x86_64 | cut -d ' ' -f 1)?predicate_type=release"
+```
+
+GitHub changes the certificates below its root about twice a year. The site's
+copy brings the current ones along, and the image has those from when it was
+built, in `nixos/keys/attestation-certificates.pem`. The weekly lockfile job
+renews that file. None of them are trusted by themselves. The root is valid
+until August 2033, and an image with its successor has to reach PCs before
+then.
+
+`losos.release.attestation` holds all of this. A fork gets no check until it
+sets `repositoryId`, which needs immutable releases turned on first:
+
+```bash
+gh api repos/OWNER/NAME --jq .id
+```
+
+A PC that updates from a proxy (`losos.update.baseUrl`) does not make this
+check, and neither does an image without the release key.
+`src/losos-attestation` is the code that checks, with a real attestation of
+GitHub's among its tests, and `nixos/tests/update-attested.nix` tries forged,
+wrong and missing ones.
+
 ## Release cadences
 
 Every release belongs to one of four cadences, and its tag says which:
@@ -357,7 +405,8 @@ sysupdate knows nothing of the
 [release key](provisioning/release-key/README.md), so the script checks that
 signature. On an image that carries the key it downloads `SHA256SUMS` and
 `SHA256SUMS.sig` first, and passes the manifest on only when the key signed
-it. Otherwise sysupdate gets an error, nothing is installed, and
+it and [GitHub attested it](#what-a-pc-checks). Otherwise sysupdate gets an
+error, nothing is installed, and
 `journalctl -u 'losos-update-source@*'` says why.
 
 If a download still fails, it leaves its slot marked partial, and sysupdate

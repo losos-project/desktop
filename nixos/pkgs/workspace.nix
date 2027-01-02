@@ -99,6 +99,7 @@ let
     "app-windows-machine"
     "app-windows-protocol"
     "losos-asking"
+    "losos-attestation"
     "losos-device-calls"
     "losos-machine-leases"
     "losos-package-kinds"

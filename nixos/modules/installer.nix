@@ -154,6 +154,7 @@ let
       inherit (cfg) version channel;
       releaseRepository = cfg.release.repository;
       inherit (cfg.update) baseUrl pubring releaseSigned;
+      releaseAttested = config.services.losos-update-source.releaseAttested;
       # Where the backend reads which assets make up the channel's files,
       # when baseUrl is losos-update-source's address (update-source.nix).
       updateIndex = config.services.losos-update-source.defaultIndex;
@@ -178,8 +179,7 @@ let
       # The key the medium's Limine and UKI are signed with, as the
       # image's are (secure-boot.nix).
       secureBoot = { inherit (cfg.secureBoot) privateKey certificate; };
-      # Run on the disk once it is installed, so a legacy BIOS PC starts it
-      # too.
+      # Run on the disk once installed, so a legacy BIOS PC starts it too.
       biosBoot = lib.getExe config.system.build.limineInstall;
     };
   };

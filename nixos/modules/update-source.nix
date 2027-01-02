@@ -16,8 +16,9 @@
 # other with curl, so a split file reaches sysupdate whole and nothing but
 # the manifest is staged on disk. The index and the assets are not trusted:
 # the script hands SHA256SUMS on only when the release key signed it
-# (release-key.nix), and sysupdate checks SHA256SUMS.gpg against the image's
-# key and every file against SHA256SUMS, as it would from any source.
+# (release-key.nix) and GitHub attested it (release-attestation.nix), and
+# sysupdate checks SHA256SUMS.gpg against the image's key and every file
+# against SHA256SUMS, as it would from any source.
 # The installer reads the same index, but fetches the files with aria2 over
 # many connections into a scratch partition on the target disk first
 # (src/losos-installer/src/stage.rs). That is not done here: aria2 writes
@@ -94,6 +95,16 @@ in
         The program that checks SHA256SUMS against its Ed25519 signature,
         `losos.update.releaseSigned`. `null` leaves it to sysupdate's GPG
         check alone.
+      '';
+    };
+
+    releaseAttested = mkOption {
+      type = types.nullOr types.package;
+      default = null;
+      description = ''
+        The program that checks GitHub's attestation of SHA256SUMS,
+        `losos.update.releaseAttested`. `null` leaves the check out. Needs
+        `releaseSigned`.
       '';
     };
 

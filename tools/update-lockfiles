@@ -19,6 +19,8 @@
 #   upstream source lists.
 # - tools/refresh-linux-image: the Ubuntu and Fedora images that LosOS
 #   downloads, to their newest release and the hash that it lists.
+# - tools/attestation-certificates.ts: the certificates GitHub signs its
+#   releases' attestations with.
 # - Then tools/nix-refresh-hashes, for losos-docs' packages and anything
 #   else whose fetch the above changed.
 #
@@ -145,6 +147,10 @@ tools/update-packages > "$work/packages"
 tools/refresh-linux-image 2>&1 | tee "$work/image" >&2 ||
   echo "warning: a list of Linux images could not be read; its pin stays" >&2
 grep -q ' -> ' "$work/image" && sed 's/^[^ ]*: /- /' "$work/image" >> "$work/packages"
+
+# What the images check GitHub's attestations with (docs/releases.md).
+bun tools/attestation-certificates.ts nixos/keys >> "$work/packages" ||
+  echo "::warning::GitHub's certificates could not be read, or their root is new; the images keep theirs" >&2
 
 tools/nix-refresh-hashes "$work/before" | tee "$work/hashes" >&2
 

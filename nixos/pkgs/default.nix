@@ -51,6 +51,7 @@ in
   # A person's folders as Flatpak apps see them (docs/flatpak-folders.md).
   losos-folders = callWithMold ./losos-folders.nix { };
   # Any package, opened in the system it is for (docs/packages.md).
+  losos-attestation-check = callWithMold ./losos-attestation-check.nix { };
   losos-packages = callWithMold ./losos-packages { };
   # Copies a person's files from their old computer (docs/moving.md).
   losos-connect = final.callPackage ./losos-connect.nix { source = sources.connect; };

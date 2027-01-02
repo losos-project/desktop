@@ -1,13 +1,18 @@
 # A release disk for the installer's VM tests, which have no network: an ISO
 # 9660 image labelled LOSOS-RELEASE holding the sysupdate files a release
 # publishes, its EFI programs and its manifest signed as push signs them, the
-# manifest by GPG and by the release key. Both of its keys are made here and
-# thrown away, so a test gives the installer `pubring` and `releaseSigned` to
-# check it against.
-{ pkgs, updateImages }:
+# manifest by GPG and by the release key, and attested as GitHub does it. The
+# keys are all made for the tests, so a test gives the installer `pubring`,
+# `releaseSigned` and `releaseAttested` to check it against.
+{
+  pkgs,
+  updateImages,
+  losos-attestation-check,
+}:
 
 let
   key = import ./secure-boot-key.nix { inherit pkgs; };
+  attestation = import ./attestation-keys.nix { inherit pkgs losos-attestation-check; };
   disk =
     pkgs.runCommand "losos-release-disk"
       {
@@ -45,6 +50,7 @@ let
         openssl pkey -in release.key -pubout -out $releaseKey
         openssl pkeyutl -sign -inkey release.key -rawin \
           -in SHA256SUMS -out "$release/SHA256SUMS.sig"
+        ${attestation.attest} SHA256SUMS > "$release/attestation.json"
         mv SHA256SUMS "$release/"
 
         xorriso -as mkisofs -iso-level 3 -rational-rock -follow-links -volid LOSOS-RELEASE \
@@ -54,4 +60,6 @@ in
 disk
 // {
   releaseSigned = pkgs.callPackage ../pkgs/losos-release-signed.nix { keys = [ disk.releaseKey ]; };
+  # The machine has no network, so only the disk's own copy is there.
+  releaseAttested = attestation.attested [ ];
 }

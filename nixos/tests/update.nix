@@ -32,6 +32,7 @@
       imports = [
         common.nixosModules.system-control
         ../modules/options.nix
+        ../modules/release-attestation.nix
         ../modules/release-key.nix
         ../modules/system-control.nix
         ../modules/adblock.nix

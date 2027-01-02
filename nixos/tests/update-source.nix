@@ -30,6 +30,8 @@ let
         {
           inherit index list;
           downloads = "https://localhost:8443/{channel}-";
+          # update-attested.nix tests that one.
+          releaseAttested = null;
           releaseSigned =
             if releaseKeys == [ ] then
               null
