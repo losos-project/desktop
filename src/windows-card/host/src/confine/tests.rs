@@ -3,6 +3,25 @@ use std::sync::mpsc::channel;
 use super::Confine;
 
 #[test]
+fn of_nvidias_devices_only_the_cards_are_open() {
+    let folder = std::env::temp_dir().join(format!("losos-nvidia-{}", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    for name in [
+        "nvidia0",
+        "nvidiactl",
+        "nvidia-modeset",
+        "nvidia-uvm",
+        "sda",
+    ] {
+        std::fs::write(folder.join(name), "").unwrap();
+    }
+    let mut open = Confine::nvidia(&folder);
+    open.sort();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(open, ["nvidia0", "nvidiactl"].map(|name| folder.join(name)));
+}
+
+#[test]
 fn a_home_is_closed() {
     let folder = std::env::temp_dir().join(format!("losos-confine-{}", std::process::id()));
     std::fs::create_dir(&folder).unwrap();

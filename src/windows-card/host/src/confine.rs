@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use landlock::{
     ABI, Access, AccessFs, CompatLevel, Compatible, PathBeneath, PathFd, Ruleset, RulesetAttr,
@@ -29,6 +29,7 @@ impl Confine {
         // One that was named by hand can be anywhere.
         read.extend(driver.map(PathBuf::from));
         let mut write: Vec<PathBuf> = ["/dev/dri", "/dev/null"].map(Into::into).into();
+        write.extend(Self::nvidia(Path::new("/dev")));
         write.extend(std::env::var_os("CACHE_DIRECTORY").map(PathBuf::from));
         let settings = Self::home("XDG_CONFIG_HOME", ".config").map(|home| home.join("derisk"));
         Self {
@@ -86,6 +87,20 @@ impl Confine {
         }
         rules.restrict_self().into_diagnostic()?;
         Ok(())
+    }
+
+    /// What NVIDIA's own driver draws through, beside the card's node: one
+    /// device for all its cards, and one for each.
+    fn nvidia(devices: &Path) -> Vec<PathBuf> {
+        let devices = std::fs::read_dir(devices).into_iter().flatten().flatten();
+        devices
+            .filter(|device| {
+                let name = device.file_name();
+                let which = name.to_str().and_then(|name| name.strip_prefix("nvidia"));
+                which.is_some_and(|which| which == "ctl" || which.parse::<u32>().is_ok())
+            })
+            .map(|device| device.path())
+            .collect()
     }
 }
 

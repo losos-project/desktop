@@ -47,7 +47,11 @@
       RestartPreventExitStatus = 3;
       SuccessExitStatus = 3;
       CacheDirectory = "losos-windows-card";
-      Environment = "MESA_SHADER_CACHE_DIR=%C/losos-windows-card";
+      # Mesa's drivers, and NVIDIA's own.
+      Environment = [
+        "MESA_SHADER_CACHE_DIR=%C/losos-windows-card"
+        "__GL_SHADER_DISK_CACHE_PATH=%C/losos-windows-card"
+      ];
       NoNewPrivileges = true;
       LockPersonality = true;
       RestrictAddressFamilies = "AF_UNIX";
