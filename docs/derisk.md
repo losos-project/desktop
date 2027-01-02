@@ -6,6 +6,8 @@ Desktop: a Wayland compositor and shell built on
 installer pages, portal backend and apps. It also runs on other distributions,
 in a window of another desktop or [as Flatpaks](flatpak-remote.md).
 
+![The desktop with two tiled windows: Files on the left and Text Editor on the right](images/tour-tiled.png)
+
 | Page | What it covers |
 | --- | --- |
 | [The command palette](command-palette.md) | Super+Space: what it finds and its prefixes |

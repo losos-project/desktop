@@ -25,6 +25,8 @@ cancels. The answer is kept in `~/.local/state/macos-app-support`, so it asks
 once. **Choose another system**, on the page while nothing runs,
 asks again. Without KVM the card offers PureDarwin only.
 
+![The macOS page of Compatibility before it is set up, with macOS 15 Sequoia as its version and the Set up button](images/compatibility-macos.png)
+
 For macOS, the unit then goes on:
 
 1. It checks that the computer has KVM. In a virtual machine, that needs

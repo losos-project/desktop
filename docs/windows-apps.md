@@ -50,6 +50,8 @@ is not installed. The image itself is named by its digest
 
 ## The first time
 
+![The Windows page of Compatibility before it is set up: how much it downloads, how long it takes, the version, and the Set up button](images/compatibility-windows.png)
+
 Windows is a page of [Compatibility](android-apps.md#the-first-time). For a
 person with no Windows yet, **Set up** there starts their user unit `windows-app-support-setup` through
 `windows-app-support`, from `nixos/pkgs/windows-app-support.nix`. The unit

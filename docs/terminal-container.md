@@ -10,6 +10,8 @@ All terminal windows share the one container. It starts with the first window,
 in about a twentieth of a second, and ends some seconds after the last program
 in it.
 
+![The terminal after "ls /" and "flatpak list --app", which lists the LosOS app](images/terminal-container.png)
+
 ## What is in it
 
 | | In the container |

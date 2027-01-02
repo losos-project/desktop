@@ -1,5 +1,7 @@
 # The command palette
 
+![The command palette with nothing typed: the built-in apps as one row, the other apps under it, and the desktop's commands](images/command-palette.png)
+
 Super+Space (or the search field in the top bar) opens one search field for
 everything. Type to search, in a single ranked list:
 

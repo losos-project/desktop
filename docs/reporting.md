@@ -37,6 +37,11 @@ your document or page, which has nothing to do with the bug.
 All three open the same report dialog. None of them appear on an image that
 does not report problems ([Where reports go](#where-reports-go)).
 
+![The card that says Calculator isn't responding, with Force Quit and Wait](images/not-responding.png)
+
+The picture is from an image that does not report problems, so its card has no
+**Report**.
+
 ## Sending one
 
 derisk runs `losos-report serve` for each report and talks to it in JSON lines

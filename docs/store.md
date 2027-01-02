@@ -17,6 +17,8 @@ The front page leads with waiting updates, then what changed in your installed
 apps, then the newest release notes of other apps across the remotes, each
 linking to its app. The categories are in the sidebar.
 
+![The Store's Productivity page: kinds of apps along the top, such as Finance and Email, and the apps below them in two columns. The sidebar lists the categories, then the other systems](images/store-category.png)
+
 Categories come from each app's AppStream data. An app goes in every main
 category it names, such as `Game` or `Office`, and in the main category each of
 its additional categories belongs under in the freedesktop menu specification,
@@ -57,6 +59,8 @@ forge such as GitHub, GitLab or Codeberg that is their releases and activity.
 Elsewhere it is their posts, on Mastodon, Bluesky or their website's feed.
 Links open in your browser. The name is plain text where there is nowhere to
 look.
+
+![AbiWord's page in the Store, with the developer's name and a mark beside it, the Install button and a picture of the app](images/store-app.png)
 
 The search starts from the app's ID read backwards: `io.github.someone.App`
 leads to `github.com/someone`, and `com.example.App` to `example.com`. It goes

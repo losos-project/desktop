@@ -14,6 +14,8 @@ fields. It never chooses a color, a font or a size in pixels, so the theme draws
 every card, and restyling derisk restyles every widget. The clock, calendar,
 battery, suggested apps, failed services and notes are widget plugins.
 
+![The overview, with the cards of widget plugins on the right: the clock, suggested apps, services, the calendar and notes](images/overview.png)
+
 The bundled plugins are in `plugins/palette/` and `plugins/widgets/`, one crate
 each, built by `derisk-plugin`'s build script
 (`rustup target add wasm32-unknown-unknown`).

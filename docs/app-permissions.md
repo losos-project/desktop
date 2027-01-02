@@ -13,6 +13,8 @@ the app starts. Its answers for the camera, the microphone and the location are
 set to Ask, Allow or Deny through `flatpak permission-set` (`$DERISK_FLATPAK`,
 else `flatpak` on `PATH`).
 
+![The Privacy page of Settings with Flatpak apps unfolded. The LosOS app is chosen, with switches for its network, sound and devices](images/app-permissions.png)
+
 An app gets everything else it asks for, such as the display, Bluetooth and
 printing. `flatpak override --user` changes those, and so it does
 [the just-in-time compiler](jit.md). **Changed by you** opens to **Reset to app

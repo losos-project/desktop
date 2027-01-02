@@ -344,6 +344,8 @@ last opened one of the machine's apps.
 
 ## On the desktop
 
+![The Machines app with two machines, boxes and danube. Both are off and labelled green](images/machines.png)
+
 With **Virtual machines › Show them** on, machines are one step away wherever the
 desktop starts things:
 
