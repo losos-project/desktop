@@ -51,7 +51,8 @@
     with subtest("each is turned off and on where it is"):
         for card in (first, second):
             host.succeed(f"nmcli device disconnect {card}")
-            assert card in cards("disconnected"), card
+            with host.nested(f"waiting until {card} is off"):
+                retry(lambda _: card in cards("disconnected"), 60)
             host.succeed(f"nmcli device connect {card}")
             wait_for_cards(2)
 

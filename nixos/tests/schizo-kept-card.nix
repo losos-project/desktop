@@ -92,11 +92,12 @@ in
             assert line in status, f"{line} is not in {status}"
         # And the same to whoever follows the unit, which needs no password.
         host.succeed(
-            "runuser -u nobody -- losos-schizo status | grep -qx tor=connecting",
+            # Read to the end: closing the pipe early fails what writes to it.
+            "runuser -u nobody -- losos-schizo status | grep -x tor=connecting",
             "runuser -u nobody -- systemctl show -P StatusText losos-schizo-progress.service"
             " | grep -qxF 'Connecting to Tor (0% complete).'",
         )
-        host.succeed("losos-schizo check | grep -qx leaves=nowhere")
+        host.succeed("losos-schizo check | grep -x leaves=nowhere")
 
     with subtest("off, everything is as it was"):
         host.succeed("losos-schizo off")

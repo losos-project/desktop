@@ -53,7 +53,8 @@ in
     def check():
         """Runs the check again, and gives its answer and what it logged."""
         since = machine.succeed("journalctl -n1 -o json | sed 's/.*__CURSOR\":\"\\([^\"]*\\).*/\\1/'").strip()
-        machine.succeed("systemctl restart losos-derisk-files")
+        # Asked more often than systemd lets a unit start by itself.
+        machine.succeed("systemctl reset-failed losos-derisk-files", "systemctl restart losos-derisk-files")
         answer = machine.execute("cat /run/losos-derisk/files")[1].strip()
         log = machine.succeed(f"journalctl -u losos-derisk-files --after-cursor='{since}' -o cat")
         print(answer, log)
