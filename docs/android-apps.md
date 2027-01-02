@@ -228,9 +228,9 @@ Three of each person's user units, from `nixos/modules/android-apps.nix`:
 | `android-app-support` | the emulator, with no window of its own |
 | `android-app-support-apps` | the app list's upkeep, while the Pixel runs |
 
-Stopping the Pixel asks the emulator to stop through its console. It then
-saves a snapshot, and the next start resumes from it in seconds instead of
-booting Android again.
+Stopping the Pixel has the emulator save a snapshot, and the next start
+resumes from it in seconds. After a crash or a power cut Android boots again,
+as an older snapshot would take the apps and data back to when it was saved.
 
 Each person's Pixel takes a console and adb port pair of its own, chosen
 from their UID. adb's server listens on a socket in the person's runtime

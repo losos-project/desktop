@@ -78,6 +78,9 @@ EOF
 # Pixel's screen goes nowhere, since each app's window comes through scrcpy
 # instead (cmd_run), and its sound to the person's PipeWire. A clean stop
 # (cmd_shutdown) saves a snapshot, which the next start resumes in seconds.
+# Only that one does: once the Pixel has run on, the snapshot would take its
+# apps and data back to when it was saved. $state/saved holds what the Pixel
+# drew with then, as the emulator resumes on nothing else.
 #
 # With a GPU it draws through it: the emulator's gfxstream renders the
 # guest's OpenGL ES and Vulkan with the host's own driver, from
@@ -117,9 +120,9 @@ cmd_emulator() {
   fi
   local -a flags
   read -ra flags <<< "${ANDROID_APP_SUPPORT_EMULATOR_FLAGS:-}"
-  if [ -e "$state/frozen" ]; then flags+=(-no-snapshot-load); fi # restart_frozen
+  if [ "$(cat "$state/saved" 2> /dev/null)" != "$gpu" ]; then flags+=(-no-snapshot-load); fi
   if [ -e "$new" ]; then flags+=(-wipe-data); fi
-  rm -f "$state/frozen" "$state/booted"
+  rm -f "$state/saved" "$state/frozen" "$state/booted" "$state/resumed"
   echo "android-app-support: drawing with -gpu $gpu"
   echo "$gpu" > "$state/gpu"
   # The emulator takes a directory as an SDK only when it has
@@ -157,10 +160,21 @@ cmd_gpu() {
 }
 
 # Saves the Pixel and stops it, or kills it when it froze (restart_frozen).
+# The emulator saves nothing by itself as it stops when it has no window, so
+# it is asked to first. Its answer is OK, or KO and the reason. systemd runs
+# this after a crash too, and then names no main process.
 cmd_shutdown() {
   if [ -e "$state/frozen" ]; then
     systemctl --user kill --kill-whom=main --signal=KILL android-app-support.service
     return
+  fi
+  if [ -n "${MAINPID:-}" ] && [ -e "$state/booted" ] && [ ! -e "$new" ]; then
+    local answer
+    answer=$(adb -s "$serial" emu avd snapshot save default_boot 2>&1 | tr -d '\r') || true
+    case $answer in
+      OK*) cp "$state/gpu" "$state/saved" ;;
+      *) say "android-app-support: the Pixel was not saved and starts from nothing next time: $answer" ;;
+    esac
   fi
   adb -s "$serial" emu kill > /dev/null 2>&1 || true
 }

@@ -53,9 +53,11 @@
       serviceConfig = {
         Type = "exec";
         ExecStart = "${lib.getExe pkgs.android-app-support} emulator";
-        # The emulator saves its snapshot on a clean stop through its
-        # console, and has a minute for it before systemd kills it.
+        # It has the emulator save a snapshot through its console, and has a
+        # minute for that before systemd kills it. After a save the emulator
+        # ends with this signal, seen without KVM.
         ExecStop = "${lib.getExe pkgs.android-app-support} shutdown";
+        SuccessExitStatus = "SIGUSR1 138";
         TimeoutStopSec = 60;
         KillMode = "mixed";
       };
