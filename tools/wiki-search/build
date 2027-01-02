@@ -1,0 +1,27 @@
+#!/usr/bin/env bun
+// Makes the function's zip, as Neon takes it: `tools/wiki-search/build OUT.zip`.
+// docs/wiki.md says how it is deployed.
+import { $ } from "bun";
+
+const [out] = Bun.argv.slice(2);
+if (!out) throw new Error("usage: tools/wiki-search/build OUT.zip");
+const work = (await $`mktemp -d`.text()).trim();
+try {
+  await Bun.build({
+    entrypoints: [`${import.meta.dir}/function/index.ts`],
+    outdir: work,
+    naming: "index.mjs",
+    target: "node",
+    minify: true,
+    plugins: [
+      {
+        name: "markup",
+        setup: (build) =>
+          void build.onResolve({ filter: /^react\/jsx-(dev-)?runtime$/ }, () => ({ path: `${import.meta.dir}/function/markup.ts` })),
+      },
+    ],
+  });
+  await $`rm -f ${out} && zip -qj ${out} ${work}/index.mjs`;
+} finally {
+  await $`rm -r ${work}`;
+}

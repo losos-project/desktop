@@ -120,7 +120,7 @@ module.exports = {
     {
       type: 'category',
       label: 'History and gaps',
-      items: ['from-the-pm-tree', 'not-done', 'nixos', 'app-trial', 'ci-agents', 'translations', 'design-review'],
+      items: ['from-the-pm-tree', 'not-done', 'nixos', 'app-trial', 'ci-agents', 'translations', 'design-review', 'wiki'],
     },
   ],
 };

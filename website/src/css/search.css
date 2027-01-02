@@ -1,0 +1,118 @@
+/* The search, drawn as derisk draws its own: the card, the field and the rows
+   of derisk-gpui-shell's palette/, at the sizes of a PC without a touchscreen,
+   and larger where a finger presses. The icons are Papirus's
+   (papirus-icon-theme, GPL-3.0-or-later), which the desktop uses. */
+:root {
+  --icon-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath style='fill:currentColor' d='M 6.5 1 A 5.5 5.5 0 0 0 1 6.5 A 5.5 5.5 0 0 0 6.5 12 A 5.5 5.5 0 0 0 9.6172 11.031 L 13.279 14.693 A 1 1 0 0 0 14 15 A 1 1 0 0 0 15 14 A 1 1 0 0 0 14.697 13.283 L 11.027 9.6133 A 5.5 5.5 0 0 0 12 6.5 A 5.5 5.5 0 0 0 6.5 1 z M 6.5 3 A 3.5 3.5 0 0 1 10 6.5 A 3.5 3.5 0 0 1 6.5 10 A 3.5 3.5 0 0 1 3 6.5 A 3.5 3.5 0 0 1 6.5 3 z'/%3E%3C/svg%3E");
+  --icon-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' version='1.1'%3E%3Cpath style='fill:currentColor' d='M 2,9 H 10 L 6.5,12.5 8,14 14,8 8,2 6.5,3.5 10,7 H 2 Z'/%3E%3C/svg%3E");
+  --icon-page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' version='1.1'%3E%3Cpath style='opacity:0.2' d='m 4,1.5 c -0.554,0 -1,0.446 -1,1 v 18 c 0,0.554 0.446,1 1,1 h 14 c 0.554,0 1,-0.446 1,-1 V 7.5 L 13.5,7 13,1.5 Z'/%3E%3Cpath style='fill:%23e4e4e4' d='M 4,1 C 3.446,1 3,1.446 3,2 v 18 c 0,0.554 0.446,1 1,1 h 14 c 0.554,0 1,-0.446 1,-1 V 7 L 13.5,6.5 13,1 Z'/%3E%3Cpath style='opacity:0.2;fill:%23ffffff' d='M 4,1 C 3.446,1 3,1.446 3,2 v 0.5 c 0,-0.554 0.446,-1 1,-1 h 9 V 1 Z'/%3E%3Cpath style='opacity:0.2' d='m 13,1.5 v 5 c 0,0.5525 0.448,1 1,1 h 5 z'/%3E%3Cpath style='fill:%23fafafa' d='m 13,1 v 5 c 0,0.5525 0.448,1 1,1 h 5 z'/%3E%3Cpath style='fill:%23d74c4c' d='m 6,11 c -0.545,0 -1,0.5 -1,1 v 6 c 0,0.5 0.455,1 1,1 h 10 c 0.545,0 1,-0.5 1,-1 v -6 c 0,-0.5 -0.455,-1 -1,-1 z m 0,1 h 10 v 6 H 6 Z m 1,1 v 4 h 1 v -2.2 l 1,1.6 1,-1.6 V 17 h 1 V 13 H 10 L 9,14.6 8,13 Z m 6,0 v 2 h -1 l 1,2 h 1 l 1,-2 h -1 v -2 z'/%3E%3C/svg%3E");
+  --icon-section: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' version='1'%3E%3Crect style='opacity:0.2' width='20' height='12' x='1' y='8.5' rx='1' ry='1'/%3E%3Cpath style='fill:%234877b1' d='M 1,16 C 1,16.554 1.446,17 2,17 H 20 C 20.554,17 21,16.554 21,16 V 5 C 21,4.446 20.554,4 20,4 H 11 C 9.5,4 9,2 7.5,2 H 2 C 1.446,2 1,2.446 1,3'/%3E%3Crect style='opacity:0.2' width='20' height='12' x='1' y='7.5' rx='1' ry='1'/%3E%3Crect style='fill:%23e4e4e4' width='16' height='8' x='3' y='6' rx='1' ry='1'/%3E%3Crect style='fill:%235294e2' width='20' height='12' x='1' y='8' rx='1' ry='1'/%3E%3Cpath style='opacity:0.1;fill:%23ffffff' d='M 2,2 C 1.446,2 1,2.446 1,3 V 3.5 C 1,2.946 1.446,2.5 2,2.5 H 7.5 C 9,2.5 9.5,4.5 11,4.5 H 20 C 20.554,4.5 21,4.946 21,5.5 V 5 C 21,4.446 20.554,4 20,4 H 11 C 9.5,4 9,2 7.5,2 Z'/%3E%3C/svg%3E");
+  --found-row: 32px;
+  --found-text: 14px;
+}
+
+@media (pointer: coarse) {
+  :root { --found-row: 44px; --found-text: 15px; }
+}
+
+/* The button in the top bar. */
+.search-button {
+  border-radius: var(--radius-control);
+  color: var(--ifm-navbar-link-color);
+  display: flex;
+  padding: 7px;
+}
+
+.search-button:hover { background: var(--hover); color: var(--ifm-navbar-link-hover-color); }
+.search-button::before { background: currentcolor; content: ''; height: 16px; mask: var(--icon-search); width: 16px; }
+.navbar__items:has(> div > .search-button) > div { padding: 0; position: static; }
+
+/* The card over the page, which grows out of that button. */
+.palette-dialog {
+  background: none;
+  border: 0;
+  margin: max(14vh, 60px) auto 0;
+  max-height: none;
+  max-width: none;
+  padding: 0;
+  width: clamp(240px, 100vw - 32px, 580px);
+}
+
+.palette-dialog::backdrop { background: var(--overlay); }
+.palette-dialog .palette { box-shadow: 0 12px 40px var(--overlay); max-height: calc(86vh - 16px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .palette-dialog { animation: palette-grows 300ms cubic-bezier(0.22, 1, 0.36, 1); transform-origin: calc(var(--from-x) - 50vw + 50%) calc(var(--from-y) - max(14vh, 60px)); }
+  .palette-dialog::backdrop { animation: palette-shows 300ms; }
+}
+
+@keyframes palette-grows { from { opacity: 0; transform: scale(0.06); } }
+@keyframes palette-shows { from { opacity: 0; } }
+
+.palette {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--foreground);
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+  padding: 7px;
+}
+
+.palette-field {
+  background: none;
+  border: 2px solid var(--primary);
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: inherit;
+  flex: none;
+  font: inherit;
+  font-size: 18px;
+  height: 30px;
+  margin: -3px;
+  outline: none;
+  padding: 0 3px;
+  width: calc(100% + 6px);
+}
+
+.palette-field::placeholder { color: inherit; font-size: 13px; opacity: 0.6; transform: translateY(-2px); }
+.palette-list { margin-top: 12px; max-height: calc(9 * var(--found-row) + 40px); overflow-y: auto; }
+.palette-list p { margin: 0; padding: 6px 4px; }
+.palette-keys { display: flex; flex: none; font-size: 11px; gap: 10px; padding: 7px 1px 1px; }
+
+/* One thing found: its icon, its name and what it says. */
+.found-heading { font-size: 11px; height: 18px; line-height: 18px; }
+
+.found-row {
+  align-items: center;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  height: var(--found-row);
+  list-style: none;
+  margin-bottom: 3px;
+  padding-right: 8px;
+}
+
+.found-row::-webkit-details-marker { display: none; }
+.found-row:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); color: inherit; text-decoration: none; }
+.found-row[aria-selected='true'] { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.found-row:focus-visible { outline-offset: -2px; }
+.found-fold > a { margin-left: 24px; }
+.found-icon { background: center / 20px no-repeat; flex: none; height: 20px; margin-right: 2px; width: 36px; }
+.found-icon--page { background-image: var(--icon-page); }
+.found-icon--section { background-image: var(--icon-section); }
+.found-title { flex: none; font-size: var(--found-text); max-width: 60%; }
+.found-detail { flex: 1; margin-left: 9px; min-width: 0; }
+.found-title, .found-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found-arrow { background: currentcolor; flex: none; height: 14px; mask: var(--icon-arrow) center / contain; transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); width: 14px; }
+.found-fold[open] .found-arrow { transform: rotate(90deg); }
+
+/* The search on its own page, and the answer in it without JavaScript, which
+   is a page of its own in a frame that is there once something is typed. */
+.search-page { margin: 32px auto; max-width: 580px; padding: 0 16px; width: 100%; }
+.palette-frame { border: 0; border-bottom: 1px solid var(--border); color-scheme: dark; display: none; height: calc(7 * var(--found-row)); margin-top: 12px; }
+form:has(.palette-field:not(:placeholder-shown)) + .palette-frame { display: block; }
+.found-frame { background: var(--muted); font-size: 12.5px; }

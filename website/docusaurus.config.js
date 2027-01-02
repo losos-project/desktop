@@ -8,9 +8,12 @@
 // renamed repository publishes to its own Pages site unchanged. Without them,
 // as in `bun run start`, it serves at the root of localhost.
 
+const fs = require('node:fs');
 const path = require('node:path');
 const demo = require('./demo.js');
 const prismTheme = require('./prism-theme.js');
+
+const search = fs.readFileSync(path.join(__dirname, 'search-address.txt'), 'utf8').trim();
 
 const repository =
   process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY
@@ -69,8 +72,10 @@ module.exports = {
 
   // Read by the landing page, which leaves out what the offline copy has no
   // use for, and shows the count of the service images ping, if one is named.
+  // `search` is where the search page's form goes without JavaScript.
   customFields: {
     offline: Boolean(process.env.DOCS_OFFLINE),
+    search: process.env.DOCS_OFFLINE ? undefined : search,
     ping: process.env.DOCS_OFFLINE ? undefined : process.env.LOSOS_PING_URL,
   },
 
@@ -79,6 +84,8 @@ module.exports = {
     // index, so a page added to sidebars.js shows up there with nothing else
     // to change.
     require('./landing-data.js'),
+    // What the search looks through (search-index.js).
+    require('./search-index.js'),
     // Each channel's newest release, as the index losos-update-source reads
     // (release-index.js says why it is here).
     require('./release-index.js'),
@@ -111,7 +118,7 @@ module.exports = {
         },
         blog: false,
         theme: {
-          customCss: ['tokens', 'infima', 'shell', 'sidebar', 'page', 'checklist', 'callouts', 'lander-page'].map((name) =>
+          customCss: ['tokens', 'infima', 'shell', 'sidebar', 'page', 'checklist', 'callouts', 'search', 'lander-page'].map((name) =>
             require.resolve(`./src/css/${name}.css`),
           ),
         },
@@ -127,6 +134,8 @@ module.exports = {
         title: 'LosOS Desktop',
         logo: { alt: '', src: 'img/logo.png', width: 24, height: 24 },
         items: [
+          // Drawn by src/theme/SearchBar.js.
+          { type: 'search', position: 'left' },
           ...(demo.built ? [{ to: '/try', label: 'Try it', position: 'right' }] : []),
           ...(repository
             ? [
