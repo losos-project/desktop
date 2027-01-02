@@ -72,6 +72,7 @@
     ./no-jit.nix
     ./flathub-seed.nix
     ./image.nix
+    ./glibc-fixes.nix
     ./release-artifacts.nix
     ./uki-files.nix
     ./disk.nix

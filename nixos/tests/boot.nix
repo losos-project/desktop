@@ -176,6 +176,7 @@ in
             jit = [a for a in report if a["AppstreamId"]["data"].endswith("BpfJitHarden")][0]
             assert jit["Flags"]["data"] & 1, jit
       ''
+      (import ./boot/glibc.nix { inherit nodes; })
       (import ./boot/firmware.nix { inherit nodes; })
     ];
 }
