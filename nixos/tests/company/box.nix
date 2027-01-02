@@ -44,6 +44,15 @@ let
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Forwarded-Host $host;
   '';
+  # A location that opens `answer` for those who are signed in.
+  signedIn = answer: {
+    extraConfig = "auth_request /internal/authz;";
+    tryFiles = "/nothing ${answer}";
+  };
+  json = text: ''
+    default_type application/json;
+    return 200 '${text}';
+  '';
 in
 {
   environment.systemPackages = [ pkgs.curl ];
@@ -138,23 +147,19 @@ in
         '';
       };
       locations."= /internal/authz".extraConfig = authz;
-      locations."= /api/edge".extraConfig = ''
-        auth_request /internal/authz;
-        default_type application/json;
-        return 200 '${edge}';
-      '';
-      locations."= /api/devices/directory".extraConfig = ''
-        auth_request /internal/authz;
-        default_type application/json;
-        return 200 '{"token":"${directoryToken}","computer":{"id":"0123abcd","device":"desktop"}}';
-      '';
+      # `return` answers before `auth_request` has asked, so each answer is
+      # in a location of its own, which try_files opens afterwards.
+      locations."= /api/edge" = signedIn "@edge";
+      locations."@edge".extraConfig = json edge;
+      locations."= /api/devices/directory" = signedIn "@joined";
+      locations."@joined".extraConfig =
+        json ''{"token":"${directoryToken}","computer":{"id":"0123abcd","device":"desktop"}}'';
       locations."/api/directory/jobs/".proxyPass = "http://127.0.0.1:8099";
       locations."= /api/directory/people".extraConfig = ''
         if ($http_authorization != "Bearer ${directoryToken}") {
           return 401;
         }
-        default_type application/json;
-        return 200 '${people.directory}';
+        ${json people.directory}
       '';
     };
   };
