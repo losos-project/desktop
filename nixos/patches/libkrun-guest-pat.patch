@@ -1,0 +1,45 @@
+--- a/src/vmm/src/builder.rs
++++ b/src/vmm/src/builder.rs
+@@ -632,6 +632,11 @@
+         vm_resources.nested_enabled,
+     )?;
+ 
++    #[cfg(all(target_arch = "x86_64", feature = "gpu", not(feature = "tee")))]
++    if vm_resources.gpu_virgl_flags.is_some() {
++        vm.honor_guest_pat();
++    }
++
+     #[cfg(feature = "tee")]
+     let (_kvm, vm) = {
+         let kvm = KvmContext::new()
+--- a/src/vmm/src/linux/vstate.rs
++++ b/src/vmm/src/linux/vstate.rs
+@@ -541,6 +541,28 @@
+         })
+     }
+ 
++    /// Has the guest say how its memory is cached. On Intel's processors KVM
++    /// makes all of it cached, so the card would not see what the guest wrote
++    /// to memory that both have. A kernel or a processor that cannot do
++    /// otherwise, or already does, has no such quirk to turn off.
++    #[cfg(all(target_arch = "x86_64", not(feature = "tee")))]
++    pub fn honor_guest_pat(&self) {
++        const KVM_X86_QUIRK_IGNORE_GUEST_PAT: u64 = 1 << 9;
++        let capability = kvm_bindings::KVM_CAP_DISABLE_QUIRKS2;
++        let quirks = self.fd.check_extension_raw(capability.into());
++        if quirks as u64 & KVM_X86_QUIRK_IGNORE_GUEST_PAT == 0 {
++            return;
++        }
++        let mut cap = kvm_bindings::kvm_enable_cap {
++            cap: capability,
++            ..Default::default()
++        };
++        cap.args[0] = KVM_X86_QUIRK_IGNORE_GUEST_PAT;
++        if let Err(error) = self.fd.enable_cap(&cap) {
++            log::warn!("the guest's memory stays cached: {error}");
++        }
++    }
++
+     #[cfg(feature = "amd-sev")]
+     pub fn new(kvm: &Kvm, tee_config: &TeeConfig) -> Result<Self> {
+         //create fd for interacting with kvm-vm specific functions

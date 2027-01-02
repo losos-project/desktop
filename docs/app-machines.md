@@ -150,11 +150,12 @@ the machine. Finished windows come back as pixels, through waypipe like any
 other window's.
 
 The launcher picks the card the screen is on, or else the first it can use
-(`src/losos-app-machine/src/card.rs`). It knows AMD's, Intel's and nouveau's
-drivers. With NVIDIA's own driver, on a card without 3D, or when the only
-card belongs to the [gaming machine](gaming-machine.md), the app's machine has
-none and the app draws on the processor. `VK_DRIVER_FILES` in the
-launcher's environment names another Vulkan driver.
+(`src/losos-app-machine/src/card.rs`). It knows AMD's, Intel's, nouveau's and
+[NVIDIA's own](drivers.md#one-nvidia-card-for-the-desktop-and-the-machines)
+drivers. On a card without 3D, or when the only card belongs to the
+[gaming machine](gaming-machine.md), the app's machine has none and the app
+draws on the processor. `VK_DRIVER_FILES` in the launcher's environment names
+another Vulkan driver.
 
 A card is one more way out of a machine. What an app sends reaches Mesa's
 driver in the container and the kernel's driver on the host, and both have had
@@ -163,7 +164,9 @@ reaches the same two. So this is what the card adds, and no more:
 
 - The container has the card's render node, which can draw but can neither
   see nor change what is on the screen, and of `/sys` only what a driver reads
-  to know the card. Podman puts the computer's control groups in there too,
+  to know the card. NVIDIA's own driver draws through two more devices,
+  `/dev/nvidiactl` and the card's `/dev/nvidia0`, which are there for it alone.
+  CUDA's and the one that sets the screen stay out. Podman puts the computer's control groups in there too,
   and they are hidden. The other rules for [an app that breaks
   out](#if-an-app-breaks-out) stay as they are.
 - `virglrenderer` is built and started for Vulkan alone. Its OpenGL, its

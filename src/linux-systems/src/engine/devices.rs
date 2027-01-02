@@ -29,10 +29,12 @@ impl<'a> Devices<'a> {
     pub fn arguments(&self) -> Vec<String> {
         let memory = Self::memory(&fs::read_to_string("/proc/meminfo").unwrap_or_default());
         let processors = Self::processors(thread::available_parallelism().map_or(1, NonZero::get));
-        // Without KVM it is emulated, slowly.
+        // Without KVM it is emulated, slowly. With it, the machine says how
+        // the memory it shares with the card is cached. An Intel processor
+        // would else cache all of it, and the card would draw old data.
         let kvm = File::options().read(true).write(true).open("/dev/kvm");
         let processor = if kvm.is_ok() {
-            ["kvm", "host"]
+            ["kvm,honor-guest-pat=auto", "host"]
         } else {
             ["tcg", "max"]
         };

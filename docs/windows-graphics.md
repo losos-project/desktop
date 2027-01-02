@@ -82,9 +82,10 @@ These still draw on the processor:
 `nixos/modules/windows-card.nix` has the user unit `losos-windows-card`, which
 waits for Windows and ends with it.
 
-The unit does nothing on a PC whose card is not AMD's or Intel's or run by
-nouveau. NVIDIA's own driver is left out, as it is for
-[Flatpak apps](app-machines.md#the-graphics-card).
+The unit does nothing on a PC without a card that
+[Flatpak apps' machines](app-machines.md#the-graphics-card) could use. NVIDIA's
+own driver is one of those it takes, and no NVIDIA card has tried it yet. If
+the card refuses Windows' memory, the app draws on the processor.
 
 `nixos/pkgs/windows-app-support-card.nix` gives Windows' container two mounts:
 the folder with the port, and a `qemu-system-x86_64` that starts the container's

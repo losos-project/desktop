@@ -1,40 +1,14 @@
 //! The computer's graphics card, for an app that asks for it.
 
+mod driver;
+
 use std::ffi::OsString;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use miette::{Context, IntoDiagnostic, Result};
 
-/// The kernel's drivers whose cards a machine can draw on. NVIDIA's own
-/// cannot pass a machine what it draws, and a card without 3D has nothing
-/// to give.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Driver {
-    Amd,
-    Intel,
-    Nouveau,
-}
-
-impl Driver {
-    fn named(name: &str) -> Option<Self> {
-        match name {
-            "amdgpu" => Some(Self::Amd),
-            "i915" | "xe" => Some(Self::Intel),
-            "nouveau" => Some(Self::Nouveau),
-            _ => None,
-        }
-    }
-
-    /// What Mesa calls its Vulkan drivers for these cards.
-    const fn files(self) -> &'static [&'static str] {
-        match self {
-            Self::Amd => &["radeon_icd.x86_64.json"],
-            Self::Intel => &["intel_icd.x86_64.json", "intel_hasvk_icd.x86_64.json"],
-            Self::Nouveau => &["nouveau_icd.x86_64.json"],
-        }
-    }
-}
+use driver::Driver;
 
 /// How virglrenderer passes on what a machine draws, as it numbers it.
 #[derive(Clone, Copy)]
@@ -67,11 +41,13 @@ impl Passing {
 
 /// Where the computer keeps what is needed to draw on a card.
 #[derive(Clone, Copy, Debug)]
-pub struct Places<'a> {
+struct Places<'a> {
     /// The kernel's list of cards.
-    pub cards: &'a Path,
+    cards: &'a Path,
     /// The Vulkan drivers' descriptions.
-    pub drivers: &'a Path,
+    drivers: &'a Path,
+    /// What NVIDIA's own driver says of its cards.
+    nvidia: &'a Path,
 }
 
 /// A card, through its render node: programs draw on that, and neither see
@@ -82,6 +58,8 @@ pub struct Card {
     folder: PathBuf,
     /// Vulkan's description of its driver, as `VK_DRIVER_FILES` has it.
     pub drivers: OsString,
+    /// What else its driver opens, beside the render node.
+    beside: Vec<PathBuf>,
 }
 
 impl Card {
@@ -95,6 +73,7 @@ impl Card {
         let places = Places {
             cards: Path::new("/sys/class/drm"),
             drivers: Path::new("/run/opengl-driver/share/vulkan/icd.d"),
+            nvidia: Path::new("/proc/driver/nvidia/gpus"),
         };
         Self::among(places, std::env::var_os("VK_DRIVER_FILES").as_ref())
     }
@@ -111,18 +90,26 @@ impl Card {
             (screen.is_ok_and(|yes| yes.trim() != "1"), folder.clone())
         });
         cards.into_iter().find_map(|folder| {
+            let driver = Driver::of(&folder);
             let drivers = chosen
                 .cloned()
-                .or_else(|| Self::drivers(&folder, places.drivers))?;
-            Some(Self { folder, drivers })
+                .or_else(|| Self::drivers(driver?, places.drivers))?;
+            let beside = driver.map_or_else(
+                || Some(Vec::new()),
+                |driver| driver.nodes(&folder, places.nvidia),
+            )?;
+            Some(Self {
+                folder,
+                drivers,
+                beside,
+            })
         })
     }
 
     /// In the Nix store, which the machine's container has. The folder they
     /// are linked from it has not.
-    fn drivers(card: &Path, folder: &Path) -> Option<OsString> {
-        let driver = card.join("device/driver").read_link().ok()?;
-        let files: Vec<_> = Driver::named(&Self::name(&driver))?
+    fn drivers(driver: Driver, folder: &Path) -> Option<OsString> {
+        let files: Vec<_> = driver
             .files()
             .iter()
             .filter_map(|file| folder.join(file).canonicalize().ok())
@@ -145,14 +132,17 @@ impl Card {
     /// The options of `podman run` that give it to a machine, whose `/sys`
     /// `described` is. `GUEST` tells the machine that it has one.
     pub(crate) fn options(&self, described: &Path) -> Vec<String> {
-        vec![
+        let mut options = vec![
             format!("--device={}", self.node().display()),
             format!("--volume={}:/sys:ro", described.display()),
             format!("--annotation=krun.gpu_flags={}", Passing::flags()),
             // virglrenderer's, which draws for the machine on the host.
             format!("--env=VK_DRIVER_FILES={}", self.drivers.to_string_lossy()),
             format!("--env={}=1", Self::GUEST),
-        ]
+        ];
+        let beside = self.beside.iter();
+        options.extend(beside.map(|node| format!("--device={}", node.display())));
+        options
     }
 
     /// Writes what a driver reads of the card in `/sys` into `folder`, which
@@ -172,6 +162,7 @@ impl Card {
         std::fs::create_dir_all(folder.join("fs/cgroup"))?;
         for file in [
             "uevent",
+            "class",
             "vendor",
             "device",
             "subsystem_vendor",
@@ -188,6 +179,14 @@ impl Card {
                 Path::new("../../bus").join(Self::name(&bus)),
                 device.join("subsystem"),
             )?;
+            // NVIDIA's looks for its card in the list of its bus.
+            if let Some(place) = Driver::place(&self.folder)
+                && !self.beside.is_empty()
+            {
+                let listed = folder.join("bus").join(Self::name(&bus)).join("devices");
+                std::fs::create_dir_all(&listed)?;
+                symlink("../../../devices/card", listed.join(place))?;
+            }
         }
         let node = folder.join("dev/char").join(number.trim());
         std::fs::create_dir_all(&node)?;

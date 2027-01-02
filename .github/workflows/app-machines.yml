@@ -23,7 +23,7 @@ on:
       - nixos/patches/crun-app-machines.patch
       - nixos/patches/crun-render-server.patch
       - nixos/patches/libkrun-*.patch
-      - nixos/patches/virglrenderer-app-machines.patch
+      - nixos/patches/virglrenderer-*.patch
       - tools/app-machine-test/**
       - flake.lock
       - .github/workflows/app-machines.yml

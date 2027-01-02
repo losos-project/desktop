@@ -1,0 +1,18 @@
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -256,6 +256,15 @@
+       }
+ 
+       prev_of_res_info->pNext = (const struct VkBaseInStructure *)&local_import_info;
++
++      /* NVIDIA's driver (seen with 615.78) gives new memory instead of the
++       * imported one when it is also to be exported. Nothing exports it here:
++       * the guest already has the resource that it is.
++       */
++      VkBaseInStructure *prev_of_export_info = vkr_find_prev_struct(
++         alloc_info, VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO);
++      if (prev_of_export_info)
++         prev_of_export_info->pNext = prev_of_export_info->pNext->pNext;
+    }
+ 
+    VkExportMemoryAllocateInfo *export_info =

@@ -150,6 +150,71 @@ tick that landed just before a vblank used to find the flip still pending,
 and that frame was dropped. The cost of the third buffer is up to one frame
 of latency while the GPU keeps ahead.
 
+## One NVIDIA card for the desktop and the machines
+
+The desktop, apps on the host and any number of machines draw on one NVIDIA
+card at the same time. The card stays with the host. A machine has a virtual
+card (virtio-gpu), and Mesa in the machine sends Vulkan commands through it
+(Venus). On the host, virglrenderer runs them with NVIDIA's own driver, each
+machine as one more program that uses the card. Mesa lists NVIDIA's driver as
+working for this [from version 570.86 on][venus], and the image has a newer
+one.
+
+| Machine | How it draws on the card |
+| --- | --- |
+| [Downloaded files' apps](app-machines.md#the-graphics-card) | Venus, in libkrun |
+| [Linux systems](linux-apps.md) | Venus, in QEMU |
+| [Windows](windows-graphics.md) | Venus, through a program of ours in Windows |
+| [Android](android-apps.md) | the emulator's own gfxstream, with the host's driver |
+
+NVIDIA's driver needs three things that AMD's and Intel's do not:
+
+- **Its own device files.** It draws through `/dev/nvidiactl` and
+  `/dev/nvidia0`, not through the render node alone
+  (`src/losos-app-machine/src/card/driver.rs`).
+- **Memory that is not always cached.** On an Intel processor KVM makes all of
+  a machine's memory cached, and a card that is not Intel's then reads old
+  data. Linux 6.16 and later can leave that to the machine. QEMU has it as
+  `honor-guest-pat=auto`, and `nixos/patches/libkrun-guest-pat.patch` adds it
+  to libkrun.
+- **Memory that is only imported.** When a machine's memory is both imported
+  and to be exported, NVIDIA's driver [gives new memory instead][vmlab], and
+  the picture is black.
+  `nixos/patches/virglrenderer-import-only.patch` asks for the import alone.
+
+### The other ways to share it
+
+| Way | Shares one card | On NVIDIA |
+| --- | --- | --- |
+| Venus | yes | NVIDIA's own driver from 570.86 on, and nouveau with Mesa's NVK |
+| virtio-gpu native context | yes | not there: virglrenderer has it for AMD, Intel, Qualcomm, Arm and Apple |
+| NVIDIA vGPU | yes | [data centre and workstation cards only][vgpu], no GeForce, and [a paid licence][licence] |
+| Passing the whole card on | no | any card, as the [gaming machine](gaming-machine.md) does |
+
+Native context would be faster, because the machine would then run the card's
+own driver. Nobody has written it for NVIDIA's driver or for nouveau.
+
+Venus carries Vulkan, and OpenGL through Mesa's zink. It does not carry CUDA.
+Programs that compute with Vulkan, such as llama.cpp, can use the card in a
+machine. CUDA programs run on the host, or in a machine that has the whole
+card.
+
+[venus]: https://docs.mesa3d.org/drivers/venus.html
+[vmlab]: https://github.com/VMLabDev/vmlab/issues/171
+[vgpu]: https://docs.nvidia.com/vgpu/gpus-supported-by-vgpu.html
+[licence]: https://docs.nvidia.com/vgpu/support/packaging-pricing-licensing-guide/overview-guide
+
+### Trying it on an NVIDIA card
+
+1. Install Firefox from the [Store](store.md), and download any PDF.
+2. In Files, select the PDF, press **Open with** and choose Firefox. The file
+   is a download, so this Firefox runs in a machine.
+3. Type `about:support` in its address bar, and look for **Description** under
+   **Graphics**.
+
+`Virtio-GPU Venus` with the card's name is the card. `llvmpipe` is the
+processor.
+
 ## What is not tested
 
 > [!NOTE]
@@ -159,6 +224,6 @@ of latency while the GPU keeps ahead.
 > for an RTX 4090's ID; then it hands `losos-hardware` a report with that card
 > and checks nouveau is blacklisted, NVIDIA's module is loaded and, finding no
 > GPU, refuses, and the fallback loads nouveau. A real card accepting the
-> module, the compositor on it, suspend, VA-API and
+> module, the compositor on it, machines drawing on it, suspend, VA-API and
 > hardened_malloc under NVIDIA's libraries are untested ([What is not
 > done](not-done.md)).

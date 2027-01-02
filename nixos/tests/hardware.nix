@@ -84,6 +84,8 @@
         machine.succeed("test -e /run/opengl-driver/lib/gbm/nvidia-drm_gbm.so")
         machine.succeed("test -e /run/opengl-driver/share/glvnd/egl_vendor.d/10_nvidia.json")
         machine.succeed("ls /etc/egl/egl_external_platform.d/ | grep -q gbm")
+        # What an app's machine and Windows draw with (losos-app-machine's Card).
+        machine.succeed("test -e /run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json")
 
     with subtest("a supported card goes to the open module, and to nouveau when that refuses it"):
         report = {

@@ -63,8 +63,9 @@ in
     # Suspend through the kernel's own notifiers (open module,
     # 595 and later) instead of nvidia-sleep.sh units around
     # systemd-suspend.service, keeping video memory across them in a file in
-    # the tmpfs below.
-    options nvidia NVreg_UseKernelSuspendNotifiers=1 NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=${vramDir}
+    # the tmpfs below. The rules below make the device files: NVIDIA's
+    # libraries would else try to put right the owner they see in a container.
+    options nvidia NVreg_ModifyDeviceFiles=0 NVreg_UseKernelSuspendNotifiers=1 NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=${vramDir}
   '';
 
   # Where the driver saves video memory over a suspend: the session's
