@@ -29,13 +29,20 @@ if [ -f pulled/SHA256SUMS.sig ]; then
   mv pulled/SHA256SUMS.sig assets/SHA256SUMS-x86_64.sig
   key_check=" \`SHA256SUMS-x86_64.sig\` signs it with the [release key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/nixos/keys) as well: \`openssl pkeyutl -verify -pubin -inkey release-signing.pem -rawin -in SHA256SUMS-x86_64 -sigfile SHA256SUMS-x86_64.sig\`."
 fi
+# What ci.yml's `push` said about these files, when it could.
+made_by=""
+digest=$(sha256sum assets/SHA256SUMS-x86_64 | cut -d " " -f 1)
+if gh api "repos/$GITHUB_REPOSITORY/attestations/sha256:$digest?predicate_type=provenance" > /dev/null; then
+  made_by=" \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\` says which commit and workflow made a file."
+else
+  echo "::warning::No attestation of ours was found for $TAG, so its notes name none."
+fi
 mv -t assets pulled/*
-limit=$((2 * 1024 * 1024 * 1024))
 for file in assets/*; do
-  if [ "$(stat -c %s "$file")" -ge "$limit" ]; then
-    split --bytes=2000MiB --numeric-suffixes --suffix-length=2 "$file" "$file.part-"
+  tools/release-split "$file"
+  parts=("$file".part-*)
+  if [ "${#parts[@]}" -gt 0 ]; then
     rm "$file"
-    parts=("$file".part-*)
     echo "Split $(basename "$file") into ${#parts[@]} parts."
   fi
 done
@@ -81,7 +88,7 @@ The files are for x86_64 PCs, version \`$VERSION\`.
 - **Update images:** the UKI (\`.efi\`) and the two halves of \`/usr\` (\`_usr-*.raw.xz\`) are what systemd-sysupdate installs. Systems installed from this release follow the $LOSOS_CHANNEL releases, until another cadence is picked in Settings, System, and $fetched; these are the same files, pinned to this version.
 - **Disk image:** \`*_x86_64.raw.xz\`. Unpack it and write it to a disk, or convert it for a VM with \`qemu-img convert -O qcow2\`.
 - **Files of 2 GiB or more** are split into \`.part-00\`, \`.part-01\` and on, because GitHub rejects larger assets. \`cat <file>.part-* > <file>\` joins one.
-- **Checking:** \`SHA256SUMS-x86_64\` lists the files and \`SHA256SUMS-x86_64.gpg\` signs it with the [update signing key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/nixos/keys/update-signing.asc). \`gpg --verify SHA256SUMS-x86_64.gpg SHA256SUMS-x86_64\`, then \`sha256sum --check --ignore-missing SHA256SUMS-x86_64\`.$key_check
+- **Checking:** \`SHA256SUMS-x86_64\` lists the files and \`SHA256SUMS-x86_64.gpg\` signs it with the [update signing key]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/nixos/keys/update-signing.asc). \`gpg --verify SHA256SUMS-x86_64.gpg SHA256SUMS-x86_64\`, then \`sha256sum --check --ignore-missing SHA256SUMS-x86_64\`.$key_check$made_by
 NOTES
 } > notes.md
 # gh creates the release as a draft, uploads every asset and only

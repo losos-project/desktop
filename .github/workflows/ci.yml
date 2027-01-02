@@ -791,8 +791,11 @@ jobs:
     # Compressing the disk image takes about 25 minutes, and the download and
     # the uploads take as long.
     timeout-minutes: 120
+    # attestations and id-token are for what it says about the files it signed.
     permissions:
+      attestations: write
       contents: read
+      id-token: write
       packages: write
     steps:
       # First: it empties a folder that is not a checkout yet, and with it
@@ -805,7 +808,10 @@ jobs:
             tools/again
             tools/ci-setup
             tools/release-keys
+            tools/release-split
+            tools/release-subjects
             tools/secure-boot
+            .github/actions/attest
       - name: Set up the container
         run: tools/ci-setup oras jq gnupg openssl diffutils nodejs-slim sbsigntool xorriso mtools
       # `again <command>` runs the command up to four times.
@@ -1051,6 +1057,17 @@ jobs:
             echo "- Installer live: \`$(cat refs/installer-live-ref.txt)\`" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # In the job that signed the files, so that it covers them as they are
+      # released. None of this holds a release back.
+      - name: List what to attest
+        continue-on-error: true
+        run: tools/release-subjects built/release > "$RUNNER_TEMP/subjects.txt"
+      - name: Attest the release's files
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: ./.github/actions/attest
+        with: { checksums: "${{ env.CI_TEMP }}/subjects.txt" }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-refs
@@ -1075,27 +1092,8 @@ jobs:
         with: { persist-credentials: false }
       - name: Set up the container
         run: tools/ci-setup gnupg openssl diffutils
-      # push signs with the key UPDATE_SIGNING_FPR names, and the images
-      # trust nixos/keys/update-signing.asc. push does not check it out, so the
-      # two are compared here, where a pull request that changes one without
-      # the other fails before a release is signed with a key nothing
-      # trusts. While a replacement is under way (docs/binary-cache.md), the
-      # next key is in update-signing-next.asc and the current one still
-      # signs.
       - name: Check the update signing key
-        run: |
-          fpr=$(sed -n 's/^ *UPDATE_SIGNING_FPR: "\([0-9A-F]*\)".*/\1/p' .github/workflows/ci.yml)
-          trusted=$(gpg --batch --show-keys --with-colons nixos/keys/update-signing.asc \
-            | awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }')
-          if [ -z "$fpr" ] || ! printf '%s\n' "$trusted" | grep -qx "$fpr"; then
-            echo "::error::UPDATE_SIGNING_FPR is ${fpr:-unset}, but nixos/keys/update-signing.asc holds ${trusted:-no key}."
-            exit 1
-          fi
-          if [ -f nixos/keys/update-signing-next.asc ]; then
-            next=$(gpg --batch --show-keys --with-colons nixos/keys/update-signing-next.asc \
-              | awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }')
-            echo "::notice::Replacing the update key: releases carry $next beside $fpr, which still signs them."
-          fi
+        run: tools/update-keys .github/workflows/ci.yml nixos/keys
 
       - name: Check the release key
         run: tools/release-keys nixos/keys
