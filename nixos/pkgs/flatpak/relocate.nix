@@ -5,8 +5,9 @@
 # so every store path in every file, a program's string table included, is
 # rewritten in place. Interpreters, RUNPATHs, wrapper scripts and compiled-in
 # paths then all lead to the copy, and nothing of the runtime's own is
-# replaced: each program keeps the libc and libraries it was built with.
-{ pkgs }:
+# replaced: each program keeps the libc and libraries it was built with. Only
+# a store path that `inPlace` has too is taken from there (glibc-fixed.nix).
+{ pkgs, inPlace }:
 
 {
   relocate =
@@ -28,7 +29,9 @@
         store=$out/store
         mkdir -p $store
         while read -r path; do
-          cp -a "$path" $store/
+          fixed=${inPlace}/$(basename "$path")
+          [ -e "$fixed" ] || fixed=$path
+          cp -a "$fixed" $store/
         done < $closure/store-paths
         chmod -R u+w $store
 

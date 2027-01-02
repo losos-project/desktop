@@ -1,6 +1,6 @@
 # glibc with the fixes that nixpkgs has in `staging` and not yet in its
 # release channel, for an image to hold in place of nixpkgs' own
-# (docs/building.md, "glibc fixes before nixpkgs").
+# (losos-project/desktop's docs/building.md, "glibc fixes before nixpkgs").
 #
 # A new glibc in nixpkgs rebuilds every package, so its fixes wait weeks.
 # Here only glibc is built, and it takes the store paths of the one it
