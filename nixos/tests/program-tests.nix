@@ -53,6 +53,11 @@ in
     src = self;
     lososRules = common.packages.${system}.cargo-losos-rules;
   };
+  # What a setuid program is not told by whoever starts it.
+  setuid-environment = import ./setuid-environment.nix {
+    inherit pkgs;
+    inherit (self.nixosConfigurations.losos-desktop-x86_64) config;
+  };
   # A change to one Rust program rebuilds that program alone.
   workspace-source = import ./workspace-source.nix {
     inherit pkgs;
