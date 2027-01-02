@@ -50,6 +50,17 @@
               host.succeed(f"rm -rf /tmp/check{n} && mkdir /tmp/check{n} && mcopy -s -n -i {sticks}/stick{n}.img '::*' /tmp/check{n}/")
           host.succeed("sed -e 's|STICK1/|/tmp/check1/|' -e 's|STICK2/|/tmp/check2/|' /tmp/sums-alice | sha256sum -c")
 
+  with step("a drive is closed when the files machine is stopped"):
+      plug(1)
+      host.wait_until_succeeds("mountpoint -q /run/media/alice/STICK1", timeout=600)
+      host.succeed("su alice -c 'echo kept > /run/media/alice/STICK1/kept'")
+      host.succeed("systemctl stop losos-service-machine-sys-files.service")
+      # It turned itself off, and the drive isn't marked as still in use.
+      host.fail("journalctl -b -u losos-service-machine-sys-files.service --grep='has not shut down'")
+      host.fail(f"fsck.vfat -n {sticks}/stick1.img | grep -i 'not properly unmounted'")
+      host.succeed(f"mtype -i {sticks}/stick1.img ::kept | grep -qx kept")
+      host.succeed("systemctl start losos-service-machine-sys-files.service")
+
   with step("the files machine powers off once nothing is plugged in"):
       host.wait_until_fails("systemctl is-active losos-service-machine-sys-files.service", timeout=300)
       # By itself, not for a fault.

@@ -82,6 +82,7 @@ in
     losos.busyboxGuests.${name} = {
       init = "${lib.getExe pkgs.losos-filesd} init";
       hostKernelTree = true;
+      hearsPowerButton = true;
       packages = [
         pkgs.losos-filesd
         pkgs.losos-vm-call
