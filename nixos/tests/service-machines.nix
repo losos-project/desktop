@@ -90,6 +90,7 @@
     };
 
   testScript = lib.concatStringsSep "\n" [
+    (import ./service-machines/reached.nix)
     ''
       import time
 
@@ -127,6 +128,10 @@
           host.succeed("dig +short @10.139.0.1 web.lan | grep -q 192.168.1")
           host.succeed("losos-adblock update || true")
           host.wait_until_succeeds("test \"$(dig +short @10.139.0.1 ads.example)\" = 0.0.0.0", timeout=120)
+
+      with step("the network reaches the host where LosOS Connect waits, and nowhere else"):
+          card = host.succeed("ip -4 route show table 100 | grep -o 'src 192[0-9.]*' | head -n1 | cut -d' ' -f2").strip()
+          reaches_only_moving(lan, card)
 
       with step("many connections and downloads at once"):
           want = lan.succeed("cat /srv/big.sha256").strip()

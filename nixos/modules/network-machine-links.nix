@@ -23,7 +23,9 @@ let
     up
     wan
     share
+    reached
     ;
+  ports = lib.concatMapStringsSep ", " toString reached.ports;
 in
 {
   config = lib.mkIf config.losos.machines.network.enable {
@@ -119,16 +121,25 @@ in
       };
     };
 
+    networking.firewall.interfaces.${up.bridge}.allowedTCPPorts = reached.ports;
+
     # The machine's traffic out through the host's cards, behind the host's
     # address there, and nothing of the host's own: only the machine's link
-    # is let through, and only out.
+    # is let through, and only out. In comes what the networks may reach of the
+    # host's, by way of the machine like everything else.
     networking.nftables.tables.losos-network = {
       family = "ip";
       content = ''
         chain forward {
           type filter hook forward priority filter; policy accept;
           iifname "${wan.bridge}" oifname { "${up.bridge}", "virbr*", "vnet*" } drop
-          oifname "${wan.bridge}" ct state != { established, related } drop
+          oifname "${wan.bridge}" ct state != { established, related } ct status & dnat == 0 drop
+        }
+        chain prerouting {
+          type nat hook prerouting priority dstnat;
+          iifname "losos-*" accept
+          iifname { "lo", "virbr*", "vnet*", "podman*" } accept
+          fib daddr type local ip saddr { ${lib.concatStringsSep ", " reached.from} } tcp dport { ${ports} } dnat to ${wan.machine}
         }
         chain postrouting {
           type nat hook postrouting priority srcnat;

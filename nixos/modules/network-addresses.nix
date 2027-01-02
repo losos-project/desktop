@@ -62,6 +62,18 @@
     mac = "52:54:00:4c:1e:05";
     address = "10.139.0.3";
   };
+  # The host's ports that the networks can reach, by the network machine's
+  # address there: where LosOS Connect waits for a person's new computer
+  # (docs/moving.md). Only from the addresses that networks use in private.
+  reached = {
+    ports = [ 1765 ];
+    from = [
+      "10.0.0.0/8"
+      "172.16.0.0/12"
+      "192.168.0.0/16"
+      "169.254.0.0/16"
+    ];
+  };
   # The network machine's name, and the directory the host shares with it.
   name = "sys-net";
   share = "/run/losos-net";
