@@ -3,7 +3,7 @@
 # and its sandbox gets the files it is told to open.
 id=org.losos.Danube
 
-if [ -z "$(flatpak list --app --columns=application | grep -xF "$id")" ]; then
+if ! flatpak info "$id" > /dev/null 2>&1; then
   say="It is downloaded once this computer has an internet connection."
   echo "Danube is not installed yet. $say" >&2
   notify-send --icon=web-browser -- "Danube is not installed yet" "$say" || true

@@ -6,8 +6,8 @@
 
 let
   flatpak = pkgs.writeShellScriptBin "flatpak" ''
-    if [ "$1" = list ]; then
-      [ ! -e installed ] || echo org.losos.Danube
+    if [ "$1" = info ]; then
+      [ -e installed ]
     else
       printf '%s\n' "$*" > told
     fi

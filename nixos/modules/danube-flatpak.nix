@@ -17,7 +17,6 @@ let
     runtimeInputs = [
       config.services.flatpak.package
       pkgs.coreutils
-      pkgs.gnugrep
       pkgs.libnotify
     ];
     text = builtins.readFile ./danube.sh;
