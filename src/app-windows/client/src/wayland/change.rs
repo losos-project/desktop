@@ -1,6 +1,6 @@
 //! What the guest changes of a window that is open here, up to closing it.
 
-use app_windows_protocol::{Button, Message, WindowInfo};
+use app_windows_protocol::{Button, Message, WindowInfo, WindowKind};
 
 use super::shown::{rounded, Role};
 use super::App;
@@ -16,6 +16,13 @@ impl App {
         if let Role::Toplevel(window) = &shown.role {
             if old.title != info.title {
                 window.set_title(info.title.clone());
+            }
+            // A game or a film took the guest's whole screen, or gave it back.
+            match (old.kind, info.kind) {
+                (WindowKind::Fullscreen, WindowKind::Fullscreen) => {}
+                (_, WindowKind::Fullscreen) => window.set_fullscreen(None),
+                (WindowKind::Fullscreen, _) => window.unset_fullscreen(),
+                _ => {}
             }
             let resized =
                 (old.width - info.width).abs() > 0.5 || (old.height - info.height).abs() > 0.5;

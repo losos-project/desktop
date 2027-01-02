@@ -55,7 +55,7 @@ impl Guest for Windows {
             .windows
             .locked()
             .values()
-            .find(|w| w.info.app == id && w.info.kind == protocol::WindowKind::Normal)
+            .find(|w| w.info.app == id && w.info.kind.is_window())
             .map(|w| w.info.window);
         match running {
             Some(window) => Panes::raise(window),

@@ -22,6 +22,30 @@ only because there was no room. Windows you made float yourself stay on top.
 When you close or minimize a window, the keyboard goes to the window you used
 before it.
 
+## Fullscreen
+
+F11 gives the window in use its whole monitor, and F11 again puts it back where
+it was. The top bar and the dock go away meanwhile. It works in every app, also
+in those of Windows, macOS, Android and the other systems, and in the viewer of
+a whole machine. The desktop takes the key, so a browser does not switch twice. The
+button in the window's menu, "make firefox fullscreen" in the palette and
+Super+Down, which leaves it, do the same. Settings, Shortcuts has another key for
+it.
+
+An app may ask for it too, as a video player or a game does. A game that covers the
+whole screen of Windows or macOS covers this one.
+
+- Its dialogs and windows that you made float show over it.
+- Another tile or snapped window that you pick puts the fullscreen window away
+  until you pick that again.
+- Windows it covers are told that nobody sees them (`suspended`), and stop
+  drawing. One that a call shares goes on.
+- The window of an untrusted machine keeps its colour around it, so that it cannot
+  draw a desktop that passes for yours. It can only ask for your attention while
+  another window has the keyboard.
+
+After three seconds [background work waits](focus-mode.md#a-fullscreen-window).
+
 ## Machines in the palette
 
 By default (`machines.show = false`) the machines are hidden: the palette offers

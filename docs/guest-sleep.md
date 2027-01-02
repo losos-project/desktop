@@ -5,6 +5,10 @@
 systems](apple-systems.md) take gigabytes of memory each. One that nobody has
 used for five minutes gives that back. Opening one of its apps wakes it.
 
+While a game or a fullscreen window has [focus](focus-mode.md), one minute is enough
+for a system that is back in seconds. Android and macOS, which are stopped rather
+than frozen, keep their five.
+
 ## What counts as used
 
 A system stays awake while one of these is true:

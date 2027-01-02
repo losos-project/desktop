@@ -113,7 +113,7 @@ and `losos-system` itself.
 | `losos-machine-windows@` | passes a machine's window on as the person whose desktop shows it |
 | `losos-agent-machine-tools@` | passes a request of an Agent's machine on as the person whose machine it is |
 | `losos-login-bridge*` | make and lock company accounts |
-| `losos-focus@` | freezes the system's background work |
+| `losos-focus@`, `losos-fullscreen@` | freezes the system's background work |
 | `ollama-way-out` | carries the model server's downloads out of the network it is alone in |
 | `losos-security` | reads the firmware's and kernel's settings, with no capabilities |
 | `losos-admin-call-*` | run `losos-vpn`, `losos-edge`, `losos-adblock` and `losos-account` for an administrator |

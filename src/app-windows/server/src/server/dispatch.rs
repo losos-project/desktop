@@ -62,13 +62,15 @@ pub(super) fn input(hub: &Arc<Hub>, session: &Arc<Session>, held: &mut Held, mes
                         input::key(1, true, 0, None, false);
                         input::key(1, false, 0, None, false);
                     }
-                    protocol::WindowKind::Normal => ax::close(w.pid, window),
+                    protocol::WindowKind::Normal | protocol::WindowKind::Fullscreen => {
+                        ax::close(w.pid, window);
+                    }
                 }
             }
         }
         Message::Focus(WindowRef { window }) => {
             if let Some(w) = hub.window(window) {
-                if w.info.kind == protocol::WindowKind::Normal {
+                if w.info.kind.is_window() {
                     *hub.focused.lock().unwrap() = Some(window);
                     ax::raise(w.pid, window);
                     // Reading every menu takes a moment; the connection
@@ -106,7 +108,7 @@ pub(super) fn input(hub: &Arc<Hub>, session: &Arc<Session>, held: &mut Held, mes
 /// since: on macOS's one screen windows overlap that the host shows side
 /// by side, and a click goes to whatever is on top where it lands.
 fn raise_if_needed(hub: &Hub, window: &Tracked) {
-    if window.info.kind != protocol::WindowKind::Normal {
+    if !window.info.kind.is_window() {
         return;
     }
     let mut focused = hub.focused.lock().unwrap();

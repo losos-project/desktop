@@ -148,6 +148,12 @@ but never larger than macOS draws it, so its text stays sharp and the size
 of the desktop's own. A click on a bar lands on the window's nearest
 edge.
 
+A guest's window that covers the guest's whole screen, as a game's or a film's
+does, asks this desktop for [fullscreen](derisk-windows.md#fullscreen). Its size is
+left alone then, and its picture is made larger to fill the screen. F11 is the
+desktop's key and does not reach the guest. It makes any guest window
+fullscreen here, and asks its size of the guest as a tile does.
+
 Under derisk, a new window that would tile at a size other than its own
 opens floating instead, and its tile's size is asked of macOS. The server
 moves the window to the top left of macOS's screen first, so macOS does not

@@ -3,6 +3,7 @@
 //! does so for ever. `wake` wakes one, or all. `using` wakes one and becomes
 //! a command, for as long as which it stays awake.
 
+mod focus;
 mod load;
 mod rest;
 mod running;

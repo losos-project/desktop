@@ -1,6 +1,6 @@
 //! What the desktop decides of a window: its size, and that it is to close.
 
-use app_windows_protocol::{Message, Resize, WindowRef};
+use app_windows_protocol::{Message, Resize, WindowKind, WindowRef};
 use smithay_client_toolkit::{
     reexports::client::{Connection, QueueHandle},
     shell::{
@@ -73,6 +73,11 @@ impl WindowHandler for App {
                     // floating window may differ from, so it grows to the
                     // tile's size as the guest does and has no bars meanwhile.
                     shown.size = rounded(shown.info.width, shown.info.height);
+                } else if shown.info.kind == WindowKind::Fullscreen {
+                    // As large as the guest's screen already, and drawn here
+                    // as large as this one: another size would leave part of
+                    // it off the guest's screen.
+                    shown.asked = None;
                 } else if shown.asked != Some(size) {
                     shown.asked = Some(size);
                     let (width, height) = (f64::from(size.0), f64::from(size.1));

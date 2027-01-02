@@ -44,6 +44,7 @@ pub(super) fn current(
     // Each popup belongs over the frontmost normal window of its app
     // behind it, which is the one it opened from.
     let mut current = Current::new();
+    let screen = Listed::screen();
     for (i, w) in listed.iter().enumerate() {
         let Some(kind) = kind_for_layer(w.layer) else {
             continue;
@@ -63,7 +64,7 @@ pub(super) fn current(
             continue;
         }
         let parent = match kind {
-            WindowKind::Normal => None,
+            WindowKind::Normal | WindowKind::Fullscreen => None,
             WindowKind::Popup => {
                 let behind = listed[i + 1..].iter().find(|o| {
                     o.pid == w.pid
@@ -88,6 +89,7 @@ pub(super) fn current(
             (WindowKind::Popup, None) => (WindowKind::Normal, None),
             (WindowKind::Normal, _) => match sheet_of(w, &listed[i + 1..]) {
                 Some(id) => (WindowKind::Popup, Some(id)),
+                None if w.fills(screen) => (WindowKind::Fullscreen, None),
                 None => (WindowKind::Normal, None),
             },
             other => other,

@@ -1,7 +1,10 @@
 //! What the window server lists on the screen, and how fine its pixels are.
 
 use macos_calls::core_graphics::ListedWindow;
-use objc2_core_graphics::{CGDisplayCopyDisplayMode, CGDisplayMode, CGMainDisplayID};
+use objc2_core_foundation::CGRect;
+use objc2_core_graphics::{
+    CGDisplayBounds, CGDisplayCopyDisplayMode, CGDisplayMode, CGMainDisplayID,
+};
 
 /// One window as the window server lists it.
 pub(super) struct Listed {
@@ -28,6 +31,24 @@ impl From<ListedWindow> for Listed {
             height: size.height,
             title: window.title().to_owned(),
         }
+    }
+}
+
+impl Listed {
+    /// Where the main display is among all of them, in points.
+    pub(super) fn screen() -> CGRect {
+        CGDisplayBounds(CGMainDisplayID())
+    }
+
+    /// Whether it covers all of `screen` and no more, which macOS gives only
+    /// to a window in full screen.
+    pub(super) fn fills(&self, screen: CGRect) -> bool {
+        let here = [self.x, self.y, self.width, self.height];
+        let (origin, size) = (screen.origin, screen.size);
+        let whole = [origin.x, origin.y, size.width, size.height];
+        here.iter()
+            .zip(whole)
+            .all(|(here, whole)| (here - whole).abs() < 1.0)
     }
 }
 

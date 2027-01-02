@@ -65,7 +65,13 @@ impl Scanner {
             if !w.is_normal_candidate() || !w.big_enough() {
                 return None;
             }
-            (WindowKind::Normal, None)
+            let desktop = listed.iter().find(|o| o.is_desktop());
+            let kind = if desktop.is_some_and(|desktop| w.fills(desktop)) {
+                WindowKind::Fullscreen
+            } else {
+                WindowKind::Normal
+            };
+            (kind, None)
         };
         Some(WindowInfo {
             window: w.id,

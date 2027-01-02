@@ -73,6 +73,8 @@ in
       };
       serviceConfig = {
         Type = "oneshot";
+        # Waits while focus mode is on (focus.nix).
+        Slice = "losos-background.slice";
         # Without an answer it is tried again the next day, and is no reason
         # to go back to the older image (boot.nix counts failed units).
         ExecStart = "-${lib.getExe pkgs.losos-notch}";

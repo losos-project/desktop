@@ -1,6 +1,6 @@
 //! A guest window as it is shown here, and where its picture goes in it.
 
-use app_windows_protocol::WindowInfo;
+use app_windows_protocol::{WindowInfo, WindowKind};
 use num_traits::ToPrimitive;
 use smithay_client_toolkit::{
     reexports::{
@@ -95,7 +95,12 @@ impl Shown {
     pub(super) fn fit(&self) -> (f64, f64, f64) {
         let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
         let (gw, gh) = (self.info.width.max(1.0), self.info.height.max(1.0));
-        let scale = (w / gw).min(h / gh).clamp(f64::MIN_POSITIVE, 1.0);
+        // What covers the guest's screen covers this one, whichever is larger.
+        let most = match self.info.kind {
+            WindowKind::Fullscreen => f64::INFINITY,
+            WindowKind::Normal | WindowKind::Popup => 1.0,
+        };
+        let scale = (w / gw).min(h / gh).clamp(f64::MIN_POSITIVE, most);
         (scale, (w - gw * scale) / 2.0, (h - gh * scale) / 2.0)
     }
 }
