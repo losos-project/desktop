@@ -2,6 +2,12 @@ import type { GitHub, Published } from "./github.ts";
 import type { Manifests } from "./manifest.ts";
 import type { Release } from "./release.ts";
 
+enum Retry {
+  Times = 3,
+  /** Between two tries. */
+  Wait = 5_000,
+}
+
 /** Brings the list up to GitHub's releases, whoever published them. */
 export class Publisher {
   constructor(
@@ -9,6 +15,7 @@ export class Publisher {
     private readonly manifests: Manifests,
     private readonly list: string,
     private readonly channels: readonly string[],
+    private readonly wait: number = Retry.Wait,
   ) {}
 
   /** The signed releases the list does not have, oldest first. */
@@ -30,7 +37,7 @@ export class Publisher {
     const refused: string[] = [];
     for (const release of releases) {
       const headers = { authorization, "content-type": "application/json" };
-      const response = await fetch(this.list, { method: "POST", headers, body: JSON.stringify(release) });
+      const response = await this.ask(this.list, { method: "POST", headers, body: JSON.stringify(release) });
       if (response.ok) console.log(`${release.tag} is on the list.`);
       else refused.push(`${release.tag}: ${response.status} ${(await response.text()).trim()}`);
     }
@@ -41,11 +48,21 @@ export class Publisher {
   private async listed(): Promise<Set<string>> {
     const tags = new Set<string>();
     for (const channel of this.channels) {
-      const response = await fetch(new URL(channel, this.list));
+      const response = await this.ask(new URL(channel, this.list));
       if (!response.ok) throw new Error(`release-list: the list's ${channel} releases: ${response.status}`);
       for (const { tag } of (await response.json()) as Release[]) tags.add(tag);
     }
     return tags;
+  }
+
+  // Neon starts the function when it is asked, and now and then that fails. A
+  // release sent twice is added once, so asking again is safe.
+  private async ask(address: string | URL, request?: RequestInit): Promise<Response> {
+    for (let left = Retry.Times; ; left--) {
+      const response = await fetch(address, request);
+      if (response.status < 500 || left === 0) return response;
+      await Bun.sleep(this.wait);
+    }
   }
 
   // Releases from before the release key have no signature, and no version here.
