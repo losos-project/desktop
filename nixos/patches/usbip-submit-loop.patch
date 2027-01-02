@@ -1,0 +1,20 @@
+Count a request's transfers without reading the request again. The last
+transfer may end, and the sending thread free the request, before the loop that
+started it looks at how many there are.
+
+The change is Sam Edwards's, "usb: usbip: fix use-after-free race", 11 August
+2023, sent to linux-usb and not in Linux 7.4; syzbot found the fault again in
+July 2026: https://syzkaller.appspot.com/bug?extid=06fa667a0931a3430026
+--- a/drivers/usb/usbip/stub_rx.c
++++ b/drivers/usb/usbip/stub_rx.c
+@@ -605,8 +605,8 @@
+ 	if (usbip_recv_iso(ud, priv->urbs[0]) < 0)
+ 		return;
+ 
+-	/* urb is now ready to submit */
+-	for (i = 0; i < priv->num_urbs; i++) {
++	/* urb is now ready to submit; stub_tx may free priv after the last one */
++	for (i = 0; i < num_urbs; i++) {
+ 		if (!is_tweaked) {
+ 			ret = usb_submit_urb(priv->urbs[i], GFP_KERNEL);
+ 
