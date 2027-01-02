@@ -132,6 +132,8 @@ in
     };
     systemd.services."losos-files-disc@" = lib.recursiveUpdate unit {
       description = "A disc in the files machine";
+      # One that was refused would stay listed as failed until a restart.
+      unitConfig.CollectMode = "inactive-or-failed";
       serviceConfig = {
         ExecStart = "${files} hold-disc";
         ExecStopPost = "${files} release-disc";
