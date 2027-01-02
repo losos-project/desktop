@@ -157,13 +157,13 @@ working part.
   - A printer's scanner goes to its machine, and nothing there scans. A printer
     with no Gutenprint or CUPS driver that speaks neither IPP over USB,
     PostScript nor PCL gets no queue.
-  - A keyboard or mouse on a port sys-usb holds reaches the host over USB/IP,
+  - A keyboard or mouse on a port a USB machine holds reaches the host over USB/IP,
     so the host parses its HID descriptors. Qubes's input proxy, which passes
     only key and pointer events, is not done.
   - A Bluetooth radio on UART or SDIO, as in some tablets, stays on the
     host, and Settings doesn't see it.
-  - All of it has run only in VMs: the router, sys-usb and a receiving machine
-    nested in QEMU, and controller passthrough through QEMU's emulated IOMMU
+  - All of it has run only in VMs: the router, the USB machines and a receiving
+    machine nested in QEMU, and controller passthrough through QEMU's emulated IOMMU
     (`nixos/tests/peripherals.nix`). None of it has met real USB controllers or
     a real Bluetooth radio.
 

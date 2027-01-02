@@ -18,20 +18,32 @@ pub struct Machine {
     pub unit: String,
 }
 
-/// The USB machine, and the PCI functions it is given.
+/// A USB machine, and the PCI functions it is given.
 #[derive(Clone, Debug, Deserialize)]
 pub struct UsbMachine {
     #[serde(flatten)]
     pub machine: Machine,
     /// The file where the passthrough unit lists them, one address a line.
     pub devices: PathBuf,
+    /// Whether it runs for as long as the PC does, once it has any.
+    #[serde(default)]
+    stays: bool,
+}
+
+impl UsbMachine {
+    /// Whether it is never stopped for having nothing plugged into it.
+    #[must_use]
+    pub fn stays(&self) -> bool {
+        self.stays
+    }
 }
 
 /// What the NixOS configuration tells the router (nixos/modules/peripherals-router.nix).
 #[derive(Clone, Debug, Deserialize)]
 pub struct Config {
-    /// The USB machine, when this computer has one.
-    pub usb: Option<UsbMachine>,
+    /// The USB machines, where this computer has any.
+    #[serde(default)]
+    pub usb: Vec<UsbMachine>,
     pub network: Machine,
     pub bluetooth: Machine,
     pub storage: Machine,
