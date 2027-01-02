@@ -1,9 +1,10 @@
 //! `losos-portal agent`, in the portal machine: the derisk session's agent
 //! socket as derisk's portal there expects it, at
-//! `$XDG_RUNTIME_DIR/derisk/agent.sock`, answering the one request it
-//! makes, a screenshot. The relay takes the picture from the person's
-//! session on the host, and it is kept here for the portal to frame and
-//! save. Nothing else the session's socket can do is reachable from here.
+//! `$XDG_RUNTIME_DIR/derisk/agent.sock`, answering the two requests it
+//! makes. A question goes to the person's session on the host
+//! ([`crate::asking`]). A screenshot the relay takes from there, and it is
+//! kept here for the portal to frame and save. Nothing else the session's
+//! socket can do is reachable from here.
 
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
@@ -16,7 +17,9 @@ use std::thread;
 use miette::{Context, IntoDiagnostic, Result};
 use serde_json::{json, Value};
 use tracing::{info, warn};
+use vsock::VsockStream;
 
+use crate::asking::Asking;
 use crate::{read_json, receive_stream, write_json, Reply, Request, HOST_CID, RELAY_PORT};
 
 /// The last few screenshots, as the session keeps them.
@@ -61,7 +64,13 @@ fn one(mut stream: UnixStream, dir: &Path, next: &AtomicU64) -> io::Result<()> {
     let mut line = String::new();
     BufReader::new(&stream).read_line(&mut line)?;
     let request: Value = serde_json::from_str(&line).unwrap_or_default();
-    let answer = if request["method"] == "screenshot" {
+    let question = Asking::of(&request);
+    let answer = if let Some(question) = question {
+        match VsockStream::connect_with_cid_port(HOST_CID, RELAY_PORT) {
+            Ok(relay) => return question.carry(relay, stream),
+            Err(e) => json!({"ok": false, "error": format!("no session: {e}")}),
+        }
+    } else if request["method"] == "screenshot" {
         let n = next.fetch_add(1, Ordering::Relaxed);
         let path = dir.join(format!("screenshot-{}.png", n % KEEP));
         match screenshot(&path) {
@@ -69,7 +78,7 @@ fn one(mut stream: UnixStream, dir: &Path, next: &AtomicU64) -> io::Result<()> {
             Err(e) => json!({"ok": false, "error": format!("no screenshot: {e}")}),
         }
     } else {
-        json!({"ok": false, "error": "only screenshots are asked for here"})
+        json!({"ok": false, "error": "only screenshots and questions are asked for here"})
     };
     let mut reply = answer.to_string();
     reply.push('\n');
@@ -77,7 +86,7 @@ fn one(mut stream: UnixStream, dir: &Path, next: &AtomicU64) -> io::Result<()> {
 }
 
 fn screenshot(path: &Path) -> io::Result<()> {
-    let mut relay = vsock::VsockStream::connect_with_cid_port(HOST_CID, RELAY_PORT)?;
+    let mut relay = VsockStream::connect_with_cid_port(HOST_CID, RELAY_PORT)?;
     write_json(&mut relay, &Request::Screenshot)?;
     let reply: Reply = read_json(&mut relay)?;
     if !reply.ok {

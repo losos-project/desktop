@@ -40,6 +40,16 @@ impl Relay {
         let _ = child.wait();
         Ok(())
     }
+
+    /// Has `person` answer what the portal machine asks. Their helper has
+    /// the rest of the connection for itself.
+    pub(super) fn question(person: &Person, stream: &impl Stream) -> io::Result<()> {
+        as_person(person, &["question".as_ref()])
+            .stdin(stream.hold()?)
+            .stdout(stream.hold()?)
+            .status()
+            .map(drop)
+    }
 }
 
 /// Hands what the caller sends to the helper `args` name, as the person.

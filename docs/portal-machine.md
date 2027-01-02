@@ -7,13 +7,17 @@ and some of what a file chooser does with them, such as reading a picture
 to show it, is code that parses what someone else made. On a PC those
 dialogs run in sys-portal, a machine of their own with no network card.
 That holds for the host's apps and for the apps in every machine,
-Flatpak's among them.
+Flatpak's among them. A plain question, such as whether an app may use the
+camera, shows none of that, so the session on the host asks it in
+[its own prompt](portal-backends.md#the-questions).
 
 sys-portal is a small NixOS machine booted from the host's store, like
 the other [service machines](hypervisor.md#lososs-own-machines), and hidden from
 the Machines app. Its dialogs are derisk's own, with
 [Files as the file picker](portal-backends.md#the-file-picker), and they show on
-the desktop as windows like any machine's.
+the desktop as windows like any machine's. Its questions go to the prompt of
+the session on the host, but for one with a password field, which the host
+refuses.
 
 ## How a request gets there
 
