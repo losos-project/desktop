@@ -1,7 +1,8 @@
 # How the desktop draws
 
 derisk's compositor draws the desktop on the processor and on the graphics
-card, each for about half of the time that a frame takes.
+card. It shares the work as evenly, by the time each takes, as what can move
+between them allows.
 
 ![The overview](images/rendering-overview.png)
 
@@ -25,6 +26,11 @@ The picture is the same whoever drew it.
 The processor never gets more than half of the time between two frames, so a
 slow one makes no frame late. Then the card draws more.
 
+Text and widgets stay with the processor even when it is the busier one, because
+GPUI, which draws them, has one device for the whole process. Beside a fast card
+the processor therefore works for longer than half of the time, and every layer
+that can move is on the card.
+
 **A computer whose card has no 3D engine**, such as a virtual machine's plain
 display, or whose card was given to a virtual machine, draws the whole desktop on
 the processor with llvmpipe. So does one whose driver fails when the desktop
@@ -39,7 +45,7 @@ one too. First-boot setup and the installer are always drawn by the processor.
 The log says what draws, and once an hour how long each of the two took:
 
 ```bash
-journalctl -b | grep -E "drawing renderer|who drew"
+journalctl -b -t derisk | grep -E "GL Renderer|who drew"
 ```
 
 ## What the compositor does so that this is fast

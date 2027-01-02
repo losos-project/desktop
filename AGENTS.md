@@ -50,8 +50,9 @@ Derisk's compositor is Wayland-only. `xwayland-satellite` is Xwayland, an X
 server for running X11 apps that runs as a Wayland client. Do not add NVIDIA's
 `egl-x11` on the assumption that derisk uses XWayland.
 
-Derisk's compositor draws on the CPU and the GPU, each for about half of the time a
-frame takes (`docs/rendering.md`). Where the GPU cannot draw, the CPU draws all of it.
+Derisk's compositor draws on the CPU and the GPU and shares the work by the time each
+takes; text and widgets are always the CPU's (`docs/rendering.md`). Where the GPU
+cannot draw, the CPU draws all of it.
 
 # Code rules
 
