@@ -166,11 +166,11 @@ fn prints_what_derisk_reads() {
         Some(45.5),
     );
     assert_eq!(
-        status.json(),
+        serde_json::to_string(&status).unwrap(),
         r#"{"state":"setting-up","detail":"Downloading Windows 11","percent":45.5,"step":1,"steps":["Get the virtual machine","Download Windows","Prepare the installer","Install Windows"]}"#
     );
     assert_eq!(
-        Status::new(State::Off, "").json(),
+        serde_json::to_string(&Status::new(State::Off, "")).unwrap(),
         r#"{"state":"off","detail":""}"#
     );
 }

@@ -14,7 +14,6 @@
   macos-app-support-card,
   podman-compose,
   systemd,
-  choose,
   share,
   image,
   compose,
@@ -25,7 +24,6 @@ writeShellApplication {
   name = "macos-app-support-setup";
   runtimeInputs = [
     app-windows
-    choose
     coreutils
     gawk
     gnugrep
@@ -60,7 +58,7 @@ writeShellApplication {
     }
 
     # Started without the launcher, it is still not set up unasked.
-    system=$(macos-app-support-choose) || exit 1
+    system=$(losos-app-support macos ask) || exit 1
     [ "$system" = macos ] || exec losos-app-support macos setup
 
     if ! exists && ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then

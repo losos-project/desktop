@@ -7,7 +7,7 @@ fn seen(setup: UnitState) -> Seen {
         setup,
         running: UnitState::Idle,
         is_set_up: false,
-        is_asked: false,
+        question: None,
         has_screen: false,
         downloaded: 0,
         unpacked: None,
@@ -18,10 +18,13 @@ fn seen(setup: UnitState) -> Seen {
 #[test]
 fn a_setup_asks_downloads_and_unpacks() {
     let mut setup = seen(UnitState::Active);
-    setup.is_asked = true;
-    assert!(setup.setting_up(System::Ios).detail().contains("licence"));
+    setup.question = Some(Question::new("This PC is not made by Apple", ""));
+    let status = setup.clone().status(System::Ios);
+    assert_eq!(status.state(), State::SettingUp);
+    assert!(status.detail().contains("licence"));
+    assert!(status.json().contains(r#""question":{"title":"This PC"#));
 
-    setup.is_asked = false;
+    setup.question = None;
     setup.downloaded = Firmware::of(System::Ios).bytes().div_ceil(2);
     let status = setup.setting_up(System::Ios);
     assert_eq!((status.step(), status.percent()), (Some(0), Some(50.0)));

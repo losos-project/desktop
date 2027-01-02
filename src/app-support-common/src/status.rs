@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::question::Question;
+
 /// Where a system is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -27,6 +29,9 @@ pub struct Status {
     step: Option<usize>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     steps: Vec<String>,
+    /// What the person has to answer before a setup begins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    question: Option<Question>,
 }
 
 impl Status {
@@ -38,7 +43,14 @@ impl Status {
             percent: None,
             step: None,
             steps: Vec::new(),
+            question: None,
         }
+    }
+
+    /// The same with what the person has to answer first, if anything.
+    #[must_use]
+    pub fn asking(self, question: Option<Question>) -> Self {
+        Self { question, ..self }
     }
 
     /// The same at `step` of a setup's `steps`, and how far that one is.

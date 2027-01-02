@@ -107,14 +107,18 @@ itself.
 `derisk-guests`. The apps of other systems, each opened as a window of its own
 (`org.derisk.compatibility`). It lists the systems whose app support this
 computer has, and gives each a page: its state with Start and Stop, its setup,
-and its apps. Android, Windows, macOS (or PureDarwin in its place), Ubuntu and
+and its apps. macOS has one entry for both of its systems, and the page's Version
+picks which. Android, Windows, macOS (or PureDarwin in its place), Ubuntu and
 Fedora run in virtual machines of the person's own; iOS, iPadOS, watchOS, tvOS,
 HomeView and macOS 27 run without one, and their apps open on the system's own
 screen. The systems themselves are the OS's: LosOS's `android-app-support`,
 `windows-app-support` and the others like them download, set up and run each,
 and this crate asks them for the status (`windows-app-support status`: the
 state, and during the setup what is under way and its percentage) and the app
-list. Nothing is downloaded before the person presses Set up. The machines the
+list. Nothing is downloaded before the person presses Set up. Where the status
+has a question, such as what Apple's licence allows, the page shows it with its
+answers and hands the one pressed back ([the question](apple-systems.md#the-question)).
+The machines the
 person made in Machines are listed below the systems while Settings shows the
 machines, each with its state, Start or Shut down, what it is and its apps;
 making, changing and removing them stays in Machines.

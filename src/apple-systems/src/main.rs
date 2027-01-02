@@ -42,7 +42,7 @@ fn main() -> ExitCode {
     let usage = || {
         eprintln!(
             "usage: apple-systems ios|ipados|watchos|tvos|homeview|macos-arm64 \
-             status|setup|start|stop|screen|install FILE|open-url URL"
+             status|setup|answer ID|start|stop|screen|install FILE|open-url URL"
         );
         ExitCode::from(2)
     };

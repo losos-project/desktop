@@ -45,7 +45,7 @@ fn with_a_disk_it_is_off_starting_or_running() {
     let status = darwin.status();
     assert_eq!(status.state, State::Running);
     assert_eq!(
-        status.json(),
+        serde_json::to_string(&status).unwrap(),
         r#"{"state":"running","system":"puredarwin","detail":""}"#
     );
 }

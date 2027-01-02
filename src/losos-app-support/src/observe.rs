@@ -65,11 +65,7 @@ impl Observed {
                 .flatten()
         });
         Self {
-            kvm: fs::File::options()
-                .read(true)
-                .write(true)
-                .open("/dev/kvm")
-                .is_ok(),
+            kvm: Self::has_kvm(),
             choice: Choice::on(guest),
             container,
             unit,
@@ -78,6 +74,12 @@ impl Observed {
             disk: places.disk(),
             problem,
         }
+    }
+
+    /// Whether this person can use KVM.
+    pub fn has_kvm() -> bool {
+        let mut kvm = fs::File::options();
+        kvm.read(true).write(true).open("/dev/kvm").is_ok()
     }
 }
 

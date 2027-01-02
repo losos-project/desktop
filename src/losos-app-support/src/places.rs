@@ -1,7 +1,7 @@
 //! Where a guest's setup keeps its files, all in the person's home.
 
 use std::{
-    fs,
+    fs, io,
     os::unix::fs::MetadataExt as _,
     path::{Path, PathBuf},
     time::Duration,
@@ -17,6 +17,7 @@ pub struct Places {
     state: PathBuf,
     data: PathBuf,
     config: PathBuf,
+    runtime: PathBuf,
 }
 
 impl Places {
@@ -43,6 +44,7 @@ impl Places {
             state: base("XDG_STATE_HOME", ".local/state").join(command),
             data: base("XDG_DATA_HOME", ".local/share"),
             config: base("XDG_CONFIG_HOME", ".config"),
+            runtime: base("XDG_RUNTIME_DIR", ".cache"),
         }
     }
 
@@ -62,7 +64,7 @@ impl Places {
     /// Notes that a first setup is under way, until `end` or until the
     /// setup's unit ends by itself, whether it is through or gives up
     /// (windows-apps.nix).
-    pub fn begin(&self) -> std::io::Result<()> {
+    pub fn begin(&self) -> io::Result<()> {
         fs::create_dir_all(&self.state)?;
         fs::write(self.state.join("unfinished"), "")
     }
@@ -101,6 +103,24 @@ impl Places {
     /// Whether the person's answer `name` is kept there.
     pub fn noted(&self, name: &str) -> bool {
         self.state.join(name).exists()
+    }
+
+    /// Keeps the person's answer `name`, if it is one.
+    pub fn note(&self, name: Option<&str>) -> io::Result<()> {
+        fs::create_dir_all(&self.state)?;
+        name.map_or(Ok(()), |name| fs::write(self.state.join(name), ""))
+    }
+
+    /// Drops the person's answer `name`, if there is one.
+    pub fn forget(&self, name: Option<&str>) -> io::Result<()> {
+        name.map_or(Ok(()), |name| fs::remove_file(self.state.join(name)))
+    }
+
+    /// Which card has the question, while it is shown.
+    pub fn card(&self) -> Result<PathBuf, String> {
+        let folder = self.runtime.join(self.command);
+        fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+        Ok(folder.join("card"))
     }
 
     /// Its own folder for what is large, such as a disk.

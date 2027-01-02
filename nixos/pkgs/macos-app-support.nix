@@ -14,9 +14,10 @@
 # - `macos-app-support` is what each macOS app's entry runs
 #   (`macos-app-support open ID`): macOS's container, made the first time,
 #   then app-windows against it. derisk's macOS app, which the app grid
-#   opens, asks it for `status` and gives it `setup`, `start`, `stop`,
-#   `screen` and `choose` (losos-app-support).
-# - `macos-app-support-choose` is that question (macos-app-support-choose.sh).
+#   opens, asks it for `status` and gives it `setup`, `answer`, `start`,
+#   `stop`, `screen` and `choose` (losos-app-support). `answer` is the
+#   person's word on that question, given on the page; anyone else who needs
+#   it has `losos-app-support macos ask` show a card.
 # - `macos-app-support-setup` makes the container and the folder macOS
 #   shares with it, and waits for macOS's app server to answer.
 # - `/Volumes/shared/install` inside macOS builds and installs
@@ -75,7 +76,6 @@ let
       macos-app-support-card
       podman-compose
       systemd
-      choose
       share
       image
       compose
@@ -85,22 +85,15 @@ let
 
   share = callPackage ./macos-app-support-share.nix { };
 
-  choose = writeShellApplication {
-    name = "macos-app-support-choose";
-    runtimeInputs = [
-      coreutils
-      libnotify
-    ];
-    text = builtins.readFile ./macos-app-support-choose.sh;
-  };
-
   launcher = writeShellApplication {
     name = "macos-app-support";
     runtimeInputs = [
       systemd
       app-windows
       losos-app-support
-      choose
+      # The card with the question, and `kill` for one that never shows.
+      libnotify
+      coreutils
       puredarwin
       losos-container-close
       losos-guest-sleep
@@ -115,10 +108,11 @@ let
         macos-app-support-card >&2 || true
       fi
       case ''${1:-} in
-        choose) macos-app-support-choose forget && exec losos-app-support macos setup ;;
-        status | setup | start | stop | screen) exec losos-app-support macos "$1" ;;
+        status | setup | answer | choose | start | stop | screen)
+          exec losos-app-support macos "$@"
+          ;;
       esac
-      system=$(macos-app-support-choose)
+      system=$(losos-app-support macos ask)
       if [ "$system" != macos ]; then
         case ''${1:-} in
           open | files) exec puredarwin "$@" ;;

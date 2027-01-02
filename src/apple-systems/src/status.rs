@@ -2,7 +2,10 @@
 
 use std::{fs, os::unix::net::UnixStream};
 
-use app_support_common::status::{State, Status};
+use app_support_common::{
+    question::Question,
+    status::{State, Status},
+};
 use losos_words::t;
 
 use crate::{
@@ -20,8 +23,8 @@ pub struct Seen {
     setup: UnitState,
     running: UnitState,
     is_set_up: bool,
-    /// The person was asked about the licence, and has not answered.
-    is_asked: bool,
+    /// What the person has to say about the licence first.
+    question: Option<Question>,
     has_screen: bool,
     downloaded: u64,
     /// Bytes unpacked so far, once that is under way.
@@ -43,7 +46,7 @@ impl Seen {
                 None => UnitState::Idle,
             },
             is_set_up: places.is_set_up(),
-            is_asked: !Licence::is_settled(&places),
+            question: Licence::question(system, &places),
             has_screen: UnixStream::connect(places.screen()).is_ok(),
             downloaded: places.downloaded(),
             unpacked: unpacked(),
@@ -51,9 +54,18 @@ impl Seen {
         }
     }
 
-    pub fn status(self, system: System) -> Status {
+    pub fn status(mut self, system: System) -> Status {
+        let question = self.question.take_if(|_| !self.is_set_up);
+        self.told(system, question.is_some()).asking(question)
+    }
+
+    fn told(self, system: System, is_asked: bool) -> Status {
         let name = system.name();
         match (self.setup, self.running) {
+            (UnitState::Active, _) if is_asked => Status::new(
+                State::SettingUp,
+                t!("Waiting for your answer about Apple's licence"),
+            ),
             (UnitState::Active, _) if !self.is_set_up => self.setting_up(system),
             _ if !self.is_set_up => match self.problem {
                 Some(why) => Status::new(State::Failed, why),
@@ -75,12 +87,6 @@ impl Seen {
 
     fn setting_up(&self, system: System) -> Status {
         let name = system.name();
-        if self.is_asked {
-            return Status::new(
-                State::SettingUp,
-                t!("Waiting for your answer on the notification about Apple's licence"),
-            );
-        }
         let whole = Firmware::of(system).bytes();
         let (step, detail, percent) = if let Some(bytes) = self.unpacked {
             let detail = t!(
